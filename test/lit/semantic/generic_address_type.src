@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Адрес типа (не функции) — явная диагностика, а не ICE HIR-verify.
+@main() := {
+    f := &:Int32;
+}
+# CHECK: error: cannot take the address of type 'Int32'

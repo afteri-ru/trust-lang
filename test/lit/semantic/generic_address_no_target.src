@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Generic-функция без явных аргументов и без целевого типа: вывод невозможен — явная диагностика.
+<T> id(x: T): T := { @return x; };
+
+@main() := {
+    f := &id;
+}
+# CHECK: error: cannot take the address of generic function 'id': cannot deduce template arguments; specify explicit type arguments ('&:name<:T>') or an annotated target type

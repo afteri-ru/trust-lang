@@ -313,4 +313,7 @@ inline constexpr auto kNames = std::to_array<std::string_view>({LIST(CLI)}); // 
 | `--temp-dir <dir>` | каталог сгенерированных `.cppt/.hppt/build.conf` (не смешивается с `.trust` проекта) |
 | `-I <dir>` | include-путь C++-сборки (для `@[include]`-заголовков) |
 | `--print-link-flags` | напечатать разрешённые флаги линковки рантайма (путь к `trust-runtime.a` + `-lgmp`) и выйти |
-| `--emit-pkg-config` / `--emit-cmake` / `--emit-meson` | напечатать готовый манифест линковки для системы сборки |
+| `--emit-pkg-config` / `--emit-cmake` / `--emit-meson` | напечатать манифест подключения: абсолютные include-каталоги; при `-o <lib.a|lib.so>` — ссылка на архив и `-pthread`/`Threads`, без `-o` — только флаги рантайма |
+
+**Ограничение `--emit-pkg-config`:** имя пакета печатается в `Name:` как есть и должно быть не короче
+двух символов — `pkgconf 2.5.1` отвергает однобуквенное имя (внешнее ограничение; генератор его не обходит).

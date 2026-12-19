@@ -2,9 +2,11 @@
 // Единственное место, читающее дескрипторы видов; состояния не меняет.
 #include "types/registry/type_store.hpp"
 
+#include "types/access_policy.hpp"
 #include "types/group.hpp"
 #include "types/names/type_names.hpp"
 #include "types/type/data_record_access.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/typekind.hpp"
 #include "utils/error.hpp"
 
@@ -267,6 +269,14 @@ uint64_t TypeStore::closureNominalOf(TypeId id) const noexcept {
     return td != nullptr ? td->nominal : 0;
 }
 
+DeclId TypeStore::closureDeclarationIdOf(TypeId id) const noexcept {
+    const uint64_t raw = closureNominalOf(id);
+    if (raw == 0) {
+        return DeclId{};
+    }
+    return DeclId::fromParts(static_cast<std::uint32_t>(raw >> 32), static_cast<std::uint32_t>(raw & 0xFFFFFFFFu));
+}
+
 bool TypeStore::isPackExpansionType(TypeId id) const noexcept {
     return typeGroupOf(desugaredTypeId(id)) == Group::kPackExpansion;
 }
@@ -277,19 +287,12 @@ TypeId TypeStore::packExpansionPattern(TypeId id) const noexcept {
 }
 
 bool TypeStore::isAccessPolicyType(TypeId id) const noexcept {
-    // Встроенная политика доступа: группа kAccessPolicy, Data=1..3 (политики shared/weak;
-    // Data=4 - обёртка AccessShared). См. BuiltinCoreBuilder::registerBuiltinTypes.
-    const TypeKind kind = getTypeKind(desugaredTypeId(id));
-    const uint8_t data = typeDataOf(kind);
-    return typeGroupOf(kind) == Group::kAccessPolicy && data >= 1 && data <= 3;
+    // ЕДИНЫЙ владелец набора политик — capability-таблица (`types/access_policy.cpp`).
+    return isAccessPolicyTypeOf(*this, id);
 }
 
 bool TypeStore::isAccessPolicyTypeFor(RefType kind, TypeId id) const noexcept {
-    if (kind == RefType::kShared || kind == RefType::kWeak) {
-        return isAccessPolicyType(id);
-    }
-    // `unique` (монопольное владение) политик доступа не имеет.
-    return false;
+    return refModifierApplicable(kind, RefModifierAxis::kAccessPolicy) && isAccessPolicyType(id);
 }
 
 bool TypeStore::isDeleterPolicyType(TypeId id) const noexcept {

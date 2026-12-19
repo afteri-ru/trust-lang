@@ -1,0 +1,24 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.run 2>&1'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=OUT <%t.run'
+# RUN: %not %trust -q -Wmember-superseded=error --emit-cpp %s > %t.err 2>&1 && %FileCheck %s --check-prefix=ERR <%t.err
+#
+# R65: type-scope расширение из области имени типа (`C:: { ... }`) — член типа. Явная замена
+# существующего члена помечается `@[supersede@]`; расширение побеждает заменяемый член.
+# Диагностика `MemberSuperseded` — Warning по умолчанию, повышаемо до Error.
+\std();
+C ::= :Class { f(n: Int32): Int32 := { @return n + 10; }; };
+C:: {
+    @[supersede@] f(v: C, n: Int32): Int32 := { @return n + 1; };
+};
+@main(): Int32 := {
+    c := C();
+    @print("{}\n", c.f(5));
+    @return 0;
+};
+
+# CHECK: warning: member 'f' of type 'C' is superseded by the type-scope extension 'C::f'; the extension replaces the member implementation
+# GEN: C$::f(static_cast<C>(c),
+# OUT: 6
+# ERR: error: member 'f' of type 'C' is superseded by the type-scope extension 'C::f'; the extension replaces the member implementation

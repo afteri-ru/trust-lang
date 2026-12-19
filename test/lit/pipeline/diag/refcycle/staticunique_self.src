@@ -1,7 +1,7 @@
-# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp -Wsigil=ignore %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 
-# `unique` без deleter'а = StaticUnique (значение inline) -> self-ссылка = бесконечный размер
-# (-Wrecursive-value), а НЕ strong-ref цикл.
+# `unique` без deleter'а = std::unique_ptr (указательная ссылка): self-ссылка легальна
+# (цикла размера нет, в отличие от inline-вложения value/array/tuple).
 :Node ::= :Class{ next : @[reftype("unique")@] Node := _; };
 @main():Int32 := { return 0; };
-# CHECK: error: recursive value containment in class fields
+# GEN: std::unique_ptr<Node> next;

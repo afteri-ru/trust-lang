@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R67: открытая native-база/нативный класс не получает неявного рантайм-диспетчера;
+# отсутствующий метод — fail-closed диагностика «нет метода», а не ICE и не runtime dispatch.
+\std();
+\\stdcpp\filesystem();
+missing(p: std::filesystem::path): Int32 := { @return p.no_such_method(); };
+@main(): Int32 := { @return 0; };
+
+# CHECK-NOT: internal compiler error
+# CHECK-NOT: runtime dispatch is not supported
+# CHECK: error: type 'path' has no method 'no_such_method'

@@ -4,7 +4,7 @@
 
 // Проверка C++-доступа к члену класса (private/protected) из текущего контекста анализа —
 // ЕДИНАЯ точка для доступа к полю и вызова метода. Уровень члена берётся из реестра
-// (`TupleElementData::access` / `CallableSignature::access`), куда его ставит семантика из
+// (`TupleElementData::access` / `CallableOverload::access`), куда его ставит семантика из
 // `AstNodeBase::visibility` объявления.
 
 #include "semantic/core/namespace_scope.hpp"

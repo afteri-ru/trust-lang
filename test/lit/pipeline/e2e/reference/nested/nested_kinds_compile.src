@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 
-# Вложенные ссылки с unique/ptr/ptrptr: конструкции типов и легальные операторы
+# Вложенные ссылки с unique/ptr (в т.ч. `T**` = `ptr<ptr<T>>`): конструкции типов и легальные операторы
 # (`&?` только от top-level shared, `&` от shared/ptr, но не от unique) дают валидный C++.
 \mem();
 :S ::- :@[reftype("shared")@] Int32;
@@ -13,7 +13,7 @@
 :UW ::- :@[reftype("unique")@] W;
 :P ::- :@[reftype("ptr")@] Int32;
 :SP ::- :@[reftype("shared")@] P;
-:PP ::- :@[reftype("ptrptr")@] Int32;
+:PP ::- :@[reftype("ptr")@] P;
 :SPP ::- :@[reftype("shared")@] PP;
 @main():Int32 := {
     s : S := 5;
@@ -33,15 +33,15 @@
     return 0;
 };
 
-# GEN: using SU = trust::Shared<trust::StaticUnique<int32_t>>;
-# GEN: using US = trust::StaticUnique<trust::Shared<int32_t>>;
-# GEN: using UU = trust::StaticUnique<trust::StaticUnique<int32_t>>;
-# GEN: using UW = trust::StaticUnique<trust::Weak<trust::Shared<int32_t>>>;
-# GEN: using SP = trust::Shared<int32_t*>;
-# GEN: using SPP = trust::Shared<int32_t**>;
-# GEN: trust::Weak<trust::Shared<trust::StaticUnique<int32_t>>> w1
-# GEN: trust::Weak<trust::Shared<int32_t*>> w2
-# GEN: trust::Weak<trust::Shared<int32_t**>> w3
-# GEN: trust::Shared<trust::StaticUnique<int32_t>>& b1 = su;
-# GEN: trust::Shared<int32_t*>& b4 = sp;
-# GEN: trust::Shared<int32_t**>& b5 = spp;
+# GEN: using SU = std::shared_ptr<std::unique_ptr<int32_t>>;
+# GEN: using US = std::unique_ptr<std::shared_ptr<int32_t>>;
+# GEN: using UU = std::unique_ptr<std::unique_ptr<int32_t>>;
+# GEN: using UW = std::unique_ptr<std::weak_ptr<int32_t>>;
+# GEN: using SP = std::shared_ptr<int32_t*>;
+# GEN: using SPP = std::shared_ptr<int32_t**>;
+# GEN: std::weak_ptr<std::unique_ptr<int32_t>> w1
+# GEN: std::weak_ptr<int32_t*> w2
+# GEN: std::weak_ptr<int32_t**> w3
+# GEN: std::shared_ptr<std::unique_ptr<int32_t>>& b1 = su;
+# GEN: std::shared_ptr<int32_t*>& b4 = sp;
+# GEN: std::shared_ptr<int32_t**>& b5 = spp;

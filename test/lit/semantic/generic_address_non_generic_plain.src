@@ -1,0 +1,11 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `&:f` без `<...>` для не-generic функции — обычный адрес функции (явных аргументов нет).
+\std();
+
+id(x: Int32): Int32 := { @return x; };
+
+@main() := {
+    f := &:id;
+}
+# CHECK: int32_t(*f)(int32_t) = &id;

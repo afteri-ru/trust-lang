@@ -34,7 +34,7 @@ bool isMutableRefReceiver(Context& ctx, const FuncDecl& f, size_t index) {
         return false;
     }
     const std::optional<RefType> kind = refKindOfTypeSpec(arg->m_type.get(), ctx.attrs());
-    return kind.has_value() && *kind == RefType::kRef;
+    return kind.has_value() && isLvalueNativeRefKind(*kind);
 }
 
 // Postfix `++`/`--` в C++ имеет ровно один dummy-параметр типа int. В Trust он объявляется

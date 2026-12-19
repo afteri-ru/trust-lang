@@ -2,7 +2,7 @@
 
 > scope: include/types/func
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-22
 > review_period: 30
 
 ## Architecture
@@ -22,7 +22,7 @@
   ⚠ В возврате отсутствие аннотации (`INVALID`), `Void`, `None` — один C++-тип (`void`); в параметре `INVALID` —
   нетипизированный `:Any` (`std::any`), не `void`.
 - **Binder-контекст** — `types/call.hpp` и `symbols/decl_binders.hpp::bindersOf` (единственный экстрактор);
-  `SymbolTable` берёт его из `SymbolOverload::decl`, семантика — из конкретного `FuncDecl`. Кодирование по
+  `SymbolTable` берёт его из `CallableOverload::decl`, семантика — из конкретного `FuncDecl`. Кодирование по
   имени допустимо только в `sameSemanticType`.
 - **⚠ Набор перегрузок — на ПРИВЯЗКЕ ИМЕНИ:** `declareOrComplete` сравнивает через `compare(..., kOverload)` с
   binder-контекстом конкретного объявления: разные identity → `Overloaded`, дубль → `Duplicate`, завершение →

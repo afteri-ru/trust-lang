@@ -15,6 +15,7 @@
 # привязываются к НЕПОСРЕДСТВЕННО следующему объявлению.
 Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
 
+@[container@]
 @[include("@trust/string_support.hpp")@]
 @[cpp_std("c++11")@]
 <Elem:Chars, Alloc = :allocator<:Elem>> Str = %trust::TString<Elem, Alloc> {
@@ -36,6 +37,7 @@ Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
     .empty^(): Bool := %empty ...;
 
     # --- Методы класса (общий набор для всех семейств) ---
+    @[releases@]
     .clear() := %clear ...;
     .at^(i: UInt64): Elem := %at ...;
     # Единый оператор индексации `s[i]` → проверяемый доступ с отрицательным отсчётом от конца
@@ -86,6 +88,7 @@ Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
     # trim(): срез без ведущих/замыкающих ASCII-пробельных элементов (реализация — метод заголовка).
     .trim^(): Str<:Elem, :Alloc> := %trim ...;
     # Итератор (borrowed) — метод заголовка; конверсии между семействами — единый кодек (decode → encode).
+    @[dependent@]
     .chars^(): IterRandomAccess<:Elem> := %chars ...;
     .toNarrow^(): StrChar := %toNarrow ...;
     # u8-семейство использует `char8_t` (C++20): метод доступен только под целевым стандартом >= c++20.

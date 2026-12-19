@@ -7,11 +7,13 @@
 @[include("<map>")@]
 @[cpp_std("c++11")@]
 std:: {
+    @[container@]
     <K <~ :IComparable, V, Compare = :std::less<:K>, Alloc = :allocator<:std::MapValue<:K,:V>>> multimap ::- %std::multimap<K, V, Compare, Alloc> {
         # Элемент итерации — из определения импортированного шаблона (шаблон от нескольких аргументов).
         :value_type ::- :std::pair<:K,:V>;
         .size(): UInt64 := ...;
         .empty(): Bool := ...;
+        @[releases@]
         .clear(): Void := ...;
         .count(k: K): UInt64 := ...;
         .contains(k: K): Bool := ...;

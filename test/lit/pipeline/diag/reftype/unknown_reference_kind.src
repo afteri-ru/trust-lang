@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `dependent` — свойство (`@[dependent@]`), а не вид ссылки: `@[reftype("dependent")]` — fail-closed
+# (неизвестный вид ссылки), а не тихий fallback.
+\std();
+@main():Int32 := {
+    x : @[reftype("dependent")@] Int32 := 0;
+    return 0;
+};
+# CHECK: error: unknown reference kind 'dependent'

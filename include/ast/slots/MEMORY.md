@@ -2,7 +2,7 @@
 
 > scope: include/ast/slots
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-22
 > review_period: 30
 
 ## Architecture
@@ -23,7 +23,8 @@
   `TypeDecl/NameDecl` — без LHS, дедуп `m_indices` с `m_right`), — ДАННЫЕ строки (`SkipKinds`/
   `ListDeduped`), а не `if` в обходе; пропущенный слот проверяет тест `test/unit/ast/slots_test.cpp`.
 - **⚠ Невладеющие ссылки ремапятся только visitor'ом** (`NonOwningRemapper`, `ast/clone.cpp`): состав —
-  строки `NonOwn*` класс-таблицы.
+  строки `NonOwn*` класс-таблицы; `CallResolution`-строка (`AST_ROW_CallResolution`) обходит невладеющие
+  `value` bound-аргументов через `visitBoundArgumentValues` (единый путь клона/ремапа).
 - **Агрегаты-структуры в строке — по образцу `CaseList`/`TargetList`:** владеемые узлы внутри
   `vector<Struct>` обходятся `AST_ROW_<shape>` (шаблон `CaseList` — `MatchStmt::MatchCase`,
   `TargetList` — `DestructureDecl::Target`, `OptRecordList` — `TemplateArg`); поля агрегата — часть строки-таблицы (они не слоты сами по себе).

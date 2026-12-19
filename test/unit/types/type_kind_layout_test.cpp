@@ -19,12 +19,22 @@ TEST(TypeKindLayout, RoundTripsGroupDataRefClassSize) {
     EXPECT_EQ(typeSizeUnitOf(k), SizeUnit::kBits);
     EXPECT_TRUE(isBuiltinConcrete(k));
 
-    // Оси независимы: смена RefType не трогает Group/Data/TypeClass.
-    const TypeKind r = withRefType(k, RefType::kValue);
+    // Оси независимы: снятие RefType не трогает Group/Data/TypeClass.
+    const TypeKind r = withRefType(k, std::nullopt);
     EXPECT_EQ(typeGroupOf(r), Group::kIntegers);
     EXPECT_EQ(typeDataOf(r), 32);
     EXPECT_EQ(typeClassOf(r), TypeClass::kNonTrivial);
-    EXPECT_EQ(typeRefOf(r), RefType::kValue);
+    EXPECT_FALSE(typeRefOf(r).has_value());
+}
+
+TEST(TypeKindLayout, InvalidRefTypeCodeFaultsClosed) {
+    // Коды вида ссылки вне перечисления (удалённые 8..9 и зарезервированные 10..15) —
+    // внутренняя ошибка представления (fail-closed), а не тихий вид.
+    const TypeKind base = makeTypeKind(Group::kIntegers, 32);
+    const TypeKind corrupt = static_cast<TypeKind>((static_cast<std::uint32_t>(base) & ~kTypeKindRefTypeMask) | (8u << kTypeKindRefTypeShift));
+    EXPECT_DEATH((void)typeRefOf(corrupt), "invalid RefType code");
+    const TypeKind reserved = static_cast<TypeKind>((static_cast<std::uint32_t>(base) & ~kTypeKindRefTypeMask) | (15u << kTypeKindRefTypeShift));
+    EXPECT_DEATH((void)typeRefOf(reserved), "invalid RefType code");
 }
 
 TEST(TypeKindLayout, BuiltinKindCanonicalEncoding) {

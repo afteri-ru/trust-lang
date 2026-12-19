@@ -12,6 +12,7 @@
 
 namespace trust {
 
+class AstNodeAttr;
 class AstNodeBase;
 class Context;
 class AttrPool;
@@ -45,6 +46,11 @@ void checkAttrApplicability(Context& ctx, std::initializer_list<const AstNodeBas
 /// Функциональные атрибуты применимы ТОЛЬКО к именованной функции/методу: для лямбды/захвата/
 /// переменной/параметра/типа — явная диагностика (не «тихо терять» атрибут).
 void checkFunctionalAttributeCarrier(Context& ctx, const AstNodeBase& node);
+
+/// Метод объявляет виртуальность: `@[virtual@]`/`@[override@]`/`@[final@]` (любой из них делает
+/// метод виртуальным). ЕДИНЫЙ предикат для регистрации в MethodTable, проверок полиморфизма и
+/// проходов эффектов — перечень атрибутов не дублируется у потребителей (R1/R2).
+[[nodiscard]] bool methodDeclaresVirtual(const AttrPool& attrs, const AstNodeAttr& node);
 
 } // namespace semantic
 } // namespace trust

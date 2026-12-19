@@ -185,6 +185,10 @@ EllipsisInfo scanCallEllipsis(const CallExpr& call) {
     return scanList(call.m_args ? *call.m_args : kEmpty, callCarrier);
 }
 
+EllipsisInfo scanCallEllipsis(const std::vector<AstNodePtr>& args) {
+    return scanList(args, callCarrier);
+}
+
 EllipsisInfo scanArrayEllipsis(const DictLiteralNode& node) {
     return scanList(node.m_body, arrayCarrier);
 }
@@ -208,16 +212,24 @@ bool expandCallEllipsis(CallExpr& call, AnalysisContext& actx, const EllipsisInf
     if (info.form == EllipsisForm::None || info.form == EllipsisForm::Spread || !call.m_args) {
         return true;
     }
+    return expandCallEllipsisList(*call.m_args, actx, info, paramTypes, variadic, call);
+}
+
+bool expandCallEllipsisList(std::vector<AstNodePtr>& els, AnalysisContext& actx, const EllipsisInfo& info, const std::vector<TypeId>& paramTypes, bool variadic,
+                            const AstNodeBase& rangeNode) {
+    if (info.form == EllipsisForm::None || info.form == EllipsisForm::Spread) {
+        return true;
+    }
     if (variadic) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallArgumentsNumberOf, call.range());
-        discardEllipsisElements(*call.m_args, false);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallArgumentsNumberOf, rangeNode.range());
+        discardEllipsisElements(els, false);
         return false;
     }
     ListAccess acc;
     acc.arrayElements = false;
     // Вызов: элемент-многоточие заменяется самим операндом (в т.ч. выход из обёртки CallArgument/ElementMember).
     acc.makeFillElement = [](AstNodePtr& el, const AstNodePtr& operand, TypeId) { el = operand; };
-    return expandImpl(*call.m_args, actx, info, acc, paramTypes.size(), info.form == EllipsisForm::Fill ? paramTypes : std::vector<TypeId>{}, call,
+    return expandImpl(els, actx, info, acc, paramTypes.size(), info.form == EllipsisForm::Fill ? paramTypes : std::vector<TypeId>{}, rangeNode,
                       "call arguments");
 }
 

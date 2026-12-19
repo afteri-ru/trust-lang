@@ -7,10 +7,12 @@
 @[include("<unordered_set>")@]
 @[cpp_std("c++11")@]
 std:: {
+    @[container@]
     <K <~ (:IEquatable, :IHashable), Hash = :std::hash<:K>, KeyEq = :std::equal_to<:K>, Alloc = :allocator<:K>> unordered_set ::- %std::unordered_set<K, Hash, KeyEq, Alloc> {
         :value_type ::- :K;
         .size(): UInt64 := ...;
         .empty(): Bool := ...;
+        @[releases@]
         .clear(): Void := ...;
         .count(k: K): UInt64 := ...;
         .contains(k: K): Bool := ...;

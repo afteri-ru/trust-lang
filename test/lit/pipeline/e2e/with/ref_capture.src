@@ -5,7 +5,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # with(lock = *ref){...} - захват-блокировка: `lock` удерживает Locker на весь блок
-# (trust::Shared.try_lock + auto& lock = **__cap), мутация через lock видна и слабой ссылке.
+# (std::shared_ptr.try_lock + auto& lock = **__cap), мутация через lock видна и слабой ссылке.
 # else при сбое захвата НЕ выполняется (захват успешен).
 
 \std();

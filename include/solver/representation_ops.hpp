@@ -20,16 +20,14 @@ enum class SmtRepresentationSupport : std::uint8_t {
 // X(id, support): VC-кодирование работает с чистыми выражениями MIR (скаляры/арифметика/контракты);
 // операции представления HIR (ссылки, рантайм-хелперы, коллекции) в envelope не моделируются.
 #define TRUST_SMT_REPRESENTATION_TABLE(X)   \
-    X(DerefStaticUnique, kEnvelope)         \
     X(DerefUniqueChecked, kEnvelope)        \
     X(DerefSharedLocked, kEnvelope)         \
     X(DerefWeakUpgrade, kEnvelope)          \
-    X(DerefReferenceDirect, kEnvelope)      \
     X(DerefPtrChecked, kEnvelope)           \
     X(DerefOptionalUnwrap, kEnvelope)       \
     X(DerefUserOperator, kEnvelope)         \
     X(RefMakeWeak, kEnvelope)               \
-    X(RefMakeDependent, kEnvelope)          \
+    X(RefMakeReference, kEnvelope)          \
     X(RefCopyValue, kEnvelope)              \
     X(CovariantSharedUpcast, kEnvelope)     \
     X(CovariantPtrUpcast, kEnvelope)        \

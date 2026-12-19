@@ -6,6 +6,8 @@
 // компилировались независимо (по одному TU на компонент).
 
 #include "types/type_read.hpp"
+#include "transpiler/emit/cpp_names.hpp"
+#include "types/registry/type_predicates.hpp"
 #include "transpiler/type/cpp_type_renderer.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/token.hpp"
@@ -42,13 +44,7 @@ namespace trust {
 /// Цель — инстанциация builtin `Optional<T>` (для `_` в позиции значения → `std::nullopt`).
 /// Единственное правило «optional-цель» для кодогена (stmt: сброс `x = _`; expr: пустой аргумент).
 [[nodiscard]] inline bool isOptionalCppTarget(const TypeReadModel& types, TypeId id) {
-    if (id == INVALID_TYPE_ID) {
-        return false;
-    }
-    const auto* nt = types.store().getTypeDataAs<NativeTemplateTypeData>(types.store().desugaredTypeId(id));
-    const TypeId base = types.findType(type_category::Optional).value_or(INVALID_TYPE_ID);
-    return nt != nullptr && nt->templateOf != INVALID_TYPE_ID && base != INVALID_TYPE_ID &&
-           types.store().desugaredTypeId(nt->templateOf) == types.store().desugaredTypeId(base);
+    return isOptionalInstanceType(id, types);
 }
 
 /// RAII-обёртка пары mapStart/mapStop: mapStart в конструкторе, mapStop в деструкторе.
@@ -276,7 +272,7 @@ inline std::vector<DictElement> enumVariantRegistryOrder(const DictLiteralNode& 
 /// C++-имя, разложенное на namespace-сегменты и собственное имя сущности.
 /// ЕДИНАЯ точка разбора `ns::sub::name` — `target/cpp_name_parts.hpp` (общая с семантикой).
 /// Плоские C++-namespace-сегменты уже открытых областей: `OutputState::namespaceStack` хранит готовые
-/// пути (`utils::cppNamespacePath`), в т.ч. многосегментные (`a::b`), поэтому каждый путь разбивается
+/// пути (целевой кодек `target/cpp_name_codec.hpp`), в т.ч. многосегментные (`a::b`), поэтому каждый путь разбивается
 /// на сегменты. Порядок — от внешней области к внутренней.
 [[nodiscard]] inline std::vector<std::string> openNamespaceSegments(const std::vector<std::string>& namespaceStack) {
     std::vector<std::string> segments;
@@ -293,11 +289,6 @@ inline std::vector<DictElement> enumVariantRegistryOrder(const DictLiteralNode& 
 }
 
 /// Строковая форма namespace-пути из сегментов (`a` + `b` → `a::b`) — для диагностик.
-/// Квалифицированное C++-имя trust-сущности: namespace-сегменты через `nameToCpp`
-/// (`ns::sub` → `ns::sub`). ЕДИНАЯ точка маппинга сегментов - utils::cppNamespacePath
-/// (общая с печатью типов).
-using utils::cppNamespacePath;
-
 /// Открытие C++-namespace-сегмента. `inlineForm` — определение продолжается на той же строке
 /// (`namespace ns { `, напр. определение функции/метода), иначе сегмент открывается со своей
 /// строки (`namespace ns {\n`, напр. класс/переменная). ЕДИНАЯ точка форматирования.
@@ -569,7 +560,8 @@ struct CppClassFrame {
 };
 
 [[nodiscard]] inline CppClassFrame cppClassFrame(std::string_view keyword, std::string_view templateHeader, const std::vector<std::string>& namespaces,
-                                                 std::string_view attributes, std::string_view className, const std::vector<CppBase>& bases) {
+                                                 std::string_view attributes, std::string_view className, const std::vector<CppBase>& bases,
+                                                 bool isFinal = false) {
     CppClassFrame frame;
     for (const std::string& ns : namespaces) {
         frame.open += "namespace " + ns + " {\n";
@@ -583,6 +575,9 @@ struct CppClassFrame {
     frame.open += attributes;
     frame.nameOffset = static_cast<uint32_t>(frame.open.size());
     frame.open += className;
+    if (isFinal) {
+        frame.open += " final";
+    }
     if (!bases.empty()) {
         frame.open += " : ";
         for (std::size_t i = 0; i < bases.size(); ++i) {
@@ -634,7 +629,7 @@ enum class CppEntityKind : uint8_t {
 /// только ОДИН сегмент: квалифицированное имя разбирается здесь (иначе `ns::x` был бы экранирован).
 /// Модуль в имя НЕ входит: изоляция одноимённых экспортов разных модулей - ответственность
 /// программиста через области имён `ns:: { ... }` (ABI полностью совместим с C++).
-inline std::string cppName(std::string_view trustName, CppEntityKind kind) {
+inline std::string cppName(const TypeReadModel& reg, std::string_view trustName, CppEntityKind kind) {
     // C++-написание оператора — целевой кодек контракта цели (R37): здесь только не-операторы.
     EXPECT(kind != CppEntityKind::kOperator && "cppName: operator spelling belongs to the target contract (CppEmitContext::cppName)");
     if (kind == CppEntityKind::kEntry) {
@@ -646,7 +641,7 @@ inline std::string cppName(std::string_view trustName, CppEntityKind kind) {
     if (kind == CppEntityKind::kField) {
         return utils::cppIdent(bare);
     }
-    return utils::qualifiedCppName(bare);
+    return qualifiedCppName(reg, bare);
 }
 
 /// ЕДИНЫЙ кодек C++-имени аксессора default-аргумента: детерминирован от `(DeclId, slot)`.

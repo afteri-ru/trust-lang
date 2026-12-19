@@ -1,0 +1,51 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+#
+# Generic-функция как значение/указатель:
+#  - явная инстанциация `&:id<:Int32>` (тип выводится, прототип не пишется);
+#  - вывод типовых аргументов из целевого типа (`:Function<...>` и синоним `:Handler ::- ...`);
+#  - цель-указатель `@[reftype("ptr")@] Function<...>`; аргумент/возврат функции;
+#  - value-параметр шаблона в явной форме (`&:getn<5>`).
+\std();
+
+<T> id(x: T): T := { @return x; };
+
+<T> make(a: Int32): T := { @return a; };
+
+<N:Int32> getn(): Int32 := { @return N; };
+
+<T...> count(xs: T...): Int32 := { @return 0; };
+
+:Handler ::- :Function<:Int32, :Int32>;
+
+apply(f: Function<:Int32, :Int32>): Int32 := { @return f(20); };
+
+makeHandler(): Function<:Int32, :Int32> := { @return &id; };
+
+@main(): Int32 := {
+    f1 := &:id<:Int32>;
+    f2 : Function<:Int32, :Int32> := &id;
+    f3 : Handler := &id;
+    f4 : Function<:Int32, :Int32> := &make;
+    p : @[reftype("ptr")@] Function<:Int32, :Int32> := &id;
+    fn := &:getn<5>;
+    pk := &:count<:Int32, :Int64>;
+    mh := makeHandler();
+    a : Int32 := f1(1) + f2(2) + f3(3) + f4(4) + p(5) + fn();
+    b : Int32 := apply(&id) + pk(1:Int32, 2:Int64);
+    c : Int32 := mh(1);
+    @print("{}\n", a + b + c);
+    @return 0;
+}
+
+# GEN: return &id<int32_t>;
+# GEN: int32_t(*f1)(int32_t) = &id<int32_t>;
+# GEN: std::function<int32_t(int32_t)> f2 = &id<int32_t>;
+# GEN: std::function<int32_t(int32_t)> f3 = &id<int32_t>;
+# GEN: std::function<int32_t(int32_t)> f4 = &make<int32_t>;
+# GEN: int32_t(*p)(int32_t) = &id<int32_t>;
+# GEN: int32_t(*fn)() = &getn<5>;
+# GEN: int32_t(*pk)(int32_t, int64_t) = &count<int32_t, int64_t>;
+# GEN: apply(static_cast<std::function<int32_t(int32_t)>>(&id<int32_t>));
+# CHECK: 41

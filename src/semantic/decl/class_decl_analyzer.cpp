@@ -8,6 +8,7 @@
 #include "semantic/decl/func_signature_check.hpp"
 #include "semantic/typer/call_binding.hpp"
 #include "semantic/solver.hpp"
+#include "symbols/decl_binders.hpp"
 #include "symbols/symbol_table.hpp"
 #include "semantic/typer/type_inference.hpp"
 #include "semantic/typer/template_param.hpp"
@@ -26,6 +27,7 @@
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 #include "types/type/method_key.hpp"
+#include "types/type/reference_contract.hpp"
 #include "types/names.hpp"
 #include "target/target.hpp"
 #include "target/cpp_include.hpp"
@@ -129,12 +131,8 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     }
     const std::string cppName{m_actx.ctx().declCppFacts().cppNameOf(ncd.declId())};
 
-    // `@[dependent@]` на классе помечает ВСЕ его производные типы (см. dependent_flow). Метка
-    // регистрируется в TypeSystem, чтобы borrow-анализ видел классы, пришедшие ИМПОРТОМ
-    // (их AST не входит в корневой AST программы).
-    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
-        m_actx.registry().annotations().markDependentClass(trustName);
-    }
+    // `@[dependent@]` на классе помечает тип (и производные типы — см. dependent_type.hpp).
+    // Метка регистрируется по TypeId после регистрации типа.
 
     // Обобщённая форма `<T1,T2> Pair ::= <T1,T2> %std::pair { ... }` и явная регистрируются
     // одинаково (cppName `std::pair`); маппинг `Pair<A,B>`→`std::pair<A,B>` происходит при
@@ -149,6 +147,9 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     }
     if (cppName.empty()) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeClassMust, range, trustName);
+        return;
+    }
+    if (!semantic::checkTypeNameConflictsWithNamespace(m_actx, trustName, range)) {
         return;
     }
 
@@ -235,6 +236,67 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     }
     if (cls == INVALID_TYPE_ID) {
         return; // дубликат - диагностика сформирована реестром
+    }
+    semantic::materializeTypeScopeRoles(m_actx, cls);
+    // `@[dependent@]` на классе помечает тип (наследование/инстансы — те же базы/абстрактный
+    // шаблон, см. `types/registry/dependent_type.hpp`). Ключ — канонический TypeId.
+    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
+        m_actx.registry().annotations().markDependentType(m_actx.ctx().readTypes().store().desugaredTypeId(cls));
+    }
+    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Final)) {
+        m_actx.registry().registrar().markFinal(cls);
+    }
+    // `@[container@]` — только на шаблоне: элементы контейнера читаются из типовых аргументов инстанса.
+    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Container)) {
+        if (ncd.m_templateParams.has_value()) {
+            m_actx.registry().annotations().markContainerType(m_actx.ctx().readTypes().store().desugaredTypeId(cls));
+        } else {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticContainerNotTemplate, ncd.range(), trustName);
+        }
+    }
+    // `@[ref_contract(<ownership>)@]` — единый контракт ссылки для импортируемого шаблона/класса
+    // (`::-`): потребители получают capability тем же аксессором, что и встроенные виды (R1).
+    if (ncd.has_attr(m_actx.ctx().attrs(), attr::RefContract)) {
+        const AttrPool& attrs = m_actx.ctx().attrs();
+        const auto refContractId = attrs.lookup(attr::RefContract);
+        const std::vector<std::string>* refContractArgs = refContractId.has_value() ? ncd.attr_args(*refContractId) : nullptr;
+        if (!importAlias) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractRestricted, ncd.range(), trustName);
+        } else if (refContractArgs == nullptr || refContractArgs->empty() || refContractArgs->at(0).empty() || refContractArgs->size() > 3) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractRequires, ncd.range());
+        } else if (const std::optional<RefOwnership> ownership = refOwnershipFromString(refContractArgs->at(0)); !ownership.has_value()) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractUnknown, ncd.range(), refContractArgs->at(0));
+        } else {
+            RefAccessMode access = RefAccessMode::kNone;
+            RefGuardKind guard = RefGuardKind::kNone;
+            bool valid = true;
+            if (refContractArgs->size() >= 2) {
+                const std::optional<RefAccessMode> parsed = refAccessModeFromString(refContractArgs->at(1));
+                if (parsed.has_value()) {
+                    access = *parsed;
+                } else {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractUnknownAxis, ncd.range(), "access", refContractArgs->at(1));
+                    valid = false;
+                }
+            }
+            if (valid && refContractArgs->size() >= 3) {
+                const std::optional<RefGuardKind> parsed = refGuardKindFromString(refContractArgs->at(2));
+                if (parsed.has_value()) {
+                    guard = *parsed;
+                } else {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractUnknownAxis, ncd.range(), "guard", refContractArgs->at(2));
+                    valid = false;
+                }
+            }
+            if (valid && guard != RefGuardKind::kNone && access != RefAccessMode::kGuarded) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractGuardRequires, ncd.range(), refContractArgs->at(2));
+                valid = false;
+            }
+            if (valid) {
+                m_actx.registry().annotations().markRefContract(m_actx.ctx().readTypes().store().desugaredTypeId(cls),
+                                                                referenceContractForAxes(*ownership, access, guard));
+            }
+        }
     }
     // Целевые C++-факты типа (C++-имя/шаблон/include/libs) — в контракт цели (`target`), НЕ в
     // языковую модель (R1/R37). Ключ — канонический (`TypeStore::cppFactsKeyOf`).
@@ -544,22 +606,26 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
             // в скоупе (анализатор имён).
             if (member->kind() == ParserToken::Kind::FuncDecl) {
                 auto& f = static_cast<FuncDecl&>(*member);
+                f.m_nativeInterfaceMember = true;
                 // Статический член нативного класса: C++-объявление не эмитится, а C++-имя и
                 // `@[include@]` кодоген берёт из типа-владельца (`m_nativeOwner`). Отдельной
                 // нативной привязки у члена НЕТ: проекция владельца — единственный источник.
                 f.m_nativeOwner = cls;
                 const TemplateBinders memberBinders = combinedBinders(classBinders, f);
-                const bool isVirtual = f.has_attr(m_actx.ctx().attrs(), attr::Virtual) || f.has_attr(m_actx.ctx().attrs(), attr::Override);
+                const bool isVirtual = semantic::methodDeclaresVirtual(m_actx.ctx().attrs(), f);
                 const auto ft = semantic::registerMethodSignature(m_actx, cls, staticKey, f, memberBinders, "static member", bare, isVirtual);
                 if (!ft) {
                     continue;
+                }
+                if (!f.hasBody()) {
+                    analyzeCallableDefaults(f);
                 }
                 Symbol ss;
                 ss.name = stableSymbolName(mname);
                 ss.type = QualType::fromTypeId(*ft);
                 ss.decl = member.get();
                 ss.storage = Storage::Static;
-                ss.overloads.push_back(SymbolOverload{*ft, callableParamInfo(f), member.get()});
+                ss.overloads.push_back(f.declId()); // запись уже создана registerMethodSignature (тот же DeclId)
                 const DeclResult sr = m_actx.symbols().declareOrComplete(ss);
                 if (sr == DeclResult::AlreadyRegistered) {
                     continue; // идемпотентная повторная регистрация (ромбовидный/повторный импорт)
@@ -595,7 +661,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                     m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStaticMemberIs, vd.range(), bare);
                     continue;
                 }
-                m_actx.registry().methods().addMethod(cls, staticKey, memberFn);
+                m_actx.registry().methods().addMethod(cls, staticKey, memberFn, vd.declId(), {}, {}, {}, Visibility::Public);
                 Symbol ss;
                 ss.name = stableSymbolName(mname);
                 ss.type = fieldState;
@@ -617,8 +683,9 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
         const MethodKey& ikey = instanceKey;
         if (member->kind() == ParserToken::Kind::FuncDecl) {
             auto& f = static_cast<FuncDecl&>(*member);
+            f.m_nativeInterfaceMember = true;
             const TemplateBinders memberBinders = combinedBinders(classBinders, f);
-            const bool isVirtual = f.has_attr(m_actx.ctx().attrs(), attr::Virtual) || f.has_attr(m_actx.ctx().attrs(), attr::Override);
+            const bool isVirtual = semantic::methodDeclaresVirtual(m_actx.ctx().attrs(), f);
             // Оператор-метод нативного класса: валидация формы + запись в MethodTable — общей точкой
             // `registerMemberOperator` (та же, что у user-record); иначе объявление принималось бы
             // МОЛЧА (асимметрия).
@@ -631,13 +698,18 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                 if (f.text() == op::boolConversionFunctionName() && !semantic::validateBoolConversionDecl(m_actx.ctx(), f, /*isMember=*/true)) {
                     continue;
                 }
-                if (!f.hasBody() && !f.m_type) {
+                const std::string ctorName{utils::shortNameOf(utils::stripTypeSigil(trustName))};
+                if (!f.hasBody() && !f.m_type && bare != ctorName) {
                     m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeMethod, f.range(), bare);
                     continue;
                 }
                 if (!semantic::registerMethodSignature(m_actx, cls, ikey, f, memberBinders, "method", bare, isVirtual)) {
                     continue;
                 }
+            }
+            semantic::applyMethodAnalyticAttrs(m_actx, f, bare);
+            if (!f.hasBody()) {
+                analyzeCallableDefaults(f);
             }
             if (f.bindsNativeCpp()) {
                 // Нативная привязка члена — делегат целевого C++-вызова (R37): `%seq_at` (проверяемая
@@ -650,6 +722,12 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
             }
         } else if (member->kind() == ParserToken::Kind::VarDecl) {
             auto& vd = static_cast<VarDecl&>(*member);
+            if (vd.has_attr(m_actx.ctx().attrs(), attr::Container)) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticContainerNotTemplate, vd.range(), bare);
+            }
+            if (vd.has_attr(m_actx.ctx().attrs(), attr::Releases)) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReleasesNotMethod, vd.range(), bare);
+            }
             const auto ftype = resolveClassFieldType(m_actx, vd, bare);
             if (!ftype) {
                 continue;
@@ -659,7 +737,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMemberIs, vd.range(), bare);
                 continue;
             }
-            m_actx.registry().methods().addMethod(cls, ikey, memberFn, {}, {}, {}, vd.visibility);
+            m_actx.registry().methods().addMethod(cls, ikey, memberFn, vd.declId(), {}, {}, {}, vd.visibility);
         }
     }
 
@@ -704,6 +782,10 @@ void DeclAnalyzer::validateClassBases(ClassDecl& ncd, std::string_view typeName)
         }
         if (!m_actx.ctx().readTypes().store().isRecordType(baseId)) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBaseType, base.type->range(), baseText, typeName);
+            continue;
+        }
+        if (m_actx.ctx().readTypes().store().isFinalType(baseId)) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBaseIsFinal, base.type->range(), baseText);
         }
     }
 }

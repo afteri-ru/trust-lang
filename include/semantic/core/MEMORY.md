@@ -2,7 +2,7 @@
 
 > scope: include/semantic/core
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -10,7 +10,7 @@
 Ядро обхода: `NameResolutionPass` владеет обходом и скоуп-стеком и издаёт события; анализаторы подключаются
 через `InlineAnalysisHook`, `SemanticPassRunner` — упорядоченный реестр хуков. `AnalysisContext` — агрегат
 без логики: `SymbolTable` + `NamespaceScope`, `TypeResolution` (резолв типов/модульных ссылок), `ExprFacts`
-(type-state), `AnalysisState` (LSP-проекция, module-набор). `captureLastResult` — пре-семантический проход.
+(type-state), `AnalysisState` (LSP-проекция, module-набор, recovery-факты, ожидаемые типы выражений). `captureLastResult` — пре-семантический проход.
 Детали зон — в `MEMORY.md` подкаталогов `decl/`, `typer/`, `ref/`, `verify/`.
 
 ## Facts and invariants
@@ -30,6 +30,13 @@
   `:TypeInfo` и только при доступном приёмнике (символ `$0` в класс-скоупе метода); вне метода —
   ошибка. `$0` сначала синтаксический `ArgRefExpr` (role-unresolved); семантика по контексту понижает
   его до `SelfExpr` (приёмник `(*this)`) или диагностирует недоступность; отличать по Kind, не по тексту.
+- **⚠ Встроенные вызываемые операции и квалифицированный член — идентичность из name resolution (R68):**
+  поиск имени материализует `IdentName::resolvedBuiltin` (intrinsic/runtime-символ по единому дескриптору
+  `analysis/builtin_catalog.hpp::builtinCallableByName`) и `IdentName::resolvedStaticOwner` (тип-владелец
+  `Type::member` — статическая или явная instance-форма; резолв типовой части — `lookupTypeName` +
+  `MethodTable`). Потребители (`call_typer`, `verify`, `function_attrs`, `typer_base`) читают категорию/сигнатуру
+  операции по `DeclId`/дескриптору, а не по тексту callee; имя владельца квалифицированного члена
+  и builtin-идентичность потребителями не переразрешаются.
 - **⚠ `resolveTypeRef` разрешает и МАТЕРИАЛИЗУЕТ факт в узле аннотации:** identity пишется в
   `IdentName::resolvedTypeId`, полный тип с квалификаторами — в `IdentType::resolvedState` (ОДИН раз, кэш).
   Анализаторы не переприменяют attrs аннотации — только attrs узла объявления (`applyRefAttrs`). Кодоген

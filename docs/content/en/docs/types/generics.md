@@ -15,14 +15,18 @@ extension: they are expanded before the AST and the type system, do not see data
 replace generic programming.
 
 In *TrustLang*, generics are implemented in the current version through **type parameters** and their substitution in
-declarations of native template types and methods of collections/ranges. The "generic
-dispatcher function" model with runtime dispatch by types and a separate template syntax is not yet
-implemented (see the "What is not implemented" section below). Static generic functions (`<T> f(...)`)
-**are** implemented — see the "Generic functions" section.
+declarations of native template types and methods of collections/ranges. The call model is implemented:
+`x.f(y)` as sugar for a free function/extension (including the namespace-narrowed `Class::f`), lexical
+lookup without ADL, member/free conflict diagnostics, restricted receiver conversions, scope-aware generic
+bounds (checked in the declaration scope), and runtime selection for `:Variant`/type-set values.
+Static generic functions (`<T> f(...)`) **are** implemented — see the "Generic functions" section.
 
 ## Generic functions {#generic-functions}
 
-A function with type parameters (`<T>`, `<T,U>`) deduces them from the argument types at a call site.
+A function with type parameters (`<T>`, `<T,U>`) deduces them from the argument types at a call site,
+and parameters that occur in the return type are also deduced from the **target type** of the call when
+it is known (a variable/field annotation, assignment to an explicitly typed target, an explicit cast
+`:T(expr)`, a call argument with a concrete parameter type, a declared function return type).
 In C++ it is emitted as `template <typename T>`, and the call is instantiated with explicit type arguments:
 
 ```trust
@@ -34,8 +38,15 @@ v0 : Any := 5;
 v  : Any := id(v0);       # T := Any   -> c_id<trust::Any>(c_v0)  (:Any is a concrete type)
 ```
 
-If nothing can be deduced (e.g. `T` appears only in the return type) it is an explicit error
-(`cannot deduce template parameter ...`); a structural mismatch is `no matching overload`.
+A type parameter that occurs in the return type (including only there) is deduced from the target type:
+`r : Int32 := make()` for `<T> make(): T` gives `T := Int32`; `@return make()` in a function with a
+declared `:Int32` return type does the same. Without a target (`r := make()`) the parameter is not
+deduced — an explicit error (`cannot deduce template parameter ...`); an incompatible argument for a
+target-bound parameter is `no matching overload`, a constraint conflict is `conflicting deductions`,
+and a bound violation is `argument does not satisfy the bound ...`. The target type is matched with the return type structurally
+(`Vector<T>` ↔ `Vector<Int64>` → `T := Int64`); a bare value parameter allows the usual implicit
+conversions (`Int32 -> Int64`), while inside type constructors (containers) there are no conversions —
+invariance applies (`Vector<Int32>` is not compatible with `Vector<Int64>` — deduction conflict).
 Type packs (`<T...>`, `xs:T...`) are supported only as a trailing function parameter. The type of
 the pack slot may be a type-constructor application over the pack (zip pattern, e.g.
 `AsyncTask<T>...`): the pack parameter `T` is deduced from the corresponding argument of each element.
@@ -43,8 +54,8 @@ the pack slot may be a type-constructor application over the pack (zip pattern, 
 Inside the **body**, a type parameter bounded by a class (`<T:Base>`) *sees* the members of its bound:
 fields, methods, `[]` and declared operators are looked up from the head type of the single-branch bound,
 while the static type of the value stays the parameter (in C++ — `x.v()`, no cast to the class).
-Not supported: named/default arguments for generic functions, explicit template arguments at a call
-site (deduction is always automatic). Generic METHODS, generic OPERATORS (member and free with its own
+Explicit call template arguments use the form `:f<:T>(args)` (`:id<:Int32>(5)` → `id<int32_t>(5)`);
+named/default arguments are supported for free generic functions (including overloads), generic METHODS and generic `()`/`[]` OPERATORS. Generic METHODS, generic OPERATORS (member and free with its own
 bound) and generic LAMBDAS (`<T> [](x:T):T`; the value is a nominal closure type, a named closure
 class in C++) **are supported**. See [Functions](funcs/#overload) for overload resolution details.
 

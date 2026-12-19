@@ -1,0 +1,21 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R29: вещественное → целое и Float64 → Float32 — потеря точности/диапазона запрещена
+# (TYPE.md: narrowing только явным кастом); литерал `2.9` в `Int32` — тоже ошибка.
+\std();
+@main(): Int32 := {
+    $x : Int32 := 2.9;
+    $y : Float64 := 2.9;
+    $z : Int32 := y;
+    $w : Int8 := y;
+    $f : Float32 := y;
+    @return 0;
+};
+
+# CHECK: error: value of type 'Float64' cannot be narrowed to 'Int32' (use cast :Int32(expr))
+# CHECK: fix-it: replace with ':Int32(2.9)'
+# CHECK: error: value of type 'Float64' cannot be narrowed to 'Int32' (use cast :Int32(expr))
+# CHECK: fix-it: replace with ':Int32($y)'
+# CHECK: error: value of type 'Float64' cannot be narrowed to 'Int8' (use cast :Int8(expr))
+# CHECK: error: value of type 'Float64' cannot be narrowed to 'Float32' (use cast :Float32(expr))
+# CHECK: fix-it: replace with ':Float32($y)'

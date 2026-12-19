@@ -15,16 +15,14 @@ namespace trust {
 
 // X(id, supported): C++ — основной (полный) бэкенд, каждая операция представления поддержана.
 #define TRUST_CPP_REPRESENTATION_TABLE(X) \
-    X(DerefStaticUnique, true)            \
     X(DerefUniqueChecked, true)           \
     X(DerefSharedLocked, true)            \
     X(DerefWeakUpgrade, true)             \
-    X(DerefReferenceDirect, true)         \
     X(DerefPtrChecked, true)              \
     X(DerefOptionalUnwrap, true)          \
     X(DerefUserOperator, true)            \
     X(RefMakeWeak, true)                  \
-    X(RefMakeDependent, true)             \
+    X(RefMakeReference, true)             \
     X(RefCopyValue, true)                 \
     X(CovariantSharedUpcast, true)        \
     X(CovariantPtrUpcast, true)           \

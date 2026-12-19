@@ -30,6 +30,7 @@
 #include "types/names.hpp"
 #include "types/type_data.hpp"
 #include "types/access_policy.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/type_id.hpp"
 #include "types/type_read.hpp"
 #include "types/typekind.hpp"
@@ -53,21 +54,7 @@ namespace trust {
 
 namespace {
 
-/// Ключ канонического объявления. `value` — упакованное значение `DeclId` либо адрес узла без
-/// `DeclId`; `synthetic` отделяет домены (у `DeclId` заняты все 64 бита, поэтому тег — отдельное
-/// поле, а не старший бит значения: иначе ключи доменов могли бы совпасть).
-struct FuncKey {
-    std::uint64_t value = 0;
-    bool synthetic = false;
-
-    friend bool operator<(const FuncKey& a, const FuncKey& b) {
-        if (a.synthetic != b.synthetic) {
-            return a.synthetic < b.synthetic;
-        }
-        return a.value < b.value;
-    }
-    friend bool operator==(const FuncKey& a, const FuncKey& b) { return a.synthetic == b.synthetic && a.value == b.value; }
-};
+/// Ключ канонического объявления — его единственная идентичность `DeclId` (R68/R23).
 
 /// `as<T>()` — ICE при несовпадении kind; анализатор проверяет вид явно.
 template <typename T>
@@ -215,7 +202,7 @@ struct Summary {
 };
 
 struct Edge {
-    FuncKey callee{};
+    DeclId callee{};
     Target receiver = Target::None;
     std::vector<Target> argTargets;
     std::vector<bool> argRefLike;
@@ -278,7 +265,7 @@ struct ResolvedCall {
     bool unresolved = false;
     /// Вызов полиморфный (`@[virtual@]`/`@[override@]`): фактическая реализация определяется
     /// динамическим типом объекта, поэтому тело статически выбранного метода НЕ является
-    /// контрактом эффектов (R1: факт виртуальности — `CallableSignature::isVirtual`, `types/call`).
+    /// контрактом эффектов (R1: факт виртуальности — `CallableOverload::isVirtual`, `types/call`).
     bool virtualDispatch = false;
 };
 
@@ -298,7 +285,7 @@ const FuncDecl* freeCallTarget(const CallExpr& call, bool& isTypeCtor) {
     return (ident->resolvedDecl != nullptr && ident->resolvedDecl->is<FuncDecl>()) ? ident->resolvedDecl->as<FuncDecl>() : nullptr;
 }
 
-ResolvedCall resolveMethodCall(const TypeReadModel& reg, const std::map<FuncKey, FunctionRecord>& records, const Binary& memberAccess, TypeId objectType) {
+ResolvedCall resolveMethodCall(const TypeReadModel& reg, const std::map<DeclId, FunctionRecord>& records, const Binary& memberAccess, TypeId objectType) {
     ResolvedCall out;
     const auto* call = asNode<CallExpr>(memberAccess.m_right.get());
     if (call == nullptr || call->m_callee == nullptr || call->m_callee->kind() != ParserToken::Kind::Ident || objectType == INVALID_TYPE_ID) {
@@ -318,12 +305,12 @@ ResolvedCall resolveMethodCall(const TypeReadModel& reg, const std::map<FuncKey,
         return out;
     }
     out.native = info->isNative;
-    const CallableSignature* chosen = nullptr;
+    const CallableOverload* chosen = nullptr;
     if (info->entries.size() == 1) {
         chosen = &info->entries.front();
     } else {
-        for (const CallableSignature& entry : info->entries) {
-            if (entry.signature == call->resolvedSignature) {
+        for (const CallableOverload& entry : info->entries) {
+            if (entry.signature == call->selection.effectiveSignature) {
                 chosen = &entry;
                 break;
             }
@@ -334,7 +321,7 @@ ResolvedCall resolveMethodCall(const TypeReadModel& reg, const std::map<FuncKey,
         return out;
     }
     out.virtualDispatch = chosen->isVirtual;
-    const auto it = records.find(FuncKey{chosen->decl.value(), false});
+    const auto it = records.find(chosen->decl);
     if (it == records.end() || it->second.node.decl == nullptr) {
         out.unresolved = !out.native;
         return out;
@@ -580,14 +567,14 @@ class FunctionAttrsPass {
 
     std::unordered_map<const AstNodeBase*, DeclInfo> m_declInfo;
     StructureIndex m_structure;
-    std::map<FuncKey, FunctionRecord> m_records;
+    std::map<DeclId, FunctionRecord> m_records;
     AstCallGraph m_graph;
     const std::vector<AstNodePtr>* m_roots = nullptr;
     /// Захваты лямбд: их применимость к функциональным атрибутам проверяет name resolution
     /// (захваты не входят в `children()`, а module-level лямбды могут быть вне verify-roots).
     std::unordered_set<const AstNodeBase*> m_captureNodes;
 
-    [[nodiscard]] FuncKey keyOf(const FuncDecl& f) const;
+    [[nodiscard]] DeclId keyOf(const FuncDecl& f) const;
     /// Добавить call-ребро, отсутствующее в эффектах тела (ctor): участвует только в потоковой решётке.
     void addThreadOnlyEdge(const FuncDecl& caller, const FuncDecl& callee, MapperRange range);
     [[nodiscard]] bool isMethod(const FuncDecl& f) const;
@@ -692,7 +679,7 @@ class BodyEffects {
     [[nodiscard]] std::vector<bool> argumentRefLike(const CallExpr& call) const;
     [[nodiscard]] bool groupHasManual(const FuncDecl& target, AttrId id) const;
 
-    [[nodiscard]] std::vector<const AstNodeBase*> boundArgs(const CallExpr& call) const;
+    [[nodiscard]] std::vector<const AstNodeBase*> argumentValues(const CallExpr& call) const;
 };
 
 void BodyEffects::collect() {
@@ -861,6 +848,13 @@ void BodyEffects::walkNode(const AstNodeBase& node) {
     if (node.is<FuncDecl>()) {
         return; // вложенная функция/лямбда анализируется отдельным узлом
     }
+    if (node.kind() == ParserToken::Kind::ReturnStmt) {
+        // `@return _;` — none-возврат: не значение и не обращение к имени (для Void — пустой return).
+        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value && !isNoneMarker(jump->m_value.get())) {
+            walkNode(*jump->m_value);
+        }
+        return;
+    }
     if (node.kind() == ParserToken::Kind::EmbedExpr) {
         // `{% ... %}` — unsafe-блок: содержимое (сырой C++) не анализируется, поэтому любые
         // эффекты (чтение/запись глобального состояния, бросок, побочные действия) считаются
@@ -871,7 +865,7 @@ void BodyEffects::walkNode(const AstNodeBase& node) {
     }
     if (node.kind() == ParserToken::Kind::ThrowStmt) {
         markThrow(node.range());
-        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value) {
+        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value && !isNoneMarker(jump->m_value.get())) {
             walkNode(*jump->m_value);
         }
         return;
@@ -1075,7 +1069,9 @@ void BodyEffects::handleBinary(const Binary& bin) {
 void BodyEffects::handleFreeCall(const CallExpr& call) {
     walkArguments(call);
     if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
-        if (const auto intrinsic = findIntrinsicByName(requiredText(*call.m_callee)); intrinsic.has_value() && *intrinsic == IntrinsicId::kIif) {
+        const auto* calleeIdent = call.m_callee->as<IdentName>();
+        const auto descriptor = calleeIdent != nullptr ? builtinCallableOfDecl(calleeIdent->resolvedBuiltin) : std::nullopt;
+        if (descriptor.has_value() && descriptor->intrinsic() == IntrinsicId::kIif) {
             // `_iif_(cond, then, else)`: ленивый выбор значения; для консервативной оценки
             // эффектов учитываем условие и обе ветви (как обычные аргументы), не помечая тело
             // непрозрачным из-за отсутствующего символа интринсика.
@@ -1140,7 +1136,7 @@ void BodyEffects::handleMethodCall(const Binary& memberAccess) {
 }
 
 bool BodyEffects::groupHasManual(const FuncDecl& target, AttrId id) const {
-    const FuncKey key = m_pass.keyOf(target);
+    const DeclId key = m_pass.keyOf(target);
     const auto it = m_pass.m_records.find(key);
     if (it == m_pass.m_records.end()) {
         return m_pass.hasManual(target, id);
@@ -1217,18 +1213,19 @@ void BodyEffects::applyNative(const CallExpr& call, Target receiver, bool hasRec
 }
 
 void BodyEffects::walkArguments(const CallExpr& call) {
-    for (const AstNodeBase* arg : boundArgs(call)) {
+    for (const AstNodeBase* arg : argumentValues(call)) {
         if (arg != nullptr) {
             walkNode(*arg);
         }
     }
 }
 
-std::vector<const AstNodeBase*> BodyEffects::boundArgs(const CallExpr& call) const {
+std::vector<const AstNodeBase*> BodyEffects::argumentValues(const CallExpr& call) const {
     std::vector<const AstNodeBase*> out;
-    if (call.boundArgs.has_value()) {
-        out.reserve(call.boundArgs->size());
-        for (const BoundArgument& arg : *call.boundArgs) {
+    if (call.callResolution.hasBoundArguments()) {
+        const std::span<const BoundArgument> boundArguments = call.callResolution.boundArguments();
+        out.reserve(boundArguments.size());
+        for (const BoundArgument& arg : boundArguments) {
             out.push_back(arg.value);
         }
         return out;
@@ -1251,7 +1248,7 @@ std::vector<const AstNodeBase*> BodyEffects::boundArgs(const CallExpr& call) con
 
 std::vector<Target> BodyEffects::argumentTargets(const CallExpr& call) const {
     std::vector<Target> out;
-    for (const AstNodeBase* arg : boundArgs(call)) {
+    for (const AstNodeBase* arg : argumentValues(call)) {
         Target target = targetOf(arg);
         out.push_back(target == Target::None ? Target::Local : target);
     }
@@ -1260,7 +1257,9 @@ std::vector<Target> BodyEffects::argumentTargets(const CallExpr& call) const {
 
 std::vector<bool> BodyEffects::argumentRefLike(const CallExpr& call) const {
     std::vector<bool> out;
-    const auto* fd = call.resolvedSignature != INVALID_TYPE_ID ? m_pass.m_reg.store().getTypeDataAs<FunctionTypeData>(call.resolvedSignature) : nullptr;
+    const auto* fd = call.selection.effectiveSignature != INVALID_TYPE_ID
+                         ? m_pass.m_reg.store().getTypeDataAs<FunctionTypeData>(call.selection.effectiveSignature)
+                         : nullptr;
     if (fd == nullptr) {
         return out;
     }
@@ -1365,7 +1364,7 @@ void ThreadWalker::checkCallee(const FuncDecl* target, std::string_view name, Ma
     if (m_pass.groupHasManualThread(*target)) {
         return; // явный контракт @[thread@] (ручной или доверенный импорт)
     }
-    const FuncKey key = m_pass.keyOf(*target);
+    const DeclId key = m_pass.keyOf(*target);
     const auto it = m_pass.m_records.find(key);
     if (it != m_pass.m_records.end() && it->second.node.decl != nullptr && it->second.node.decl->hasBody() &&
         m_pass.autoThreadEligible(*it->second.node.decl)) {
@@ -1380,8 +1379,14 @@ void ThreadWalker::walkNode(const AstNodeBase& node) {
     if (node.is<FuncDecl>()) {
         return;
     }
+    if (node.kind() == ParserToken::Kind::ReturnStmt) {
+        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value && !isNoneMarker(jump->m_value.get())) {
+            walkNode(*jump->m_value);
+        }
+        return;
+    }
     if (node.kind() == ParserToken::Kind::ThrowStmt) {
-        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value) {
+        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value && !isNoneMarker(jump->m_value.get())) {
             walkNode(*jump->m_value);
         }
         return;
@@ -1546,7 +1551,7 @@ void ThreadWalker::handleFreeCall(const CallExpr& call) {
                 if (candidate == nullptr) {
                     continue;
                 }
-                if (call.resolvedSignature != INVALID_TYPE_ID && m_actx.types().buildFuncType(*candidate) == call.resolvedSignature) {
+                if (call.selection.effectiveSignature != INVALID_TYPE_ID && m_actx.types().buildFuncType(*candidate) == call.selection.effectiveSignature) {
                     ctor = candidate;
                     break;
                 }
@@ -1659,12 +1664,10 @@ void ThreadWalker::handleBinary(const Binary& bin) {
     }
 }
 
-FuncKey FunctionAttrsPass::keyOf(const FuncDecl& f) const {
+DeclId FunctionAttrsPass::keyOf(const FuncDecl& f) const {
     const DeclId id = m_symbols.canonicalDeclOf(f.declId());
-    if (id.isValid()) {
-        return FuncKey{id.value(), false};
-    }
-    return FuncKey{reinterpret_cast<std::uint64_t>(&f), true};
+    EXPECT(id.isValid() && "function attributes require a DeclId on every function declaration");
+    return id;
 }
 
 void FunctionAttrsPass::addThreadOnlyEdge(const FuncDecl& caller, const FuncDecl& callee, MapperRange range) {
@@ -1870,7 +1873,7 @@ void FunctionAttrsPass::collectStructure(const std::vector<AstNodePtr>& roots) {
 }
 
 void FunctionAttrsPass::collectFunction(const FuncDecl& fn) {
-    const FuncKey key = keyOf(fn);
+    const DeclId key = keyOf(fn);
     FunctionNode& node = m_records[key].node;
     node.aliases.push_back(&fn);
     if (node.decl == nullptr || (!node.decl->hasBody() && fn.hasBody())) {
@@ -1916,7 +1919,7 @@ void FunctionAttrsPass::run(const std::vector<AstNodePtr>& roots) {
 void FunctionAttrsPass::buildCallGraph() {
     // Единый граф вызовов: узлы — канонические объявления, рёбра — вызовы (включая ctor,
     // помеченные `purityOpaque`). Порядок узлов — порядок `m_records` (std::map).
-    std::map<FuncKey, std::size_t> indexOf;
+    std::map<DeclId, std::size_t> indexOf;
     m_graph.nodes.reserve(m_records.size());
     for (const auto& [key, record] : m_records) {
         indexOf.emplace(key, m_graph.nodes.size());
@@ -2005,7 +2008,7 @@ bool FunctionAttrsPass::autoThreadEligible(const FuncDecl& fn) const {
     if (fn.m_templateParams.has_value()) {
         return false; // доказательство обобщённого тела не является контрактом инстанцирования
     }
-    if (fn.has_attr(m_attrs, attr::Virtual) || fn.has_attr(m_attrs, attr::Override) || fn.has_attr(m_attrs, attr::Coroutine)) {
+    if (semantic::methodDeclaresVirtual(m_attrs, fn) || fn.has_attr(m_attrs, attr::Coroutine)) {
         return false; // динамическая диспетчеризация/корутина: авто-контракт не гарантируется
     }
     return true;
@@ -2016,7 +2019,7 @@ bool FunctionAttrsPass::groupHasManualThread(const FuncDecl& fn) const {
     if (!threadId.has_value()) {
         return false;
     }
-    const FuncKey key = keyOf(fn);
+    const DeclId key = keyOf(fn);
     const auto it = m_records.find(key);
     if (it == m_records.end()) {
         return hasManual(fn, *threadId);
@@ -2058,7 +2061,7 @@ bool FunctionAttrsPass::declThreadSafe(const AstNodeBase* decl, const AstNodeBas
         }
         const TypeStore& store = m_reg.store();
         const TypeId base = store.desugaredTypeId(type);
-        if (isThreadSafeAccessPolicy(store, accessPolicyOf(store, type)) || isThreadSafeAccessPolicy(store, accessPolicyOf(store, base))) {
+        if (isThreadSafeAccessPolicy(store, refAccessPolicyOf(store, type)) || isThreadSafeAccessPolicy(store, refAccessPolicyOf(store, base))) {
             return true;
         }
     }
@@ -2266,7 +2269,7 @@ void FunctionAttrsPass::reportAndInfer() {
         std::string text2; ///< второй аргумент диагностики (имя поля для MutableField)
     };
     std::vector<Pending> pending;
-    std::vector<FuncKey> contradictedManual;
+    std::vector<DeclId> contradictedManual;
     const auto constId = lookup(attr::FuncConst);
     const auto pureId = lookup(attr::FuncPure);
     const auto noexceptId = lookup(attr::NoExcept);
@@ -2584,7 +2587,7 @@ void FunctionAttrsPass::reportAndInfer() {
     }
 
     // Ручной атрибут на непрозрачном теле (native/import) не доказуем и не опровергнут — информационно.
-    const auto contradicted = [&contradictedManual](FuncKey key) {
+    const auto contradicted = [&contradictedManual](DeclId key) {
         return std::find(contradictedManual.begin(), contradictedManual.end(), key) != contradictedManual.end();
     };
     for (const auto& [key, record] : m_records) {
@@ -2831,7 +2834,7 @@ bool FunctionAttrsPass::autoContractEligible(const FuncDecl& fn) const {
     if (fn.text() == "main" || fn.text() == "@main" || fn.text().ends_with(moduleEntrySuffix())) {
         return false;
     }
-    if (fn.has_attr(m_attrs, attr::Virtual) || fn.has_attr(m_attrs, attr::Override) || fn.has_attr(m_attrs, attr::Coroutine)) {
+    if (semantic::methodDeclaresVirtual(m_attrs, fn) || fn.has_attr(m_attrs, attr::Coroutine)) {
         return false;
     }
     if (fn.m_templateParams.has_value()) {

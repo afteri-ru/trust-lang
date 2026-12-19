@@ -1,0 +1,40 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+
+# Вывод типового параметра, встречающегося в типе возврата, по целевому типу:
+# аннотация переменной и объявленный возврат задают цель вызова.
+\std();
+<T> make(a: Int32): T := { @return a; };
+<T> id(x: T): T := { @return x; };
+<T> makeVec(a: T): Vector<T> := {
+    v : Vector<T> := [a,];
+    @return v;
+};
+<T> :Box ::= :Class{
+    <U> get(): U := { @return 1:Int32; };
+};
+:Static ::= :Class{
+    <U> @::make(): U := { @return 1:Int32; };
+};
+produce(): Int32 := {
+    @return make(1);
+};
+
+@main(): Int32 := {
+    a : Int32 := make(1);
+    b : Int64 := id(1:Int32);
+    c : Vector<Int64> := makeVec(1:Int32);
+    bx : Box<Int32> := Box();
+    d : Int32 := bx.get();
+    e : Int32 := Static::make();
+    f : Int32 := produce();
+    @return 0;
+}
+
+# GEN: return make<int32_t>(static_cast<int32_t>(1));
+# GEN: make<int32_t>(static_cast<int32_t>(1))
+# GEN: id<int64_t>(static_cast<int64_t>(1))
+# GEN: makeVec<int64_t>(static_cast<int64_t>(1))
+# GEN: (bx).get<int32_t>()
+# GEN: Static::make<int32_t>()
+# GEN: f = produce();

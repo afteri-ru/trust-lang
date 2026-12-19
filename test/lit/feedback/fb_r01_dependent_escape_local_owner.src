@@ -6,7 +6,8 @@
 Node ::= :Class {
     v: Int32 := 7;
 };
-leak(): @[reftype("dependent")@] Node := {
+@[dependent@]
+leak(): @[reftype("ref")@] Node := {
     &* n := :Node();
     @return *n;
 };

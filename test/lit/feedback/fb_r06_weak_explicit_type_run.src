@@ -13,5 +13,5 @@ Node ::= :Class { v: Int32 := 1; };
     @print("has={}\n", w.has_value());
     @return 0;
 };
-# GEN: trust::Weak<trust::Shared<Node>>
+# GEN: std::weak_ptr<Node>
 # CHECK: has=true

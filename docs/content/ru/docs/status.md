@@ -7,6 +7,12 @@ tags: [overview, development, verification]
 ## Реализовано в текущей версии (0.7.0)
 
 - [x] Разработана [концепция синтаксиса](/ru/docs/syntax/concept/)
+- [x] Модель вызова: `x.f(y)` — только члены типа и расширения в области имени типа (`Class:: { ... }`,
+  в т.ч. для встроенных типов); явная замена члена `@[supersede@]`; единая сущность «член типа»
+  (тело класса, native-импорт, `=`-определение builtin, type-scope расширение — один путь регистрации);
+  обычные свободные функции через точку не вызываются (`f(x, y)`), без ADL; ограниченные конверсии
+  получателя, явная форма `X::m(x, y)`, scope-aware границы generic (definition-site), закрытый
+  рантайм-выбор для `:Variant` и набора-значения ([модель вызова](call-model/))
 - [x] Определён [синтаксис макросов](/ru/docs/syntax/macros/)
 - [x] Документирующие комментарии объявлений и полей record (`/** */`, `/**< ... */`, `##`, `##<`, `///`, `///<`) — [Комментарии](/ru/docs/syntax/comments/)
 - [x] Логические операторы: `&&`/`||` — операнды `Bool`; `!x` — логическое приведение к `Bool`
@@ -29,6 +35,7 @@ tags: [overview, development, verification]
 - [x] Generic-МЕТОДЫ: статические (`@::name`) и экземплярные (`.name`) — вывод типовых аргументов как у свободных generic-функций, C++-имя статического члена не манглируется (`Cls::name<T...>(...)`)
 - [x] Generic-ОПЕРАТОРЫ с собственными типовыми параметрами (member и free; free — с пользовательской границей): template-aware разрешение, C++ `requires` из границы, вывод типовых аргументов из операндов
 - [x] Generic-ЛЯМБДЫ `<T> [](x:T):T {...}`: closure-тип (C++ `auto`, не `std::function`), вывод `T` при вызове, немедленный вызов `( <T> lambda )(args)`
+- [x] Generic-функция как значение/указатель: явная инстанциация `&:f<:T,...>` (включая value-аргументы и type-pack) и вывод типовых аргументов из целевого типа (`:Function<...>` / синоним `:Handler ::- :Function<...>`) — значение `ptr<Function<...>>`, C++ `&name<args>`
 - [x] Псевдопеременная `$^` (результат последнего оператора/блока, включая хвост ветвей
   `if`/`match`/`try`/циклов; `try` без явных `catch` и тела лямбд) — [Именование объектов](syntax/naming/)
 - [x] Системное имя `$0` (текущий объект в теле метода)
@@ -67,24 +74,25 @@ tags: [overview, development, verification]
 
 ## Ссылки и управление памятью
 
-
-## Ссылки и управление памятью
-
-- [x] Виды ссылок: `value`, `shared`, `weak`, `unique` (в т.ч. `@[deleter@]`), `dependent`; нативные
-  `ptr`/`ref`/`rref`/`ptrptr`/`mptr` — только явным `@[reftype(...)@]`.
+- [x] Виды ссылок: `shared`, `weak`, `unique` (в т.ч. `@[deleter@]`); нативные
+  `ptr`/`ref`/`rref`/`mptr` — только явным `@[reftype(...)@]` (`@[dependent@]` — свойство представления;
+  `T**` — композиция `ptr<ptr<T>>`).
 - [x] Символические маркеры `&`/`&!`/`&*`/`&?` (и `^`-варианты константности привязки),
   авто-вывод вида при опущенном типе; правило «вид задаётся ровно в одной позиции».
 - [x] Операторы `*`/`*^`/`&`/`&^`/`:=:`; политики доступа `AccessMutex`/`AccessRwMutex`/`AccessSingleThread`;
   `with(...)`; `@[pin@]`; контракт `@[lifetime@]`; `@[dependent@]` и `-Wdependent-*`; диагностики
   рекурсивных ссылок `-Wrecursive-*`.
-- [x] Рантайм C++ (`trust::`): `Shared::borrow()/borrow_const()` (`SharedBorrowedRef`), `try_lock*`,
-  `alias()`, `use_count`/`owner_before`, demote при `use_count()==1` (из C++-кода; покрыто
-  unit-тестами рантайма). `shared_from_this()`/`weak_from_this()` доступны на уровне языка через
-  `@[enable_shared_from_this@]` на классе; in-place создание `shared` (`&* x := :T(args)`) не создаёт
-  временный объект.
-- [ ] Не реализовано на уровне языка: promote (`unique`→`shared`), atomic/intrusive backend
-  (`@[reftype(shared, AtomicPolicy)@]`), контейнеры ссылок, межпроцедурные займы и возврат view из
-  функции, `obj.*ref`, COW/clone, обёртка `not_null`, `try_lock`-синтаксис. `@[lifetime@]`
+- [x] Рантайм C++ (`trust::`): владение — стандартные типы (`std::shared_ptr`/`std::weak_ptr`/
+  `std::unique_ptr`); хелперы `checked_deref`, `lock`/`lock_const`, `weak_upgrade`, `has_value`,
+  `to_shared`/`to_unique`, единые фабрики `ref_from_value`/`ref_from_emplace`/`ref_from_emplace_as` по типу-владельцу
+  (`OwnerFactory`), касты `shared_downcast`/`shared_upcast`/`weak_downcast`, `adopt`/`unique_adopt`;
+  `Weak::lock()` — std-подобный upgrade (исключение — в точке
+  захвата); оператор `shared_from_this()`/`weak_from_this()` — через `@[enable_shared_from_this@]`
+  (`std::enable_shared_from_this`); in-place создание `shared` (`&* x := :T(args)`) без временного объекта.
+  Библиотечные модули: `atomic<T>` (`\atomic();` → `std::atomic<T>`, `atomic<shared<T>>` — C++20),
+  `IntrusivePtr<T>`/`IntrusiveBase` (`\intrusive();`, strong-only).
+- [ ] Не реализовано на уровне языка: контейнеры ссылок, межпроцедурные займы и возврат view из
+  функции, `obj.*ref`, синтаксис COW/clone, обёртка `not_null`, `try_lock`-синтаксис. `@[lifetime@]`
   валидируется как контракт; статический анализ регионов и escape-правила возврата — в разработке.
 
 ## Модули, группы и пакеты
@@ -146,4 +154,4 @@ tags: [overview, development, verification]
   исключение выражается явным перечислением имён либо экспорт-набором владельца
 - [x] Расширенный поиск имён (`... = ns, ns::sub;`): привязан к области
   видимости, наборы перегрузок сливаются, отдельной отмены нет (`... = _;` — ошибка)
-- [~] Полноценное ООП: виртуальные методы `@[virtual@]`/`@[override@]`, пользовательские конструкторы/деструкторы и статические члены (методы и данные, `Type::Name`) реализованы; базовые `:Struct`/`:Class` реализованы, см. [Классы](types/class/)
+- [~] Полноценное ООП: виртуальные методы `@[virtual@]`/`@[override@]`/`@[final@]`, пользовательские конструкторы/деструкторы и статические члены (методы и данные, `Type::Name`) реализованы; базовые `:Struct`/`:Class` реализованы, см. [Классы](types/class/)

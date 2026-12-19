@@ -11,6 +11,7 @@
 #include "ast/token_type.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
+#include "types/type/ref_type.hpp"
 #include "types/type_system.hpp"
 #include "types/types.hpp"
 #include "target/runtime_symbols.hpp"
@@ -118,13 +119,20 @@ template <typename>
 inline constexpr bool kUnhandledTypeData = false;
 } // namespace
 
-std::string TypeNameResolver::wrapRefKind(RefType refKind, std::string base, TypeId canonical) {
-    // Низкоуровневый const pointee (bit 26 TypeKind, `@[reftype@] ... ^`): квалификатор ЦЕЛИ
-    // кладётся на базу ДО обёртки вида — `const T&`/`const T*`/`Shared<const T>` (как в printCppName).
-    if (hasPointeeConstFlag(getTypeKind(canonical))) {
-        base = "const " + base;
+std::string TypeNameResolver::wrapRefKind(std::optional<RefType> refKind, std::string base, TypeId canonical) {
+    if (!refKind.has_value()) {
+        return base;
     }
-    return refTypeCppName(refKind, base);
+    // Обёртку вида (deleter/guarded-оси + низкоуровневый const pointee) строит ЕДИНЫЙ владелец.
+    auto rendered = renderCppRefWrapper(m_ectx.m_services.readTypes(), m_ectx.cppFactsView(), canonical, std::move(base));
+    if (!rendered) {
+        FAULT("{}", rendered.error());
+    }
+    return std::move(*rendered);
+}
+
+std::string TypeNameResolver::refWrapperName(RefType kind, std::string_view pointeeCpp) const {
+    return refTypeCppName(kind, pointeeCpp, m_ectx.cppFactsView().refCppTemplateOf(kind));
 }
 
 std::string TypeNameResolver::applyValueConst(const QualType& state, std::string name) {
@@ -139,7 +147,7 @@ TypeNameResolver::CppTypeName TypeNameResolver::resolveCppTypeId(QualType state)
         FAULT("UNKNOWN type (INVALID_TYPE_ID) reached code generation");
     }
     const TypeId canonical = m_ectx.m_services.readTypes().store().desugaredTypeId(type_id);
-    const RefType refKind = typeRefOf(canonical);
+    const std::optional<RefType> refKind = typeRefOf(canonical);
     const auto& data = m_ectx.m_services.readTypes().store().getTypeData(canonical);
     if (!data) {
         // Forward/incomplete: имя даёт единый принтер (descriptor-путь; отказ — ICE).
@@ -203,7 +211,7 @@ TypeNameResolver::CppTypeName TypeNameResolver::resolveCppTypeId(QualType state)
     return result;
 }
 
-TypeNameResolver::CppTypeNameResult TypeNameResolver::resolveViaPrinter(QualType state, TypeId type_id, TypeId canonical, RefType refKind) {
+TypeNameResolver::CppTypeNameResult TypeNameResolver::resolveViaPrinter(QualType state, TypeId type_id, TypeId canonical, std::optional<RefType> refKind) {
     auto cpp_name = CppTypeRenderer(m_ectx.m_services.readTypes(), m_ectx.cppFactsView()).render(canonical);
     if (!cpp_name) {
         FAULT("{}", cpp_name.error());
@@ -215,7 +223,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::resolveViaPrinter(QualType
     const bool ref_node = m_ectx.m_services.readTypes().store().isTypeDataKind(canonical, TypeDataKind::kRefType);
     const bool function_node = m_ectx.m_services.readTypes().store().isTypeDataKind(canonical, TypeDataKind::kFunction);
     const bool template_param = m_ectx.m_services.readTypes().store().isTemplateParamType(type_id);
-    if (!ref_node && !function_node && !template_param && refKind == RefType::kValue && m_ectx.m_services.readTypes().store().isUserDefinedType(type_id)) {
+    if (!ref_node && !function_node && !template_param && !refKind.has_value() && m_ectx.m_services.readTypes().store().isUserDefinedType(type_id)) {
         auto name = CppTypeRenderer(m_ectx.m_services.readTypes(), m_ectx.cppFactsView()).render(state);
         if (!name) {
             FAULT("{}", name.error());
@@ -228,7 +236,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::resolveViaPrinter(QualType
     return std::make_pair(std::move(*cpp_name), include);
 }
 
-TypeNameResolver::CppTypeNameResult TypeNameResolver::renderSimple(QualType state, TypeId type_id, TypeId canonical, RefType refKind) {
+TypeNameResolver::CppTypeNameResult TypeNameResolver::renderSimple(QualType state, TypeId type_id, TypeId canonical, std::optional<RefType> refKind) {
     const TypeReadModel& types = m_ectx.m_services.readTypes();
     // Тензор (в т.ч. абстрактный `:Tensor`/`:SparseTensor`) — отдельная категория (LibTorch), не шаблон.
     if (canonical == types.getType(type::Tensor) || canonical == types.getType(type::SparseTensor)) {
@@ -263,7 +271,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderRecord(QualType stat
     return std::make_pair(std::move(*name), std::string_view{});
 }
 
-TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTuple(QualType state, TypeId canonical, RefType refKind) {
+TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTuple(QualType state, TypeId canonical, std::optional<RefType> refKind) {
     const auto* tt = m_ectx.m_services.readTypes().store().getTypeDataAs<TupleTypeData>(canonical);
     EXPECT(tt != nullptr && "renderTuple: canonical type must be a tuple");
     std::string result = "trust::Tuple<";
@@ -292,7 +300,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTuple(QualType state
 // веток — альтернативы варианта; исключения `-` — анализаторная часть и на представление не влияют.
 // Структурная ветка (`~~`/`<~`) выражает границу/интерфейс, а не тип-значение; пользовательскую
 // позицию отвергает семантика (`representation_checks`), здесь — ICE (R62).
-TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTypeSet(QualType state, TypeId canonical, RefType refKind) {
+TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTypeSet(QualType state, TypeId canonical, std::optional<RefType> refKind) {
     const auto* set = m_ectx.m_services.readTypes().store().getTypeDataAs<TypeSetTypeData>(canonical);
     EXPECT(set != nullptr && "renderTypeSet: canonical type must be a type set");
     std::string result = "std::variant<";
@@ -317,7 +325,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTypeSet(QualType sta
     return std::make_pair(applyValueConst(state, wrapRefKind(refKind, std::move(result), canonical)), m_ectx.cppFactsView().preprocIncludeOf(canonical));
 }
 
-TypeNameResolver::CppTypeNameResult TypeNameResolver::renderNativeTemplate(QualType state, TypeId canonical, RefType refKind) {
+TypeNameResolver::CppTypeNameResult TypeNameResolver::renderNativeTemplate(QualType state, TypeId canonical, std::optional<RefType> refKind) {
     const std::string_view cppTpl = m_ectx.cppFactsView().nativeTemplateCppName(canonical);
     const auto& args = m_ectx.m_services.readTypes().store().nativeTemplateArgs(canonical);
     std::string result(cppTpl);
@@ -366,7 +374,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderNativeTemplate(QualT
     return std::make_pair(applyValueConst(state, wrapRefKind(refKind, std::move(result), canonical)), m_ectx.cppFactsView().preprocIncludeOf(canonical));
 }
 
-TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTensor(QualType state, TypeId canonical, RefType refKind) {
+TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTensor(QualType state, TypeId canonical, std::optional<RefType> refKind) {
     const TypeId canonicalTensor = m_ectx.m_services.readTypes().store().desugaredTypeId(canonical);
     const TypeId abstractTensor = m_ectx.m_services.readTypes().store().abstractTensorOf(canonicalTensor);
     EXPECT(abstractTensor != INVALID_TYPE_ID && "renderTensor: canonical type must be a tensor");

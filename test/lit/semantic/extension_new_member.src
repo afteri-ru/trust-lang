@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# R65: свободная функция в области имени типа (`C:: { ... }`) — НОВЫЙ член поверхности типа
+# (добавляется без атрибута); вызывается через `.` и эмитится свободной функцией `C$::name(...)`.
+\std();
+C ::= :Class { v: Int32 := 5; };
+C:: {
+    inc(x: @[reftype("ref")@] C, n: Int32): Int32 := { @return x.v + n; };
+};
+@main(): Int32 := {
+    c := C();
+    @print("{}\n", c.inc(7));
+    @return 0;
+};
+
+# GEN: C$::inc(
+# CHECK: 12

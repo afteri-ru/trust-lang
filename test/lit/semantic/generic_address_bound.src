@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Нарушение границы типового параметра при выводе из целевой сигнатуры адреса.
+<T:Integer> id(x: T): T := { @return x; };
+
+@main() := {
+    f : Function<:StrChar, :StrChar> := &id;
+}
+# CHECK: error: template argument for the address of generic function 'id' does not satisfy the bound:

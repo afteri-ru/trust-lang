@@ -52,6 +52,28 @@ std::optional<TypeId> TypeNameIndex::findExportByName(std::string_view name) con
     return found;
 }
 
+bool TypeNameIndex::hasCppTypeInScope(std::string_view scopePath, std::string_view name) const noexcept {
+    for (const auto& [registered, id] : m_name_to_id) {
+        if (registered.namespacePath != scopePath || registered.name != name) {
+            continue;
+        }
+        if (registered.visibility != VisibilityClass::Exported && registered.visibility != VisibilityClass::ModuleExport) {
+            continue;
+        }
+        const TypeId canonical = m_store.desugaredTypeId(id);
+        if (m_store.isBuiltinType(canonical) || m_store.isFilePrivate(id) || m_store.isProtected(id)) {
+            continue;
+        }
+        // Нативные C++-классы/шаблоны проецируются внешним C++-именем (DeclCppFacts/TypeCppFacts),
+        // а не Trust-именем в этой области — конфликта с Trust-namespace не создают.
+        if (m_store.isNativeClassType(canonical) || m_store.isNativeTemplateType(canonical)) {
+            continue;
+        }
+        return true;
+    }
+    return false;
+}
+
 bool TypeNameIndex::isBuiltinTypeName(std::string_view name) const noexcept {
     return m_builtin != nullptr && m_builtin->name_to_id.find(exportedKeyOf(name)) != m_builtin->name_to_id.end();
 }

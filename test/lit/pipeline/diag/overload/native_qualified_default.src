@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+
+# Native-функция с квалифицированным C++-именем (`%mylib::foo`) и default-аргументом:
+# default-аксессор эмитится в глобальной области (не в namespace внешней библиотеки) и
+# вызывается без квалификации чужого namespace; зависимый default получает значение параметра.
+\std();
+foo(a:Int32, b:Int32 = a + 1):Int32 := %mylib::foo...;
+@main():Int32 := {
+    y : Int32 := foo(.a = 3);
+    @return y;
+}
+# GEN-NOT: namespace mylib {
+# GEN: inline int32_t trust_default_
+# GEN: mylib::foo(

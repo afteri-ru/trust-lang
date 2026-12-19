@@ -192,8 +192,9 @@ in `if`/`match`, or a comparison with `false`.
 Unlike the `~` checks, it returns not `Bool` but a value of type `T`.
 
 - If the relation is **statically provable** (upcast/identity: the static type of `x` is `T` or its subtype),
-  the check is elided and `static_cast` is emitted (zero cost). The result keeps the reference kind only for
-  `ptr` (`T*`); for other sources (value / reference) the result is the VALUE `T`.
+  the check is elided and `static_cast` is emitted (zero cost). The result keeps the reference kind for
+  covariant kinds (`ptr`/`shared`/`weak` — unguarded form); for other sources (value / native reference)
+  the result is the VALUE `T`.
 - **Downcast** (the static type of `x` is a base and `T` is its descendant): `dynamic_cast` is emitted — a
   runtime check (`b: Base&; b ~> :Derived` yields a `Derived` value; `p: ptr Base; p ~> :Derived` — `Derived*`);
   on failure — the `Error` outcome for `~>` and the empty `_` for `~>?`.
@@ -285,7 +286,7 @@ b := y ?? 7;      # 7 (y is empty -> default value)
 ```
 
 A non-`Optional` left operand is a compile error. Coalescing an `Optional` of a reference value
-(`Optional<Shared<T>>`) is **not supported** in the current version — an explicit error.
+(`Optional<shared<T>>`) is **not supported** in the current version — an explicit error.
 
 ## Indexing `[]` and call `()`
 
@@ -307,6 +308,15 @@ and `_call_` (like the other operators; the correspondence table is in
 
 The form of the target C++ access is given by the implementation binding (`[]` → `obj[i]`,
 `()` → `obj(...)`, `[]=` → `obj.<member>(v)`, `[]:=` (write) → `obj.<member>(k, v)`).
+
+## Overloadable member access `.`
+
+`.` is an overloadable operator (the method `_dot_(name: StrChar): T`) that does not exist in C++.
+The semantics is a **fallback**: a declared field/method with the same name takes priority; `_dot_` is
+called only when the normal member lookup finds nothing. The member name is passed as a compile-time
+string literal, and all checking and selection are done by the analyzer (with no `_dot_` and no member
+— a compile-time error, never reaching codegen). See
+[Classes and structs](../types/class/#dot-operator) for details.
 
 
 

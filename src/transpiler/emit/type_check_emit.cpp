@@ -72,10 +72,9 @@ void CppTranspiler::emitTypeCheckPlan(MapperRange range, const TypeCheckPlan& pl
             return;
         }
         m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-        m_includes.recordRequiredInclude("#include <memory>");
-        append("(std::dynamic_pointer_cast<" + *cpp + ">((");
+        append("(trust::shared_downcast<" + *cpp + ">(");
         emitScrutinee();
-        append(").get_shared()) != nullptr)");
+        append(") != nullptr)");
         return;
     }
     case NominalRuntimeMode::kAnyExact: {
@@ -181,9 +180,9 @@ void CppTranspiler::emitTypeCheckPlanBinding(MapperRange range, const TypeCheckP
         return;
     }
     case MatchNarrowForm::kStaticShared:
-        m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        append("static_cast<bool>(");
         emitScrutinee();
-        append(".has_value()");
+        append(")");
         return;
     case MatchNarrowForm::kDynamicShared: {
         const std::optional<std::string> cpp = m_names.emitTypeName(plan.pattern);
@@ -192,10 +191,10 @@ void CppTranspiler::emitTypeCheckPlanBinding(MapperRange range, const TypeCheckP
             return;
         }
         m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-        m_includes.recordRequiredInclude("#include <memory>");
-        append("std::shared_ptr<" + *cpp + "> " + std::string(ptrName) + " = std::dynamic_pointer_cast<" + *cpp + ">((");
+        const std::string ownerCpp = m_names.refWrapperName(RefType::kShared, *cpp);
+        append(ownerCpp + " " + std::string(ptrName) + " = trust::shared_downcast<" + *cpp + ">(");
         emitScrutinee();
-        append(").get_shared())");
+        append(")");
         return;
     }
     }

@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R56 (краш-регресс call-model): неизвестное именованное поле агрегатной конструкции —
+# семантическая диагностика, а не ICE.
+\std();
+Point ::= :Struct{ x: Int32 := _; y: Int32 := _; };
+@main(): Int32 := {
+    p := Point(.z = 1);
+    @print("{}\n", p.x);
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error:

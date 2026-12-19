@@ -1,0 +1,58 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD/co && %trust -q --temp-dir $TD/co -c %s -o $TD/co/out.o > $TD/co/compile.log 2>&1'
+# RUN: TD=%t.dir && mkdir -p $TD/o2 $TD/o3
+# RUN: %run-if-full '%trust -q --temp-dir $TD/o2 --options "-O2" -o $TD/o2/refsafety %s'
+# RUN: %run-if-full '$TD/o2/refsafety > %t.o2'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/o3 --options "-O3" -o $TD/o3/refsafety %s'
+# RUN: %run-if-full '$TD/o3/refsafety > %t.o3'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=CHK < %t.o2'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=CHK < %t.o3'
+
+# R52: ссылочные safety-проверки остаются наблюдаемыми в артефакте на -O2/-O3
+# (оптимизатор не устраняет проверку): null-deref (`trust::checked_deref`), истёкшая weak
+# (`trust::weak_upgrade` + `trust::lock`), пустой Optional (`*opt` -> `.value()`).
+# Лёгкая фаза (всегда): реальный C++ кодогена содержит проверяемые формы.
+# Тяжёлая фаза (%run-if-full): проверки переживают оптимизацию и ловятся `{| ... |}`.
+
+\std();
+@[export("check")@]
+check():Void := {
+    p : @[reftype("ptr")@] Int32 := {% nullptr %};
+    {|
+        v := *p;
+        @print("unexpected {}\n", v);
+    |};
+    @print("null-deref-caught\n");
+
+    &* s := 7;
+    &? w := &? s;
+    s = _;
+    {|
+        v := **w;
+        @print("unexpected {}\n", v);
+    |};
+    @print("expired-weak-caught\n");
+
+    e : Optional<Int32> := _;
+    {|
+        v := *e;
+        @print("unexpected {}\n", v);
+    |};
+    @print("optional-unwrap-caught\n");
+};
+
+{% int reference_safety_checks_main_() {
+    check();
+    return 0;
+}
+%}
+
+# CHK: null-deref-caught
+# CHK: expired-weak-caught
+# CHK: optional-unwrap-caught
+
+# GEN: void check()
+# GEN: int reference_safety_checks_main_()
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

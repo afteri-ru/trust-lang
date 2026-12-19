@@ -23,7 +23,7 @@ namespace semantic {
 /// forward-record (`:T ::= :Struct ...;` без тела) из ДРУГОГО файла. Клиент модуля видит
 /// интерфейсный forward, даже если владелец определил тип в своём теле; в файле владельца forward
 /// до определения допустим (реестр доопределит тип позже, в т.ч. self-ссылки).
-/// Неполный тип допустим за невладеющей ссылкой (`ptr`/`ref`/`weak`/`shared`/`locker`);
+/// Неполный тип допустим за невладеющей ссылкой (`ptr`/`ref`/`weak`/`shared`);
 /// владеющая `unique` отвергается (C++ `unique_ptr` разрушает объект - нужен полный тип).
 void requireCompleteValueType(AnalysisContext& actx, const AstNodeBase* typeNode, QualType state, MapperRange range, std::string_view entity);
 

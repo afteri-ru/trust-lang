@@ -5,24 +5,39 @@
 #include "types/type_read.hpp"
 #include "semantic/verify/format_check.hpp"
 #include "semantic/typer/call_typer.hpp"
+#include "semantic/typer/extension_lookup.hpp"
+#include "semantic/typer/bound_extensions.hpp"
 #include "semantic/typer/container_typer.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/ref/thread_check.hpp"
 #include "semantic/typer/ellipsis.hpp"
 #include "semantic/solver.hpp"
 #include "semantic/typer/overload_call.hpp"
+#include "semantic/typer/call_resolver.hpp"
 #include "semantic/typer/native_string_conversion.hpp"
 #include "semantic/typer/operator_resolve.hpp"
 #include "semantic/typer/call_binding.hpp"
+#include "semantic/typer/expr_typer.hpp"
 #include "semantic/typer/arg_casts.hpp"
 #include "symbols/symbol_table.hpp"
 #include "semantic/typer/type_inference.hpp"
 #include "semantic/typer/template_param.hpp"
 #include "target/runtime_symbols.hpp"
 #include "target/target.hpp"
+#include "target/cpp_features.hpp"
+#include "target/cpp_standard.hpp"
 #include "target/type_cpp_facts.hpp"
 #include "types/call.hpp"
 #include "types/intrinsics.hpp"
+#include "types/type/ref_modifiers.hpp"
+#include "types/type/ref_operation.hpp"
+#include "semantic/typer/ref_op_diag.hpp"
+#include "types/type_subtype.hpp"
+#include "types/names/type_names.hpp"
+#include "types/group.hpp"
+#include "types/type_data.hpp"
+#include "types/type_read.hpp"
+#include "ast/ident_name.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ref_syntax.hpp"
 #include "ast/value_slots.hpp"
@@ -36,6 +51,7 @@
 #include "diag/registry.hpp"
 #include "semantic/diag.hpp"
 #include "types/type_system.hpp"
+#include "types/registry/builtin_callables.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
 #include <algorithm>
@@ -48,36 +64,6 @@ namespace trust {
 namespace {
 bool isStaticMemberSymbol(const Symbol& sym) {
     return sym.storage == Storage::Static && sym.decl != nullptr && sym.decl->is<FuncDecl>() && utils::isStaticName(sym.name);
-}
-
-/// Типовые аргументы вызова в порядке ОБЪЯВЛЕНИЯ (для явного `f<T...>(...)`): проекция привязок
-/// вывода. Общая для свободных generic-функций и generic-статических членов.
-void materializeResolvedTemplateArgs(AnalysisContext& actx, CallExpr& call, const FuncDecl& fdecl, const TemplateBindings& bindings) {
-    if (!fdecl.m_templateParams.has_value()) {
-        return;
-    }
-    for (const auto& tp : *fdecl.m_templateParams) {
-        if (!tp || !tp->is<TemplateParam>()) {
-            continue;
-        }
-        // Value-параметр (`<N:Int32>`) не типовой: в списке типовых аргументов вызова его нет.
-        if (tp->as<TemplateParam>()->isValueTemplateParam) {
-            continue;
-        }
-        // Единый путь: тот же TypeId параметра (с границей `T:Bound`), что и в scope сигнатуры.
-        const TypeId pid = semantic::templateParamTypeId(actx.types(), actx.registry(), static_cast<const TemplateParam&>(*tp), INVALID_TYPE_ID, 0, 0);
-        for (const auto& b : bindings) {
-            if (b.param != pid) {
-                continue;
-            }
-            if (b.isPack) {
-                call.resolvedTemplateArgs.insert(call.resolvedTemplateArgs.end(), b.types.begin(), b.types.end());
-            } else if (!b.types.empty()) {
-                call.resolvedTemplateArgs.push_back(b.types.front());
-            }
-            break;
-        }
-    }
 }
 
 struct FormatArgInfo {
@@ -279,6 +265,64 @@ void checkStdFormatArgs(AnalysisContext& actx, const std::string& fmt, const Ast
     }
 }
 
+/// Материализует формат-вызов как обычный вызов (R68): формат-строка — аргумент 0 (`boundArguments`,
+/// узел callee), затем фактические аргументы в синтаксическом порядке (обёртка `CallArgument`
+/// разворачивается). Отдельного формат-специфического аргумента/поля выбора нет.
+void bindFormatArguments(CallExpr& call, const AstNodeBase* formatArg) {
+    EXPECT(formatArg != nullptr && "format call: format-string argument node is required");
+    std::vector<BoundArgument> bound;
+    bound.reserve(1 + (call.m_args ? call.m_args->size() : 0));
+    bound.push_back(BoundArgument{formatArg, DeclId{}});
+    if (call.m_args) {
+        for (std::size_t i = 0; i < call.m_args->size(); ++i) {
+            const AstNodeBase* value = ast::argumentValueAt(call, i);
+            if (value != nullptr) {
+                bound.push_back(BoundArgument{value, DeclId{}});
+            }
+        }
+    }
+    call.callResolution.setBoundArguments(std::move(bound));
+}
+
+/// Сигнатура встроенной вызываемой операции по виду дескриптора (единый владелец, R68):
+/// сигнатуры print/format-семейства не строятся в точках вызова ad-hoc.
+TypeId builtinSignatureOf(AnalysisContext& actx, BuiltinSignatureKind kind, TypeId fmtType) {
+    if (kind == BuiltinSignatureKind::kNone) {
+        return INVALID_TYPE_ID;
+    }
+    const TypeId autoType = actx.ctx().readTypes().getType(type_generic::Auto);
+    EXPECT(autoType != INVALID_TYPE_ID && "builtin signature: Auto type is required for the variadic tail");
+    switch (kind) {
+    case BuiltinSignatureKind::kNone:
+        return INVALID_TYPE_ID;
+    case BuiltinSignatureKind::kPrintVariadic: {
+        const TypeId voidType = actx.ctx().readTypes().getType(type::Void);
+        EXPECT(voidType != INVALID_TYPE_ID && "print call: Void type is required for the builtin result");
+        return actx.registry().interner().getOrCreateFunctionType(voidType, {autoType}, autoType);
+    }
+    case BuiltinSignatureKind::kFormatPrintf: {
+        const TypeId fmt = fmtType != INVALID_TYPE_ID ? fmtType : actx.ctx().readTypes().getType(type::StrChar);
+        EXPECT(fmt != INVALID_TYPE_ID && "format call: StrChar type is required for the format string");
+        return actx.registry().interner().getOrCreateFunctionType(fmt, {fmt}, autoType);
+    }
+    case BuiltinSignatureKind::kFormatDynamic:
+        EXPECT(fmtType != INVALID_TYPE_ID && "format call: result type is required for the format string");
+        return fmtType != INVALID_TYPE_ID ? actx.registry().interner().getOrCreateFunctionType(fmtType, {fmtType}, autoType) : INVALID_TYPE_ID;
+    }
+    return INVALID_TYPE_ID;
+}
+
+/// Единый писатель выбора рантайм-операции: `DeclId` и вид сигнатуры — из дескриптора каталога
+/// (R68: категория/сигнатура не задаются в точках вызова ad-hoc).
+void applyRuntimeBuiltinSelection(AnalysisContext& actx, CallExpr& call, RuntimeSymbolId id, TypeId fmtType) {
+    const std::optional<BuiltinCallableDescriptor> descriptor = builtinCallableOfDecl(runtimeSymbolDeclId(id));
+    EXPECT(descriptor.has_value() && "runtime builtin operation must have a catalog descriptor");
+    if (!descriptor.has_value()) {
+        return;
+    }
+    applyCallSelection(call, descriptor->decl, builtinSignatureOf(actx, descriptor->signature(), fmtType), CallAxes{});
+}
+
 } // namespace
 
 void CallTyper::failCall(CallExpr& call) const {
@@ -287,7 +331,7 @@ void CallTyper::failCall(CallExpr& call) const {
 }
 
 bool CallTyper::typeIifCall(CallExpr& call) {
-    if (hasNamedArguments(call)) {
+    if (ast::hasNamedArguments(call)) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticIifNamed, call.range());
         failCall(call);
         return true;
@@ -330,10 +374,10 @@ bool CallTyper::typeIifCall(CallExpr& call) {
             return false;
         }
         const auto* c = node->as<CallExpr>();
-        if (c->resolvedSignature == INVALID_TYPE_ID) {
+        if (c->selection.effectiveSignature == INVALID_TYPE_ID) {
             return false;
         }
-        const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(c->resolvedSignature);
+        const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(c->selection.effectiveSignature);
         return fd != nullptr && fd->returnType == INVALID_TYPE_ID;
     };
     if (isVoidBranch(thenNode, thenT)) {
@@ -370,13 +414,14 @@ bool CallTyper::typeIifCall(CallExpr& call) {
     }
     const TypeId resultC = reg.store().desugaredTypeId(resultT);
     // Материализуем приведения ветвей к общему типу (кодоген не пересчитывает решение семантики).
-    call.argCasts.assign(3, INVALID_TYPE_ID);
+    std::vector<TypeId> casts(3, INVALID_TYPE_ID);
     if (thenC != resultC) {
-        call.argCasts[1] = resultT;
+        casts[1] = resultT;
     }
     if (elseC != resultC) {
-        call.argCasts[2] = resultT;
+        casts[2] = resultT;
     }
+    call.callResolution.setArgumentCasts(std::move(casts));
     call.resultState = QualType::fromTypeId(resultT);
     m_actx.facts().setExprType(&call, resultT);
     return true;
@@ -388,8 +433,9 @@ bool CallTyper::typeIifCall(CallExpr& call) {
 // (C++-ошибка не является диагностикой компилятора TrustLang). Default-значения лямбды
 // доступны только при НЕМЕДЛЕННОМ вызове inline-лямбды (directLambda != nullptr): в
 // функциональный тип они не входят.
-void CallTyper::checkFunctionValueCall(CallExpr& call, const FunctionTypeData& fd, const FuncDecl* directLambda) {
-    if (hasNamedArguments(call)) {
+void CallTyper::typeFunctionValueCall(CallExpr& call, const FunctionTypeData& fd, const FuncDecl* directLambda, DeclId callOperator,
+                                      TypeId callOperatorSignature) {
+    if (ast::hasNamedArguments(call)) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedArgumentsAreNot, call.range());
         failCall(call);
         return;
@@ -448,11 +494,20 @@ void CallTyper::checkFunctionValueCall(CallExpr& call, const FunctionTypeData& f
             }
         }
     }
+    EXPECT(callOperator.isValid() && "function value call: call-operator identity (DeclId) is required (R68)");
+    EXPECT(callOperatorSignature != INVALID_TYPE_ID && "function value call: call-operator signature is required (R68)");
+    if (callOperator.isValid() && callOperatorSignature != INVALID_TYPE_ID) {
+        CallableOverload opRecord;
+        opRecord.decl = callOperator;
+        opRecord.signature = callOperatorSignature;
+        m_actx.registry().callables().ensureOverload(std::move(opRecord));
+        applyCallSelection(call, callOperator, callOperatorSignature, CallAxes{CallSyntax::kDirect, CallCalleeKind::kIndirect});
+    }
     m_actx.facts().setExprType(&call, fd.returnType);
 }
-bool CallTyper::typeGenericCallable(CallExpr& call, TypeId signature, const FuncDecl* directLambda) {
+bool CallTyper::typeGenericCallable(CallExpr& call, TypeId signature, const FuncDecl* directLambda, TypeId expectedReturn, DeclId callOperator) {
     const std::string what = directLambda != nullptr ? std::string("generic lambda") : std::string("generic function value");
-    if (hasNamedArguments(call)) {
+    if (ast::hasNamedArguments(call)) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamed, call.range(), what);
         failCall(call);
         return true;
@@ -472,17 +527,36 @@ bool CallTyper::typeGenericCallable(CallExpr& call, TypeId signature, const Func
             }
         }
     }
-    const std::vector<TypeId> argTypes = callArgTypes(m_actx, call);
     const std::array<TypeId, 1> sigs{signature};
-    const OverloadResolution r = resolveCallOverloadWithTemplates(m_actx, sigs, argTypes, call.range(), what, callArgCharLiterals(m_actx, call),
-                                                                  callArgCharLiteralSites(m_actx, call), callArgValueNodes(call));
-    if (r.chosen == INVALID_TYPE_ID || r.effectiveSig == INVALID_TYPE_ID) {
+    std::vector<const AstNodeBase*> genericCallDecls;
+    if (directLambda != nullptr) {
+        genericCallDecls.push_back(directLambda);
+    }
+    BoundExtensionScope genericCallScope(m_actx, std::move(genericCallDecls));
+    const BoundFreeExtensionProvider genericCallProvider = genericCallScope.provider();
+    CallCandidateSet candidateSet = callCandidatesFromSignatures(std::span<const TypeId>(sigs), /*templateAware=*/true);
+    candidateSet.entries.front().decl = callOperator;
+    CallSite site;
+    site.range = call.range();
+    site.what = what;
+    site.expectedReturn = expectedReturn;
+    site.args = positionalCallArgs(m_actx, call);
+    site.charSites = callArgCharLiteralSites(m_actx, call);
+    const CallOutcome outcome = resolveCallSite(m_actx, site, candidateSet.entries, genericCallProvider);
+    if (!outcome.resolved()) {
         failCall(call);
         return true;
     }
-    call.resolvedSignature = r.effectiveSig;
-    m_container.materializeCallArrayLiterals(call, r.effectiveSig);
-    const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(r.effectiveSig);
+    EXPECT(callOperator.isValid() && "generic callable: call-operator identity (DeclId) is required (R68)");
+    if (callOperator.isValid()) {
+        CallableOverload opRecord;
+        opRecord.decl = callOperator;
+        opRecord.signature = signature;
+        m_actx.registry().callables().ensureOverload(std::move(opRecord));
+        applyCallSelection(call, callOperator, outcome.effectiveSignature(), CallAxes{CallSyntax::kDirect, CallCalleeKind::kIndirect});
+    }
+    m_container.materializeCallArrayLiterals(call, outcome.effectiveSignature());
+    const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(outcome.effectiveSignature());
     EXPECT(fd != nullptr && "generic callable: instantiated signature must be a function type");
     m_actx.facts().setExprType(&call, fd->returnType);
     return true;
@@ -516,28 +590,97 @@ void CallTyper::typeSharedFromThisCall(CallExpr& call, std::string_view name, bo
     m_actx.facts().setExprState(&call, QualType::fromTypeId(result));
 }
 
-void CallTyper::typeCallNode(CallExpr& call) {
-    // `sizeof`/`alignof`: встроенные compile-time операции (результат UInt64). Операнд — тип
-    // (`Int32`/`:Int32`) или выражение; layout/размер вычисляет целевой C++ (R4/R37).
-    if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
-        const std::string opName(requiredText(*call.m_callee));
-        const std::optional<IntrinsicId> intrinsic = findIntrinsicByName(opName);
-        if (intrinsic.has_value() && *intrinsic == IntrinsicId::kIif) {
-            (void)typeIifCall(call);
-            return;
-        }
-        if (intrinsic.has_value() && (*intrinsic == IntrinsicId::kSharedFromThis || *intrinsic == IntrinsicId::kWeakFromThis)) {
-            typeSharedFromThisCall(call, opName, *intrinsic == IntrinsicId::kWeakFromThis);
-            return;
-        }
-        if (intrinsic.has_value() && (*intrinsic == IntrinsicId::kSizeof || *intrinsic == IntrinsicId::kAlignof)) {
-            const bool isSizeof = *intrinsic == IntrinsicId::kSizeof;
+void CallTyper::typeOwnershipConversionCall(CallExpr& call, std::string_view name, bool toShared) {
+    const std::size_t argc = call.m_args ? call.m_args->size() : 0;
+    if (argc != 1 || ast::hasNamedArguments(call)) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOwnershipConversionArgs, call.range(), name, argc);
+        failCall(call);
+        return;
+    }
+    const AstNodeBase* arg = ast::argumentValueAt(call, 0);
+    if (arg == nullptr) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOwnershipConversionArgs, call.range(), name, argc);
+        failCall(call);
+        return;
+    }
+    const QualType opState = m_actx.facts().exprState(*arg);
+    const TypeId opType = opState.getTypeId();
+    if (opType == INVALID_TYPE_ID) {
+        failCall(call);
+        return;
+    }
+    TypeSystem& treg = m_actx.registry();
+    const TypeReadModel& reg = treg.read();
+    const std::optional<RefType> fk = typeRefOf(opType);
+    const RefOperationRule rule = refOperationRule(fk, toShared ? RefOperation::kPromote : RefOperation::kDemote);
+    if (!rule.allowed) {
+        m_actx.ctx().diag().reportError(trust::semantic::errorIdOf(rule.diagnostic), call.range(), reg.printer().typeNameOf(opType));
+        failCall(call);
+        return;
+    }
+    if (opState.isConst()) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOwnershipConversionConst, call.range(), name);
+        failCall(call);
+        return;
+    }
+    // Конверсия опустошает источник: для синхронизированных ссылок смена вида владения не
+    // определена (fail-closed; policy — свойство типа, не текста).
+    if (refAccessPolicyOf(reg.store(), opType) != INVALID_TYPE_ID) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOwnershipConversionPolicy, call.range(), name, reg.printer().typeNameOf(opType));
+        failCall(call);
+        return;
+    }
+    const QualType pointee = reg.store().getPointeeType(opState);
+    if (!pointee.isValid()) {
+        failCall(call);
+        return;
+    }
+    const QualType result = treg.interner().applyRefType(pointee.withoutInferred(), toShared ? RefType::kShared : RefType::kUnique);
+    if (!result.isValid()) {
+        failCall(call);
+        return;
+    }
+    m_actx.facts().setExprState(&call, result);
+}
+
+bool CallTyper::typeIntrinsicCall(CallExpr& call) {
+    if (call.m_callee == nullptr || call.m_callee->kind() != ParserToken::Kind::Ident) {
+        return false;
+    }
+    // Категория встроенной операции — из дескриптора по идентичности, материализованной
+    // поиском имени (`IdentName::resolvedBuiltin`), а не из текста callee (R68).
+    const auto* ident = call.m_callee->as<IdentName>();
+    const std::optional<BuiltinCallableDescriptor> descriptor = ident != nullptr ? builtinCallableOfDecl(ident->resolvedBuiltin) : std::nullopt;
+    if (!descriptor.has_value() || !descriptor->intrinsic().has_value()) {
+        return false;
+    }
+    const IntrinsicId intrinsic = *descriptor->intrinsic();
+    const std::string opName(descriptor->sourceName());
+    // R68: вызов интринсика идентифицируется детерминированным `DeclId` из каталога;
+    // категория callee (intrinsic) — в записи `Callable`, форма — обычный именованный вызов.
+    applyCallSelection(call, descriptor->decl, INVALID_TYPE_ID, CallAxes{});
+    switch (intrinsic) {
+    case IntrinsicId::kIif:
+        (void)typeIifCall(call);
+        return true;
+    case IntrinsicId::kSharedFromThis:
+    case IntrinsicId::kWeakFromThis:
+        typeSharedFromThisCall(call, opName, intrinsic == IntrinsicId::kWeakFromThis);
+        return true;
+    case IntrinsicId::kToShared:
+    case IntrinsicId::kToUnique:
+        typeOwnershipConversionCall(call, opName, intrinsic == IntrinsicId::kToShared);
+        return true;
+    case IntrinsicId::kSizeof:
+    case IntrinsicId::kAlignof: {
+        {
+            const bool isSizeof = intrinsic == IntrinsicId::kSizeof;
             const std::string displayOp = isSizeof ? "sizeof" : "alignof";
             const std::size_t argc = call.m_args ? call.m_args->size() : 0;
             if (argc != 1) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSizeofArgument, call.range(), displayOp);
                 failCall(call);
-                return;
+                return true;
             }
             const AstNodeBase* value = ast::argumentValueAt(call, 0);
             TypeId operand = INVALID_TYPE_ID;
@@ -567,19 +710,28 @@ void CallTyper::typeCallNode(CallExpr& call) {
             }
             if (operand == INVALID_TYPE_ID) {
                 failCall(call);
-                return;
+                return true;
             }
             const TypeId canon = m_actx.registry().read().store().desugaredTypeId(operand);
             if (typeGroupOf(getTypeKind(canon)) == Group::kVoid) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSizeofArgument, call.range(), displayOp);
                 failCall(call);
-                return;
+                return true;
             }
             const TypeId result = m_actx.ctx().readTypes().getType(type::UInt64);
             call.resultState = QualType::fromTypeId(result);
             m_actx.facts().setExprType(&call, result);
-            return;
+            return true;
         }
+    }
+    default:
+        return false;
+    }
+}
+
+void CallTyper::typeCallNode(CallExpr& call, TypeId expectedReturn) {
+    if (typeIntrinsicCall(call)) {
+        return;
     }
     // Потоковые атрибуты: аргумент параметра `@[thread@]` обязан быть ссылкой на функцию/лямбдой,
     // а её ссылочные параметры — с `@[thread_safe@]` (semantic/ref/thread_check). Проверка
@@ -605,14 +757,40 @@ void CallTyper::typeCallNode(CallExpr& call) {
         checkFormatStringArgs(call);
         return;
     }
-    // printf-формат (атрибут @[format@]) - проверка типов аргументов (пост-порядково).
-    checkPrintFormatFamily(call);
-    checkFormatArgs(call);
-    // Обычный вызов пользовательской функции: типизируем результат возвращаемым типом
-    // сигнатуры (как handleMethodCall для методов). Это чинит `p := f(10)` → int32_t.
-    // Метод-вызов obj.method(args) обрабатывается отдельно (analyzeAccess/handleMethodCall). Если тип не резолвится - остаётся Any.
+    // Проверочный хук встроенной операции выбирается по дескриптору (R68), не по тексту callee.
     if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
-        if (const Symbol* s = m_core.resolveSimple(call.m_callee.get(), requiredText(*call.m_callee))) {
+        const auto* calleeIdent = call.m_callee->as<IdentName>();
+        if (const auto descriptor = calleeIdent != nullptr ? builtinCallableOfDecl(calleeIdent->resolvedBuiltin) : std::nullopt;
+            descriptor.has_value() && descriptor->checker() == BuiltinCheckerKind::kPrintFormat) {
+            checkPrintFormatFamily(call);
+        }
+    }
+    const bool identCallee = call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident;
+    const Symbol* calleeSymbol = identCallee ? m_core.resolveSimple(call.m_callee.get(), requiredText(*call.m_callee)) : nullptr;
+    checkFormatArgs(call, calleeSymbol);
+    if (typeQualifiedInstanceCall(call, expectedReturn)) {
+        return;
+    }
+    if (typeImplicitMemberCallIfAny(call, expectedReturn)) {
+        return;
+    }
+    if (identCallee) {
+        if (calleeSymbol == nullptr) {
+            // Встроенная вызываемая операция (рантайм-символ): идентичность материализована
+            // поиском имени (`resolvedBuiltin`), сигнатура — из дескриптора каталога.
+            const auto* calleeIdent = call.m_callee->as<IdentName>();
+            const auto descriptor = calleeIdent != nullptr ? builtinCallableOfDecl(calleeIdent->resolvedBuiltin) : std::nullopt;
+            if (descriptor.has_value() && descriptor->runtime().has_value()) {
+                const TypeId sig = builtinSignatureOf(m_actx, descriptor->signature(), INVALID_TYPE_ID);
+                applyCallSelection(call, descriptor->decl, sig, CallAxes{});
+                if (sig != INVALID_TYPE_ID) {
+                    if (const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(sig); fd != nullptr) {
+                        m_actx.facts().setExprType(&call, fd->returnType);
+                    }
+                }
+            }
+        }
+        if (const Symbol* s = calleeSymbol) {
             if (s->declaredInvalid) {
                 failCall(call); // ошибка сигнатуры объявления уже выдана — без каскада
                 return;
@@ -627,17 +805,30 @@ void CallTyper::typeCallNode(CallExpr& call) {
             const bool nativeFunc = fdecl != nullptr && !genericImport && fdecl->isNativeImport();
             // Статический член нативного класса: имя фиксировано внешней библиотекой (не
             // манглируется), но арность/типы/выбор overload'а проверяет анализатор.
-            if (isStaticMemberSymbol(*s)) {
-                typeStaticMemberCall(call, *s);
+            // Квалифицированный вызов статического МЕТОДА record-типа (`C::make(...)`): символ
+            // ищется в root по полному имени; признак static-метода — MethodTable типа-владельца
+            // (единственный факт). Материализуем форму/владельца на callee для кодогена (R65).
+            bool staticMemberCall = isStaticMemberSymbol(*s);
+            if (!staticMemberCall && call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
+                const auto* calleeIdent = call.m_callee->as<IdentName>();
+                staticMemberCall = calleeIdent != nullptr && calleeIdent->resolvedStaticOwner != INVALID_TYPE_ID &&
+                                   m_actx.ctx()
+                                       .readTypes()
+                                       .methods()
+                                       .findStaticMethodInfo(calleeIdent->resolvedStaticOwner, utils::shortNameOf(requiredText(*call.m_callee)))
+                                       .has_value();
+            }
+            if (staticMemberCall) {
+                typeStaticMemberCall(call, *s, expectedReturn);
                 return;
             }
             if (nativeFunc) {
-                if (typeNativeCall(call, *s, fdecl)) {
+                if (typeNativeCall(call, *s, fdecl, expectedReturn)) {
                     return;
                 }
             }
             if (fdecl != nullptr && !nativeFunc) {
-                if (typeTrustFunctionCall(call, *s, fdecl)) {
+                if (typeTrustFunctionCall(call, *s, fdecl, expectedReturn)) {
                     return;
                 }
             } else if (fdecl == nullptr) {
@@ -649,13 +840,26 @@ void CallTyper::typeCallNode(CallExpr& call) {
                     const TypeId signature = store.closureSignatureOf(valueType);
                     std::vector<TypeId> templateParams;
                     collectTemplateParams(m_actx.ctx().readTypes(), signature, templateParams);
+                    // Идентичность call-operator'а — номинальный `DeclId` лямбды (closure-тип);
+                    // без объявления (синтетический closure) — детерминированный builtin id сигнатуры.
+                    DeclId callOperator = store.closureDeclarationIdOf(valueType);
+                    if (!callOperator.isValid()) {
+                        callOperator = builtinCallOperatorDeclId(m_actx.ctx().readTypes().identity(), signature);
+                    }
                     if (!templateParams.empty()) {
-                        typeGenericCallable(call, signature, nullptr);
+                        typeGenericCallable(call, signature, nullptr, expectedReturn, callOperator);
                     } else if (const auto* fd = store.getTypeDataAs<FunctionTypeData>(signature)) {
-                        checkFunctionValueCall(call, *fd);
+                        typeFunctionValueCall(call, *fd, nullptr, callOperator, signature);
                     }
                 } else if (const auto* fd = store.getTypeDataAs<FunctionTypeData>(valueType)) {
-                    checkFunctionValueCall(call, *fd);
+                    // `:Function<...>` (`std::function`): вызов идёт через синтетическое объявление
+                    // call-operator'а типа значения; идентичность — детерминированный builtin id сигнатуры.
+                    const DeclId valueCallOp = builtinCallOperatorDeclId(m_actx.ctx().readTypes().identity(), valueType);
+                    typeFunctionValueCall(call, *fd, nullptr, valueCallOp, valueType);
+                } else {
+                    // Значение вызывается, но не является функциональным типом (семантическая ошибка
+                    // вне этого пути): фиксируем косвенную форму, объявления-callee нет.
+                    applyIndirectSelection(call);
                 }
             } else if (const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(s->type.getTypeId())) {
                 // Нативная функция (C++-конверсии аргументов делегированы C++): только тип результата.
@@ -696,6 +900,22 @@ void CallTyper::typeCallNode(CallExpr& call) {
                     // Нет подходящего объявленного конструктора — решение остаётся за C++
                     // (агрегатная инициализация/ошибка).
                     resolveConstructorCall(call, *s, d);
+                } else if (reg.store().isRecordType(d) && reg.store().isRecordTemplate(d)) {
+                    // Record-шаблон: конструктор объявлен на шаблоне; сигнатура инстанцируется по
+                    // типу-цели (инстанциация от `coerceTemplateCtor`/ожидаемого типа). Без цели
+                    // именованные аргументы не теряются молча — fail-closed диагностика.
+                    TypeId target = call.resultType != INVALID_TYPE_ID ? call.resultType : expectedReturn;
+                    const TypeId targetCanon = target != INVALID_TYPE_ID ? reg.store().desugaredTypeId(target) : INVALID_TYPE_ID;
+                    const auto targetInst = targetCanon != INVALID_TYPE_ID ? reg.store().instanceOf(targetCanon) : std::nullopt;
+                    const bool targetMatches = targetInst.has_value() && reg.store().desugaredTypeId(targetInst->templateOf) == d;
+                    if (targetMatches) {
+                        call.resultType = target;
+                        m_actx.facts().setExprType(&call, targetCanon);
+                        resolveConstructorCall(call, *s, d, targetCanon);
+                    } else if (ast::hasNamedArguments(call)) {
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConstructorNamedNoTarget, call.range(), reg.printer().typeNameOf(d));
+                        failCall(call);
+                    }
                 }
             }
         }
@@ -710,10 +930,8 @@ void CallTyper::typeCallNode(CallExpr& call) {
         if (const auto* ident = call.m_callee->as<IdentName>()) {
             calleeT = ident->resolvedTypeId;
         }
-        if (calleeT == INVALID_TYPE_ID) {
-            if (const Symbol* sym = m_core.resolveSimple(call.m_callee.get(), requiredText(*call.m_callee))) {
-                calleeT = m_actx.types().typeNameOfSymbol(*sym);
-            }
+        if (calleeT == INVALID_TYPE_ID && calleeSymbol != nullptr) {
+            calleeT = m_actx.types().typeNameOfSymbol(*calleeSymbol);
         }
         if (calleeT == INVALID_TYPE_ID) {
             if (const auto named = reg.findType(requiredText(*call.m_callee))) {
@@ -770,43 +988,49 @@ void CallTyper::typeCallNode(CallExpr& call) {
             const TypeId signature = store.closureSignatureOf(ct);
             std::vector<TypeId> templateParams;
             collectTemplateParams(m_actx.ctx().readTypes(), signature, templateParams);
+            const DeclId lambdaDecl = declarationIdOf(lambda);
+            EXPECT(lambdaDecl.isValid() && "lambda literal call: lambda declaration has no DeclId (R68)");
             if (!templateParams.empty()) {
-                typeGenericCallable(call, signature, &lambda);
+                typeGenericCallable(call, signature, &lambda, expectedReturn, lambdaDecl);
             } else if (const auto* fd = store.getTypeDataAs<FunctionTypeData>(signature)) {
-                checkFunctionValueCall(call, *fd, &lambda);
+                typeFunctionValueCall(call, *fd, &lambda, lambdaDecl, signature);
             }
         } else if (const auto* fd = store.getTypeDataAs<FunctionTypeData>(ct)) {
             // Обычная лямбда — мономорфный функциональный тип (IIFE `( lambda )(args)`).
-            checkFunctionValueCall(call, *fd, &lambda);
+            const DeclId lambdaDecl = declarationIdOf(lambda);
+            EXPECT(lambdaDecl.isValid() && "lambda literal call: lambda declaration has no DeclId (R68)");
+            typeFunctionValueCall(call, *fd, &lambda, lambdaDecl, ct);
         }
     }
     // Вызов строкового ЗНАЧЕНИЯ как format-шаблона (`fmt(args...)`, runtime формат-строка):
     // динамическая проверка (рантайм-примитив `trust::formatDynamic`), результат — строка того же
     // семейства. Именованные аргументы требуют литеральной строки (пересчёт `{$name}` статический).
-    if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
+    if (identCallee) {
         const TypeReadModel& reg = m_actx.ctx().readTypes();
-        const Symbol* calleeSym = m_core.resolveSimple(call.m_callee.get(), requiredText(*call.m_callee));
+        // Резолв символа каллер выполнен ОДИН раз в начале `typeCallNode` (`calleeSymbol`).
+        const Symbol* calleeSym = calleeSymbol;
         if (calleeSym != nullptr && (calleeSym->decl == nullptr || calleeSym->decl->kind() != ParserToken::Kind::FuncDecl)) {
             const TypeId st = calleeSym->type.getTypeId();
             const TypeId sc = st != INVALID_TYPE_ID ? reg.store().desugaredTypeId(st) : INVALID_TYPE_ID;
             const TypeId narrowStr = reg.store().desugaredTypeId(reg.getType(type::StrChar));
             const TypeId wideStr = reg.store().desugaredTypeId(reg.getType(type::StrWChar));
             if (sc != INVALID_TYPE_ID && (sc == narrowStr || sc == wideStr)) {
-                if (hasNamedArguments(call)) {
+                if (ast::hasNamedArguments(call)) {
                     m_actx.ctx().report(call.range(), semantic::DiagId::Format, "named arguments are not supported when the format string is not a literal");
                     failCall(call);
                     return;
                 }
                 const TypeId resultType = sc == narrowStr ? reg.getType(type::StrChar) : reg.getType(type::StrWChar);
                 m_actx.facts().setExprState(&call, QualType::fromTypeId(resultType).withInferred());
-                if (const auto fmtId = m_actx.ctx().attrs().lookup(attr::Format); fmtId.has_value()) {
-                    call.addAttr(*fmtId, /*manual=*/false);
-                }
+                // Динамический format — обычный вызов функции рантайма `trust::formatDynamic`:
+                // формат-строка (callee-выражение) — обычный аргумент 0; сигнатура вариативная.
+                bindFormatArguments(call, call.m_callee.get());
+                applyRuntimeBuiltinSelection(m_actx, call, RuntimeSymbolId::kFormatDynamic, resultType);
                 return;
             }
         }
     }
-    if (typeCallOperator(call)) {
+    if (typeCallOperator(call, calleeSymbol)) {
         return;
     }
     // Чтение значения в АРГУМЕНТЕ вызова: вариативные/слабо-типизированные цели (напр. `@print`)
@@ -824,16 +1048,82 @@ void CallTyper::typeCallNode(CallExpr& call) {
     }
     // Многоточие `f(a, ... expr ...)` / `f(a, ...)`: структурные правила + разворот списка
     // аргументов ЕДИНЫМ примитивом (semantic/ellipsis) - кодоген многоточия не видит.
-    analyzeCallFilling(call);
+    analyzeCallFilling(call, calleeSymbol);
     return;
+}
+
+// Явная функциональная форма instance-метода `X::m(x, args)` (R65): получатель — первый аргумент;
+// разрешение единым ядром instance-метода на узлах вызова и получателя; `boundArguments` полной
+// арности (слот 0 — получатель). true — форма распознана и обработана (успех или диагностика).
+bool CallTyper::typeQualifiedInstanceCall(CallExpr& call, TypeId expectedReturn) {
+    if (call.m_callee == nullptr || call.m_callee->kind() != ParserToken::Kind::Ident) {
+        return false;
+    }
+    const std::string_view calleeText = requiredText(*call.m_callee);
+    const auto* calleeIdent = call.m_callee->as<IdentName>();
+    // Владелец-тип квалифицированной формы материализован name resolution (R68).
+    if (calleeIdent == nullptr || calleeIdent->resolvedStaticOwner == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId owner = calleeIdent->resolvedStaticOwner;
+    const std::string_view memberName = utils::shortNameOf(calleeText);
+    const TypeReadModel& treg = m_actx.registry().read();
+    const TypeId ownerCanon = treg.store().desugaredTypeId(owner);
+    const std::optional<MethodRef> inst = ownerCanon != INVALID_TYPE_ID ? treg.methods().findMethodInfo(ownerCanon, memberName) : std::nullopt;
+    const std::optional<MethodRef> stat = ownerCanon != INVALID_TYPE_ID ? treg.methods().findStaticMethodInfo(ownerCanon, memberName) : std::nullopt;
+    if (!inst.has_value() || inst->key.isStatic) {
+        return false;
+    }
+    if (stat.has_value()) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticExtensionQualifiedAmbiguous, call.range(), calleeText);
+        failCall(call);
+        return true;
+    }
+    if (!call.m_args || call.m_args->empty()) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticExtensionConflictArgs, call.range(), calleeText);
+        failCall(call);
+        return true;
+    }
+    const AstNodeBase* receiverNode = ast::argumentValueAt(call, 0);
+    if (receiverNode == nullptr) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticExtensionConflictArgs, call.range(), calleeText);
+        failCall(call);
+        return true;
+    }
+    const TypeId receiverType = treg.store().desugaredTypeId(m_actx.facts().exprType(*receiverNode));
+    // R2: уже разрешённый `MethodRef` передаётся ядру instance-метода (без повторного поиска).
+    m_core.typer().typeExplicitInstanceCall(call, receiverNode, receiverType, *inst, expectedReturn);
+    return true;
+}
+
+// R65: лексический поиск в теле типа — член скрывает внешнее имя (C++-модель): неквалифицированный
+// `m(args)` в теле типа, если у типа-тела объявлен instance-метод `m`, разрешается ОБЩИМ
+// method-путём (`resolveCall`), а не свободной функцией. true — вызов обработан.
+bool CallTyper::typeImplicitMemberCallIfAny(CallExpr& call, TypeId expectedReturn) {
+    if (call.m_callee == nullptr || call.m_callee->kind() != ParserToken::Kind::Ident || call.m_callee->as<IdentName>()->isTypeName() ||
+        utils::isQualifiedName(requiredText(*call.m_callee))) {
+        return false;
+    }
+    const TypeId bodyOwner = m_actx.namespaces().currentTypeBodyId();
+    if (bodyOwner == INVALID_TYPE_ID) {
+        return false;
+    }
+    const std::optional<MethodRef> implicitMember = m_actx.ctx().readTypes().methods().findMethodInfo(bodyOwner, requiredText(*call.m_callee));
+    if (!implicitMember.has_value() || implicitMember->key.isStatic) {
+        return false;
+    }
+    m_core.typer().typeImplicitMemberCall(call, bodyOwner, *implicitMember, expectedReturn);
+    return true;
 }
 
 // Конструктор record-класса: разрешается единым резолвером перегрузок (включая односимвольные
 // литералы `C("Z")` → ctor-`Char` и ковариантность ссылок). Выбранная сигнатура задаёт
 // приведение аргументов (`materializeArgCasts`). Прочие формы (агрегаты без объявленного
 // конструктора) остаются на разрешении C++.
-void CallTyper::resolveConstructorCall(CallExpr& call, const Symbol& symbol, TypeId denotedCanonical) {
-    (void)denotedCanonical;
+void CallTyper::resolveConstructorCall(CallExpr& call, const Symbol& symbol, TypeId denotedCanonical, TypeId targetType) {
+    if (!call.m_args) {
+        return;
+    }
     const AstNodeBase* decl = symbol.decl;
     // `C ::= :Class {...}` — это `TypeDecl` (Binary: left = имя, right = запись типа); саму запись
     // берём из правого узла. Нативные/иные объявления без записи — не ctor-контейнеры.
@@ -841,146 +1131,157 @@ void CallTyper::resolveConstructorCall(CallExpr& call, const Symbol& symbol, Typ
         const auto* alias = decl->as<Binary>();
         decl = (alias != nullptr) ? alias->m_right.get() : nullptr;
     }
-    if (decl == nullptr || decl->kind() != ParserToken::Kind::StructDecl || !call.m_args) {
+    if (decl == nullptr || decl->kind() != ParserToken::Kind::StructDecl) {
+        // Native-класс/шаблон: конструктор-член в MethodTable под именем типа.
+        const TypeReadModel& reg = m_actx.ctx().readTypes();
+        const TypeId d = reg.store().desugaredTypeId(denotedCanonical);
+        if (d == INVALID_TYPE_ID || !(reg.store().isNativeClassType(d) || reg.store().isNativeTemplateType(d))) {
+            return;
+        }
+        const bool hasNamed = ast::hasNamedArguments(call);
+        const ResolvedBoundConstructor resolved = resolveNativeConstructorBound(m_actx, d, *call.m_args, call.range());
+        if (resolved.resolved()) {
+            applyResolvedConstructor(m_actx, call, resolved);
+            m_container.materializeCallArrayLiterals(call, resolved.signature());
+            return;
+        }
+        if (!hasNamed) {
+            if (!resolved.error.empty()) {
+                reportConstructorFailure(m_actx, resolved);
+                failCall(call);
+            }
+            return;
+        }
+        if (!resolved.candidateSignatures.empty()) {
+            reportConstructorFailure(m_actx, resolved);
+        } else {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedConstructor, call.range(), reg.printer().typeNameOf(d));
+        }
+        failCall(call);
         return;
     }
     const auto& rec = static_cast<const RecordDecl&>(*decl);
-    if (hasNamedArguments(call)) {
-        return; // именованные аргументы конструктора — отдельная ошибка/путь
-    }
-    const std::vector<TypeId> argTypes = callArgTypes(m_actx, call);
-    const std::vector<TypeId> charLiterals = callArgCharLiterals(m_actx, call);
-    const std::vector<const AstNodeBase*> argNodes = callArgValueNodes(call);
-    const ResolvedRecordConstructor resolved = resolveRecordConstructorSilent(m_actx, rec, argTypes, charLiterals, argNodes);
-    if (resolved.signature == INVALID_TYPE_ID) {
-        // Неоднозначность конструктора на односимвольном литерале — явная диагностика с
-        // кандидатами и fix-it (DEF-4); прочие несоответствия остаются на разрешении C++.
-        if (resolved.ambiguous && !resolved.candidateSignatures.empty()) {
-            const std::string what = std::format("constructor of '{}'", m_actx.ctx().readTypes().printer().typeNameOf(denotedCanonical));
-            (void)resolveCallOverloadWithTemplates(m_actx, resolved.candidateSignatures, argTypes, call.range(), what, charLiterals,
-                                                   callArgCharLiteralSites(m_actx, call), argNodes);
+    const TypeId ctorTarget = targetType != INVALID_TYPE_ID ? targetType : denotedCanonical;
+    const ResolvedBoundConstructor resolved = resolveRecordConstructorBound(m_actx, rec, *call.m_args, call.range(), ctorTarget);
+    if (!resolved.resolved()) {
+        if (!resolved.error.empty() || (resolved.ambiguous() && !resolved.candidateSignatures.empty())) {
+            reportConstructorFailure(m_actx, resolved);
+        } else if (resolved.candidateSignatures.empty() && ast::hasNamedArguments(call)) {
+            // Нет объявленного конструктора, но есть named-аргументы: агрегатная инициализация полей.
+            const TypeReadModel& reg = m_actx.ctx().readTypes();
+            if (reg.store().isRecordTemplate(ctorTarget)) {
+                const std::string what = std::format("aggregate initialization of '{}'", reg.printer().typeNameOf(ctorTarget));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedConstructor, call.range(), what);
+                failCall(call);
+                return;
+            }
+            if (!m_actx.ctx().target().supportsCppStandard(cppFeatureMinStandard(CppFeature::DesignatedInitializer))) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCppStandardTooLow, call.range(), "designated initializer",
+                                                cppStandardSpelling(cppFeatureMinStandard(CppFeature::DesignatedInitializer)),
+                                                m_actx.ctx().target().targetInfo().cpp_standard);
+                failCall(call);
+                return;
+            }
+            std::vector<std::pair<std::string, const AstNodeBase*>> raw;
+            for (const auto& arg : *call.m_args) {
+                if (!arg) {
+                    continue;
+                }
+                if (arg->is<CallArgument>()) {
+                    const auto& ca = static_cast<const CallArgument&>(*arg);
+                    raw.emplace_back(std::string(ca.text()), ca.m_value.get());
+                } else {
+                    raw.emplace_back(std::string{}, arg.get());
+                }
+            }
+            const AggregateFieldBinding binding = bindAggregateFields(m_actx, denotedCanonical, raw);
+            if (!binding.ok) {
+                const std::string what = std::format("aggregate initialization of '{}'", reg.printer().typeNameOf(denotedCanonical));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverload, call.range(), what, binding.error);
+                failCall(call);
+                return;
+            }
+            call.callResolution.setBoundArguments(binding.boundArguments);
+        }
+        if (!call.selection.callee.isValid()) {
+            // Объявленного конструктора нет (агрегатная инициализация/позиционная конструкция):
+            // вызова объявления нет — callee-ось фиксирует агрегатную конструкцию без callable (R68).
+            applyAggregateSelection(call);
         }
         return;
     }
-    call.resolvedSignature = resolved.signature;
-    m_container.materializeCallArrayLiterals(call, resolved.signature);
+    applyResolvedConstructor(m_actx, call, resolved);
+    m_container.materializeCallArrayLiterals(call, resolved.signature());
 }
 
 // Вызов TrustLang-функции по имени: набор перегрузок, named/default binding, многоточие,
 // generic-унификация и метаданные узла. true - вызов обработан (успех или диагностика),
 // вызывающему нужно вернуться; false - это не вызов TrustLang-функции.
-bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const FuncDecl* fdecl) {
+bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const FuncDecl* fdecl, TypeId expectedReturn) {
     // TrustLang-функция: перегрузку разрешает АНАЛИЗАТОР ВСЕГДА (в т.ч. при единственной
     // сигнатуре) - выбор сигнатуры, тип результата и допустимость аргументов определяет
     // компилятор, а не C++-слой. Набор из одной сигнатуры - вырожденный случай.
-    std::vector<TypeId> sigs = overloadSignatures(s);
+    std::vector<TypeId> sigs = overloadSignatures(m_actx.ctx().readTypes().callables(), s);
+    // R66: кандидаты свободных функций для границ типовых параметров — из лексической области
+    // объявления ограниченной сущности (definition-site), без ADL.
+    BoundExtensionScope boundScope = BoundExtensionScope::forSymbol(m_actx, s);
+    const BoundFreeExtensionProvider boundFreeExtensions = boundScope.provider();
     const EllipsisInfo einfo = scanCallEllipsis(call);
     bool anyDefaults = false;
     for (std::size_t i = 0; i < sigs.size(); ++i) {
-        if (const CallableParamInfo* info = overloadParamInfoAt(s, i); info != nullptr && info->hasAnyDefault()) {
+        if (const CallableParamInfo* info = overloadParamInfoAt(m_actx.ctx().readTypes().callables(), s, i); info != nullptr && info->hasAnyDefault()) {
             anyDefaults = true;
             break;
         }
     }
-    const bool named = hasNamedArguments(call);
-    if ((named || anyDefaults) && fdecl->m_templateParams.has_value()) {
-        // Generic-функция: binding по именам/defaults выполняется ДО унификации шаблонов. Для набора
-        // перегрузок типы default-выражений у кандидатов могут различаться; поддержана одна сигнатура
-        // (явная диагностика вместо тихого выбора).
-        if (sigs.size() != 1) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefaultArguments, call.range(), requiredText(*call.m_callee));
+    const bool named = ast::hasNamedArguments(call);
+    const std::vector<AstNodePtr> emptyArgs;
+    const auto& rawArgs = call.m_args ? *call.m_args : emptyArgs;
+    const auto finishResolved = [&](const CallOutcome& out) {
+        const FinalizedCall finalized = finalizeResolvedCall(m_actx, call, out);
+        if (finalized.effectiveSignature == INVALID_TYPE_ID) {
             failCall(call);
-            return true;
+            return;
         }
+        checkNonConstNativeRefArguments(m_actx, call, finalized.effectiveSignature);
+        m_container.materializeCallArrayLiterals(call, finalized.effectiveSignature);
+        m_actx.facts().setExprType(&call, finalized.returnType);
+    };
+    if (named || anyDefaults) {
+        // Binding именованных/default аргументов выполняется ДО унификации шаблонов: каждый
+        // кандидат (включая перегрузки) биндится по своим метаданным; generic-кандидаты
+        // унифицируются по явно переданным аргументам (default-слоты не участвуют в выводе).
         if (einfo.form != EllipsisForm::None) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefaultArgumentsAre, call.range(), requiredText(*call.m_callee));
             discardEllipsisElements(*call.m_args, false);
             failCall(call);
             return true;
         }
-        const std::string what = std::format("function '{}'", requiredText(*call.m_callee));
-        const std::vector<AstNodePtr> emptyArgs;
-        const auto& rawArgs = call.m_args ? *call.m_args : emptyArgs;
-        const CallableParamInfo* info = overloadParamInfoAt(s, 0);
-        EXPECT(info != nullptr && "generic trust function must carry parameter metadata");
-        std::string bindError;
-        auto bound = bindCallArguments(m_actx, rawArgs, *info, false, what, &bindError);
-        if (!bound) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverload, call.range(), what, bindError);
+        const bool generic = fdecl->m_templateParams.has_value();
+        CallCandidateSet candidateSet = symbolCallCandidates(m_actx.ctx().readTypes().callables(), s, sigs, /*templateAware=*/generic);
+        CallSite site = makeCallSite(
+            m_actx, rawArgs,
+            CallSiteSpec{call.range(), std::format("function '{}'", requiredText(*call.m_callee)), expectedReturn, nullptr, nullptr, /*bindArguments=*/true});
+        const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, boundFreeExtensions);
+        if (!out.resolved()) {
             failCall(call);
             return true;
         }
-        std::vector<TypeId> argumentTypes;
-        argumentTypes.reserve(bound->args.size());
-        for (const BoundArg& arg : bound->args) {
-            argumentTypes.push_back(arg.type);
-        }
-        const std::array<TypeId, 1> genericSigs{sigs.front()};
-        const OverloadResolution r = resolveCallOverloadWithTemplates(m_actx, genericSigs, argumentTypes, call.range(), what, {}, {}, callArgValueNodes(call));
-        if (r.chosen == INVALID_TYPE_ID || r.effectiveSig == INVALID_TYPE_ID) {
-            failCall(call);
-            return true;
-        }
-        call.boundArgs = boundArgumentNodes(*bound);
-        call.resolvedSignature = r.effectiveSig;
-        checkNonConstNativeRefArguments(m_actx, call, r.effectiveSig);
-        m_container.materializeCallArrayLiterals(call, r.effectiveSig);
-        materializeQualifiedCallee(call, s, 0);
-        materializeResolvedTemplateArgs(m_actx, call, *fdecl, r.bindings);
-        const auto* chosenFd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(r.effectiveSig);
-        m_actx.facts().setExprType(&call, chosenFd != nullptr ? chosenFd->returnType : INVALID_TYPE_ID);
-        return true;
-    }
-    if ((named || anyDefaults) && !fdecl->m_templateParams.has_value()) {
-        // Binding именованных/default аргументов. Generic-функции отложены: для них нужна
-        // унификация шаблонов по bound-аргументам (отдельный этап).
-        if (einfo.form != EllipsisForm::None) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefaultArgumentsAre, call.range(), requiredText(*call.m_callee));
-            discardEllipsisElements(*call.m_args, false);
-            failCall(call);
-            return true;
-        }
-        const std::string what = std::format("function '{}'", requiredText(*call.m_callee));
-        const std::vector<AstNodePtr> emptyArgs;
-        const auto& rawArgs = call.m_args ? *call.m_args : emptyArgs;
-        BoundCandidateSet gathered = gatherBoundCandidates(m_actx, rawArgs, sigs, [&](std::size_t idx, TypeId) { return overloadParamInfoAt(s, idx); }, what);
-        auto& candidates = gathered.candidates;
-        auto& boundArgs = gathered.bound;
-        if (candidates.empty()) {
-            reportBoundCandidatesFailure(m_actx, call.range(), gathered, sigs, what);
-            failCall(call);
-            return true;
-        }
-        const OverloadResolution r = resolveCall({m_actx.registry().read(), m_actx.registry().interner()}, candidates);
-        if (r.chosen == INVALID_TYPE_ID) {
-            reportBoundResolutionFailure(m_actx, call.range(), r, sigs, what);
-            failCall(call);
-            return true;
-        }
-        const TypeId chosen = r.chosen;
-        // bound-аргументы выбираются ПО ИНДЕКСУ: два объявления могут делить один
-        // TypeId (позиционная identity), поэтому сравнение сигнатур неоднозначно.
-        EXPECT(r.chosenIndex < boundArgs.size() && "call: chosen candidate index is out of range");
-        call.boundArgs = boundArgumentNodes(boundArgs[r.chosenIndex]);
-        call.resolvedSignature = chosen;
-        checkNonConstNativeRefArguments(m_actx, call, chosen);
-        m_container.materializeCallArrayLiterals(call, chosen);
-        materializeQualifiedCallee(call, s, r.chosenIndex);
-        const auto* chosenFd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(chosen);
-        m_actx.facts().setExprType(&call, chosenFd != nullptr ? chosenFd->returnType : INVALID_TYPE_ID);
+        finishResolved(out);
         return true;
     }
     if (einfo.form != EllipsisForm::None) {
         // Многоточие в аргументах: позиции заполняются/повторяются - разрешать по типам
         // аргументов нельзя. Допустимо только при ЕДИНСТВЕННОЙ сигнатуре; материализацию
-        // списка выполняет analyzeCallFilling (по resolvedSignature ниже).
+        // списка выполняет analyzeCallFilling (по selection.effectiveSignature ниже).
         if (fdecl->m_templateParams.has_value()) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEllipsisIn, call.range(), requiredText(*call.m_callee));
             discardEllipsisElements(*call.m_args, false);
             failCall(call);
         } else if (sigs.size() == 1) {
-            call.resolvedSignature = sigs.front();
-            materializeQualifiedCallee(call, s, 0);
+            const DeclId chosen = s.overloads.front();
+            applyCallSelection(call, chosen, sigs.front(), CallAxes{});
+            bindResolvedCalleeIdent(m_actx, call, chosen);
             if (const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(sigs.front())) {
                 m_actx.facts().setExprType(&call, fd->returnType);
             }
@@ -990,27 +1291,13 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
             failCall(call);
         }
     } else {
-        const std::vector<TypeId> argTypes = callArgTypes(m_actx, call);
-        OverloadResolution r =
-            resolveCallOverloadWithTemplates(m_actx, sigs, argTypes, call.range(), std::format("function '{}'", requiredText(*call.m_callee)),
-                                             callArgCharLiterals(m_actx, call), callArgCharLiteralSites(m_actx, call), callArgValueNodes(call));
-        if (r.chosen != INVALID_TYPE_ID) {
-            // Эффективная сигнатура вызова: подставленные типы, пак развёрнут.
-            // Имя/суффикс — от ОБЪЯВЛЕННОЙ (r.chosen).
-            if (r.effectiveSig == INVALID_TYPE_ID) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotSubstitute, call.range());
-                failCall(call);
-                return true;
-            }
-            call.resolvedSignature = r.effectiveSig;
-            checkNonConstNativeRefArguments(m_actx, call, r.effectiveSig);
-            m_container.materializeCallArrayLiterals(call, r.effectiveSig);
-            materializeQualifiedCallee(call, s, r.chosenIndex);
-            // Типовые аргументы в порядке объявления (для явного `c_f<T...>(...)`).
-            materializeResolvedTemplateArgs(m_actx, call, *fdecl, r.bindings);
-            const auto* effectiveFd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(r.effectiveSig);
-            EXPECT(effectiveFd != nullptr && "resolved call signature must be a function type");
-            m_actx.facts().setExprType(&call, effectiveFd->returnType);
+        CallCandidateSet candidateSet = symbolCallCandidates(m_actx.ctx().readTypes().callables(), s, sigs, /*templateAware=*/true);
+        CallSite site = makeCallSite(
+            m_actx, rawArgs,
+            CallSiteSpec{call.range(), std::format("function '{}'", requiredText(*call.m_callee)), expectedReturn, nullptr, nullptr, /*bindArguments=*/false});
+        const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, boundFreeExtensions);
+        if (out.resolved()) {
+            finishResolved(out);
         } else {
             failCall(call);
         }
@@ -1022,14 +1309,177 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
 // перегрузка/арность/многоточие, результат). true - обработка ПРЕРВАНА диагностикой
 // (вызывающий обязан вернуться); false - вызова оператора нет либо он успешно типизирован
 // (общие проверки аргументов выполняются ниже).
-bool CallTyper::typeCallOperator(CallExpr& call) {
+// `x.f(y)` как вызов свободной функции/расширения (R65): лексический поиск (простое имя +
+// namespace-суженное `<Type>::f`), получатель — первый параметр. Факты резолва пишутся прямо
+// на узел вызова (R1: один аксессор/факт формы вызова).
+CallTyper::ExtensionCallState CallTyper::typeExtensionCall(Binary& memberCall, CallExpr& call, std::string_view memberName, TypeId receiverType,
+                                                           TypeId expectedReturn, ExtensionReceiverRejection* receiverRejection) {
+    ExtensionCandidateSet candidateSet{};
+    ExtensionReceiverRejection rejection;
+    if (!collectExtensionCandidates(m_actx, memberName, receiverType, candidateSet, &rejection)) {
+        if (rejection.receiver != INVALID_TYPE_ID) {
+            if (receiverRejection != nullptr) {
+                *receiverRejection = std::move(rejection);
+            } else {
+                reportExtensionReceiverRejection(m_actx, call.range(), rejection);
+            }
+        }
+        return ExtensionCallState::kNoCandidate;
+    }
+    if (!memberCall.m_left) {
+        return ExtensionCallState::kNoCandidate;
+    }
+    // Синтаксический список аргументов свободного расширения: получатель — слот 0.
+    std::vector<AstNodePtr> rawArgs;
+    rawArgs.reserve(1 + (call.m_args ? call.m_args->size() : 0));
+    rawArgs.push_back(memberCall.m_left);
+    if (call.m_args) {
+        for (const AstNodePtr& a : *call.m_args) {
+            rawArgs.push_back(a);
+        }
+    }
+    std::vector<TypeId> sigs;
+    sigs.reserve(candidateSet.entries.size());
+    for (const ExtensionCandidate& candidate : candidateSet.entries) {
+        sigs.push_back(candidate.signature);
+    }
+    if (sigs.empty()) {
+        return ExtensionCallState::kFailed;
+    }
+    const auto paramInfoAt = [&](std::size_t idx) -> const CallableParamInfo* {
+        return idx < candidateSet.entries.size() && candidateSet.entries[idx].overload != nullptr ? &candidateSet.entries[idx].overload->params : nullptr;
+    };
+    bool generic = false;
+    bool anyDefaults = false;
+    for (std::size_t i = 0; i < sigs.size(); ++i) {
+        if (const CallableParamInfo* info = paramInfoAt(i); info != nullptr && info->hasAnyDefault()) {
+            anyDefaults = true;
+        }
+        std::vector<TypeId> tparams;
+        collectTemplateParams(m_actx.ctx().readTypes(), sigs[i], tparams);
+        generic = generic || !tparams.empty();
+        if (i < candidateSet.entries.size() && candidateSet.entries[i].overload != nullptr) {
+            const CallableOverload& ov = *candidateSet.entries[i].overload;
+            const AstNodeBase* ovNode = ov.decl.isValid() ? m_actx.ctx().declNodes().find(ov.decl) : nullptr;
+            if (ovNode != nullptr && ovNode->is<FuncDecl>() && ovNode->as<FuncDecl>()->m_templateParams.has_value()) {
+                generic = true;
+            }
+        }
+    }
+    BoundExtensionScope boundScope = BoundExtensionScope::forCandidates(m_actx, candidateSet);
+    const BoundFreeExtensionProvider boundFreeExtensions = boundScope.provider();
+    const EllipsisInfo einfo = scanCallEllipsis(rawArgs);
+    const bool named = ast::hasNamedArguments(rawArgs);
+    const auto finishExtension = [&](const CallOutcome& out, std::vector<BoundArgument> boundNodes) -> ExtensionCallState {
+        const TypeId resultType = finishCall(call, out, std::move(boundNodes));
+        if (resultType == INVALID_TYPE_ID) {
+            return ExtensionCallState::kFailed;
+        }
+        m_actx.facts().setExprType(&call, resultType);
+        return ExtensionCallState::kResolved;
+    };
+
+    if (named || anyDefaults) {
+        if (einfo.form != EllipsisForm::None) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefaultArgumentsAre, call.range(), memberName);
+            discardEllipsisElements(rawArgs, false);
+            if (call.m_args) {
+                discardEllipsisElements(*call.m_args, false);
+            }
+            return ExtensionCallState::kFailed;
+        }
+        CallCandidateSet records = extensionCallCandidates(candidateSet, [&](TypeId sig, const ExtensionCandidate& ec) {
+            return callableCandidateIsTemplateAware(m_actx.ctx().readTypes(), m_actx.ctx().readTypes().callables(), sig, INVALID_TYPE_ID,
+                                                    ec.overload != nullptr ? ec.overload->decl : DeclId{});
+        });
+        CallSite site = makeCallSite(
+            m_actx, rawArgs, CallSiteSpec{call.range(), std::format("function '{}'", memberName), expectedReturn, nullptr, nullptr, /*bindArguments=*/true});
+        const CallOutcome out = resolveCallSite(m_actx, site, records.entries, boundFreeExtensions);
+        if (!out.resolved()) {
+            return ExtensionCallState::kFailed;
+        }
+        return finishExtension(out, out.boundArguments);
+    }
+    if (einfo.form != EllipsisForm::None) {
+        if (generic) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEllipsisIn, call.range(), memberName);
+            discardEllipsisElements(rawArgs, false);
+            if (call.m_args) {
+                discardEllipsisElements(*call.m_args, false);
+            }
+            return ExtensionCallState::kFailed;
+        }
+        if (sigs.size() != 1) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionIs, call.range(), memberName);
+            discardEllipsisElements(rawArgs, false);
+            if (call.m_args) {
+                discardEllipsisElements(*call.m_args, false);
+            }
+            return ExtensionCallState::kFailed;
+        }
+        const ExtensionCandidate& sole = candidateSet.entries.front();
+        CallOutcome out;
+        out.resolution.chosen = sigs.front();
+        out.resolution.effectiveSig = sigs.front();
+        out.decl = sole.overload != nullptr ? sole.overload->decl : DeclId{};
+        out.axes = CallAxes{CallSyntax::kDot, CallCalleeKind::kFunction};
+        out.sourceIndex = 0;
+        out.candidateCount = candidateSet.entries.size();
+        return finishExtension(out, {});
+    }
+    CallCandidateSet records = extensionCallCandidates(candidateSet, [&](TypeId sig, const ExtensionCandidate& ec) {
+        return callableCandidateIsTemplateAware(m_actx.ctx().readTypes(), m_actx.ctx().readTypes().callables(), sig, INVALID_TYPE_ID,
+                                                ec.overload != nullptr ? ec.overload->decl : DeclId{});
+    });
+    CallSite site = makeCallSite(
+        m_actx, rawArgs, CallSiteSpec{call.range(), std::format("function '{}'", memberName), expectedReturn, nullptr, nullptr, /*bindArguments=*/false});
+    const CallOutcome out = resolveCallSite(m_actx, site, records.entries, boundFreeExtensions);
+    if (!out.resolved()) {
+        return ExtensionCallState::kFailed;
+    }
+    std::vector<BoundArgument> finalBound;
+    finalBound.reserve(rawArgs.size());
+    for (const CallArgSite& arg : collectCallArgSites(m_actx, rawArgs)) {
+        if (arg.node != nullptr) {
+            finalBound.push_back(BoundArgument{arg.node, DeclId{}});
+        }
+    }
+    return finishExtension(out, std::move(finalBound));
+}
+
+TypeId CallTyper::finishCall(CallExpr& call, const CallOutcome& out, std::vector<BoundArgument> boundNodes) {
+    const TypeReadModel& read = m_actx.registry().read();
+    const TypeId effective = out.effectiveSignature();
+    const auto* fullFd = read.store().getTypeDataAs<FunctionTypeData>(read.store().desugaredTypeId(effective));
+    if (fullFd == nullptr || fullFd->paramTypes.empty()) {
+        return INVALID_TYPE_ID;
+    }
+    const DeclId chosenId = out.decl;
+    const AstNodeBase* chosenNode = chosenId.isValid() ? m_actx.ctx().declNodes().find(chosenId) : nullptr;
+    const FuncDecl* chosenFn = (chosenNode != nullptr && chosenNode->is<FuncDecl>()) ? chosenNode->as<FuncDecl>() : nullptr;
+    const FinalizedCall finalized = finalizeResolvedCall(m_actx, call, out);
+    if (finalized.effectiveSignature == INVALID_TYPE_ID) {
+        return INVALID_TYPE_ID;
+    }
+    if (chosenFn == nullptr) {
+        call.callResolution.clearTemplateArguments();
+    }
+    if (!out.hasBoundArguments) {
+        call.callResolution.setBoundArguments(std::move(boundNodes));
+    }
+    m_container.materializeCallArrayLiterals(call, finalized.effectiveSignature);
+    checkNonConstNativeRefArguments(m_actx, call, finalized.effectiveSignature);
+    return finalized.returnType;
+}
+
+bool CallTyper::typeCallOperator(CallExpr& call, const Symbol* calleeSymbol) {
     // Вызов ЗНАЧЕНИЯ record/native-класса с объявленным оператором `()`: результат = его
     // returnType, арность/многоточие проверяются как у метода. Без `()` - явная ошибка
     // (не откладываем на C++). Не перехватываем: (1) именованные функции/значения
     // функционального типа (обработаны выше), (2) вызов-КОНСТРУКТОР по имени типа (`MyStr(...)`).
     if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
         TypeSystem& reg = m_actx.registry();
-        const Symbol* calleeSym = m_core.resolveSimple(call.m_callee.get(), requiredText(*call.m_callee));
+        const Symbol* calleeSym = calleeSymbol;
         // Callee обозначает тип — материализованный факт (`IdentName::resolvedTypeId`); если обход
         // ещё не записал его, используем уже разрешённый символ (shadowing учитывается).
         TypeId calleeType = call.m_callee->as<IdentName>()->resolvedTypeId;
@@ -1076,6 +1526,7 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
                 return true;
             }
             TypeId opFuncType = INVALID_TYPE_ID;
+            DeclId opChosenDecl{};
             bool opBindingDone = false;
             bool opAnyDefaults = false;
             for (std::size_t i = 0; i < opSigs.size(); ++i) {
@@ -1084,41 +1535,38 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
                     break;
                 }
             }
-            const bool opNamed = hasNamedArguments(call);
+            const bool opNamed = ast::hasNamedArguments(call);
             if ((opNamed || opAnyDefaults) && !hasEllipsisOp) {
-                if (opIsGeneric) {
-                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefault, call.range(), reg.read().printer().typeNameOf(ctc));
-                    failCall(call);
-                    return true;
-                }
                 const std::string what = opWhat;
                 const std::vector<AstNodePtr> emptyArgs;
                 const auto& rawArgs = call.m_args ? *call.m_args : emptyArgs;
-                BoundCandidateSet gathered =
-                    gatherBoundCandidates(m_actx, rawArgs, opSigs, [&](std::size_t idx, TypeId) { return methodParamInfoAt(*opInfo, idx); }, what);
-                auto& candidates = gathered.candidates;
-                auto& boundArgs = gathered.bound;
-                if (candidates.empty()) {
-                    reportBoundCandidatesFailure(m_actx, call.range(), gathered, opSigs, what);
+                const CallCandidateSet candidateSet = methodCallCandidates(
+                    *opInfo, opSigs,
+                    [&](TypeId sig, std::size_t i) {
+                        return i < opInfo->entries.size() &&
+                               callableCandidateIsTemplateAware(reg.read(), reg.read().callables(), sig, ctc, opInfo->entries[i].decl);
+                    },
+                    /*args=*/nullptr, methodImplicitObject(reg.read(), opInfo->owner, ctc), CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator});
+                CallSite site = makeCallSite(m_actx, rawArgs, CallSiteSpec{call.range(), what, INVALID_TYPE_ID, nullptr, nullptr, /*bindArguments=*/true});
+                BoundExtensionScope opScope = BoundExtensionScope::forMethod(m_actx, *opInfo);
+                const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, opScope.provider());
+                if (!out.resolved()) {
                     failCall(call);
                     return true;
                 }
-                const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates);
-                if (r.chosen == INVALID_TYPE_ID) {
-                    reportBoundResolutionFailure(m_actx, call.range(), r, opSigs, what);
+                const FinalizedCall finalized = finalizeResolvedCall(m_actx, call, out);
+                if (finalized.effectiveSignature == INVALID_TYPE_ID) {
                     failCall(call);
                     return true;
                 }
-                opFuncType = r.chosen;
-                // bound-аргументы выбираются ПО ИНДЕКСУ: два объявления могут делить один TypeId
-                // (позиционная identity), поэтому сравнение сигнатур неоднозначно.
-                EXPECT(r.chosenIndex < boundArgs.size() && "call-operator: chosen candidate index is out of range");
-                call.boundArgs = boundArgumentNodes(boundArgs[r.chosenIndex]);
+                opFuncType = finalized.effectiveSignature;
+                opChosenDecl = out.decl;
                 opBindingDone = true;
             }
             if (!opBindingDone) {
                 if (opSigs.size() == 1 && hasEllipsisOp) {
                     opFuncType = opSigs.front();
+                    opChosenDecl = opInfo->entries.empty() ? DeclId{} : opInfo->entries.front().decl;
                 } else {
                     const std::vector<TypeId> argTypes = callArgTypes(m_actx, call);
                     // Единственная сигнатура: точная диагностика арности - текст ПРИНАДЛЕЖИТ форме.
@@ -1152,7 +1600,9 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
                         return true;
                     }
                     opFuncType = resolvedOp->signature;
+                    opChosenDecl = resolvedOp->decl;
                 }
+                EXPECT(opChosenDecl.isValid() && "call operator '()': chosen declaration has no DeclId (R68)");
             }
             const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(opFuncType);
             EXPECT(fd != nullptr && "call-operator: '()' must have a function type");
@@ -1174,117 +1624,124 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
                 failCall(call);
                 return true;
             }
-            semantic::applyResolvedOperator(call, getUnqualifiedType(opFuncType));
+            if (!opBindingDone) {
+                // Непренумерованная форма (без named/default-binding): выбор оператора пишется
+                // единым писателем `CallSelection` (факты привязки уже записаны выше, не перетираем).
+                applyCallSelection(call, opChosenDecl, getUnqualifiedType(opFuncType), CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator}, opInfo->owner);
+            }
             m_actx.facts().setExprType(&call, fd->returnType);
         }
     }
     return false;
 }
 
-void CallTyper::materializeQualifiedCallee(CallExpr& call, const Symbol& symbol, std::size_t chosenIndex) {
-    if (!call.m_callee || !call.m_callee->is<IdentName>()) {
-        return;
+void CallTyper::typeStaticMemberCall(CallExpr& call, const Symbol& s, TypeId expectedReturn) {
+    const CallAxes staticAxes{CallSyntax::kQualifiedStatic, CallCalleeKind::kFunction};
+    const std::vector<TypeId> sigs = overloadSignatures(m_actx.ctx().readTypes().callables(), s);
+    const FuncDecl* fdecl = (s.decl != nullptr && s.decl->is<FuncDecl>()) ? s.decl->as<FuncDecl>() : nullptr;
+    // Владелец статического члена — факт выбора (`selection.methodOwner`): кодоген проецирует
+    // `<Owner>::<member>` по нему и не выводит владельца из текста callee (R68).
+    TypeId staticOwner = INVALID_TYPE_ID;
+    if (const auto* calleeIdent = (call.m_callee != nullptr) ? call.m_callee->as<IdentName>() : nullptr; calleeIdent != nullptr) {
+        staticOwner = calleeIdent->resolvedStaticOwner;
     }
-    EXPECT(chosenIndex < symbol.overloads.size() && "call: chosen overload index is out of range");
-    const SymbolOverload& overload = symbol.overloads[chosenIndex];
-    // ВЫБРАННОЕ объявление материализуется в узле независимо от наличия namespace-пути:
-    // у модульного уровня путь пуст, но C++-имя/модуль берутся из `resolvedDecl`.
-    if (overload.decl != nullptr) {
-        auto* ident = call.m_callee->as<IdentName>();
-        ident->resolvedDecl = overload.decl;
-        if (overload.decl->module.isValid() && overload.decl->module != m_actx.symbols().currentModule()) {
-            ident->moduleRef = overload.decl->module;
+    if (staticOwner == INVALID_TYPE_ID && fdecl != nullptr) {
+        staticOwner = fdecl->m_nativeOwner;
+    }
+    // R66: scope-aware границы типовых параметров статического члена — область ОБЪЯВЛЕНИЯ члена.
+    BoundExtensionScope memberBoundScope = BoundExtensionScope::forSymbol(m_actx, s);
+    const BoundFreeExtensionProvider memberFreeExtensions = memberBoundScope.provider();
+    const bool named = ast::hasNamedArguments(call);
+    bool anyDefaults = false;
+    for (std::size_t i = 0; i < s.overloads.size(); ++i) {
+        if (const CallableParamInfo* info = overloadParamInfoAt(m_actx.ctx().readTypes().callables(), s, i); info != nullptr && info->hasAnyDefault()) {
+            anyDefaults = true;
+            break;
         }
     }
-    if (overload.namespacePath.empty() || symbol.name.empty()) {
+    const bool generic = fdecl != nullptr && fdecl->m_templateParams.has_value();
+    const auto finishStatic = [&](const CallOutcome& out) {
+        const FinalizedCall finalized = finalizeResolvedCall(m_actx, call, out, s.decl);
+        if (finalized.effectiveSignature == INVALID_TYPE_ID) {
+            failCall(call);
+            return;
+        }
+        m_container.materializeCallArrayLiterals(call, finalized.effectiveSignature);
+        m_actx.facts().setExprType(&call, finalized.returnType);
+    };
+    if (named || anyDefaults) {
+        const std::string what = std::format("static member '{}'", requiredText(*call.m_callee));
+        const std::vector<AstNodePtr> emptyArgs;
+        const auto& rawArgs = call.m_args ? *call.m_args : emptyArgs;
+        CallCandidateSet candidateSet =
+            symbolCallCandidates(m_actx.ctx().readTypes().callables(), s, sigs, /*templateAware=*/generic, staticAxes, nullptr, staticOwner);
+        CallSite site = makeCallSite(m_actx, rawArgs, CallSiteSpec{call.range(), what, expectedReturn, nullptr, nullptr, /*bindArguments=*/true});
+        const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, memberFreeExtensions);
+        if (!out.resolved()) {
+            failCall(call);
+            return;
+        }
+        finishStatic(out);
         return;
     }
-    HasText* text = call.m_callee->as_text();
-    EXPECT(text != nullptr && "Ident node must carry text");
-    // Имя берём у ВЫБРАННОГО объявления (у алиаса `Symbol::name` — имя-алиас, а не цель);
-    // путь достраивается единственной доменной функцией.
-    const HasText* declText = overload.decl != nullptr ? overload.decl->as_text() : nullptr;
-    const std::string_view entityName = declText != nullptr && !declText->text().empty() ? declText->text() : symbol.name;
-    text->setTextInterned(utils::qualifyTrustName(overload.namespacePath, utils::shortNameOf(entityName)));
-}
-
-void CallTyper::typeStaticMemberCall(CallExpr& call, const Symbol& s) {
-    if (hasNamedArguments(call)) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedArgumentsAre, call.range(), requiredText(*call.m_callee));
-        failCall(call);
-        return;
-    }
-    TypeSystem& sreg = m_actx.registry();
     const std::vector<TypeId> argTypes = callArgTypes(m_actx, call);
-    const std::vector<TypeId> sigs = overloadSignatures(s);
-    const FuncDecl* fdecl = (s.decl != nullptr && s.decl->is<FuncDecl>()) ? s.decl->as<FuncDecl>() : nullptr;
     // Generic статический метод: явный вывод типовых аргументов (тот же конвейер, что у
     // свободной generic-функции). C++-имя члена НЕ манглируется — выведенные аргументы кодоген
     // печатает явно (`Owner::member<T...>(...)`).
     if (fdecl != nullptr && fdecl->m_templateParams.has_value()) {
-        const OverloadResolution r =
-            resolveCallOverloadWithTemplates(m_actx, sigs, argTypes, call.range(), std::format("static member '{}'", requiredText(*call.m_callee)),
-                                             callArgCharLiterals(m_actx, call), callArgCharLiteralSites(m_actx, call), callArgValueNodes(call));
-        if (r.chosen == INVALID_TYPE_ID || r.effectiveSig == INVALID_TYPE_ID) {
+        CallCandidateSet candidateSet =
+            symbolCallCandidates(m_actx.ctx().readTypes().callables(), s, sigs, /*templateAware=*/true, staticAxes, nullptr, staticOwner);
+        const std::vector<AstNodePtr> emptyStaticArgs;
+        const auto& rawStaticArgs = call.m_args ? *call.m_args : emptyStaticArgs;
+        CallSite site = makeCallSite(m_actx, rawStaticArgs,
+                                     CallSiteSpec{call.range(), std::format("static member '{}'", requiredText(*call.m_callee)), expectedReturn, nullptr,
+                                                  nullptr, /*bindArguments=*/false});
+        const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, memberFreeExtensions);
+        if (!out.resolved()) {
             failCall(call);
             return;
         }
-        call.resolvedSignature = r.effectiveSig;
-        m_container.materializeCallArrayLiterals(call, r.effectiveSig);
-        if (call.m_callee->is<IdentName>()) {
-            call.m_callee->as<IdentName>()->resolvedDecl = s.decl;
-        }
-        materializeResolvedTemplateArgs(m_actx, call, *fdecl, r.bindings);
-        const auto* fd = sreg.read().store().getTypeDataAs<FunctionTypeData>(call.resolvedSignature);
-        EXPECT(fd != nullptr && "static member signature must be a function type");
-        m_actx.facts().setExprType(&call, fd->returnType);
+        finishStatic(out);
         return;
     }
     const CallFailureText failure{std::format("call to overloaded static member '{}' is ambiguous", requiredText(*call.m_callee)),
                                   std::format("no matching overload for static member '{}' with {} argument(s)", requiredText(*call.m_callee), argTypes.size()),
                                   std::format("static member '{}' cannot be instantiated", requiredText(*call.m_callee)),
                                   /*ambiguousCount=*/true};
-    const auto resolved = resolveCallablePositional(m_actx, sigs, argTypes, call.range(), failure, /*templateAware=*/false,
-                                                    std::format("static member '{}'", requiredText(*call.m_callee)), callArgCharLiterals(m_actx, call),
-                                                    callArgCharLiteralSites(m_actx, call), callArgValueNodes(call));
-    if (!resolved.has_value()) {
+    if (std::find(sigs.begin(), sigs.end(), INVALID_TYPE_ID) != sigs.end()) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError3, call.range(), failure.uninstantiable);
         failCall(call);
         return;
     }
-    call.resolvedSignature = *resolved;
-    m_container.materializeCallArrayLiterals(call, *resolved);
-    call.resolvedNativeOverload = sigs.size() > 1;
-    // C++-имя статического члена кодоген печатает по типу-владельцу (`m_nativeOwner`);
-    // `resolvedDecl` фиксирует выбранное объявление (у перегрузок — один узел-член).
-    if (call.m_callee->is<IdentName>()) {
-        call.m_callee->as<IdentName>()->resolvedDecl = s.decl;
+    CallCandidateSet candidateSet =
+        symbolCallCandidates(m_actx.ctx().readTypes().callables(), s, sigs, /*templateAware=*/false, staticAxes, nullptr, staticOwner);
+    const std::vector<AstNodePtr> emptyStaticArgs;
+    const auto& rawStaticArgs = call.m_args ? *call.m_args : emptyStaticArgs;
+    CallSite site = makeCallSite(m_actx, rawStaticArgs,
+                                 CallSiteSpec{call.range(), std::format("static member '{}'", requiredText(*call.m_callee)), INVALID_TYPE_ID, &failure, nullptr,
+                                              /*bindArguments=*/false});
+    const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, memberFreeExtensions);
+    if (!out.resolved()) {
+        failCall(call);
+        return;
     }
-    const auto* staticFd = sreg.read().store().getTypeDataAs<FunctionTypeData>(call.resolvedSignature);
-    EXPECT(staticFd != nullptr && "static member signature must be a function type");
-    m_actx.facts().setExprType(&call, staticFd->returnType);
+    finishStatic(out);
     return;
 }
 
-bool CallTyper::typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* fdecl) {
-    if (hasNamedArguments(call)) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedArguments, call.range(), requiredText(*call.m_callee));
-        failCall(call);
-        return true;
-    }
-    if (const CallableParamInfo* info = overloadParamInfoAt(s, 0); info != nullptr && info->hasAnyDefault()) {
-        const std::size_t nargs = call.m_args ? call.m_args->size() : 0;
-        if (nargs < info->slots.size()) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefaultArguments, call.range(), requiredText(*call.m_callee));
-            failCall(call);
-            return true;
+bool CallTyper::typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* fdecl, TypeId expectedReturn) {
+    BoundExtensionScope boundScope = BoundExtensionScope::forSymbol(m_actx, s);
+    const BoundFreeExtensionProvider boundFreeExtensions = boundScope.provider();
+    const bool named = ast::hasNamedArguments(call);
+    bool anyDefaults = false;
+    for (std::size_t i = 0; i < s.overloads.size(); ++i) {
+        if (const CallableParamInfo* info = overloadParamInfoAt(m_actx.ctx().readTypes().callables(), s, i); info != nullptr && info->hasAnyDefault()) {
+            anyDefaults = true;
+            break;
         }
     }
-    // Перегрузка нативной функции. Символ C-линковки (`extern "C"`, имя без '::')
-    // перегружать НЕЛЬЗЯ: у всех сигнатур одно C++-имя. C++-символ (`%lib::f`)
-    // перегружается естественно: резолвим ради ТИПА РЕЗУЛЬТАТА и проверки аргументов,
-    // имя символа при этом не манглируется.
-    if (s.overloads.size() > 1) {
-        // C++-имя символа: целевой факт объявления (импорт `name := %lib::f`; `DeclCppFacts`, R1).
+    const std::vector<TypeId> nativeSigs = overloadSignatures(m_actx.ctx().readTypes().callables(), s);
+    const auto nativeSymbolIsQualified = [&]() -> bool {
         std::string nativeSymbolStorage;
         if (fdecl != nullptr) {
             nativeSymbolStorage = std::string(m_actx.ctx().declCppFacts().cppNameOf(fdecl->declId()));
@@ -1292,49 +1749,93 @@ bool CallTyper::typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* 
         if (nativeSymbolStorage.empty()) {
             nativeSymbolStorage = s.name;
         }
-        const std::string_view nativeSymbol = nativeSymbolStorage;
-        if (!utils::isQualifiedName(nativeSymbol)) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOverloaded, call.range(), requiredText(*call.m_callee));
+        if (utils::isQualifiedName(nativeSymbolStorage)) {
+            return true;
+        }
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOverloaded, call.range(), requiredText(*call.m_callee));
+        failCall(call);
+        return false;
+    };
+    const auto finishNative = [&](const CallOutcome& out) {
+        const FinalizedCall finalized = finalizeResolvedCall(m_actx, call, out);
+        if (finalized.effectiveSignature == INVALID_TYPE_ID) {
+            failCall(call);
+            return;
+        }
+        m_container.materializeCallArrayLiterals(call, finalized.effectiveSignature);
+        m_actx.facts().setExprType(&call, finalized.returnType);
+    };
+    if (named || anyDefaults) {
+        const bool overl = s.overloads.size() > 1;
+        if (overl && !nativeSymbolIsQualified()) {
+            return true;
+        }
+        const std::string what = std::format("function '{}'", requiredText(*call.m_callee));
+        const std::vector<AstNodePtr> emptyArgs;
+        const auto& rawArgs = call.m_args ? *call.m_args : emptyArgs;
+        CallCandidateSet candidateSet = symbolCallCandidates(m_actx.ctx().readTypes().callables(), s, nativeSigs, /*templateAware=*/false);
+        CallSite site = makeCallSite(m_actx, rawArgs, CallSiteSpec{call.range(), what, expectedReturn, nullptr, nullptr, /*bindArguments=*/true});
+        const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, boundFreeExtensions);
+        if (!out.resolved()) {
             failCall(call);
             return true;
         }
-        const std::vector<TypeId> argTypes = callArgTypes(m_actx, call);
-        const std::vector<TypeId> nativeSigs = overloadSignatures(s);
-        const OverloadResolution r =
-            resolveCallOverloadWithTemplates(m_actx, nativeSigs, argTypes, call.range(), std::format("native function '{}'", requiredText(*call.m_callee)),
-                                             callArgCharLiterals(m_actx, call), callArgCharLiteralSites(m_actx, call), callArgValueNodes(call));
-        if (r.chosen == INVALID_TYPE_ID) {
-            failCall(call);
-            return true;
-        }
-        if (r.effectiveSig == INVALID_TYPE_ID) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotSubstitute, call.range());
-            failCall(call);
-            return true;
-        }
-        call.resolvedSignature = r.effectiveSig;
-        m_container.materializeCallArrayLiterals(call, r.effectiveSig);
-        call.resolvedNativeOverload = true;
-        const auto* effectiveFd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(r.effectiveSig);
-        EXPECT(effectiveFd != nullptr && "native call signature must be a function type");
-        m_actx.facts().setExprType(&call, effectiveFd->returnType);
+        finishNative(out);
         return true;
     }
-    // Единственная сигнатура нативной функции: неявную конверсию аргументов делает C++, но семейство
-    // Char/Str<Element> — часть идентичности trust-типа. Кросс-семейный аргумент диагностируется здесь
-    // (у этой ветки нет `resolvedSignature`, поэтому общая проверка `argCasts` его не увидит).
-    if (const auto* singleFd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(s.type.getTypeId())) {
-        checkArgumentFamilyMismatch(m_actx.ctx(), call, *singleFd);
+    // Перегрузка нативной функции. Символ C-линковки (`extern "C"`, имя без '::')
+    // перегружать НЕЛЬЗЯ: у всех сигнатур одно C++-имя. C++-символ (`%lib::f`)
+    // перегружается естественно: резолвим ради ТИПА РЕЗУЛЬТАТА и проверки аргументов,
+    // имя символа при этом не манглируется.
+    if (s.overloads.size() > 1) {
+        if (!nativeSymbolIsQualified()) {
+            return true;
+        }
+        CallCandidateSet candidateSet = symbolCallCandidates(m_actx.ctx().readTypes().callables(), s, nativeSigs, /*templateAware=*/true);
+        const std::vector<AstNodePtr> emptyNativeArgs;
+        const auto& rawNativeArgs = call.m_args ? *call.m_args : emptyNativeArgs;
+        CallSite site = makeCallSite(m_actx, rawNativeArgs,
+                                     CallSiteSpec{call.range(), std::format("native function '{}'", requiredText(*call.m_callee)), expectedReturn, nullptr,
+                                                  nullptr, /*bindArguments=*/false});
+        const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, boundFreeExtensions);
+        if (!out.resolved()) {
+            failCall(call);
+            return true;
+        }
+        finishNative(out);
+        return true;
+    }
+    // Единственная сигнатура нативной функции: вырожденный набор кандидатов проходит через
+    // единый финишер (CallSelection + CallResolution): эффективная сигнатура и идентичность
+    // выбранного объявления материализуются всегда. Целевые C++-преобразования аргументов
+    // остаются делегированными целевому контракту (R4), но не отменяют факт выбора.
+    if (const TypeId singleRaw = s.type.getTypeId(); singleRaw != INVALID_TYPE_ID && s.overloads.size() == 1) {
+        const TypeId singleSig = getUnqualifiedType(singleRaw);
+        const auto* singleFd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(m_actx.ctx().readTypes().store().desugaredTypeId(singleSig));
+        if (singleFd != nullptr) {
+            CallOutcome out;
+            out.resolution.chosen = singleSig;
+            out.resolution.effectiveSig = singleSig;
+            out.decl = s.overloads.front();
+            out.axes = CallAxes{};
+            out.sourceIndex = 0;
+            out.candidateCount = 1;
+            out.anyCandidateBuilt = true;
+            const FinalizedCall finalized = finalizeResolvedCall(m_actx, call, out, s.decl);
+            if (finalized.effectiveSignature == INVALID_TYPE_ID) {
+                failCall(call);
+                return true;
+            }
+            m_container.materializeCallArrayLiterals(call, finalized.effectiveSignature);
+            m_actx.facts().setExprType(&call, finalized.returnType);
+            return true;
+        }
     }
     return false;
 }
 
 void CallTyper::checkPrintFormatFamily(CallExpr& call) {
     if (!call.m_callee || call.m_callee->kind() != ParserToken::Kind::Ident) {
-        return;
-    }
-    const std::optional<RuntimeSymbolId> symbol = findRuntimeSymbolBySourceName(requiredText(*call.m_callee));
-    if (!symbol.has_value() || *symbol != RuntimeSymbolId::kTrustPrint) {
         return;
     }
     if (!call.m_args || call.m_args->empty()) {
@@ -1375,11 +1876,10 @@ void CallTyper::checkPrintFormatFamily(CallExpr& call) {
                         "format strings (convert the value explicitly with toNarrow/toWide/toUtf8/toUtf16/toUtf32)");
 }
 
-void CallTyper::checkFormatArgs(CallExpr& call) {
+void CallTyper::checkFormatArgs(CallExpr& call, const Symbol* sym) {
     if (!call.m_callee || call.m_callee->kind() != ParserToken::Kind::Ident) {
         return;
     }
-    const Symbol* sym = m_core.resolveSimple(call.m_callee.get(), requiredText(*call.m_callee));
     if (!sym || !sym->decl || sym->decl->kind() != ParserToken::Kind::FuncDecl) {
         return;
     }
@@ -1390,58 +1890,28 @@ void CallTyper::checkFormatArgs(CallExpr& call) {
         return;
     }
     const std::vector<std::string>* fargs = f.attr_args(*fmt_id);
-    format_check::FormatKind kind = format_check::FormatKind::Format;
-    std::size_t idxBase = 0;
-    if (fargs != nullptr && !fargs->empty()) {
-        const std::string& first = fargs->at(0);
-        if (first == attr::FormatPrintf) {
-            kind = format_check::FormatKind::Printf;
-            idxBase = 1;
-        } else {
-            bool allDigits = !first.empty();
-            for (const char ch : first) {
-                if (ch < '0' || ch > '9') {
-                    allDigits = false;
-                    break;
-                }
-            }
-            if (!allDigits) {
-                m_actx.ctx().report(call.range(), semantic::DiagId::Format, "unknown @[format@] argument '{}': expected \"printf\" or integer indices", first);
-                return;
-            }
-        }
-    }
-    if (fargs != nullptr && fargs->size() > idxBase + 2) {
+    const format_check::FormatDeclParse declared = format_check::parse_format_decl_args(fargs);
+    switch (declared.error) {
+    case format_check::FormatDeclError::kNone:
+        break;
+    case format_check::FormatDeclError::kUnknownArgument:
+        m_actx.ctx().report(call.range(), semantic::DiagId::Format, "unknown @[format@] argument '{}': expected \"printf\" or integer indices",
+                            declared.badArg);
+        return;
+    case format_check::FormatDeclError::kTooManyArguments:
         m_actx.ctx().report(call.range(), semantic::DiagId::Format, "too many @[format@] arguments");
         return;
-    }
-    const auto parseIdx = [&](std::size_t rel, int def) -> std::optional<int> {
-        if (fargs == nullptr || fargs->size() <= idxBase + rel) {
-            return def;
-        }
-        const std::string& s = fargs->at(idxBase + rel);
-        try {
-            std::size_t used = 0;
-            const int v = std::stoi(s, &used);
-            if (used != s.size()) {
-                return std::nullopt;
-            }
-            return v;
-        } catch (const std::exception&) {
-            return std::nullopt;
-        }
-    };
-    const std::optional<int> stringIdx = parseIdx(0, 1);
-    const std::optional<int> firstToCheck = parseIdx(1, 2);
-    if (!stringIdx.has_value() || !firstToCheck.has_value()) {
+    case format_check::FormatDeclError::kNotInteger:
         // Аргументы атрибута — часть контракта объявления: нечисловой индекс не игнорируется молча.
         m_actx.ctx().report(call.range(), semantic::DiagId::Format, "@[format@] argument indices must be integer literals");
         return;
-    }
-    if (*stringIdx < 1 || *firstToCheck < 1) {
+    case format_check::FormatDeclError::kNotPositive:
         m_actx.ctx().report(call.range(), semantic::DiagId::Format, "@[format@] argument indices must be positive (1-based)");
         return;
     }
+    const format_check::FormatKind kind = declared.contract.kind;
+    const std::size_t stringIdx = declared.contract.stringIdx;
+    const std::size_t firstToCheck = declared.contract.firstToCheck;
     std::vector<FormatArgInfo> args = collectFormatArgs(m_actx, call);
     for (const FormatArgInfo& a : args) {
         if (!a.name.empty()) {
@@ -1450,9 +1920,9 @@ void CallTyper::checkFormatArgs(CallExpr& call) {
             return;
         }
     }
-    const std::size_t fmtPos = static_cast<std::size_t>(*stringIdx - 1);
+    const std::size_t fmtPos = stringIdx - 1;
     if (fmtPos >= args.size() || args[fmtPos].value == nullptr) {
-        m_actx.ctx().report(call.range(), semantic::DiagId::Format, "format string argument index {} is out of range", *stringIdx);
+        m_actx.ctx().report(call.range(), semantic::DiagId::Format, "format string argument index {} is out of range", stringIdx);
         return;
     }
     const AstNodeBase* fmtArg = args[fmtPos].value;
@@ -1462,21 +1932,23 @@ void CallTyper::checkFormatArgs(CallExpr& call) {
             m_actx.ctx().report(fmtArg->range(), semantic::DiagId::Format, "format string is not a string literal");
             return;
         }
-        checkPrintfFormatArgs(m_actx, std::string(requiredText(*fmtArg)), fmtArg, args, static_cast<std::size_t>(*firstToCheck - 1));
+        checkPrintfFormatArgs(m_actx, std::string(requiredText(*fmtArg)), fmtArg, args, firstToCheck - 1);
         return;
     }
     if (fk != ParserToken::Kind::StrChar && fk != ParserToken::Kind::StrWChar) {
         m_actx.ctx().report(fmtArg->range(), semantic::DiagId::Format, "format string is not a string literal");
         return;
     }
-    checkStdFormatArgs(m_actx, std::string(requiredText(*fmtArg)), fmtArg, args, static_cast<std::size_t>(*firstToCheck - 1), /*allowNamed=*/false, nullptr);
+    checkStdFormatArgs(m_actx, std::string(requiredText(*fmtArg)), fmtArg, args, firstToCheck - 1, /*allowNamed=*/false, nullptr);
 }
 
 // callee - строковый литерал (StrWChar/StrChar): вызов-формат. Способ форматирования определяется
 // явным префиксным атрибутом `@[format@]` (std::format) или `@[format("printf")@]` либо автоматически по содержимому
 // литерала (printf-конверсии vs `{...}`/`{$name}`); неоднозначность — диагностика с требованием
-// явного атрибута. Выбранный способ материализуется атрибутом на узле вызова; для format-стиля
-// именованные плейсхолдеры пересчитываются в явные позиционные индексы (`CallExpr::formatString`).
+// явного атрибута. Формат-вызов — обычный вызов выбранного callee (R68): формат-строка
+// материализуется АРГУМЕНТОМ 0 (`boundArguments`, для named-пересчёта текст литерала переписывается
+// `{$name}` → `{N}`), callee — синтетическое объявление `std::format` либо runtime-функция
+// `trust::formatPrintf` с валидной вариативной сигнатурой.
 void CallTyper::checkFormatStringArgs(CallExpr& call) {
     const auto* fmtNode = call.m_callee.get();
     if (!fmtNode || (fmtNode->kind() != ParserToken::Kind::StrChar && fmtNode->kind() != ParserToken::Kind::StrWChar)) {
@@ -1486,10 +1958,8 @@ void CallTyper::checkFormatStringArgs(CallExpr& call) {
     const AttrPool& attrs = m_actx.ctx().attrs();
     const auto fmtAttr = attrs.lookup(attr::Format);
     std::optional<format_check::FormatKind> explicitKind;
-    bool explicitAttr = false;
     const AstNodeAttr* fmtAttrNode = fmtNode->as_attr();
     if (fmtAttr.has_value() && fmtAttrNode != nullptr && fmtAttrNode->has_attr(*fmtAttr)) {
-        explicitAttr = true;
         const std::vector<std::string>* a = fmtAttrNode->attr_args(*fmtAttr);
         if (a == nullptr || a->empty()) {
             explicitKind = format_check::FormatKind::Format;
@@ -1521,14 +1991,6 @@ void CallTyper::checkFormatStringArgs(CallExpr& call) {
         }
         style = det.hasFormat ? format_check::FormatKind::Format : format_check::FormatKind::Printf;
     }
-    // Автоматическая установка атрибута способа на узле вызова (единственное хранилище выбранного
-    // способа: аргумент "printf" — printf-стиль, отсутствие аргументов — std::format).
-    if (fmtAttr.has_value()) {
-        call.addAttr(*fmtAttr, explicitAttr);
-        if (style == format_check::FormatKind::Printf) {
-            call.setAttrArgs(*fmtAttr, {std::string(attr::FormatPrintf)});
-        }
-    }
     std::vector<FormatArgInfo> args = collectFormatArgs(m_actx, call);
     if (style == format_check::FormatKind::Printf) {
         if (fmtNode->kind() == ParserToken::Kind::StrWChar) {
@@ -1543,18 +2005,32 @@ void CallTyper::checkFormatStringArgs(CallExpr& call) {
             }
         }
         checkPrintfFormatArgs(m_actx, fmt, fmtNode, args, 0);
+        bindFormatArguments(call, fmtNode);
+        applyRuntimeBuiltinSelection(m_actx, call, RuntimeSymbolId::kFormatPrintf, INVALID_TYPE_ID);
         return;
     }
     std::string rewritten;
     checkStdFormatArgs(m_actx, fmt, fmtNode, args, 0, /*allowNamed=*/true, &rewritten);
-    if (!rewritten.empty() && rewritten != fmt) {
-        call.formatString = rewritten;
+    // Переписанная формат-строка (`{$name}` → `{N}`) материализуется в самом литерале-аргументе:
+    // отдельного поля выбора нет — кодоген печатает обычный аргумент вызова.
+    if (!rewritten.empty() && rewritten != fmt && call.m_callee && call.m_callee->is<Literal>()) {
+        call.m_callee->as<Literal>()->setTextInterned(rewritten);
     }
+    bindFormatArguments(call, fmtNode);
+    const TypeId fmtType = m_actx.ctx().readTypes().getType(fmtNode->kind() == ParserToken::Kind::StrWChar ? type::StrWChar : type::StrChar);
+    std::vector<TypeId> paramTypes;
+    paramTypes.reserve(1 + (call.m_args ? call.m_args->size() : 0));
+    paramTypes.push_back(fmtType);
+    for (const TypeId argType : callArgTypes(m_actx, call)) {
+        paramTypes.push_back(argType);
+    }
+    const TypeId effectiveSig = m_actx.registry().interner().getOrCreateFunctionType(fmtType, paramTypes);
+    applyCallSelection(call, builtinStdFormatDeclId(), effectiveSig, CallAxes{});
 }
 
 // Многоточие в аргументах ВЫЗОВА ФУНКЦИИ (`... expr ...` / `...`): резолв сигнатуры + ЕДИНЫЙ
 
-void CallTyper::analyzeCallFilling(CallExpr& call) {
+void CallTyper::analyzeCallFilling(CallExpr& call, const Symbol* sym) {
     const EllipsisInfo info = scanCallEllipsis(call);
     if (info.form == EllipsisForm::None) {
         return;
@@ -1565,16 +2041,13 @@ void CallTyper::analyzeCallFilling(CallExpr& call) {
         discardEllipsisElements(*call.m_args, false);
         return;
     }
-    // Сигнатура: именованная функция или значение функционального типа.
-    const Symbol* sym = nullptr;
-    if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
-        sym = m_core.resolveSimple(call.m_callee.get(), requiredText(*call.m_callee));
-    }
-    // Сигнатура: для ПЕРЕГРУЖЕННОГО имени - выбранная семантикой (call.resolvedSignature);
+    // Сигнатура: именованная функция или значение функционального типа (`sym` — уже разрешённый
+    // символ callee, однократный `resolveSimple`).
+    // Сигнатура: для ПЕРЕГРУЖЕННОГО имени - выбранная семантикой (call.selection.effectiveSignature);
     // иначе - единственная сигнатура символа.
     const FunctionTypeData* fd = nullptr;
-    if (call.resolvedSignature != INVALID_TYPE_ID) {
-        fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(call.resolvedSignature);
+    if (call.selection.effectiveSignature != INVALID_TYPE_ID) {
+        fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(call.selection.effectiveSignature);
     } else if (sym && sym->type.getTypeId() != INVALID_TYPE_ID) {
         fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(sym->type.getTypeId());
     }

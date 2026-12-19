@@ -90,16 +90,13 @@ DeclId declarationIdOf(const AstNodeBase& node) noexcept {
     if (const Decl* decl = declarationOf(node)) {
         return decl->declId();
     }
-    // `TypeDecl`-обёртка: своя идентичность — у alias (нет объявления-ребёнка); у типа с телом
-    // идентичность принадлежит `ClassDecl`/`RecordDecl` (одна идентичность на объявление).
+    // `TypeDecl`-обёртка: у типа с телом идентичность принадлежит `ClassDecl`/`RecordDecl`
+    // (одна идентичность на объявление); у alias-обёртки (нет объявления-ребёнка) id живёт на ней.
     if (node.kind() == ParserToken::Kind::TypeDecl) {
-        const Binary& wrapper = *node.as<Binary>();
-        if (wrapper.declId().isValid()) {
-            return wrapper.declId();
-        }
         if (const Decl* child = declarationIn(node)) {
             return child->declId();
         }
+        return node.as<Binary>()->declId();
     }
     return DeclId{};
 }
@@ -120,6 +117,32 @@ DeclId declarationIdOf(const AstNodeBase& node) noexcept {
     node.forEachSlot(collector);
     for (AstNodeBase* child : collector.m_nodes) {
         if (child != nullptr && subtreeHasAssignedId(*child, ownerHash)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool subtreeHasAnyAssignedId(AstNodeBase& node) {
+    if (const Decl* decl = declarationOf(node); decl != nullptr && decl->declId().isValid()) {
+        return true;
+    }
+    if (node.kind() == ParserToken::Kind::TypeDecl && declarationIn(node) == nullptr && node.as<Binary>()->declId().isValid()) {
+        return true;
+    }
+    OwnedChildCollector collector;
+    node.forEachSlot(collector);
+    for (AstNodeBase* child : collector.m_nodes) {
+        if (child != nullptr && subtreeHasAnyAssignedId(*child)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool hasAssignedDeclarationIds(const std::vector<AstNodePtr>& roots) noexcept {
+    for (const AstNodePtr& root : roots) {
+        if (root && subtreeHasAnyAssignedId(*root)) {
             return true;
         }
     }
@@ -150,7 +173,9 @@ void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view
         AstNodeBase* node = stack.back();
         stack.pop_back();
         if (Decl* decl = declarationOf(*node)) {
-            const DeclId id = DeclId::fromParts(ownerHash, ++ordinal);
+            ++ordinal;
+            EXPECT(ordinal < kSyntheticDeclOrdinalBase && "module declaration count exceeds synthetic DeclId ordinal range");
+            const DeclId id = DeclId::fromParts(ownerHash, ordinal);
             assignDeclId(decl->m_declId, id);
             if (declIndex != nullptr) {
                 declIndex->map(id, decl);
@@ -169,7 +194,9 @@ void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view
             // `TypeDecl` без объявления-ребёнка (alias/`::= <RHS без тела>`) — это САМО объявление
             // (R23): id живёт на обёртке. Для типа с телом id остаётся у ClassDecl/RecordDecl,
             // чтобы у одного объявления была ровно одна идентичность.
-            const DeclId id = DeclId::fromParts(ownerHash, ++ordinal);
+            ++ordinal;
+            EXPECT(ordinal < kSyntheticDeclOrdinalBase && "module declaration count exceeds synthetic DeclId ordinal range");
+            const DeclId id = DeclId::fromParts(ownerHash, ordinal);
             assignDeclId(node->as<Binary>()->m_declId, id);
             if (declIndex != nullptr) {
                 declIndex->map(id, node);

@@ -22,8 +22,6 @@ namespace trust::semantic {
         return ErrorId::SemanticCannotCopy;
     case RefOpDiagnostic::kCopyUnique:
         return ErrorId::SemanticCannotCopyAn;
-    case RefOpDiagnostic::kBindMutableRef:
-        return ErrorId::SemanticCannotTakeReference;
     case RefOpDiagnostic::kBindMutableRefToConst:
         return ErrorId::SemanticCannotTake;
     case RefOpDiagnostic::kWeakFromValue:
@@ -46,6 +44,12 @@ namespace trust::semantic {
         return ErrorId::SemanticNativeRefDeref;
     case RefOpDiagnostic::kReferenceMember:
         return ErrorId::SemanticReferenceMember;
+    case RefOpDiagnostic::kPromoteRequiresUnique:
+        return ErrorId::SemanticPromoteRequiresUnique;
+    case RefOpDiagnostic::kDemoteRequiresShared:
+        return ErrorId::SemanticDemoteRequiresShared;
+    case RefOpDiagnostic::kMatchBindUnsupported:
+        return ErrorId::SemanticMatchBindingUnsupported;
     }
     FAULT("no semantic ErrorId for RefOpDiagnostic {}", static_cast<int>(diagnostic));
 }

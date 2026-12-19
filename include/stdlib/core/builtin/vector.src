@@ -7,6 +7,7 @@
 # `string.src` (`<Elem,Alloc> Str = %trust::TString<...>`) — единый template-путь: C++-имя шаблона
 # (cppTemplate `std::vector`), арность/дефолт аллокатора и include задаёт `.src` (R37/R57).
 
+@[container@]
 @[include("@trust/vector_support.hpp")@]
 @[include("<vector>")@]
 @[cpp_std("c++11")@]
@@ -32,6 +33,7 @@
     # Рост/изменение размера — свойство ДИНАМИЧЕСКОГО контейнера.
     .push_back(v: Elem) := %push_back ...;
     .pop_back() := %pop_back ...;
+    @[releases@]
     .clear() := %clear ...;
     .resize(n: UInt64) := %resize ...;
     # Зеркало C++ `std::vector` (не-итераторные формы): emplace-хвост, присваивание и обмен содержимым.
@@ -44,7 +46,6 @@
     .insert(pos: UInt64, v: Elem): Void := %trust::vecInsert ...;
     .erase(pos: UInt64): Void := %trust::vecErase ...;
     .assign(n: UInt64, v: Elem) := %assign ...;
-    @[dependent@]
     .swap(other: @[reftype("ref")@] Vector<:Elem, :Alloc>^) := %swap ...;
     # view в буфер (std::vector::data) — dependent.
     @[dependent@]

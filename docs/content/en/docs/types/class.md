@@ -230,7 +230,9 @@ both `:= <value>` (emitted as a C++ default member initializer) and `:= _` (with
 
 Virtual methods (`@[virtual@]`) and overriding (`@[override@]`) are **implemented**: `@[virtual@]` marks a
 virtual method (the body is optional; without a body it is pure virtual, C++ `= 0`), `@[override@]` overrides a
-virtual method of a base class (matching name and signature are checked).
+virtual method of a base class (matching name and signature are checked). `@[final@]` forbids overriding:
+on a method (the method must be virtual) descendants cannot override it (C++ `final`), on a `:Class`
+type it cannot be inherited from (C++ `struct Name final`).
 
 Copying a value of a **polymorphic** object into a by-value variable of its base type "slices" the dynamic
 type (the base copy constructor is called): the compiler emits the `-Wslicing` warning
@@ -242,6 +244,13 @@ is `~Name()` (`~Res() := { ... };`); both translate to a C++ constructor/destruc
 automatically (structural construction `Res(args)` and destruction on scope exit). A **virtual destructor**
 is declared `@[virtual@] ~Name()` (C++ `virtual ~C`) and is required for correct polymorphic deletion of a
 derived object through a base reference.
+
+**Named/default constructor arguments.** Declared constructors accept named and default arguments in both
+`Rec(...)` and `:Rec(...)` forms (`Rec(.b=2, .a=1)`, `Rec(1)` when `b` has a default; a default may reference
+only earlier parameters). If a record/class has **no** declared constructor, named arguments are aggregate
+field initialization: `:Point(.y=2, .x=1)` emits a C++20 designated initializer `Point{.x = 1, .y = 2}` in field
+declaration order. Mixing positional and named arguments is forbidden; omitting a field with no default value
+is an error; a target standard below C++20 is reported as a diagnostic.
 
 ## Operator overloading {#operators}
 
@@ -290,6 +299,7 @@ Implemented:
 | comparison `== != < > <= >=` | `_eq_` `_ne_` `_lt_` `_gt_` `_le_` `_ge_` | member and free |
 | strict comparison `=== !==` | `_eqexact_` `_neexact_` | member and free; no `operator…` (no C++ counterpart) |
 | call/index `()` / `[]` | `_call_` / `_getitem_` | member only; `[]` is variadic (1..N indices, `t[i,j]`) |
+| member access `.` | `_dot_` | member only; form `_dot_(name: StrChar): T`; no `operator…` (C++ has no `operator.`), the call is the named function `_dot_` |
 | arithmetic `+ - * / %` | `_add_` `_sub_` `_mul_` `_div_` `_mod_` | member and free |
 | integer division `//` `//=` | `_floordiv_` `_ifloordiv_` | member and free; no `operator…` (no C++ counterpart) |
 | bitwise `.&. .|. .^. .<. .>>. .>.` | `_and_` `_or_` `_xor_` `_shl_` `_shr_` `_lshr_` | member and free |
@@ -308,6 +318,23 @@ glyphs are translated into dot-free C++ spelling: `.&.` → `operator&`, `.~.` �
 `.>.` (logical shift) has no C++ counterpart (C++ does not distinguish logical/arithmetic `>>`) and is
 realized as the named function `trust::_lshr_`, so `.>>.` and `.>.` can coexist on one type. Template operators (`<T> _eq_(...)`) are supported — overload selection is
 template-aware.
+
+### Overloadable member access (`.`) {#dot-operator}
+
+The dot operator does not exist in C++, but in TrustLang it can be overloaded with a method
+`_dot_(name: StrChar): T` — this is a **fallback**: a declared field or method with that name always
+takes priority; `_dot_` is called only when the normal member lookup finds nothing. The member name is
+passed as a compile-time string literal, the result must be a statically known type (for a call
+`obj.m(args)` it must be callable, e.g. `:Function<...>`). All resolution and checks are performed by
+the analyzer; with no matching member and no `_dot_` there is an explicit compile-time error (never
+reaching codegen). Since C++ has no `operator.`, the generated call is the named call
+`(obj)._dot_("name")` (and `((obj)._dot_("m"))(args)` for a method).
+
+```python
+Proxy ::= :Class{
+    _dot_(name: StrChar): Int32 := { ... };   # obj.anything → _dot_(obj, "anything")
+};
+```
 
 Usage is checked at the analysis stage: comparison/call/indexing require a declared operator on the type
 (otherwise — a compilation error, not a C++ error). The member and free forms of one symbol form

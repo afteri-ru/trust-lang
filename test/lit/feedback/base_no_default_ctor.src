@@ -12,4 +12,4 @@ B ::= :A {
 };
 # CHECK-DAG: warning: base-qualified assignment 'A.a' assigns a field of the already-constructed base subobject
 # CHECK-DAG: note: fix-it: replace with 'self.a'
-# CHECK-DAG: error: base class 'A' has no default constructor; TrustLang has no base-initializer syntax: add a default constructor or default field values to 'A' and assign inherited fields via 'self.<field>'
+# CHECK-DAG: error: base class 'A' has no default constructor; initialize it with a leading ':Base(args);' statement in the constructor of 'B', or add a default constructor or default field values to the base

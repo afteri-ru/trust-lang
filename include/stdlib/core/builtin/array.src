@@ -6,6 +6,7 @@
 # C++-имя шаблона (cppTemplate `std::array`) и include задаёт `.src` (R37). Рост/`push_back`
 # (resize) НЕ объявляются: std::array не растёт — они принадлежат `:Vector`.
 
+@[container@]
 @[include("<array>")@]
 @[cpp_std("c++11")@]
 <Elem, N> Array = %std::array<Elem, N> {

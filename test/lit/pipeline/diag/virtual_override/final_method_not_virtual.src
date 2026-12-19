@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `@[final@]` на методе без виртуальности: не переопределяет виртуальный метод базы и не
+# помечен `@[virtual@]`/`@[override@]` -> явная ошибка.
+
+Base ::= :Class{
+    @[final@]
+    f():Int32 := { return 1; };
+};
+# CHECK: error: method 'f' marked '@[final@]' must be virtual ('@[virtual@]'/'@[override@]') or override a virtual base method

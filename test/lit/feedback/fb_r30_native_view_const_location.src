@@ -1,0 +1,18 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %FileCheck %s --check-prefix=OK <%t.out
+#
+# R30: мутация нативного `std::string` при живом view диагностируется В ТОЧКЕ МУТАЦИИ;
+# const-метод (`size^()`) не считается мутацией и не даёт ложной диагностики.
+\std();
+\\stdcpp\string();
+@main(): Int32 := {
+    s : std::string := "abcdef";
+    p := s.c_str();
+    n : UInt64 := s.size();
+    s = "changed";
+    @return :Int32(n) - 6;
+};
+
+# CHECK: fb_r30_native_view_const_location.src:12:5: error: cannot change the owner 's' while dependent variable(s) 'p' are alive
+# OK-NOT: :10:
+# OK-NOT: :11:

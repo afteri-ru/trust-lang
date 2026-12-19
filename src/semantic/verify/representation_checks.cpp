@@ -11,6 +11,7 @@
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_pool.hpp"
 #include "analysis/builtin_class.hpp"
+#include "analysis/builtin_catalog.hpp"
 #include "symbols/scope_path.hpp"
 #include "target/cpp_name_parts.hpp"
 #include "target/cpp_features.hpp"
@@ -19,9 +20,11 @@
 #include "types/call/operator_registry.hpp"
 #include "types/group.hpp"
 #include "types/names.hpp"
+#include "types/registry/reference_contract_of.hpp"
 #include "types/registry/type_predicates.hpp"
 #include "types/intrinsics.hpp"
 #include "types/type_data.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/type_id.hpp"
 #include "types/type_read.hpp"
 #include "types/type_system.hpp"
@@ -50,12 +53,12 @@ namespace {
     if (typeGroupOf(canon) == Group::kVoid) {
         return false;
     }
-    const RefType rk = typeRefOf(canon);
-    if (rk == RefType::kPtr || rk == RefType::kRef || rk == RefType::kRref || rk == RefType::kDependent) {
-        const TypeId pointee = store.getPointeeType(canon);
-        return pointee == INVALID_TYPE_ID || typeRequiresCppLinkage(ctx, pointee);
-    }
-    if (rk == RefType::kUnique || rk == RefType::kShared || rk == RefType::kWeak || rk == RefType::kLocker || rk == RefType::kMptr) {
+    if (const std::optional<ReferenceContract> contract = resolveReferenceContract(canon, reg, ctx.types().annotations());
+        contract.has_value() && contract->isReference()) {
+        if (contract->has(kCapView)) {
+            const TypeId pointee = reg.store().getPointeeType(canon);
+            return pointee == INVALID_TYPE_ID || typeRequiresCppLinkage(ctx, pointee);
+        }
         return true;
     }
     if (store.getTypeDataAs<FunctionTypeData>(canon) != nullptr || store.isTensorType(canon) || store.isSparseTensorType(canon) ||
@@ -553,6 +556,27 @@ class RepresentationChecker {
                     window.removed = facts->removedCppStandard;
                     checkDeclaredWindow(it.range(), reg.printer().typeNameOf(canon), window);
                 }
+                // `atomic<shared<T>>` лоуэрится в `std::atomic<std::shared_ptr<T>>` (C++20);
+                // `atomic<unique/weak/AccessShared>` невыразим в std::atomic — диагностика.
+                if (reg.store().isNativeTemplateType(canon)) {
+                    const TypeId tmpl = reg.store().nativeTemplateOwner(canon);
+                    const CppTypeFacts* ownerFacts =
+                        (tmpl != INVALID_TYPE_ID) ? m_ctx.target().typeCppFacts().factsOf(reg.store().cppFactsKeyOf(tmpl)) : nullptr;
+                    if (ownerFacts != nullptr && ownerFacts->cppTemplate == "std::atomic") {
+                        const std::vector<TypeId>& args = reg.store().nativeTemplateArgs(canon);
+                        if (!args.empty()) {
+                            const TypeId arg = reg.store().desugaredTypeId(args[0]);
+                            const std::optional<ReferenceContract> contract = resolveReferenceContract(arg, reg, m_ctx.types().annotations());
+                            const bool guarded = contract.has_value() && contract->access == RefAccessMode::kGuarded;
+                            if (contract.has_value() && contract->ownership == RefOwnership::kShared && !guarded) {
+                                checkDeclaredWindow(it.range(), "std::atomic<std::shared_ptr<T>>", CppStdWindow{CppStandard::Cpp20, std::nullopt});
+                            } else if (contract.has_value() &&
+                                       (contract->ownership == RefOwnership::kUnique || contract->ownership == RefOwnership::kWeak || guarded)) {
+                                m_ctx.diag().reportError(semantic::ErrorId::SemanticAtomicPointeeUnsupported, it.range(), reg.printer().typeNameOf(arg));
+                            }
+                        }
+                    }
+                }
                 if (reg.store().instanceOf(canon).has_value() && reg.groupOf(canon) == Group::kStructs) {
                     requireFeature(it.range(), CppFeature::TypeTraitsVariableTemplate, "std::is_trivial_v");
                 }
@@ -646,11 +670,8 @@ class RepresentationChecker {
     }
 
     void checkIntrinsicAssert(const CallExpr& call) {
-        if (!call.m_callee || call.m_callee->kind() != ParserToken::Kind::Ident) {
-            return;
-        }
-        const std::optional<IntrinsicId> intrinsic = findIntrinsicByName(requiredText(*call.m_callee));
-        if (!intrinsic.has_value() || *intrinsic != IntrinsicId::kTrustAssert) {
+        const std::optional<BuiltinCallableDescriptor> descriptor = builtinCallableOfDecl(call.selection.callee);
+        if (!descriptor.has_value() || descriptor->checker() != BuiltinCheckerKind::kIntrinsicAssert) {
             return;
         }
         const std::optional<std::vector<AstNodePtr>>& args = call.m_args;
@@ -682,8 +703,9 @@ class RepresentationChecker {
     void visitCallExpr(const CallExpr& call) {
         checkIntrinsicAssert(call);
         if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
-            const std::string_view calleeText = requiredText(*call.m_callee);
-            if (calleeText == "_print_" || calleeText == "_eprint_") {
+            const BuiltinOp* printBuiltin = m_ctx.readTypes().callables().builtinOpOf(call.selection.callee);
+            if (printBuiltin != nullptr && printBuiltin->runtime().has_value() &&
+                (*printBuiltin->runtime() == RuntimeSymbolId::kTrustPrint || *printBuiltin->runtime() == RuntimeSymbolId::kTrustPrintErr)) {
                 requireFeature(call.range(), CppFeature::StdFormat, "@print");
             }
             const auto* ident = call.m_callee->as<IdentName>();
@@ -706,16 +728,15 @@ class RepresentationChecker {
                 }
             }
         }
-        if (call.m_callee && (call.m_callee->kind() == ParserToken::Kind::StrChar || call.m_callee->kind() == ParserToken::Kind::StrWChar)) {
-            bool printfStyle = false;
-            const AttrPool& pool = m_ctx.attrs();
-            if (const auto fmtAttr = pool.lookup(attr::Format); fmtAttr.has_value() && call.has_attr(*fmtAttr)) {
-                const std::vector<std::string>* a = call.attr_args(*fmtAttr);
-                printfStyle = a != nullptr && !a->empty() && a->at(0) == attr::FormatPrintf;
-            }
-            if (!printfStyle) {
-                requireFeature(call.range(), CppFeature::StdFormat, "std::format");
-            }
+        // Формат-вызов — обычный вызов выбранного callee (R68): C++20 требуется для `std::format`
+        // (синтетическое объявление) и runtime-функции `trust::formatDynamic` (std::vformat);
+        // printf-рантайм C++17-совместим. Категория callee — из записи `Callable` по `DeclId`
+        // (не из синтаксиса callee-литерала).
+        if (const BuiltinOp* builtin = m_ctx.readTypes().callables().builtinOpOf(call.selection.callee);
+            builtin != nullptr && builtin->runtime() == RuntimeSymbolId::kFormatDynamic) {
+            requireFeature(call.range(), CppFeature::StdFormat, "trust::formatDynamic");
+        } else if (call.selection.callee.isValid() && call.selection.callee == builtinStdFormatDeclId()) {
+            requireFeature(call.range(), CppFeature::StdFormat, "std::format");
         }
         visitNode(call.m_callee);
         if (call.m_args) {

@@ -18,6 +18,7 @@
 #include "types/type_system.hpp"
 #include "types/types.hpp"
 #include "diag/diag.hpp"
+#include "ast/declaration_ids.hpp"
 #include "ast/token.hpp"
 #include "utils/strings.hpp"
 #include <string>
@@ -30,6 +31,9 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
     const std::string enum_name = std::string(requiredText(*binary_node.m_left));
     TypeSystem& reg = m_actx.registry();
     const MapperRange decl_range = binary_node.range();
+    if (!semantic::checkTypeNameConflictsWithNamespace(m_actx, enum_name, decl_range)) {
+        return;
+    }
 
     auto* right = binary_node.m_right.get();
     EXPECT(right && right->kind() == ParserToken::Kind::DictLiteral && "analyzeEnumDecl: RHS must be Enum-annotated DictLiteral");
@@ -215,6 +219,7 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
     if (enum_id != INVALID_TYPE_ID && binary_node.visibility == AstNodeBase::Visibility::Protected) {
         reg.registrar().markProtected(enum_id);
     }
+    semantic::materializeTypeScopeRoles(m_actx, enum_id);
 
     if (enum_id == INVALID_TYPE_ID) {
         return;
@@ -229,8 +234,17 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
     if (!cAbi) {
         const TypeId strCharId = reg.read().getType(type::StrChar);
         auto ftype = [&](TypeId ret, std::vector<TypeId> args) { return reg.interner().getOrCreateFunctionType(ret, std::move(args)); };
-        reg.methods().addMethod(enum_id, "fromName", ftype(enum_id, {strCharId}));
-        reg.methods().addMethod(enum_id, "fromValue", ftype(enum_id, {valueType}));
+        // R68: синтетические методы получают синтетическое объявление с валидным DeclId;
+        // идентичность синтетики — единый владелец (`location::syntheticDeclId`).
+        const DeclId enumDecl = declarationIdOf(binary_node);
+        EXPECT(enumDecl.isValid() && "enum declaration must carry DeclId (assigned before semantics)");
+        const std::uint32_t ownerHash = enumDecl.ownerHash();
+        const DeclId fromNameDecl = syntheticDeclId(ownerHash, "enum.fromName:" + std::to_string(enum_id.raw()));
+        const DeclId fromValueDecl = syntheticDeclId(ownerHash, "enum.fromValue:" + std::to_string(enum_id.raw()));
+        m_actx.ctx().declCppFacts().setCppName(fromNameDecl, "fromName");
+        m_actx.ctx().declCppFacts().setCppName(fromValueDecl, "fromValue");
+        reg.methods().addMethod(enum_id, "fromName", ftype(enum_id, {strCharId}), fromNameDecl, {}, {}, {}, Visibility::Public);
+        reg.methods().addMethod(enum_id, "fromValue", ftype(enum_id, {valueType}), fromValueDecl, {}, {}, {}, Visibility::Public);
     }
 }
 

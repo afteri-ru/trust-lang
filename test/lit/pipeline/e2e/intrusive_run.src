@@ -1,0 +1,26 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir && %run-if-full '%trust -q --temp-dir $TD -o $TD/intrusive_run %s'
+# RUN: %run-if-full '$TD/intrusive_run > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Intrusive-ссылка `IntrusivePtr<T>` (заголовочная библиотека; `\intrusive();`): сильная ссылка
+# с атомарным счётчиком, проверяемое разыменование, создание через make_intrusive.
+\std();
+\intrusive();
+:Node ::= :IntrusiveBase { v: Int32 := 7; };
+@main():Int32 := {
+    p : IntrusivePtr<Node> := make_intrusive(:Node());
+    @print("v={} n={}\n", (*p).v, p.use_count());
+    q := p;
+    @print("n2={}\n", p.use_count());
+    q.reset();
+    @print("n3={}\n", p.use_count());
+    @return 0;
+}
+
+# GEN: struct Node : public trust::IntrusiveBase
+# GEN: trust::IntrusivePtr<Node>
+# CHECK: v=7 n=1
+# CHECK: n2=2
+# CHECK: n3=1

@@ -17,6 +17,7 @@
 #include "types/registry/annotation_facts.hpp"
 #include "types/registry/builtin_registry.hpp"
 #include "types/registry/builtin_type_core.hpp"
+#include "types/registry/callable_registry.hpp"
 #include "types/call/callable_info.hpp"
 #include "types/func/fn_identity.hpp"
 #include "types/group.hpp"
@@ -70,6 +71,10 @@ class TypeSystem {
     [[nodiscard]] StructuralInterner& interner() noexcept { return m_interner; }
     [[nodiscard]] MethodTable& methods() noexcept { return m_methods; }
     [[nodiscard]] const MethodTable& methods() const noexcept { return m_methods; }
+    /// Единый реестр записей вызываемых сущностей (R68/D-C2): запись — только через зоны-владельцы
+    /// регистрации (`MethodTable`, `DeclarationRegistry`); чтение — `TypeReadModel::callables()`.
+    [[nodiscard]] CallableRegistry& callables() noexcept { return m_callables; }
+    [[nodiscard]] const CallableRegistry& callables() const noexcept { return m_callables; }
     [[nodiscard]] BuiltinRegistry& builtins() noexcept { return m_builtins; }
     [[nodiscard]] const BuiltinRegistry& builtins() const noexcept { return m_builtins; }
     [[nodiscard]] const TypePrinter& printer() const noexcept { return m_printer; }
@@ -153,15 +158,18 @@ class TypeSystem {
     FunctionIdentity m_identity;
     /// Зона создания именованных типов (транзакции reserve→push→bind); ссылается на контекст.
     NamedTypeRegistrar m_registrar;
+    /// Единый реестр записей вызываемых сущностей (R68/D-C2); объявлен до `MethodTable`, который
+    /// держит ссылку и пишет записи при регистрации методов.
+    CallableRegistry m_callables;
     /// Зона методов типа (запись — friend TypeStore/TypeSystem); читает TypeStore и идентичность.
     MethodTable m_methods;
+    /// @[dependent@]/@[thread_safe@]-метки объявлений (см. одноимённую зону); очищаются reset().
+    /// Объявлена до `m_read`: read-модель отдаёт её read-only аксессор (`annotations()`).
+    TypeAnnotationFacts m_annotations;
     /// Read-модель над зонами (view; используется зонами, которым нужны только чтения).
     TypeReadModel m_read;
     /// Зона структурного интернирования (владеет TypeKey-таблицей); пишет через store/names.
     StructuralInterner m_interner;
-
-    /// @[dependent@]/@[thread_safe@]-метки объявлений (см. одноимённую зону); очищаются reset().
-    TypeAnnotationFacts m_annotations;
 
     /// Метки асинхронного вида типа (TypeId абстрактного шаблона/класса); очищаются reset().
     /// Две метки одного факта «ожидаемость» (capability `awaitable` и `@[awaitable@]`) пишут в ОДИН set.

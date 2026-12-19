@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `deleter` на guarded `shared` (с access policy) не поддерживается: AccessShared хранит значение
+# в собственном control block (AccessBox + замок), adopt внешнего handle невозможен — fail-closed.
+\std();
+@[include("<cstdlib>")@]
+raw(): @[reftype("ptr")@] Int32 := %test_raw ...;
+h : @[reftype("shared", AccessMutex)@] @[deleter(FreeDeleter)@] Int32 := raw();
+@main(): Int32 := { @return 0; };
+
+# CHECK: error: attribute 'deleter' is not supported on a synchronized reference

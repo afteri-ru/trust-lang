@@ -1,0 +1,42 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir2 && mkdir -p $TD
+# RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
+# RUN: %run-if-full '$TD/app > %t.run.out && %FileCheck %s <%t.run.out'
+
+# Перегружаемый `.` (`_dot_`) — fallback: реальные поля/методы имеют приоритет; для отсутствующих
+# членов вызывается `_dot_(name: StrChar): T` (имя — compile-time литерал). Для метода результат
+# `_dot_` обязан быть вызываемым; вызов разрешается анализатором. C++-кода `operator.` не имеет —
+# эмитится именованная реализация `_dot_`.
+
+\std();
+
+:Props ::= :Class{
+    real:Int32 := 5;
+    real_m():Int32 := { return 6; };
+    _dot_(name:StrChar): Int32 := { return 7; };
+};
+
+:Callable ::= :Class{
+    _dot_(name:StrChar):Function<:Int32, :Int32> := {
+        val :Function<:Int32, :Int32> := [](x:Int32):Int32 { @return x + 3; };
+        return val;
+    };
+};
+
+@main():Int32 := {
+    p:Props := Props();
+    c:Callable := Callable();
+    @print("{}\n", p.real + p.real_m() + p.missing + c.any(4));
+    @return 0;
+};
+
+# GEN: _dot_(
+# GEN: _dot_("missing")
+# GEN: _dot_("any")
+
+# CHECK: 25
+
+# Трёхфазный тест: лёгкая часть (`--emit-cpp` + %FileCheck) и compile-only идут ВСЕГДА;
+# `%run-if-full` — тяжёлая фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает
+# «SKIP heavy part» и не компилирует.

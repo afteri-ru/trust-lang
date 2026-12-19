@@ -45,7 +45,7 @@ val_weak(o : Optional<&?Node>) : Int32 := {
 # Двухфазный тест: лёгкая часть (`--emit-cpp` + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run).
 
-# GEN: from_shared_ptr(((wo).value()).lock_shared())
+# GEN: trust::weak_upgrade(((wo).value()))
 # CHECK: sh=7
 # CHECK-NEXT: a=7
 # CHECK-NEXT: wk=7

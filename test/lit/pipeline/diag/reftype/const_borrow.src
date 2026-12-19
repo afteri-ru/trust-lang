@@ -6,6 +6,6 @@
 @main():Int32 := {
     x^ := 5:Int32;
     r : &Int32 := & x;
-    return *r;
+    return r;
 };
 # CHECK: error: cannot take a mutable reference to an immutable value; use the const-reference operator '&^'

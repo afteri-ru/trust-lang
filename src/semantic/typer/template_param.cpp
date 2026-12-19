@@ -5,6 +5,7 @@
 #include "ast/ast_nodes.hpp"
 #include "ast/token_base.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "semantic/core/type_resolver.hpp"
 #include "semantic/typer/type_set.hpp"
 #include "types/group.hpp"
@@ -194,6 +195,86 @@ TypeId templateParamTypeId(const TypeResolution& types, TypeSystem& reg, const T
         bound = boundTypeOf(types, *binder.m_type);
     }
     return reg.interner().getOrCreateTemplateParamType(requiredText(binder), owner, depth, index, bound);
+}
+
+ExplicitTemplateArgBinding bindExplicitTemplateArgs(const TypeResolution& types, const FuncDecl& callee, const IdentType& ident) {
+    ExplicitTemplateArgBinding out;
+    const std::vector<TemplateArg>* args = ident.isTemplate() ? &*ident.templateArgs() : nullptr;
+    out.provided = args != nullptr ? args->size() : 0;
+    const std::vector<const TemplateParam*> binders = ast::templateBindersOf(callee);
+    if (binders.empty()) {
+        out.arityOk = (out.provided == 0);
+        return out;
+    }
+    // Типовой pack — замыкающий и забирает остаток аргументов; прочие биндеры (включая
+    // value-параметры) занимают ровно одну позицию.
+    std::size_t minArgs = 0;
+    bool hasPack = false;
+    for (const TemplateParam* binder : binders) {
+        if (binder->isTypePack) {
+            hasPack = true;
+        } else {
+            ++minArgs;
+        }
+    }
+    out.expected = minArgs;
+    out.arityOk = hasPack ? (out.provided >= minArgs) : (out.provided == minArgs);
+    if (!out.arityOk) {
+        return out;
+    }
+    TypeSystem& reg = types.registry();
+    std::size_t argPos = 0;
+    for (const TemplateParam* binderPtr : binders) {
+        const TemplateParam& binder = *binderPtr;
+        if (binder.isValueTemplateParam) {
+            ++argPos; // value-аргумент остаётся в AST (кодоген печатает его выражением)
+            continue;
+        }
+        const TypeId pid = templateParamTypeId(types, reg, binder, INVALID_TYPE_ID, 0, 0);
+        if (binder.isTypePack) {
+            TemplateBinding binding{pid, true, {}};
+            for (; argPos < out.provided; ++argPos) {
+                const TemplateArg& ta = (*args)[argPos];
+                const std::optional<TypeId> at = ta.node ? types.resolveTypeRef(*ta.node) : std::nullopt;
+                if (!at.has_value() || *at == INVALID_TYPE_ID) {
+                    out.resolved = false;
+                    continue;
+                }
+                binding.types.push_back(getUnqualifiedType(*at));
+            }
+            out.bindings.push_back(std::move(binding));
+            continue;
+        }
+        const TemplateArg& ta = (*args)[argPos++];
+        const std::optional<TypeId> at = ta.node ? types.resolveTypeRef(*ta.node) : std::nullopt;
+        if (!at.has_value() || *at == INVALID_TYPE_ID) {
+            out.resolved = false;
+            continue;
+        }
+        out.bindings.push_back(TemplateBinding{pid, false, {getUnqualifiedType(*at)}});
+    }
+    return out;
+}
+
+void appendResolvedTemplateArgs(const TypeResolution& types, TypeSystem& reg, const FuncDecl& callee, const TemplateBindings& bindings,
+                                std::vector<TypeId>& out) {
+    for (const TemplateParam* binder : ast::templateBindersOf(callee)) {
+        if (binder->isValueTemplateParam) {
+            continue;
+        }
+        const TypeId paramId = templateParamTypeId(types, reg, *binder, INVALID_TYPE_ID, 0, 0);
+        for (const TemplateBinding& binding : bindings) {
+            if (binding.param != paramId) {
+                continue;
+            }
+            if (binding.isPack) {
+                out.insert(out.end(), binding.types.begin(), binding.types.end());
+            } else if (!binding.types.empty()) {
+                out.push_back(binding.types.front());
+            }
+            break;
+        }
+    }
 }
 
 } // namespace trust::semantic

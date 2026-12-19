@@ -2,7 +2,7 @@
 
 > scope: include/semantic/ref
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-20
 > review_period: 30
 
 ## Architecture
@@ -11,6 +11,18 @@
 Модель инвалидации — `DEPENDENT_CHECKER.md`.
 
 ## Facts and invariants
+- **⚠ Гарантии анализа ссылок идут по единому контракту (`types/registry/reference_contract_of.hpp`):**
+  `RefCycleHook` читает `resolveReferenceContract` и потому распространяет анализ циклов на
+  импортируемые шаблоны с `@[ref_contract(...)]` в `.src` (напр. `IntrusivePtr` — strong-ребро
+  `EdgeKind::Intrusive`, диагностика `-Wrecursive-shared` с текстом «(intrusive)»). Второго
+  перечня видов/свойств у анализа нет (R1/R2). Тот же контракт — источник capability для
+  `DependentFlowPass` (view/borrow/owning), DA (`kCapInitTracking`), представимости/const и конверсий.
+- **⚠ Владеющая копия из `*w` (weak-upgrade → shared) / `*shared` / `*unique` — НЕ представление:**
+  `isViewExpr`/`isViewPlace` классифицируют по результату (capability контракта: owning/observer/guard),
+  а не по `placeRoot`; `n.reset()`
+  при живой копии разрешён. `.reset()` `shared`/`weak` помечен `@[releases@]` (`mem.src`) и снимает
+  представление; биндинг `with(...)` ограничен своим блоком (`ScopeExit`), view рождается после
+  своего инициализатора (MIR `Write` с `site=VarDecl`, а не `Declare`).
 - **⚠ DA `= _` (init-tracking) — из таблицы `RefType × операция` (R64):** `typeRetainsValueOnReset` читает
   `refOpAllowed(kind, kInitTracking)` (`types/type/ref_operation.hpp`), второй перечень handle-видов не
   хранится.
@@ -74,8 +86,17 @@
   `-Wdependent-*`. Метки методов `=`-реализации builtin регистрирует `type_decl_analyzer` (не FuncDeclAnalyzer).
   Вызов метода получателя считается мутацией только для НЕ-const метода; константность берётся из
   `MethodTable` получателя (`MethodKey::isConst`), а не из `^` в тексте вызова.
-- **Нативная ось ссылок — только явный `@[reftype("ptr"|"ref"|"rref"|"ptrptr")@]`:** маркеров вида в нативной позиции нет;
-  `*` — разыменование, `&` — address-of. `dependent` (`&`) — безопасный заём, НЕ нативный сырой вид.
+- **⚠ Единый предикат зависимого типа — `types/registry/dependent_type.hpp` (R1/R2):**
+  `isDependentTypeContract` (атрибут по `TypeId`, наследование по `basesOf`, абстрактный шаблон
+  `templateOf`), `isContainerType`/`hasDependentElementType`/`isDependentViewType` (контракт/наследование,
+  контейнер с зависимым элементом, `dependent`-заём). Контейнер — шаблон с `@[container@]`; элементы —
+  типовые аргументы инстанса (не `value_type`), рекурсивно; `Tuple`/`Dict` — структурно. Метки хранятся
+  в `TypeAnnotationFacts` по `TypeId`/`DeclId` — не по строкам; второй
+  текстовый предикат в потребителях запрещён (R53). `@[releases@]`-метод (`.clear()`) снимает
+  зависимость получателя; `pop_back`/`erase` не размечаются. Возвращаемая ссылка/view зависимого класса —
+  представление, зависимое от получателя (единый `methodCallIsDependent`).
+- **Нативная ось ссылок — только явный `@[reftype("ptr"|"ref"|"rref")@]`:** маркеров вида в нативной позиции нет;
+  `*` — разыменование, `&` — address-of (обычная ссылка `T&`). `T**` — композиция `ptr<ptr<T>>`.
 - **⚠ NR2 (нативная ссылка в static/global/TLS) — запрет утечки времени жизни, ОДНО исключение:**
   инициализатор-строковый литерал (pointee живёт статически, `const char* p = "..."` безопасен);
   прочие инициализаторы (число, локальный адрес) — `native reference cannot be stored ...`
@@ -84,22 +105,20 @@
   ПРИВЯЗКИ (top-level const, перепривязка запрещена; запись `*ref` разрешена), `&^`/`*^` и
   `@[reftype(shared)@] T^` — константность ЦЕЛИ (бит 26 identity, запись запрещена). `getPointeeType(QualType)`
   не переносит привязку в pointee; `isConstView` kind-aware.
-- **⚠ `locker` — внутренний вид** (результат `lock()/lock_const()`); `@[reftype("locker")@]` в объявлении —
-  диагностика. `dependent` — безопасный view (`isViewRefKind`), не нативный сырой (`isNativeRefKind`).
-- **⚠ `@[lifetime@]` — только нативные view `ptr/ref/rref/ptrptr`;** для `dependent` контракт отвергается
-  (регион/инвалидацию ведёт `DependentFlowPass`).
-- **⚠ `&?`-оператор — единственный способ создать weak; `&` — заём lvalue (`dependent`):**
+- **⚠ `@[lifetime@]` — только нативные view `ptr/ref/rref`;** `dependent` — свойство, не вид;
+  зависимость (`@[dependent@]`) отслеживает `DependentFlowPass`.
+- **⚠ `&?`-оператор — единственный способ создать weak; `&` — обычная ссылка `T&` (`ref`):**
   `&? shared` → weak; не-shared операнд (`&? value`/`&? unique`/…, таблица `kObserveWeak`) — ошибка
-  `SemanticWeakRequiresShared`. `& expr` → dependent-заём (C++ `T&`) из любого lvalue, включая
-  `& shared` → `dependent<shared<T>>` (заём хендла, НЕ weak); `& unique` → ошибка. `&*`/`&!` в
-  выражении — ошибка (маркеры объявления). Поток: `&` инстанцируется как dependent-view источника
-  (weak=false) — мутация источника под живым заёмом → `-Wdependent`.
+  `SemanticWeakRequiresShared`. `& expr` → `ref<T>` (C++ `T&`) из любого lvalue (в т.ч. `& unique` —
+  заём хендла, `std::unique_ptr<T>&`), включая `& shared` → `ref<shared<T>>` (заём хендла, НЕ weak);
+  `*` на ссылке не применяется (как в C++). `&*`/`&!` в выражении — ошибка (маркеры объявления).
+  Зависимое представление — ТОЛЬКО при аннотации `@[dependent@]` (без неё потоковой инвалидации нет).
 - **⚠ `&^` — константная ссылка/наблюдатель:** разрешён от неконстантной переменной, но цель read-only
   (const); запись через неё — `Error`. `& expr` (неконстантная) на иммутабельном значении — `Error`
   («use '&^'»). Запись через read-only ЦЕЛЬ (`RefTakeExpr` с const-целью: `const T*`, `const T&`,
   `shared<const T>`) — `Error`; top-level const умного вида (`&*^`, константность ПРИВЯЗКИ) записи не запрещает.
   Кодоген `*ref`: для `shared` — `lock()`/`lock_const()` (по const-цели); для `weak` — UPGRADE во
-  владеющую `shared` (`trust::Shared<PoT>::from_shared_ptr(ref.lock_shared())`; данные — вторым `*`).
+  владеющую `shared` (`trust::weak_upgrade(w)`; данные — вторым `*`).
 - **⚠ Нельзя сделать неконстантное из константного:** присваивание/инициализация ref-цели const-view'ом
   при неконстантной цели — `Error` (`checkConstViewAssignment`, предикат `isConstView`).
 - **⚠ маркеры ссылки — НЕ «сиглы», позиция определяет смысл:** `&!`=unique, `&*`=shared, `&?`=weak. Вид
@@ -110,7 +129,7 @@
 - **⚠ Рекурсивные ссылки в полях:** имя record-типа видно в собственном теле (`declareRecord` ДО анализа
   полей); forward доопределяется позже. `RefCycleHook` строит граф полей/баз и делает ТРИ анализа по
   ПОДМНОЖЕСТВАМ рёбер: shared в SCC полного графа → `-Wrecursive-shared`; только inline-рёбра →
-  `-Wrecursive-value`; SCC≥2 только unique → `-Wrecursive-unique`. `weak/ptr/ref/locker` невладеющие; `:Array`
+  `-Wrecursive-value`; SCC≥2 только unique → `-Wrecursive-unique`. `weak/ptr/ref` невладеющие; `:Array`
   heap-inline; `:Range` — view. **⚠ `-Wrecursive-shared` — per-participant:** диагностика на КАЖДОЕ
   owning-`shared`-поле участника SCC (источник ребра `Edge::fieldDecl` протаскивается через вложенные
   обёртки/массивы/tuple; диапазон поля через `declNodes().find(declId)`, fallback — `getTypeSourceRange`);
@@ -140,8 +159,8 @@
 - **⚠ Default severity dependent-группы:** `-Wdependent` и `-Wdependent-escape` — **Error** (UB-pattern
   не компилируется; `-q` подавляет только warning); `-Wdependent-owner-moved`/`-mutated`/`-region-mismatch`
   (weak-наблюдатель, истечение безопасно по refcount) — **Warning**. View-типы `StrSpan`/`ByteSpan`/
-  `StrCursor` и функции `strSpanOf`/`byteSpanOf`/`cursorOf` помечены `@[dependent@]`, поэтому
-  отслеживаются тем же проходом (трекинг — по контракту, не по форме выражения).
+  `StrCursor`, виды итераторов (`Iter*`) и методы/функции `chars`/`strSpanOf`/`byteSpanOf`/`cursorOf`
+  помечены `@[dependent@]`; трекинг — по единому предикату зависимого типа, не по форме выражения.
 
 ## Relations
 

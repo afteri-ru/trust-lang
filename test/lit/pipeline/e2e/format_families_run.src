@@ -23,6 +23,7 @@
 };
 
 # GEN: format_families_run_main_(
+# GEN: std::format(L"{} {}", trust::printArg(w), trust::printArg(s))
 
 # CHECK: abc abc abc abc abc abc
 # CHECK: wide abc abc

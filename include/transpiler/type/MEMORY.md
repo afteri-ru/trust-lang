@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/type
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-21
 > review_period: 30
 
 ## Architecture
@@ -21,11 +21,14 @@ C++-представление из публичных аксессоров `Typ
   потеря state теряет const (`:Array^` → `std::array` вместо `const std::array`). Проверка:
   `transpiler/codegen/array/const.src`.
 - **⚠ Низкоуровневый const pointee (bit 26 `TypeKind`, `@[reftype(kind)@] T^`) — в ЕДИНОЙ обёртке
-  `wrapRefKind`:** квалификатор ЦЕЛИ (`const T&`/`const T*`/`Shared<const T>`) кладётся на базу pointee ДО
-  обёртки вида — так же, как в `printCppName`. Собственные рендереры резолвера (`renderNativeTemplate`/
+  `renderCppRefWrapper` (`cpp_type_renderer.hpp`):** квалификатор ЦЕЛИ
+  (`const T&`/`const T*`/`std::shared_ptr<const T>`) кладётся на базу pointee ДО
+  обёртки вида; `CppTypeRenderer::printCppName` и `TypeNameResolver::wrapRefKind` передают базу БЕЗ
+  pointee-const (владелец правила — один). Собственные рендереры резолвера (`renderNativeTemplate`/
   `renderTuple`/`renderTypeSet`/`renderTensor`)
   строят имя через `wrapRefKind(refKind, base, canonical)` (ref-биты у этих структурных типов живут в
-  `TypeKind`, отдельного `RefTypeData` нет). const ЗНАЧЕНИЯ (`state.isConst()`) — лидирующий `const ` для
+  `TypeKind`, отдельного `RefTypeData` нет), а `wrapRefKind` делегирует композицию единому
+  `renderCppRefWrapper` (deleter/policy/impl не теряются на этом пути). const ЗНАЧЕНИЯ (`state.isConst()`) — лидирующий `const ` для
   ЛЮБОЙ категории (`applyValueConst`) — как у номинальных (simple/запись/enum/variant/native-class/string), так
   и у структурных конструкций (Vector/Array/Tuple/TypeSet/Tensor/Range/native-template). C++ стирает top-level
   const by-value параметра из типа функции ([dcl.fct]/5), поэтому эмиссия единообразна и безвредна. Проверка:
@@ -42,9 +45,12 @@ C++-представление из публичных аксессоров `Typ
   renderer'а. `CppTypeRenderer::render` — всегда qualified; резолвер НЕ манглит вручную. Контракт слоёв —
   табличный тест `type_name_render_test.cpp`.
 - **⚠ namespace-путь кодируется ОДИН раз — на входе `OutputState::namespaceStack`:** элемент стека —
-  уже готовый C++-путь (`utils::cppNamespacePath` от trust-текста области, маркеры `::`/пустые сегменты
-  отбрасывает сам кодек). `OutputState::qualifiedCppName` только конкатенирует стек с коротким именем;
+  уже готовый C++-путь через единый целевой кодек `target/cpp_name_codec.hpp` (scope-aware
+  extension-namespace-сегмент получает `$`; маркеры `::`/пустые сегменты отбрасывает сам кодек).
+  `OutputState::qualifiedCppName` только конкатенирует стек с коротким именем;
   отдельного «нормализатора» пути нет (R5: один кодек, одно применение).
+  Роли сегментов типа (class-scope vs namespace) — `TypeStore::scopeRoles`; extension-предикат —
+  `TypeReadModel::hasCppTypeInScope(prefix, name)` (scope-aware, не плоский поиск по имени).
 - **Граница контракта `trust::Any` — `toRuntimeType`:** элемент несёт `QualType` целиком, identity встроенных
   и прозрачных алиасов — kind-only (`registry_index=0`, слот реестра в рантайме не воспроизводим); у
   номинальных пользовательских типов `registry_index` сохраняется. Невалидный тип элемента — `EXPECT`.
@@ -60,7 +66,7 @@ C++-представление из публичных аксессоров `Typ
   `Str<Elem, Alloc>` → `trust::TString<char, std::allocator<char>>`); отдельного строкового кодека
   (`string_cpp_name`) НЕТ. Сгенерированный класс — `template <class Elem, class Alloc = std::allocator<Elem>> class String`.
 - **⚠ `Optional<T>`:** native-template с seed `std::optional`/`<optional>`; рендерится как
-  `std::optional<...>`. Для `Optional<Shared/Unique<...>>` значение оборачивается явным C++-типом
+  `std::optional<...>`. Для `Optional<std::shared_ptr<...>>`/`Optional<std::unique_ptr<...>>` значение оборачивается явным C++-типом
   внутренней ссылки (optional не конвертирует `T` в ссылочную обёртку неявно).
 - **Forward-объявление нативных классов:** C++-struct НЕ эмитится; C++-имя члена — проекция владельца (`obj.name` → `(obj).name`), поле —
   `(obj).field`, конструктор `MyStr(...)` → `std::string(...)`.
@@ -68,8 +74,10 @@ C++-представление из публичных аксессоров `Typ
   helper `DeclEmitter::emitNativeClassMemberImplementations` (owner = C++-имя из целевого факта
   class/template; `forwardDeclOnly` — не эмитит); вызывается из алиас-ветки `emitNativeClassWrapper`
   и из `emitPublishedRecordMembers`. Forward-члены нативного интерфейса не эмитятся.
-- **C++-имя ссылки/backend — единый источник:** `refTypeCppName(kind, pointee[, deleter])` +
-  `refTypeRuntimeIncludes(kind, sync)`; sync композируется по РЕАЛЬНЫМ типам реестра, строки имён не передаются.
+- **C++-имя ссылки — единый источник:** `refTypeCppName(kind, pointee, templateCpp[, deleter])` +
+  композиция обёртки `renderCppRefWrapper` (`cpp_type_renderer.hpp`); C++-имя
+  шаблона и include вида — целевые факты `target` (`TypeCppFacts::refCppTemplateOf`/`refIncludesOf`), sync
+  композируется по РЕАЛЬНЫМ типам реестра, строки имён не передаются.
 - **Include значения-функции — целевой факт `target`:** `preprocIncludesOf` берёт его
   через `TargetContract::functionValueIncludes()` (R37).
 - **⚠ include/link namespace-области — не факт типа:** для эмитируемых объявлений их несёт активный

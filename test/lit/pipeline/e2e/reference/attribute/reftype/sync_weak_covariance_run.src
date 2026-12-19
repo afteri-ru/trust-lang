@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+
+# Ковариантность guarded weak: weak<Derived, AccessMutex> → weak<Base, AccessMutex> (тот же control
+# block/замок), upgrade даёт AccessShared<Base> без среза динамического типа.
+\std();
+Base ::= :Class { @[virtual@] k(): Int32 := { @return 0; }; };
+Der ::= :Base { @[override@] k(): Int32 := { @return 7; }; };
+@main(): Int32 := {
+    d : @[reftype("shared", "AccessMutex")@] Der := Der();
+    w : @[reftype("weak", "AccessMutex")@] Base := &? d;
+    @print("alive={} k={}\n", w.has_value(), (**w).k());
+    d = _;
+    @print("alive={}\n", w.has_value());
+    @return 0;
+};
+# GEN: trust::Weak<trust::AccessShared<Base, trust::AccessMutex>>
+# CHECK: alive=true k=7
+# CHECK: alive=false

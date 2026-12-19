@@ -2,6 +2,7 @@
 #include "semantic/core/pass.hpp"
 #include "semantic/diag.hpp"
 #include "types/group.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/type_system.hpp"
 
 #include <format>
@@ -86,7 +87,7 @@ TypeCheckDecision planTypeCheck(AnalysisContext& actx, const TypeCheckRequest& r
             return failStructuralRuntime("is type-erased");
         }
         const TypeRelationCheck check = evaluateTypeRelationWithRequirements(reg, request.candidate, request.literalRequirements, request.relation,
-                                                                             "the pattern of '" + std::string(request.operatorSpelling) + "'");
+                                                                             "the pattern of '" + std::string(request.operatorSpelling) + "'", nullptr);
         if (check.dynamicTypePossible && !emptySample) {
             return failStructuralRuntime("may have a dynamic type");
         }
@@ -108,7 +109,7 @@ TypeCheckDecision planTypeCheck(AnalysisContext& actx, const TypeCheckRequest& r
     }
 
     const bool erasedCandidate = isAnyType(request.candidate, reg);
-    TypeRelationCheck check = evaluateTypeRelation(reg, request.candidate, pattern, request.relation);
+    TypeRelationCheck check = evaluateTypeRelation(reg, request.candidate, pattern, request.relation, nullptr);
     // Набор-значение (variant): `~` проверяет АЛЬТЕРНАТИВУ по индексу — рантайм БЕЗ RTTI (флаг
     // -fno-runtime-type-info к нему не относится; предупреждение -Wdynamic-type-check не выдаётся,
     // разбор sum-типа — обычная операция).
@@ -199,9 +200,15 @@ TypeCheckDecision planTypeCheck(AnalysisContext& actx, const TypeCheckRequest& r
             return TypeCheckDecision{plan, false};
         }
         TypeCheckPlan plan = TypeCheckPlan::runtimeNominal(pattern);
-        if (request.sourceRef == RefType::kPtr) {
+        const RefOwnership sourceOwnership = request.sourceRef.has_value() ? refOwnershipOf(*request.sourceRef) : RefOwnership::kValue;
+        // Синхронизированная (guarded) ссылка не имеет C++-представления `std::shared_ptr` для
+        // динамической проверки (`dynamic_pointer_cast`) — fail-closed ДО кодогена (единое правило с кастом).
+        if (sourceOwnership == RefOwnership::kShared && request.sourceGuarded) {
+            return fail(std::format("runtime type check '{}' is not supported for a synchronized (guarded) reference", request.operatorSpelling));
+        }
+        if (sourceOwnership == RefOwnership::kRawPtr) {
             plan = TypeCheckPlan::runtimeNominalPtr(pattern);
-        } else if (request.sourceRef == RefType::kShared) {
+        } else if (sourceOwnership == RefOwnership::kShared) {
             plan = TypeCheckPlan::runtimeNominalShared(pattern);
         }
         reportRuntimeWarning(actx, request);

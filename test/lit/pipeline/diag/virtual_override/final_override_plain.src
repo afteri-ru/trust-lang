@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Переопределение final-метода запрещено, даже если производный метод не помечен `@[override@]`.
+
+:Base ::= :Class{
+    @[virtual@] @[final@]
+    f():Int32 := { return 1; };
+};
+
+:Derived ::= :Base{
+    f():Int32 := { return 2; };
+};
+# CHECK: error: method 'f' overrides final method 'f' of base class 'Base'

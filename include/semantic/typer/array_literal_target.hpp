@@ -7,12 +7,17 @@
 
 #include "ast/ast_nodes.hpp"
 #include "ast/token_base.hpp"
+#include "semantic/typer/optional_compatible.hpp"
+#include "semantic/typer/type_inference.hpp"
+#include "types/type_data.hpp"
 #include "semantic/typer/ellipsis.hpp"
 #include "semantic/typer/literal_annotation.hpp"
 #include "types/group.hpp"
 #include "types/type_id.hpp"
+#include "types/registry/type_predicates.hpp"
 #include "types/type_read.hpp"
 #include "types/type_subtype.hpp"
+#include "types/type/numeric_conversion.hpp"
 #include "types/typekind.hpp"
 
 #include <cstddef>
@@ -25,6 +30,11 @@ namespace trust::semantic {
 /// та же каноническая идентичность; целочисленный литерал, влезающий в целую цель; числовое
 /// расширение в ту же группу. Без побочных эффектов/диагностик.
 [[nodiscard]] inline bool arrayElementValueCompatible(const TypeReadModel& reg, const AstNodeBase* value, TypeId sourceType, TypeId targetElem) {
+    // `_` (none-литерал) в элементе контейнера: пустое значение допустимо только для цели-
+    // обёртки (`Optional`/`shared`/`weak`/`unique`); для значения — ошибка (fail-closed).
+    if (value != nullptr && isNoneMarker(value) && targetElem != INVALID_TYPE_ID) {
+        return isNoneLiteralTargetType(reg, targetElem);
+    }
     if (sourceType == INVALID_TYPE_ID || targetElem == INVALID_TYPE_ID) {
         return true; // тип уже диагностирован/неизвестен — решает кодоген/другая зона
     }
@@ -37,6 +47,18 @@ namespace trust::semantic {
     // владелец `isCovariantRefConversion`, что и в присваивании/аргументе/возврате (R1/R2).
     if (isCovariantRefConversion(reg, sc, tc)) {
         return true;
+    }
+    // Контекстная обёртка `Optional<T> ← значение`, совместимое с T (та же, что в инициализации):
+    // `Vector<Optional<Int32>> := [1,]`. Потеря точности числовой конверсии — отдельный владелец.
+    const auto* dstOptional = reg.store().getTypeDataAs<NativeTemplateTypeData>(tc);
+    if (dstOptional != nullptr && dstOptional->templateOf != INVALID_TYPE_ID && dstOptional->args.size() == 1 &&
+        reg.store().desugaredTypeId(dstOptional->templateOf) == optionalBaseType(reg)) {
+        const TypeId inner = dstOptional->args[0];
+        if (!optionalInnerCompatible(reg, inner, sc) || isLossyNumericConversion(reg, sc, inner)) {
+            return false;
+        }
+        return value == nullptr || value->kind() != ParserToken::Kind::IntLiteral || reg.groupOf(inner) != Group::kIntegers ||
+               intFitsTarget(requiredText(*value), getTypeKind(reg.store().desugaredTypeId(inner)));
     }
     // Строковый литерал (статическая длительность) → невладеющий view-тип с capability static_view:
     // безопасно (буфер живёт всю программу) и constexpr-пригодно (comptime-таблицы).
@@ -52,6 +74,9 @@ namespace trust::semantic {
     }
     const Group sg = reg.groupOf(sc);
     const Group tg = reg.groupOf(tc);
+    if (value != nullptr && value->kind() == ParserToken::Kind::FloatLiteral && isFloatingGroup(tg)) {
+        return true; // вещественный литерал принимает тип целевой вещественной группы
+    }
     const bool numS = sg == Group::kIntegers || sg == Group::kUnsigned || sg == Group::kNumbers;
     const bool numT = tg == Group::kIntegers || tg == Group::kUnsigned || tg == Group::kNumbers;
     if (numS && numT && sg == tg && typeDataOf(getTypeKind(sc)) <= typeDataOf(getTypeKind(tc))) {

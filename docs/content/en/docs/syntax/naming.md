@@ -72,7 +72,7 @@ Recommended name style. It is not syntactically required and is checked by the o
   raw symbolic form.
 - **Smart pointers (ownership)** are denoted by markers: `shared` — `&*`, `weak` — `&?`, `unique` — `&!`
   (on the type: `x : &*Int32 := 5;` or on the variable with an omitted type: `&* x := 5;`). The attribute
-  `@[reftype("ptr"/"ref"/"rref"/"ptrptr")@]` applies only to native raw kinds.
+  `@[reftype("ptr"/"ref"/"rref")@]` applies only to native raw kinds.
 - **Units of measure** — as a suffix (`timeout_ms`); acronyms — in a single case (`utf8`, not `UTF8`).
 - Do not mix Latin and Cyrillic letters inside one identifier.
 

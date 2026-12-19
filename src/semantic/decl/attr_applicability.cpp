@@ -294,5 +294,9 @@ void checkScopeAttributes(Context& ctx, const AstNodeBase& scopeNode, bool names
     }
 }
 
+bool methodDeclaresVirtual(const AttrPool& attrs, const AstNodeAttr& node) {
+    return node.has_attr(attrs, attr::Virtual) || node.has_attr(attrs, attr::Override) || node.has_attr(attrs, attr::Final);
+}
+
 } // namespace semantic
 } // namespace trust

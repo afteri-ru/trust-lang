@@ -7,6 +7,7 @@
 // RefNameStyle); общий обход квалификаторов объявления/аннотации — semantic/ref/ref_qualifiers.hpp.
 
 #include "types/type_read.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "location/location.hpp"
 #include "session/context.hpp"
@@ -35,7 +36,7 @@ enum class RefNameStyle {
         return INVALID_TYPE_ID;
     }
     // `unique` МОНОПОЛЕН: политик доступа НЕ имеет (REFType.md §13) — политика только у shared/weak.
-    if (kind != RefType::kShared && kind != RefType::kWeak) {
+    if (!refModifierApplicable(kind, RefModifierAxis::kAccessPolicy)) {
         ctx.diag().reportError(trust::semantic::ErrorId::SemanticAccess, range, refTypeName(kind));
         return INVALID_TYPE_ID;
     }
@@ -62,7 +63,7 @@ enum class RefNameStyle {
         ctx.diag().reportError(trust::semantic::ErrorId::SemanticImplementationClassRequires, range, refTypeName(kind));
         return INVALID_TYPE_ID;
     }
-    if (kind != RefType::kShared && kind != RefType::kWeak) {
+    if (!refModifierApplicable(kind, RefModifierAxis::kImpl)) {
         ctx.diag().reportError(trust::semantic::ErrorId::SemanticImplementationClass, range, refTypeName(kind));
         return INVALID_TYPE_ID;
     }
@@ -76,9 +77,9 @@ enum class RefNameStyle {
 }
 
 /// Применяет заявленный вид ссылки к базовому типу.
-///  - базовый тип без вида (kValue)  -> оборачивает его заявленным видом;
-///  - базовый тип несёт тот же вид    -> без изменений (кроме заданного accessPolicy - пересобирает);
-///  - виды разные                     -> Error «reference kind mismatch» + возврат base без изменений.
+///  - базовый тип без вида (`nullopt`) -> оборачивает его заявленным видом;
+///  - базовый тип несёт тот же вид     -> без изменений (кроме заданного accessPolicy - пересобирает);
+///  - виды разные                      -> Error «reference kind mismatch» + возврат base без изменений.
 /// @param subjectName имя переменной для сообщения (пусто - без имени);
 /// @param actualLabel как назвать фактический тип в сообщении («type» / «deduced type»);
 /// @param style       формат отображения фактического вида.
@@ -90,14 +91,14 @@ enum class RefNameStyle {
                                                    std::string_view subjectName, std::string_view actualLabel, RefNameStyle style,
                                                    TypeId accessPolicy = INVALID_TYPE_ID, TypeId impl = INVALID_TYPE_ID, bool pointeeConst = false,
                                                    bool nestOnRef = false) {
-    const RefType actual = typeRefOf(base.getTypeId());
-    if (actual != RefType::kValue && nestOnRef && declared != RefType::kMptr && actual != RefType::kMptr) {
+    const std::optional<RefType> actual = typeRefOf(base.getTypeId());
+    if (actual.has_value() && nestOnRef && declared != RefType::kMptr && *actual != RefType::kMptr) {
         // Цепочка ссылочных типов (REFType.md §5): внешний вид оборачивает уже-ссылочный base.
         // mptr (`T C::*`) не комбинируется с ref-видами и живёт в MemberPointerTypeData.
         return reg.interner().applyRefType(base, declared, INVALID_TYPE_ID, accessPolicy, impl, pointeeConst);
     }
     if (refKindCompatible(declared, actual)) {
-        if (actual == RefType::kValue) {
+        if (!actual.has_value()) {
             return reg.interner().applyRefType(base, declared, INVALID_TYPE_ID, accessPolicy, impl, pointeeConst);
         }
         // Базовый тип уже несёт вид: при заданной политике/реализации/pointee-const пересобираем узел
@@ -106,13 +107,14 @@ enum class RefNameStyle {
         if (accessPolicy != INVALID_TYPE_ID || impl != INVALID_TYPE_ID || pointeeConst) {
             const QualType pointee = reg.read().store().getPointeeType(base);
             if (pointee.isValid()) {
-                return reg.interner().applyRefType(pointee, actual, INVALID_TYPE_ID, accessPolicy, impl, pointeeConst);
+                return reg.interner().applyRefType(pointee, *actual, INVALID_TYPE_ID, accessPolicy, impl, pointeeConst);
             }
         }
         return base;
     }
+    EXPECT(actual.has_value() && "applyDeclaredRefKind: incompatible actual kind must be a reference kind");
     const std::string namePart = subjectName.empty() ? std::string{} : " '" + std::string(subjectName) + "'";
-    const std::string actualName = (style == RefNameStyle::Full) ? ctx.readTypes().printer().typeNameOf(base.getTypeId()) : std::string(refTypeName(actual));
+    const std::string actualName = (style == RefNameStyle::Full) ? ctx.readTypes().printer().typeNameOf(base.getTypeId()) : std::string(refTypeName(*actual));
     ctx.diag().reportError(trust::semantic::ErrorId::SemanticReferenceKindMismatch, range, namePart, refTypeName(declared), actualLabel, actualName);
     return base;
 }
@@ -120,20 +122,20 @@ enum class RefNameStyle {
 /// Единая точка матрицы совместимости ортогональных квалификаторов с видом ссылки
 /// (types/type/REFType.md §14). Проверяет ПРИМЕНИМОСТЬ квалификатора (аргументы - в профильных хелперах):
 ///   deleter  -> владеющие виды (unique/shared);
-///   lifetime -> невладеющий view (Native-ось: ptr/ref/rref/ptrptr);
+///   lifetime -> невладеющий view (Native-ось: ptr/ref/rref);
 ///   pin      -> применим к объявлениям (analysis-only; enforcement — в типере).
 /// return true, если квалификатор применим (иначе - диагностика и false).
-inline bool checkQualifierApplicable(Context& ctx, std::string_view qualifier, RefType kind, MapperRange range) {
+inline bool checkQualifierApplicable(Context& ctx, std::string_view qualifier, std::optional<RefType> kind, MapperRange range) {
     if (qualifier == attr::Deleter) {
-        if (kind != RefType::kUnique && kind != RefType::kShared) {
-            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeIsOnlyValid, range, attr::Deleter, refTypeName(kind));
+        if (!kind.has_value() || !refModifierApplicable(*kind, RefModifierAxis::kDeleter)) {
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeIsOnlyValid, range, attr::Deleter, refKindLabel(kind));
             return false;
         }
         return true;
     }
     if (qualifier == attr::Lifetime) {
-        if (!isNativeRefKind(kind)) {
-            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeIsOnly, range, attr::Lifetime, refTypeName(kind));
+        if (!kind.has_value() || !isViewRefKind(*kind)) {
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeIsOnly, range, attr::Lifetime, refKindLabel(kind));
             return false;
         }
         return true;
@@ -155,7 +157,7 @@ inline bool checkQualifierApplicable(Context& ctx, std::string_view qualifier, R
 /// checkQualifierApplicable(attr::Lifetime, ...). Сверка area (`scope|thread|program`) с регионом
 /// места выполняется flow-анализом (`semantic/ref/dependent_flow.hpp`).
 /// return true, если контракт валиден (иначе - диагностика и false).
-inline bool validateLifetimeArgs(Context& ctx, const std::vector<std::string>* args, RefType kind, MapperRange range) {
+inline bool validateLifetimeArgs(Context& ctx, const std::vector<std::string>* args, std::optional<RefType> kind, MapperRange range) {
     if (!checkQualifierApplicable(ctx, attr::Lifetime, kind, range)) {
         return false;
     }

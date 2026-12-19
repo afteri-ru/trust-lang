@@ -1,6 +1,6 @@
-#include "semantic/diag.hpp"
-
 #pragma once
+
+#include "semantic/diag.hpp"
 
 // Привязка аргументов вызова к параметрам: позиционные, именованные (`.name=`) и
 // опциональные (default). Метаданные (`CallableParamInfo`) НЕ входят в TypeKey/суффикс;
@@ -8,15 +8,20 @@
 // параметров, именованные — в любом порядке; пропуск default в середине допустим).
 
 #include "types/type_read.hpp"
+#include "types/subst/template_subst.hpp"
 #include "target/decl_cpp_facts.hpp"
 #include "symbols/decl_binders.hpp"
 #include "symbols/symbol_table.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/declaration_ids.hpp"
 #include "semantic/core/pass.hpp"
+#include "semantic/typer/bound_extensions.hpp"
 #include "semantic/typer/overload_call.hpp"
 #include "types/call.hpp"
 #include "types/type_system.hpp"
 
+#include <algorithm>
+#include <format>
 #include <optional>
 #include <span>
 #include <string>
@@ -36,7 +41,7 @@ struct BoundCallArguments {
     std::vector<BoundArg> args;
 };
 
-/// Узлы связанных аргументов (проекция для AST-факта `CallExpr::boundArgs`).
+/// Узлы связанных аргументов (проекция для AST-факта `CallResolution::boundArguments`).
 [[nodiscard]] inline std::vector<BoundArgument> boundArgumentNodes(const BoundCallArguments& bound) {
     std::vector<BoundArgument> nodes;
     nodes.reserve(bound.args.size());
@@ -48,21 +53,13 @@ struct BoundCallArguments {
 
 [[nodiscard]] inline CallableParamInfo callableParamInfo(const FuncDecl& f, std::vector<const Parameter*>* paramNodesOut = nullptr) {
     CallableParamInfo info;
-    if (!f.m_params) {
-        return info;
+    const std::vector<const Parameter*> params = ast::parameterSlotsOf(f);
+    info.slots.reserve(params.size());
+    if (paramNodesOut != nullptr) {
+        *paramNodesOut = params;
     }
-    for (const auto& p : *f.m_params) {
-        if (!p || !p->is<Parameter>() || isVariadicParamMarker(p.get())) {
-            continue;
-        }
-        const auto& a = static_cast<const Parameter&>(*p);
-        if (a.isTypePack) {
-            continue;
-        }
-        info.slots.push_back(ParamSlot{std::string(a.text()), a.m_value != nullptr});
-        if (paramNodesOut != nullptr) {
-            paramNodesOut->push_back(&a);
-        }
+    for (const Parameter* a : params) {
+        info.slots.push_back(ParamSlot{std::string(a->text()), a->m_value != nullptr});
     }
     if (info.hasAnyDefault()) {
         info.defaultsDecl = f.declId();
@@ -73,28 +70,16 @@ struct BoundCallArguments {
 /// Template binders of a declaration in DECLARATION ORDER are provided by
 /// analysis/decl_binders.hpp (single extractor for SymbolTable and semantic).
 
-[[nodiscard]] inline bool hasNamedArguments(const CallExpr& call) {
-    if (!call.m_args) {
-        return false;
-    }
-    for (const auto& a : *call.m_args) {
-        if (a && a->is<CallArgument>() && !static_cast<const CallArgument&>(*a).text().empty()) {
-            return true;
-        }
-    }
-    return false;
-}
-
 /// Метаданные параметров ОБЪЯВЛЕНИЯ по индексу в наборе. Индекс (а не TypeId) - единственный
 /// корректный ключ: два разных объявления могут делить один TypeId (позиционная identity).
 /// nullptr - у символа нет вызываемых перегрузок (не-функция) либо метаданные неизвестны.
-[[nodiscard]] inline const CallableParamInfo* overloadParamInfoAt(const Symbol& sym, std::size_t index) {
+[[nodiscard]] inline const CallableParamInfo* overloadParamInfoAt(const CallableRegistry& callables, const Symbol& sym, std::size_t index) {
     if (sym.overloads.empty()) {
         EXPECT(index == 0 && "overloadParamInfoAt: a non-callable symbol has only index 0");
         return nullptr;
     }
     EXPECT(index < sym.overloads.size() && "overloadParamInfoAt: index is out of range");
-    return &sym.overloads[index].params;
+    return &callables.get(sym.overloads[index]).params;
 }
 
 /// Метаданные параметров метода по индексу в наборе (nullptr - метаданные неизвестны:
@@ -209,151 +194,99 @@ struct BoundCallArguments {
     BoundCallArguments out;
     out.args.reserve(n + extras.size());
     for (std::size_t i = 0; i < n; ++i) {
-        out.args.push_back(BoundArg{slots[i], actx.facts().exprType(*slots[i]), fromDefault[i] ? info.defaultsDecl : DeclId{}});
+        out.args.push_back(
+            BoundArg{slots[i], nativeRefOperandValue(actx.registry(), actx.facts().exprType(*slots[i])), fromDefault[i] ? info.defaultsDecl : DeclId{}});
     }
     for (const auto& extra : extras) {
-        out.args.push_back(BoundArg{extra, actx.facts().exprType(*extra), DeclId{}});
+        out.args.push_back(BoundArg{extra, nativeRefOperandValue(actx.registry(), actx.facts().exprType(*extra)), DeclId{}});
     }
     return out;
 }
 
-/// Результат сбора bound-кандидатов (общая часть free-функций/методов/operator()).
-struct BoundCandidateSet {
-    std::vector<OverloadCandidate> candidates;
-    std::vector<BoundCallArguments> bound;
-    std::string firstError;
+/// Результат привязки именованной агрегатной инициализации `:T(.field=...)`/`T(.field=...)`.
+struct AggregateFieldBinding {
+    bool ok = false;
+    std::vector<BoundArgument> boundArguments; ///< по полям в порядке объявления; value=nullptr — пропуск (default поля)
+    std::string error;
 };
 
-template <typename InfoFor>
-[[nodiscard]] inline BoundCandidateSet gatherBoundCandidates(AnalysisContext& actx, const std::vector<AstNodePtr>& raw, std::span<const TypeId> signatures,
-                                                             InfoFor infoFor, std::string_view what) {
-    BoundCandidateSet out;
-    const TypeReadModel& reg = actx.registry();
-    // A candidate without CallableParamInfo (native/builtin) cannot be named/default-bound, but it
-    // MUST stay in the set: dropping it silently would let a metadata-bearing overload win against
-    // a viable native one. It participates with positional arguments only.
-    const auto hasNamed = [&]() {
-        for (const auto& arg : raw) {
-            if (arg && arg->is<CallArgument>() && !static_cast<const CallArgument&>(*arg).text().empty()) {
-                return true;
-            }
-        }
-        return false;
-    };
-    const bool namedPresent = hasNamed();
-    for (std::size_t i = 0; i < signatures.size(); ++i) {
-        const TypeId sig = signatures[i];
-        const CallableParamInfo* info = infoFor(i, sig);
-        const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(sig);
-        if (fd == nullptr) {
-            continue;
-        }
-        if (info == nullptr) {
-            if (namedPresent) {
-                if (out.firstError.empty()) {
-                    out.firstError = "named arguments require parameter metadata for a callable candidate";
-                }
-                continue;
-            }
-            const std::size_t fixed = fd->paramTypes.size();
-            const bool variadic = fd->variadicType != INVALID_TYPE_ID;
-            if ((!variadic && raw.size() != fixed) || (variadic && raw.size() < fixed)) {
-                if (out.firstError.empty()) {
-                    out.firstError = "argument count does not match a callable candidate without parameter metadata";
-                }
-                continue;
-            }
-            BoundCallArguments bound;
-            bound.args.reserve(raw.size());
-            bool ok = true;
-            for (const auto& arg : raw) {
-                if (!arg) {
-                    ok = false;
-                    break;
-                }
-                const AstNodeBase* value = arg.get();
-                if (arg->is<CallArgument>()) {
-                    const auto& an = static_cast<const CallArgument&>(*arg);
-                    value = an.m_value.get();
-                    if (value == nullptr) {
-                        ok = false;
-                        break;
-                    }
-                }
-                bound.args.push_back(BoundArg{value, actx.facts().exprType(*value)});
-            }
-            if (!ok) {
-                if (out.firstError.empty()) {
-                    out.firstError = "null argument node for " + std::string(what);
-                }
-                continue;
-            }
-            std::vector<TypeId> argumentTypes;
-            argumentTypes.reserve(bound.args.size());
-            for (std::size_t bi = 0; bi < bound.args.size(); ++bi) {
-                const BoundArg& arg = bound.args[bi];
-                TypeId argType = arg.type;
-                const TypeId paramTarget = bi < fd->paramTypes.size() ? fd->paramTypes[bi] : (bi == fd->paramTypes.size() ? fd->variadicType : INVALID_TYPE_ID);
-                if (arg.node != nullptr && arg.node->kind() == ParserToken::Kind::ArrayInit && paramTarget != INVALID_TYPE_ID &&
-                    reg.store().isArrayType(getUnqualifiedType(paramTarget)) &&
-                    semantic::arrayLiteralTargetCompatible(reg, static_cast<const DictLiteralNode&>(*arg.node), paramTarget)) {
-                    argType = paramTarget;
-                }
-                argumentTypes.push_back(argType);
-            }
-            out.candidates.push_back(OverloadCandidate{sig, std::move(argumentTypes), fixed, false, true});
-            OverloadCandidate& positional = out.candidates.back();
-            for (std::size_t i = 0; i < bound.args.size() && i < positional.arguments.size(); ++i) {
-                positional.arguments[i].charLiteralElement = singleCharLiteralElementOfArg(actx, bound.args[i].node);
-            }
-            out.bound.push_back(std::move(bound));
-            continue;
-        }
-        std::string err;
-        auto bound = bindCallArguments(actx, raw, *info, fd->variadicType != INVALID_TYPE_ID, what, &err);
-        if (!bound) {
-            if (out.firstError.empty()) {
-                out.firstError = std::move(err);
-            }
-            continue;
-        }
-        out.candidates.push_back(OverloadCandidate{sig, {}, info->requiredCount(), false, true});
-        OverloadCandidate& candidate = out.candidates.back();
-        candidate.arguments.reserve(bound->args.size());
-        for (std::size_t slot = 0; slot < bound->args.size(); ++slot) {
-            const BoundArg& arg = bound->args[slot];
-            const TypeId target = slot < fd->paramTypes.size() ? fd->paramTypes[slot] : fd->variadicType;
-            TypeId argType = arg.type;
-            if (arg.node != nullptr && arg.node->kind() == ParserToken::Kind::ArrayInit && target != INVALID_TYPE_ID &&
-                reg.store().isArrayType(getUnqualifiedType(target)) &&
-                semantic::arrayLiteralTargetCompatible(reg, static_cast<const DictLiteralNode&>(*arg.node), target)) {
-                argType = target;
-            }
-            // Ранжируются ТОЛЬКО явно переданные аргументы (C++: default не входит в сигнатуру);
-            // default остаётся в bound для эмиссии полного вызова в правильных позициях.
-            candidate.arguments.push_back(OverloadArgument{argType, target, !arg.defaultDecl.isValid(), singleCharLiteralElementOfArg(actx, arg.node)});
-        }
-        out.bound.push_back(std::move(*bound));
+/// Привязать ИМЕНОВАННЫЕ аргументы агрегатной конструкции к полям record/class. Смешивание
+/// позиционных и именованных запрещено; пропуск поля без инициализатора — ошибка.
+[[nodiscard]] inline AggregateFieldBinding bindAggregateFields(AnalysisContext& actx, TypeId typeId,
+                                                               const std::vector<std::pair<std::string, const AstNodeBase*>>& raw) {
+    AggregateFieldBinding out;
+    const TypeReadModel& reg = actx.registry().read();
+    const TypeId canonical = reg.store().desugaredTypeId(typeId);
+    const std::vector<TupleElementData>* fields = reg.store().fieldsOf(canonical);
+    if (fields == nullptr) {
+        out.error = "type has no aggregate fields";
+        return out;
     }
+    if (!reg.store().basesOf(canonical).empty()) {
+        out.error = "named aggregate initialization is not supported for types with bases";
+        return out;
+    }
+    bool hasNamed = false;
+    bool hasPositional = false;
+    for (const auto& [name, value] : raw) {
+        (void)value;
+        if (name.empty()) {
+            hasPositional = true;
+        } else {
+            hasNamed = true;
+        }
+    }
+    if (hasPositional && hasNamed) {
+        out.error = "cannot mix positional and named arguments in aggregate initialization";
+        return out;
+    }
+    const std::size_t n = fields->size();
+    std::vector<const AstNodeBase*> slots(n, nullptr);
+    std::vector<bool> bound(n, false);
+    for (const auto& [name, value] : raw) {
+        if (value == nullptr) {
+            out.error = "null aggregate argument";
+            return out;
+        }
+        if (name.empty()) {
+            continue;
+        }
+        std::size_t idx = n;
+        for (std::size_t i = 0; i < n; ++i) {
+            if ((*fields)[i].name == name) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx == n) {
+            out.error = "unknown field '." + name + "' in aggregate initialization";
+            return out;
+        }
+        if (bound[idx]) {
+            out.error = "duplicate field '." + name + "' in aggregate initialization";
+            return out;
+        }
+        slots[idx] = value;
+        bound[idx] = true;
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        if (bound[i]) {
+            continue;
+        }
+        const DeclId fieldDecl = (*fields)[i].declId;
+        const AstNodeBase* declNode = fieldDecl.isValid() ? actx.ctx().declNodes().find(fieldDecl) : nullptr;
+        const auto* vd = (declNode != nullptr && declNode->is<VarDecl>()) ? declNode->as<VarDecl>() : nullptr;
+        if (vd == nullptr || vd->initKind() != VarInitKind::Initialized || vd->m_initializer == nullptr) {
+            out.error = "missing field '." + (*fields)[i].name + "' in aggregate initialization (no default value)";
+            return out;
+        }
+    }
+    out.boundArguments.reserve(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        out.boundArguments.push_back(BoundArgument{slots[i], DeclId{}});
+    }
+    out.ok = true;
     return out;
-}
-
-/// ЕДИНАЯ диагностика неуспеха binding-пути (аргументы не разложены по слотам).
-inline void reportBoundCandidatesFailure(AnalysisContext& actx, MapperRange range, const BoundCandidateSet& gathered, std::span<const TypeId> sigs,
-                                         std::string_view what) {
-    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverload, range, what, gathered.firstError.empty() ? "" : gathered.firstError);
-    reportOverloadCandidates(actx, range, sigs, what);
-}
-
-/// ЕДИНАЯ диагностика неуспеха ранжирования после binding (ambiguous / no match).
-inline void reportBoundResolutionFailure(AnalysisContext& actx, MapperRange range, const OverloadResolution& r, std::span<const TypeId> sigs,
-                                         std::string_view what) {
-    if (!r.ambiguous.empty()) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallTo, range, what, r.ambiguous.size());
-    } else {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverloadFor, range, what);
-    }
-    reportOverloadCandidates(actx, range, sigs, what, r.ambiguous);
 }
 
 } // namespace trust

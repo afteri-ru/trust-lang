@@ -81,6 +81,16 @@ class NamedTypeRegistrar {
     /// Public/Protected не различает — ставится из анализатора по `AstNodeBase::visibility`).
     void markProtected(TypeId id);
 
+    /// Тип объявлен с `@[final@]`: наследование от него запрещено (семантический факт на типе).
+    void markFinal(TypeId id);
+
+    /// Роли сегментов scope-пути объявления типа (Namespace/TypeScope) — из NamespaceScope
+    /// анализатора объявления; нужны кодогену для различения extension-namespace и вложенных типов.
+    void setScopeRoles(TypeId id, std::vector<TypeScopeRole> roles);
+
+    /// Якорь объявления типа (`DeclId`) для definition-site проверки границ (R66).
+    void setTypeDeclaration(TypeId id, DeclId declaration);
+
   private:
     /// Единая транзакция алиаса: reserve выполнен вызывающим, key уже зарезервирован.
     TypeId registerAlias(TypeKind kind, std::string_view name, TypeId baseTypeId, std::vector<AttrId> attrs, MapperRange sourceRange, const StorageKey& key,

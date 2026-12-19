@@ -27,6 +27,7 @@
 namespace trust {
 
 class AstNodeBase;
+class CallableRegistry;
 class TypeSystem;
 
 /// Классификация объявления как forward: переменная без инициализатора, функция без тела.
@@ -45,7 +46,7 @@ class TypeSystem;
 /// журнал канона «id forward-узла → id определения»: завершение forward заменяет узел в записи
 /// перегрузки, и без записи в момент `Completed` его `DeclId` теряется.
 [[nodiscard]] DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const StorageKey& key, const TypeSystem* types,
-                                                  std::map<DeclId, DeclId>& canonical);
+                                                  CallableRegistry* callables, std::map<DeclId, DeclId>& canonical);
 
 /// Зафиксировать неоднозначность плоской привязки: кандидат-модуль существующего объявления,
 /// модуль входящего и текущий модуль; узлы-кандидаты для слияния callable-наборов.
@@ -57,7 +58,8 @@ void recordAmbiguousBinding(Scope& scope, const StorageKey& flatKey, const Symbo
 
 /// Слить callable-кандидаты в один набор перегрузок; nullptr — не все кандидаты callable или
 /// (при rejectDuplicateSignatures) есть одинаковые сигнатуры.
-[[nodiscard]] Symbol* mergeCallableCandidates(const std::vector<const Symbol*>& candidates, bool rejectDuplicateSignatures, SymbolArena& arena);
+[[nodiscard]] Symbol* mergeCallableCandidates(const std::vector<const Symbol*>& candidates, bool rejectDuplicateSignatures, SymbolArena& arena,
+                                              const CallableRegistry& callables);
 
 /// Куда публиковать зарегистрированное объявление в экспорт-поверхности модуля.
 enum class SurfacePolicy {
@@ -87,6 +89,8 @@ class DeclarationRegistry {
     DeclarationRegistry(ScopeStack& scopes, ModuleSurface& surface, SymbolArena& arena, ModuleContext& module, ImportSiteRegistry& imports,
                         const StorageKeyFactory& keys, const TypeSystem* types = nullptr);
     void setTypes(const TypeSystem* types) noexcept { m_types = types; }
+    /// Реестр записей вызываемых сущностей (единый контейнер, R68/D-C2); не владеет.
+    void setCallables(CallableRegistry* callables) noexcept { m_callables = callables; }
     /// Перепривязать зоны после перемещения таблицы (сама зона адресов не хранит).
     void rebind(ScopeStack& scopes, ModuleSurface& surface, SymbolArena& arena, ModuleContext& module, ImportSiteRegistry& imports,
                 const StorageKeyFactory& keys) noexcept;
@@ -161,6 +165,7 @@ class DeclarationRegistry {
     ImportSiteRegistry* m_imports;
     const StorageKeyFactory* m_keys;
     const TypeSystem* m_types = nullptr;
+    CallableRegistry* m_callables = nullptr;
 };
 
 } // namespace trust

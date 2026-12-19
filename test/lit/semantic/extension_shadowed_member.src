@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R65: type-scope расширение, совпадающее по сигнатуре с членом типа, обязано быть явно помечено
+# `@[supersede@]` — тихая замена определения члена запрещена (fail-closed).
+\std();
+C ::= :Class { f(n: Int32): Int32 := { @return n + 10; }; };
+C:: {
+    f(v: C, n: Int32): Int32 := { @return n + 1; };
+};
+@main(): Int32 := { @return 0; };
+
+# CHECK: error: type-scope extension 'C::f' of type 'C' matches member 'f' but is not marked '@[supersede@]'; add '@[supersede@]' to supersede the member or rename the extension

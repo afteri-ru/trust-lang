@@ -8,6 +8,7 @@
 #include "semantic/analysis_api.hpp"
 #include "session/context.hpp"
 #include "target/target.hpp"
+#include "types/registry/builtin_callables.hpp"
 #include "types/type_read.hpp"
 #include "types/type_system.hpp"
 #include "trust/version.h"
@@ -102,14 +103,20 @@ void Pipeline::seedIntrinsicCppFacts() {
                                 std::format("builtin C++ seed entry '{}' is not registered in the core type system", entry.name));
             continue;
         }
-        CppTypeFacts facts;
-        facts.cppName = std::string(entry.cppName);
-        facts.cppTemplate = std::string(entry.cppTemplate);
-        for (const std::string_view include : entry.includes) {
-            facts.preprocIncludes.emplace_back(include);
-        }
-        m_target->typeCppFacts().seed(types.store().cppFactsKeyOf(types.store().desugaredTypeId(*id)), std::move(facts));
+        m_target->typeCppFacts().seed(types.store().cppFactsKeyOf(types.store().desugaredTypeId(*id)), cppTypeFactsFromSeed(entry));
     }
+    // Seed целевых фактов вида ссылки (C++-имя шаблона обёртки и include).
+    seedBuiltinRefCppFacts(m_target->typeCppFacts());
+    // R68: целевое C++-имя программных core-методов `shape` (`:Tensor`/`:SparseTensor`).
+    m_target->declCppFacts().setCppName(builtinTensorShapeDeclId(/*sparse=*/false), "shape");
+    m_target->declCppFacts().setCppName(builtinTensorShapeDeclId(/*sparse=*/true), "shape");
+    // R68: целевое C++-имя встроенных tensor-методов (идентичность — каталог `types`).
+    for (const std::string_view name : builtinTensorMethodNames()) {
+        m_target->declCppFacts().setCppName(builtinTensorMethodDeclId(name), std::string(name));
+    }
+    // Обычная целевая функция `std::format` (выбирается формат-вызовом как обычный callee).
+    m_target->declCppFacts().setCppName(builtinStdFormatDeclId(), "std::format");
+    m_target->declCppFacts().setRequiredIncludes(builtinStdFormatDeclId(), {"#include <format>"});
 }
 
 Pipeline::~Pipeline() = default;

@@ -1,4 +1,5 @@
 #include "types/type_read.hpp"
+#include "analysis/builtin_catalog.hpp"
 #include "semantic/verify/verify_typed_ast.hpp"
 #include "semantic/typer/operator_resolve.hpp"
 #include "ast/ident_name.hpp"
@@ -8,6 +9,7 @@
 #include "types/type_data.hpp"
 
 #include <functional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -65,9 +67,10 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                 fail(kindFieldMessage(node, "m_overflowCheck") + " is not classified");
                 return;
             }
-            // Инвариант «единственный владелец факта» (R1/R2, R13): узел перегружаемого оператора
-            // с пользовательским операндом ОБЯЗАН нести разрешённую перегрузку; если факт есть —
-            // его сигнатура обязана быть интернированным функциональным типом.
+            // Инвариант «единственный владелец факта» (R1/R2, R13/R68): узел перегружаемого оператора
+            // с пользовательским операндом ОБЯЗАН нести выбранный оператор (`selection.callee` +
+            // оси kOperator (member vs free — по methodOwner)); эффективная сигнатура — интернированный
+            // функциональный тип.
             const bool overloadable = (b.kind() == ParserToken::Kind::CompareOp && !isTypeCheckOp(b.m_op)) || b.kind() == ParserToken::Kind::MathOp ||
                                       b.kind() == ParserToken::Kind::BitwiseOp || (b.kind() == ParserToken::Kind::AssignOp && isCompoundAssignOp(b.m_op)) ||
                                       isIncDecOp(b.m_op) || b.kind() == ParserToken::Kind::ArrayAccess;
@@ -76,35 +79,52 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                 const TypeId rt = b.rhsType.getTypeId();
                 // Встроенная ссылочная identity (`shared == shared`): `isUserOperatorType` смотрит СКВОЗЬ
                 // ссылку (boundView) и даёт true по классу-pointee, но оператор здесь — ВСТРОЕННЫЙ
-                // (`trust::Shared::operator==`), resolvedOperator не требуется. Владелец правила — typer
+                // (`std::shared_ptr::operator==`), selection не требуется. Владелец правила — typer
                 // (binary_typer: ссылочная identity обрабатывается как встроенная).
                 const bool refIdentity = b.kind() == ParserToken::Kind::CompareOp && isReferenceType(lt) && isReferenceType(rt);
                 const bool userOperand = !refIdentity && (semantic::isUserOperatorType(types, lt) || semantic::isUserOperatorType(types, rt));
-                if (userOperand && b.resolvedOperator.form == OperatorForm::None) {
-                    fail(kindFieldMessage(node, "resolvedOperator") + " is not resolved for a user-defined operator");
+                if (userOperand && !isOperatorCall(b.selection.axes)) {
+                    fail(kindFieldMessage(node, "selection") + " is not resolved for a user-defined operator");
                     return;
                 }
             }
-            if (b.resolvedOperator.form != OperatorForm::None) {
-                if (b.resolvedOperator.signature == INVALID_TYPE_ID || types.store().getTypeDataAs<FunctionTypeData>(b.resolvedOperator.signature) == nullptr) {
-                    fail(kindFieldMessage(node, "resolvedOperator.signature") + " is not an interned function type");
+            if (isOperatorCall(b.selection.axes) || isMemberConversionCall(b.selection.axes)) {
+                if (!b.selection.callee.isValid()) {
+                    fail(kindFieldMessage(node, "selection.callee") + " is missing for a resolved operator (R68)");
                     return;
                 }
-                // Форма приведения операндов (`argCasts`) материализуется семантикой ровно под
-                // explicit-dispatch; inc/dec и `[]` имеют собственную форму — их пропускаем.
-                if (!isIncDecOp(b.m_op) && b.kind() != ParserToken::Kind::ArrayAccess) {
+                if (b.selection.effectiveSignature == INVALID_TYPE_ID ||
+                    types.store().getTypeDataAs<FunctionTypeData>(b.selection.effectiveSignature) == nullptr) {
+                    fail(kindFieldMessage(node, "selection.effectiveSignature") + " is not an interned function type");
+                    return;
+                }
+                // Форма приведения операндов (`argumentCasts`) материализуется семантикой ровно под
+                // explicit-dispatch; inc/dec, `[]` и объявленная конверсия имеют собственную форму — их пропускаем.
+                const std::span<const TypeId> argumentCasts = b.callResolution.argumentCasts();
+                if (!isIncDecOp(b.m_op) && b.kind() != ParserToken::Kind::ArrayAccess && !isMemberConversionCall(b.selection.axes)) {
                     const bool unary = (b.m_left == nullptr);
-                    std::size_t expected = b.resolvedOperator.form == OperatorForm::Member ? (unary ? 0u : 1u) : (unary ? 1u : 2u);
+                    std::size_t expected = isMemberOperatorCall(b.selection) ? (unary ? 0u : 1u) : (unary ? 1u : 2u);
                     // Запись по подписке `lhs[k] = v` (`_setitem_`): параметры = N индексов + значение.
                     if (b.kind() == ParserToken::Kind::AssignOp && b.m_left && b.m_left->kind() == ParserToken::Kind::ArrayAccess) {
-                        const auto* wfd = types.store().getTypeDataAs<FunctionTypeData>(b.resolvedOperator.signature);
+                        const auto* wfd = types.store().getTypeDataAs<FunctionTypeData>(b.selection.effectiveSignature);
                         expected = (wfd != nullptr) ? wfd->paramTypes.size() : 0u;
                     }
-                    if (b.argCasts.size() != expected) {
-                        fail(kindFieldMessage(node, "argCasts") + " size does not match the resolved operator form");
+                    if (argumentCasts.size() != expected) {
+                        fail(kindFieldMessage(node, "argumentCasts") + " size does not match the resolved operator form");
                         return;
                     }
                 }
+            }
+            const std::span<const TypeId> templateArguments = b.callResolution.templateArguments();
+            for (const TypeId id : templateArguments) {
+                if (id == INVALID_TYPE_ID) {
+                    fail(kindFieldMessage(node, "templateArguments") + " contains an invalid type");
+                    return;
+                }
+            }
+            if (b.callResolution.isExplicitTemplateArgsRequired() && templateArguments.empty()) {
+                fail(kindFieldMessage(node, "templateArguments") + " is empty for an explicit-template-arguments call");
+                return;
             }
         }
 
@@ -156,22 +176,230 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
         //    приведений и типовые аргументы должны быть валидны и согласованы по арности.
         if (node.kind() == ParserToken::Kind::CallExpr) {
             const auto& call = static_cast<const CallExpr&>(node);
-            if (call.resolvedSignature != INVALID_TYPE_ID && types.store().getTypeDataAs<FunctionTypeData>(call.resolvedSignature) == nullptr) {
-                fail("CallExpr::resolvedSignature is not an interned function type");
+            if (call.selection.effectiveSignature != INVALID_TYPE_ID &&
+                types.store().getTypeDataAs<FunctionTypeData>(call.selection.effectiveSignature) == nullptr) {
+                fail("CallExpr::selection.effectiveSignature is not an interned function type");
                 return;
             }
-            if (!call.argCasts.empty()) {
-                const std::size_t expected = call.boundArgs.has_value() ? call.boundArgs->size() : (call.m_args.has_value() ? call.m_args->size() : 0);
-                if (call.argCasts.size() != expected) {
-                    fail("CallExpr::argCasts size does not match the bound argument list");
+            if (isOperatorCall(call.selection.axes)) {
+                if (!call.selection.callee.isValid()) {
+                    fail("CallExpr::selection.callee is missing for a resolved operator (R68)");
+                    return;
+                }
+                if (call.selection.effectiveSignature == INVALID_TYPE_ID) {
+                    fail("CallExpr::selection.effectiveSignature is missing for a resolved operator");
                     return;
                 }
             }
-            for (const TypeId id : call.resolvedTemplateArgs) {
-                if (id == INVALID_TYPE_ID) {
-                    fail("CallExpr::resolvedTemplateArgs contains an invalid type");
+            if (call.selection.axes.calleeKind == CallCalleeKind::kAggregate && call.selection.callee.isValid()) {
+                fail("CallExpr::selection (kAggregate) must not carry a callable DeclId (R68)");
+                return;
+            }
+            if (isQualifiedStaticCall(call.selection.axes) && call.selection.methodOwner == INVALID_TYPE_ID) {
+                fail("CallExpr::selection.methodOwner is missing for a qualified static call (R68)");
+                return;
+            }
+            const std::vector<BoundArgument>* boundArguments = call.callResolution.boundArgumentList();
+            const std::span<const TypeId> argumentCasts = call.callResolution.argumentCasts();
+            const std::span<const TypeId> templateArguments = call.callResolution.templateArguments();
+            // Понижение аргументов выбранной операции (print/format/варargs-runtime, R68): эффективная
+            // сигнатура действительна (интернирована), а приведения не материализуются — их эмитит
+            // кодоген по факту записи `Callable` (`argumentLowering`).
+            const bool registeredCallee = call.selection.callee.isValid() && types.callables().contains(call.selection.callee);
+            if (registeredCallee && types.callables().argumentLoweringOf(call.selection.callee) != ArgumentLowering::kDeclared) {
+                if (call.selection.effectiveSignature == INVALID_TYPE_ID) {
+                    fail("CallExpr::selection.effectiveSignature is missing for a lowered-argument callable (R68)");
                     return;
                 }
+                if (!argumentCasts.empty()) {
+                    fail("CallExpr::argumentCasts must be empty for a lowered-argument callable (R68)");
+                    return;
+                }
+            }
+            if (call.runtimeDispatch.active()) {
+                for (const RuntimeDispatchAlternative& alternative : call.runtimeDispatch.alternatives) {
+                    if (!alternative.decl.isValid()) {
+                        fail("CallExpr::runtimeDispatch alternative has no callee DeclId (R68)");
+                        return;
+                    }
+                    if (alternative.signature == INVALID_TYPE_ID || types.store().getTypeDataAs<FunctionTypeData>(alternative.signature) == nullptr) {
+                        fail("CallExpr::runtimeDispatch alternative signature is not an interned function type");
+                        return;
+                    }
+                    const std::span<const TypeId> alternativeTemplates = alternative.resolution.templateArguments();
+                    for (const TypeId id : alternativeTemplates) {
+                        if (id == INVALID_TYPE_ID) {
+                            fail("CallExpr::runtimeDispatch alternative templateArguments contains an invalid type");
+                            return;
+                        }
+                    }
+                    if (alternative.resolution.isExplicitTemplateArgsRequired() && alternativeTemplates.empty()) {
+                        fail("CallExpr::runtimeDispatch alternative templateArguments is empty for explicit template arguments");
+                        return;
+                    }
+                }
+            }
+            if (!argumentCasts.empty()) {
+                const std::size_t expected = boundArguments != nullptr ? boundArguments->size() : (call.m_args.has_value() ? call.m_args->size() : 0);
+                if (argumentCasts.size() != expected) {
+                    fail("CallExpr::argumentCasts size does not match the bound argument list");
+                    return;
+                }
+            }
+            if (boundArguments != nullptr && !isAggregateInitCall(call.selection.axes)) {
+                for (const BoundArgument& bound : *boundArguments) {
+                    if (bound.value == nullptr) {
+                        fail("CallExpr::boundArguments contains a null argument value");
+                        return;
+                    }
+                }
+            }
+            for (const TypeId id : templateArguments) {
+                if (id == INVALID_TYPE_ID) {
+                    fail("CallExpr::templateArguments contains an invalid type");
+                    return;
+                }
+            }
+            if (call.callResolution.isExplicitTemplateArgsRequired() && templateArguments.empty()) {
+                fail("CallExpr::templateArguments is empty for an explicit-template-arguments call");
+                return;
+            }
+            if (call.callResolution.isNativeOverloadResolved() && call.selection.effectiveSignature == INVALID_TYPE_ID) {
+                fail("CallExpr::nativeOverloadResolved requires a materialized effectiveSignature");
+                return;
+            }
+            // Единый инвариант выбора вызова (R68): у любого разрешённого вызова (кроме агрегатной
+            // конструкции и неразрешённого косвенного вызова) `selection.callee` зарегистрирован
+            // в едином реестре `Callable`, а `effectiveSignature` — интернированный функциональный тип.
+            // Исключение — intrinsic (компиляторная операция без функции-сигнатуры).
+            const CallCalleeKind kind = call.selection.axes.calleeKind;
+            const BuiltinOp* builtinOp = call.selection.callee.isValid() ? types.callables().builtinOpOf(call.selection.callee) : nullptr;
+            const bool intrinsicOperation = builtinOp != nullptr && builtinOp->kind() == BuiltinOpKind::kIntrinsic;
+            const bool unresolvedCallable = !call.selection.callee.isValid() && call.selection.effectiveSignature == INVALID_TYPE_ID;
+            if (kind != CallCalleeKind::kAggregate && !call.runtimeDispatch.active() && !unresolvedCallable) {
+                const bool unresolvedIndirect = kind == CallCalleeKind::kIndirect && !call.selection.callee.isValid();
+                if (!unresolvedIndirect) {
+                    if (!call.selection.callee.isValid()) {
+                        const std::string calleeText = call.m_callee != nullptr ? std::string(requiredText(*call.m_callee)) : std::string("<none>");
+                        fail("CallExpr::selection.callee is missing for a resolved call (R68) [callee='" + calleeText +
+                             "', calleeKind=" + std::to_string(static_cast<int>(kind)) + "]");
+                        return;
+                    }
+                    if (!types.callables().contains(call.selection.callee)) {
+                        fail("CallExpr::selection.callee is not registered as Callable (R68)");
+                        return;
+                    }
+                }
+                if (!unresolvedIndirect && !intrinsicOperation && call.selection.effectiveSignature == INVALID_TYPE_ID) {
+                    fail("CallExpr::selection.effectiveSignature is missing for a resolved callable (R68)");
+                    return;
+                }
+            }
+        }
+
+        // 4a) DictLiteralNode: вызов функции с явными типовыми аргументами, конструктор и объявленная
+        //     конверсия идентифицируются `selection.callee` (R68).
+        if (node.is<DictLiteralNode>()) {
+            const auto& dict = *node.as<DictLiteralNode>();
+            const bool chosen = isExplicitTemplateCall(dict.selection.axes) || isMemberConversionCall(dict.selection.axes) ||
+                                dict.selection.effectiveSignature != INVALID_TYPE_ID;
+            if (chosen && !dict.selection.callee.isValid()) {
+                fail("DictLiteralNode::selection.callee is missing for a resolved call (R68)");
+                return;
+            }
+            const std::vector<BoundArgument>* boundArguments = dict.callResolution.boundArgumentList();
+            const std::span<const TypeId> argumentCasts = dict.callResolution.argumentCasts();
+            const std::span<const TypeId> templateArguments = dict.callResolution.templateArguments();
+            if (!argumentCasts.empty()) {
+                const std::size_t expected = boundArguments != nullptr ? boundArguments->size() : dict.m_body.size();
+                if (argumentCasts.size() != expected) {
+                    fail("DictLiteralNode::argumentCasts size does not match the bound argument list");
+                    return;
+                }
+            }
+            if (boundArguments != nullptr && !isAggregateInitCall(dict.selection.axes)) {
+                for (const BoundArgument& bound : *boundArguments) {
+                    if (bound.value == nullptr) {
+                        fail("DictLiteralNode::boundArguments contains a null argument value");
+                        return;
+                    }
+                }
+            }
+            for (const TypeId id : templateArguments) {
+                if (id == INVALID_TYPE_ID) {
+                    fail("DictLiteralNode::templateArguments contains an invalid type");
+                    return;
+                }
+            }
+            if (dict.callResolution.isExplicitTemplateArgsRequired() && templateArguments.empty()) {
+                fail("DictLiteralNode::templateArguments is empty for an explicit-template-arguments call");
+                return;
+            }
+        }
+
+        // 4b) RefMakeExpr: lowering выражения материализован; тип-позиционная аннотация отличается
+        //     материализованным m_resultType при kUnset; адрес функции нормализован в
+        //     IdentName->FuncDecl; типовые аргументы валидны и не смешивают явную/выведенную формы.
+        if (node.is<RefMakeExpr>()) {
+            const auto& ref = *node.as<RefMakeExpr>();
+            if (ref.m_lowering == RefMakeExpr::MakeLowering::kUnset && !ref.isTypeAnnotation()) {
+                fail(kindFieldMessage(node, "m_lowering") + " is not materialized");
+                return;
+            }
+            if (ref.m_lowering == RefMakeExpr::MakeLowering::kFunctionPointer) {
+                const AstNodeBase* operand = ref.m_body.empty() ? nullptr : ref.m_body[0].get();
+                const auto* ident = (operand != nullptr && operand->kind() == ParserToken::Kind::Ident) ? operand->as<IdentName>() : nullptr;
+                if (ident == nullptr || ident->resolvedDecl == nullptr || !ident->resolvedDecl->is<FuncDecl>()) {
+                    fail("RefMakeExpr::kFunctionPointer requires an identifier resolving to a function declaration");
+                    return;
+                }
+            }
+            const std::span<const TypeId> templateArguments = ref.callResolution.templateArguments();
+            for (const TypeId id : templateArguments) {
+                if (id == INVALID_TYPE_ID) {
+                    fail("RefMakeExpr::templateArguments contains an invalid type");
+                    return;
+                }
+            }
+            if (ref.callResolution.isExplicitTemplateArgsRequired() && templateArguments.empty()) {
+                fail("RefMakeExpr::templateArguments is empty for an explicit-template-arguments call");
+                return;
+            }
+            if (ref.m_explicitTemplateArgs.has_value() && !templateArguments.empty()) {
+                fail("RefMakeExpr cannot carry both explicit and deduced template arguments");
+                return;
+            }
+            const std::span<const TypeId> argumentCasts = ref.callResolution.argumentCasts();
+            if (!argumentCasts.empty()) {
+                fail("RefMakeExpr::argumentCasts must be empty");
+                return;
+            }
+        }
+
+        // 4c) RefTakeExpr: пользовательский operator* несёт приведения операнда по форме.
+        if (node.is<RefTakeExpr>()) {
+            const auto& take = *node.as<RefTakeExpr>();
+            const std::span<const TypeId> argumentCasts = take.callResolution.argumentCasts();
+            const std::span<const TypeId> templateArguments = take.callResolution.templateArguments();
+            for (const TypeId id : templateArguments) {
+                if (id == INVALID_TYPE_ID) {
+                    fail("RefTakeExpr::templateArguments contains an invalid type");
+                    return;
+                }
+            }
+            if (take.callResolution.isExplicitTemplateArgsRequired() && templateArguments.empty()) {
+                fail("RefTakeExpr::templateArguments is empty for an explicit-template-arguments call");
+                return;
+            }
+            if (isOperatorCall(take.selection.axes)) {
+                const std::size_t expected = isFreeOperatorCall(take.selection) ? 1u : 0u;
+                if (argumentCasts.size() != expected) {
+                    fail("RefTakeExpr::argumentCasts size does not match the resolved operator form");
+                    return;
+                }
+            } else if (!argumentCasts.empty()) {
+                fail("RefTakeExpr::argumentCasts must be empty without a resolved operator");
+                return;
             }
         }
 

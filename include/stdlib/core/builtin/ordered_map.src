@@ -6,9 +6,11 @@
 \\builtin\vector();
 @[include("@stdlib/builtin/ordered_map.hpp")@]
 @[cpp_std("c++11")@]
+@[container@]
 <K,V> OrderedMap ::- %trust::OrderedMap<K,V> {
     .size(): UInt64 := ...;
     .empty(): Bool := ...;
+    @[releases@]
     .clear(): Void := ...;
     .contains(k: K): Bool := ...;
     .put(k: K, v: V): Void := ...;

@@ -1,0 +1,34 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+
+# Цель может быть типовым параметром объемлющей generic-функции (`T := U`), а «чужой»
+# параметр U не считается невыведенным параметром калли.
+<T> id(x: T): T := { @return x; };
+<T> make(a: Int32): T := { @return a; };
+<T> :Holder ::= :Class{
+    <V> get(): V := { @return 1:Int32; };
+};
+
+<U> wrap(u: U): U := {
+    r : U := id(u);
+    s : U := make(1);
+    @return s;
+};
+
+<U> callGet(h: Holder<U>): U := {
+    r : U := h.get();
+    @return r;
+};
+
+@main(): Int32 := {
+    x : Int32 := wrap(5:Int32);
+    h : Holder<Int32> := Holder();
+    y : Int32 := callGet(h);
+    @return 0;
+}
+
+# GEN: template <typename U> U wrap(U u)
+# GEN: id<U>(static_cast<U>(u))
+# GEN: make<U>(static_cast<int32_t>(1))
+# GEN: template <typename U> U callGet(Holder<U> h)
+# GEN: (h).template get<U>()

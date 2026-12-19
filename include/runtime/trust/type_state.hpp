@@ -138,6 +138,22 @@ enum class TypeClass : std::uint8_t {
     kPolymorphic = 3, // virtual (polymorphic)
 };
 
+/// Вид ссылки (ось представления, биты 16–19 TypeKind, R48). Числовые значения — контракт
+/// представления компилятора и рантайма; семантика имён/свойств — в `types/typekind.hpp`.
+/// Значение поля `0` означает «ссылки нет» (вид значения) и НЕ является значением перечисления:
+/// у типа-значения вида ссылки нет (как в C++: значение — не категория ссылки).
+enum class RefType : std::uint8_t {
+    kShared = 1, ///< совместное владение
+    kWeak = 2,   ///< слабая (не владеющая) ссылка
+    kUnique = 3, ///< исключительное владение (move-only)
+    kPtr = 4,    ///< сырой указатель
+    kMptr = 5,   ///< указатель на член
+    kRef = 6,    ///< ссылка
+    kRref = 7    ///< rvalue-ссылка
+};
+static_assert(static_cast<std::uint8_t>(RefType::kShared) == 1 && static_cast<std::uint8_t>(RefType::kRref) == 7,
+              "RefType codes changed: a representation change requires a compiler version bump");
+
 /// Коды семейств символов/строк (Data групп kChars/kStrings). ЕДИНСТВЕННЫЙ источник:
 /// компиляторная seed-регистрация, рантайм-теги и тесты читают эти константы.
 inline constexpr std::uint8_t kStringFamilyChar = 1;

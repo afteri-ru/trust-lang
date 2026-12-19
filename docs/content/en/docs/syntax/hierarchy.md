@@ -31,6 +31,20 @@ ns:: {          # namespace ns
 };
 ```
 
+**Imported names from a namespace require explicit qualification.** If a module exports declarations
+inside `Sass:: { ... }`, another module refers to them after import as `Sass::Box` / `Sass::helper()`
+— even inside its own `Sass:: { ... }` block (this keeps import unambiguous and does not mix
+namespaces). On `unknown base type` / `undefined name` the compiler adds a note with a qualified
+candidate.
+
+```trust
+\lib();                  # lib exports Sass:: { Box ::= :Class{...}; helper(): Int32 := ...; };
+Sass:: {
+    User ::= :Sass::Box { y: Int32 := 2; };
+    run(): Int32 := { @return Sass::helper(); };
+};
+```
+
 ## Modules and groups
 
 *TrustLang* organizes source text into **files** grouped into **groups** (directories) and
@@ -107,7 +121,7 @@ Rules:
   exported, but no representation is visible at this point. A full type definition is given by a
   definition in the interface block (`:T ::= :Struct{...};`); then the client uses the type by value.
   A body definition behind an interface forward is the owner's implementation: it is not published
-  to the client, so the type stays incomplete (`ptr`/`ref`/`weak`/`shared`/`locker` only; owning
+  to the client, so the type stays incomplete (`ptr`/`ref`/`weak`/`shared` only; owning
   `unique` and by-value use require the full type);
 - **an incomplete type for the client is a forward in the export set**, not a separate marker. A full
   type definition directly in the interface block makes the type complete. An external C/C++ type is
@@ -283,7 +297,7 @@ unit); declaration positions for debugging and navigation stay in the package's 
   declaration (the client sees an incomplete type); a full definition in the interface is published
   in full. A body definition behind an interface forward does not go into the header — it is the
   owner's implementation (emitted in its `.cppt`).
-- **Incomplete type:** the client may use `ptr`/`ref`/`weak`/`shared`/`locker`; owning `unique` and
+- **Incomplete type:** the client may use `ptr`/`ref`/`weak`/`shared`; owning `unique` and
   by-value use require a complete type. The completeness check also applies to **type inference**
   (`h := make();`): completeness is determined from the callee declaration (its return type), not
   only from an explicit variable annotation.

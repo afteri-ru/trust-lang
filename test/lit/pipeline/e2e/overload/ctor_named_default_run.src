@@ -1,0 +1,22 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Объявленный конструктор: named-аргументы (`C(...)` и `:C(...)`) и default со ссылкой на параметр.
+\std();
+:C ::= :Class{
+    v:Int32 := 0;
+    C(a:Int32, b:Int32 = 10) := { self.v = a * 100 + b; };
+};
+@main():Int32 := {
+    c1 : C := C(.b = 2, .a = 1);
+    c2 : C := :C(.b = 3, .a = 4);
+    c3 : C := C(5);
+    @print("{} {} {}\n", c1.v, c2.v, c3.v);
+    @return 0;
+}
+# GEN: C c1 = C(static_cast<int32_t>(1), static_cast<int32_t>(2));
+# GEN: C c2 = C(static_cast<int32_t>(4), static_cast<int32_t>(3));
+# CHECK: 102 403 510

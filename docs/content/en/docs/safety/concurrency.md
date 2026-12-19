@@ -123,7 +123,7 @@ The body is passed as an explicit function reference (`& name`) or a lambda. `@[
 thread-safe function/method (regardless of the return type); pthread-boundary requirements are
 enforced **at the launch site**: the body must return `Void` (a pthread body result is not
 delivered) and accepts only `value`, or `shared`/`weak` with a thread-safe access policy or a type
-marked `@[thread_safe@]` at its definition; raw/native references (`ref`/`ptr`/`rref`/`ptrptr`) and
+marked `@[thread_safe@]` at its definition; raw/native references (`ref`/`ptr`/`rref`) and
 `unique` are rejected (silent aliasing loss/lifetime). A launch target must be proven thread-safe:
 without a proven `@[thread@]` the launch reports `-Wthread-unsafe-launch` (error by default).
 

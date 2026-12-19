@@ -41,6 +41,8 @@ struct EllipsisInfo {
 
 /// Разбор аргументов вызова (`CallExpr::m_args`).
 EllipsisInfo scanCallEllipsis(const CallExpr& call);
+/// Разбор синтаксического списка аргументов (получатель+аргументы, без привязки к CallExpr).
+EllipsisInfo scanCallEllipsis(const std::vector<AstNodePtr>& args);
 /// Разбор элементов литерала/конструкции массива (`DictLiteralNode::m_body`).
 EllipsisInfo scanArrayEllipsis(const DictLiteralNode& node);
 
@@ -51,6 +53,9 @@ bool validateEllipsis(const EllipsisInfo& info, const AstNodeBase& node, Analysi
 /// ЕДИНЫЙ разворот для ВЫЗОВА (функции и метода): при известной сигнатуре превращает
 /// `... expr ...`/`...` в конкретный список аргументов. varidiac - число позиций неизвестно (ошибка).
 bool expandCallEllipsis(CallExpr& call, AnalysisContext& actx, const EllipsisInfo& info, const std::vector<TypeId>& paramTypes, bool variadic);
+/// Разворот списка аргументов-значений (получатель+аргументы вне CallExpr) по сигнатуре.
+bool expandCallEllipsisList(std::vector<AstNodePtr>& els, AnalysisContext& actx, const EllipsisInfo& info, const std::vector<TypeId>& paramTypes, bool variadic,
+                            const AstNodeBase& rangeNode);
 
 /// ЕДИНЫЙ разворот для ЭЛЕМЕНТОВ МАССИВА: при известной capacity превращает `... expr ...`/`...`
 /// в конкретный список элементов (ElementMember).

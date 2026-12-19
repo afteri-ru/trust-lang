@@ -7,6 +7,7 @@
 #include "types/registry/type_printer.hpp"
 #include "types/registry/type_store.hpp"
 #include "types/type/data_record_access.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/typekind.hpp"
 #include "utils/error.hpp"
 
@@ -71,24 +72,18 @@ std::string FunctionIdentity::computeTypeCode(TypeId id, const TemplateBinders& 
     // Reference/member-pointer KIND is checked BEFORE the TypeData: a fast-path reference
     // (`applyRefType`) keeps the pointee's registry index, so `getTypeData(id)` returns the
     // POINTEE's data. Reading the data first would collapse `shared<T>` into `T`.
-    const RefType refKind = typeRefOf(id);
+    const std::optional<RefType> refKind = typeRefOf(id);
     if (refKind == RefType::kMptr) {
         const auto* mp = m_store.getTypeDataAs<MemberPointerTypeData>(id);
         EXPECT(mp != nullptr && "FunctionIdentity: member pointer requires MemberPointerTypeData");
         return "M(" + typeCode(mp->classType, binders, depth + 1, scope) + "," + typeCode(mp->memberType, binders, depth + 1, scope) + ")";
     }
-    if (refKind != RefType::kValue) {
-        std::string text = std::string(refTypeName(refKind)) + "<" + typeCode(m_store.getPointeeType(id), binders, depth + 1, scope);
+    if (refKind.has_value()) {
+        std::string text = std::string(refTypeName(*refKind)) + "<" + typeCode(m_store.getPointeeType(id), binders, depth + 1, scope);
         if (const auto* rd = m_store.getTypeDataAs<RefTypeData>(id); rd != nullptr) {
-            if (rd->deleterType != INVALID_TYPE_ID) {
-                text += ",D:" + typeCode(rd->deleterType, binders, depth + 1, scope);
-            }
-            if (rd->accessPolicyType != INVALID_TYPE_ID) {
-                text += ",P:" + typeCode(rd->accessPolicyType, binders, depth + 1, scope);
-            }
-            if (rd->implType != INVALID_TYPE_ID) {
-                text += ",I:" + typeCode(rd->implType, binders, depth + 1, scope);
-            }
+            forEachRefModifier(*rd, [&](RefModifierAxis axis, TypeId modifier) {
+                text += std::string(",") + std::string(refModifierCode(axis)) + ":" + typeCode(modifier, binders, depth + 1, scope);
+            });
         }
         return text + ">";
     }
@@ -181,16 +176,10 @@ std::string FunctionIdentity::computeTypeCode(TypeId id, const TemplateBinders& 
             } else if constexpr (std::is_same_v<D, RefTypeData>) {
                 // Unreachable in practice: reference nodes are decoded from TypeKind BEFORE the
                 // data visit. Kept for compile-time exhaustiveness of the TypeData variant.
-                std::string text = std::string(refTypeName(refKind)) + "<" + typeCode(d.pointeeType, binders, depth + 1, scope);
-                if (d.deleterType != INVALID_TYPE_ID) {
-                    text += ",D:" + typeCode(d.deleterType, binders, depth + 1, scope);
-                }
-                if (d.accessPolicyType != INVALID_TYPE_ID) {
-                    text += ",P:" + typeCode(d.accessPolicyType, binders, depth + 1, scope);
-                }
-                if (d.implType != INVALID_TYPE_ID) {
-                    text += ",I:" + typeCode(d.implType, binders, depth + 1, scope);
-                }
+                std::string text = std::string(refKindLabel(refKind)) + "<" + typeCode(d.pointeeType, binders, depth + 1, scope);
+                forEachRefModifier(d, [&](RefModifierAxis axis, TypeId modifier) {
+                    text += std::string(",") + std::string(refModifierCode(axis)) + ":" + typeCode(modifier, binders, depth + 1, scope);
+                });
                 return text + ">";
             } else if constexpr (std::is_same_v<D, TypeSetTypeData>) {
                 // Набор типов — СТРУКТУРНАЯ идентичность: состав (ветки/исключения) в порядке

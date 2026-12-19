@@ -66,6 +66,25 @@ void NamedTypeRegistrar::markProtected(TypeId id) {
     }
 }
 
+void NamedTypeRegistrar::markFinal(TypeId id) {
+    if (id == INVALID_TYPE_ID) {
+        return;
+    }
+    TypeDescriptor* desc = m_store.writableDescriptor(id);
+    if (desc != nullptr) {
+        desc->isFinal = true;
+    }
+}
+
+void NamedTypeRegistrar::setScopeRoles(TypeId id, std::vector<TypeScopeRole> roles) {
+    if (id == INVALID_TYPE_ID) {
+        return;
+    }
+    TypeDescriptor* desc = m_store.writableDescriptor(id);
+    EXPECT(desc != nullptr && "setScopeRoles: unknown type");
+    desc->scopeRoles = std::move(roles);
+}
+
 TypeId NamedTypeRegistrar::registerAlias(TypeKind kind, std::string_view name, TypeId baseTypeId, std::vector<AttrId> attrs, MapperRange sourceRange,
                                          const StorageKey& key, bool process_pool) {
     TypeDescriptor desc{
@@ -328,6 +347,19 @@ void NamedTypeRegistrar::setDefaultConstructibility(TypeId id, DefaultConstructi
     TypeDescriptor* desc = m_store.writableDescriptor(canonical);
     EXPECT(desc != nullptr && "setDefaultConstructibility: unknown type");
     desc->defaultConstructibility = value;
+}
+
+void NamedTypeRegistrar::setTypeDeclaration(TypeId id, DeclId declaration) {
+    if (!declaration.isValid() || id == INVALID_TYPE_ID) {
+        return;
+    }
+    const TypeId canonical = m_store.desugaredTypeId(id);
+    if (m_store.isBuiltinType(canonical)) {
+        return; // builtin-тип без дескриптора-объявления в AST
+    }
+    TypeDescriptor* desc = m_store.writableDescriptor(canonical);
+    EXPECT(desc != nullptr && "setTypeDeclaration: unknown type");
+    desc->typeDeclaration = declaration;
 }
 
 } // namespace trust

@@ -80,14 +80,17 @@ struct MemberPointerTypeData {
 //    например shared<ptr<Int32>>) - узел с pointeeType-ребёнком. Вид ссылки несёт
 //    сам TypeKind (RefType узла), pointeeType - тип, на который ссылаются.
 //    deleterType - deleter внешнего ресурса (`@[deleter(D)@]`), только для unique
-//    (`trust::Unique<T,D>`: D - часть типа, узел интернируется с D в детях). Для прочих
+//    (`std::unique_ptr<T,D>`: D - часть типа, узел интернируется с D в детях). Для прочих
 //    видов остаётся INVALID_TYPE_ID (для shared D стирается и в тип не входит).
 //    accessPolicyType - РЕАЛЬНЫЙ тип политики доступа (Group::kAccessPolicy) для
-//    backend shared/weak (`@[reftype("shared"/"weak", <Policy>)@]` -> trust::AccessShared<T,Policy>).
+//    guarded shared/weak (`@[reftype("shared"/"weak", <Policy>)@]` -> trust::AccessShared<T,Policy>`/`Weak<...>`).
 //    Часть ТИПА: входит в children/TypeKey (`shared<T,P1> != shared<T,P2>`). Иначе INVALID_TYPE_ID.
 //    implType - класс реализации механизма доступа (3-й аргумент `@[reftype("<kind>", <policy>, <impl>)@]`):
 //    механизм поверх политики-семантики. Часть ТИПА: входит в children/TypeKey
 //    (`shared<T,P,I1> != shared<T,P,I2>`). Иначе INVALID_TYPE_ID.
+//    `shared`/`weak`/`unique` лоуэрятся в стандартные типы C++ (`std::shared_ptr`/`std::weak_ptr`/
+//    `std::unique_ptr`); guarded-вариант задаёт accessPolicy. Доступ к осям — через
+//    `types/type/ref_modifiers.hpp`.
 struct RefTypeData {
     TypeId pointeeType;                        // тип, на который ссылается этот узел
     TypeId deleterType = INVALID_TYPE_ID;      // deleter ресурса (только unique; иначе INVALID)

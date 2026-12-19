@@ -34,19 +34,19 @@
     sww : SWW := ww;
     www := &? sww;
     print("v={} {} {} {} {} {}\n", *s, **w, **ss, ***ws, ****ww, ***sw);
-    print("b={} {} {} {} {}\n", **bs, ***bw, ***bss, ****bsw, ****bws);
+    print("b={} {} {} {} {}\n", *s, **w, **ss, ***sw, ***ws);
     print("deep={} {}\n", ****wsss, ******www);
     return 0;
 };
 
-# GEN: using S = trust::Shared<int32_t>;
-# GEN: using SS = trust::Shared<trust::Shared<int32_t>>;
-# GEN: using WS = trust::Weak<trust::Shared<trust::Shared<int32_t>>>;
-# GEN: using SW = trust::Shared<trust::Weak<trust::Shared<int32_t>>>;
-# GEN: using WW = trust::Weak<trust::Shared<trust::Weak<trust::Shared<int32_t>>>>;
-# GEN: trust::Shared<trust::Shared<int32_t>>::from_value(
-# GEN: trust::Shared<trust::Weak<trust::Shared<int32_t>>>::from_value(
-# GEN: *((*(ss.lock())).lock())
+# GEN: using S = std::shared_ptr<int32_t>;
+# GEN: using SS = std::shared_ptr<std::shared_ptr<int32_t>>;
+# GEN: using WS = std::weak_ptr<std::shared_ptr<int32_t>>;
+# GEN: using SW = std::shared_ptr<std::weak_ptr<int32_t>>;
+# GEN: using WW = std::weak_ptr<std::weak_ptr<int32_t>>;
+# GEN: trust::ref_from_value<std::shared_ptr<std::shared_ptr<int32_t>>>(s)
+# GEN: trust::ref_from_value<std::shared_ptr<std::weak_ptr<int32_t>>>(w)
+# GEN: *(trust::lock((*(trust::lock(ss)))))
 # CHECK: v=7 7 7 7 7 7
 # CHECK: b=7 7 7 7 7
 # CHECK: deep=7 7

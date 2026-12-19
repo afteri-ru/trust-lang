@@ -1,0 +1,31 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent=error -Wdependent-escape=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R21: контроль на уровне типа элемента для всех контейнерных видов: Optional, Tuple,
+# Dictionary (динамическая вставка), вложенные контейнеры.
+\std();
+opt_escape(): Optional<StrSpan> := {
+    s : StrChar := "abcdef";
+    o : Optional<StrSpan> := strSpanOf(s);
+    @return o;
+};
+tuple_escape(): Tuple := {
+    s : StrChar := "abcdef";
+    t : Tuple := (1, strSpanOf(s),);
+    @return t;
+};
+nested_escape(): Vector<Vector<StrSpan>> := {
+    s : StrChar := "abcdef";
+    v : Vector<Vector<StrSpan>> := [[strSpanOf(s),],];
+    @return v;
+};
+dict_escape(): Dictionary := {
+    s : StrChar := "abcdef";
+    d : Dictionary := (a = strSpanOf(s),);
+    @return d;
+};
+@main(): Int32 := { @return 0; };
+
+# CHECK: error: derived view 'o' escapes its scope (returned); source 's'
+# CHECK: error: derived view 't' escapes its scope (returned); source 's'
+# CHECK: error: derived view 'v' escapes its scope (returned); source 's'
+# CHECK: error: derived view 'd' escapes its scope (returned); source 's'

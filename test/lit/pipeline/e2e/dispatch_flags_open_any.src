@@ -1,0 +1,16 @@
+# RUN: %not %trust -fno-runtime-type-info -fno-method-tables -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R67: отключение метаданных не делает открытое множество (`:Any`) диспетчеризуемым —
+# остаётся явная диагностика с отсылкой к `match`/касту (fail-closed).
+\std();
+
+f(): Int32 := { @return 1; };
+
+@main(): Int32 := {
+    a : Any := 5;
+    @print("{}\n", a.f());
+    @return 0;
+}
+
+# CHECK: error: call 'f' on a statically undetermined receiver type 'Any'
+# CHECK: use 'match' or an explicit cast

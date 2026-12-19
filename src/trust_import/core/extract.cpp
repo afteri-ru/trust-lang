@@ -278,7 +278,7 @@ bool looksLikeViewOrIteratorName(std::string_view name) {
 
 bool isPointerOrReferenceType(std::string_view trust_type) {
     return trust_type.find("@[reftype(\"ptr\")@]") != std::string::npos || trust_type.find("@[reftype(\"ref\")@]") != std::string::npos ||
-           trust_type.find("@[reftype(\"rref\")@]") != std::string::npos || trust_type.find("@[reftype(\"ptrptr\")@]") != std::string::npos;
+           trust_type.find("@[reftype(\"rref\")@]") != std::string::npos;
 }
 
 bool isViewProducerName(std::string_view name) {

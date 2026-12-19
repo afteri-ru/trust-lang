@@ -14,5 +14,5 @@ Der ::= :Base { w: Int32 := 2; };
     @print("{}\n", wb.has_value());
     @return 0;
 };
-# GEN: trust::Weak<trust::Shared<Base>>
+# GEN: std::weak_ptr<Base>
 # CHECK: true

@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # A3: каст `shared<Base> ~> shared<Derived>` сохраняет ВИД ссылки (control block не срезается):
-# результат — `trust::Shared<Derived>` через `dynamic_pointer_cast` + `from_shared_ptr`.
+# результат — `std::shared_ptr<Derived>` через `trust::shared_downcast`.
 \std();
 :Base ::= :Class{ @[virtual@] id():Int32 := { @return 1; }; };
 :Derived ::= :Base{ @[override@] id():Int32 := { @return 2; }; };
@@ -14,7 +14,7 @@
   @return 0;
 }
 
-# GEN: dynamic_pointer_cast<Derived>
+# GEN: trust::shared_downcast<Derived>
 
 # CHECK: n=2
 

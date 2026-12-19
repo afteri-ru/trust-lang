@@ -1,0 +1,18 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_ptr_fb.hpp $TD/legacy_ptr_fb.hpp
+# RUN: %trust -q --emit-cpp -I$TD %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_ptr_fb.hpp $TD/legacy_ptr_fb.hpp && %trust -q --temp-dir $TD -I$TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_ptr_fb.hpp $TD/legacy_ptr_fb.hpp && %trust -q --temp-dir $TD -I$TD -o $TD/r26 %s && $TD/r26 > %t.out && %FileCheck %s < %t.out'
+#
+# R26: возврат локальной переменной нативного указателя, выведенной из нативной функции,
+# компилируется (копия указателя, не адрес локального объекта); NR1 сохраняется для `&local`.
+\std();
+@[include("legacy_ptr_fb.hpp")@]
+native_ptr(): @[reftype("ptr")@] Char := %legacy::get ...;
+good(): @[reftype("ptr")@] Char := {
+    $p := native_ptr();
+    @return $p;
+};
+@main(): Int32 := { @print("{}\n", good()); @return 0; };
+
+# GEN: char* good()
+# CHECK: ok

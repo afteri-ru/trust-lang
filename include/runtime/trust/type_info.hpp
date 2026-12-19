@@ -401,8 +401,9 @@ struct RuntimeTypeRegistration {
 // C++-типу значения: носитель проецируется в std::any естественного типа (toAny).
 
 /// `~` для ЗАПИСАННОГО trust-тега: то же отношение, что у статической проверки (`isSubtypeOf`) —
-/// равенство identity, ширина внутри числовой группы, базы record через дескрипторы. Разные нечисловые
-/// группы совместимы только при дескрипторе у тега: иначе подтипа нет (ответ, не ошибка).
+/// равенство identity, ширина внутри числовой группы, базы record через дескрипторы. Нечисловой
+/// тег без runtime-дескриптора (например, `shared<Box>` vs `Box`) подтипом не является — это
+/// несовпадение тега (ответ `false`), а не ошибка.
 [[nodiscard]] inline bool anyTagMatchesType(TypeId tag, TypeId target) {
     const TypeId sub = getUnqualifiedType(tag);
     const TypeId root = getUnqualifiedType(target);
@@ -412,7 +413,12 @@ struct RuntimeTypeRegistration {
     if (sub == root) {
         return true;
     }
-    if (runtime_type_detail::groupOf(getTypeKind(sub)) != runtime_type_detail::groupOf(getTypeKind(root)) && runtimeTypeInfoById(sub) == nullptr) {
+    const TypeKind sk = getTypeKind(sub);
+    const TypeKind rk = getTypeKind(root);
+    const Group sg = runtime_type_detail::groupOf(sk);
+    const Group rg = runtime_type_detail::groupOf(rk);
+    const bool numeric = sg == rg && (sg == Group::kIntegers || sg == Group::kUnsigned || sg == Group::kNumbers);
+    if (!numeric && runtimeTypeInfoById(sub) == nullptr) {
         return false;
     }
     return runtimeSubtype(sub, root);

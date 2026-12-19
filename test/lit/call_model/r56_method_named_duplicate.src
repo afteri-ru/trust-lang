@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R56 (краш-регресс call-model): повтор именованного аргумента метода — семантическая
+# диагностика binding, а не ICE.
+\std();
+C ::= :Class{ add(a: Int32, b: Int32): Int32 := { return a + b; }; };
+@main(): Int32 := {
+    c := C();
+    @print("{}\n", c.add(.a = 1, .a = 2));
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error:

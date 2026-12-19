@@ -60,7 +60,7 @@ concept HasPublicSetCore = requires { &T::setCore; };
 template <class T>
 concept HasPublicRegisterType = requires(T& t, std::string_view name, TypeId base) { t.registerType(name, base); };
 template <class T>
-concept HasPublicAddMethod = requires(T& t, TypeId type, std::string_view name, TypeId signature) { t.addMethod(type, name, signature); };
+concept HasPublicAddMethod = requires(T& t, TypeId type, std::string_view name, TypeId signature, DeclId decl) { t.addMethod(type, name, signature, decl); };
 template <class T>
 concept HasPublicAliasKeyOnRoot = requires(T& t, TypeId id, const StorageKey& key) { t.aliasTypeKey(id, key); };
 

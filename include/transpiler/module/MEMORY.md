@@ -14,7 +14,7 @@
 ## Facts and invariants
 
 - **⚠ Внутренние (не экспортируемые) имена — модуль-уникальный СУФФИКС, а не anonymous namespace:**
-  `CppEmitContext::internalNameSuffix(ModuleIndex)` = `__<enc>`; применяется в объявлении
+  `CppEmitContext::internalNameSuffix(ModuleIndex)` = `$$<enc>`; применяется в объявлении
   (`decl_func_emit`/`decl_var_emit`/`type_decl_emit` для file-private) И во ВСЕХ ссылках (`visit_Ident`,
   `expr_call_emit` квалифицированный callee, `cpp_type_renderer::nominalCppName` для типов через
   `TypeCppFactsView::internalTypeSuffix`). Механизм `hiddenNamespaceDepth`/bare `namespace {}` УДАЛЁН.

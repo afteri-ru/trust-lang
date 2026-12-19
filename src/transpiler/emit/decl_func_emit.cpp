@@ -21,12 +21,15 @@
 #include "types/names.hpp"
 #include "transpiler/emit/diag.hpp"
 #include "utils/strings.hpp"
+#include "ast/value_slots.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <unordered_map>
+#include <vector>
 namespace trust {
 
 namespace {
@@ -65,6 +68,9 @@ void initFuncQualifiers(CppEmitContext& ectx, const FuncDecl& func, const AttrPo
     }
     if (isMember && !qualMember && func.has_attr(attrs, attr::Override)) {
         trail += " override"; // завершающий: после списка параметров
+    }
+    if (isMember && !qualMember && func.has_attr(attrs, attr::Final)) {
+        trail += " final"; // завершающий: после override/const/noexcept
     }
     // ISO/GNU-атрибуты объявления функции: [[nodiscard]]/[[deprecated]]/[[maybe_unused]]/[[noreturn]]
     // и [[gnu::always_inline/noinline/flatten/used/unused/visibility/section/hot/cold]].
@@ -109,7 +115,9 @@ struct DeclEmitter::Signature {
     struct DefaultAccessor {
         const Parameter* param = nullptr;
         std::string name;
-        std::string returnType; ///< C++-тип параметра (явный: `auto` до определения члена недопустим)
+        std::string returnType;                 ///< C++-тип параметра (явный: `auto` до определения члена недопустим)
+        std::vector<const Parameter*> deps;     ///< предыдущие параметры, используемые default-выражением
+        std::vector<std::size_t> depRawIndices; ///< их позиции в `FuncDecl::m_params` (для резолва C++-типа)
     };
     bool funcRangeValid = false;
     bool isEntry = false;
@@ -155,7 +163,7 @@ bool DeclEmitter::resolveParamCppType(const FuncDecl& decl, const Parameter& par
         type = std::move(*repName);
     } else if (auto rep = m_ectx.representationOf(&param)) {
         // Представление слота (владелец факта — стадия `Optimize`, R39): выбор C++-типа
-        // параметра читается из факта; отсутствие факта → прежний путь (аннотация/Any).
+        // параметра читается из факта; без факта — аннотация параметра/Any.
         auto repName = m_driver.m_names.emitTypeName(*rep);
         EXPECT(repName.has_value() && "parameter representation must render a C++ name");
         type = std::move(*repName);
@@ -228,11 +236,23 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
     // C++-функцию, но их заголовки/линковка обязаны попасть в артефакт.
     m_driver.m_includes.collectInclude(func_node);
     m_driver.m_includes.collectLinkLib(func_node);
-    if (func_node.isNativeImport()) {
-        return false;
-    }
-
     sig.funcRangeValid = !func_node.range().isInvalid();
+    if (func_node.isNativeImport()) {
+        // Native import не эмитит C++-функцию/параметры: обычный ранний выход. Исключение —
+        // объявление с default-аргументами: нужны только его default-аксессоры.
+        bool anyDefaultParam = false;
+        if (func_node.m_params) {
+            for (const auto& raw : *func_node.m_params) {
+                if (raw && raw->is<Parameter>() && raw->as<Parameter>()->m_value != nullptr) {
+                    anyDefaultParam = true;
+                    break;
+                }
+            }
+        }
+        if (!anyDefaultParam) {
+            return false;
+        }
+    }
     const std::string trustName = std::string(func_node.text());
     // Экспорт (`@[export("...")@]`): символ публикуется под заданным C/C++-именем; trust-манглинг,
     // модульная изоляция и trust-defaults не применяются. ABI задан атрибутом: C → `extern "C"`, C++ → без него.
@@ -240,7 +260,7 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
     const bool nativeExport = !native.empty();
     // Model B(b): C-ABI-имя символа экспорта — ОТДЕЛЬНЫЙ факт (реальное C++-имя сохраняется).
     const std::string_view cExportAlias = m_ectx.m_services.declCppFacts().cppAliasNameOf(func_node.declId());
-    const bool emitTrustDefaults = !nativeExport;
+    const bool emitTrustDefaults = !nativeExport || func_node.isNativeImport();
     sig.isEntry = func_node.hasBody() && !m_ectx.m_mode.inCppBlock && trustName.ends_with(moduleEntrySuffix());
 
     if (const auto guard = stackCheckGuardOf(func_node, m_ectx.m_services.attrs())) {
@@ -310,7 +330,27 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
         // Свободная реализация оператора — в `namespace trust` (см. prepareFunctionSignature).
         m_ectx.m_declFacts.registerFunctionName(func_node, "trust::" + std::string(sig.name), trustName);
     } else {
-        m_ectx.m_declFacts.registerFunctionName(func_node, m_ectx.m_output.qualifiedCppName(sig.name), trustName);
+        std::string defaultScope;
+        if (!isMember && !func_node.isNativeImport()) {
+            // Аксессор default-аргумента свободной функции эмитится в текущей namespace-области
+            // вывода + namespace-сегментах самого имени (единый владелец имени — здесь).
+            const CppQualifiedParts parts = splitCppName(sig.name);
+            std::string scope;
+            for (const std::string& ns : m_ectx.m_output.namespaceStack) {
+                if (!scope.empty()) {
+                    scope += "::";
+                }
+                scope += ns;
+            }
+            for (const std::string& ns : parts.namespaces) {
+                if (!scope.empty()) {
+                    scope += "::";
+                }
+                scope += ns;
+            }
+            defaultScope = std::move(scope);
+        }
+        m_ectx.m_declFacts.registerFunctionName(func_node, m_ectx.m_output.qualifiedCppName(sig.name), trustName, std::move(defaultScope));
     }
 
     const bool skipForwardDefaults = func_node.hasBody() && m_ectx.m_declFacts.forwardFunctionDefaults.contains(sig.name);
@@ -387,6 +427,34 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
     }
 
     std::string paramTypesOnly;
+    std::vector<const Parameter*> slotParams = ast::parameterSlotsOf(func_node);
+    std::unordered_map<const Parameter*, std::size_t> rawIndexByParam;
+    if (func_node.m_params) {
+        for (std::size_t ri = 0; ri < func_node.m_params->size(); ++ri) {
+            const AstNodeBase* raw = (*func_node.m_params)[ri].get();
+            if (raw != nullptr && raw->is<Parameter>()) {
+                rawIndexByParam.emplace(raw->as<Parameter>(), ri);
+            }
+        }
+    }
+    const auto slotIndexOf = [&](const Parameter* p) -> std::uint32_t {
+        for (std::uint32_t si = 0; si < slotParams.size(); ++si) {
+            if (slotParams[si] == p) {
+                return si;
+            }
+        }
+        return static_cast<std::uint32_t>(slotParams.size());
+    };
+    // C++-default допустим только у параметра, у которого ВСЕ следующие параметры тоже имеют
+    // C++-default (иначе сигнатура невалидна: `f(int b = ..., int c)`). Зависимый default
+    // C++-default-аргументом невыразим, поэтому он обрывает цепочку defaults слева.
+    std::vector<bool> cppDefaultAvailable(slotParams.size(), false);
+    bool trailingCppDefaults = true;
+    for (std::size_t si = slotParams.size(); si-- > 0;) {
+        const Parameter* slotParam = slotParams[si];
+        trailingCppDefaults = trailingCppDefaults && slotParam != nullptr && slotParam->m_value != nullptr && slotParam->defaultParamRefs.empty();
+        cppDefaultAvailable[si] = trailingCppDefaults;
+    }
     if (func_node.m_params) {
         for (size_t i = 0; i < func_node.m_params->size(); ++i) {
             if (i > 0) {
@@ -434,13 +502,30 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
                 // C++ default = вызов аксессора, определённого в области объявления: выражение
                 // компилируется в контексте объявления (межмодульная корректность), а клиент лишь
                 // вызывает его. Тот же аксессор использует анализатор для подстановки в вызове.
-                const std::string accessor = defaultAccessorName(func_node.declId(), static_cast<std::uint32_t>(i));
-                sig.defaultAccessors.push_back(Signature::DefaultAccessor{paramNode, accessor, accessorReturnType});
-                sig.paramsStr += " = ";
-                sig.paramsStr += accessor;
-                sig.paramsStr += sig.templateArgList;
-                sig.paramsStr += "()";
-                sig.emittedDefault = true;
+                const std::uint32_t slot = slotIndexOf(paramNode);
+                const std::string accessor = defaultAccessorName(func_node.declId(), slot);
+                std::vector<const Parameter*> deps;
+                std::vector<std::size_t> depRawIndices;
+                deps.reserve(paramNode->defaultParamRefs.size());
+                depRawIndices.reserve(paramNode->defaultParamRefs.size());
+                for (const std::uint32_t ref : paramNode->defaultParamRefs) {
+                    if (ref < slotParams.size()) {
+                        const Parameter* dep = slotParams[ref];
+                        deps.push_back(dep);
+                        const auto rawIt = rawIndexByParam.find(dep);
+                        depRawIndices.push_back(rawIt != rawIndexByParam.end() ? rawIt->second : 0);
+                    }
+                }
+                sig.defaultAccessors.push_back(Signature::DefaultAccessor{paramNode, accessor, accessorReturnType, deps, depRawIndices});
+                if (deps.empty() && slot < cppDefaultAvailable.size() && cppDefaultAvailable[slot]) {
+                    sig.paramsStr += " = ";
+                    sig.paramsStr += accessor;
+                    sig.paramsStr += sig.templateArgList;
+                    sig.paramsStr += "()";
+                    sig.emittedDefault = true;
+                }
+                // Зависимый default нельзя выразить C++-default-аргументом (C++ запрещает ссылку
+                // на параметры в default); аксессор вызывается только на trust-сайтах вызова.
             }
         }
     }
@@ -448,7 +533,10 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
         m_ectx.m_unit.entryParams = paramTypesOnly;
         m_ectx.m_unit.sawEntry = true;
     }
-    if (sig.ctorDtor && !func_node.m_baseInits.empty()) {
+    // Mem-initializer-list принадлежит ОПРЕДЕЛЕНИЮ конструктора: в заголовочном объявлении
+    // (forwardDeclOnly) он невалиден (`B(int32_t v) : A(v);`). Тело эмитится там же, где
+    // base-list: в .cppt либо inline в заголовке (BodyEmitInHeaderGuard снимает forwardDeclOnly).
+    if (sig.ctorDtor && func_node.hasBody() && !m_ectx.m_mode.forwardDeclOnly && !func_node.m_baseInits.empty()) {
         // Базовые инициализаторы конструктора (C++ mem-initializer-list): `B(...) : A(v), C(w)`.
         std::string baseList;
         for (const AstNodePtr& stmt : func_node.m_baseInits) {
@@ -713,44 +801,74 @@ void DeclEmitter::emitFuncDeclUnit(const FuncDecl& func_node, MapperFile output_
     if (!prepareFunctionSignature(func_node, isMember, memberOwner, suppressDefaults, sig, qualifyMember)) {
         return;
     }
-    // extern: определение живёт ВНУТРИ заданных namespace-сегментов; открываем их до mapStart,
-    // чтобы маппинг тела/сигнатуры не смещался.
-    for (const std::string& ns : sig.namespaces) {
-        m_ectx.appendTo(output_idx, cppNamespaceOpen(ns, /*inlineForm=*/true));
-    }
-    // TL-0116: вложенный namespace-сегмент затеняет одноимённый ГЛОБАЛЬНЫЙ тип в теле функции
-    // (напр. экспорт `Sass::Offset::measure` при типе `Offset`). В самом внутреннем namespace
-    // вводим `using ::Сегмент;` для каждого сегмента, называющего существующий тип — внутри тела
-    // такое имя разрешается в глобальный тип («класс и функция в разных областях», как в C++).
-    for (const std::string& ns : sig.namespaces) {
-        const std::optional<TypeId> named = m_ectx.m_services.readTypes().findType(ns);
-        if (named.has_value() && *named != INVALID_TYPE_ID) {
-            m_ectx.appendTo(output_idx, "using ::" + ns + ";\n");
+    // Native import не эмитит C++-функцию: наружу выходят только default-аксессоры в глобальной
+    // области (имена уникальны по DeclId). Чужой C++-namespace (имя символа `%lib::f`) не
+    // открывается — аксессор компилятора не должен попадать в namespace внешней библиотеки.
+    const bool nativeImportOnly = func_node.isNativeImport();
+    if (!nativeImportOnly) {
+        // extern: определение живёт ВНУТРИ заданных namespace-сегментов; открываем их до mapStart,
+        // чтобы маппинг тела/сигнатуры не смещался.
+        for (const std::string& ns : sig.namespaces) {
+            m_ectx.appendTo(output_idx, cppNamespaceOpen(ns, /*inlineForm=*/true));
+        }
+        // TL-0116: вложенный namespace-сегмент затеняет одноимённый ГЛОБАЛЬНЫЙ тип в теле функции
+        // (напр. экспорт `Sass::Offset::measure` при типе `Offset`). В самом внутреннем namespace
+        // вводим `using ::Сегмент;` для каждого сегмента, называющего существующий тип — внутри тела
+        // такое имя разрешается в глобальный тип («класс и функция в разных областях», как в C++).
+        for (const std::string& ns : sig.namespaces) {
+            const std::optional<TypeId> named = m_ectx.m_services.readTypes().findType(ns);
+            if (named.has_value() && *named != INVALID_TYPE_ID) {
+                m_ectx.appendTo(output_idx, "using ::" + ns + ";\n");
+            }
         }
     }
     // Аксессоры default-аргументов — ДО сигнатуры: C++-default ссылается на них, а выражение обязано
     // компилироваться в контексте объявления (не в контексте вызывающего).
     if (!sig.defaultAccessors.empty()) {
+        const auto defaultAccessorDecl = [&](const Signature::DefaultAccessor& acc, bool isMemberAccessor) -> std::string {
+            EXPECT(acc.param != nullptr && acc.param->m_value != nullptr && "default accessor requires an expression");
+            const std::string prefix = sig.templateHeader + (isMemberAccessor ? "static " : "inline ") + acc.returnType + " " + acc.name + "(";
+            std::string params;
+            for (std::size_t di = 0; di < acc.deps.size(); ++di) {
+                const Parameter* dep = acc.deps[di];
+                EXPECT(dep != nullptr && "default accessor dependency must be a parameter");
+                std::string depType;
+                const std::size_t rawIndex = di < acc.depRawIndices.size() ? acc.depRawIndices[di] : 0;
+                if (!resolveParamCppType(func_node, *dep, rawIndex, depType)) {
+                    return {};
+                }
+                if (di > 0) {
+                    params += ", ";
+                }
+                params += depType + " " + utils::cppDeclName(requiredText(*dep));
+            }
+            return prefix + params + ") { return " + m_driver.renderExprToString(acc.param->m_value.get()) + "; }";
+        };
         if (isMember) {
             for (const Signature::DefaultAccessor& acc : sig.defaultAccessors) {
-                EXPECT(acc.param != nullptr && acc.param->m_value != nullptr && "default accessor requires an expression");
-                m_ectx.appendTo(output_idx, sig.templateHeader + "static " + acc.returnType + " " + acc.name + "() { return " +
-                                                m_driver.renderExprToString(acc.param->m_value.get()) + "; }\n");
+                m_ectx.appendTo(output_idx, defaultAccessorDecl(acc, true) + "\n");
             }
         } else {
             const CppQualifiedParts parts = splitCppName(sig.name);
-            for (const std::string& ns : parts.namespaces) {
-                m_ectx.appendTo(output_idx, cppNamespaceOpen(ns, /*inlineForm=*/false));
+            if (!nativeImportOnly) {
+                for (const std::string& ns : parts.namespaces) {
+                    m_ectx.appendTo(output_idx, cppNamespaceOpen(ns, /*inlineForm=*/false));
+                }
             }
             for (const Signature::DefaultAccessor& acc : sig.defaultAccessors) {
-                EXPECT(acc.param != nullptr && acc.param->m_value != nullptr && "default accessor requires an expression");
-                m_ectx.appendTo(output_idx, sig.templateHeader + "inline " + acc.returnType + " " + acc.name + "() { return " +
-                                                m_driver.renderExprToString(acc.param->m_value.get()) + "; }\n");
+                m_ectx.appendTo(output_idx, defaultAccessorDecl(acc, false) + "\n");
             }
-            for (std::size_t i = 0; i < parts.namespaces.size(); ++i) {
-                m_ectx.appendTo(output_idx, cppNamespaceClose(/*inlineForm=*/false));
+            if (!nativeImportOnly) {
+                for (std::size_t i = 0; i < parts.namespaces.size(); ++i) {
+                    m_ectx.appendTo(output_idx, cppNamespaceClose(/*inlineForm=*/false));
+                }
             }
         }
+    }
+    // Native import не эмитит C++-функцию: default-аксессоры (если есть) уже выше, сигнатура/тело —
+    // нет. Возвращаемся ДО closure-типов/карты/сигнатуры.
+    if (nativeImportOnly) {
+        return;
     }
     // Именованные closure-классы generic-лямбд тела — ДО сигнатуры (тип определён анализатором;
     // генерируемый C++ не использует `auto`).
@@ -1157,55 +1275,16 @@ std::string DeclEmitter::structuralRequirementExpression(const TypeReadModel& re
         }
         return "requires(" + params + ") { " + requirements + "}";
     }
-    std::size_t argIndex = 0;
+    // Требования-МЕТОДЫ структурной границы в C++-constraint НЕ переносятся (R66): требование
+    // может быть обеспечено свободной функцией/расширением из лексической области объявления
+    // ограниченной сущности (definition-site), которое невыразимо как member-requirement.
+    // Источник истины — семантическая проверка границы (провайдер `BoundExtensionScope`);
+    // target-проекция остаётся только для полей (`~~ (n: Type, ...)`), которые свободной
+    // функцией не удовлетворяются.
     if (const auto* fields = reg.store().fieldsOf(pat)) {
         for (const TupleElementData& field : *fields) {
             if (field.access == Visibility::Public && !appendField(field.name, field.type)) {
                 return {};
-            }
-        }
-    }
-    for (const MethodKey& key : reg.methods().methodKeysOf(pat)) {
-        // ЧЛЕН-возможность (операторы `_lt_`/`_eq_`, хеш `hash`) в constraint НЕ переносим: их
-        // C++-имя/наличие строится целевым контрактом (`std::hash`, `operator<`), а не именем члена;
-        // отсутствие такого требования делает проверку слабее, но не даёт ложных отказов (R59).
-        if (bound_detail::isCapabilityMemberName(key.name)) {
-            continue;
-        }
-        const std::optional<MethodRef> patternMethod = reg.methods().findMethodInfo(pat, key);
-        if (!patternMethod.has_value()) {
-            continue;
-        }
-        for (const CallableSignature& entry : patternMethod->entries) {
-            if (entry.access != Visibility::Public) {
-                continue;
-            }
-            const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(entry.signature));
-            if (fd == nullptr) {
-                return {};
-            }
-            std::string args;
-            for (const TypeId paramType : fd->paramTypes) {
-                const std::optional<std::string> paramCpp = m_driver.m_names.emitTypeName(paramType);
-                if (!paramCpp.has_value()) {
-                    return {};
-                }
-                const std::string argName = "a" + std::to_string(argIndex++);
-                params += ", " + *paramCpp + " " + argName;
-                if (!args.empty()) {
-                    args += ", ";
-                }
-                args += argName;
-            }
-            const std::string call = std::string(paramName) + "." + utils::cppDeclName(key.name) + "(" + args + ")";
-            if (fd->returnType == INVALID_TYPE_ID) {
-                requirements += "{ " + call + " }; "; // void: достаточно наличия члена
-            } else {
-                const std::optional<std::string> retCpp = m_driver.m_names.emitTypeName(fd->returnType);
-                if (!retCpp.has_value()) {
-                    return {};
-                }
-                requirements += "{ " + call + " } -> std::convertible_to<" + *retCpp + ">; ";
             }
         }
     }

@@ -1,0 +1,17 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R67: незакрытое множество альтернатив — нет реализации для альтернативы `B`; неявного
+# `default`/fallback нет — явная диагностика (используйте `match`).
+\std();
+
+:IA ::= :Class{ v(): Int32 := { @return 1; }; };
+:IB ::= :Class{ real(): Int32 := { @return 2; }; };
+Shape ::= (A:IA, B:IB,):Variant;
+
+@main(): Int32 := {
+    s : Shape := Shape.A(IA());
+    @print("{}\n", s.v());
+    @return 0;
+}
+
+# CHECK: error: call 'v' on 'Shape' has no applicable implementation for alternative 'IB'

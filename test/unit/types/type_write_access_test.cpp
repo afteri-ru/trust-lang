@@ -5,6 +5,7 @@
 #include "types/type_system.hpp"
 #include "types/type_read.hpp"
 #include "type_registry_fixture.hpp"
+#include "support/test_decl_ids.hpp"
 
 #include "gtest/gtest.h"
 
@@ -17,7 +18,7 @@ namespace {
 template <class T>
 concept HasRegisterType = requires(T& t, std::string_view name, TypeId base) { t.registerType(name, base); };
 template <class T>
-concept HasAddMethod = requires(T& t, TypeId type, std::string_view name, TypeId signature) { t.addMethod(type, name, signature); };
+concept HasAddMethod = requires(T& t, TypeId type, std::string_view name, TypeId signature, DeclId decl) { t.addMethod(type, name, signature, decl); };
 template <class T>
 concept HasAliasTypeName =
     requires(T& t, TypeId target, const StorageKey& key, std::string_view name, MapperRange range) { t.aliasTypeName(target, key, name, range); };
@@ -53,7 +54,7 @@ TEST_F(TypeWriteAccessTest, MethodsZoneOwnsMethodRegistration) {
     const TypeId owner = test::registerNativeClassFacts(types(), m_target, "MethodOwner", "MethodOwnerCpp", {});
     ASSERT_NE(owner, INVALID_TYPE_ID);
     const TypeId signature = types().interner().getOrCreateFunctionType(int32, {int32});
-    types().methods().addMethod(owner, "twice", signature);
+    types().methods().addMethod(owner, "twice", signature, test::nextTestCallableId(), {}, {}, {}, Visibility::Public);
 
     const auto found = types().methods().findMethodInfo(owner, "twice");
     ASSERT_TRUE(found.has_value());

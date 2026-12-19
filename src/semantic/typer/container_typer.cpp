@@ -1,6 +1,10 @@
 // Типизация контейнерных литералов и выражений: Dict/Array/Tensor/Range (фасад - `ExprTyper`).
 #include "types/type_read.hpp"
+#include "semantic/typer/bound_extensions.hpp"
 #include "semantic/typer/overload_call.hpp"
+#include "semantic/typer/call_resolver.hpp"
+#include "semantic/typer/call_binding.hpp"
+#include "types/subst/template_subst.hpp"
 #include "semantic/typer/native_string_conversion.hpp"
 #include "semantic/typer/template_param.hpp"
 #include "semantic/core/ast_view.hpp"
@@ -30,6 +34,8 @@
 #include "types/tensor_source.hpp"
 #include "types/type_system.hpp"
 #include "target/target.hpp"
+#include "target/cpp_features.hpp"
+#include "target/cpp_standard.hpp"
 #include "types/type_id.hpp"
 #include "types/typekind.hpp"
 #include "types/names.hpp"
@@ -127,6 +133,39 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
             seenNames.push_back(elementName);
         }
     }
+    auto& dl = static_cast<DictLiteralNode&>(dict_node);
+    // Явные типовые аргументы вызова функции: `:f<:Int32>(args)` парсится как префиксный
+    // DictLiteralNode с `m_type = IdentType(f<...>)` (tmpl_ctor). Если `f` — ФУНКЦИЯ (не тип), это
+    // вызов с явными типовыми аргументами: они подставляются в сигнатуру вместо вывода.
+    const IdentType* explicitCallIdent = nullptr;
+    std::string explicitCallName;
+    const Symbol* explicitCallSymbol = nullptr;
+    if (dl.prefix && dl.m_type && dl.m_type->kind() == ParserToken::Kind::TypeName) {
+        explicitCallIdent = dl.m_type->as<IdentType>();
+        if (explicitCallIdent != nullptr && explicitCallIdent->isTemplate()) {
+            explicitCallName = std::string(requiredText(*dl.m_type));
+            if (!explicitCallName.empty() && m_actx.types().lookupTypeName(explicitCallName).value_or(INVALID_TYPE_ID) == INVALID_TYPE_ID) {
+                explicitCallSymbol = m_actx.symbols().resolve(explicitCallName);
+                if (explicitCallSymbol != nullptr && explicitCallSymbol->overloads.empty()) {
+                    explicitCallSymbol = nullptr;
+                }
+            }
+        }
+    }
+    const bool explicitFunctionCallForm = explicitCallSymbol != nullptr;
+    // Целевой тип одиночной конструкции/каста `:T(expr)`: цель известна ДО анализа выражения —
+    // аннотация резолвится молча (resolveTypeRef диагностик не выдаёт); штатный resolve с
+    // диагностикой выполняется ниже, после анализа элементов.
+    TypeId singleCastTarget = INVALID_TYPE_ID;
+    if (!explicitFunctionCallForm && dl.prefix && dl.m_type && dl.m_body.size() == 1 && dl.m_body.front() && dl.m_body.front()->is<ElementMember>()) {
+        const auto& only = static_cast<const ElementMember&>(*dl.m_body.front());
+        if (only.m_value) {
+            const std::optional<TypeId> resolvedTarget = m_actx.types().resolveTypeRef(*dl.m_type);
+            if (resolvedTarget.has_value() && *resolvedTarget != INVALID_TYPE_ID) {
+                singleCastTarget = *resolvedTarget;
+            }
+        }
+    }
     for (auto& el : dict_node.m_body) {
         if (!el || !el->is<ElementMember>()) {
             continue;
@@ -141,6 +180,9 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         if (!a.m_value) {
             continue;
         }
+        if (singleCastTarget != INVALID_TYPE_ID && dl.m_body.size() == 1) {
+            m_actx.state().setExpectedType(a.m_value.get(), singleCastTarget);
+        }
         m_core.analyzeNode(a.m_value);
         a.resultType = m_actx.facts().exprState(*a.m_value);
     }
@@ -149,83 +191,60 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     //     на интернированный структурный кортеж (TupleTypeData; источник `t.name`/`t.0`);
     //   - иначе (аннотация-каст/конструктор или её нет) - тип литерала = резолвленной аннотации
     //     (скаляр/класс) или универсального словаря Dict.
-    auto& dl = static_cast<DictLiteralNode&>(dict_node);
     TypeSystem& reg = m_actx.registry();
     // Явные типовые аргументы вызова функции: `:f<:Int32>(args)` парсится как префиксный
     // DictLiteralNode с `m_type = IdentType(f<...>)` (tmpl_ctor). Если `f` — ФУНКЦИЯ (не тип), это
     // вызов с явными типовыми аргументами: они подставляются в сигнатуру вместо вывода.
-    if (dl.prefix && dl.m_type && dl.m_type->kind() == ParserToken::Kind::TypeName) {
-        const auto* typeIdent = dl.m_type->as<IdentType>();
-        const std::string fname{requiredText(*dl.m_type)};
-        if (typeIdent != nullptr && typeIdent->isTemplate() && !fname.empty() &&
-            m_actx.types().lookupTypeName(fname).value_or(INVALID_TYPE_ID) == INVALID_TYPE_ID) {
-            const Symbol* sym = m_actx.symbols().resolve(fname);
-            if (sym != nullptr && !sym->overloads.empty()) {
-                const FuncDecl* fdecl = (sym->decl != nullptr && sym->decl->is<FuncDecl>()) ? sym->decl->as<FuncDecl>() : nullptr;
-                const std::vector<AstNodePtr>* binders = (fdecl != nullptr && fdecl->m_templateParams.has_value()) ? &*fdecl->m_templateParams : nullptr;
-                // Явные типовые аргументы — по порядку; позиция value-параметра типового аргумента
-                // не даёт (его значение в типовую привязку не входит).
-                std::vector<TypeId> typeArgs;
-                bool argsOk = true;
-                std::size_t argPos = 0;
-                for (const TemplateArg& ta : *typeIdent->templateArgs()) {
-                    const bool valueArg = binders != nullptr && argPos < binders->size() && (*binders)[argPos] && (*binders)[argPos]->is<TemplateParam>() &&
-                                          (*binders)[argPos]->as<TemplateParam>()->isValueTemplateParam;
-                    ++argPos;
-                    if (valueArg || !ta.node) {
-                        continue;
-                    }
-                    const TypeId at = m_actx.types().resolveTypeRef(*ta.node).value_or(INVALID_TYPE_ID);
-                    if (at == INVALID_TYPE_ID) {
-                        argsOk = false;
-                        break;
-                    }
-                    typeArgs.push_back(getUnqualifiedType(at));
-                }
-                std::vector<TypeId> argTypes;
-                for (const auto& el : dl.m_body) {
-                    if (el && el->is<ElementMember>()) {
-                        const auto& an = static_cast<const ElementMember&>(*el);
-                        argTypes.push_back(an.m_value ? m_actx.facts().exprType(*an.m_value) : INVALID_TYPE_ID);
-                    }
-                }
-                // Привязки «типовой параметр -> типовой аргумент» — ПО БИНДЕРАМ в порядке объявления;
-                // TypeId параметра берётся тем же единым путём, что и в сигнатуре
-                // (semantic::templateParamTypeId), иначе ключи привязок разошлись бы (R1/R2).
-                TemplateBindings bindings;
-                bool bindOk = true;
-                std::size_t typeArgIdx = 0;
-                if (binders != nullptr) {
-                    for (const auto& bnode : *binders) {
-                        if (!bnode || !bnode->is<TemplateParam>() || bnode->as<TemplateParam>()->isValueTemplateParam) {
-                            continue;
-                        }
-                        if (typeArgIdx >= typeArgs.size()) {
-                            bindOk = false;
-                            break;
-                        }
-                        const TypeId pid = semantic::templateParamTypeId(m_actx.types(), m_actx.registry(), *bnode->as<TemplateParam>(), INVALID_TYPE_ID, 0, 0);
-                        bindings.push_back(TemplateBinding{pid, false, {typeArgs[typeArgIdx++]}});
-                    }
-                }
-                std::vector<TypeId> concrete;
-                if (bindOk) {
-                    for (const TypeId sig : overloadSignatures(*sym)) {
-                        concrete.push_back(trust::substituteTemplateParams(TypeWriteContext{reg.read(), reg.interner()}, bindings, sig));
-                    }
-                }
-                if (argsOk && !concrete.empty()) {
-                    const OverloadResolution r = resolveCallOverload(m_actx, concrete, argTypes, dl.range(), std::format("function '{}'", fname));
-                    const auto* fd = r.chosen != INVALID_TYPE_ID ? reg.read().store().getTypeDataAs<FunctionTypeData>(r.chosen) : nullptr;
-                    if (fd != nullptr && sym->decl != nullptr && sym->decl->is<FuncDecl>()) {
-                        dl.m_explicitCalleeDecl = sym->decl->as<FuncDecl>();
-                        m_actx.facts().setExprType(&dl, fd->returnType);
-                        return;
-                    }
-                    m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
-                    return;
-                }
+    if (explicitFunctionCallForm) {
+        const auto* typeIdent = explicitCallIdent;
+        const std::string& fname = explicitCallName;
+        const Symbol* sym = explicitCallSymbol;
+        const FuncDecl* fdecl = (sym->decl != nullptr && sym->decl->is<FuncDecl>()) ? sym->decl->as<FuncDecl>() : nullptr;
+        for (const auto& el : dl.m_body) {
+            if (el && el->is<ElementMember>() && !el->as<ElementMember>()->text().empty()) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamed, dl.range(),
+                                                std::string("function call with explicit template arguments"));
+                m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+                return;
             }
+        }
+        std::vector<TypeId> argTypes;
+        for (const auto& el : dl.m_body) {
+            if (el && el->is<ElementMember>()) {
+                const auto& an = static_cast<const ElementMember&>(*el);
+                argTypes.push_back(an.m_value ? m_actx.facts().exprType(*an.m_value) : INVALID_TYPE_ID);
+            }
+        }
+        // Явные шаблонные аргументы — единым разбором по биндерам (value-аргументы остаются в AST
+        // для кодогена; типовой pack забирает остаток).
+        std::vector<TypeId> concrete;
+        if (fdecl != nullptr) {
+            const semantic::ExplicitTemplateArgBinding bind = semantic::bindExplicitTemplateArgs(m_actx.types(), *fdecl, *typeIdent);
+            if (!reportExplicitTemplateArgFailure(m_actx, dl.range(), fname, bind)) {
+                m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+                return;
+            }
+            for (const TypeId sig : overloadSignatures(m_actx.ctx().readTypes().callables(), *sym)) {
+                concrete.push_back(trust::instantiateDeclaredSignature(TypeWriteContext{reg.read(), reg.interner()}, sig, bind.bindings));
+            }
+        } else {
+            for (const TypeId sig : overloadSignatures(m_actx.ctx().readTypes().callables(), *sym)) {
+                concrete.push_back(sig);
+            }
+        }
+        if (!concrete.empty()) {
+            BoundExtensionScope explicitCallScope = BoundExtensionScope::forSymbol(m_actx, *sym);
+            const BoundFreeExtensionProvider explicitCallProvider = explicitCallScope.provider();
+            const CallCandidateSet candidateSet = symbolCallCandidates(m_actx.ctx().readTypes().callables(), *sym, concrete, /*templateAware=*/false,
+                                                                       CallAxes{CallSyntax::kExplicitTemplate, CallCalleeKind::kFunction});
+            CallSite site;
+            site.range = dl.range();
+            site.what = std::format("function '{}'", fname);
+            site.args = positionalCallArgs(std::span<const TypeId>(argTypes));
+            const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, explicitCallProvider);
+            const FinalizedCall finalized = finalizeResolvedCall(m_actx, dl, out);
+            m_actx.facts().setExprType(&dl, finalized.effectiveSignature != INVALID_TYPE_ID ? finalized.returnType : INVALID_TYPE_ID);
+            return;
         }
     }
     // Тип операнда одиночной конструкции/каста (`:T(x)`): нужен кодогенерации, чтобы отличить
@@ -279,20 +298,15 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     }
     // Объявленная конверсия `T(): T` у источника: `:T(x)` вызывает член-конверсию (ключ —
     // целевой тип, не перегрузка по параметрам). Цель обязана совпадать с типом возврата метода.
-    dl.castConversionCall = false;
     if (dl.prefix && target != INVALID_TYPE_ID && dl.m_body.size() == 1 && dl.castSourceType.getTypeId() != INVALID_TYPE_ID) {
         const TypeReadModel& treg = reg.read();
         const TypeId srcD = treg.store().desugaredTypeId(dl.castSourceType.getTypeId());
         const TypeId tgtD = treg.store().desugaredTypeId(target);
         const bool sourceIsClass = treg.store().isRecordType(srcD) || treg.store().isNativeClassType(srcD) || treg.store().isNativeTemplateType(srcD);
         if (sourceIsClass && srcD != tgtD) {
-            std::string typeName(treg.printer().typeNameOf(target));
-            const std::size_t angle = typeName.find('<');
-            if (angle != std::string::npos) {
-                typeName.erase(angle);
-            }
-            const std::size_t separator = typeName.rfind("::");
-            const std::string methodName = separator == std::string::npos ? typeName : typeName.substr(separator + 2);
+            // Имя члена-конверсии — типизированное свойство целевого типа (descriptor name), а не
+            // разбор напечатанной формы с `<...>`/`::` (R53: stringly-typed identity запрещена).
+            const std::string_view methodName = treg.store().nameOf(tgtD);
             if (!methodName.empty()) {
                 const std::optional<::trust::MethodRef> member = treg.methods().findMethodInfo(srcD, methodName);
                 if (member.has_value() && !member->isNative) {
@@ -300,7 +314,13 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                     if (sigs.size() == 1) {
                         const auto* fd = treg.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(sigs.front()));
                         if (fd != nullptr && fd->paramTypes.empty() && treg.store().desugaredTypeId(fd->returnType) == tgtD) {
-                            dl.castConversionCall = true;
+                            // R68: идентичность конверсии — `DeclId` члена-конверсии (без bool-флага и повторного имени).
+                            EXPECT(member->entries.size() == 1 && member->entries.front().decl.isValid() &&
+                                   "declared conversion: chosen member has no DeclId (R68)");
+                            if (member->entries.size() == 1 && member->entries.front().decl.isValid()) {
+                                applyCallSelection(dl, member->entries.front().decl, getUnqualifiedType(sigs.front()),
+                                                   CallAxes{CallSyntax::kDirect, CallCalleeKind::kConversion}, member->owner);
+                            }
                         }
                     }
                 }
@@ -343,59 +363,114 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         }
     }
     const TypeId tupleId = reg.read().getType(type_category::Tuple);
-    // Именованные аргументы конструктора record/native-типа пока не привязываются к полям:
-    // молчаливый порядок исходника изменил бы инициализацию. Явная диагностика вместо
-    // неверной генерации; позиционная форма остаётся доступной.
-    if (target != INVALID_TYPE_ID &&
-        (reg.read().store().isRecordType(target) || reg.read().store().isNativeClassType(target) || reg.read().store().isNativeTemplateType(target))) {
+    // Именованные аргументы конструкции: для record с объявленным конструктором — вызов
+    // конструктора; без конструктора — агрегатная инициализация полей (designated). Для прочих
+    // типов (native class/template) named-binding выполняется ниже/диагностируется.
+    // Конструкция record-типа `:T(args)` с объявленным конструктором — ВЫЗОВ конструктора,
+    // а не каст: резолвим перегрузку единым bound-резолвером (как CallExpr).
+    bool constructorHandled = false;
+    // Синтаксические аргументы конструкции `:T(...)` как список вызова: элементам `name = value`
+    // — имя (именованный аргумент), прочим — позиционный. Единый сборщик для record/native-конструкторов.
+    const auto collectCtorRawArgs = [&](bool* hasNamedOut) {
+        std::vector<AstNodePtr> rawArgs;
+        rawArgs.reserve(dl.m_body.size());
+        bool namedFound = false;
         for (const auto& el : dl.m_body) {
-            if (el && el->is<ElementMember>() && !static_cast<const ElementMember&>(*el).text().empty()) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedConstructor, el->range(), reg.read().printer().typeNameOf(target));
+            if (!el || !el->is<ElementMember>()) {
+                continue;
+            }
+            const auto& member = static_cast<const ElementMember&>(*el);
+            if (!member.m_value) {
+                continue;
+            }
+            const std::string memberName(member.text());
+            if (memberName.empty()) {
+                rawArgs.push_back(member.m_value);
+            } else {
+                namedFound = true;
+                rawArgs.push_back(std::make_shared<CallArgument>(memberName, member.m_value, &m_actx.ctx().attrs()));
+            }
+        }
+        if (hasNamedOut != nullptr) {
+            *hasNamedOut = namedFound;
+        }
+        return rawArgs;
+    };
+    if (dl.prefix && target != INVALID_TYPE_ID && dl.m_type && dl.m_type->kind() == ParserToken::Kind::TypeName && reg.read().store().isRecordType(target)) {
+        const Symbol* typeSym = m_actx.symbols().resolve(requiredText(*dl.m_type));
+        const AstNodeBase* recordDeclNode = (typeSym != nullptr && typeSym->decl != nullptr) ? reflect_internal::recordNodeOf(*typeSym->decl) : nullptr;
+        if (recordDeclNode != nullptr && recordDeclNode->kind() == ParserToken::Kind::StructDecl) {
+            const std::vector<AstNodePtr> rawArgs = collectCtorRawArgs(nullptr);
+            const auto& rec = static_cast<const RecordDecl&>(*recordDeclNode);
+            const ResolvedBoundConstructor resolved = resolveRecordConstructorBound(m_actx, rec, rawArgs, dl.range(), target);
+            if (resolved.resolved()) {
+                applyResolvedConstructor(m_actx, dl, resolved);
+                constructorHandled = true;
+            } else if (!resolved.candidateSignatures.empty()) {
+                reportConstructorFailure(m_actx, resolved);
                 m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
                 return;
             }
         }
     }
-    // Конструкция record-типа `:T(args)` с объявленным конструктором — ВЫЗОВ конструктора,
-    // а не каст: резолвим перегрузку тем же единым резолвером (как CallExpr), чтобы получить
-    // выбранную сигнатуру и привести аргументы (включая ковариантный upcast shared<D>→shared<B>).
-    if (dl.prefix && target != INVALID_TYPE_ID && dl.m_type && dl.m_type->kind() == ParserToken::Kind::TypeName && reg.read().store().isRecordType(target)) {
-        const Symbol* typeSym = m_actx.symbols().resolve(requiredText(*dl.m_type));
-        const AstNodeBase* recordDeclNode = (typeSym != nullptr && typeSym->decl != nullptr) ? reflect_internal::recordNodeOf(*typeSym->decl) : nullptr;
-        if (recordDeclNode != nullptr && recordDeclNode->kind() == ParserToken::Kind::StructDecl) {
-            std::vector<TypeId> argTypes;
-            std::vector<TypeId> charLiterals;
-            std::vector<const AstNodeBase*> argNodes;
-            argTypes.reserve(dl.m_body.size());
-            charLiterals.reserve(dl.m_body.size());
-            argNodes.reserve(dl.m_body.size());
+    if (!constructorHandled && dl.prefix && target != INVALID_TYPE_ID &&
+        (reg.read().store().isNativeClassType(target) || reg.read().store().isNativeTemplateType(target))) {
+        const TypeId td = reg.read().store().desugaredTypeId(target);
+        bool hasNamed = false;
+        const std::vector<AstNodePtr> rawArgs = collectCtorRawArgs(&hasNamed);
+        const ResolvedBoundConstructor resolved = resolveNativeConstructorBound(m_actx, td, rawArgs, dl.range());
+        if (resolved.resolved()) {
+            applyResolvedConstructor(m_actx, dl, resolved);
+            constructorHandled = true;
+        } else if (hasNamed && !resolved.candidateSignatures.empty()) {
+            reportConstructorFailure(m_actx, resolved);
+            m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+            return;
+        }
+        if (!constructorHandled && hasNamed) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedConstructor, dl.range(), reg.read().printer().typeNameOf(target));
+            m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+            return;
+        }
+    }
+    if (!constructorHandled && dl.prefix && target != INVALID_TYPE_ID && reg.read().store().isRecordType(target)) {
+        bool hasNamed = false;
+        for (const auto& el : dl.m_body) {
+            if (el && el->is<ElementMember>() && !static_cast<const ElementMember&>(*el).text().empty()) {
+                hasNamed = true;
+                break;
+            }
+        }
+        if (hasNamed) {
+            if (reg.read().store().isRecordTemplate(target)) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedConstructor, dl.range(), reg.read().printer().typeNameOf(target));
+                m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+                return;
+            }
+            if (!m_actx.ctx().target().supportsCppStandard(cppFeatureMinStandard(CppFeature::DesignatedInitializer))) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCppStandardTooLow, dl.range(), "designated initializer",
+                                                cppStandardSpelling(cppFeatureMinStandard(CppFeature::DesignatedInitializer)),
+                                                m_actx.ctx().target().targetInfo().cpp_standard);
+                m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+                return;
+            }
+            std::vector<std::pair<std::string, const AstNodeBase*>> raw;
             for (const auto& el : dl.m_body) {
                 if (!el || !el->is<ElementMember>()) {
                     continue;
                 }
                 const auto& member = static_cast<const ElementMember&>(*el);
-                if (!member.m_value) {
-                    continue;
-                }
-                argNodes.push_back(member.m_value.get());
-                argTypes.push_back(m_actx.facts().exprType(*member.m_value));
-                TypeId charElement = INVALID_TYPE_ID;
-                if (is_string_literal_kind(member.m_value->kind())) {
-                    if (const auto cls = classifyStringLiteral(static_cast<const Literal&>(*member.m_value), reg.read(), m_actx.ctx().target());
-                        cls.has_value() && cls->count == 1) {
-                        charElement = cls->element;
-                    }
-                }
-                charLiterals.push_back(charElement);
+                raw.emplace_back(std::string(member.text()), member.m_value.get());
             }
-            if (argTypes.size() == dl.m_body.size()) {
-                const auto& rec = static_cast<const RecordDecl&>(*recordDeclNode);
-                const ResolvedRecordConstructor resolved = resolveRecordConstructorSilent(m_actx, rec, argTypes, charLiterals, argNodes);
-                if (resolved.signature != INVALID_TYPE_ID) {
-                    dl.resolvedSignature = resolved.signature;
-                    dl.argCasts = resolved.argCasts;
-                }
+            const AggregateFieldBinding binding = bindAggregateFields(m_actx, target, raw);
+            if (!binding.ok) {
+                const std::string what = std::format("aggregate initialization of '{}'", reg.read().printer().typeNameOf(target));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverload, dl.range(), what, binding.error);
+                m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+                return;
             }
+            dl.callResolution.setBoundArguments(binding.boundArguments);
+            applyAggregateSelection(dl);
         }
     }
     // Тензорная value-конструкция `:Tensor[2,2](1,2,3,4)` / `:Tensor[3](1,2,3):Float32`:
@@ -610,7 +685,8 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         TypeId src = treg.store().desugaredTypeId(dl.castSourceType.getTypeId());
         // Нативная ссылка `ref` читается как значение: `:StrChar(s)` для `s: ref<StrChar>` —
         // копия целевого семейства, а не кросс-семейный каст.
-        if (typeRefOf(treg.store().desugaredTypeId(src)) == RefType::kRef) {
+        const std::optional<RefType> srcRefKind = typeRefOf(treg.store().desugaredTypeId(src));
+        if (srcRefKind.has_value() && isLvalueNativeRefKind(*srcRefKind)) {
             const TypeId pointee = treg.store().getPointeeType(src);
             if (pointee != INVALID_TYPE_ID) {
                 src = treg.store().desugaredTypeId(pointee);
@@ -633,7 +709,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         if (only.m_value && is_string_literal_kind(only.m_value->kind())) {
             const TypeReadModel& treg = reg.read();
             const TypeId dst = treg.store().desugaredTypeId(target);
-            if (treg.groupOf(dst) == Group::kChars && typeRefOf(getTypeKind(dst)) == RefType::kValue) {
+            if (treg.groupOf(dst) == Group::kChars && !typeRefOf(getTypeKind(dst)).has_value()) {
                 const auto& lit = static_cast<const Literal&>(*only.m_value);
                 const std::optional<StringLiteralChar> cls = classifyStringLiteral(lit, treg, m_actx.ctx().target());
                 if (cls.has_value()) {
@@ -1022,8 +1098,10 @@ void ContainerTyper::coerceArrayInitToTarget(DictLiteralNode& node, TypeId targe
         const std::string dstName = reg.printer().typeNameOf(targetElemCanon);
         const std::string srcName = src == INVALID_TYPE_ID ? std::string("unknown") : reg.printer().typeNameOf(src);
         auto* entry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticValue, a.m_value->range(), srcName, dstName, dstName);
-        if (entry != nullptr && !a.m_value->range().isInvalid() && !reg.read().store().isStaticViewType(targetElemCanon)) {
-            m_actx.ctx().diag().fixit(entry, a.m_value->range(), std::format(":{}({})", dstName, requiredText(*a.m_value)));
+        if (entry != nullptr && fixitCanWrapExpression(a.m_value.get()) && !reg.read().store().isStaticViewType(targetElemCanon)) {
+            if (const std::optional<std::string> text = fixitTextOf(a.m_value.get()); text.has_value()) {
+                m_actx.ctx().diag().fixit(entry, a.m_value->range(), std::format(":{}({})", dstName, *text));
+            }
         }
         fail();
         return;
@@ -1056,9 +1134,10 @@ void ContainerTyper::materializeCallArrayLiterals(const CallExpr& call, TypeId f
         }
         coerceArrayInitToTarget(*const_cast<DictLiteralNode*>(static_cast<const DictLiteralNode*>(value)), target);
     };
-    if (call.boundArgs) {
-        for (std::size_t i = 0; i < call.boundArgs->size(); ++i) {
-            const BoundArgument& bound = (*call.boundArgs)[i];
+    if (call.callResolution.hasBoundArguments()) {
+        const std::span<const BoundArgument> boundArguments = call.callResolution.boundArguments();
+        for (std::size_t i = 0; i < boundArguments.size(); ++i) {
+            const BoundArgument& bound = boundArguments[i];
             if (!bound.isDefault()) {
                 materializeIfArray(bound.value, i);
             }

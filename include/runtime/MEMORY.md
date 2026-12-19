@@ -2,7 +2,7 @@
 
 > scope: include/runtime
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-22
 > review_period: 30
 
 ## Architecture
@@ -78,8 +78,10 @@
   printf-семантика через `snprintf` с проверкой типов (несоответствие спецификатора/типа — `trust::Error`;
   избыток аргументов допустим; `%n` запрещён); `formatDynamic(fmt, args...)` (C++20) — динамическая
   runtime-строка `std::format` (разбор индексов, `std::vformat`, несовместимый тип/индекс — `trust::Error`).
-  Символы зарегистрированы в `target/runtime_symbols.hpp` (`kFormatPrintf`/`kFormatDynamic`), заголовок
-  подключается on-use. Ожидание printf-конверсии — типизированный `PExpect` (X-macro таблица; текст —
+  Символы `kFormatPrintf`/`kFormatDynamic`: языковая идентичность (`RuntimeSymbolId`, `DeclId`) — в
+  `analysis/builtin_catalog.hpp`, целевые C++-имя/заголовок — в `target/runtime_symbols.hpp`; заголовок
+  подключается on-use. Целевая функция `std::format` — синтетическое объявление `CallableOverload`
+  (`builtinStdFormatDeclId`), а не runtime-символ. Ожидание printf-конверсии — типизированный `PExpect` (X-macro таблица; текст —
   производная для диагностики), сопоставление — `kindMatchesExpect` по enum.
 
 ## Decisions

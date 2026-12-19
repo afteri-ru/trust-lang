@@ -7,6 +7,7 @@
 # the implementation and the declared parameter, so the arity fact is the single source and no
 # compiler-side special branch is needed.
 
+@[container@]
 @[include("<optional>")@]
 @[cpp_std("c++17")@]
 <T> Optional = %std::optional<T> {

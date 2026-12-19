@@ -2,7 +2,7 @@
 
 > scope: include/stdlib/core
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-21
 > review_period: 30
 
 ## Architecture
@@ -30,28 +30,25 @@
   оба — из `stdlib.trust` через `-Istdlib/include`.
 - **⚠ Типы-обёртки `trusted-cpp`/`trusted-cpp-sync`/`resource` живут ЗДЕСЬ**
   (`include/stdlib/core/*.hpp`), публикуются `@stdlib/<h>.hpp`.
-- **⚠ Handle-API `shared`/`weak` объявлен в `mem.src` на маркерах `SharedHandle`/`WeakHandle`:**
-  `has_value`/`reset`, у `WeakHandle` — `expired`; C++-носители (`trust::Shared`/`trust::Weak`)
-  предоставляют эти методы. `trusted_cpp_error` (`trusted-cpp.hpp`) бросает `trust::Error`
-  (наследник `std::runtime_error`).
-- **⚠ Владеющая/синхронизированная ссылка создаётся named-фабриками:** `from_value` из готового
-  значения (`trust::Shared<V>::from_value` / `AccessShared<V,Policy>::from_value`) и `from_emplace`/
-  `from_emplace_as<U>` для in-place конструирования объекта аргументами конструктора (`std::make_shared`)
-  без временного объекта/копии (кодоген `&* x := :T(args)`). Публичных value-ctor `(const V&)`/`(V&&)`
-  нет (TL-0101..0103/0106; копия/ковариантный upcast/weak — обычными конструкторами); таймаут-конструктор
+- **⚠ Владение — стандартные типы C++:** `shared<T>` → `std::shared_ptr<T>`, `weak<T>` → `std::weak_ptr<T>`,`unique<T[,D]>` → `std::unique_ptr<T[,D]>`; guarded-варианты — `trust::AccessShared`/`trust::Weak<AccessShared>` (`trusted-cpp-sync.hpp`). Собственных классов-обёрток для std-видов нет; `trusted-cpp.hpp` держит только хелперы (`checked_deref`, `Locker`, `lock/lock_const`, `weak_upgrade`, `to_shared/to_unique`, `ref_from_*`/`OwnerFactory`, `shared_downcast`/`shared_upcast`/`weak_downcast`, `adopt`, `has_value`).
+- **⚠ Утилита `allocate_shared(a, value)` — C++-паритет `std::allocate_shared`:** модуль `mem_alloc.src` (загружается ЯВНО `\mem_alloc();`, НЕ через `\std();` — возврат `shared` тянет `trusted-cpp.hpp`, что нарушило бы provider-gate минимальных c++11-программ) → `std::allocate_shared<V>(a, value)` (одна аллокация: объект+control block); `AccessShared::from_emplace_with_alloc`. Аллокатор — аргумент создания, НЕ часть типа ссылки; пользовательская аллокация ресурса — `@[deleter]`+`adopt`.
+- **⚠ Handle-API `shared`/`weak` объявлен в `mem.src` на маркерах `SharedHandle`/`WeakHandle`:** единый предикат `has_value` и `reset`. Кодоген отображает `has_value` на свободный `trust::has_value(x)` (перегрузки для std/guarded; без ветвления по виду ссылки), `reset` — нативный `.reset()`. `Weak::lock()` выровнен со `std::weak_ptr::lock()` (истёкшая → пустой результат); исключение формируется в точке захвата (`trust::lock(Weak<T>)`/`lock_const` — внешняя проверка пустоты, как для `shared`). `trusted_cpp_error` (`trusted-cpp.hpp`) бросает `trust::Error` (наследник `std::runtime_error`).
+- **⚠ Фабрики значения→владение — свободные хелперы `trusted-cpp.hpp`:** единый словарь по ПОЛНОМУ
+  типу-владельцу — `trust::ref_from_value<Owner>`/`ref_from_emplace<Owner>`/`ref_from_emplace_as<Owner, Actual>`
+  через `OwnerFactory<Owner>` (специализации для `std::shared_ptr`/`std::unique_ptr` здесь, для `AccessShared` —
+  `trusted-cpp-sync.hpp`; производный тип сохраняется без слайсинга); касты `shared_downcast`/`shared_upcast`/
+  `weak_downcast`; `trust::shared_adopt<V>`/`unique_adopt<T,D>`; статические фабрики `AccessShared::from_*`
+  (включая `from_emplace_with_alloc`) — реализации-делегаты `OwnerFactory`. Таймаут-конструктор
   `AccessShared(value, timeout)` сохранён.
-- **⚠ `EnableSharedFromThis<V>` — K1-самоадресация:** `Shared::from_value`/`from_emplace*`/`adopt` привязывают
-  control block (`detail::attach_weak_this`); язык-уровневый доступ — `@[enable_shared_from_this@]` на классе +
-  интринсики `shared_from_this()`/`weak_from_this()` (наследование `trust::EnableSharedFromThis<C>`).
-  `AccessShared` хранит значение в `AccessBox` и control block `Shared<V>` не создаёт — `shared_from_this()`
-  на синхронизированной ссылке бросает `trust::Error` (fail-closed).
+- **⚠ `@[enable_shared_from_this@]` — `std::enable_shared_from_this<C>`:** интринсики `shared_from_this()`/`weak_from_this()` (последний требует C++17); `AccessShared` control block `std::shared_ptr` не создаёт — `shared_from_this()` на синхронизированной ссылке бросает `trust::Error` (fail-closed).
+- **⚠ `atomic<T>`/`IntrusivePtr<T>` — отдельные библиотечные модули:** `atomic.src` (`\atomic();`) объявляет `<T> Atomic ::- %std::atomic<T>` (`:atomic` алиас; `atomic<shared<T>>` → `std::atomic<std::shared_ptr<T>>`, C++20; `atomic<unique/weak/AccessShared>` — диагностика `SemanticAtomicPointeeUnsupported`); `intrusive.src` (`\intrusive();`) + `intrusive.hpp`: `IntrusiveBase` (атомарный счётчик), `IntrusivePtr<T>` (strong-only; проверяемое `*`, `detach/reset/swap/use_count`, `downcast/upcast`, `std::hash`, free `swap`), `make_intrusive`/`intrusive_from_raw`. Оба грузятся ЯВНО (не через `\std();`). `IntrusivePtr` несёт `@[ref_contract(intrusive)@]` (единый контракт ссылки, `types/type/reference_contract.hpp`) — участвует в анализе сильных циклов (`RefCycleHook`).
 - **⚠ Синхронизированная ссылка — ОДИН замок на объект (ковариантность):** `trust::AccessShared<V,Policy,Impl>`
   хранит `shared_ptr<detail::AccessCell<Lock>>` (общий control, НЕ зависит от `V`) + типизированный view на
   значение внутри `detail::AccessBox` (значение и замок — в ОДНОЙ аллокации, один refcount). Ковариантный
   upcast `AccessShared<D,..>`→`AccessShared<B,..>` сохраняет control block ⇒ ОДИН замок при СОВПАДЕНИИ
   эффективного `Lock` (`Impl` иначе `Policy`); механизм задаёт 3-й параметр `Impl`, политика — семантический тег (R1).
 - **⚠ Рантайм-типы реализуются корневыми модулями `mem`/`exceptions`:** `\mem();` —
-  Access*/AccessShared/StaticUnique/FreeDeleter/FileDeleter; `\exceptions();` — база исключений
+  Access*/AccessShared/FreeDeleter/FileDeleter; `\exceptions();` — база исключений
   (`Exception`, C++-алиас `std::exception`) + `Error` (типизированная база ошибок; оба грузит `\std();`).
   Кодоген-инъектируемые типы (ref-виды, `try`) требуют их явной загрузки.
 - **⚠ Импорт нативного класса — оператор алиаса `::-`:** `Name ::- %std::name { ... }` регистрирует
@@ -127,6 +124,9 @@
   `...` — общий `ellipsis.cpp`. Выбор устройства/бэкенда (`auto`) — владелец loader (см. `runtime/MEMORY.md`).
 - **⚠ `@[dependent@]` на КЛАССЕ наследуется производными типами** (виды итераторов `IterForward<Int32>`,
   `Box<Int32>`) — методы не помечать.
+- **⚠ Контейнеры-шаблоны несут `@[container@]`** (`Vector`/`Array`/`Optional`/`Range`/`Str`, `:-` std-контейнеры);
+  их элементы — типовые аргументы инстанса (не `value_type`). Метод безусловного удаления элементов
+  (`.clear()`) несёт `@[releases@]` — снимает зависимость получателя; `pop_back`/`erase` не помечаются.
 - **⚠ Виды итераторов — семейство типов над ОДНИМ C++-курсором:** прямые `IterForward<T>`/`IterBidirectional<T>`/
   `IterRandomAccess<T>` = `::- %trust::TIterator<T>`; обратные `IterReverseBidirectional<T>`/`IterReverseRandomAccess<T>`
   = `::- %trust::TReverseIterator<T>` (C++ `IteratorCore<T,true>`). Модуль `iterator`, `\std();`, `@[dependent@]`

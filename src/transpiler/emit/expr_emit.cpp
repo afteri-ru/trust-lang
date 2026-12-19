@@ -20,6 +20,7 @@
 #include "target/target.hpp"
 #include "types/intrinsics.hpp"
 #include "types/type_id.hpp"
+#include "types/type/ref_operation.hpp"
 #include "types/names.hpp"
 #include "transpiler/emit/diag.hpp"
 #include "utils/strings.hpp"
@@ -33,7 +34,7 @@
 namespace trust {
 
 namespace {
-/// Внутренний ссылочный тип optional-цели (`Optional<Shared<T>>` и т.п.); INVALID — нет.
+/// Внутренний ссылочный тип optional-цели (`Optional<std::shared_ptr<T>>` и т.п.); INVALID — нет.
 TypeId optionalInnerRefOf(const TypeReadModel& types, TypeId id) {
     if (id == INVALID_TYPE_ID) {
         return INVALID_TYPE_ID;
@@ -44,7 +45,7 @@ TypeId optionalInnerRefOf(const TypeReadModel& types, TypeId id) {
         types.store().desugaredTypeId(opt->templateOf) != types.store().desugaredTypeId(base)) {
         return INVALID_TYPE_ID;
     }
-    return typeRefOf(types.store().desugaredTypeId(opt->args[0])) == RefType::kValue ? INVALID_TYPE_ID : opt->args[0];
+    return !typeRefOf(types.store().desugaredTypeId(opt->args[0])).has_value() ? INVALID_TYPE_ID : opt->args[0];
 }
 } // namespace
 
@@ -83,7 +84,7 @@ void ExprEmitter::emitCheckedDiv(const Binary& binary_node, bool compoundAssign)
 void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     // Запись по подписке `lhs[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_` (insert-on-write):
     // семантика выбрала оператор — эмитим member-вызов по привязке (R37), как `[]` → `_getitem_`.
-    if (binary_node.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(binary_node.m_op) && binary_node.resolvedOperator.form != OperatorForm::None &&
+    if (binary_node.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(binary_node.m_op) && isOperatorCall(binary_node.selection.axes) &&
         binary_node.m_left && binary_node.m_right && binary_node.m_left->kind() == ParserToken::Kind::ArrayAccess) {
         emitDeclaredSetItem(binary_node);
         return;
@@ -95,7 +96,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     }
     // Объявленный пользовательский оператор (member/free): семантика выбрала форму — эмитим
     // explicit member/free вызов с приведением операндов (C++ не выбирает; свободный — в trust-namespace).
-    if (binary_node.resolvedOperator.form != OperatorForm::None) {
+    if (isOperatorCall(binary_node.selection.axes)) {
         emitOperatorDispatch(binary_node);
         return;
     }
@@ -173,9 +174,17 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
                 m_ectx.append(")");
                 return;
             }
+            // R68: объявленная конверсия `Bool()` — вызов члена по `DeclId` (`selection`), имя — проекция.
+            EXPECT(isMemberConversionCall(binary_node.selection.axes) && binary_node.selection.callee.isValid() &&
+                   "logical conversion: declared Bool() conversion is not selected (R68)");
+            const MethodTargetProjection target = projectMethodTarget(convCanon, binary_node.selection.callee, binary_node.selection.methodOwner);
+            EXPECT(!target.freeForm && !target.callee.empty() && "logical conversion: member name is not projected");
+            if (target.freeForm || target.callee.empty()) {
+                return;
+            }
             m_ectx.append("!((");
             m_driver.emitExpr(operand);
-            m_ectx.append(")." + std::string(op::boolConversionFunctionName()) + "())");
+            m_ectx.append(")." + target.callee + "())");
             return;
         }
         case LogicalConversion::None:
@@ -193,7 +202,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
         return;
     }
     // Унарный плюс `+x` — унарный префикс (операнд в m_right): C++ `+` (встроенный, промоушен).
-    // Пользовательский `_pos_` уже обработан выше (resolvedOperator != None -> explicit dispatch).
+    // Пользовательский `_pos_` уже обработан выше (isOperatorCall -> explicit dispatch).
     if (binary_node.m_op == BinaryOp::Add && !binary_node.m_left && binary_node.m_right) {
         m_ectx.append("(+");
         emitBinaryOperand(binary_node.m_right.get(), binary_node.rhsType.getTypeId(), binary_node.commonType.getTypeId());
@@ -221,7 +230,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
         emitCoalesce(binary_node);
         return;
     }
-    // Присваивание в Optional<Shared<T>>/Optional<Unique<T>>: C++ optional присваивает
+    // Присваивание в Optional<std::shared_ptr<T>>/Optional<std::unique_ptr<T>>: C++ optional присваивает
     // только готовый внутренний тип; значение оборачивается явно.
     if (binary_node.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(binary_node.m_op) && binary_node.m_left && binary_node.m_right) {
         const TypeId inner = optionalInnerRefOf(m_ectx.m_services.readTypes(), binary_node.lhsType.getTypeId());
@@ -236,7 +245,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
                     FAULT("unable to generate C++ type for optional reference assignment");
                     return;
                 }
-                if (m_driver.needsSharedWrap(inner, binary_node.rhsType.getTypeId())) {
+                if (m_driver.needsRefValueWrap(inner, binary_node.rhsType.getTypeId())) {
                     // Значение → владеющая ссылка `shared`: эмиссию named-фабрики `..::from_value(..)`
                     // владеет ЕДИНЫЙ `CppTranspiler::emitValueForTarget` (A2/R1).
                     m_driver.emitValueForTarget(binary_node.m_right.get(), inner);
@@ -404,8 +413,25 @@ void ExprEmitter::emitCastOperand(const AstNodeBase* operand, TypeId paramType) 
     m_ectx.append(")");
 }
 
-void ExprEmitter::emitUserOperatorCall(std::string_view symbol, OperatorForm form, std::string_view namespacePath, std::span<const OperatorCallOperand> args) {
+std::string_view ExprEmitter::operatorNamespacePath(const CallSelection& selection) const {
+    EXPECT(selection.callee.isValid() && "operatorNamespacePath: operator selection has no DeclId (R68)");
+    const TypeReadModel& reg = m_ectx.m_services.readTypes();
+    EXPECT(reg.callables().contains(selection.callee) && "operatorNamespacePath: chosen operator is not registered");
+    return reg.callables().contains(selection.callee) ? reg.callables().get(selection.callee).namespacePath : std::string_view{};
+}
+
+bool ExprEmitter::operatorIsNativeImport(const CallSelection& selection) const {
+    if (!selection.callee.isValid()) {
+        return false;
+    }
+    const AstNodeBase* decl = m_ectx.m_services.declNodes().find(selection.callee);
+    return decl != nullptr && decl->is<FuncDecl>() && decl->as<FuncDecl>()->isNativeImport();
+}
+
+void ExprEmitter::emitUserOperatorCall(std::string_view symbol, const CallSelection& selection, std::span<const OperatorCallOperand> args) {
     EXPECT(!args.empty() && args[0].node != nullptr && "emitUserOperatorCall: at least one operand is required");
+    EXPECT(selection.callee.isValid() && "emitUserOperatorCall: operator selection has no DeclId (R68)");
+    EXPECT(isOperatorCall(selection.axes) && "emitUserOperatorCall: selection is not an operator form");
     const auto emitArg = [&](const OperatorCallOperand& arg) {
         if (arg.castTarget != INVALID_TYPE_ID) {
             emitCastOperand(arg.node, arg.castTarget);
@@ -413,7 +439,7 @@ void ExprEmitter::emitUserOperatorCall(std::string_view symbol, OperatorForm for
             m_driver.emitExpr(arg.node);
         }
     };
-    if (form == OperatorForm::Member) {
+    if (isMemberOperatorCall(selection)) {
         // Форма member: получатель — args[0] (неявный *this, приведение к получателю не применяется),
         // остальные — аргументы вызова `operator…`.
         const std::string cppOp = m_ectx.operatorCppName(symbol, std::string_view{});
@@ -431,11 +457,11 @@ void ExprEmitter::emitUserOperatorCall(std::string_view symbol, OperatorForm for
         return;
     }
     // Форма free: квалифицированный вызов. Для операторов с C++-аналогом — делегатор
-    // `operator…` в namespace модуля объявления (namespacePath). Для операторов БЕЗ C++-формы
-    // (`//`,`//=`,`===`,`!==`,`.>.`) единственная реализация живёт в `namespace trust` (dunder).
+    // `operator…` в namespace модуля объявления (namespacePath по `DeclId`). Для операторов БЕЗ
+    // C++-формы (`//`,`//=`,`===`,`!==`,`.>.`) единственная реализация живёт в `namespace trust` (dunder).
     std::string cppOp;
     if (m_ectx.m_services.target().cppOperatorHasCppForm(symbol)) {
-        cppOp = m_ectx.operatorCppName(symbol, namespacePath);
+        cppOp = m_ectx.operatorCppName(symbol, operatorNamespacePath(selection));
     } else {
         cppOp = "trust::" + std::string(m_ectx.operatorCppName(symbol, std::string_view{}));
     }
@@ -452,8 +478,9 @@ void ExprEmitter::emitUserOperatorCall(std::string_view symbol, OperatorForm for
 
 void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
     const std::string_view symbol = binaryOpSpelling(binary_node.m_op);
-    const OperatorForm form = binary_node.resolvedOperator.form;
-    const std::string_view ns = binary_node.resolvedOperator.namespacePath;
+    EXPECT(isOperatorCall(binary_node.selection.axes) && "emitOperatorDispatch: operator selection is missing (R68)");
+    EXPECT(binary_node.selection.callee.isValid() && "emitOperatorDispatch: operator selection has no DeclId (R68)");
+    const std::span<const TypeId> casts = binary_node.callResolution.argumentCasts();
     // НАТИВНЫЙ получатель (класс/шаблон): C++-оператор типа может быть СВОБОДНЫМ (обычно для std),
     // поэтому member-форма `(a).operator<sym>(b)` невыразима. Инфиксная форма корректна И для
     // member-, И для free-оператора C++ — единый путь с нативными свободными операторами (R37).
@@ -466,7 +493,7 @@ void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
     // НАТИВНЫЙ свободный оператор (C++-символ — сам оператор C++): эмитится ИНФИКСОМ. Явный вызов
     // `operator…(…)` невыразим для операторов, переписываемых C++20 (`!=`/`<`/… из `==`/`<=>`), и
     // лишён ADL-контекста. Приведение операндов — то же, что у free-формы.
-    if ((form == OperatorForm::Free && binary_node.resolvedOperator.native) || nativeOperand) {
+    if ((isFreeOperatorCall(binary_node.selection) && operatorIsNativeImport(binary_node.selection)) || nativeOperand) {
         const std::string_view glyph = m_ectx.operatorCppGlyph(symbol);
         if (glyph.empty()) {
             // Нативный оператор без C++-формы (`//`, `===`,…): реализация не выразима инфиксом —
@@ -483,40 +510,40 @@ void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
         };
         if (binary_node.m_left == nullptr && binary_node.m_right != nullptr) {
             m_ectx.append("(" + std::string(glyph) + " ");
-            emitOperand(binary_node.m_right.get(), binary_node.argCasts.empty() ? INVALID_TYPE_ID : binary_node.argCasts[0]);
+            emitOperand(binary_node.m_right.get(), casts.empty() ? INVALID_TYPE_ID : casts[0]);
             m_ectx.append(")");
             return;
         }
         EXPECT(binary_node.m_left != nullptr && binary_node.m_right != nullptr && "native operator: expected binary operands");
-        const bool twoCasts = binary_node.argCasts.size() == 2;
+        const bool twoCasts = casts.size() == 2;
         m_ectx.append("(");
-        emitOperand(binary_node.m_left.get(), twoCasts ? binary_node.argCasts[0] : INVALID_TYPE_ID);
+        emitOperand(binary_node.m_left.get(), twoCasts ? casts[0] : INVALID_TYPE_ID);
         m_ectx.append(" " + std::string(glyph) + " ");
-        emitOperand(binary_node.m_right.get(), twoCasts ? binary_node.argCasts[1] : INVALID_TYPE_ID);
+        emitOperand(binary_node.m_right.get(), twoCasts ? casts[1] : INVALID_TYPE_ID);
         m_ectx.append(")");
         return;
     }
     // Унарная форма (`-x`/`.~.x`): операнд в m_right, m_left пуст.
     if (binary_node.m_left == nullptr && binary_node.m_right != nullptr) {
-        const TypeId cast = (binary_node.argCasts.size() == 1) ? binary_node.argCasts[0] : INVALID_TYPE_ID;
+        const TypeId cast = (casts.size() == 1) ? casts[0] : INVALID_TYPE_ID;
         const OperatorCallOperand args[] = {{binary_node.m_right.get(), cast}};
-        emitUserOperatorCall(symbol, form, ns, args);
+        emitUserOperatorCall(symbol, binary_node.selection, args);
         return;
     }
     // Бинарная форма. member — получатель m_left (без приведения), аргумент m_right с приведением
     // (семантика материализовала ровно одну цель); free — оба операнда с приведением, если
     // материализованы (единственный кандидат без кастов — приведения не требует).
-    if (form == OperatorForm::Member) {
-        EXPECT(binary_node.argCasts.size() == 1 && "member operator dispatch: expected one materialized operand cast");
-        const OperatorCallOperand args[] = {{binary_node.m_left.get(), INVALID_TYPE_ID}, {binary_node.m_right.get(), binary_node.argCasts[0]}};
-        emitUserOperatorCall(symbol, form, ns, args);
+    if (isMemberOperatorCall(binary_node.selection)) {
+        EXPECT(casts.size() == 1 && "member operator dispatch: expected one materialized operand cast");
+        const OperatorCallOperand args[] = {{binary_node.m_left.get(), INVALID_TYPE_ID}, {binary_node.m_right.get(), casts[0]}};
+        emitUserOperatorCall(symbol, binary_node.selection, args);
         return;
     }
-    const bool twoCasts = binary_node.argCasts.size() == 2;
-    EXPECT((twoCasts || binary_node.argCasts.empty()) && "free operator dispatch: expected 0 or 2 materialized operand casts");
-    const OperatorCallOperand args[] = {{binary_node.m_left.get(), twoCasts ? binary_node.argCasts[0] : INVALID_TYPE_ID},
-                                        {binary_node.m_right.get(), twoCasts ? binary_node.argCasts[1] : INVALID_TYPE_ID}};
-    emitUserOperatorCall(symbol, form, ns, args);
+    const bool twoCasts = casts.size() == 2;
+    EXPECT((twoCasts || casts.empty()) && "free operator dispatch: expected 0 or 2 materialized operand casts");
+    const OperatorCallOperand args[] = {{binary_node.m_left.get(), twoCasts ? casts[0] : INVALID_TYPE_ID},
+                                        {binary_node.m_right.get(), twoCasts ? casts[1] : INVALID_TYPE_ID}};
+    emitUserOperatorCall(symbol, binary_node.selection, args);
 }
 
 void ExprEmitter::emitBinaryStmtOrExpr(const Binary& binary_node) {
@@ -568,13 +595,31 @@ void ExprEmitter::emitCastOp(const Binary& n) {
     }
     const bool safe = (n.m_op == BinaryOp::CastSafe || n.m_op == BinaryOp::CastExactSafe);
     const bool exact = (n.m_op == BinaryOp::CastExact || n.m_op == BinaryOp::CastExactSafe);
-    const RefType castSrcRef = typeRefOf(n.lhsType.getTypeId());
-    if (n.m_castDowncast && castSrcRef == RefType::kShared) {
-        // `shared<Base> ~>`/`~>?` :Der` -> `shared<Der>`: `dynamic_pointer_cast` сохраняет control
+    // Вид ссылки РЕЗУЛЬТАТА решён семантикой (`resultType`; для `?`-форм — `Optional<outcome>`):
+    // кодоген следует за ним, а не пересчитывает сохранение вида по источнику.
+    const TypeReadModel& castTypes = m_ectx.m_services.readTypes();
+    TypeId castOutcomeId = n.resultType.getTypeId();
+    if (safe) {
+        const TypeId inner = optionalInnerRefOf(castTypes, castOutcomeId);
+        if (inner != INVALID_TYPE_ID) {
+            castOutcomeId = inner;
+        }
+    }
+    const std::optional<RefType> castOutcomeRef = typeRefOf(castTypes.store().desugaredTypeId(castOutcomeId));
+    const RefOpLowering castLowering = refOperationRule(castOutcomeRef, RefOperation::kDowncast).lowering;
+    // C++-имя владельца результата — из целевых фактов через единый рендер (не строкой кодогена).
+    const auto castOutcomeOwnerCpp = [&]() -> std::string {
+        const std::optional<std::string> owner = m_driver.m_names.emitTypeName(castOutcomeId);
+        if (!owner.has_value()) {
+            FAULT("unable to generate C++ owner type for a dynamic cast result");
+        }
+        return *owner;
+    };
+    if (n.m_castDowncast && castLowering == RefOpLowering::kDowncastShared) {
+        // `shared<Base> ~>`/`~>?` :Der` -> `shared<Der>`: downcast сохраняет control
         // block (без среза); `~~>` — точное совпадение динамического типа (typeid).
-        const std::string sh = "trust::Shared<" + *cpp + ">";
+        const std::string sh = castOutcomeOwnerCpp();
         m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-        m_driver.m_includes.recordRequiredInclude("#include <memory>");
         m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
         if (exact) {
             m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
@@ -584,22 +629,54 @@ void ExprEmitter::emitCastOp(const Binary& n) {
             const std::string opt = "std::optional<" + sh + ">";
             emitSingleEval(n.m_left.get(), "__cv", opt, [&] {
                 if (exact) {
-                    m_ectx.append("if (!(typeid(*__cv.get_shared()) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(" + sh +
-                                  "::from_shared_ptr(std::static_pointer_cast<" + *cpp + ">(__cv.get_shared())));");
+                    m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(trust::shared_upcast<" + *cpp +
+                                  ">(__cv));");
                 } else {
-                    m_ectx.append("auto __r = std::dynamic_pointer_cast<" + *cpp + ">(__cv.get_shared()); if (!__r) return " + opt + "(); return " + opt + "(" +
-                                  sh + "::from_shared_ptr(__r));");
+                    m_ectx.append("auto __r = trust::shared_downcast<" + *cpp + ">(__cv); if (!__r) return " + opt + "(); return " + opt + "(std::move(__r));");
                 }
             });
             return;
         }
         emitSingleEval(n.m_left.get(), "__cv", sh, [&] {
             if (exact) {
-                m_ectx.append("if (!(typeid(*__cv.get_shared()) == typeid(" + *cpp + "))) throw trust::Error(\"exact cast failed\"); return " + sh +
-                              "::from_shared_ptr(std::static_pointer_cast<" + *cpp + ">(__cv.get_shared()));");
+                m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) throw trust::Error(\"exact cast failed\"); return trust::shared_upcast<" + *cpp +
+                              ">(__cv);");
             } else {
-                m_ectx.append("auto __r = std::dynamic_pointer_cast<" + *cpp +
-                              ">(__cv.get_shared()); if (!__r) throw trust::Error(\"dynamic cast failed\"); return " + sh + "::from_shared_ptr(__r);");
+                m_ectx.append("auto __r = trust::shared_downcast<" + *cpp + ">(__cv); if (!__r) throw trust::Error(\"dynamic cast failed\"); return __r;");
+            }
+        });
+        return;
+    }
+    if (n.m_castDowncast && castLowering == RefOpLowering::kDowncastWeak) {
+        // `weak<Base> ~>`/`~>?` :Der` -> `weak<Der>`: upgrade (`lock()`) + downcast
+        // (control block сохраняется), затем обратно в наблюдатель того же вида.
+        const std::string wk = castOutcomeOwnerCpp();
+        m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+        if (exact) {
+            m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
+        }
+        if (safe) {
+            m_driver.m_includes.recordRequiredInclude("#include <optional>");
+            const std::string opt = "std::optional<" + wk + ">";
+            emitSingleEval(n.m_left.get(), "__cv", opt, [&] {
+                if (exact) {
+                    m_ectx.append("auto __s = (__cv).lock(); if (!__s || !(typeid(*__s) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(" +
+                                  wk + "(trust::shared_upcast<" + *cpp + ">(__s)));");
+                } else {
+                    m_ectx.append("auto __r = trust::weak_downcast<" + *cpp + ">(__cv); if (!__r) return " + opt + "(); return " + opt + "(" + wk +
+                                  "(std::move(__r)));");
+                }
+            });
+            return;
+        }
+        emitSingleEval(n.m_left.get(), "__cv", wk, [&] {
+            if (exact) {
+                m_ectx.append("auto __s = (__cv).lock(); if (!__s || !(typeid(*__s) == typeid(" + *cpp +
+                              "))) throw trust::Error(\"exact cast failed\"); return " + wk + "(trust::shared_upcast<" + *cpp + ">(__s));");
+            } else {
+                m_ectx.append("auto __r = trust::weak_downcast<" + *cpp + ">(__cv); if (!__r) throw trust::Error(\"dynamic cast failed\"); return " + wk +
+                              "(__r);");
             }
         });
         return;
@@ -611,7 +688,7 @@ void ExprEmitter::emitCastOp(const Binary& n) {
             // — `T*` (`typeid(*p) == typeid(T)`); для ref-источника — ЗНАЧЕНИЕ `T` (копия).
             m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
             m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
-            if (typeRefOf(n.lhsType.getTypeId()) == RefType::kPtr) {
+            if (castLowering == RefOpLowering::kDowncastPtr) {
                 const std::string ptr = *cpp + "*";
                 if (safe) {
                     m_driver.m_includes.recordRequiredInclude("#include <optional>");
@@ -643,7 +720,7 @@ void ExprEmitter::emitCastOp(const Binary& n) {
         }
         // Downcast. Для `ptr`-источника результат — `T*` (`dynamic_cast<T*>`); для ссылочного/
         // значение-источника — ЗНАЧЕНИЕ `T` (`dynamic_cast<T&>`; провал → std::bad_cast).
-        if (typeRefOf(n.lhsType.getTypeId()) == RefType::kPtr) {
+        if (castLowering == RefOpLowering::kDowncastPtr) {
             m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
             const std::string ptr = *cpp + "*";
             if (safe) {
@@ -674,15 +751,12 @@ void ExprEmitter::emitCastOp(const Binary& n) {
         return;
     }
     if (n.m_castStatic) {
-        // Статически доказанный каст: результат — `T*` для `ptr`-источника, `shared<T>` для
-        // `shared`-источника (ковариантный ctor сохраняет control block), иначе ЗНАЧЕНИЕ `T`.
+        // Статически доказанный каст: результат — `T*` для `ptr`-источника, `shared<T>`/`weak<T>` для
+        // одноимённых ссылок (ковариантный ctor сохраняет control block), иначе ЗНАЧЕНИЕ `T`.
         // `~>?` оборачивает результат в `std::optional<T>`.
         std::string cppTarget;
-        if (castSrcRef == RefType::kPtr) {
-            cppTarget = *cpp + "*";
-        } else if (castSrcRef == RefType::kShared) {
-            cppTarget = "trust::Shared<" + *cpp + ">";
-            m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        if (castOutcomeRef.has_value()) {
+            cppTarget = castOutcomeOwnerCpp();
         } else {
             cppTarget = *cpp;
         }

@@ -3,6 +3,7 @@
 #include "types/call.hpp"
 #include "semantic/typer/literal_annotation.hpp"
 #include "semantic/typer/typer_base.hpp"
+#include "semantic/typer/optional_compatible.hpp"
 #include "semantic/typer/tensor_source_check.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/core/namespace_scope.hpp"
@@ -21,51 +22,20 @@
 #include "types/type_id.hpp"
 #include "types/type_subtype.hpp"
 #include "types/type/ref_conversion.hpp"
+#include "types/type/numeric_conversion.hpp"
 #include "semantic/typer/ref_op_diag.hpp"
 #include "types/union_closure.hpp"
 #include "types/names.hpp"
 #include "types/typekind.hpp"
+#include "types/intrinsics.hpp"
 #include "types/tensor_source.hpp"
+#include "sourcemap/writer.hpp"
 #include <format>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace trust {
-
-namespace {
-/// Совместимость значения с ВНУТРЕННИМ типом optional-цели: exact, numeric (с последующей
-/// проверкой сужения), создание ссылки из значения, либо рекурсивно для вложенного Optional.
-bool optionalInnerCompatible(const TypeReadModel& reg, TypeId target, TypeId source) {
-    if (target == INVALID_TYPE_ID || source == INVALID_TYPE_ID) {
-        return false;
-    }
-    const TypeId tc = reg.store().desugaredTypeId(target);
-    const TypeId sc = reg.store().desugaredTypeId(source);
-    if (tc == sc) {
-        return true;
-    }
-    const auto* opt = reg.store().getTypeDataAs<NativeTemplateTypeData>(tc);
-    if (opt != nullptr && opt->templateOf != INVALID_TYPE_ID && opt->args.size() == 1 &&
-        reg.store().desugaredTypeId(opt->templateOf) == optionalBaseType(reg)) {
-        return optionalInnerCompatible(reg, opt->args[0], source);
-    }
-    if (isArithmeticGroup(typeGroupOf(tc)) && isArithmeticGroup(typeGroupOf(sc))) {
-        return true;
-    }
-    // Обе стороны — ссылочные виды: совместимость по ЕДИНОМУ правилу конверсии (ковариантный
-    // upcast `shared/weak/ptr`, запрет смены оси/замка). Значение → ссылка обработано ниже.
-    if (typeRefOf(tc) != RefType::kValue && typeRefOf(sc) != RefType::kValue) {
-        return refConversionRule(reg, sc, tc).allowed;
-    }
-    // Создание владеющей ссылки из значения (`Optional<Shared<T>> ← value`).
-    if (typeRefOf(tc) != RefType::kValue && typeRefOf(sc) == RefType::kValue) {
-        return true;
-    }
-    return false;
-}
-
-} // namespace
 
 TyperBase::TyperBase(AnalysisContext& actx, NameResolutionPass& core)
 : m_actx(actx)
@@ -215,7 +185,7 @@ void TyperBase::checkConstViewAssignment(const AstNodeBase* valueNode, QualType 
     }
     // Правило — только для ссылок: константную цель (`&^`/`const T*`/`const Shared<T>`) нельзя
     // присвоить неконстантной ссылке. Обратное (const-цель из неконстантного источника) — разрешено.
-    if (typeRefOf(sourceState.getTypeId()) == RefType::kValue || typeRefOf(targetState.getTypeId()) == RefType::kValue) {
+    if (!typeRefOf(sourceState.getTypeId()).has_value() || !typeRefOf(targetState.getTypeId()).has_value()) {
         return;
     }
     if (isConstView(sourceState) && !isConstView(targetState)) {
@@ -234,7 +204,7 @@ bool TyperBase::coerceStringLiteralToChar(const AstNodeBase* valueNode, TypeId s
     const Group dg = typeGroupOf(getTypeKind(dc));
     // Цель — только символьное ЗНАЧЕНИЕ (не view/указатель): у view-цели (`ptr<Char>`/`Char&`)
     // строковый литерал проходит обычным путём (C-строка).
-    if (dg != Group::kChars || sg != Group::kStrings || typeRefOf(getTypeKind(dc)) != RefType::kValue) {
+    if (dg != Group::kChars || sg != Group::kStrings || typeRefOf(getTypeKind(dc)).has_value()) {
         return false;
     }
     if (is_string_literal_kind(valueNode->kind())) {
@@ -257,6 +227,30 @@ bool TyperBase::coerceStringLiteralToChar(const AstNodeBase* valueNode, TypeId s
     m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCharacterString, valueNode->range(), reg.printer().typeNameOf(sc),
                                     reg.printer().typeNameOf(dc));
     return true;
+}
+
+std::optional<std::string> TyperBase::fixitTextOf(const AstNodeBase* node) const {
+    if (node == nullptr) {
+        return std::nullopt;
+    }
+    // Узел с интернированным текстом (Ident/литерал) — берём его (нормализованная форма,
+    // напр. сигил `$x`); вычисляемые узлы — из исходного диапазона.
+    if (const HasText* ownText = node->as_text(); ownText != nullptr && !ownText->text().empty()) {
+        return std::string(ownText->text());
+    }
+    const MapperRange r = node->range();
+    if (r.isInvalid()) {
+        return std::nullopt;
+    }
+    const SourceMapWriter& src = m_actx.ctx().source();
+    if (!src.isValid(r)) {
+        return std::nullopt;
+    }
+    const std::string_view text = src.textOf(r);
+    if (text.empty()) {
+        return std::nullopt;
+    }
+    return std::string(text);
 }
 
 void TyperBase::reportWeakFromShared(const AstNodeBase* valueNode, std::string_view sourceTypeName) {
@@ -288,10 +282,23 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
     if (moveDiscardExpr && refAxisOf(sc) == RefAxis::Unique && refAxisOf(dc) == RefAxis::Unique) {
         return;
     }
+    // Явная смена вида владения (`to_unique(s)`/`to_shared(u)`): результат — rvalue-владение,
+    // источник уже опустошён (move-out) — инициализация/присваивание unique из него есть перенос.
+    const bool ownershipMoveExpr = valueNode->kind() == ParserToken::Kind::CallExpr && valueNode->as<CallExpr>()->m_callee != nullptr &&
+                                   valueNode->as<CallExpr>()->m_callee->kind() == ParserToken::Kind::Ident;
+    if (ownershipMoveExpr && refAxisOf(sc) == RefAxis::Unique && refAxisOf(dc) == RefAxis::Unique) {
+        const auto* calleeIdent = valueNode->as<CallExpr>()->m_callee->as<IdentName>();
+        const auto descriptor = calleeIdent != nullptr ? builtinCallableOfDecl(calleeIdent->resolvedBuiltin) : std::nullopt;
+        if (descriptor.has_value() && descriptor->intrinsic().has_value() &&
+            (*descriptor->intrinsic() == IntrinsicId::kToUnique || *descriptor->intrinsic() == IntrinsicId::kToShared)) {
+            return;
+        }
+    }
     // `self` (текущий объект) → владеющая `shared`-ссылка: неявная конверсия значения создала бы
     // независимую копию и потеряла идентичность объекта; алиас control block без
     // `enable_shared_from_this` невозможен.
-    if (valueNode->kind() == ParserToken::Kind::SelfExpr && typeRefOf(getTypeKind(dc)) == RefType::kShared) {
+    const std::optional<RefType> selfTargetRef = typeRefOf(getTypeKind(dc));
+    if (valueNode->kind() == ParserToken::Kind::SelfExpr && selfTargetRef.has_value() && refOwnershipOf(*selfTargetRef) == RefOwnership::kShared) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSelfToShared, valueNode->range(), reg.printer().typeNameOf(dc));
         return;
     }
@@ -366,9 +373,9 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
     // Контракт value-vs-reference (R64): единственное правило конверсии в позиции — таблица
     // `RefType × операция` + владелец подтипа/ковариантности (`types/type/ref_conversion.hpp`).
     // Позиции (аргумент/init/assign/return/поле/элемент) не переписывают правила заново.
-    const RefType srt = typeRefOf(sKind);
-    const RefType drt = typeRefOf(dKind);
-    if (srt != RefType::kValue || drt != RefType::kValue) {
+    const std::optional<RefType> srt = typeRefOf(sKind);
+    const std::optional<RefType> drt = typeRefOf(dKind);
+    if (srt.has_value() || drt.has_value()) {
         std::string srcName(reg.printer().typeNameOf(sc));
         std::string dstName(reg.printer().typeNameOf(dc));
         const RefOperationRule conv = refConversionRule(reg, sc, dc);
@@ -384,10 +391,11 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
             break;
         }
         case RefOpDiagnostic::kCopyRefToValue: {
+            const std::optional<std::string> text = fixitTextOf(valueNode);
             auto* entry =
-                m_actx.ctx().diag().reportError(trust::semantic::errorIdOf(conv.diagnostic), valueNode->range(), srcName, targetName, requiredText(*valueNode));
-            if (entry != nullptr && !valueNode->range().isInvalid()) {
-                m_actx.ctx().diag().fixit(entry, valueNode->range(), "*" + std::string(requiredText(*valueNode)));
+                m_actx.ctx().diag().reportError(trust::semantic::errorIdOf(conv.diagnostic), valueNode->range(), srcName, targetName, text.value_or(""));
+            if (entry != nullptr && text.has_value()) {
+                m_actx.ctx().diag().fixit(entry, valueNode->range(), "*" + *text);
             }
             break;
         }
@@ -501,28 +509,33 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
         }
         return;
     }
-    // Проверка только для целых групп одной категории: сужение по ширине.
-    const bool sNum = (sg == Group::kIntegers || sg == Group::kUnsigned);
-    const bool dNum = (dg == Group::kIntegers || dg == Group::kUnsigned);
-    if (!sNum || !dNum || sg != dg) {
+    // Сужение целых одной группы (ширина меньше) либо потеря точности/диапазона вещественных
+    // конверсий (`Float* → Int*`, `Float64 → Float32`) — ошибка + fixit «use cast :Type(expr)».
+    // Правило потерь — единый владелец `isLossyNumericConversion` (types/type/numeric_conversion.hpp).
+    const bool sInt = (sg == Group::kIntegers || sg == Group::kUnsigned);
+    const bool dInt = (dg == Group::kIntegers || dg == Group::kUnsigned);
+    const bool intGroupNarrowing = sInt && dInt && sg == dg && typeDataOf(sKind) > typeDataOf(dKind);
+    const bool lossyNumeric = isLossyNumericConversion(reg, sc, dc);
+    if (!intGroupNarrowing && !lossyNumeric) {
         return;
-    }
-    const uint8_t sw = typeDataOf(sKind);
-    const uint8_t dw = typeDataOf(dKind);
-    if (sw <= dw) {
-        return; // не сужение (шире или тот же размер)
     }
     // Литерал, влезающий в целевой тип → безопасное сужение (без диагностики).
     if (valueNode->kind() == ParserToken::Kind::IntLiteral && intFitsTarget(requiredText(*valueNode), dKind)) {
+        return;
+    }
+    // Вещественный литерал — константа, принимающая тип целевой вещественной группы
+    // (как целочисленный литерал выше); сужение переменной `Float64 → Float32` остаётся ошибкой.
+    if (valueNode->kind() == ParserToken::Kind::FloatLiteral && isFloatingGroup(dg)) {
         return;
     }
     // Сужение (переменная/неизвестное шире цели) → ошибка + fixit «use cast :Type(expr)».
     std::string dstName(reg.printer().typeNameOf(dc));
     std::string srcName(reg.printer().typeNameOf(sc));
     auto* entry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticValue, valueNode->range(), srcName, dstName, dstName);
-    if (entry != nullptr && !valueNode->range().isInvalid()) {
-        std::string replacement = std::format(":{}({})", dstName, requiredText(*valueNode));
-        m_actx.ctx().diag().fixit(entry, valueNode->range(), replacement);
+    if (entry != nullptr && fixitCanWrapExpression(valueNode)) {
+        if (const std::optional<std::string> text = fixitTextOf(valueNode); text.has_value()) {
+            m_actx.ctx().diag().fixit(entry, valueNode->range(), std::format(":{}({})", dstName, *text));
+        }
     }
 }
 

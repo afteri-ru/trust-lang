@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent=error -Wdependent-escape=error -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R25: возврат view от неизменяемой глобальной таблицы (`S^`) допустим, от изменяемой (`M`) — диагностика.
+\std();
+S^ : StrChar := "abcdef";
+M : StrChar := "abcdef";
+@[thread_local@]
+T : StrChar := "abcdef";
+from_const(): StrSpan := { @return strSpanOf(S); };
+from_mutable(): StrSpan := { @return strSpanOf(M); };
+from_thread(): StrSpan := { @return strSpanOf(T); };
+@main(): Int32 := { @return 0; };
+
+# CHECK: error: derived view escapes its scope (returned); source 'M' is a mutable global
+# CHECK: error: derived view escapes its scope (returned); source 'T' is a mutable global
+# CHECK-NOT: source 'S'

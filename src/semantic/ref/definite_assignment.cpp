@@ -15,8 +15,9 @@
 #include "session/context.hpp"
 #include "ast/token_type.hpp"
 #include "semantic/typer/type_inference.hpp"
+#include "types/registry/annotation_facts.hpp"
+#include "types/registry/reference_contract_of.hpp"
 #include "types/type_id.hpp"
-#include "types/type/ref_operation.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -70,22 +71,22 @@ TypeId declaredTypeOfVar(const VarDecl& var) {
     return (var.m_type && var.m_type->is<IdentType>()) ? var.m_type->as<IdentType>()->resolvedTypeId : INVALID_TYPE_ID;
 }
 
-bool typeRetainsValueOnReset(const TypeId declared, const TypeReadModel& reg) {
+bool typeRetainsValueOnReset(const TypeId declared, const TypeReadModel& reg, const TypeAnnotationFacts& facts) {
     if (declared == INVALID_TYPE_ID) {
         return false;
     }
     if (isOptionalTypeId(reg, declared)) {
         return true;
     }
-    const RefType kind = typeRefOf(declared);
-    return refOpAllowed(kind, RefOperation::kInitTracking);
+    const std::optional<ReferenceContract> contract = resolveReferenceContract(declared, reg, facts);
+    return contract.has_value() && contract->has(kCapInitTracking);
 }
 
-bool varRetainsValueOnReset(const VarDecl& var, const AttrPool& attrs, const TypeReadModel& reg) {
-    return var.has_attr(attrs, attr::Optional) || typeRetainsValueOnReset(declaredTypeOfVar(var), reg);
+bool varRetainsValueOnReset(const VarDecl& var, const AttrPool& attrs, const TypeReadModel& reg, const TypeAnnotationFacts& facts) {
+    return var.has_attr(attrs, attr::Optional) || typeRetainsValueOnReset(declaredTypeOfVar(var), reg, facts);
 }
 
-void collectPlacesInNode(AstNodeBase& node, Places& places, const AttrPool& attrs, const TypeReadModel& reg) {
+void collectPlacesInNode(AstNodeBase& node, Places& places, const AttrPool& attrs, const TypeReadModel& reg, const TypeAnnotationFacts& facts) {
     // Тела вложенных функций/лямбд - отдельные CFG.
     if (node.is<FuncDecl>() || node.is<RecordDecl>() || node.is<ClassDecl>()) {
         return;
@@ -93,7 +94,7 @@ void collectPlacesInNode(AstNodeBase& node, Places& places, const AttrPool& attr
     if (node.is<VarDecl>()) {
         const auto& var = *node.as<VarDecl>();
         addPlace(places, &node);
-        if (varRetainsValueOnReset(var, attrs, reg)) {
+        if (varRetainsValueOnReset(var, attrs, reg, facts)) {
             if (const auto id = places.table.find(&node); id) {
                 places.resetRetainsInitialization.insert(*id);
             }
@@ -138,7 +139,7 @@ void collectPlacesInNode(AstNodeBase& node, Places& places, const AttrPool& attr
     node.collectChildren(children);
     for (AstNodePtr* child : children) {
         if (child && *child) {
-            collectPlacesInNode(**child, places, attrs, reg);
+            collectPlacesInNode(**child, places, attrs, reg, facts);
         }
     }
 }
@@ -164,14 +165,14 @@ void collectExternalRefs(AstNodeBase& node, Places& places) {
     }
 }
 
-Places collectPlaces(const FuncDecl& func, const AttrPool& attrs, const TypeReadModel& reg) {
+Places collectPlaces(const FuncDecl& func, const AttrPool& attrs, const TypeReadModel& reg, const TypeAnnotationFacts& facts) {
     Places places;
     if (func.m_params) {
         for (const AstNodePtr& param : *func.m_params) {
             if (param && param->is<Parameter>()) {
                 addPlace(places, param.get(), /*preInitialized=*/true);
                 const TypeId declared = param->as<Parameter>()->resultType.getTypeId();
-                if (typeRetainsValueOnReset(declared, reg)) {
+                if (typeRetainsValueOnReset(declared, reg, facts)) {
                     if (const auto id = places.table.find(param.get()); id) {
                         places.resetRetainsInitialization.insert(*id);
                     }
@@ -190,7 +191,7 @@ Places collectPlaces(const FuncDecl& func, const AttrPool& attrs, const TypeRead
     if (func.hasBody()) {
         for (const AstNodePtr& stmt : *func.body()) {
             if (stmt) {
-                collectPlacesInNode(*stmt, places, attrs, reg);
+                collectPlacesInNode(*stmt, places, attrs, reg, facts);
             }
         }
         if (func.isLambda()) {
@@ -339,6 +340,9 @@ void DaAnalysis::applyInstruction(const MirInstruction& effect, State& state, Re
         // Перемещение/сброс (`swap`, `= _`) делает место неинициализированным для DA.
         applyWrite(effect, state, reporter);
         break;
+    case MirOp::InitDone:
+        // Значение уже учтено на Declare; маркер лишь завершает инициализацию для view-анализа.
+        break;
     case MirOp::Call:
         break;
     case MirOp::ScopeExit:
@@ -432,7 +436,7 @@ void analyzeFunction(Context& ctx, const FuncDecl& func, const ControlFlowGraph&
     if (!func.hasBody()) {
         return;
     }
-    Places places = collectPlaces(func, ctx.attrs(), ctx.readTypes());
+    Places places = collectPlaces(func, ctx.attrs(), ctx.readTypes(), ctx.types().annotations());
     if (places.table.size() == 0) {
         return;
     }

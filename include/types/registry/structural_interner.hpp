@@ -6,6 +6,7 @@
 // TypeStore/TypeNameIndex (friend).
 
 #include "types/group.hpp"
+#include "types/type/data_payload.hpp"
 #include "types/type_data.hpp"
 #include "types/type_id.hpp"
 
@@ -62,6 +63,8 @@ class StructuralInterner {
     /// @param pointeeConst низкоуровневый const pointee (bit 26 TypeKind): часть identity типа.
     TypeId getOrCreateRefType(RefType kind, TypeId pointee, TypeId deleter = INVALID_TYPE_ID, TypeId accessPolicy = INVALID_TYPE_ID,
                               TypeId impl = INVALID_TYPE_ID, bool pointeeConst = false);
+    /// Вариант с уже собранным `RefTypeData` (оси — единый источник `types/type/ref_modifiers.hpp`).
+    TypeId getOrCreateRefType(RefType kind, const RefTypeData& data, bool pointeeConst = false);
     /// Указатель на член (`T C::*`): идентичность — (класс, тип-члена) в children; данные —
     /// MemberPointerTypeData (не создаётся ни одним другим путём). Вид — `RefType::kMptr`.
     TypeId getOrCreateMemberPointerType(TypeId classType, TypeId memberType);
@@ -118,6 +121,9 @@ class StructuralInterner {
     /// специализация, уже материализован или шаблон не определён.
     /// Доступ закрыт зоной-владельцем: единственный вызывающий — материализатор MethodTable (R26/E1).
     TypeId materializeRecordInstanceMembers(TypeId id);
+    /// Эффективная сигнатура метода record-специализации: подстановка типовых аргументов шаблона
+    /// в объявленную сигнатуру (проекция `MethodRef`; R68/D-C2). Не-специализация/нет mapping — `as is`.
+    [[nodiscard]] TypeId substituteRecordInstanceSignature(TypeId instanceType, TypeId declaredSignature);
 
     /// Кадр стека сборки инстанциаций (R26): (шаблон, типовые аргументы), форма которых
     /// строится В ДАННЫЙ МОМЕНТ. Запись инстанциации в таблицу интернирования происходит ПОСЛЕ

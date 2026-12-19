@@ -3,7 +3,7 @@
 #
 # Граница нативного вызова (P1-4 / TL-0106): нативный импорт, объявленный возвращающим владеющую
 # ссылку `@[reftype("shared")@]`, соответствует C++-функции, возвращающей `std::shared_ptr<T>`.
-# Адаптер — ЕДИНАЯ named-фабрика `trust::Shared<T>::from_shared_ptr(expr)` (refcount сохраняется).
+# Граница `shared` — `std::shared_ptr<T>` напрямую (refcount сохраняется, адаптер не нужен).
 #
 \std();
 @[include("<legacy.hpp>")@]
@@ -16,4 +16,4 @@ make_number(): @[reftype("shared")@] SharedObj := %legacy::make_number...;
   o : @[reftype("shared")@] SharedObj := make_number();
   @return 0;
 };
-# CHECK: from_shared_ptr(legacy::make_number())
+# CHECK: legacy::make_number()

@@ -1,0 +1,36 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir2 && mkdir -p $TD
+# RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
+# RUN: %run-if-full '$TD/app > %t.out && %FileCheck %s <%t.out'
+#
+# R68/R67: матрица продвинутых форм — явный template-вызов, call-operator значения,
+# косвенный вызов значения функционального типа, рантайм-диспетчер по `:Variant`.
+\std();
+:IA ::= :Class{ v(): Int32 := { return 1; }; };
+:IB ::= :Class{ v(): Int32 := { return 2; }; };
+Shape ::= (A:IA, B:IB,):Variant;
+:Box ::= :Class{
+    x: Int32 := _;
+    `()`(a: Int32): Int32 := { return x * a; };
+};
+<T> idv(v: T): T := { return v; };
+apply(f :Function<:Int32, :Int32>, x : Int32) : Int32 := { @return f(x); };
+@main(): Int32 := {
+    b : Box := :Box(3);
+    e := :idv<:Int32>(7);
+    c := b(4);
+    i := apply([](n : Int32) : Int32 { @return n * n; }, 6);
+    s : Shape := Shape.A(IA());
+    a := s.v();
+    s = Shape.B(IB());
+    a2 := s.v();
+    fmt := "{} {}"(1, 2);
+    @print("{} {} {} {} {} {}\n", e, c, i, a, a2, fmt);
+    @return 0;
+};
+
+# GEN: idv<int32_t>(
+# GEN: switch (__td.value.index())
+# GEN: std::format(
+# CHECK: 7 12 36 1 2 1 2

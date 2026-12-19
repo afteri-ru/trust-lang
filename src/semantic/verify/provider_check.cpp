@@ -4,6 +4,7 @@
 #include "semantic/verify/provider_check.hpp"
 
 #include "ast/ast_nodes.hpp"
+#include "ast/token_type.hpp"
 #include "diag/diag.hpp"
 #include "session/context.hpp"
 #include "target/target.hpp"
@@ -32,18 +33,18 @@ void forEachNodeTypeField(const AstNodeBase& node, FState&& onState, FType&& onT
         onState(b->rhsType);
         onState(b->resultType);
         onState(b->commonType);
-        for (const TypeId t : b->argCasts) {
+        for (const TypeId t : b->callResolution.argumentCasts()) {
             onType(t);
         }
     }
     if (const auto* call = node.is<CallExpr>() ? node.as<CallExpr>() : nullptr) {
         onState(call->resultState);
         onType(call->resultType);
-        onType(call->resolvedSignature);
-        for (const TypeId t : call->argCasts) {
+        onType(call->selection.effectiveSignature);
+        for (const TypeId t : call->callResolution.argumentCasts()) {
             onType(t);
         }
-        for (const TypeId t : call->resolvedTemplateArgs) {
+        for (const TypeId t : call->callResolution.templateArguments()) {
             onType(t);
         }
     }
@@ -64,6 +65,19 @@ void forEachNodeTypeField(const AstNodeBase& node, FState&& onState, FType&& onT
     }
     if (const auto* make = node.is<RefMakeExpr>() ? node.as<RefMakeExpr>() : nullptr) {
         onState(make->m_resultType);
+        for (const TypeId t : make->callResolution.templateArguments()) {
+            onType(t);
+        }
+        if (make->m_explicitTemplateArgs.has_value()) {
+            for (const TemplateArg& arg : *make->m_explicitTemplateArgs) {
+                if (arg.node == nullptr || !arg.node->is<IdentType>()) {
+                    continue;
+                }
+                const auto& it = static_cast<const IdentType&>(*arg.node);
+                onState(it.resolvedState);
+                onType(it.resolvedTypeId);
+            }
+        }
     }
     if (const auto* dl = node.is<DictLiteralNode>() ? node.as<DictLiteralNode>() : nullptr) {
         onState(dl->arrayType);
@@ -136,21 +150,9 @@ class ProviderChecker {
                 m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTCharProvider, range, std::string(cpp));
             }
         }
-        // Ссылочные обёртки (unique/shared/weak/locker) выбирает КОДОГЕН по виду ссылки
-        // (RefType в TypeKind), а не по имени: их C++-типы (StaticUnique/AccessShared/…) реализует
-        // модуль stdlib `mem` (`\mem();`). Вид ссылки читается прямо из TypeId через биты RefType.
-        switch (typeRefOf(canonical)) {
-        case RefType::kUnique:
-            requireBuiltin(m_types.getType(type::StaticUnique), range);
-            break;
-        case RefType::kShared:
-        case RefType::kWeak:
-        case RefType::kLocker:
-            requireBuiltin(m_types.getType(type::AccessShared), range);
-            break;
-        default:
-            break;
-        }
+        // Ссылочные обёртки: `shared`/`weak`/`unique` лоуэрятся в стандартные типы C++ (`<memory>`),
+        // guarded-варианты (`AccessShared`/`Weak`) — заголовок `trusted-cpp-sync.hpp` (подключает
+        // коллектор включаемых типов по политике доступа); отдельная provider-проверка не нужна.
         // Структурные контейнеры не имеют собственной реализации: требуют реализацию
         // абстрактного builtin-типа (единый маппинг — BuiltinRegistry::abstractBuiltinOf).
         if (const TypeId abstractId = m_types.builtins().abstractBuiltinOf(canonical); abstractId != INVALID_TYPE_ID) {
@@ -171,7 +173,7 @@ class ProviderChecker {
         const TypeId canonical = m_types.store().desugaredTypeId(id);
         // Ссылочные обёртки (ptr/ref/unique/shared/…) реализацию не несут: для unique/shared
         // обёртку проверяет ветка RefType в checkType, а pointee-значение не материализуется.
-        if (typeRefOf(canonical) != RefType::kValue) {
+        if (typeRefOf(canonical).has_value()) {
             return;
         }
         // Обобщённые группы-алиасы (Integers/Numbers/Strings/Tensors) — только статические

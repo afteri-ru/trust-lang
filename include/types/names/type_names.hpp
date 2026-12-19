@@ -104,10 +104,6 @@ inline constexpr std::string_view AccessSingleThread = "AccessSingleThread";
 /// (findType/emitTypeName), НЕ хардкодится строкой в кодогенерации.
 inline constexpr std::string_view AccessShared = "AccessShared";
 
-/// Обёртка СТАТИЧЕСКОГО эксклюзивного владения (cppName trust::StaticUnique; inline zero-cost).
-/// Имя берётся из реестра (findType/emitTypeName), НЕ хардкодится строкой.
-inline constexpr std::string_view StaticUnique = "StaticUnique";
-
 /// Владельцы handle-API видов ссылок (`shared`/`weak`): builtin-маркеры для .src-реализации
 /// методов ссылочной обёртки (`has_value`/`reset`). Не являются номинальными шаблонами типов:
 /// идентичность `shared<T>`/`weak<T>` — `RefType` (+ `RefTypeData` для политики/deleter/impl).

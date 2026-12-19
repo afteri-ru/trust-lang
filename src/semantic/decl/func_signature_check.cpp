@@ -131,7 +131,7 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
             }
             // Скрытый типовой параметр набора добавляется к параметрам метода (как явный
             // generic-метод `<T:set>`); вывод на вызове — унификацией типовых параметров
-            // (`resolveCallOverloadWithTemplates`), как у свободных generic-функций.
+            // (`единый конвейер resolveCallSite`), как у свободных generic-функций.
             const TypeId set = annotationTypeSetId(actx.types(), *arg.m_type);
             if (set == INVALID_TYPE_ID) {
                 return false; // причину уже выдал resolveTypeRef/validateTypeSet

@@ -36,6 +36,15 @@ std::string_view DeclCppFacts::cppAliasNameOf(DeclId id) const noexcept {
     return it == m_byDecl.end() ? std::string_view{} : std::string_view{it->second.cppAlias};
 }
 
+void DeclCppFacts::setRequiredIncludes(DeclId id, std::vector<std::string> includes) {
+    m_byDecl[id].requiredIncludes = std::move(includes);
+}
+
+std::span<const std::string> DeclCppFacts::requiredIncludesOf(DeclId id) const noexcept {
+    auto it = m_byDecl.find(id);
+    return it == m_byDecl.end() ? std::span<const std::string>{} : std::span<const std::string>(it->second.requiredIncludes);
+}
+
 void DeclCppFacts::setBodyInHeader(DeclId id, bool value) {
     m_byDecl[id].bodyInHeader = value;
 }

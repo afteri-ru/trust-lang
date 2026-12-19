@@ -64,6 +64,9 @@ class TypeResolution {
     [[nodiscard]] TypeId typeNameOfSymbol(const Symbol& sym) const;
     /// Узел-объявление типа, к которому относится доверенный тип (nullptr - не доверенный).
     [[nodiscard]] const AstNodeBase* trustTypeDeclOf(TypeId typeId) const;
+    /// Узел-объявление по `TypeId` (якорь `typeDeclarationId`, R66); nullptr — объявления нет
+    /// (builtin/синтетический тип или фрагмент AST отсутствует).
+    [[nodiscard]] const AstNodeBase* declarationNodeOf(TypeId typeId) const;
     /// Функциональный тип по сигнатуре объявления (вход `getOrCreateFunctionType`).
     [[nodiscard]] TypeId buildFuncType(const FuncDecl& func_node) const;
     /// Тип ЗНАЧЕНИЯ лямбды: для generic-лямбды — functional-тип с собственными типовыми параметрами
@@ -75,8 +78,6 @@ class TypeResolution {
     void reportAmbiguousName(const AstNodeBase& node, std::string_view name, const std::vector<ModuleIndex>& candidates, std::string_view what) const;
     [[nodiscard]] std::string moduleLabel(ModuleIndex index) const;
 
-    [[nodiscard]] bool isRegisteredRuntimeSymbol(std::string_view name) const;
-    [[nodiscard]] bool isRegisteredIntrinsic(std::string_view name) const;
     /// Был ли узел-набор (`:(:A + :B)`) разрешён как ТИП (а не как значение): маркер ставит
     /// `resolveTypeRef`/`internTypeSet` (единая точка материализации факта).
     [[nodiscard]] bool isResolvedTypeSetNode(const AstNodeBase& node) const { return m_typeSetNodes.contains(&node); }

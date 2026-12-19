@@ -1,0 +1,6 @@
+\ns_lib_fb;
+\std();
+Sass:: {
+    Box ::= :Class { x: Int32 := 1; };
+    helper(): Int32 := { @return 7; };
+};

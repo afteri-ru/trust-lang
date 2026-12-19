@@ -1,6 +1,7 @@
 // Идентичность объявления (`DeclId`): детерминированный id, назначаемый владельцем представления
 // в порядке объявлений модуля-владельца (R3/R23). Не зависит от порядка анализа/адресов и переживает
-// клонирование; синтетические узлы (созданные lowering/анализатором после назначения) id не несут.
+// клонирование; синтетические объявления, не имеющие AST-узла, получают DeclId из зарезервированного
+// диапазона ordinal (старший бит) — единый владелец `syntheticDeclId` (R68).
 #pragma once
 
 #include <cstdint>
@@ -54,6 +55,38 @@ class DeclId {
 /// с обоими именами). Одинаковые имена коллизией не являются.
 [[nodiscard]] inline bool declarationOwnerHashCollision(std::string_view a, std::string_view b) noexcept {
     return a != b && declarationOwnerHash(a) == declarationOwnerHash(b);
+}
+
+/// Зарезервированный диапазон ordinal синтетических объявлений (старший бит): не пересекается с
+/// pre-order id AST-объявлений модуля (`assignDeclarationIds` держит ordinal ниже границы).
+inline constexpr std::uint32_t kSyntheticDeclOrdinalBase = 0x80000000u;
+
+/// Логический владелец синтетических объявлений встроенных/types-доменов (нет AST-модуля).
+inline constexpr std::string_view kBuiltinSyntheticDeclOwner = "\\builtin-synthetic";
+
+/// Хеш дискриминатора синтетического объявления (FNV-1a 32): детерминированный ключ, не зависит
+/// от порядка анализа/счётчиков сессии (R23/R42).
+[[nodiscard]] inline std::uint32_t syntheticDeclDiscriminatorHash(std::string_view discriminator) noexcept {
+    std::uint32_t h = 2166136261u;
+    for (const char c : discriminator) {
+        h ^= static_cast<unsigned char>(c);
+        h *= 16777619u;
+    }
+    return h;
+}
+
+/// ЕДИНСТВЕННЫЙ владелец вычисления синтетического `DeclId` (R68): ключ — `(ownerHash,
+/// discriminator)`; ordinal детерминированно выводится из дискриминатора в зарезервированном
+/// диапазоне (R23/R42: порядок вызовов и адреса в id не входят). Повторный запрос с тем же
+/// ключом возвращает тот же id.
+[[nodiscard]] inline DeclId syntheticDeclId(std::uint32_t ownerHash, std::string_view discriminator) noexcept {
+    const std::uint32_t ordinal = kSyntheticDeclOrdinalBase | (syntheticDeclDiscriminatorHash(discriminator) & 0x7FFFFFFFu);
+    return DeclId::fromParts(ownerHash, ordinal);
+}
+
+/// Хеш логического владельца синтетических объявлений встроенных типов (`\builtin-synthetic`).
+[[nodiscard]] inline std::uint32_t builtinSyntheticOwnerHash() noexcept {
+    return declarationOwnerHash(kBuiltinSyntheticDeclOwner);
 }
 
 } // namespace trust

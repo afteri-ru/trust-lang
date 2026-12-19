@@ -6,4 +6,4 @@
     x : @[lifetime("program")@] Int32 := 0;
     return 0;
 };
-# CHECK: error: attribute 'lifetime' is only valid for native non-owning views (ptr/ref/rref/ptrptr), got 'value'
+# CHECK: error: attribute 'lifetime' is only valid for native non-owning views (ptr/ref/rref), got 'value'

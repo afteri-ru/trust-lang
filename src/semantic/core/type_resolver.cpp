@@ -9,6 +9,7 @@
 #include "semantic/typer/type_inference.hpp"
 #include "semantic/typer/template_param.hpp"
 #include "semantic/typer/type_set.hpp"
+#include "semantic/typer/bound_extensions.hpp"
 #include "semantic/ref/ref_qualifiers.hpp"
 #include "semantic/ref/stack_check.hpp"
 #include "attrs/attr.hpp"
@@ -475,7 +476,7 @@ std::optional<TypeId> TypeResolution::resolveTemplateArgument(const AstNodeBase&
         // Аннотация типового аргумента может нести квалификаторы (`@[reftype(...)@]`, const):
         // голое имя `A` в `<...>` — узел `Ident`, поэтому применяем их здесь (как `resolveTypeRef`
         // для `TypeName`); иначе элемент контейнера терял бы ref-вид (`std::vector<A>` вместо
-        // `std::vector<trust::Shared<A>>`).
+        // `std::vector<std::shared_ptr<A>>`).
         if (resolved.has_value()) {
             if (const AstNodeAttr* attrNode = arg.as_attr(); attrNode != nullptr && hasDeclarationQualifiers(m_ctx.attrs(), attrNode)) {
                 const QualType qualified = applyAnnotationQualifiers(QualType::fromTypeId(*resolved), *attrNode, arg.range(), nullptr);
@@ -764,7 +765,11 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
             }
             // Арность и ГРАНИЦЫ типовых параметров (`<T:Bound>`) — ЕДИНЫЙ валидатор `validateTemplateArgs` (R2).
             // Pack-аргументы record-шаблона отвергнуты выше → hasPackArg=false.
-            const TemplateArgValidation check = validateTemplateArgs(reg.read(), reg.read().store().templateParamsOf(*base), {}, args, /*hasPackArg=*/false);
+            // R66: границы проверяются в лексической области объявления шаблона (definition-site).
+            BoundExtensionScope templateScope(m_ctx.readTypes(), m_symbols, declarationNodeOf(*base));
+            const BoundFreeExtensionProvider templateProvider = templateScope.provider();
+            const TemplateArgValidation check =
+                validateTemplateArgs(reg.read(), reg.read().store().templateParamsOf(*base), {}, args, /*hasPackArg=*/false, &templateProvider);
             if (reportTemplateArgViolation(check, args.size())) {
                 return INVALID_TYPE_ID;
             }
@@ -803,7 +808,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                     }
                     const TypeId candSub = getUnqualifiedType(substituteArg(condition.candidate));
                     const TypeId patSub = getUnqualifiedType(substituteArg(condition.pattern));
-                    const TypeRelationCheck check = evaluateTypeRelation(reg.read(), candSub, patSub, relation);
+                    const TypeRelationCheck check = evaluateTypeRelation(reg.read(), candSub, patSub, relation, &templateProvider);
                     if (!check.holds) {
                         m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoesNotSatisfy, it.range(),
                                                  std::format("a body condition of template '{}'", name),
@@ -837,7 +842,10 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
             const auto& declaredParams = trend.store().nativeTemplateParamsOf(trend.store().desugaredTypeId(*base));
             const auto& declaredDefaults = trend.store().nativeTemplateDefaultsOf(trend.store().desugaredTypeId(*base));
             // Арность (с учётом дефолтов `<Elem, Alloc = allocator<Elem>>`) и ГРАНИЦЫ — ЕДИНЫЙ валидатор (R2).
-            const TemplateArgValidation check = validateTemplateArgs(trend, declaredParams, declaredDefaults, args, hasPackArg);
+            // R66: definition-site провайдер из области объявления шаблона.
+            BoundExtensionScope templateScope(trend, m_symbols, declarationNodeOf(*base));
+            const BoundFreeExtensionProvider templateProvider = templateScope.provider();
+            const TemplateArgValidation check = validateTemplateArgs(trend, declaredParams, declaredDefaults, args, hasPackArg, &templateProvider);
             if (reportTemplateArgViolation(check, args.size())) {
                 return INVALID_TYPE_ID;
             }
@@ -1090,16 +1098,20 @@ void TypeResolution::coerceTemplateCtor(AstNodeBase* init, TypeId target) const 
     }
 }
 
-bool TypeResolution::isRegisteredRuntimeSymbol(std::string_view name) const {
-    // Имя в trust-коде сопоставляется с ИСТОЧНИК-именем реестра (C++-символ отличается
-    // пространством имён, напр. `_print_` ↔ `trust::_print_`).
-    return findRuntimeSymbolBySourceName(name).has_value();
-}
-
-bool TypeResolution::isRegisteredIntrinsic(std::string_view name) const {
-    // Интринсик - не нативная функция: имя сопоставляется дословно (без '%').
-    // Функции контроля стека (`trust_stack_check*`) — тоже записи реестра интринсиков.
-    return findIntrinsicByName(name).has_value();
+const AstNodeBase* TypeResolution::declarationNodeOf(TypeId typeId) const {
+    if (typeId == INVALID_TYPE_ID) {
+        return nullptr;
+    }
+    const TypeReadModel trend = m_ctx.readTypes();
+    const TypeId raw = getUnqualifiedType(typeId);
+    DeclId id = trend.store().typeDeclarationId(raw);
+    if (!id.isValid()) {
+        id = trend.store().typeDeclarationId(trend.store().desugaredTypeId(raw));
+    }
+    if (!id.isValid()) {
+        return nullptr;
+    }
+    return m_ctx.declNodes().find(id);
 }
 
 const AstNodeBase* TypeResolution::trustTypeDeclOf(TypeId typeId) const {

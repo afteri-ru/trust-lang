@@ -1,0 +1,25 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/r36 %s && $TD/r36 > %t.out && %FileCheck %s <%t.out'
+#
+# R36/R38: `_` — none-литерал в выражениях: `@return _;` из `shared<T>`-функции даёт пустую
+# обёртку (не `return;`); `_` передаётся аргументом в `shared<T>`-параметр.
+\std();
+Node ::= :Class { x: Int32 := 1; };
+make(b: Bool): @[reftype("shared")@] Node := {
+    if (b) { @return _; };
+    &* n := :Node();
+    @return n;
+};
+foo(n: @[reftype("shared")@] Node): Int32 := {
+    if (!n.has_value()) { @return 0; };
+    @return 1;
+};
+@main(): Int32 := {
+    $r := make(true);
+    @print("has={} arg={}\n", r.has_value(), foo(_));
+    @return 0;
+};
+
+# GEN: return std::shared_ptr<Node>{};
+# CHECK: has=false arg=0

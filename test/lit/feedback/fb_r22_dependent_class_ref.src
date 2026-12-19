@@ -1,0 +1,19 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R22: возвращаемая ссылка/view метода зависимого класса (`c_str()` возвращает ptr) —
+# представление, зависимое от получателя; мутация получателя при живом представлении — `dependent`.
+\std();
+@[dependent@]
+@[include("<string>")@]
+DepStr ::- %std::string {
+    .c_str^(): @[reftype("ptr")@] Char^ := ...;
+    .clear(): Void := ...;
+};
+use(ds: DepStr): Int32 := {
+    p := ds.c_str();
+    ds.clear();
+    @return 0;
+};
+@main(): Int32 := { @return 0; };
+
+# CHECK: error: cannot change the owner 'ds' while dependent variable(s) 'p' are alive

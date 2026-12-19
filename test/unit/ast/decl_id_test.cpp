@@ -40,6 +40,22 @@ TEST(DeclIdTest, OwnerHashCollisionPredicate) {
     EXPECT_EQ(declarationOwnerHashCollision(a, b), declarationOwnerHash(a) == declarationOwnerHash(b));
 }
 
+TEST(DeclIdTest, SyntheticIdDeterministicReservedAndOrderIndependent) {
+    const std::uint32_t owner = declarationOwnerHash("\\mod");
+    // Ключ (ownerHash, discriminator) однозначно определяет id; порядок запросов не влияет (R23/R42).
+    const DeclId later = syntheticDeclId(owner, "sum.count:8");
+    const DeclId first = syntheticDeclId(owner, "sum.count:7");
+    const DeclId repeated = syntheticDeclId(owner, "sum.count:7");
+    EXPECT_EQ(first, repeated);
+    EXPECT_NE(first, later);
+    EXPECT_EQ(first.ownerHash(), owner);
+    EXPECT_GE(first.ordinal(), kSyntheticDeclOrdinalBase);
+    EXPECT_TRUE(first.isValid());
+    // Встроенный домен: разные ключи `shape` не сливаются в одну идентичность.
+    const std::uint32_t builtinOwner = builtinSyntheticOwnerHash();
+    EXPECT_NE(syntheticDeclId(builtinOwner, "tensor.shape"), syntheticDeclId(builtinOwner, "tensor.shape.sparse"));
+}
+
 TEST(DeclIdTest, AssignIsDeterministicAndIdempotent) {
     auto a = std::make_shared<VarDecl>("a", nullptr, nullptr);
     auto b = std::make_shared<FuncDecl>("b");

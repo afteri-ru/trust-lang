@@ -1,6 +1,6 @@
-#include "semantic/diag.hpp"
-
 #pragma once
+
+#include "semantic/diag.hpp"
 
 // Единые хелперы РАЗРЕШЕНИЯ ПЕРЕГРУЗКИ ВЫЗОВА: сбор типов аргументов и разрешение с
 // диагностикой для свободных функций, методов и operator().
@@ -28,35 +28,107 @@
 
 namespace trust {
 
+/// Диагностика неуспеха разбора явных шаблонных аргументов (`arity`/`resolved`) — единый
+/// владелец маппинга для явного вызова и явного адреса. true — привязки пригодны.
+[[nodiscard]] inline bool reportExplicitTemplateArgFailure(AnalysisContext& actx, MapperRange range, std::string_view name,
+                                                           const semantic::ExplicitTemplateArgBinding& bind) {
+    if (!bind.arityOk) {
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionTemplateArgCount, range, name, bind.expected, bind.provided);
+        return false;
+    }
+    if (!bind.resolved) {
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionTemplateArgUnresolved, range, name);
+        return false;
+    }
+    return true;
+}
+
 /// Нативная ссылка `ref` (`@[reftype("ref")@]`, C++ `T&`) в позиции аргумента ведёт себя как ЗНАЧЕНИЕ
 /// (C++-совместимо): тип разворачивается к pointee. Прочие ссылочные виды — как есть (требуют `*`).
 inline TypeId nativeRefOperandValue(const TypeSystem& reg, TypeId t) {
-    if (t == INVALID_TYPE_ID || typeRefOf(t) != RefType::kRef) {
+    if (t == INVALID_TYPE_ID) {
+        return t;
+    }
+    const std::optional<RefType> kind = typeRefOf(t);
+    if (!kind.has_value() || !isLvalueNativeRefKind(*kind)) {
         return t;
     }
     const QualType pointee = reg.read().store().getPointeeType(QualType::fromTypeId(t));
     return pointee.isValid() ? pointee.getTypeId() : t;
 }
 
-/// Типы аргументов вызова ПОЗИЦИОННО: `CallArgument` → тип его значения (named-аргумент), прочий
-/// узел → тип выражения (`exprType`). Отсутствующий узел → INVALID (any-подобный).
-inline std::vector<TypeId> callArgTypes(AnalysisContext& actx, const CallExpr& call) {
-    std::vector<TypeId> argTypes;
-    if (!call.m_args) {
-        return argTypes;
+/// Один аргумент сайта вызова: все факты позиции в ОДНОЙ записи (R14) — тип (нативная
+/// ref-as-value развёрнута к pointee), значение-узел и элемент-тип односимвольного строкового
+/// литерала (tie-break Char/StrChar; INVALID — не такой литерал).
+struct CallArgSite {
+    TypeId type = INVALID_TYPE_ID;
+    const AstNodeBase* node = nullptr;
+    TypeId charLiteral = INVALID_TYPE_ID;
+};
+
+/// Элемент-тип односимвольного строкового литерала в позиции аргумента (INVALID — не такой литерал).
+/// Единый владелец факта для tie-break'а Char/StrChar в ранжировании перегрузки; узел `CallArgument`
+/// разворачивается в значение.
+inline TypeId singleCharLiteralElementOfArg(AnalysisContext& actx, const AstNodeBase* node) {
+    if (node == nullptr) {
+        return INVALID_TYPE_ID;
     }
-    argTypes.reserve(call.m_args->size());
-    for (const auto& a : *call.m_args) {
-        if (!a) {
-            argTypes.push_back(INVALID_TYPE_ID);
-        } else if (a->is<CallArgument>()) {
-            const auto& an = static_cast<const CallArgument&>(*a);
-            argTypes.push_back(an.m_value ? nativeRefOperandValue(actx.registry(), actx.facts().exprType(*an.m_value)) : INVALID_TYPE_ID);
-        } else {
-            argTypes.push_back(nativeRefOperandValue(actx.registry(), actx.facts().exprType(*a)));
+    const AstNodeBase* value = node;
+    if (value->is<CallArgument>()) {
+        value = static_cast<const CallArgument&>(*value).m_value.get();
+        if (value == nullptr) {
+            return INVALID_TYPE_ID;
         }
     }
+    if (!is_string_literal_kind(value->kind())) {
+        return INVALID_TYPE_ID;
+    }
+    const std::optional<StringLiteralChar> cls = classifyStringLiteral(static_cast<const Literal&>(*value), actx.registry().read(), actx.ctx().target());
+    if (cls.has_value() && cls->count == 1) {
+        return cls->element;
+    }
+    return INVALID_TYPE_ID;
+}
+
+/// ЕДИНЫЙ сборщик аргументов сайта вызова (R14): одна запись на позицию; `CallArgument`
+/// разворачивается в значение, отсутствующий узел → INVALID (any-подобный).
+[[nodiscard]] inline std::vector<CallArgSite> collectCallArgSites(AnalysisContext& actx, const std::vector<AstNodePtr>& raw) {
+    std::vector<CallArgSite> out;
+    out.reserve(raw.size());
+    for (const auto& a : raw) {
+        CallArgSite site;
+        const AstNodeBase* node = a.get();
+        if (node != nullptr) {
+            const AstNodeBase* value = node;
+            if (value->is<CallArgument>()) {
+                value = static_cast<const CallArgument&>(*value).m_value.get();
+            }
+            site.node = value;
+            site.type = value != nullptr ? nativeRefOperandValue(actx.registry(), actx.facts().exprType(*value)) : INVALID_TYPE_ID;
+            site.charLiteral = singleCharLiteralElementOfArg(actx, value);
+        }
+        out.push_back(site);
+    }
+    return out;
+}
+
+[[nodiscard]] inline std::vector<CallArgSite> collectCallArgSites(AnalysisContext& actx, const CallExpr& call) {
+    static const std::vector<AstNodePtr> kEmpty;
+    return collectCallArgSites(actx, call.m_args ? *call.m_args : kEmpty);
+}
+
+/// Типы аргументов по синтаксическому списку узлов (проекция `collectCallArgSites`).
+inline std::vector<TypeId> callArgTypes(AnalysisContext& actx, const std::vector<AstNodePtr>& raw) {
+    std::vector<TypeId> argTypes;
+    for (const CallArgSite& site : collectCallArgSites(actx, raw)) {
+        argTypes.push_back(site.type);
+    }
     return argTypes;
+}
+
+inline std::vector<TypeId> callArgTypes(AnalysisContext& actx, const CallExpr& call) {
+    static const std::vector<AstNodePtr> kEmpty;
+    return callArgTypes(actx, call.m_args ? *call.m_args : kEmpty);
 }
 
 /// Типовые параметры сигнатуры, требующие ВЫВОДА из аргументов. Параметры, уже фиксированные
@@ -79,24 +151,6 @@ inline std::vector<TypeId> templateParamsNeedingDeduction(const TypeReadModel& r
     };
     sigParams.erase(std::remove_if(sigParams.begin(), sigParams.end(), isFixedByReceiver), sigParams.end());
     return sigParams;
-}
-
-/// Значения аргументов вызова (CallArgument разворачивается в m_value) — для target-directed
-/// адаптации литералов-массивов при ранжировании перегрузок.
-inline std::vector<const AstNodeBase*> callArgValueNodes(const CallExpr& call) {
-    std::vector<const AstNodeBase*> out;
-    if (!call.m_args) {
-        return out;
-    }
-    out.reserve(call.m_args->size());
-    for (const auto& a : *call.m_args) {
-        const AstNodeBase* value = a.get();
-        if (value != nullptr && value->is<CallArgument>()) {
-            value = static_cast<const CallArgument*>(value)->m_value.get();
-        }
-        out.push_back(value);
-    }
-    return out;
 }
 
 /// lvalue-узел (объект в памяти) для проверки привязки не-const нативной ссылки.
@@ -128,17 +182,20 @@ inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const CallExp
     if (fd == nullptr) {
         return;
     }
-    // Канонический порядок аргументов: `boundArgs` (binding именованных/default-аргументов уже
-    // применён) либо синтаксический `m_args`, если binding не применялся.
-    const std::size_t argCount = call.boundArgs.has_value() ? call.boundArgs->size() : (call.m_args ? call.m_args->size() : 0);
+    // Канонический порядок аргументов: `boundArguments` (binding именованных/default-аргументов уже
+    // применён) либо синтаксический `m_args`, если binding не применялся. Параметры объявления
+    // идут с позиции 0 (неявный объект в `boundArguments` не входит).
+    const std::size_t argCount = ast::argumentCount(call);
     const std::size_t count = std::min(fd->paramTypes.size(), argCount);
     for (std::size_t i = 0; i < count; ++i) {
         const TypeId pt = reg.store().desugaredTypeId(fd->paramTypes[i]);
-        if (typeRefOf(pt) != RefType::kRef || hasPointeeConstFlag(getTypeKind(pt))) {
+        const std::optional<RefType> paramRef = typeRefOf(pt);
+        if (!paramRef.has_value() || !isLvalueNativeRefKind(*paramRef) || hasPointeeConstFlag(getTypeKind(pt))) {
             continue;
         }
+        const std::size_t slot = i;
         const AstNodeBase* value = nullptr;
-        const BoundArgument* bound = ast::boundArgumentAt(call, i);
+        const BoundArgument* bound = ast::boundArgumentAt(call, slot);
         if (bound != nullptr) {
             if (bound->defaultDecl.isValid()) {
                 continue;
@@ -168,10 +225,13 @@ inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const CallExp
 
 /// Типы аргументов для КОНКРЕТНОГО кандидата: литерал-массив, совместимый с целевым контейнерным
 /// типом параметра (target-directed), ранжируется как точное совпадение с целью.
-inline std::vector<TypeId> adaptedCandidateArgTypes(const TypeReadModel& reg, TypeId sig, std::span<const TypeId> argTypes,
-                                                    const std::vector<const AstNodeBase*>& argNodes) {
-    std::vector<TypeId> out(argTypes.begin(), argTypes.end());
-    if (argNodes.empty()) {
+inline std::vector<TypeId> adaptedCandidateArgTypes(const TypeReadModel& reg, TypeId sig, std::span<const CallArgSite> args) {
+    std::vector<TypeId> out;
+    out.reserve(args.size());
+    for (const CallArgSite& arg : args) {
+        out.push_back(arg.type);
+    }
+    if (args.empty()) {
         return out;
     }
     const TypeId sigCanon = reg.store().desugaredTypeId(sig);
@@ -179,9 +239,8 @@ inline std::vector<TypeId> adaptedCandidateArgTypes(const TypeReadModel& reg, Ty
     if (fd == nullptr) {
         return out;
     }
-    const std::size_t n = std::min(argNodes.size(), out.size());
-    for (std::size_t i = 0; i < n; ++i) {
-        const AstNodeBase* node = argNodes[i];
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const AstNodeBase* node = args[i].node;
         if (node == nullptr || node->kind() != ParserToken::Kind::ArrayInit) {
             continue;
         }
@@ -196,43 +255,6 @@ inline std::vector<TypeId> adaptedCandidateArgTypes(const TypeReadModel& reg, Ty
     return out;
 }
 
-/// Элемент-тип односимвольного строкового литерала в позиции аргумента (INVALID — не такой литерал).
-/// Единый владелец факта для tie-break'а Char/StrChar в ранжировании перегрузки; узел `CallArgument`
-/// разворачивается в значение (как `callArgTypes`).
-inline TypeId singleCharLiteralElementOfArg(AnalysisContext& actx, const AstNodeBase* node) {
-    if (node == nullptr) {
-        return INVALID_TYPE_ID;
-    }
-    const AstNodeBase* value = node;
-    if (value->is<CallArgument>()) {
-        value = static_cast<const CallArgument&>(*value).m_value.get();
-        if (value == nullptr) {
-            return INVALID_TYPE_ID;
-        }
-    }
-    if (!is_string_literal_kind(value->kind())) {
-        return INVALID_TYPE_ID;
-    }
-    const std::optional<StringLiteralChar> cls = classifyStringLiteral(static_cast<const Literal&>(*value), actx.registry().read(), actx.ctx().target());
-    if (cls.has_value() && cls->count == 1) {
-        return cls->element;
-    }
-    return INVALID_TYPE_ID;
-}
-
-/// Параллельно `callArgTypes`: элемент-тип односимвольного строкового литерала на позицию.
-inline std::vector<TypeId> callArgCharLiterals(AnalysisContext& actx, const CallExpr& call) {
-    std::vector<TypeId> out;
-    if (!call.m_args) {
-        return out;
-    }
-    out.reserve(call.m_args->size());
-    for (const auto& a : *call.m_args) {
-        out.push_back(singleCharLiteralElementOfArg(actx, a.get()));
-    }
-    return out;
-}
-
 /// Позиция односимвольного строкового литерала-аргумента: элемент семьи, диапазон и исходный
 /// текст — для fix-it однозначимой неоднозначности (`:StrChar("a")` / `:Char(0x61)`, DEF-4).
 struct CharLiteralArgSite {
@@ -243,31 +265,25 @@ struct CharLiteralArgSite {
 };
 
 /// Разбор аргументов вызова в записи `CharLiteralArgSite` (по одной на аргумент; порядок = позиции).
-inline std::vector<CharLiteralArgSite> callArgCharLiteralSites(AnalysisContext& actx, const CallExpr& call) {
+inline std::vector<CharLiteralArgSite> callArgCharLiteralSites(AnalysisContext& actx, const std::vector<AstNodePtr>& raw) {
     std::vector<CharLiteralArgSite> out;
-    if (!call.m_args) {
-        return out;
-    }
-    out.reserve(call.m_args->size());
-    const TypeReadModel& reg = actx.registry().read();
-    for (const auto& a : *call.m_args) {
+    for (const CallArgSite& arg : collectCallArgSites(actx, raw)) {
         CharLiteralArgSite site;
-        const AstNodeBase* value = a.get();
-        if (value != nullptr && value->is<CallArgument>()) {
-            value = static_cast<const CallArgument&>(*value).m_value.get();
-        }
-        if (value != nullptr && is_string_literal_kind(value->kind())) {
-            const auto cls = classifyStringLiteral(static_cast<const Literal&>(*value), reg, actx.ctx().target());
-            if (cls.has_value() && cls->count == 1) {
-                site.element = cls->element;
-                site.range = value->range();
-                site.literalText = std::string(requiredText(*value));
-                site.hasValue = true;
-            }
+        if (arg.charLiteral != INVALID_TYPE_ID && arg.node != nullptr) {
+            site.element = arg.charLiteral;
+            site.range = arg.node->range();
+            site.literalText = std::string(requiredText(*arg.node));
+            site.hasValue = true;
         }
         out.push_back(std::move(site));
     }
     return out;
+}
+
+/// Разбор аргументов вызова в записи `CharLiteralArgSite` (по одной на аргумент; порядок = позиции).
+inline std::vector<CharLiteralArgSite> callArgCharLiteralSites(AnalysisContext& actx, const CallExpr& call) {
+    static const std::vector<AstNodePtr> kEmpty;
+    return callArgCharLiteralSites(actx, call.m_args ? *call.m_args : kEmpty);
 }
 
 /// Единый список кандидатов перегрузки в диагностику (notes): формат и перечень — ОДИН владелец
@@ -366,102 +382,6 @@ inline void attachCharLiteralAmbiguityFixits(AnalysisContext& actx, DiagnosticEn
     }
 }
 
-/// Записать флаг односимвольного литерала в аргументы кандидата (по позиции).
-inline void applyCharLiteralFlags(OverloadCandidate& candidate, std::span<const TypeId> charLiterals) {
-    const std::size_t n = std::min(charLiterals.size(), candidate.arguments.size());
-    for (std::size_t i = 0; i < n; ++i) {
-        candidate.arguments[i].charLiteralElement = charLiterals[i];
-    }
-}
-
-/// Разрешить перегрузку набора `sigs` по `argTypes`. При неуспехе - ЯВНАЯ диагностика
-/// (`what` - человекочитаемое описание вызываемого, напр. "function 'f'", "method 'f' of type 'T'").
-/// Возвращает выбранную сигнатуру либо INVALID_TYPE_ID (диагностика уже выдана).
-/// `what` - по значению: вызывающий обычно передаёт `std::format(...)` (временный объект).
-inline OverloadResolution resolveCallOverload(AnalysisContext& actx, std::span<const TypeId> sigs, std::span<const TypeId> argTypes, MapperRange range,
-                                              std::string what, std::span<const TypeId> charLiterals = {}, std::span<const CharLiteralArgSite> charSites = {},
-                                              const std::vector<const AstNodeBase*>& argNodes = {}) {
-    TypeSystem& reg = actx.registry();
-    std::vector<OverloadCandidate> candidates;
-    candidates.reserve(sigs.size());
-    for (const TypeId sig : sigs) {
-        candidates.push_back(OverloadCandidate{sig, adaptedCandidateArgTypes(reg.read(), sig, argTypes, argNodes), 0, false, false});
-        applyCharLiteralFlags(candidates.back(), charLiterals);
-    }
-    OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates);
-    if (r.chosen != INVALID_TYPE_ID) {
-        return r;
-    }
-    DiagnosticEntry* entry = nullptr;
-    if (!r.ambiguous.empty()) {
-        entry = actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallTo, range, what, r.ambiguous.size());
-        attachCharLiteralAmbiguityFixits(actx, entry, sigs, r.ambiguous, charSites);
-    } else if (r.failure == OverloadResolution::Failure::PackWithoutTemplate) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallToRequires, range, what);
-    } else {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverloadForWith, range, what, argTypes.size());
-    }
-    reportOverloadCandidates(actx, range, sigs, what, r.ambiguous);
-    return r;
-}
-
-/// Расширенный вариант: разрешение с унификацией типовых параметров.
-/// Возвращает объявленную сигнатуру, инстанцированный return и привязки (для кодогена).
-inline OverloadResolution resolveCallOverloadWithTemplates(AnalysisContext& actx, std::span<const TypeId> sigs, std::span<const TypeId> argTypes,
-                                                           MapperRange range, std::string what, std::span<const TypeId> charLiterals = {},
-                                                           std::span<const CharLiteralArgSite> charSites = {},
-                                                           const std::vector<const AstNodeBase*>& argNodes = {}) {
-    TypeSystem& reg = actx.registry();
-    std::vector<OverloadCandidate> candidates;
-    candidates.reserve(sigs.size());
-    for (const TypeId sig : sigs) {
-        candidates.push_back(OverloadCandidate{sig, adaptedCandidateArgTypes(reg.read(), sig, argTypes, argNodes), 0, true, false});
-        applyCharLiteralFlags(candidates.back(), charLiterals);
-    }
-    OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates);
-    if (r.chosen != INVALID_TYPE_ID && r.effectiveSig != INVALID_TYPE_ID) {
-        return r;
-    }
-    if (!r.ambiguous.empty()) {
-        DiagnosticEntry* entry = actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallTo, range, what, r.ambiguous.size());
-        attachCharLiteralAmbiguityFixits(actx, entry, sigs, r.ambiguous, charSites);
-        reportOverloadCandidates(actx, range, sigs, what, r.ambiguous);
-        return r;
-    }
-    if (r.failure == OverloadResolution::Failure::Conflict) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParameter, range, what);
-    } else if (r.failure == OverloadResolution::Failure::Unbound) {
-        const std::string param = r.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(r.failedParam)) : std::string{};
-        if (semantic::isTypeSetParam(reg.read(), r.failedParam)) {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceThe, range, what);
-        } else if (!param.empty()) {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParameterFor, range, param, what);
-        } else {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParametersFor, range, what);
-        }
-    } else if (r.failure == OverloadResolution::Failure::BoundViolation) {
-        const std::string param = r.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(r.failedParam)) : std::string{};
-        if (!r.failureDetail.empty()) {
-            // Причина сгенерирована предикатом границы (какого члена/типа не хватает) — печатаем её.
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoesNotSatisfy, range, what, r.failureDetail);
-        } else if (semantic::isTypeSetParam(reg.read(), r.failedParam)) {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentType, range, what);
-        } else if (!param.empty()) {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTemplateArgumentDoes, range, param, what);
-        } else {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTemplateArgument, range, what);
-        }
-    } else if (r.failure == OverloadResolution::Failure::ReturnPack) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInstantiate, range, what);
-    } else if (r.failure == OverloadResolution::Failure::PackWithoutTemplate) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallToRequires, range, what);
-    } else {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverloadForWith, range, what, argTypes.size());
-    }
-    reportOverloadCandidates(actx, range, sigs, what, r.ambiguous);
-    return r;
-}
-
 /// Тексты неуспеха принадлежат ФОРМЕ вызова (`[]`, `()`, статический член); разрешение общее.
 /// `uninstantiable` - набор содержит неинстанцируемую сигнатуру (native-template с несколькими
 /// типовыми параметрами). `ambiguousCount` - к тексту амбигуа дописывается число кандидатов.
@@ -471,136 +391,5 @@ struct CallFailureText {
     std::string uninstantiable;
     bool ambiguousCount = false;
 };
-
-/// Диагностика НЕУСПЕХА позиционного разрешения по форме вызова: форменные тексты (ambiguous/noMatch)
-/// из `text`; диагностики ВЫВОДА типовых параметров — общие (как у свободных generic-функций).
-/// `templateAware` — включена унификация типовых параметров (generic `[]`/`()`); `what` — описание
-/// вызываемого для диагностик вывода. ЕДИНЫЙ репортёр для `resolveCallablePositional` и операторного
-/// `resolveUserOperator`.
-inline void reportPositionalFailure(AnalysisContext& actx, MapperRange range, const OverloadResolution& r, const CallFailureText& text, bool templateAware,
-                                    std::string_view what, std::span<const TypeId> sigs = {}, std::span<const CharLiteralArgSite> charSites = {}) {
-    TypeSystem& reg = actx.registry();
-    if (!r.ambiguous.empty()) {
-        DiagnosticEntry* entry = nullptr;
-        if (text.ambiguousCount) {
-            entry = actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatching, range, text.ambiguous, r.ambiguous.size());
-        } else {
-            entry = actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError1, range, text.ambiguous);
-        }
-        attachCharLiteralAmbiguityFixits(actx, entry, sigs, r.ambiguous, charSites);
-        reportOverloadCandidates(actx, range, sigs, what, r.ambiguous);
-        return;
-    }
-    if (templateAware && r.failure == OverloadResolution::Failure::Conflict) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParameter, range, what);
-    } else if (templateAware && r.failure == OverloadResolution::Failure::Unbound) {
-        const std::string param = r.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(r.failedParam)) : std::string{};
-        if (!param.empty()) {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParameterFor, range, param, what);
-        } else {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParametersFor, range, what);
-        }
-    } else if (templateAware && r.failure == OverloadResolution::Failure::BoundViolation) {
-        if (!r.failureDetail.empty()) {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoesNotSatisfy, range, what, r.failureDetail);
-        } else {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTemplateArgument, range, what);
-        }
-    } else if (templateAware && r.failure == OverloadResolution::Failure::ReturnPack) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInstantiate, range, what);
-    } else {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError2, range, text.noMatch);
-    }
-    reportOverloadCandidates(actx, range, sigs, what, r.ambiguous);
-}
-
-/// ПОЗИЦИОННОЕ разрешение набора сигнатур (без binding) с ЭФФЕКТИВНОЙ сигнатурой результата
-/// (для не-generic совпадает с объявленной); nullopt — выбора нет (диагностика выдана).
-/// `templateAware` — унификация типовых параметров; `what` — описание для диагностик вывода.
-inline std::optional<TypeId> resolveCallablePositional(AnalysisContext& actx, std::span<const TypeId> sigs, std::span<const TypeId> argTypes, MapperRange range,
-                                                       const CallFailureText& text, bool templateAware = false, std::string what = {},
-                                                       std::span<const TypeId> charLiterals = {}, std::span<const CharLiteralArgSite> charSites = {},
-                                                       const std::vector<const AstNodeBase*>& argNodes = {}) {
-    TypeSystem& reg = actx.registry();
-    if (std::find(sigs.begin(), sigs.end(), INVALID_TYPE_ID) != sigs.end()) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError3, range, text.uninstantiable);
-        return std::nullopt;
-    }
-    std::vector<OverloadCandidate> candidates;
-    candidates.reserve(sigs.size());
-    for (const TypeId sig : sigs) {
-        candidates.push_back(OverloadCandidate{sig, adaptedCandidateArgTypes(reg.read(), sig, argTypes, argNodes), 0, templateAware, false});
-        applyCharLiteralFlags(candidates.back(), charLiterals);
-    }
-    const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates);
-    if (r.chosen == INVALID_TYPE_ID) {
-        reportPositionalFailure(actx, range, r, text, templateAware, what, sigs, charSites);
-        return std::nullopt;
-    }
-    const TypeId effective = (r.effectiveSig != INVALID_TYPE_ID) ? r.effectiveSig : r.chosen;
-    EXPECT(reg.read().store().getTypeDataAs<FunctionTypeData>(effective) != nullptr && "resolveCallablePositional: chosen signature must be a function type");
-    return effective;
-}
-
-/// Тихий выбор конструктора record-класса по позиционным аргументам: возвращает выбранную
-/// ЭФФЕКТИВНУЮ сигнатуру и цели приведения аргументов. Нет подходящего конструктора — пустой
-/// результат (диагностику не выдаёт: решение о конструкции/агрегатной инициализации остаётся
-/// за вызывающим; при !empty конструкция однозначно является вызовом конструктора).
-struct ResolvedRecordConstructor {
-    TypeId signature = INVALID_TYPE_ID;
-    std::vector<TypeId> argCasts;
-    std::vector<TypeId> candidateSignatures;
-    bool ambiguous = false;
-};
-
-inline ResolvedRecordConstructor resolveRecordConstructorSilent(AnalysisContext& actx, const RecordDecl& rec, std::span<const TypeId> argTypes,
-                                                                std::span<const TypeId> charLiterals = {},
-                                                                const std::vector<const AstNodeBase*>& argNodes = {}) {
-    ResolvedRecordConstructor result;
-    const std::vector<AstNodePtr>* members = rec.body();
-    if (members == nullptr) {
-        return result;
-    }
-    const std::string_view recName = rec.text();
-    TypeSystem& reg = actx.registry();
-    std::vector<OverloadCandidate> candidates;
-    for (const auto& member : *members) {
-        if (!member || member->kind() != ParserToken::Kind::FuncDecl) {
-            continue;
-        }
-        const auto& fn = static_cast<const FuncDecl&>(*member);
-        if (fn.text() != recName) {
-            continue;
-        }
-        const TypeId sig = actx.types().buildFuncType(fn);
-        if (sig == INVALID_TYPE_ID) {
-            continue;
-        }
-        const TypeId canon = reg.read().store().desugaredTypeId(sig);
-        const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(canon);
-        if (fd == nullptr || fd->paramTypes.size() != argTypes.size()) {
-            continue; // default/named binding конструкторов не поддержан — не подменяем
-        }
-        candidates.push_back(OverloadCandidate{sig, adaptedCandidateArgTypes(reg.read(), sig, argTypes, argNodes), 0, false, false});
-        applyCharLiteralFlags(candidates.back(), charLiterals);
-        result.candidateSignatures.push_back(sig);
-    }
-    if (candidates.empty()) {
-        return result;
-    }
-    const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates);
-    if (r.chosen == INVALID_TYPE_ID) {
-        result.ambiguous = !r.ambiguous.empty();
-        return result;
-    }
-    const TypeId effective = (r.effectiveSig != INVALID_TYPE_ID) ? r.effectiveSig : r.chosen;
-    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(reg.read().store().desugaredTypeId(effective));
-    if (fd == nullptr) {
-        return result;
-    }
-    result.signature = effective;
-    result.argCasts.assign(fd->paramTypes.begin(), fd->paramTypes.end());
-    return result;
-}
 
 } // namespace trust

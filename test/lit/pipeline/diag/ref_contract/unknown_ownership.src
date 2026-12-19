@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `@[ref_contract]` на импортируемом шаблоне: неизвестная ось владения — fail-closed диагностика.
+\std();
+@[ref_contract(bogus)@]
+<T> X ::- %trust::X<T> { };
+@main():Int32 := { return 0; };
+# CHECK: error: attribute 'ref_contract' has unknown ownership 'bogus'

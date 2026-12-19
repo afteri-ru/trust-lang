@@ -64,18 +64,22 @@ std::string NamespaceScope::namespacePath() const {
     }
     // Сегменты каждой области имён собираются по скоупам (внутри наружу), затем
     // последовательность скоупов разворачивается: путь - от внешней к внутренней.
-    std::vector<std::vector<std::string>> scopeSegs;
+    struct ScopeGroup {
+        std::vector<std::string> names;
+        TypeScopeRole role = TypeScopeRole::kNamespace;
+    };
+    std::vector<ScopeGroup> scopeSegs;
     m_symbols.forEachScope([&](const Scope& s) {
         // Класс/record (скоуп с creator=ClassDecl/StructDecl): имя типа — сегмент области имён,
         // чтобы `@::`/`@_NAMESPACE_` внутри тела раскрывались в `ns::Type`, а статический член
         // `@::field` → `ns::Type::field` (регистрируется как статическая переменная). Record —
         // та же класс-скоуп, что и нативный ClassDecl.
         if (s.creator && s.creator->kind() == ParserToken::Kind::ClassDecl) {
-            scopeSegs.push_back({std::string(static_cast<const ClassDecl*>(s.creator)->text())});
+            scopeSegs.push_back({{std::string(static_cast<const ClassDecl*>(s.creator)->text())}, TypeScopeRole::kTypeScope});
             return;
         }
         if (s.creator && s.creator->kind() == ParserToken::Kind::StructDecl) {
-            scopeSegs.push_back({std::string(static_cast<const RecordDecl*>(s.creator)->text())});
+            scopeSegs.push_back({{std::string(static_cast<const RecordDecl*>(s.creator)->text())}, TypeScopeRole::kTypeScope});
             return;
         }
         if (!s.creator || s.creator->kind() != ParserToken::Kind::ScopeBlock) {
@@ -91,26 +95,34 @@ std::string NamespaceScope::namespacePath() const {
         }
         // Область имён: "ns::name::" / "::ns::name". Разбор сегментов — единая точка
         // `symbols/scope_path.hpp` (та же, что у экспорт-поверхности модуля).
-        std::vector<std::string> segs;
+        ScopeGroup group;
         for (const std::string_view seg : namespaceSegmentsOf(text)) {
-            segs.emplace_back(seg);
+            group.names.emplace_back(seg);
         }
-        scopeSegs.push_back(std::move(segs));
+        scopeSegs.push_back(std::move(group));
     });
 
     std::string result;
+    std::vector<TypeScopeRole> roles;
     for (auto it = scopeSegs.rbegin(); it != scopeSegs.rend(); ++it) { // от внешней к внутренней
-        for (const auto& seg : *it) {
+        for (const auto& seg : it->names) {
             if (!result.empty()) {
                 result += "::";
             }
             result += seg;
+            roles.push_back(it->role);
         }
     }
     m_path = std::move(result);
+    m_pathRoles = std::move(roles);
     m_pathDepth = depth;
     m_pathCreator = creator;
     return m_path;
+}
+
+const std::vector<TypeScopeRole>& NamespaceScope::namespaceRoles() const {
+    (void)namespacePath(); // обновляет кэш пути и ролей для текущих (depth, creator)
+    return m_pathRoles;
 }
 
 std::string NamespaceScope::namespaceFull() const {

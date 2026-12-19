@@ -1,0 +1,27 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+#
+# R66: границы типовых параметров record-шаблона проверяются в ЛЕКСИЧЕСКОЙ области объявления
+# шаблона (definition-site): требование-метод `v` обеспечено type-scope расширением `Impl::v`
+# (область имени типа-получателя), видимым в области объявления `Box`.
+\std();
+
+:IView ::= :Class{ v(): Int32 := { @return 0; }; };
+:Impl ::= :Class{ };
+Impl:: {
+    v(x: Impl): Int32 := { @return 7; };
+};
+
+<T <~ :IView> Box ::= :Class{ x: T := _; };
+
+b : Box<:Impl> := _;
+
+@main(): Int32 := {
+    @print("ok\n");
+    @return 0;
+};
+
+# GEN: struct Box {
+# GEN: Box<Impl> b;
+# CHECK: ok

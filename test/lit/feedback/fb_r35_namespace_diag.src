@@ -1,0 +1,18 @@
+\fb_r35_namespace_diag;
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/ns_lib_fb.src.fixture $TD/ns_lib_fb.src && cp %s $TD/fb_r35_namespace_diag.src
+# RUN: %not %trust -q --emit-cpp --module-root $TD -I $TD $TD/fb_r35_namespace_diag.src > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R35: импортированные имена из namespace требуют явной квалификации; диагностика подсказывает
+# квалифицированного кандидата (`Sass::Box`/`Sass::helper`).
+\std();
+
+\ns_lib_fb();
+Sass:: {
+    User ::= :Box { y: Int32 := 2; };
+    run(): Int32 := { @return helper(); };
+};
+
+# CHECK: error: unknown base type 'Box'
+# CHECK: found namespace-qualified candidate 'Sass::Box'
+# CHECK: error: undefined name 'helper'
+# CHECK: found namespace-qualified candidate 'Sass::helper'

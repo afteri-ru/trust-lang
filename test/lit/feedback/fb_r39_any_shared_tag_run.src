@@ -1,0 +1,31 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/r39 %s && $TD/r39 > %t.out && %FileCheck %s <%t.out'
+#
+# R39: `:Any` хранит значение с его trust-типом; shared-ссылка и значение — разные runtime-теги:
+# `~>? :Box` из `Any` со shared-ссылкой даёт None; со значением `*b` — совпадает.
+\std();
+Box ::= :Class { x: Int32 := 0; };
+Holder ::= :Class { a: Any := _; };
+HolderCtor ::= :Class {
+    a: Any := _;
+    HolderCtor(v: Any) := { self.a = v; };
+};
+@main(): Int32 := {
+    &* b := :Box();
+    (*b).x = 7;
+    &* h := :Holder();
+    (*h).a = b;
+    $sharedCast := (*h).a ~>? :Box;
+    &* h2 := :Holder();
+    (*h2).a = *b;
+    $valueCast := (*h2).a ~>? :Box;
+    &* hc := :HolderCtor(b);
+    $ctorCast := (*hc).a ~>? :Box;
+    @print("shared={} value={} ctor={} deref={}\n", sharedCast.has_value(), valueCast.has_value(), ctorCast.has_value(), (*valueCast).x);
+    @return 0;
+};
+
+# GEN: struct Box
+# GEN: struct Holder
+# CHECK: shared=false value=true ctor=false deref=7

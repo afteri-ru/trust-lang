@@ -394,12 +394,15 @@ class Lowerer {
             return false;
         }
         const std::string_view callee = call.m_callee->as<IdentName>()->text();
-        const std::optional<RuntimeSymbolId> runtimeSymbol = findRuntimeSymbolBySourceName(callee);
+        // Категория callee (runtime-символ) — свойство записи `Callable` по `selection.callee` (R68),
+        // а не разбор текста вызова.
+        const BuiltinOp* builtin = call.selection.callee.isValid() ? m_services.readTypes().callables().builtinOpOf(call.selection.callee) : nullptr;
+        const std::optional<RuntimeSymbolId> runtimeSymbol = builtin != nullptr ? builtin->runtime() : std::nullopt;
         if (!runtimeSymbol.has_value() || *runtimeSymbol != RuntimeSymbolId::kTrustPrint) {
             report(call, std::format("call to '{}'", callee));
             return false;
         }
-        if (call.boundArgs.has_value()) {
+        if (call.callResolution.hasBoundArguments()) {
             report(call, "bound/default call arguments");
             return false;
         }

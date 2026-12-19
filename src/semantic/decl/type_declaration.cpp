@@ -3,9 +3,12 @@
 #include "semantic/decl/type_declaration.hpp"
 
 #include "semantic/core/name_resolution.hpp"
+#include "semantic/core/namespace_hint.hpp"
 #include "semantic/core/namespace_scope.hpp"
+#include "ast/declaration_ids.hpp"
 #include "symbols/decl_binders.hpp"
 #include "semantic/decl/attr_applicability.hpp"
+#include "attrs/attr_builtin.hpp"
 #include "semantic/decl/exported_signature_check.hpp"
 #include "semantic/typer/call_binding.hpp"
 #include "semantic/typer/operator_check.hpp"
@@ -16,6 +19,7 @@
 #include "types/call.hpp"
 #include "utils/strings.hpp"
 
+#include <cstdint>
 #include <string>
 
 namespace trust {
@@ -63,7 +67,30 @@ void checkDeclarationExportVisibility(AnalysisContext& actx, TypeId checked, Map
     }
 }
 
+bool checkTypeNameConflictsWithNamespace(AnalysisContext& actx, std::string_view name, MapperRange range) {
+    const std::string_view bare = utils::shortNameOf(utils::stripTypeSigil(name));
+    if (bare.empty() || utils::isQualifiedName(name)) {
+        return true;
+    }
+    const std::string qualified = utils::qualifyTrustName(actx.namespaces().namespacePath(), bare);
+    if (actx.symbols().hasNamespaceScope(qualified)) {
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNameConflictsWithNamespace, range, bare, qualified);
+        return false;
+    }
+    return true;
+}
+
+void materializeTypeScopeRoles(AnalysisContext& actx, TypeId id) {
+    if (id == INVALID_TYPE_ID) {
+        return;
+    }
+    actx.registry().registrar().setScopeRoles(id, actx.namespaces().namespaceRoles());
+}
+
 bool bindTypeName(AnalysisContext& actx, NameResolutionPass& core, std::string_view name, TypeId id, AstNodeBase* decl, MapperRange range) {
+    if (!checkTypeNameConflictsWithNamespace(actx, name, range)) {
+        return false;
+    }
     Symbol symbol;
     symbol.name = stableSymbolName(name);
     symbol.type = QualType::fromTypeId(id);
@@ -77,6 +104,7 @@ bool bindTypeName(AnalysisContext& actx, NameResolutionPass& core, std::string_v
         return false; // повторная регистрация того же объявления (ромбовидный/повторный импорт)
     }
     TRUST_DEBUG("declare", "type '{}' depth={}", name, actx.symbols().depth());
+    actx.registry().registrar().setTypeDeclaration(id, declarationIdOf(*decl));
     for (auto& hook : core.hooks()) {
         hook->onDeclare(symbol);
     }
@@ -85,6 +113,9 @@ bool bindTypeName(AnalysisContext& actx, NameResolutionPass& core, std::string_v
 
 bool completeForwardTypeName(AnalysisContext& actx, NameResolutionPass& core, std::string_view name, TypeId id, AstNodeBase* decl, MapperRange range,
                              StorageKey storageKey) {
+    if (!checkTypeNameConflictsWithNamespace(actx, name, range)) {
+        return false;
+    }
     Symbol symbol;
     symbol.name = stableSymbolName(name);
     symbol.type = QualType::fromTypeId(id);
@@ -101,6 +132,7 @@ bool completeForwardTypeName(AnalysisContext& actx, NameResolutionPass& core, st
         // Завершение forward'а определением: обновляет и текущий скоуп (владелец/сайт импорта),
         // и экспорт-поверхность; для реализации за forward'ом интерфейса поверхность не меняется.
         actx.symbols().completeTypeDeclaration(symbol, storageKey);
+        actx.registry().registrar().setTypeDeclaration(id, declarationIdOf(*decl));
         TRUST_DEBUG("declare", "type '{}' depth={}", name, actx.symbols().depth());
         return true; // идемпотентная регистрация: хуки повторно НЕ уведомляются
     }
@@ -113,6 +145,7 @@ bool completeForwardTypeName(AnalysisContext& actx, NameResolutionPass& core, st
         return false;
     }
     TRUST_DEBUG("declare", "type '{}' depth={}", name, actx.symbols().depth());
+    actx.registry().registrar().setTypeDeclaration(id, declarationIdOf(*decl));
     for (auto& hook : core.hooks()) {
         hook->onDeclare(symbol);
     }
@@ -128,7 +161,22 @@ std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owne
     if (signature == INVALID_TYPE_ID) {
         return std::nullopt; // сигнатура уже диагностирована
     }
+    const bool isFinal = f.has_attr(actx.ctx().attrs(), attr::Final);
     TypeSystem& registry = actx.registry();
+    // Перегружаемый `.` (`_dot_`): единственная допустимая форма — `_dot_(name: StrChar): T`
+    // (имя члена передаётся строковым литералом). Арность (1 параметр) уже проверена
+    // `validateOperatorDecl`; здесь — только тип параметра (семантика, до регистрации).
+    if (f.m_isOperator && f.text() == op::dotFunctionName()) {
+        const auto* opFd = registry.read().store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(signature));
+        const TypeId strChar = registry.read().getType(type::StrChar);
+        EXPECT(strChar != INVALID_TYPE_ID && "dot operator: builtin StrChar type is not available");
+        const bool validForm = opFd != nullptr && !opFd->paramTypes.empty() &&
+                               registry.read().store().desugaredTypeId(opFd->paramTypes.front()) == registry.read().store().desugaredTypeId(strChar);
+        if (!validForm) {
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDotOperatorName, f.range());
+            return std::nullopt;
+        }
+    }
     // Собственный типовой параметр, не встречающийся в сигнатуре, не может быть выведен ни при
     // вызове, ни C++: метод/оператор молча не компилировался бы в целевой C++. Явная диагностика
     // (паритет с проверкой свободных функций `validateTemplateParamsUsed`).
@@ -172,8 +220,7 @@ std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owne
                 return std::nullopt;
             }
             const_cast<AstNodeBase*>(existingNode)->as<FuncDecl>()->markForwardCompletedByDefinition();
-            registry.methods().completeMethodOverload(owner, key, *existingIndex, callableParamInfo(f), f.m_isOperator ? DeclId{} : f.declId(), f.visibility,
-                                                      isVirtual);
+            registry.methods().completeMethodOverload(owner, key, *existingIndex, callableParamInfo(f), f.declId(), f.visibility, isVirtual, isFinal);
             return signature;
         }
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticWith, f.range(), what, displayName);
@@ -183,8 +230,18 @@ std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owne
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticWith, f.range(), what, displayName);
         return std::nullopt;
     }
-    registry.methods().addMethod(owner, key, signature, {}, callableParamInfo(f), binders, f.visibility, f.m_isOperator ? DeclId{} : f.declId(), isVirtual);
+    registry.methods().addMethod(owner, key, callableRecordOfFuncDecl(actx.ctx().attrs(), f, signature), {});
     return signature;
+}
+
+CallableOverload callableRecordOfFuncDecl(const AttrPool& attrs, const FuncDecl& f, TypeId signature) {
+    CallableOverload record = callableOverloadOfDecl(&f, signature, callableParamInfo(f));
+    record.isConst = f.has_attr(attrs, attr::Const);
+    record.isVirtual = methodDeclaresVirtual(attrs, f);
+    record.isFinal = f.has_attr(attrs, attr::Final);
+    record.isSupersede = f.has_attr(attrs, attr::Supersede);
+    record.access = f.visibility;
+    return record;
 }
 
 bool registerMemberOperator(AnalysisContext& actx, TypeId owner, const MethodKey& key, FuncDecl& f, const TemplateBinders& binders, bool isVirtual) {
@@ -192,6 +249,27 @@ bool registerMemberOperator(AnalysisContext& actx, TypeId owner, const MethodKey
         return false;
     }
     return registerMethodSignature(actx, owner, key, f, binders, "operator", op::symbolOfFunction(f.text()), isVirtual).has_value();
+}
+
+void applyMethodAnalyticAttrs(AnalysisContext& actx, const FuncDecl& f, std::string_view displayName) {
+    const AttrPool& attrs = actx.ctx().attrs();
+    if (f.has_attr(attrs, attr::Container)) {
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticContainerNotTemplate, f.range(), displayName);
+    }
+    const bool dependent = f.has_attr(attrs, attr::Dependent);
+    const bool releases = f.has_attr(attrs, attr::Releases);
+    if (f.m_isOperator) {
+        if (dependent || releases) {
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeIsNotSupported, f.range(), dependent ? attr::Dependent : attr::Releases);
+        }
+        return;
+    }
+    if (dependent) {
+        actx.registry().annotations().markDependentFunction(f.declId());
+    }
+    if (releases) {
+        actx.registry().annotations().markReleaseMethod(f.declId());
+    }
 }
 
 void materializeMemberSignatureTypes(AnalysisContext& actx, FuncDecl& f) {
@@ -233,6 +311,7 @@ TypeId resolveBaseTypeRef(AnalysisContext& actx, const AstNodeBase& typeNode, st
     const std::optional<TypeId> resolved = actx.types().resolveTypeRef(typeNode);
     if (!resolved.has_value() || *resolved == INVALID_TYPE_ID) {
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknown, typeNode.range(), baseName);
+        reportQualifiedNamespaceHint(actx, typeNode.range(), baseName);
         return INVALID_TYPE_ID;
     }
     return *resolved;
@@ -247,8 +326,12 @@ void checkSumMemberAttributes(AnalysisContext& actx, const AstNodePtr& member) {
     checkAttrApplicability(actx.ctx(), {a.m_type.get()}, AttrCarrier::TypeUsage);
 }
 
-void addSumTypeCountMethod(TypeSystem& reg, TypeId typeId) {
-    reg.methods().addMethod(typeId, "count", reg.interner().getOrCreateFunctionType(reg.read().getType(type::Int64), {}));
+void addSumTypeCountMethod(AnalysisContext& actx, TypeId typeId, std::uint32_t ownerHash) {
+    // R68: синтетический метод получает синтетическое объявление с валидным DeclId.
+    const DeclId syntheticDecl = syntheticDeclId(ownerHash, "sum.count:" + std::to_string(typeId.raw()));
+    actx.ctx().declCppFacts().setCppName(syntheticDecl, "count");
+    actx.registry().methods().addMethod(typeId, "count", actx.registry().interner().getOrCreateFunctionType(actx.registry().read().getType(type::Int64), {}),
+                                        syntheticDecl, {}, {}, {}, Visibility::Public);
 }
 
 TypeId resolveSumMemberAnnotationType(AnalysisContext& actx, const AstNodeBase& annotation, std::string_view containerKind, std::string_view containerName) {
@@ -266,7 +349,10 @@ bool finalizeSumTypeName(AnalysisContext& actx, NameResolutionPass& core, TypeId
     if (!bindTypeName(actx, core, name, sumTypeId, &declNode, declRange)) {
         return false;
     }
-    addSumTypeCountMethod(actx.registry(), sumTypeId);
+    const DeclId declIdentity = declarationIdOf(declNode);
+    EXPECT(declIdentity.isValid() && "sum type declaration must carry DeclId (assigned before semantics)");
+    const std::uint32_t ownerHash = declIdentity.ownerHash();
+    addSumTypeCountMethod(actx, sumTypeId, ownerHash);
     return true;
 }
 

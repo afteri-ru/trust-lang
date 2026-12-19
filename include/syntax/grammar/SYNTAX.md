@@ -104,11 +104,11 @@ try-оператор, ветви которого пишут `x = <хвост>`;
 
 | Декларация | Вид | C++-тип |
 |------------|-----|---------|
-| `x : &*Int32 := 5` / `x : @[reftype("shared")@] Int32 := 5` | shared | `trust::Shared<int32_t>` |
-| `&* x := 5` (маркер, без типа - авто-вывод pointee) | shared | `trust::Shared<...>` |
-| `&* x := 5:Int32` (маркер, тип через аннотацию литерала) | shared | `trust::Shared<int32_t>` |
-| `&! u : &! Int32` / `&! u := 10` | unique | `trust::StaticUnique<int32_t>` |
-| `&? w : &? Int32 := &? x` / `&? w := &? x` | weak | `trust::Weak<trust::Shared<int32_t>>` |
+| `x : &*Int32 := 5` / `x : @[reftype("shared")@] Int32 := 5` | shared | `std::shared_ptr<int32_t>` |
+| `&* x := 5` (маркер, без типа - авто-вывод pointee) | shared | `std::shared_ptr<...>` |
+| `&* x := 5:Int32` (маркер, тип через аннотацию литерала) | shared | `std::shared_ptr<int32_t>` |
+| `&! u : &! Int32` / `&! u := 10` | unique | `std::unique_ptr<int32_t>` |
+| `&? w : &? Int32 := &? x` / `&? w := &? x` | weak | `std::weak_ptr<int32_t>` |
 | `x : Int32` | value | `int32_t` |
 
 Избыточные и несогласованные формы:
@@ -128,23 +128,25 @@ try-оператор, ветви которого пишут `x = <хвост>`;
 (`weak reference requires a shared operand`).
 
 ```trust
-x : &* Int32 := 5;      # trust::Shared<int32_t> c_x(5) (вид у типа)
+x : &* Int32 := 5;      # std::shared_ptr<int32_t> c_x (вид у типа)
 &* x := 5:Int32;        # то же (вид у переменной, авто-вывод, аннотация литерала)
-&! u := 10:Int32;       # trust::StaticUnique<int32_t> (вид у переменной, авто-вывод)
-&? w := &? x;           # trust::Weak<trust::Shared<int32_t>> (weak из shared)
+&! u := 10:Int32;       # std::unique_ptr<int32_t> (вид у переменной, авто-вывод)
+&? w := &? x;           # std::weak_ptr<int32_t> (weak из shared)
 ```
 Одиночный `*` маркером вида ссылки не является (shared → `&*`, unique → `&!`); `*` остаётся
 только оператором разыменования в выражениях (см. 7.2). Одиночный `&` — маркер вида `dependent`
 (зависимая ссылка).
 
 Маркеры с суффиксом `^` (`&!^`/`&*^`/`&?^`) задают вид ссылки с **const-привязкой**:
-`x : &*^Int32` → `const trust::Shared<int32_t>`; `&*^ x := 5` — то же (вид у переменной).
+`x : &*^Int32` → `const std::shared_ptr<int32_t>`; `&*^ x := 5` — то же (вид у переменной).
 `^` на маркере умного вида — константность ПРИВЯЗКИ: перепривязка/перемещение запрещены, запись через
 хранимую ссылку (`*x = ...`) разрешена; константность ЦЕЛИ задаётся `&^`/`*^` или `^` у pointee
 (`@[reftype(shared)@] T^`).
 
-`locker` — **внутренний** вид (результат `lock()`/`lock_const()`); в объявлении он запрещён и даёт
-диагностику. Пользовательские виды задаются только маркерами `&`/`&!`/`&*`/`&?` или `@[reftype(...)@]`.
+Охраняемый доступ (результат `lock()`/`lock_const()`) — библиотечный тип `trust::Locker<T>` и ось
+guarded-контракта (`access=guarded`/`guard=locker`) `shared`/`weak`, а не вид ссылки: имени вида
+`locker` в `RefType` нет (`@[reftype("locker")]` — неизвестный вид, диагностика). Пользовательские виды
+задаются только маркерами `&`/`&!`/`&*`/`&?` или `@[reftype(...)@]`.
 
 ### 5.2. Справа/в выражении - взятие ссылки и доступ к значению
 
@@ -152,7 +154,7 @@ x : &* Int32 := 5;      # trust::Shared<int32_t> c_x(5) (вид у типа)
 |----------|-------|
 | `& expr` | Заём (borrow) lvalue: результат — зависимая ссылка `dependent` (C++ `T&`) из value/`dependent`/`shared`/`weak` (в т.ч. `& shared_var` → `dependent<shared<T>>`, НЕ weak); из `unique` — ошибка (монопольное владение: только move/swap). |
 | `&? expr` | Слабая ссылка (`weak`) ТОЛЬКО из `shared`; иной операнд — ошибка (`weak reference requires a shared operand`). |
-| `* expr` | Снять ОДИН уровень ссылки операнда. Для `shared` - доступ к ДАННЫМ через локер (`*(ref.lock())`, lock() бросает на истёкшей); для `weak` - UPGRADE во владеющую `shared` (`trust::Shared<PoT>::from_shared_ptr(ref.lock_shared())`, тот же объект; `**weak` даёт данные); для unique/ptr - `trust::checked_deref(c_u.get())` (БЕЗ UB на `nullptr`). `*` от value - ошибка. Прямое `weak → shared` (без `*w`) - ошибка (скрытый upgrade). |
+| `* expr` | Снять ОДИН уровень ссылки операнда. Для `shared` - доступ к ДАННЫМ через локер (`*(trust::lock(ref))`, lock() бросает на истёкшей); для `weak` - UPGRADE во владеющую `shared` (`trust::weak_upgrade(w)`, тот же объект; `**weak` даёт данные); для unique/ptr - `trust::checked_deref(c_u.get())` (БЕЗ UB на `nullptr`). `*` от value - ошибка. Прямое `weak → shared` (без `*w`) - ошибка (скрытый upgrade). |
 | `a :=: b` | Swap - интринсик обмена (`std::swap(a, b)`), возвращает `&a`; типы должны быть совместимы (не обязательно ссылки). Обмен САМИХ ссылок РАЗНЫХ видов (`a :=: b` для unique и shared) - ошибка; обмен ЗНАЧЕНИЙ между любыми ссылками - `*a :=: *b` (std::swap данных). |
 | `var :=: _` | Перемещение значения в discard (`std::move(var)`). |
 

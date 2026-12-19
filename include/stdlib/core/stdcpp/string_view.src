@@ -12,24 +12,24 @@ std:: {
         # view в буфер: @[dependent@] переносит контракт владения на переменную.
         @[dependent@]
         .data^(): @[reftype(ptr)@] Char^ := ...;
-        .front(): Char := ...;
-        .back(): Char := ...;
-        .at(i: UInt64): Char := ...;
+        .front^(): Char := ...;
+        .back^(): Char := ...;
+        .at^(i: UInt64): Char := ...;
         .remove_prefix(n: UInt64): Void := ...;
         .remove_suffix(n: UInt64): Void := ...;
-        .compare(s: @[reftype("ref")@] string_view^): Int32 := ...;
-        .substr(pos: UInt64, count: UInt64): string_view := ...;
-        .find(s: @[reftype("ref")@] string_view^): UInt64 := ...;
-        .rfind(s: @[reftype("ref")@] string_view^): UInt64 := ...;
-        .find_first_of(s: @[reftype("ref")@] string_view^): UInt64 := ...;
-        .find_last_of(s: @[reftype("ref")@] string_view^): UInt64 := ...;
+        .compare^(s: @[reftype("ref")@] string_view^): Int32 := ...;
+        .substr^(pos: UInt64, count: UInt64): string_view := ...;
+        .find^(s: @[reftype("ref")@] string_view^): UInt64 := ...;
+        .rfind^(s: @[reftype("ref")@] string_view^): UInt64 := ...;
+        .find_first_of^(s: @[reftype("ref")@] string_view^): UInt64 := ...;
+        .find_last_of^(s: @[reftype("ref")@] string_view^): UInt64 := ...;
         @::npos: UInt64 := ...;
         # C++20: starts_with/ends_with; C++23: contains. Декларативное требование стандарта — проверка на вызове.
         @[cpp_std("c++20")@]
-        .starts_with(prefix: @[reftype("ref")@] string_view^): Bool := ...;
+        .starts_with^(prefix: @[reftype("ref")@] string_view^): Bool := ...;
         @[cpp_std("c++20")@]
-        .ends_with(suffix: @[reftype("ref")@] string_view^): Bool := ...;
+        .ends_with^(suffix: @[reftype("ref")@] string_view^): Bool := ...;
         @[cpp_std("c++23")@]
-        .contains(s: @[reftype("ref")@] string_view^): Bool := ...;
+        .contains^(s: @[reftype("ref")@] string_view^): Bool := ...;
     };
 };

@@ -1,5 +1,7 @@
 #include "transpiler/emit/emit_ctx.hpp"
 
+#include "transpiler/emit/cpp_names.hpp"
+
 #include "ast/declaration_ids.hpp"
 #include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
@@ -135,7 +137,7 @@ std::string CppEmitContext::cppName(std::string_view trustName, CppEntityKind ki
         EXPECT(!symbol.empty() && "cppName: operator kind requires a registered system operator name");
         return operatorCppName(symbol, {});
     }
-    return trust::cppName(trustName, kind);
+    return trust::cppName(m_services.readTypes(), trustName, kind);
 }
 
 bool DeclFacts::isPublishedByHeader(const AstNodeBase* node) const {
@@ -191,13 +193,14 @@ void DeclFacts::registerStackCheck(const AstNodeBase& decl, StackCheckGuard guar
     stackCheck[id] = guard;
 }
 
-void DeclFacts::registerFunctionName(const AstNodeBase& decl, std::string cppName, std::string_view trustText) {
+void DeclFacts::registerFunctionName(const AstNodeBase& decl, std::string cppName, std::string_view trustText, std::string defaultScope) {
     const DeclId id = declarationIdOf(decl);
     if (!id.isValid()) {
         EXPECT(!decl.module.isValid() && "module declaration must carry DeclId (R23)");
         return;
     }
     functionNames[id] = std::move(cppName);
+    functionScopes[id] = std::move(defaultScope);
     userNamesByText[std::string(trustText)].add(id);
 }
 
@@ -210,12 +213,22 @@ TextLookup DeclFacts::lookupFunctionCppNameByText(std::string_view text) const {
     return lookupByText(userNamesByText, functionNames, text);
 }
 
+std::string_view DeclFacts::functionCppNameOf(DeclId decl) const noexcept {
+    const auto it = functionNames.find(decl);
+    return it == functionNames.end() ? std::string_view{} : std::string_view(it->second);
+}
+
+std::string_view DeclFacts::functionScopeOf(DeclId decl) const noexcept {
+    const auto it = functionScopes.find(decl);
+    return it == functionScopes.end() ? std::string_view{} : std::string_view(it->second);
+}
+
 std::string CppEmitContext::operatorCppName(std::string_view symbol, std::string_view trustNamespacePath) const {
     EXPECT(op::isImplementedOperator(symbol) && "operatorCppName: unknown operator symbol");
     const std::string cppOp = m_services.target().cppOperatorName(symbol);
     std::string out;
     if (!trustNamespacePath.empty()) {
-        out += utils::cppNamespacePath(trustNamespacePath);
+        out += namespaceCppPath(m_services.readTypes(), trustNamespacePath);
         out += "::";
     }
     out += cppOp;

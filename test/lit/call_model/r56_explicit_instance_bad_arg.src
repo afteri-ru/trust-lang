@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R56 (краш-регресс call-model): неверный тип аргумента явной формы instance-метода —
+# семантическая диагностика, а не ICE.
+\std();
+C ::= :Class{ add(n: Int32): Int32 := { return n; }; };
+@main(): Int32 := {
+    c := C();
+    @print("{}\n", C::add(c, "not-an-int"));
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error:

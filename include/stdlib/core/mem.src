@@ -1,6 +1,6 @@
 \mem;
 # mem.src - implementations of the built-in memory/reference wrapper types
-# (access policies, synchronized shared reference, static unique ownership, resource deleters).
+# (access policies, synchronized shared reference, shared/weak handle API, resource deleters).
 # Loaded explicitly via `\mem();` (or the umbrella `\std();`).
 
 @[include("@stdlib/trusted-cpp-sync.hpp")@]
@@ -15,24 +15,23 @@ AccessSingleThread = %trust::AccessSingleThread { };
 @[include("@stdlib/trusted-cpp-sync.hpp")@]
 AccessShared = %trust::AccessShared { };
 
-@[include("@stdlib/trusted-cpp.hpp")@]
-StaticUnique = %trust::StaticUnique { };
-
 # Handle-API ссылочных видов (`shared`/`weak`): объявляется декларативно в `.src`
 # (R15/E19), регистрируется в builtin-overlay маркера вида (SharedHandle/WeakHandle).
-# C++-тип обёртки (`Shared<T>`/`AccessShared<T,Policy>`/`Weak<...>`) по-прежнему рендерит
-# CppTypeRenderer по RefType/RefTypeData (R37); здесь — только сигнатуры и привязки членов.
-# `expired` — только у `weak`; у `shared` наличие проверяет `has_value`.
+# C++-типы (`std::shared_ptr<T>`/`std::weak_ptr<T>`/`AccessShared<T,Policy>`/`Weak<...>`) — целевые
+# факты `target` (R37); здесь — только сигнатуры.
+# Единый предикат наличия/жизни — `has_value` (для `weak` — `!expired()`); кодоген сводит его к
+# `trust::has_value(x)` (см. `trusted-cpp.hpp`), без ветвления по виду ссылки.
 @[include("@stdlib/trusted-cpp.hpp")@]
-SharedHandle = %trust::Shared {
+SharedHandle = %trust::SharedHandle {
     .has_value^(): Bool := %has_value ...;
+    @[releases@]
     .reset(): Void := %reset ...;
 };
 
 @[include("@stdlib/trusted-cpp.hpp")@]
-WeakHandle = %trust::Weak {
+WeakHandle = %trust::WeakHandle {
     .has_value^(): Bool := %has_value ...;
-    .expired^(): Bool := %expired ...;
+    @[releases@]
     .reset(): Void := %reset ...;
 };
 

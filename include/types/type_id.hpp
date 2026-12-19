@@ -11,6 +11,7 @@
 // компилятора НЕ расширяется, прочие переопределяемые runtime-заголовки ему не видны.
 
 #include <cstdint>
+#include <optional>
 
 #include "trust/type_state.hpp"
 #include "types/typekind.hpp"
@@ -32,10 +33,10 @@ constexpr uint8_t typeDataOf(TypeId id) noexcept {
 constexpr uint8_t typeDataOf(QualType state) noexcept {
     return typeDataOf(kindOf(state));
 }
-constexpr RefType typeRefOf(TypeId id) noexcept {
+constexpr std::optional<RefType> typeRefOf(TypeId id) noexcept {
     return typeRefOf(getTypeKind(id));
 }
-constexpr RefType typeRefOf(QualType state) noexcept {
+constexpr std::optional<RefType> typeRefOf(QualType state) noexcept {
     return typeRefOf(kindOf(state));
 }
 constexpr TypeClass typeClassOf(TypeId id) noexcept {
@@ -50,16 +51,19 @@ constexpr SizeUnit typeSizeUnitOf(TypeId id) noexcept {
 constexpr SizeUnit typeSizeUnitOf(QualType state) noexcept {
     return typeSizeUnitOf(kindOf(state));
 }
+/// Ось вида ссылки типа; тип без вида ссылки (значение) — `RefAxis::Value`.
 constexpr RefAxis refAxisOf(TypeId id) noexcept {
-    return refAxisOf(typeRefOf(id));
+    const std::optional<RefType> ref = typeRefOf(id);
+    return ref.has_value() ? refAxisOf(*ref) : RefAxis::Value;
 }
 constexpr RefAxis refAxisOf(QualType state) noexcept {
-    return refAxisOf(typeRefOf(state));
+    const std::optional<RefType> ref = typeRefOf(state);
+    return ref.has_value() ? refAxisOf(*ref) : RefAxis::Value;
 }
 
 /// true, если константность относится к ЦЕЛИ: низкоуровневый const pointee
 /// (`const T*`/`const T&`/`shared<const T>`, bit 26 identity) ЛИБО top-level const у невладеющего
-/// view (`&^`/`*^`). У умных видов (shared/weak/unique/locker) top-level const — константность
+/// view (`&^`/`*^`). У умных видов (shared/weak/unique) top-level const — константность
 /// ПРИВЯЗКИ (перепривязка запрещена), целью не является: запись `*ref` разрешена (REFType.md §15.3).
 /// Единственный предикат канона «константность цели» — используется и проверкой присваивания,
 /// и проекцией pointee при разыменовании.
@@ -68,14 +72,15 @@ constexpr RefAxis refAxisOf(QualType state) noexcept {
         return false;
     }
     const TypeId id = state.getTypeId();
-    return hasPointeeConstFlag(getTypeKind(id)) || (isViewRefKind(typeRefOf(id)) && state.isConst());
+    const std::optional<RefType> ref = typeRefOf(id);
+    return hasPointeeConstFlag(getTypeKind(id)) || (ref.has_value() && isViewRefKind(*ref) && state.isConst());
 }
 
 /// Единственный предикат «тип несёт ссылочный вид» (fast-path бит или составной RefTypeData):
 /// вид ссылки читается из TypeKind, поэтому покрывает оба представления. Алиас наследует RefType
 /// базы, канонизация не требуется. INVALID → false.
 [[nodiscard]] constexpr bool isReferenceType(TypeId id) noexcept {
-    return id != INVALID_TYPE_ID && typeRefOf(id) != RefType::kValue;
+    return id != INVALID_TYPE_ID && typeRefOf(id).has_value();
 }
 
 /// registry_index обязан влезать в 24 бита (kMaxTypeIndex); новые индексы проверяет

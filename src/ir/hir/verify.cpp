@@ -170,14 +170,16 @@ void checkVarDecl(Walk& walk, const VarDecl& var) {
 }
 
 void checkCall(Walk& walk, const CallExpr& call) {
-    // Кодоген печатает приведения СТРОГО по `argCasts` в порядке аргументов вызова.
-    if (call.argCasts.empty()) {
+    // Кодоген печатает приведения СТРОГО по `CallResolution::argumentCasts` в порядке аргументов вызова.
+    const std::span<const TypeId> argumentCasts = call.callResolution.argumentCasts();
+    if (argumentCasts.empty()) {
         return;
     }
-    const std::size_t count = call.boundArgs.has_value() ? call.boundArgs->size() : (call.m_args.has_value() ? call.m_args->size() : 0);
-    if (call.argCasts.size() != count) {
+    const std::size_t count =
+        call.callResolution.hasBoundArguments() ? call.callResolution.boundArgumentCount() : (call.m_args.has_value() ? call.m_args->size() : 0);
+    if (argumentCasts.size() != count) {
         walk.violation =
-            std::format("HIR verify: call argCasts has {} entries, but the call has {} argument slot(s){}", call.argCasts.size(), count, originNote(call));
+            std::format("HIR verify: call argumentCasts has {} entries, but the call has {} argument slot(s){}", argumentCasts.size(), count, originNote(call));
     }
 }
 

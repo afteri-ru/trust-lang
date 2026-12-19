@@ -6,6 +6,6 @@
 @main():Int32 := {
     v : Int32 := 5;
     r : &Int32 := &^ v;
-    return *r;
+    return r;
 };
 # CHECK: error: cannot make a non-const reference '$r' from a const reference

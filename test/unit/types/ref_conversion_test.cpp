@@ -4,6 +4,7 @@
 
 #include "types/type/ref_conversion.hpp"
 #include "types/type/ref_operation.hpp"
+#include "types/access_policy.hpp"
 #include "session/context.hpp"
 #include "types/type_system.hpp"
 #include "types/typekind.hpp"
@@ -11,34 +12,34 @@
 #include "gtest/gtest.h"
 
 #include <array>
+#include <cstddef>
 #include <memory>
+#include <optional>
 
 namespace trust {
 namespace {
 
-constexpr std::array<RefType, 11> kAllKinds = {
-#define TRUST_REF_CONVERSION_TEST_KIND(kind, name, value, cpp) RefType::kind,
-    TRUST_REF_TYPE_TYPES(TRUST_REF_CONVERSION_TEST_KIND)
-#undef TRUST_REF_CONVERSION_TEST_KIND
+// Все формы конверсии в позиции: индекс 0 — ЗНАЧЕНИЕ (вида ссылки нет), далее — виды `kAllKinds`.
+constexpr std::optional<RefType> kAllForms[] = {std::nullopt,
+#define TRUST_REF_CONVERSION_TEST_FORM(kind, name, value) RefType::kind,
+                                                TRUST_REF_TYPE_TYPES(TRUST_REF_CONVERSION_TEST_FORM)
+#undef TRUST_REF_CONVERSION_TEST_FORM
 };
 
-// Спецификация конверсии в позиции (строки — `from`, столбцы — `to`, порядок `kAllKinds`):
+// Спецификация конверсии в позиции (строки — `from`, столбцы — `to`, порядок `kAllForms`):
 // value↔ref следует конвертации значения/ref-вида, ref↔ref — совместимости оси/владельца
 // (view-виды и умные виды не смешиваются; weak не становится shared; unique не копируется).
 // Таблица записана ЛИТЕРАЛЬНО, независимо от реализации `refConversionRule`.
-constexpr bool kExpectedAllowed[11][11] = {
-    //             val    sh     wk     un     ptr    mptr   ref    rref   ptrptr lock   dep
-    /* value   */ {true, true, false, true, true, true, true, true, true, true, true},
-    /* shared  */ {false, true, false, false, false, false, false, false, false, false, false},
-    /* weak    */ {false, false, true, false, false, false, false, false, false, false, false},
-    /* unique  */ {false, false, false, false, false, false, false, false, false, false, false},
-    /* ptr     */ {false, false, false, false, true, false, true, true, true, false, true},
-    /* mptr    */ {false, false, false, false, false, true, false, false, false, false, false},
-    /* ref     */ {true, false, false, false, true, false, true, true, true, false, true},
-    /* rref    */ {false, false, false, false, true, false, true, true, true, false, true},
-    /* ptrptr  */ {false, false, false, false, true, false, true, true, true, false, true},
-    /* locker  */ {false, false, false, false, false, false, false, false, false, true, false},
-    /* depend  */ {true, false, false, false, true, false, true, true, true, false, true},
+constexpr bool kExpectedAllowed[8][8] = {
+    //             val    sh     wk     un     ptr    mptr   ref    rref
+    /* value */ {true, true, false, true, true, true, true, true},
+    /* shared */ {false, true, false, false, false, false, false, false},
+    /* weak */ {false, false, true, false, false, false, false, false},
+    /* unique */ {false, false, false, false, false, false, false, false},
+    /* ptr */ {false, false, false, false, true, false, true, true},
+    /* mptr */ {false, false, false, false, false, true, false, false},
+    /* ref */ {true, false, false, false, true, false, true, true},
+    /* rref */ {false, false, false, false, true, false, true, true},
 };
 
 class RefConversionTest : public ::testing::Test {
@@ -48,16 +49,16 @@ class RefConversionTest : public ::testing::Test {
         m_ctx.setTypes(m_types.get());
     }
 
-    TypeId typeFor(RefType kind) {
+    TypeId typeFor(std::optional<RefType> kind) {
         TypeSystem& reg = *m_types;
         const TypeId base = reg.read().getType("Int32");
-        if (kind == RefType::kValue) {
+        if (!kind.has_value()) {
             return base;
         }
-        if (kind == RefType::kMptr) {
+        if (*kind == RefType::kMptr) {
             return reg.interner().getOrCreateMemberPointerType(base, base);
         }
-        return reg.interner().applyRefType(base, kind);
+        return reg.interner().applyRefType(base, *kind);
     }
 
     Context m_ctx;
@@ -66,17 +67,17 @@ class RefConversionTest : public ::testing::Test {
 
 TEST_F(RefConversionTest, MatrixMatchesSpecification) {
     const TypeReadModel& reg = m_ctx.readTypes();
-    for (const RefType fromKind : kAllKinds) {
-        for (const RefType toKind : kAllKinds) {
-            const TypeId from = typeFor(fromKind);
-            const TypeId to = typeFor(toKind);
-            ASSERT_NE(from, INVALID_TYPE_ID) << refTypeName(fromKind);
-            ASSERT_NE(to, INVALID_TYPE_ID) << refTypeName(toKind);
+    for (std::size_t i = 0; i < std::size(kAllForms); ++i) {
+        for (std::size_t j = 0; j < std::size(kAllForms); ++j) {
+            const TypeId from = typeFor(kAllForms[i]);
+            const TypeId to = typeFor(kAllForms[j]);
+            ASSERT_NE(from, INVALID_TYPE_ID) << refKindLabel(kAllForms[i]);
+            ASSERT_NE(to, INVALID_TYPE_ID) << refKindLabel(kAllForms[j]);
             const RefOperationRule actual = refConversionRule(reg, from, to);
-            const bool expectedAllowed = kExpectedAllowed[static_cast<int>(fromKind)][static_cast<int>(toKind)];
-            EXPECT_EQ(actual.allowed, expectedAllowed) << refTypeName(fromKind) << " -> " << refTypeName(toKind);
+            const bool expectedAllowed = kExpectedAllowed[i][j];
+            EXPECT_EQ(actual.allowed, expectedAllowed) << refKindLabel(kAllForms[i]) << " -> " << refKindLabel(kAllForms[j]);
             if (!expectedAllowed) {
-                EXPECT_NE(actual.diagnostic, RefOpDiagnostic::kNone) << refTypeName(fromKind) << " -> " << refTypeName(toKind);
+                EXPECT_NE(actual.diagnostic, RefOpDiagnostic::kNone) << refKindLabel(kAllForms[i]) << " -> " << refKindLabel(kAllForms[j]);
             }
         }
     }
@@ -84,7 +85,7 @@ TEST_F(RefConversionTest, MatrixMatchesSpecification) {
 
 TEST_F(RefConversionTest, DiagnosticKeysForDeniedConversions) {
     const TypeReadModel& reg = m_ctx.readTypes();
-    const TypeId value = typeFor(RefType::kValue);
+    const TypeId value = typeFor(std::nullopt);
     const TypeId shared = typeFor(RefType::kShared);
     const TypeId weak = typeFor(RefType::kWeak);
     const TypeId unique = typeFor(RefType::kUnique);
@@ -135,6 +136,40 @@ TEST_F(RefConversionTest, NestedPointeeValueWraps) {
     EXPECT_FALSE(isRefValueWrapConversion(reg, unique, uniqueOfUnique));
     EXPECT_EQ(refConversionRule(reg, unique, sharedOfUnique).diagnostic, RefOpDiagnostic::kOwnershipMismatch);
     EXPECT_EQ(refConversionRule(reg, unique, uniqueOfUnique).diagnostic, RefOpDiagnostic::kCopyUnique);
+
+    // `T&` как значение: `ref<shared<T>>` → `shared<T>` (копия хендла) разрешена;
+    // `ref<unique<T>>` → `unique<T>` — запрещена (unique move-only).
+    const TypeId refOfShared = m_types->interner().applyRefType(innerShared, RefType::kRef);
+    const TypeId refOfUnique = m_types->interner().applyRefType(unique, RefType::kRef);
+    EXPECT_TRUE(refConversionRule(reg, refOfShared, innerShared).allowed);
+    const RefOperationRule copyUniqueFromRef = refConversionRule(reg, refOfUnique, unique);
+    EXPECT_FALSE(copyUniqueFromRef.allowed);
+    EXPECT_EQ(copyUniqueFromRef.diagnostic, RefOpDiagnostic::kCopyUnique);
+}
+
+TEST_F(RefConversionTest, LockMismatchDenied) {
+    TypeSystem& reg = *m_types;
+    const TypeId int32 = reg.read().getType("Int32");
+    const TypeId mutex = reg.read().getType("AccessMutex");
+    const TypeId rw = reg.read().getType("AccessRwMutex");
+    ASSERT_NE(mutex, INVALID_TYPE_ID);
+    ASSERT_NE(rw, INVALID_TYPE_ID);
+    const QualType base = QualType::fromTypeId(int32);
+    const TypeId plain = reg.interner().applyRefType(base, RefType::kShared).getTypeId();
+    const TypeId withMutex = reg.interner().applyRefType(base, RefType::kShared, INVALID_TYPE_ID, mutex).getTypeId();
+    const TypeId withRw = reg.interner().applyRefType(base, RefType::kShared, INVALID_TYPE_ID, rw).getTypeId();
+    const TypeReadModel& model = m_ctx.readTypes();
+
+    EXPECT_EQ(effectiveLockOf(reg.read().store(), plain), INVALID_TYPE_ID);
+    EXPECT_EQ(effectiveLockOf(reg.read().store(), withMutex), mutex);
+    EXPECT_TRUE(refConversionRule(model, withMutex, withMutex).allowed);
+
+    const RefOperationRule toPlain = refConversionRule(model, withMutex, plain);
+    EXPECT_FALSE(toPlain.allowed);
+    EXPECT_EQ(toPlain.diagnostic, RefOpDiagnostic::kLockMismatch);
+    const RefOperationRule mutexToRw = refConversionRule(model, withMutex, withRw);
+    EXPECT_FALSE(mutexToRw.allowed);
+    EXPECT_EQ(mutexToRw.diagnostic, RefOpDiagnostic::kLockMismatch);
 }
 
 } // namespace

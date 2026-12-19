@@ -1,4 +1,5 @@
 #include "transpiler/transpiler_test_fixture.hpp"
+#include "support/test_decl_ids.hpp"
 
 namespace trust {
 TEST_F(TranspilerTest, GenerateSemicolonStmtSimpleAssign) {
@@ -17,7 +18,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtSimpleAssign) {
     seq.push_back(std::move(b));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_assign.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -59,7 +60,7 @@ TEST_F(TranspilerTest, GenerateCallExprInInitializer) {
     seq.push_back(std::move(xVar));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_call.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -89,7 +90,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundAdd) {
     seq.push_back(std::move(b));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_add.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -121,7 +122,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundSub) {
     seq.push_back(std::move(b));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_sub.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -153,7 +154,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundMul) {
     seq.push_back(std::move(b));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_mul.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -185,7 +186,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundDiv) {
     seq.push_back(std::move(b));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_div.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -217,7 +218,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundRem) {
     seq.push_back(std::move(b));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_rem.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -253,7 +254,7 @@ TEST_F(TranspilerTest, GenerateExprIntDiv) {
     seq.push_back(std::move(b));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_intdiv.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -286,7 +287,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundIntDiv) {
     seq.push_back(std::move(b));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_intdiv_assign.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -323,7 +324,7 @@ TEST_F(TranspilerTest, GenerateFuncDeclInt8Param) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        runner.run(seq); // register function name, result ignored for codegen test
+        test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"); // register function name, result ignored for codegen test
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_func.cpp", true);
@@ -374,7 +375,7 @@ TEST_F(TranspilerTest, GenerateFuncDeclTyped) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        runner.run(seq); // register function name, result ignored for codegen test
+        test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"); // register function name, result ignored for codegen test
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_func2.cpp", true);
@@ -408,7 +409,7 @@ TEST_F(TranspilerTest, GenerateFuncDeclForward) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        runner.run(seq); // register function name, result ignored for codegen test
+        test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"); // register function name, result ignored for codegen test
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_forward.cpp", true);
@@ -447,7 +448,7 @@ TEST_F(TranspilerTest, GenerateForwardFuncDeclInt32) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        ASSERT_TRUE(runner.run(seq));
+        ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_forward_int32.cpp", true);
@@ -476,7 +477,7 @@ TEST_F(TranspilerTest, GenerateForwardVarDecl) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        ASSERT_TRUE(runner.run(seq));
+        ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_fwdvar.cpp", true);
@@ -505,7 +506,7 @@ TEST_F(TranspilerTest, GenerateThrowStmt) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        runner.run(seq);
+        test::runTestSemantic(runner, seq, "\\unit-codegen-stmt");
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_throw.cpp", true);
@@ -530,7 +531,7 @@ TEST_F(TranspilerTest, GenerateThrowEmptyRejected) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        runner.run(seq);
+        test::runTestSemantic(runner, seq, "\\unit-codegen-stmt");
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_throw_empty.cpp", true);
@@ -566,7 +567,7 @@ TEST_F(TranspilerTest, GenerateTryCatchStmt) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        runner.run(seq);
+        test::runTestSemantic(runner, seq, "\\unit-codegen-stmt");
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_trycatch.cpp", true);
@@ -593,7 +594,7 @@ TEST_F(TranspilerTest, GenerateStandaloneLiteral) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        runner.run(seq);
+        test::runTestSemantic(runner, seq, "\\unit-codegen-stmt");
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_literal.cpp", true);
@@ -617,7 +618,7 @@ TEST_F(TranspilerTest, GenerateStandaloneStringLiteral) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        runner.run(seq);
+        test::runTestSemantic(runner, seq, "\\unit-codegen-stmt");
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_str_literal.cpp", true);
@@ -668,7 +669,7 @@ TEST_F(TranspilerTest, GenerateSequenceWalk) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        runner.run(seq);
+        test::runTestSemantic(runner, seq, "\\unit-codegen-stmt");
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_seq.cpp", true);
@@ -695,7 +696,7 @@ TEST_F(TranspilerTest, GenerateStringWithEscapedQuote) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        runner.run(seq);
+        test::runTestSemantic(runner, seq, "\\unit-codegen-stmt");
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_esc.cpp", true);
@@ -722,7 +723,7 @@ TEST_F(TranspilerTest, GenerateConstAttrUnchanged) {
 
     {
         SemanticPassRunner runner(m_ctx, *m_types);
-        runner.run(seq);
+        test::runTestSemantic(runner, seq, "\\unit-codegen-stmt");
     }
 
     MapperFile out_idx = m_ctx.source().addOutput("test_mut.cpp", true);
@@ -748,7 +749,7 @@ TEST_F(TranspilerTest, GenerateTypeNameExprIsError) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    EXPECT_FALSE(runner.run(seq));
+    EXPECT_FALSE(test::runTestSemantic(runner, seq, "\\unit-codegen-stmt"));
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 

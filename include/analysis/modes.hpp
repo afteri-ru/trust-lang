@@ -13,7 +13,7 @@
 // НЕ обращаются к `diag::Options`/`FlagKind` — это снимает зависимости transpiler → semantic
 // и solver → semantic.
 
-#include "types/intrinsics.hpp"
+#include "analysis/builtin_catalog.hpp"
 
 #include <cstddef>
 #include <optional>

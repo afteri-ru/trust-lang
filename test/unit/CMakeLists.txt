@@ -32,6 +32,7 @@ set(TEST_SOURCES
     sourcemap/range_order_test.cpp
     builddriver/cpp_diagnostics_test.cpp
     toolchain/ccache_launcher_test.cpp
+    toolchain/manifest_export_test.cpp
     transpiler/src_map_cli_test.cpp
     attrs/parse_test.cpp
     attrs/attr_args_test.cpp
@@ -71,6 +72,7 @@ set(TEST_SOURCES
     target/cpp_standard_test.cpp
     target/cpp_features_test.cpp
     target/cpp_include_test.cpp
+    target/ref_cpp_facts_test.cpp
     target/triple_test.cpp
     verify/report_test.cpp
     verify/certificate_test.cpp
@@ -119,6 +121,8 @@ set(TEST_SOURCES
     semantic/pod_predicate_test.cpp
     semantic/internal_error_policy_test.cpp
     semantic/arg_casts_test.cpp
+    semantic/ref_kind_test.cpp
+    semantic/call_model_selection_test.cpp
     semantic/verify_typed_ast_test.cpp
     transpiler/codegen_literal_test.cpp
     transpiler/codegen_stmt_test.cpp
@@ -142,10 +146,14 @@ set(TEST_SOURCES
     types/group_test.cpp
     types/type_invariant_test.cpp
     types/type_identity_test.cpp
+    types/builtin_callables_test.cpp
     types/type_traits_test.cpp
     types/reftype_test.cpp
     types/ref_operation_test.cpp
+    types/ref_modifiers_test.cpp
     types/ref_conversion_test.cpp
+    types/reference_contract_test.cpp
+    types/ref_type_names_test.cpp
     types/type_method_test.cpp
     types/method_key_test.cpp
     types/call_signature_test.cpp
@@ -161,6 +169,7 @@ set(TEST_SOURCES
     types/type_relation_test.cpp
     types/array_type_test.cpp
     types/type_predicates_test.cpp
+    types/dependent_type_test.cpp
     types/tensor_type_test.cpp
     types/tensor_broadcast_test.cpp
     types/native_type_test.cpp
@@ -191,15 +200,9 @@ set(TEST_SOURCES
     runtime/unicode_codec_test.cpp
     runtime/enum_test.cpp
     runtime/stack_check_runtime_test.cpp
-    runtime/trusted_cpp_test.cpp
-    runtime/trusted_cpp_shared_test.cpp
-    runtime/trusted_cpp_shared_weak_test.cpp
+    runtime/trusted_cpp_helpers_test.cpp
+    runtime/intrusive_ptr_test.cpp
     runtime/trusted_cpp_sync_covariance_test.cpp
-    runtime/trusted_cpp_correctness_test.cpp
-    runtime/trusted_cpp_unique_test.cpp
-    runtime/trusted_cpp_concepts_test.cpp
-    runtime/trusted_cpp_selfref_test.cpp
-    runtime/trusted_cpp_api_test.cpp
     lsp/lsp_handler_test.cpp
     lsp/lsp_header_navigation_test.cpp
     lsp/lsp_hover_test.cpp

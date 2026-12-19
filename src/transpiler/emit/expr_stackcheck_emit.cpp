@@ -41,8 +41,7 @@ std::optional<std::string> ExprEmitter::stackCheckExpr(const CallExpr& n) {
     }
     // Защищаемые функции собраны при эмиссии их объявлений и сайтов импорта
     // (DeclEmitter -> m_declFacts.stackCheck); ключ — `DeclId` ОБЪЯВЛЕНИЯ callee (не адрес/текст).
-    const auto* calleeIdent = n.m_callee->as<IdentName>();
-    const DeclId calleeDecl = (calleeIdent != nullptr && calleeIdent->resolvedDecl != nullptr) ? declarationIdOf(*calleeIdent->resolvedDecl) : DeclId{};
+    const DeclId calleeDecl = n.selection.callee;
     const StackCheckGuard* guard = m_ectx.m_declFacts.findStackCheck(calleeDecl);
     if (guard == nullptr) {
         return std::nullopt;

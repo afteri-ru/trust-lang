@@ -6,6 +6,7 @@
 #include "types/func/fn_identity.hpp"
 #include "types/group.hpp"
 #include "types/registry/builtin_registry.hpp"
+#include "types/registry/callable_registry.hpp"
 #include "types/registry/method_table.hpp"
 #include "types/registry/type_code_cache.hpp"
 #include "types/registry/type_name_index.hpp"
@@ -21,16 +22,19 @@
 namespace trust {
 
 class TypeSystem;
+class TypeAnnotationFacts;
 
 class TypeReadModel {
   public:
     TypeReadModel(const TypeStore& store, const TypeNameIndex& names, const TypePrinter& printer, const BuiltinRegistry& builtins, const MethodTable& methods,
-                  TypeCodeCache& codes) noexcept
+                  const CallableRegistry& callables, const TypeAnnotationFacts& annotations, TypeCodeCache& codes) noexcept
     : m_store(store)
     , m_names(names)
     , m_printer(printer)
     , m_builtins(builtins)
     , m_methods(methods)
+    , m_callables(callables)
+    , m_annotations(annotations)
     , m_codes(codes) {}
 
     TypeReadModel(const TypeSystem& registry) noexcept;
@@ -46,6 +50,9 @@ class TypeReadModel {
     [[nodiscard]] const TypePrinter& printer() const noexcept { return m_printer; }
     [[nodiscard]] const BuiltinRegistry& builtins() const noexcept { return m_builtins; }
     [[nodiscard]] const MethodTable& methods() const noexcept { return m_methods; }
+    [[nodiscard]] const CallableRegistry& callables() const noexcept { return m_callables; }
+    /// Факты объявлений типа (метки семантики: dependent/container/ref-contract/hash-contract).
+    [[nodiscard]] const TypeAnnotationFacts& annotations() const noexcept { return m_annotations; }
 
     /// Неизвестное имя — FAULT: fallback-типа не существует.
     [[nodiscard]] TypeId getType(std::string_view name) const {
@@ -56,6 +63,10 @@ class TypeReadModel {
     }
     [[nodiscard]] std::optional<TypeId> findType(const StorageKey& key) const noexcept { return m_names.find(key); }
     [[nodiscard]] std::optional<TypeId> findType(std::string_view name) const noexcept { return m_names.findExportByName(name); }
+    /// См. `TypeNameIndex::hasCppTypeInScope`: пользовательский C++-тип в области (scopePath, name).
+    [[nodiscard]] bool hasCppTypeInScope(std::string_view scopePath, std::string_view name) const noexcept {
+        return m_names.hasCppTypeInScope(scopePath, name);
+    }
     void forEachType(const std::function<void(const StorageKey&, std::string_view, bool)>& cb) const { m_names.forEachNamedType(cb); }
 
   private:
@@ -64,6 +75,8 @@ class TypeReadModel {
     const TypePrinter& m_printer;
     const BuiltinRegistry& m_builtins;
     const MethodTable& m_methods;
+    const CallableRegistry& m_callables;
+    const TypeAnnotationFacts& m_annotations;
     TypeCodeCache& m_codes;
 };
 

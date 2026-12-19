@@ -19,6 +19,8 @@
   экспортируемого типа — `ModuleExport` (модуль в ключе); ПЛОСКИЙ ключ — привязка сайта импорта.
   Встроенные имена — ОТДЕЛЬНЫЙ процессный домен (`BuiltinTypeCore`): `findType(StorageKey)` ищет
   пользовательский реестр, затем — только для `Exported` без namespace — встроенные.
+  `hasCppTypeInScope(scopePath, name)` — scope-aware предикат extension-namespace (пользовательский
+  C++-тип в области; исключает builtin/native/private/protected).
 - **⚠ `nominalCppName` квалифицирует имя ТОЛЬКО namespace-путём типа** (модуль в C++-имя НЕ входит —
   ABI прозрачен; изоляция типов — области имён программиста). `declareRecord` идемпотентен ТОЛЬКО в
   пределах одного файла (другой файл ⇒ другой `TypeId`, а не `duplicate type name`);

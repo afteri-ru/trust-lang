@@ -1,8 +1,8 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Группа-конъюнкция: AND внутри ветки (`&&`) + обязательный ПРОВЕРЯЕМЫЙ комментарий
-# `/* trust-conjunction */`. Идентичность набора от ПОРЯДКА членов группы не зависит (AND коммутативна:
-# `(:IView,:IView2)` == `(:IView2,:IView)`); C++-проекция для inline-группы повторяет порядок записи.
+# Требования-МЕТОДЫ структурной границы (в т.ч. группы-конъюнкции) проверяются семантикой
+# в области объявления ограниченной сущности (R66: их может обеспечить свободная функция);
+# в C++-constraint они не переносятся — constraint не сужается/не отвергает принятый trust тип.
 :IView ::= :Class{ v():Int32 := { @return 3; }; };
 :IView2 ::= :Class{ w():Int32 := { @return 4; }; };
 
@@ -13,7 +13,7 @@
 
 @main() := { return 0; }
 
-# CHECK: requires ((/* trust-conjunction */ requires(I p) { { p.v() } -> std::convertible_to<int32_t>; } && requires(I p) { { p.w() } -> std::convertible_to<int32_t>; })) int32_t f(I x)
-# CHECK: requires ((/* trust-conjunction */ requires(I2 p) { { p.w() } -> std::convertible_to<int32_t>; } && requires(I2 p) { { p.v() } -> std::convertible_to<int32_t>; })) int32_t g(I2 x)
-# Одноэлементная группа `(:IView)` — ОБЫЧНАЯ одиночная ветка (нет комментария конъюнкции).
-# CHECK: requires ((requires(J p) { { p.v() } -> std::convertible_to<int32_t>; })) int32_t h(J x)
+# CHECK: template <typename I> int32_t f(I x)
+# CHECK: template <typename I2> int32_t g(I2 x)
+# CHECK: template <typename J> int32_t h(J x)
+# CHECK-NOT: requires(

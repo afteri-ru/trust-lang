@@ -2,7 +2,7 @@
 
 > scope: include/ast/nodes
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -12,9 +12,17 @@
 
 ## Facts and invariants
 
-- **⚠ `CallExpr::boundArgs` — записи `BoundArgument{value, defaultDecl}` (R14):** узел значения
+- **⚠ Идентичность узла-объявления:** `DeclId` хранится на объявлении (`Decl`) или на `TypeDecl`-обёртке
+  (alias без объявления-ребёнка); обобщённый аксессор узла — `declarationIdOf(node)`, типизированный —
+  `Decl::declId()`. У `TypeDecl` с телом приоритет всегда у объявления-ребёнка (одна идентичность на
+  объявление). Вычисление идентичности по адресу запрещено; синтетика получает `DeclId` только через
+  `location::syntheticDeclId` (детерминированный ключ, зарезервированный диапазон).
+- **⚠ Выбор вызова, аргументные факты и план рантайм-выбора — единственные факты на узле вызова:** `CallResolution callResolution` (аргументные факты: `boundArguments`, `argumentCasts`, `templateArguments`, `isExplicitTemplateArgsRequired`, `isNativeOverloadResolved`; поля приватны, чтение только через аксессоры, запись — писательский API семантики; писатель — семантика; на `CallExpr`/`Binary`/`RefTakeExpr`/`RefMakeExpr`/`DictLiteralNode`) и `CallSelection selection` на `CallExpr`/`Binary` (вкл. `MemberAccess`)/`RefTakeExpr`/`DictLiteralNode` (`callee` — `CallableId`=`DeclId` выбранной сущности, зарегистрированной в `CallableRegistry` (`CallableOverload` либо `BuiltinOp`), `effectiveSignature` — эффективная сигнатура, `axes` — ортогональные оси формы вызова (`CallAxes`: `CallSyntax` — direct/dot/explicit-instance/qualified-static/explicit-template; `CallCalleeKind` — function/operator/conversion/constructor/aggregate/indirect; метод — `function` с `methodOwner`; ctor включает альтернативу `:Variant`; `aggregate` — без callable; `indirect` — callee-выражение), `methodOwner` — владелец объявления метода (для qualified-static — тип-владелец статического члена); писатель — семантика через единый writer-API (`applyCallSelection` для именуемой формы, `applyAggregateSelection`/`applyIndirectSelection` — без `callee`, `finalizeResolvedCall` — из `CallOutcome`), прямые присваивания полей `selection` запрещены, кодоген читает); `RuntimeDispatchPlan runtimeDispatch` (R67: `kind` `kVariant`/`kTypeSet`, альтернативы с `alternativeIndex` в носителе, `axes` — те же оси, `decl` — `CallableId` реализации, `methodOwner`, `argumentCasts`, `templateArguments`; строкового `callee` нет; писатель — `semantic::planClosedDispatch`, читатель — `transpiler`). Второго представления формы нет. Оси описывают ТОЛЬКО форму выражения/проекции вызова (имя по `DeclId` или callee-выражение для `isValueCalleeCall`); категория callee (объявленная перегрузка либо builtin-операция: intrinsic/runtime-символ) читается из записи `Callable` по `DeclId` (`builtinOpOf`), а не из осей (R68); tensor-методы, call-operator и variant-конструктор — синтетические `CallableOverload`-объявления, `std::format` — синтетическое объявление с `signatureDependent`; понижение аргументов (print/format/варargs-runtime) — факт записи `Callable` (`argumentLowering`). `IdentName::resolvedDecl` — узел объявления для value-ссылок/имени; `resolvedBuiltin` — идентичность встроенной вызываемой операции (`DeclId` дескриптора каталога); `resolvedStaticOwner` — тип-владелец квалифицированного члена `Type::member` (статическая ссылка/вызов и явная instance-форма).
+- **⚠ `CallResolution::boundArguments` — записи `BoundArgument{value, defaultDecl}` (R14):** узел значения
   невладеющий; `defaultDecl` валиден ⇔ аргумент подставлен из default-выражения объявления. Кодоген
   эмитит для такого слота вызов аксессора (не выражение). Единая проекция — `ast/value_slots.hpp`.
+  Материализованный формат-вызов хранит формат-строку как `boundArguments[0]` (ссылка на узел callee:
+  литерал или выражение runtime-строки) — отдельного поля формат-строки в `CallSelection` нет.
 - **⚠ Наборы типов (`:A + :B`) — узел `Sequence` (kind `TypeSet`), НЕ отдельный класс:** члены — `TypeSetMember`,
   знак — в тексте. Разворота в N `FuncDecl` нет: комбинации проверяет семантика; в кодоген набор попадает
   только как ЗНАЧЕНИЕ и даёт явную ошибку.
@@ -25,7 +33,7 @@
   СЕМАНТИКА (до ссылочной ветки).
 - **⚠ `<T...>` у `FuncDecl`/`RecordDecl`/`ClassDecl` — `Parameter::isTypePack`/`TemplateParam::isTypePack`:** обязан сохраняться из
   `pterm->m_isPack` при построении template-параметров.
-- **⚠ Роль позиции списка — типизированный УЗЕЛ, не поле-форма (вместо единого ArgNode):**
+- **⚠ Роль позиции списка — типизированный УЗЕЛ, не поле-форма:**
   `Parameter` (`m_params`, плюс `resultType`/`isTypePack`), `TemplateParam` (`m_templateParams`,
   `m_type`/`isTypePack`/`isValueTemplateParam`/`isTemplateDefault`), `Capture` (`m_captures`,
   `m_refCapture`/`resolvedDecl`), `CallArgument` (kind `PositionalArgument`/`NamedArgument`,
@@ -67,15 +75,17 @@
   `ptr`/`shared` (не `:Any`). `VarDecl::m_isMatchBinding` → `initKind()==Bound` (значение даёт конструкция).
 - **Переполнение — `Binary::m_overflowCheck`:** классифицирует семантика, кодоген читает; `nullopt` — вне
   класса, `true` — знаковая машинная.
-- **⚠ `CallExpr::resolvedSignature` — ЭФФЕКТИВНАЯ сигнатура вызова** (подставленные типы, пак развёрнут):
-  авторитетна для арности/типизации и — через `argCasts` — для приведения аргументов. Ставится и для
-  МЕТОДОВ; `boundArgs` — элементы `CallArgument::m_value` в порядке параметров (кодоген — вместо `m_args`).
-- **⚠ `argCasts` (CallExpr/Binary) — материализованные цели неявных конверсий** (`materializeArgCasts`);
-  эмиттеры печатают строго по слотам.
+- **⚠ `CallExpr::selection.effectiveSignature` — ЭФФЕКТИВНАЯ сигнатура вызова** (подставленные типы, пак развёрнут):
+  авторитетна для арности/типизации и — через `argumentCasts` — для приведения аргументов. Ставится и для
+  МЕТОДОВ; `boundArguments` — элементы `CallArgument::m_value` в порядке параметров (кодоген читает `boundArguments`).
+- **⚠ `CallResolution::argumentCasts` (CallExpr/Binary/DictLiteralNode/RefTakeExpr/RuntimeDispatchAlternative) — материализованные цели неявных конверсий** (`materializeArgCasts`); эмиттеры печатают строго по слотам.
 - **⚠ Оператор-объявление — `FuncDecl` с `m_isOperator`;** отдельных kind/классов нет, идентичность —
-  системное имя. `_..._` зарезервировано. Факт «выбранный оператор» — единая структура `resolvedOperator`
-  (R1/R2), ставится ВСЕГДА (в т.ч. для единственной сигнатуры) — единый explicit-диспетч.
-  `resolvedOperator.native` — нативный свободный оператор над нативным типом (кодоген эмитит инфикс).
+  системное имя. `_..._` зарезервировано. Факт «выбранный оператор» — единый факт выбора `CallSelection`
+  (R1/R2/R68): `callee` (`DeclId`), `effectiveSignature`, оси `axes.calleeKind=kOperator` (member vs free —
+  по `methodOwner`);
+  ставится ВСЕГДА (в т.ч. для единственной сигнатуры) — единый explicit-диспетч. `native`/`namespacePath`
+  в узел не копируются: кодоген читает их по `callee` из объявления/реестра (`DeclCppFacts`/`CallableOverload`).
+  Конструктор (`CallExpr`/`DictLiteralNode`) и оператор несут тот же `CallSelection` (единый владелец факта выбора).
 - **⚠ `Binary::m_indices` (ArrayAccess) и `m_right` — РАЗНЫЕ узлы:** `m_right` — отдельный узел первого
   индекса (его читают SMT- и C++-кодоген), `m_indices` — полный список индексов (`a[i,j]`). Это не один
   объект: анализировать нужно ОБА, иначе `m_right` остаётся неразобранным (тип не выведен).
@@ -123,7 +133,7 @@
 - **⚠ `optional` (`VarDecl`/`Parameter`) — builtin-атрибут:** `x?` — сахар; семантика материализует
   `Optional<T>`; `x? := _` — `DeferredInit` с отложенным выводом. Иные позиции диагностируются.
 - **⚠ Два уровня факта «определение»:** вид — свойство узла (производный payload); полнота СУЩНОСТИ —
-  производный факт `Symbol`/`SymbolOverload`. Обратной ссылки «узел → завершающее объявление» нет:
+  производный факт `Symbol`/`CallableOverload`. Обратной ссылки «узел → завершающее объявление» нет:
   AST клонируется/пересоздаётся; потребитель полноты идёт через символ.
 - **⚠ Контрактные термины — НЕЙТРАЛЬНЫЙ словарь (`nodes/contract_term.hpp`):** `ContractTermKind`/
   `CONTRACT_TERM_LIST` описывают формы (`old`/`forall`/…) без принадлежности решателю; маппинг в

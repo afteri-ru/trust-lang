@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Односимвольный строковый литерал в char-параметре конструктора (зависимое связывание и
+# default) приводится к C++-символьному литералу тем же правилом, что и позиционный CallExpr.
+\std();
+f(c: Char = "a"): Char := { @return c; };
+@main():Int32 := {
+    s1 : StrChar := :StrChar(.count = 3, .ch = "a");
+    s2 : StrChar := :StrChar(2, "b");
+    @print("{} {} {}\\n", s1, s2, f());
+    @return 0;
+}
+# GEN: return 'a';
+# GEN: static_cast<char>('a')
+# GEN: static_cast<char>('b')
+# CHECK: aaa bb a

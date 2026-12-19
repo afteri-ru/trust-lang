@@ -2,7 +2,7 @@
 
 > scope: include/transpiler (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -27,6 +27,10 @@ host не зависит от наличия C++-плагина). Загрузк
 
 ## Facts and invariants
 
+- **⚠ Перегружаемый `.` (`_dot_`) в `visit_MemberAccess`:** кодоген читает `MemberAccess::selection` (единый факт выбора семантики) и печатает готовый `((obj)._dot_("name"))[ (args) ]` (C++ `operator.` не существует); сам member `_dot_` эмитится именованной функцией (`operatorImplName`), делегатор `operator.` не генерируется.
+- **⚠ Рантайм-выбор (R67) в `visit_MemberAccess`:** при `CallExpr::runtimeDispatch.active()` (`plan.kind` — `kVariant`/`kTypeSet`) кодоген печатает генерируемое ветвление в lambda (`emitRuntimeDispatch`): `:Variant` — `switch (__td.value.index())` + `std::get<I>`, набор-значение — `switch (__td.index())` + `std::get<I>`; реализации — метод или свободная функция/расширение из плана (семантика), получатель вычисляется один раз (`emitSingleEval`). Диспетчер не хранится. Идентичность метода-альтернативы — `RuntimeDispatchAlternative::decl` (`DeclId`) + `methodOwner`; для методов без `DeclId` (builtin/синтетика) имя берётся из `call.m_callee` (строкового `callee` в альтернативе нет).
+- **⚠ Свободная функция/расширение через `.` (R65/R68) в `visit_MemberAccess`:** при `CallExpr::selection.axes` = `{kDot, kFunction}` и пустом `methodOwner` (`isFreeExtensionCall`) кодоген печатает `callee(receiver, args...)` по готовому факту семантики: идентичность — `selection.callee` (`CallableId`=`DeclId`); C++-имя и область default-аксессора (native — target-факт, trust — `DeclFacts::functionCppNameOf`/`functionScopeOf`) проецирует общий `projectFreeFunctionCallee` (тот же путь у free-альтернативы плана R67); аргументы — общий `emitCallArgsWithCasts` (получатель — callResolution.boundArguments()[0], argumentCasts полной арности). Класс получателя не меняется. **⚠ Member-вызов, явная instance-форма и метод-альтернатива R67 используют единую целевую проекцию `ExprEmitter::projectMethodTarget(objType, DeclId, methodOwner)`:** C++-имя/форма (member или свободный делегат `MethodDelegates`, target-кодек имени) — одна точка; имя-ключ берётся из выбранного `CallableId` (spelling объявления через `DeclNodeIndex` либо `DeclCppFacts` для синтетических/builtin), владелец — `CallSelection::methodOwner` / `RuntimeDispatchAlternative::methodOwner` (делегат унаследованного метода на базе), без повторного поиска в `MethodTable`; область default-аксессора свободной функции читается из `DeclFacts::functionScopeOf` (без разбора `::` в `callDefaultScope`/`member_emit`). **Единая проекция callee — `ExprEmitter::projectCallee(selection)`:** свободная функция/расширение (`projectFreeFunctionCallee`), квалифицированный статический член (`<Type>::<member>` через `projectMethodTarget` по `selection.methodOwner`) и неявный вызов метода своего типа из тела (`isImplicitMemberCall(selection)`) — один вход (явная instance-форма и method-альтернативы R67 — `projectMethodTarget`); текст callee и `freeFunctionCppName` в кодогене не участвуют. Тип-уровневые вызовы enum/variant/native/record-static также идут через `projectCallee`; владелец квалифицированного статического вызова — `selection.methodOwner` (семантика, не fallback по тексту). Прямой dunder-вызов свободного оператора (`_add_(a,b)`) распознаётся по типизированному признаку объявления `FuncDecl::m_isOperator` (по `DeclId`), а не разбором spelling. Контракт хешируемости (`std::hash<T>`) читается как факт `TypeReadModel::annotations().hasHashContract`, не поиском метода.
+
 - **⚠ `:Variant`-значение:** тип эмитится `struct V : trust::Variant<V, Alts...> { using Base=...; using Variant=Base::Storage; [константы-члены]; count(); kMemberNames; }`; bare-альтернатива → `trust::None` (языковой unit `:None`, НЕ `std::monostate`). Конструктор альтернативы — `V::make<I>(args)`; извлечение — `std::get<I>((v).value)`; `~` — `(v).value.index()==I` (NominalRuntimeMode::kVariantMemberIndex); печать — helper по `kMemberNames[value.index()]` (prologue/formatter как у enum).
 - **⚠ Вход — HIR** (клон AST + lowering): исходная AST не читается/не мутируется; `SemicolonStmt`, метки/goto,
   временные материализованы; MIR не подаётся. Данные анализа — только из полей узлов; `SymbolTable` не
@@ -40,21 +44,22 @@ host не зависит от наличия C++-плагина). Загрузк
 - **Класс эмитит ЕДИНЫЙ `DeclEmitter::emitCppClass(CppClassSpec)`:** record, обёртка нативного типа и
   генерируемый builtin-класс лишь собирают спеку. Члены — в порядке объявления; доступ — по
   `AstNodeBase::visibility`.
-- **⚠ Значение в позиции ссылочной цели `shared` оборачивается ЕДИНЫМ предикатом `needsSharedWrap`
+- **⚠ Значение в позиции ссылочной цели оси shared оборачивается ЕДИНЫМ предикатом `needsRefValueWrap`
   (`CppTranspiler`, A2/R1):** эмиссию фабрики владеет `CppTranspiler::emitValueForTarget`; все точки
   (возврат/`emitJumpValue`, объявление ref-обёртки/`decl_var_emit`, элемент контейнера, optional-init/assign)
-  зовут ТОЛЬКО его. Для ТОЧНОГО типа (значение pointee) — `Wrapper::from_value(...)`; для ПРОИЗВОДНОГО типа
-  (или неизвестного статического) — единый хелпер `trust::shared_wrap<V>(...)`, который в C++
-  (`if constexpr`) конструирует ФАКТИЧЕСКИЙ тип (без слайсинга). Для вложенной ссылки источник, равный
-  pointee (сам ref-вид: `shared<shared<T>> := s`, `shared<weak<T>> := w`), — тоже значение → `from_value`;
-  решение — тот же `isRefValueWrapConversion`, что в семантике (`needsSharedWrap`), НЕ копия control block.
+  зовут ТОЛЬКО его. Фабрика — единый словарь по ПОЛНОМУ типу-владельцу `trust::ref_from_value<Owner>`
+  (`std::shared_ptr<T>`/`std::unique_ptr<T[,D]>`/`trust::AccessShared<T,P[,I]>`); фактический (производный)
+  тип сохраняет `OwnerFactory` (`if constexpr`, без слайсинга) — кодоген вид ссылки не различает.
+  Для вложенной ссылки источник, равный pointee (сам ref-вид: `shared<shared<T>> := s`, `shared<weak<T>> := w`),
+  — тоже значение → `ref_from_value`; решение — тот же `isRefValueWrapConversion`, что в семантике
+  (`needsRefValueWrap`), НЕ копия control block.
   Ковариантный upcast ссылок
   (`shared<D>`→`shared<B>`) — прямая инициализация целевым типом (explicit-ctor).
   **In-place:** если инициализатор — конструкция-конструктор record (`:T(args)`/`T(args)` с
-  `resolvedSignature`/`CallExpr` callee-тип), тот же вход эмитит `from_emplace`/`from_emplace_as<U>`
-  (без временного объекта и копии при пользовательском деструкторе).
+  `selection.effectiveSignature`/`CallExpr` callee-тип), тот же вход эмитит `ref_from_emplace<Owner>`/
+  `ref_from_emplace_as<Owner, Actual>` (без временного объекта и копии при пользовательском деструкторе).
 - **⚠ Граница нативного вызова (P1-4/TL-0106):** нативный импорт (`isNativeImport`) с объявленным возвратом
-  `@[reftype("shared")@] T` оборачивается ЕДИНОЙ фабрикой `trust::Shared<T>::from_shared_ptr(...)`
+  `@[reftype("shared")@] T` — `std::shared_ptr<T>` (фабрики значения — `trust::ref_from_value<Owner>`)
   (`visit_CallExpr`); тип читается из аннотации callee (у `CallExpr::resultType` ref-вид не выставлен).
   `@[reftype("ptr")@] Void` → `void*` (TL-0105).
 - **⚠ Объявление user-оператора — реализация + делегатор:** тело оператора эмитится как ИМЕНОВАННАЯ
@@ -103,15 +108,20 @@ host не зависит от наличия C++-плагина). Загрузк
   создаёт, `$^` в init/условии запрещён семантикой.
 - **Кодоген НЕ зависит от анализатора:** общие продукты — `include/analysis`; режимы — данными.
 
-- **⚠ Автоспециализация импортированного `std::hash<T>`:** для trust-record с const-методом `hash(): UInt64` (top-level namespace) кодоген эмитит `namespace std { template <> struct hash<Cpp> { size_t operator()(const Cpp&) const { return value.hash(); } }; }` — дефолтный `Hash = std::hash<K>` в `unordered_map`/`OrderedMap` работает без ручной C++-специализации. Граница native-вызова `shared`: возврат — `from_shared_ptr`, аргумент — `.get_shared()`.
+- **⚠ Автоспециализация импортированного `std::hash<T>`:** для trust-record с const-методом `hash(): UInt64` (top-level namespace) кодоген эмитит `namespace std { template <> struct hash<Cpp> { size_t operator()(const Cpp&) const { return value.hash(); } }; }` — дефолтный `Hash = std::hash<K>` в `unordered_map`/`OrderedMap` работает без ручной C++-специализации. Граница native-вызова `shared`: `std::shared_ptr<T>` передаётся напрямую (без адаптера).
 
 - **⚠ C-макросы и генерируемые имена (scoped guard):** `MacroGuard` включается ТОЛЬКО при
-  внешнем `@[include]` (не `@trust/`/`@stdlib/`) и собирает top-level trust-идентификаторы
-  (объявления/ссылки с валидным module; локальные/параметры/члены и нативные импорты
-  исключены, `EmbedExpr` не обходится). Эмиссия: `#pragma push_macro`+`#undef` в начале,
+  внешнем `@[include]` (не `@trust/`/`@stdlib/`) и собирает ВСЕ эмитируемые trust-идентификаторы
+  (top-level объявления, поля, методы, enum-члены, локальные переменные, параметры); исключены
+  нативные импорты (их имя — внешний ABI) и `EmbedExpr`. Имя объявления берётся ЕДИНЫМ аксессором
+  `declaredNameOf`/`isDeclarationNodeKind` (`ast/decl_name.hpp`) — включая `TypeDecl`
+  (`Name ::= :Class/Struct/Enum/alias`), чей LHS не является обходимым ребром Binary. Эмиссия: `#pragma push_macro`+`#undef` в начале,
   `#pragma pop_macro` в конце `.cppt`/`.hppt`; вокруг `{% ... %}` — точечный pop/push только для
   пересекающихся имён (`emitEmbedText`) — исходное макроокружение C++ сохраняется. Диагностика —
   `-Wcpp-macro-isolation` (Warning, `=error`/`=ignore`).
+- **⚠ `_` в позиции значения (none-литерал):** `emitValueForTarget` эмитит `std::nullopt`
+  (`Optional`) либо `T{}`-пустую обёртку (`shared`/`weak`/`unique`); `emitJumpValue` для `Void`/
+  неизвестного возврата — `return;`, для обёрток — через `emitValueForTarget`.
 - **⚠ Weak/Optional-ссылки в кодогене:** ковариантный upcast эмитится для `shared` и `weak`
   (`emitValueForTarget`); `Optional<ref>`-инициализация (`optionalInnerRef`) действует для любого
   `Optional<T>` (в т.ч. без `?`/attr) и оборачивает внутреннюю ссылку явно.

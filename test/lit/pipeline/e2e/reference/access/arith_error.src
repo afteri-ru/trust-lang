@@ -9,5 +9,5 @@
     y := x + 1;
     return 0;
 };
-# CHECK: error: arithmetic '+' on a reference is not allowed (no pointer/reference arithmetic); use '*$x' (locker) to access the value
+# CHECK: error: arithmetic '+' on a reference is not allowed (no pointer/reference arithmetic); use '*$x' to capture and access the value
 # CHECK: fix-it: replace with '*$x'

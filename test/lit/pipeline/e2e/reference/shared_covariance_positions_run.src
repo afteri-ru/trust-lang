@@ -19,7 +19,7 @@ mk(): @[reftype("shared")@] Base := { @return Der(); };
 };
 
 # возврат значения-наследника в shared<Base> — единая фабрика с фактическим типом:
-# GEN: trust::shared_wrap<Base>(Der(
+# GEN: trust::ref_from_value<std::shared_ptr<Base>>(Der(
 # CHECK: {{^}}assign=9{{$}}
 # CHECK: {{^}}ret=9{{$}}
 

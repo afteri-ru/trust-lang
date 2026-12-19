@@ -5,6 +5,7 @@
 #include "ast/token_base.hpp"
 #include "ast/slots/slot_engine.hpp"
 #include "attrs/attr_builtin.hpp"
+#include "location/decl_id.hpp"
 #include "location/module_index.hpp"
 #include "types/type_id.hpp"
 #include <filesystem>
@@ -63,10 +64,15 @@ class IdentName : public WithText<AstNodeAttr> {
     /// Идентификатор обозначает тип (а не значение).
     [[nodiscard]] bool isTypeName() const noexcept { return resolvedTypeId.isValid(); }
 
-    /// Тип-владелец статического члена для квалифицированной ссылки `Type::member`
-    /// (напр. `StrChar::npos`): семантика материализует его при резолве через `findStaticMethodInfo`,
-    /// кодоген печатает `<C++-имя владельца>::<member>` без повторного резолва. INVALID — не статика.
+    /// Тип-владелец квалифицированного члена `Type::member` (статическая ссылка/вызов и явная
+    /// функциональная instance-форма `X::m(...)`): материализует поиск имени; кодоген печатает
+    /// `<C++-имя владельца>::<member>` по нему и не разбирает имя владельца из текста.
     TypeId resolvedStaticOwner{INVALID_TYPE_ID};
+
+    /// Идентичность встроенной вызываемой операции (intrinsic/runtime-символ), материализуемая
+    /// поиском имени (R68): тип/категория читаются из дескриптора каталога по этому `DeclId`,
+    /// а не из текста callee. INVALID — имя не встроенная операция.
+    DeclId resolvedBuiltin{};
 
     /// Внутренний факт: имя пришло из объявления другого модуля (модуль-владелец), нужен кодогену
     /// для `#include` заголовка владельца. НЕ синтаксис (модуль не является префиксом разрешения);

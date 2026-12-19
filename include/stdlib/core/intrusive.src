@@ -1,0 +1,36 @@
+\intrusive;
+# intrusive.src - intrusive-ссылка `IntrusivePtr<T>` (заголовочная библиотека `@stdlib/intrusive.hpp`).
+#
+# Загружается ЯВНО `\intrusive();` (не входит в `\std();`): std-аналога нет, заголовок тянется
+# только программами, использующими intrusive-владение. Только сильная ссылка (weak-intrusive
+# контракт не предоставляется).
+
+@[include("@stdlib/intrusive.hpp")@]
+@[cpp_std("c++11")@]
+IntrusiveBase ::- %trust::IntrusiveBase { };
+
+@[include("@stdlib/intrusive.hpp")@]
+@[cpp_std("c++11")@]
+@[ref_contract(intrusive)@]
+<T> IntrusivePtr ::- %trust::IntrusivePtr<T> {
+    :value_type ::- :T;
+    _deref_(): T := ...;
+    Bool(): Bool := %Bool ...;
+    .get^(): @[reftype("ptr")@] T^ := %get ...;
+    .reset(): Void := ...;
+    .detach(): @[reftype("ptr")@] T^ := %detach ...;
+    .use_count^(): UInt64 := %use_count ...;
+    .swap(other: @[reftype("ref")@] IntrusivePtr<:T>): Void := %swap ...;
+};
+
+@[include("@stdlib/intrusive.hpp")@]
+@[cpp_std("c++11")@]
+<T> make_intrusive(value: T): IntrusivePtr<T> := {
+    {% return trust::make_intrusive<T>(value); %}
+};
+
+@[include("@stdlib/intrusive.hpp")@]
+@[cpp_std("c++11")@]
+<T> intrusive_from_raw(p: @[reftype("ptr")@] T^): IntrusivePtr<T> := {
+    {% return trust::intrusive_from_raw(p); %}
+};

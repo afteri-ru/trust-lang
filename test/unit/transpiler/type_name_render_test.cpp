@@ -370,6 +370,37 @@ TEST_F(TypeNameRenderTest, DiagnosticShowsDesugaredAlias) {
     EXPECT_EQ(*printType(m_types->printer(), int32, desugared), "Int32");
 }
 
+TEST_F(TypeNameRenderTest, RefWrapperOverTupleUsesSingleOwner) {
+    const TypeId tuple = m_types->interner().getOrCreateTupleType(
+        {{"a", QualType::fromTypeId(m_types->read().getType(type::Int32))}, {"b", QualType::fromTypeId(m_types->read().getType(type::Float64))}});
+    ASSERT_NE(tuple, INVALID_TYPE_ID);
+    const TypeId sharedTuple = m_types->interner().applyRefType(QualType::fromTypeId(tuple), RefType::kShared).getTypeId();
+    ASSERT_NE(sharedTuple, INVALID_TYPE_ID);
+
+    // Ссылочная обёртка над кортежем строится единым владельцем (базовое имя кортежа даёт
+    // кодоген-политика TypeNameResolver: renderTuple + wrapRefKind).
+    const char* expectedName = "std::shared_ptr<trust::Tuple<int32_t, double>>";
+    const auto viaOwner = renderCppRefWrapper(m_types->read(), test::cppFactsViewOf(m_ctx), sharedTuple, "trust::Tuple<int32_t, double>");
+    ASSERT_TRUE(viaOwner.has_value()) << viaOwner.error();
+    EXPECT_EQ(*viaOwner, expectedName);
+    const ResolveOutcome out = resolve(*m_types, m_ctx, sharedTuple);
+    ASSERT_TRUE(out.cpp.has_value());
+    EXPECT_EQ(*out.cpp, expectedName);
+}
+
+TEST_F(TypeNameRenderTest, RefWrapperPointeeConstAndGuardedPolicy) {
+    const TypeId int32 = m_types->read().getType(type::Int32);
+    const TypeId ptrConst = m_types->interner().applyRefType(int32, RefType::kPtr, /*pointeeConst=*/true);
+    const auto renderedPtr = CppTypeRenderer(m_types->read(), test::cppFactsViewOf(m_ctx)).render(ptrConst);
+    ASSERT_TRUE(renderedPtr.has_value()) << renderedPtr.error();
+    EXPECT_EQ(*renderedPtr, "const int32_t*");
+
+    // Владелец обёртки сам добавляет низкоуровневый const pointee (bit 26) к базе pointee.
+    const auto viaOwner = renderCppRefWrapper(m_types->read(), test::cppFactsViewOf(m_ctx), ptrConst, "int32_t");
+    ASSERT_TRUE(viaOwner.has_value()) << viaOwner.error();
+    EXPECT_EQ(*viaOwner, *renderedPtr);
+}
+
 TEST_F(TypeNameRenderTest, UnnamedStructuralTypeHasExplicitLabel) {
     const TypeId tuple = m_types->interner().getOrCreateTupleType({{"a", QualType::fromTypeId(m_types->read().getType(type::Int32))}});
     ASSERT_NE(tuple, INVALID_TYPE_ID);

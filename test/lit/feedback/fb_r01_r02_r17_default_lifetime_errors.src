@@ -9,12 +9,14 @@
 
 Node ::= :Class { v: Int32 := 7; };
 
-leak_owner(): @[reftype("dependent")@] Node := {
+@[dependent@]
+leak_owner(): @[reftype("ref")@] Node := {
     &* n := :Node();
     @return *n;
 };
 
-leak_value(): @[reftype("dependent")@] Int32 := {
+@[dependent@]
+leak_value(): @[reftype("ref")@] Int32 := {
     x : Int32 := 5;
     @return & x;
 };

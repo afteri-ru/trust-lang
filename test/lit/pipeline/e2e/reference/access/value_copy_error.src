@@ -8,5 +8,5 @@
     z : Int32 := x;
     return 0;
 };
-# CHECK: error: cannot copy a reference 'shared<Int32>' into a value variable '$z'; use '*$x' (locker) to access the value
+# CHECK: error: cannot copy a reference 'shared<Int32>' into a value variable '$z'; use '*$x' to capture and access the value
 # CHECK: fix-it: replace with '*$x'

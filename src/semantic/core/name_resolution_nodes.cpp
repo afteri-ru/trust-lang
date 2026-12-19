@@ -3,6 +3,7 @@
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/decl/attr_applicability.hpp"
 #include "semantic/decl/func_signature_check.hpp"
+#include "symbols/scope_path.hpp"
 #include "diag/flag_values.hpp"
 #include "semantic/typer/ellipsis.hpp"
 #include "semantic/solver.hpp"
@@ -200,6 +201,22 @@ void NameResolutionPass::doScopeBlock(AstNodePtr& self, bool) {
     // C++-интеграция (`@[include@]`/`@[link@]`) допустима только на namespace-области; прочие
     // атрибуты на блоке — ошибка (единый перечень — semantic/decl/attr_applicability).
     semantic::checkScopeAttributes(m_actx.ctx(), *self, sb.isNamespaceScope());
+    // Объявленная namespace-область: запоминаем её полные пути (включая промежуточные префиксы
+    // `a`, `a::b` для `a::b::`) — основа проверки «тип повторяет namespace в той же области».
+    // Hidden-области (`__::`/`_::`) — плоские module-level, не namespace-сегменты C++.
+    if (sb.isNamespaceScope() && !sb.is_hidden() && !sb.isModuleInterface() && sb.text() != "::") {
+        std::string prefix = m_actx.namespaces().namespacePath();
+        for (const std::string_view segment : namespaceSegmentsOf(sb.text())) {
+            if (segment.empty()) {
+                continue;
+            }
+            if (!prefix.empty()) {
+                prefix += "::";
+            }
+            prefix.append(segment);
+            m_actx.symbols().declareNamespaceScope(prefix);
+        }
+    }
     const bool moduleLevel = m_actx.symbols().depth() == 2 && m_actx.namespaces().currentFunc() == nullptr;
     if (moduleLevel && sb.is_private()) {
         FilePrivateGuard privateScope(m_actx.symbols());

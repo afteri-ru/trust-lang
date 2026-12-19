@@ -124,6 +124,9 @@ struct OutputState {
     MapperFile out;
     std::vector<ScopeContext> scopeStack;
     std::vector<std::string> namespaceStack;
+    /// Абсолютные trust-пути открытых namespace-областей (параллельно `namespaceStack`): нужны
+    /// extension-предикату вложенных блоков (`A:: { C:: ... }` → `A::C`).
+    std::vector<std::string> trustNamespaceStack;
     ModuleIndex currentModule = ModuleIndex::invalid();
     std::string selfHeaderInclude;
     /// Препендить `selfHeaderInclude` первой директивой `generateToFile`. `false` — модуль
@@ -141,7 +144,7 @@ struct OutputState {
     [[nodiscard]] int indentLevel() const noexcept { return scopeStack.empty() ? 0 : scopeStack.back().indent; }
     [[nodiscard]] std::string indentPrefix() const { return std::string(static_cast<std::size_t>(indentLevel()) * 4, ' '); }
     /// C++-имя сущности внутри текущих namespace-областей: `<ns>::...::<name>`.
-    /// `namespaceStack` хранит уже закодированные C++-пути (`utils::cppNamespacePath`), поэтому здесь
+    /// `namespaceStack` хранит уже закодированные C++-пути (целевой кодек), поэтому здесь
     /// только конкатенация — кодек применяется один раз, на входе стека (R5).
     [[nodiscard]] std::string qualifiedCppName(std::string_view name) const;
 };
@@ -176,6 +179,10 @@ struct DeclFacts {
     std::set<DeclId> declaredByHeader;
     std::map<DeclId, StackCheckGuard> stackCheck;
     std::map<DeclId, std::string> functionNames;
+    /// C++-область default-аксессора функции по `DeclId` (namespace-префикс, где аксессор
+    /// определяется; пусто — глобальная область). Записывается при эмиссии объявления тем же
+    /// владельцем, что и C++-имя (R1): кодоген не разбирает `::` на сайте вызова.
+    std::map<DeclId, std::string> functionScopes;
     /// Поиск по spelling, введённому пользователем (`--stack-check-functions`), — не identity
     /// объявления: второй кандидат с тем же текстом делает запись неоднозначной.
     /// Запись существует ТОЛЬКО ради раннего предупреждения; эмиссия печатает строку дословно
@@ -184,8 +191,13 @@ struct DeclFacts {
     std::set<std::string> forwardFunctionDefaults;
 
     void registerStackCheck(const AstNodeBase& decl, StackCheckGuard guard);
-    void registerFunctionName(const AstNodeBase& decl, std::string cppName, std::string_view trustText);
+    void registerFunctionName(const AstNodeBase& decl, std::string cppName, std::string_view trustText, std::string defaultScope = {});
     [[nodiscard]] const StackCheckGuard* findStackCheck(DeclId decl) const noexcept;
+    /// C++-имя функции по `DeclId` (запроектировано при эмиссии объявления) — кодоген читает
+    /// итоговое C++-имя без строкового дубля trust-имени на узле вызова.
+    [[nodiscard]] std::string_view functionCppNameOf(DeclId decl) const noexcept;
+    /// Область default-аксессора функции по `DeclId` (пусто — глобальная область).
+    [[nodiscard]] std::string_view functionScopeOf(DeclId decl) const noexcept;
     [[nodiscard]] TextLookup lookupFunctionCppNameByText(std::string_view text) const;
     [[nodiscard]] bool isPublishedByHeader(const AstNodeBase* node) const;
     [[nodiscard]] bool isDeclaredByHeader(const AstNodeBase* node) const;

@@ -15,6 +15,6 @@ wk(x: @[reftype("weak")@] Int32^): UInt64 := { @return 0; };
 }
 # CHECK: const int32_t& x
 # CHECK: const int32_t* x
-# CHECK: trust::Shared<const int32_t> x
-# CHECK: trust::StaticUnique<const int32_t> x
-# CHECK: trust::Weak<trust::Shared<const int32_t>> x
+# CHECK: std::shared_ptr<const int32_t> x
+# CHECK: std::unique_ptr<const int32_t> x
+# CHECK: std::weak_ptr<const int32_t> x

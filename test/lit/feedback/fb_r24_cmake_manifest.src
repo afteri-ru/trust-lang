@@ -1,0 +1,18 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cmake -o %t.dir/libfb24c.a %s | %FileCheck %s
+# RUN: %trust -q --temp-dir %t.dir --emit-meson -o %t.dir/libfb24c.a %s | %FileCheck %s --check-prefix=MESON
+#
+# R24: при `-o libX.a` CMake/Meson-манифест ссылается на реальный архив и `Threads`/`-pthread`.
+\std();
+@[link("m")@]
+fsqrt(x: Float64): Float64 := %sqrt...;
+@main(): Int32 := {
+    d := fsqrt(2.0);
+    @return 0;
+};
+# CHECK: add_library(fb_r24_cmake_manifest STATIC IMPORTED)
+# CHECK: IMPORTED_LOCATION
+# CHECK: libfb24c.a
+# CHECK: find_package(Threads REQUIRED)
+# CHECK: Threads::Threads
+# MESON: libfb24c.a
+# MESON: -pthread

@@ -2,7 +2,7 @@
 
 > scope: include/runtime/trust
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-20
 > review_period: 30
 
 ## Architecture
@@ -18,9 +18,13 @@
 ## Facts and invariants
 
 - **⚠ `kTemplateFlag` (TypeKind, бит 27) — часть контракта представления:** ортогональный `Group` признак
-  «тип является объявлением/инстансом шаблона» (`templateOf`/`templateArgs`). Строковый `TypeKind`
+  «тип является объявлением/инстансом шаблона» (`templateOf`/`templateArguments`). Строковый `TypeKind`
   (`kStrCharTypeKind`) и нативные шаблоны несут этот бит; компилятор и рантайм обязаны видеть один бит,
   иначе `~ :StrChar` на `:Any` не сходится (эмитируемый тег ≠ runtime-константа).
+
+- **⚠ Поле RefType (биты 16–19) — только виды ссылки (коды 1–7: shared/weak/unique/ptr/mptr/ref/rref);**
+  `0` — вида ссылки нет (тип-значение), коды 8–15 недопустимы (компилятор: `typeRefOf` → `FAULT`).
+  Часть контракта представления (R48): снятие кодов — изменение раскладки.
 
 - **⚠ `variant.hpp`: `trust::Variant<Self, Alts...>` — носитель значения-варианта `:Variant`** (CRTP как
   `trust::Enum`): `Storage value` (std::variant), `make<I>(args...)` — единственный путь создания
@@ -94,6 +98,9 @@
   внешнего кода) — динамический путь: `toAny()` + `anyTypeMatches<T>` (`typeid`), подтип —
   `nominalMatches(value, TypeId)`. Точка входа — `anyTypeMatches(value, TypeId)` (C++-имя нужно только
   стёртой ветке). `~ :Any` («значение присутствует») — метод носителя `hasValue()`.
+  Нечисловой записанный тег без runtime-дескриптора (например, `shared<Box>` против `Box`) — это
+  несовпадение тега (`false`), а не ошибка (`anyTagMatchesType` проверяет дескриптор до `runtimeSubtype`;
+  сам `runtimeSubtype` для номинала без дескриптора остаётся ошибкой вызова).
   **⚠ `runtime_type_detail::dataOf` — маска ДО сдвига** (как `typeDataOf`): при обратном порядке байт Data
   теряется и любая пара одной числовой группы считалась бы подтипом.
 - **⚠ Строковые предикаты `Any` — группа + код семейства:** `isString()` = `Group::kStrings`;

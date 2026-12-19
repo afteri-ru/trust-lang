@@ -17,9 +17,10 @@ trust_component(types
         registry/structural_interner.cpp registry/structural_interner_containers.cpp registry/structural_interner_ref.cpp
         registry/type_printer.cpp registry/type_printer_trust.cpp
         registry/method_table.cpp registry/method_table_lookup.cpp registry/type_read.cpp
+        registry/callable_registry.cpp
         subst/template_subst.cpp
         func/fn_identity.cpp func/fn_identity_code.cpp
-        type/ref_type.cpp type/storage_key.cpp type/site_visibility.cpp
-    LINK_PUBLIC attrs_lib location_lib trust_contract_include_dirs
+        type/ref_type.cpp type/ref_modifiers.cpp type/storage_key.cpp type/site_visibility.cpp
+    LINK_PUBLIC analysis_lib attrs_lib location_lib trust_contract_include_dirs
     LINK_PRIVATE diag_lib
 )

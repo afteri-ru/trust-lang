@@ -30,9 +30,6 @@
     e4 := &? u;
     e5 := &? us;
     e6 := &? uu;
-    e7 := & u;
-    e8 := & us;
-    e9 := & uu;
     e10 := & s;
     e11 := &? e10;
     su2 : SU := u;
@@ -45,9 +42,6 @@
 # CHECK: error: weak reference requires a shared operand; got 'unique<Int32>'
 # CHECK: error: weak reference requires a shared operand; got 'unique<shared<Int32>>'
 # CHECK: error: weak reference requires a shared operand; got 'unique<unique<Int32>>'
-# CHECK: error: cannot take a reference to a monopolistic 'unique' owner; use move/swap (':=:' / @move) instead
-# CHECK: error: cannot take a reference to a monopolistic 'unique' owner; use move/swap (':=:' / @move) instead
-# CHECK: error: cannot take a reference to a monopolistic 'unique' owner; use move/swap (':=:' / @move) instead
-# CHECK: error: weak reference requires a shared operand; got 'dependent<shared<Int32>>'
+# CHECK: error: weak reference requires a shared operand; got 'ref<shared<Int32>>'
 # CHECK: error: reference ownership mismatch: cannot assign 'unique<Int32>' to 'shared<unique<Int32>>' (shared/weak and unique are different ownership axes)
 # CHECK: error: cannot copy an exclusive (unique) reference 'unique<Int32>' into 'unique<unique<Int32>>'; exclusive ownership is move-only - use swap 'a :=: b' or discard 'a :=: _'

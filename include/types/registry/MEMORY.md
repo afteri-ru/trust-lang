@@ -2,7 +2,7 @@
 
 > scope: include/types/registry
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-22
 > review_period: 30
 
 ## Architecture
@@ -11,9 +11,33 @@
 имена, методы, builtin-ядро, интернирование, печать, кеш кодов, identity функций, факты аннотаций). Записи —
 только через зону-владельца; чтение — `TypeReadModel` (view над зонами).
 
+- **⚠ Встроенные (builtin) операции — идентичность из нейтрального каталога (`analysis/builtin_catalog.hpp`) и запись `BuiltinOp` в едином реестре `Callable` (R68):**
+  каталог — compile-time seed-метаданные (`IntrinsicId`, `RuntimeSymbolId` включая формат-функции
+  `formatPrintf`/`formatDynamic`, `builtinTensorMethodDeclId`, `builtinStdFormatDeclId` + детерминированные
+  `DeclId`, аналог `Builtin::ID` в Clang); `BuiltinCallablesSeed` (`BuiltinCoreBuilder::build`) регистрирует
+  `BuiltinOp` (`kIntrinsic`/`kRuntimeSymbol`) и синтетическое `CallableOverload` `std::format`
+  (`signatureDependent = true`, прототип `Auto(...)`). Shape-зависимые tensor-методы — обычные
+  методы абстрактных `:Tensor`/`:SparseTensor` в ядре `MethodTable` (`signatureDependent`, ключ
+  `name^`; конкретную сигнатуру вычисляет семантика `tensor_method_signature` в общем method-пути).
+  Вид операции и обратное отображение
+  `DeclId → операция` читаются из записи `Callable` (`builtinOpOf`); параллельных reverse-map-таблиц
+  и второго хранилища вида нет (R1). Call-operator значения и конструктор альтернативы `:Variant` —
+  обычные синтетические `CallableOverload`-объявления (`ensureOverload` в точке создания, идемпотентно),
+  не `BuiltinOp`. Формат-вызов — обычный вызов выбранной функции (`std::format` — синтетическое
+  объявление с целевыми C++-фактами `std::format`/`#include <format>`, либо runtime-функции
+  `formatPrintf`/`formatDynamic`), режим форматирования не является отдельным видом callable. Понижение
+  аргументов вызова — факт записи `Callable` (`argumentLowering`, `CallableRegistry::argumentLoweringOf`):
+  `std::format`/`formatDynamic`/`_print_`/`_eprint_` — `kPrintFormatArgs`, `formatPrintf` — `kPassthrough`; для lowering ≠
+  `kDeclared` семантика не материализует `argumentCasts` (`fillCall`), а кодоген не применяет приведений.
+  `_print_`/`_eprint_` имеют материализованную эффективную сигнатуру `(Auto, ...Auto) -> Void`
+  (`variadicPrintSignature`); `argumentLoweringOf` fail-closed: для валидного незарегистрированного `DeclId` —
+  `EXPECT`, `kDeclared` только для формы без callable (невалидный `DeclId`).
+  `kPrintFormatArgs` print-рендерит все аргументы, КРОМЕ аргумента 0 (`std::format`/`formatDynamic`:
+  формат-строка — первый аргумент контракта; позиция в `Callable` не хранится, для `@[format]`-функций
+  её владелец — `format_check::parse_format_decl_args`).
 - **⚠ `TypeStore::getPointeeType(valueType)` возвращает САМ тип, а не INVALID.** Поэтому `getPointeeType
   (t) != INVALID` — НЕ предикат «это указатель/view». Предикат «значение, не ссылка» —
-  `isReferenceType(t)` (`typeRefOf(t) == RefType::kValue`); безопасное извлечение pointee с
+  `isReferenceType(t)` (`typeRefOf(t).has_value()`); безопасное извлечение pointee с
   переносом const — `pointeeOf(QualType)→optional` (nullopt для не-ссылки). Ошибка здесь уже
   приводила к ложной трактовке C-строки `Char^` как символа-значения.
 - **⚠ `TypeNameIndex::aliasKey` — конфликт квалифицированного ключа = ДИАГНОСТИКА, не ICE (R56):**
@@ -23,6 +47,10 @@
   условие не поднимает `EXPECT`.
 
 ## Facts and invariants
+- **⚠ Обход иерархии типа — единый `type_hierarchy.hpp::visitTypeHierarchy`** (сам тип + `templateOf` + базы);
+  на нём держатся capability-маркеры `@[container@]`/`@[dependent@]` (`dependent_type.hpp`) и контракт ссылки
+  `@[ref_contract]` (`reference_contract_of.hpp::resolveReferenceContract`, факт —
+  `TypeAnnotationFacts::refContractOf`). Второго обхода иерархии у потребителей нет.
 - **⚠ «Шаблонность» — ОРТОГОНАЛЬНЫЙ бит `kTypeKindTemplateFlag` (TypeKind бит 27), НЕ категория:** нативный
   шаблон несёт реальную `Group` категории значения (`kContainers`; строковый шаблон — `kStrings`) + флаг;
   `TypeStore::isNativeTemplateType` определяется по ФОРМЕ ДАННЫХ (`NativeTemplateTypeData`), не по группе.
@@ -198,7 +226,7 @@
   проверку `TypeDataKind::kTuple` (R1/R2).
 - **⚠ VALUE-параметр record-шаблона (`<N:Int32> :Box ::= …`):** в `templateParams` запись занимает позицию
   (арность/идентичность инстанциации), поэтому `Box<5>` ≠ `Box<6>` (value-аргумент — `TemplateValueTypeData`-
-  узел в `templateArgs`); value-значение входит в identity через идентичность узла-значения.
+  узел в `templateArguments`); value-значение входит в identity через идентичность узла-значения.
 
 - **⚠ Pointee `Void` интернируется СТРУКТУРНЫМ узлом `RefTypeData` (не fast-path-битом):** `applyRefType`
   для `Void` обходит fast-path (при `typeGroupOf(base)==Group::kVoid`) — иначе вид ссылки терял структурный
@@ -208,8 +236,31 @@
 - **⚠ `TypeDescriptor::defaultConstructibility` (`Unknown/Constructible/NotConstructible`) — единственный факт
   default-конструируемости:** пишется `NamedTypeRegistrar::setDefaultConstructibility` (semantic/decl),
   читается `TypeStore::defaultConstructibilityOf`; нативные/шаблонные — Unknown (вердикт C++).
+- **⚠ `TypeDescriptor::typeDeclaration` (`DeclId`) — якорь узла-объявления типа (R66):** пишется
+  `NamedTypeRegistrar::setTypeDeclaration` из привязки имени типа (`bindTypeName`/`completeForwardTypeName`),
+  читается `TypeStore::typeDeclarationId` → `Context::declNodes()` для definition-site области объявления
+  шаблона; невалиден у builtin/синтетических типов (тогда явная type-keyed область).
 - **⚠ Завершение forward-метода:** `MethodTable::findOwnMethodOverloadIndex/ownMethodOverload/completeMethodOverload`;
-  перегрузка заменяется определением (params/decl/access/isVirtual), число сигнатур не меняется.
+  перегрузка заменяется определением (params/decl/access/isVirtual), число сигнатур не меняется;
+  `forwardDeclared` записи сбрасывается в `false` (иначе DeclRegistry видит «definition как forward» и выдаёт Duplicate).
+- **⚠ `CallableRegistry` — ЕДИНОЕ хранилище записей вызываемых сущностей (R68):** ключ — `CallableId` = `DeclId`;
+  запись тегирования: `CallableOverload` (объявленная перегрузка, включая синтетические методы/конструкторы)
+  либо `BuiltinOp` (встроенная операция, `addBuiltin`; коллизия дискриминатора под тем же `DeclId` — FAIL,
+  не слияние). `ensureOverload` — идемпотентная регистрация синтетических `CallableOverload` (совпадение
+  сигнатуры/`signatureDependent` — no-op, коллизия с builtin — FAIL). `add` fail-closed на уже
+  зарегистрированный `DeclId` (изменения — `update`/`replace`); `contains` — любая запись,
+  `containsOverload`/`get`/`find` — только объявленная перегрузка, `builtinOpOf` — только builtin-запись;
+  `MethodTable::clearBuiltinMethods` снимает и overlay-записи `.src` из реестра.
+  `MethodInfo::overloads` и `Symbol::overloads` хранят ТОЛЬКО индексы. Запись создаётся ОДНИМ конструктором
+  (`semantic::callableRecordOfFuncDecl`: params/isConst/isVirtual/isFinal/access/binders/nativeCpp/forwardDeclared);
+  повторная регистрация того же `DeclId` не перезаписывает запись (иначе теряются virtual/final). `MethodRef::entries`
+  — per-request value-проекция (`projectOverloadsFor`, эффективная сигнатура record-инстанса подставляется
+  `StructuralInterner::substituteRecordInstanceSignature`), а не второе хранилище.
+- **⚠ `TypeReadModel::annotations()` — чтение фактов объявлений типа (`TypeAnnotationFacts`) кодогеном:**
+  `hasHashContract(TypeId)` (контракт `hash^(): UInt64`, автоспециализация `std::hash<T>`) ставит семантика;
+  кодоген не ищет метод по имени в `MethodTable`.
+
+- **⚠ Единый предикат зависимого типа — `types/registry/dependent_type.hpp` (R1/R2):** `isDependentViewType` / `isDependentTypeContract` / `isContainerType` / `hasDependentElementType` читают `@[dependent@]` и `@[container@]`/`@[releases@]` по `TypeId`/`DeclId` (НЕ строками; `=`-методы builtin получают `DeclId` в `CallableOverload`), наследуют по `basesOf`/`templateOf`; контейнер — шаблон с `@[container@]`, элементы — типовые аргументы инстанса (`NativeTemplateTypeData::args`/record `templateArguments`, без value/template-param), рекурсивно (`Tuple`/`Dict` — структурно). `containerHoldsDependentElements` — единая точка «контейнер держит зависимые элементы» для потребителей (статически зависимый элементный тип ИЛИ `Dictionary` — динамический носитель без элементного типа); `isViewValueType` — «значение есть представление» (`isViewRefKind` ЛИБО `isDependentViewType`).
 
 ## Relations
 

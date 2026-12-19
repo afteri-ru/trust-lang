@@ -34,6 +34,11 @@ class TypeNameIndex {
     /// модульных экспортов (неоднозначное текстом не резолвится).
     [[nodiscard]] std::optional<TypeId> findExportByName(std::string_view name) const noexcept;
 
+    /// Есть ли ПОЛЬЗОВАТЕЛЬСКИЙ C++-тип (эмитируемое имя) в данной C++-области `scopePath`
+    /// с коротким именем `name` (аккаунт всех модулей/видимостей TU). Нужен для определения
+    /// extension-namespace: namespace-сегмент, совпадающий с типом в той же области.
+    [[nodiscard]] bool hasCppTypeInScope(std::string_view scopePath, std::string_view name) const noexcept;
+
     [[nodiscard]] bool isBuiltinTypeName(std::string_view name) const noexcept;
 
     [[nodiscard]] bool contains(const StorageKey& key) const noexcept;

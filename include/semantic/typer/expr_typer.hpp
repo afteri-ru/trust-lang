@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace trust {
@@ -23,6 +24,7 @@ class VarTyper;
 class CallTyper;
 class MethodCallTyper;
 class RefTyper;
+struct MethodRef;
 
 class ExprTyper : public TyperBase {
   public:
@@ -46,6 +48,11 @@ class ExprTyper : public TyperBase {
     void typeLiteralNode(Literal& lit);
     /// Типизация вызова метода (делегируется MethodCallTyper; вызывается AccessResolver).
     void typeMethodCall(Binary& n);
+    /// Явная форма instance-метода `X::m(receiver, args)` на реальных узлах (без synthetic AST).
+    void typeExplicitInstanceCall(CallExpr& call, const AstNodeBase* receiverNode, TypeId receiverType, const MethodRef& methodInfo,
+                                  TypeId expectedReturn = INVALID_TYPE_ID);
+    /// Неявный вызов метода своего типа из тела (`m(args)`): общий method-путь (R65).
+    void typeImplicitMemberCall(CallExpr& call, TypeId owner, const MethodRef& methodInfo, TypeId expectedReturn = INVALID_TYPE_ID);
     /// Коэрция элемента литерала массива `[1,2,3,]` к типу элемента Array-цели (`vector<Int32>` →
     /// `std::vector<int32_t>{1,2,3}`): инициализатор-литерал адаптируется к аннотации, иначе
     /// выведенная узкая разрядность элемента (int8) не сконвертируется в целевую. Только расширение.

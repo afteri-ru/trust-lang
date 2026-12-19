@@ -4,6 +4,9 @@ weight: 6
 tags: [types]
 ---
 
+The call model — unity of method and function, extensions via `.`, namespace narrowing
+and the runtime dispatcher — is described in [Call model, extensions and dispatcher](call-model/).
+
 A function is defined by the [object creation operators](../operators/create/); the function name must
 comply with the [naming rules](../syntax/naming/) and end with parentheses. The body of an ordinary
 function is a [code block](../syntax/concept/#block) located in the namespace of its definition.
@@ -150,15 +153,25 @@ is separated from the value by the sign `=`. First the mandatory parameters are 
 values. A function that allows an arbitrary number of arguments ends the parameter list
 with an ellipsis `...`.
 
-> **Default semantics:** a default value **cannot reference another parameter** (the C++ rule for
-> default arguments). A parameter with a default can be omitted **at any position** in a named call:
-> the analyzer substitutes the declaration's expression into the correct slot (a full argument list),
-> and codegen calls a generated accessor of the declaration. The default value is compiled in the
-> declaration context (including cross-module) and is not wrapped by overflow checks. Free functions,
-> methods and generic functions are supported; an immediately invoked lambda (IIFE) uses an inline
-> expression. Through a variable/`:Function` (`std::function`) defaults are erased by the type, so all
-> arguments are required. Named/default arguments of native functions and constructors are an explicit
-> diagnostic (the C++ default expression is unknown to the trust side). See [Status](../status/).
+> **Default semantics:** a default value may reference only **earlier** parameters
+> (`f(a:Int32, b:Int32 = a + 1)`); a self/later reference, a reference to `self` (the accessor is
+> evaluated outside the object) and a reference to another parameter in a lambda default argument are
+> diagnostics. A parameter with a default can
+> be omitted **at any position** in a named call: the analyzer substitutes the declaration's expression
+> into the correct slot (a full argument list), and codegen calls a generated accessor of the
+> declaration (for a dependent default the accessor takes the values of earlier parameters). An explicit
+> argument referenced by a default and a default slot referenced by other defaults (a default→default
+> chain) are evaluated exactly once. The default value is compiled in the
+> declaration context (including cross-module) and is not wrapped by overflow
+> checks. Free functions, methods, generic functions (a default slot does not participate in template
+> argument deduction), `()`/`[]` operators, native functions/methods and
+> declared constructors (including `:T(...)`; a record-template constructor requires a concrete target
+> type — `:Box<Int32>(...)` or a typed variable) are supported; an immediately invoked lambda (IIFE) uses an
+> inline expression. Through a variable/`:Function` (`std::function`) defaults are erased by the type, so
+> all arguments are required. Named arguments of a constructor without a declared constructor mean
+> **aggregate field initialization** (`:C(.b=2, .a=1)` → C++20 designated initializers; mixing positional
+> and named is forbidden, omitting a field without a default value is an error, a target standard below
+> C++20 is a diagnostic). See [Status](../status/).
 
 ## Pure functions {#pure}
 
@@ -220,8 +233,11 @@ invalid C++).
 ## Generic functions {#generic}
 
 A function can be parameterized by types: `<T> identity(x: T): T := { return x; };`.
-Type arguments are deduced from the actual call arguments; explicit type arguments in the call
-syntax are not provided. C++ code is generated as `template <typename T>` with explicit
+Type arguments are deduced from the actual call arguments, and parameters that occur in the return
+type (including only there) are also deduced from the target type of the call (a variable/field
+annotation, assignment to an explicitly typed target, an explicit cast `:T(expr)`, a call argument
+with a concrete parameter type, a declared return type). Explicit type arguments use the form
+`:f<:T>(...)` (`:id<:Int32>(5)`). C++ code is generated as `template <typename T>` with explicit
 substitution of the deduced arguments (`c_identity<int32_t>(...)`).
 
 A templated **native import** declares a generic alias to a C++ function template:
@@ -262,8 +278,14 @@ Current limitations:
   typing), and conversion to `:Function<...>` is rejected (templated call operator). Captures and default
   arguments in a generic lambda are not supported. Type packs/type sets in a lambda signature
   are explicit errors;
-- using a generic function as a value (function pointer) is not supported;
-- a type parameter that appears only in the return type cannot be deduced (error);
+- a generic function as a value/pointer **is supported**: explicit instantiation `&:f<:T,...>`
+  (including value arguments `&:getn<5>` and type packs `&:f<:A,:B>`) and type-argument deduction from
+  the **target type** (`f :Function<:Int32,:Int32> := &id;`, the synonym `:Handler ::- :Function<...>;`,
+  `@[reftype("ptr")@] Function<...>`, a function argument/return); without explicit arguments and a
+  target type a deduction error is reported. The result is a function pointer `ptr<Function<...>>`
+  (C++ `&name<args>`); an overloaded name without a target remains ambiguous;
+- a type parameter that occurs in the return type is deduced from the target type of the call (a
+  variable/field annotation, a declared return); without a target (`r := make()`) it is a deduction error;
 - arithmetic/field access on `T` without constraints is not supported;
 - only one trailing pack is supported; non-trailing packs, zip of several packs, fold/sizeof,
   pack values in a function body and pack parameters in class templates are not supported
@@ -409,8 +431,11 @@ the overload is chosen by the context (target type), and an ambiguous address of
 function is diagnosed.
 
 - a bare function name is **not** a value — the explicit `&` is required;
-- the address of an overloaded or generic name is ambiguous and diagnosed as an error (which
-  overload/template arguments to take is unknown without a target type);
+- the address of an overloaded name is ambiguous and diagnosed as an error; the address of a generic
+  function is resolved either explicitly (`&:f<:T,...>`) or by deducing type arguments from the target
+  type (a `:Function<...>` annotation/synonym, a pointer-to-function target, an argument or a return);
+  for a non-generic function `&:f` without `<...>` is also accepted; `&:Type` (address of a type) and
+  `&:` with a non-function name are diagnosed;
 - a function pointer can be passed as an argument of a generic function: the type parameter binds to
   the reference kind (`<F, T...> spawn(fn: F, args: T...)`);
 - a lambda is a value of the functional type (`std::function<...>`); both forms are accepted where a
@@ -485,6 +510,19 @@ construction `:T(expr)` / `(expr):T`: for an Any operand the code generator emit
 (a runtime check; a mismatch throws, never a silent fallback). In a generic function a bare type
 parameter (`<T> f(x:T)`) may be deduced as `:Any` (`T := Any`); for a structural parameter (`Array<T>`)
 an `:Any` argument does not match structurally.
+
+**Exact runtime tag of `:Any`.** `:Any` remembers the exact trust type of the stored value, so
+`shared<T>` and `T` are **different** runtime tags. A safe cast `~>? :T` from an `:Any` holding
+`shared<T>` returns `None` (a tag mismatch, not a crash/UB); store the value (`*b`) or cast to the
+shared variant of the type (denoted `~>? :shared<T>` in the documentation):
+
+```trust
+b : @[reftype("shared")@] Box := ...;
+a : Any := b;
+a ~>? :Box;          # None — shared<Box> tag differs from Box
+a2 : Any := *b;      # store the Box value
+a2 ~>? :Box;         # matches
+```
 
 Overloading (the selection of a signature and the admissibility/casting of arguments) for functions and methods is
 **always performed by the TrustLang compiler** — even with a single signature too. For native **methods**

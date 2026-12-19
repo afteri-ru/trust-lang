@@ -17,6 +17,7 @@
 #include "semantic/typer/call_binding.hpp"
 #include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
+#include "ast/declaration_ids.hpp"
 #include "ast/token.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/enum_variant_decl.hpp"
@@ -266,6 +267,9 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBuiltIn, left->range(), type_name);
         return;
     }
+    if (!semantic::checkTypeNameConflictsWithNamespace(m_actx, type_name, left->range())) {
+        return;
+    }
 
     auto* right = binary_node.m_right.get();
     if (!right) {
@@ -384,6 +388,7 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
     }
     semantic::checkDeclarationExportVisibility(m_actx, base_id, right->range(), "type alias '" + type_name + "'");
     m_actx.types().aliasTypeKeys(alias_id, alias_keys, left->range());
+    semantic::materializeTypeScopeRoles(m_actx, alias_id);
     recordDeclaredName(alias_id);
     if (right->kind() == ParserToken::Kind::Ident) {
         m_actx.types().recordTypeName(*right, base_id); // база алиаса обозначает тип
@@ -479,17 +484,23 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
         // аргумента; C++-имя члена = trust-имени, т.к. методы шаблона объявлены как форварды `:= ...`).
         TypeSystem& types = m_actx.registry();
         const auto& methodsZone = m_actx.ctx().readTypes().methods();
+        // R68: перенесённые методы получают синтетическое объявление с валидным DeclId (не AST-узел).
+        const DeclId transferDecl = declarationIdOf(binary_node);
+        EXPECT(transferDecl.isValid() && "builtin transfer declaration must carry DeclId (assigned before semantics)");
+        const std::uint32_t ownerHash = transferDecl.ownerHash();
         for (const MethodKey& key : methodsZone.memberKeysOf(instance)) {
             const auto ref = methodsZone.findMethodInfo(instance, key);
             if (!ref.has_value()) {
                 continue;
             }
+            const DeclId syntheticDecl = syntheticDeclId(ownerHash, "builtin.method:" + std::to_string(targetId.raw()) + ":" + key.name);
+            m_actx.ctx().declCppFacts().setCppName(syntheticDecl, std::string(utils::shortNameOf(key.name)));
             for (const TypeId sig : effectiveMethodSignatures(types, instance, *ref)) {
                 if (sig == INVALID_TYPE_ID) {
                     continue;
                 }
                 if (!methodsZone.hasOwnMethodSignature(targetId, key, sig)) {
-                    m_actx.registry().methods().addBuiltinMethod(targetId, key, sig);
+                    m_actx.registry().methods().addBuiltinMethod(targetId, key, sig, {}, syntheticDecl);
                 }
             }
             m_actx.ctx().target().methodDelegates().set(store.desugaredTypeId(targetId), key.name, key.name);
@@ -616,6 +627,13 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
     // class-скоупе ровно теми же TypeId, что у абстрактного builtin-типа. Это делает сигнатуры
     // членов совместимыми с контрактом и позволяет подстановку `Elem→Char*`.
     const bool implementationTemplate = ncd.m_templateParams.has_value();
+    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Container)) {
+        if (implementationTemplate) {
+            m_actx.registry().annotations().markContainerType(m_actx.ctx().readTypes().store().desugaredTypeId(*type_id));
+        } else {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticContainerNotTemplate, ncd.range(), type_name);
+        }
+    }
     if (implementationTemplate) {
         m_core.enterScope(ncd);
         std::size_t paramIndex = 0;
@@ -690,7 +708,20 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
     std::map<InterfaceSignature, MethodKey> ifaceBySignature;
     if (ifaceMethods != nullptr) {
         for (const auto& [ifaceKey, ifaceInfo] : *ifaceMethods) {
-            (void)ifaceInfo;
+            // Программный core-метод с зависимой сигнатурой (`signatureDependent`: shape-зависимые
+            // tensor-методы) реализуется семантическим вычислителем сигнатуры и целевым C++-именем
+            // (`DeclCppFacts`), а не телом `.src` — строгое покрытие `=`-тела к нему не применяется.
+            bool programmatic = false;
+            for (const CallableId id : ifaceInfo.overloads) {
+                const CallableOverload* record = m_actx.ctx().readTypes().callables().find(id);
+                if (record != nullptr && record->signatureDependent) {
+                    programmatic = true;
+                    break;
+                }
+            }
+            if (programmatic) {
+                continue;
+            }
             const auto insertion = ifaceBySignature.emplace(InterfaceSignature{ifaceKey.name, ifaceKey.isConst}, ifaceKey);
             INVARIANT("semantic.builtin.interface_signature_unique", insertion.second);
         }
@@ -726,6 +757,12 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
             // по типу-получателю (`StrChar::npos` → `trust::TString<char,...>::npos`).
             if (member->kind() == ParserToken::Kind::VarDecl) {
                 auto& vd = static_cast<VarDecl&>(*member);
+                if (vd.has_attr(m_actx.ctx().attrs(), attr::Container)) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticContainerNotTemplate, vd.range(), requiredText(*member));
+                }
+                if (vd.has_attr(m_actx.ctx().attrs(), attr::Releases)) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReleasesNotMethod, vd.range(), requiredText(*member));
+                }
                 const std::string raw{requiredText(*member)};
                 if (!utils::isStaticName(raw)) {
                     m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticImplementation, member->range(), type_name);
@@ -753,13 +790,14 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
                 const std::string fullName = type_name + "::" + bare;
                 const MethodKey staticKey = staticMethodKey(fullName);
                 const TypeId memberFn = m_actx.registry().interner().getOrCreateFunctionType(fieldState.getTypeId(), {});
-                m_actx.registry().methods().addBuiltinMethod(*type_id, staticKey, memberFn);
+                m_actx.registry().methods().addBuiltinMethod(*type_id, staticKey, memberFn, {}, vd.declId());
                 continue;
             }
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticImplementation, member->range(), type_name);
             continue;
         }
         auto& f = static_cast<FuncDecl&>(*member);
+        f.m_nativeInterfaceMember = true;
         MethodKey methodKey = methodKeyFromSpelling(utils::stripMemberDotSigil(requiredText(*member)));
         methodKey.isConst = f.has_attr(m_actx.ctx().attrs(), attr::Const);
         const std::string bare = methodKey.name;
@@ -774,15 +812,15 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
                     *type_id, arity, (reason != nullptr && !reason->empty()) ? *reason : std::string("use of a deprecated feature"));
             }
             // Сигнатуру резолвим (материализуем аннотации) даже без регистрации метода: иначе
-            // неразрешённый узел типа дойдёт до HIR-верификатора (ICE).
-            (void)m_actx.types().buildFuncType(f);
+            // неразрешённый узел типа дойдёт до HIR-верификатора (ICE). Конструктор также
+            // регистрируется в MethodTable под именем типа, чтобы единый bound-резолвер видел
+            // его параметры/named/default.
+            const TypeId ctorSig = m_actx.types().buildFuncType(f);
+            if (ctorSig != INVALID_TYPE_ID) {
+                m_actx.registry().methods().addBuiltinMethod(*type_id, methodKey, ctorSig, callableParamInfo(f), f.declId());
+            }
+            analyzeCallableDefaults(f);
             continue;
-        }
-        // Аналитическая метка `@[dependent@]` на методе `=`-реализации builtin обязана попадать в зону
-        // аннотаций: иначе импортированный контракт (напр. c_str/data строки) не виден DependentFlowPass
-        // (для обычных классов это делает FuncDeclAnalyzer).
-        if (f.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
-            m_actx.registry().annotations().markDependentMethod(bare);
         }
         const InterfaceSignature signature{bare, methodKey.isConst};
         const auto ifaceIt = ifaceBySignature.find(signature);
@@ -809,8 +847,10 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicateImplementationOf, member->range(), bare, type_name);
                 continue;
             }
-            m_actx.registry().methods().addBuiltinMethod(*type_id, methodKey, methodFt, callableParamInfo(f));
+            m_actx.registry().methods().addBuiltinMethod(*type_id, methodKey, methodFt, callableParamInfo(f), f.declId());
             bindBuiltinMemberDelegate(m_actx, *type_id, bare, f);
+            semantic::applyMethodAnalyticAttrs(m_actx, f, bare);
+            analyzeCallableDefaults(f);
             continue;
         }
         // Дубль ФОРМЫ в одном `=`-теле: одна форма контрактного метода реализуется ровно один раз
@@ -826,6 +866,8 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
         }
         // Делегат C++-имени члена (`%x ...` или `:= y ...`) — общая точка (обе ветки `=`-цикла).
         bindBuiltinMemberDelegate(m_actx, *type_id, bare, f);
+        semantic::applyMethodAnalyticAttrs(m_actx, f, bare);
+        analyzeCallableDefaults(f);
     }
     // Строгое покрытие: каждая ФОРМА ядрового контракта (имя + константность) обязана быть
     // реализована (`%name`/`name`). Порядок — по ключу std::map (детерминированные диагностики).

@@ -2,7 +2,7 @@
 
 > scope: include/types/call (+ src/types)
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-22
 > review_period: 30
 
 ## Architecture
@@ -15,6 +15,19 @@
 
 ## Facts and invariants
 
+- **⚠ Уровень предпочтения (R65):** `OverloadPreference { kNormal, kSupersede }`; `kSupersede` —
+  член типа, помеченный `@[supersede@]` (`CallableOverload::isSupersede`), побеждает заменяемый член
+  (обычные члены и type-scope расширения ранжируются вместе как `kNormal`). `resolvedPreference`/
+  `suppressedLowerTier` — факты результата выбора.
+
+- **⚠ Вывод из целевого типа (`expectedReturn`) и rank-хелперы:** `unifyTemplateSignature(...,
+  expectedReturn)` делает фазу цели (`returnType ~ target`) до аргументной; привязки из цели помечены
+  `TemplateDeduction::targetBoundParams` — голый параметр-аргумент проверяется конверсией
+  (`overloadConversionRank`), не равенством, внутри конструкторов — строго. Ранжирование голой
+  цель-связанной позиции — фактический ранг конверсии; `resolveCall` проверяет остаток ТОЛЬКО по
+  параметрам объявленной сигнатуры (чужие параметры объемлющего generic-контекста не Unbound).
+  `conversion_rank`/`overloadConversionRank`/`OverloadArgument`/`overloadArgumentRank` — в
+  `argument_rank.hpp` (единый владелец; доступен `template_unify`).
 - **⚠ Границы типового параметра (R59):** проверка члена-ВОЗМОЖНОСТИ (`_lt_`/`_eq_`/`hash`) идёт через
   ЕДИНЫЙ capability-предикат `bound_detail::candidateSupportsCapabilityMember` (`template_bound.hpp`):
   встроенные типы классифицируются по группе (`comparison_match.hpp::typeIsBuiltinHashable`,
@@ -31,25 +44,32 @@
 
 - **⚠ Один алгоритм выбора:** формы free/method/operator/`[]`/`()` отличаются только заполнением `arguments` и
   флагом `templateAware`.
-- **⚠ Форма заполнения `arguments` зависит от наличия free-конкурента (C++ [over.match.oper]):**
-  member-only операторы (`[]`/`()`, `allowFree=false`) разрешаются ПОЗИЦИОННО — неявный
-  объект НЕ входит в `arguments` (нет free-кандидата, его ранжировать не с чем; форма как у
-  `resolveCallablePositional`). Member+free (бинарные/унарные/deref) кладут получателя в
-  `arguments[0]` (`objectOwner`), ранжируемый отдельным компонентом. **⚠ Ловушка:** у abstract-builtin
-  (`:Array`/`:Str`/`:Tensor`) `MethodRef::owner` — АБСТРАКТНЫЙ тип, а не конкретный получатель
-  (`StrChar`); ранжирование `arguments[0]` против `owner` дало бы `not viable`. Поэтому member-only
-  операторы объекта не ранжируют вообще.
+- **⚠ Scope-aware границы (R66) — провайдер в `template_bound.hpp`:** `types` владеет отношениями/требованиями; `BoundFreeExtensionProvider` (callbacks) отдаёт кандидатов свободных функций из лексической области объявления; `freeExtensionRequirementMatch` сверяет сигнатуру свободной функции (получатель — параметр 0) с требованием-методом по остальным параметрам/возврату. Провайдер живёт в `TemplateDeduction::freeExtensions` (прокидывается через `resolveCall`/`unifyTemplateSignature`); сам `resolveCall`/`selectCallCandidate`/semantic-обёртки требуют провайдер обязательным параметром (без `nullptr`-дефолта), без кеша вне области (R1). Публичные `boundViolationReason`/`structuralMismatch*`/`templateParamBoundSatisfied`/`validateTemplateArgs`/`evaluateTypeRelation*` также требуют явный аргумент провайдера (`nullptr` — только осознанная type-keyed проверка без free-кандидатов). Инстанциация record/native-шаблона (`semantic/core/type_resolver`) получает definition-site провайдер через `TypeDescriptor::typeDeclaration` → `TypeResolution::declarationNodeOf` (условия тела шаблона — тем же провайдером); expression type-check planner (`type_check_planner`) — type-keyed `nullptr`.
+- **⚠ Неявный объект member-формы — отдельный компонент ранжирования `ImplicitObject` (R65):**
+  `ImplicitObject{receiver, parameter}` (`present()`), НЕ `arguments[0]`: `arguments` всегда только
+  объявленные параметры (с 0). Ранжирование — ведущий компонент: `receiver` против `parameter`
+  (`rankedParameter()`; INVALID ⇒ `receiver` — exact). `methodOwner` (номинальный Record) даёт
+  объявленный тип владельца (derived→base upcast); структурный builtin-контейнер / native-template-маркер
+  / fallback — поверхность получателя (exact). Все member-формы (метод/оператор/`[]`/`()`/расширение)
+  используют один `ImplicitObject`; отдельного member-only обхода/сдвига `arguments` нет.
+  **⚠ Abstract-builtin owner:** `StrChar`→`:Str`, `Array`→`:Array`, `Tensor`→`:Tensor` — derived→base
+  widening в `overloadConversionRank` (через `BuiltinRegistry::abstractBuiltinOf`), поэтому ранжирование
+  против владельца-абстракта жизнеспособно без обхода.
 - **⚠ `OverloadCandidate::arguments` — записи `OverloadArgument{type,target,ranked}` (R14):** единственный
   контейнер аргументов кандидата; `target` — тип параметра СЛОТА (в т.ч. при непоследовательных слотах
-  named-binding), `ranked=false` — подставленный default (в conversion ranking C++ не участвует).
+  named-binding), `ranked=false` — подставленный default (в conversion ranking C++ не участвует,
+  в `rankedDeclaredArgTypes` входит для инстанцирования, но в `unifyTemplateSignature` слот исключается
+  маской `deduceSlots`: иначе тип default-выражения конфликтует с выводом).
   Все кандидаты одного вызова имеют одинаковое число РАНЖИРУЕМЫХ компонент.
 - **⚠ Template-aware MEMBER-кандидат — неявный объект:** у generic-оператора member-формы `arguments[0]` —
   получатель; унификация идёт по `arguments[1..]`, объект ранжируется отдельным компонентом, а в
   `instantiateCallSignature` передаётся срез без объекта (иначе сдвиг pack-позиции).
 - **⚠ Селекция READ-ONLY:** `selectCallCandidate` — только `TypeReadModel&`; `effectiveSig` строит только
   `resolveCall`.
-- **⚠ `:Any` — КОНКРЕТНЫЙ тип:** `Any→Any` exact, `Any→concrete` not viable; `INVALID`-аргумент остаётся
-  Any-like. Bound-путь — тот же кандидат, не второй алгоритм.
+- **⚠ `:Any` — КОНКРЕТНЫЙ тип:** `Any→Any` exact, `Any→concrete` not viable; цель `:Any` принимает
+  любой тип (кроме closure), включая ссылочные (`shared<T>→Any`), и НЕ проходит через `refConversionRule`
+  (иначе ref-таблица отбрасывает ref→value-`Any`); `INVALID`-аргумент остаётся Any-like. Bound-путь — тот же
+  кандидат, не второй алгоритм.
 - **⚠ `Optional<T>`-параметр:** принимает значение, конвертируемое во внутренний `T`
   (`f(a? : Int32)` ← `5`); exact/Any-правила проверяются раньше, затем рекурсивно ранг `T`.
 - **⚠ Унификация нативной ссылки с VALUE-аргументом:** для `<T> f(x: @[reftype("ref")@] T)` шаблонный
@@ -58,8 +78,10 @@
   (сама ссылка может лежать ВНУТРИ объекта, передаваемого ПО ЗНАЧЕНИЮ), а не нативный ссылочный вид — снятие
   ссылки было бы неверным.
 - **⚠ Native single-signature операторы/методы НЕ обходятся:** `[]`, `()`, унарные/бинарные всегда проходят
-  `resolveCall`; C++-делегация — только native free C-linkage с единственной сигнатурой. Статические
-  перегрузки native-класса — набор `SymbolOverload` с фиксированным C++-именем (без trust-суффикса).
+  `resolveCall`; одиночная native free-функция также проходит общий финишер (вырожденный набор кандидатов):
+  `CallSelection`/`effectiveSignature` материализуются всегда. Целевые C++-преобразования аргументов
+  делегируются контракту (`nativeCall` в кодогене не эмитит trust-приведения), но выбор уже зафиксирован.
+  Статические перегрузки native-класса — набор `CallableOverload` с фиксированным C++-именем (без trust-суффикса).
 - **⚠ Методы — структурный `MethodKey` → `MethodInfo`:** ключ хранит имя-форму (`name` +
   `isConst`/`isStatic`); запись — `overloads` + `isNative` (C++-проекция, НЕ идентичность).
   trust-spelling разбирается один раз `methodKeyFromSpelling`. `addMethod` ДОБАВЛЯЕТ сигнатуру
@@ -69,7 +91,7 @@
 - **⚠ Совместимость значений функционального типа — `function_type_match.hpp`:** `functionValueTypesCompatible`
   сравнивает `FunctionTypeData` (возврат/параметры/variadic/trust-бит; контракт цели требует контракт
   источника) и нормализует оба канонических написания void (`INVALID` и TypeId `:Void`);
-  `callableSignatureOf` — единое извлечение сигнатуры значения/pointee адреса функции. Конверсия
+  `callableSignatureOf` — единое извлечение сигнатуры значения/pointee адреса функции; `isFunctionPointerDeclaratorType` — структурный предикат «тип рендерится как декларатор указателя/ссылки на функцию» (`Ret(*)(Args)`), по нему кодоген решает, ставить ли имя ВНУТРЬ декларатора (вложенный указатель в шаблонном аргументе — не декларатор). Конверсия
   адреса функции в значение (`std::function`) — в `overloadConversionRank` и `unifyTemplateType`;
   вторая реализация запрещена.
 - **⚠ Closure-тип (generic-лямбда) — номинальный:** `ClosureTypeData{signature, DeclId}`; в
@@ -78,8 +100,24 @@
   запрещён. Кодоген: именованный closure-класс `__trust_lambda_<DeclId>` (без `auto`), значение —
   конструктор этого класса.
 - **⚠ `CallableParamInfo` (имена/default) НЕ входят в `TypeKey`/C++-суффикс:** сигнатура — только типы
-  параметров; `CallableSignature::decl` (`DeclId`) — лишь КЛЮЧ целевого суффикса (владелец — `DeclCppFacts` в
-  `target`), не сам факт. Методы инстанса record-шаблона НЕ копируются энергично — материализуются on-demand при первом
+  параметров; `CallableOverload` (объявленная перегрузка) и `BuiltinOp` (встроенная операция) — два вида единой
+  записи вызываемой сущности `Callable` (R68, один контейнер `CallableRegistry` с ключом `DeclId`;
+  `CallableRegistry::Record` = `std::variant<CallableOverload, BuiltinOp>` — невалидное состояние
+  невозможно типом; `update`/`replace` к builtin-записи — EXPECT). У `BuiltinOp` операция —
+  payload-вариант `operation` (`IntrinsicId` | `RuntimeSymbolId`), вид — предикат `kind()`, payload —
+  `intrinsic()`/`runtime()`;
+  синтетические методы/конструкторы (tensor-методы с `signatureDependent`, call-operator значения,
+  конструктор альтернативы `:Variant`) регистрируются как `CallableOverload`, а не `BuiltinOp`;
+  понижение аргументов вызова (print/format/варargs-runtime) — `argumentLowering` записи `Callable`
+  (аксессор `CallableRegistry::argumentLoweringOf`; кодоген и `fillCall` читают только его);
+  `decl` (`DeclId`) — идентичность
+  объявления/операции всегда (синтетические/builtin получают синтетический `DeclId` через единый владелец `location::syntheticDeclId`: детерминированный ключ `(ownerHash, discriminator)`, зарезервированный диапазон ordinal; `Context` состояния не держит, ad-hoc fallback-хэши запрещены),
+  `binders`/`nativeCpp`/`forwardDeclared` — проекции объявления, `namespacePath`/`isConst` — форма свободной
+  функции/члена. Живые записи — в `CallableRegistry` (ключ `DeclId`, R68); `MethodInfo`/`Symbol`/`MethodRef`
+  вторую копию полей не держат (`MethodRef::entries` — value-проекция запроса). **Проекции-ключи (R1/R49):**
+  `MethodKey::isConst`/`isStatic` — индексная форма поиска (владелец константности перегрузки —
+  `CallableOverload::isConst`); `MethodInfo::isNative` — C++-проекция формы метода (native class/template
+  или static-ключ), не identity и не второй владелец `CallableOverload::nativeCpp`. Ключ целевого C++-суффикса — отдельный факт target, не роль `decl`. Методы инстанса record-шаблона НЕ копируются энергично — материализуются on-demand при первом
   доступе и мемоизируются в `desc->methods`. Пустые метаданные = native/builtin. AST-узлы в `types` НЕ
   хранятся.
 - **⚠ `CallableParamInfo::defaultsDecl` — только `DeclId` владельца default-выражений:** узел AST не
@@ -174,6 +212,8 @@
   не EXPECT, R56). `@[comptime@]`-КОНСТАНТА объявляется СТАТИЧЕСКИМ членом (`@::name`) — C++ `static
   constexpr` (компиляционная константа ТИПА); на НЕстатическом поле `@[comptime@]` — ошибка (матрица:
   `kVar` включает `StaticMember`, `kField` НЕ добавлен). Второго хранилища условий нет (R1).
+
+- **⚠ Адрес generic-функции — вывод из ЦЕЛЕВОЙ сигнатуры `deduceTemplateBindingsFromFunctionTarget`** (`template_unify.hpp`): `declaredSig ~ targetSig` (`unifyTemplateType`), все типовые параметры обязаны быть связаны, затем вызывающий подставляет и сверяет инстанцированную сигнатуру с целью `functionValueTypesCompatible` (закрывает не-generic позиции, которые `unifyTemplateType` пропускает, и `:Void`/`INVALID`). Типовой pack из `:Function<...>` не выводится (только явные аргументы). Явные аргументы `:f<...>` разбирает единый `semantic::bindExplicitTemplateArgs` (общий для вызова и адреса).
 
 ## Relations
 

@@ -52,6 +52,40 @@ Incompatible elements are an error (no implicit narrowing). For a fixed `:Array<
 filler must be **exactly `N`** (no implicit zero-fill): `a : Array<UInt8,3> := [0xEF, 0xBB, 0xBF,];`; for fewer
 positions use `[1, 2, ... 7 ...,]` or `...` (see `operators/create`).
 
+### Porting C++ `std::vector` / `Vectorized` {#vector-migration}
+
+Method mapping for legacy code migration:
+
+| C++ (`std::vector` / `Vectorized`) | TrustLang `:Vector<Elem>` |
+|---|---|
+| `size()`, `empty()`, `at(i)`, `front()`, `back()`, `operator[]` | `size()`, `empty()`, `at(i)`/`v[i]` (checked), `first()`, `last()` |
+| `push_back(v)`, `emplace_back(v)` | `push_back(v)`, `emplace_back(v)` |
+| `pop_back()` | `pop_back()` |
+| `insert(pos, v)` / `erase(pos)` | `insert(pos, v)` / `erase(pos)` (by index, bounds checked: violation is `trust::Error`, not UB) |
+| `clear()`, `resize(n)`, `reserve(n)`, `assign(n, v)` | `clear()`, `resize(n)`, `reserve(n)`, `assign(n, v)` |
+| `concat(other)` / appending another vector | `push_back` loop (recipe below) or `insert` each element |
+| `unshift(v)` / `prepend(v)` | `a.insert(0, v)` (or a new `Vector` with the element plus copying) |
+
+`insert`/`erase` take an **index** (iterator forms of `std::vector` are outside the model).
+For `Block::concat`/`unshift`:
+
+```trust
+# concat: append b to the end of a
+i : Int64 := 0;
+while (i < :Int64(b.size())) {
+    a.push_back(b[:UInt64(i)]);
+    i += 1;
+};
+# unshift: insert at the front (one by one to preserve order)
+a.insert(0, x);
+# erase the first element
+if (a.size() > 0) { a.erase(0); };
+```
+
+Embedded dependent elements (`Vector<StrSpan>`) are tracked by the dependent analyzer; the
+`@[releases@]` method `clear()` releases the dependency while partial removal (`pop_back`/`erase`)
+keeps it.
+
 ### Compile-time data (`@[comptime@]`)
 
 The `@[comptime@]` attribute (the computation-time axis) together with `^`/`@[const@]` yields a typed

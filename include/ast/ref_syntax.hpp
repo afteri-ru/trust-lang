@@ -8,6 +8,7 @@
 // (X-macro refTypeFromString / refTypeFromTypeSigil), а не дублируются по месту.
 
 #include "attrs/attr_pool.hpp"
+#include "attrs/attr_builtin.hpp"
 #include "ast/token_base.hpp"
 #include "types/typekind.hpp"
 
@@ -38,5 +39,10 @@ namespace trust {
 /// маркер ПЕРЕД именем (`&* x := ...`) в атрибут @[reftype@] с manual=false; явный `@[reftype(...)@]`
 /// имеет manual=true. Используется правилом «короткие маркеры запрещены на границе API».
 [[nodiscard]] bool hasAutoRefKindAttr(const AstNodeAttr& node, const AttrPool& pool);
+
+/// Единственный предикат свойства `@[dependent@]`: на самом объявлении или на его узле типа.
+[[nodiscard]] inline bool hasDependentAnnotation(const AstNodeAttr& node, const AstNodeAttr* typeNode, const AttrPool& attrs) {
+    return node.has_attr(attrs, attr::Dependent) || (typeNode != nullptr && typeNode->has_attr(attrs, attr::Dependent));
+}
 
 } // namespace trust

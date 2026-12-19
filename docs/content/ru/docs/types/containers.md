@@ -53,6 +53,39 @@ tags: [types, collections]
 zero-fill нет): `a : Array<UInt8,3> := [0xEF, 0xBB, 0xBF,];`; для меньшего числа позиций используйте
 `[1, 2, ... 7 ...,]` или `...` (см. `operators/create`).
 
+### Перенос C++ `std::vector` / `Vectorized` {#vector-migration}
+
+Соответствие методов для миграции легаси-кода:
+
+| C++ (`std::vector` / `Vectorized`) | TrustLang `:Vector<Elem>` |
+|---|---|
+| `size()`, `empty()`, `at(i)`, `front()`, `back()`, `operator[]` | `size()`, `empty()`, `at(i)`/`v[i]` (checked), `first()`, `last()` |
+| `push_back(v)`, `emplace_back(v)` | `push_back(v)`, `emplace_back(v)` |
+| `pop_back()` | `pop_back()` |
+| `insert(pos, v)` / `erase(pos)` | `insert(pos, v)` / `erase(pos)` (по индексу, проверка границ: нарушение — `trust::Error`, не UB) |
+| `clear()`, `resize(n)`, `reserve(n)`, `assign(n, v)` | `clear()`, `resize(n)`, `reserve(n)`, `assign(n, v)` |
+| `concat(other)` / вставка элементов другого вектора | цикла `push_back` (рецепт ниже) либо `insert` каждого элемента |
+| `unshift(v)` / `prepend(v)` | `a.insert(0, v)` (или новый `Vector` с элементом и копированием) |
+
+`insert`/`erase` работают по **индексу** (итераторные формы `std::vector` в модель не входят).
+Для `Block::concat`/`unshift`:
+
+```trust
+# concat: дописать b в конец a
+i : Int64 := 0;
+while (i < :Int64(b.size())) {
+    a.push_back(b[:UInt64(i)]);
+    i += 1;
+};
+# unshift: вставка в начало (по одному, чтобы сохранить порядок)
+a.insert(0, x);
+# erase первого элемента
+if (a.size() > 0) { a.erase(0); };
+```
+
+Встраиваемые элементы с зависимым типом (`Vector<StrSpan>`) отслеживаются зависимым анализатором;
+`@[releases@]`-метод `clear()` снимает зависимость, частичное удаление (`pop_back`/`erase`) сохраняет.
+
 ### Данные времени компиляции (`@[comptime@]`)
 
 Атрибут `@[comptime@]` (ось времени вычисления) вместе с `^`/`@[const@]` даёт типизированную

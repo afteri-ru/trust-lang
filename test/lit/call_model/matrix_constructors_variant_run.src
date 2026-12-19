@@ -1,0 +1,32 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir2 && mkdir -p $TD
+# RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
+# RUN: %run-if-full '$TD/app > %t.out && %FileCheck %s <%t.out'
+#
+# R68: матрица конструкций — объявленный конструктор, агрегатная позиционная и designated
+# инициализация, синтетический конструктор альтернативы `:Variant`.
+\std();
+:Res ::= :Class{
+    id: Int32 := 0;
+    Res(i: Int32) := { id = i; };
+    value(): Int32 := { return id; };
+};
+:Pair ::= :Class{
+    a: Int32 := 1;
+    b: Int32 := _;
+};
+Shape ::= (None, Some:Int32,):Variant;
+@main(): Int32 := {
+    r : Res := Res(7);
+    p : Pair := :Pair(.b = 2);
+    q : Pair := Pair(4, 5);
+    s : Shape := Shape.Some(9);
+    @print("{} {} {} {} {}\n", r.value(), p.a + p.b, q.a + q.b, s, Shape.None);
+    @return 0;
+};
+
+# GEN: Res(static_cast<int32_t>(7))
+# GEN: Pair{.b = 2}
+# GEN: make<1>(
+# CHECK: 7 3 9 Some None

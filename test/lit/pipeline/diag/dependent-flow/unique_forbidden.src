@@ -1,10 +1,11 @@
 # RUN: %not %trust -q --emit-cpp -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Монопольное владение `unique`: заём `& u` запрещён (alias нарушает монополию) — допустимы
-# только move/swap (`:=:`/`@move`). `b := & u` -> ошибка анализатора.
+# `& u` у `unique` допустим (языковая ссылка `T&` на хендл, C++ `std::unique_ptr<T>&`).
+# Зависимое представление (`@[dependent@]`) инвалидируется перемещением источника (R4/R6).
 @main() := {
     &! u := 5:Int32;
-    b := & u;
-    @print("{}\n", *b);
+    @[dependent@] b := & u;
+    u :=: _;                  # перемещение источника при живом представлении -> ошибка
+    @print("{}\n", 1);
 }
-# CHECK: error: cannot take a reference to a monopolistic 'unique' owner
+# CHECK: error: cannot change the owner 'u' while dependent variable(s) 'b' are alive

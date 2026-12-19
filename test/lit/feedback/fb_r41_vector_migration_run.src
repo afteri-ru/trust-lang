@@ -1,0 +1,27 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/r41 %s && $TD/r41 > %t.out && %FileCheck %s <%t.out'
+#
+# R41: перенос `std::vector` / `Vectorized` рецептами `:Vector<Elem>`: concat-цикл push_back,
+# insert(0) для unshift, erase(0) для удаления первого.
+\std();
+@main(): Int32 := {
+    a : Vector<Int64> := :Vector<Int64>();
+    a.push_back(1);
+    a.push_back(2);
+    b : Vector<Int64> := :Vector<Int64>();
+    b.push_back(3);
+    b.push_back(4);
+    r : Vector<Int64> := :Vector<Int64>();
+    $i : Int64 := 0;
+    while (i < :Int64(a.size())) { r.push_back(a[:UInt64(i)]); i += 1; };
+    i = 0;
+    while (i < :Int64(b.size())) { r.push_back(b[:UInt64(i)]); i += 1; };
+    r.insert(0, 0);
+    if (r.size() > 0) { r.erase(0); };
+    @print("n={} first={} last={}\n", r.size(), r.first(), r.last());
+    @return 0;
+};
+
+# GEN: std::vector<int64_t,
+# CHECK: n=4 first=1 last=4

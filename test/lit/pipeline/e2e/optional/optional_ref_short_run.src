@@ -31,5 +31,5 @@ kinds(a : Optional<&?Int32>, b : Optional<&!Int32>) : Void := {
 # Двухфазный тест: лёгкая часть (`--emit-cpp` + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run).
 
-# GEN: std::optional<trust::Shared<int32_t>>
+# GEN: std::optional<std::shared_ptr<int32_t>>
 # CHECK: got=7

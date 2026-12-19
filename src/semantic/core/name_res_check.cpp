@@ -26,6 +26,8 @@
 #include "semantic/ref/ref_qualifiers.hpp"
 #include "types/call.hpp"
 #include "types/type_system.hpp"
+#include "types/type/ref_modifiers.hpp"
+#include "types/type/ref_operation.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
 #include "utils/strings.hpp"
@@ -41,7 +43,7 @@ namespace {
 /// Кандидат отношения проверки типа для scrutinee: для ссылочного вида (ptr/shared/ref) — POINTEE
 /// (единственное правило, общее с выражениями); вид ссылки читается отдельно из исходного типа.
 TypeId unwrapMatchScrutinee(const TypeReadModel& reg, TypeId raw) {
-    if (raw == INVALID_TYPE_ID || typeRefOf(raw) == RefType::kValue) {
+    if (raw == INVALID_TYPE_ID || !typeRefOf(raw).has_value()) {
         return raw;
     }
     const TypeId pointee = reg.store().getPointeeType(raw);
@@ -301,7 +303,8 @@ void NameResolutionPass::analyzeMatchTypeBranches(MatchStmt& match) {
     }
     const TypeReadModel reg = m_actx.ctx().readTypes();
     const TypeId rawScrutinee = m_actx.facts().exprType(*match.m_tempDecl);
-    const RefType sourceRef = typeRefOf(rawScrutinee);
+    const std::optional<RefType> sourceRef = typeRefOf(rawScrutinee);
+    const bool sourceGuarded = refAccessPolicyOf(reg.store(), rawScrutinee) != INVALID_TYPE_ID;
     // Кандидат отношения — POINTEE ссылочного вида (ptr/shared/ref): тип-оператор проверяет
     // ЗНАЧЕНИЕ, на которое ссылается операнд (единое правило с выражениями). Вид ссылки
     // передаётся планировщику отдельно (ptr/shared → своя форма рантайм-проверки).
@@ -321,6 +324,7 @@ void NameResolutionPass::analyzeMatchTypeBranches(MatchStmt& match) {
             request.candidate = scrutinee;
             request.operatorSpelling = spelling;
             request.sourceRef = sourceRef;
+            request.sourceGuarded = sourceGuarded;
             std::optional<std::vector<MemberRequirementTag>> literalMembers;
             if (pattern.node->kind() == ParserToken::Kind::DictLiteral) {
                 const auto* dict = pattern.node->as<DictLiteralNode>();
@@ -384,10 +388,11 @@ void NameResolutionPass::prepareMatchAnalysis(MatchStmt& match) {
         const TypeId vt = srcState.getTypeId();
         // Не-const ссылочный источник (ref): временная — не-const ссылка, биндинг сужается до
         // не-const ссылки (вызовы мутирующих методов сохраняются). Значение/const-ссылка — const.
-        const RefType srcRef = typeRefOf(vt);
-        const bool refTargetConst = srcRef != RefType::kValue && isConstView(srcState);
-        const bool mutableRefSource = (srcRef == RefType::kRef || srcRef == RefType::kDependent || srcRef == RefType::kRref || srcRef == RefType::kPtr) &&
-                                      !srcState.isConst() && !refTargetConst;
+        const std::optional<RefType> srcRef = typeRefOf(vt);
+        const bool refTargetConst = srcRef.has_value() && isConstView(srcState);
+        // Нативные невладеющие view-виды (`ptr`/`ref`/`rref`) сохраняют мутабельность при
+        // временной привязке; классификация оси — единым предикатом владельца.
+        const bool mutableRefSource = srcRef.has_value() && isViewRefKind(*srcRef) && !srcState.isConst() && !refTargetConst;
         const std::string tmpName = "_match" + std::to_string(m_actx.state().nextMatchTempId());
         auto tmp = std::make_shared<VarDecl>(tmpName, nullptr, std::move(match.m_value));
         if (vt != INVALID_TYPE_ID) {
@@ -456,10 +461,42 @@ void NameResolutionPass::analyzeMatchBindings(MatchStmt& match) {
             if (!plan.isClassified()) {
                 continue; // planTypeCheck уже сообщил причину
             }
-            const RefType srcRef = typeRefOf(m_actx.facts().exprType(*match.m_tempDecl));
-            const bool valueOrRef = srcRef == RefType::kValue || srcRef == RefType::kRef || srcRef == RefType::kDependent || srcRef == RefType::kRref;
+            const TypeId scrutineeType = m_actx.facts().exprType(*match.m_tempDecl);
+            const std::optional<RefType> srcRef = typeRefOf(scrutineeType);
+            // Категория match-binding и её допустимость — из единой таблицы `RefType × операция` (R64).
+            const RefOperationRule bindRule = refOperationRule(srcRef, RefOperation::kMatchBind);
             const auto unsupported = [&](std::string_view why) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatchBindingUnsupported, br, why);
+            };
+            if (bindRule.lowering == RefOpLowering::kBindShared && refAccessPolicyOf(reg.store(), scrutineeType) != INVALID_TYPE_ID) {
+                // Синхронизированная `shared` не имеет C++-формы `std::shared_ptr` для биндинга —
+                // fail-closed ДО кодогена (единое правило с кастом и runtime-проверкой `~`).
+                unsupported("a synchronized (guarded) shared scrutinee is not supported for a match binding");
+                continue;
+            }
+            const auto staticForm = [](RefOpLowering lowering) {
+                switch (lowering) {
+                case RefOpLowering::kBindRef:
+                    return MatchNarrowForm::kStaticRef;
+                case RefOpLowering::kBindPtr:
+                    return MatchNarrowForm::kStaticPtrRef;
+                case RefOpLowering::kBindShared:
+                    return MatchNarrowForm::kStaticShared;
+                default:
+                    return MatchNarrowForm::kNone;
+                }
+            };
+            const auto dynamicForm = [](RefOpLowering lowering) {
+                switch (lowering) {
+                case RefOpLowering::kBindRef:
+                    return MatchNarrowForm::kDynamicRef;
+                case RefOpLowering::kBindPtr:
+                    return MatchNarrowForm::kDynamicPtrRef;
+                case RefOpLowering::kBindShared:
+                    return MatchNarrowForm::kDynamicShared;
+                default:
+                    return MatchNarrowForm::kNone;
+                }
             };
             MatchNarrowForm form = MatchNarrowForm::kNone;
             if (plan.kind == TypeCheckKind::kFolded) {
@@ -468,26 +505,16 @@ void NameResolutionPass::analyzeMatchBindings(MatchStmt& match) {
                                                     reg.printer().typeNameOf(scrutinee));
                     continue;
                 }
-                if (valueOrRef) {
-                    form = MatchNarrowForm::kStaticRef;
-                } else if (srcRef == RefType::kPtr) {
-                    form = MatchNarrowForm::kStaticPtrRef;
-                } else if (srcRef == RefType::kShared) {
-                    form = MatchNarrowForm::kStaticShared;
-                } else {
+                form = staticForm(bindRule.lowering);
+                if (form == MatchNarrowForm::kNone) {
                     unsupported("the scrutinee reference kind is not supported for a match binding");
                     continue;
                 }
             } else if (plan.kind == TypeCheckKind::kRuntimeNominal) {
                 switch (plan.nominal) {
                 case NominalRuntimeMode::kDynamicCast:
-                    if (valueOrRef) {
-                        form = MatchNarrowForm::kDynamicRef;
-                    } else if (srcRef == RefType::kPtr) {
-                        form = MatchNarrowForm::kDynamicPtrRef;
-                    } else if (srcRef == RefType::kShared) {
-                        form = MatchNarrowForm::kDynamicShared;
-                    } else {
+                    form = dynamicForm(bindRule.lowering);
+                    if (form == MatchNarrowForm::kNone) {
                         unsupported("the scrutinee reference kind is not supported for a match binding");
                     }
                     break;

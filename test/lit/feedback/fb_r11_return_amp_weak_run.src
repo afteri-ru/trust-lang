@@ -12,8 +12,9 @@ make_weak(): @[reftype("weak")@] Node := {
 };
 @main(): Int32 := {
     $w : @[reftype("weak")@] Node := make_weak();
-    @print("exp={}\n", w.expired());
+    @print("alive={}\n", w.has_value());
     @return 0;
 };
-# GEN: trust::Weak<trust::Shared<Node>>
-# CHECK: exp=true
+# GEN: std::weak_ptr<Node>
+# GEN: trust::has_value(w)
+# CHECK: alive=false

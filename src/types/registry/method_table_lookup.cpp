@@ -16,19 +16,20 @@
 namespace trust {
 
 // Метод по структурному ключу дескриптора (nullptr-эквивалент — ключа нет/набор пуст).
-static std::optional<MethodRef> methodRefByKey(const TypeDescriptor& desc, const MethodKey& key) {
+// `entries` — value-проекция записей реестра с эффективными сигнатурами для `objectType`.
+std::optional<MethodRef> MethodTable::methodRefByKey(const TypeDescriptor& desc, const MethodKey& key, TypeId objectType) const {
     const auto it = desc.methods.find(key);
     if (it == desc.methods.end() || it->second.overloads.empty()) {
         return std::nullopt;
     }
-    return MethodRef{key, INVALID_TYPE_ID, it->second.overloads, it->second.isNative};
+    return MethodRef{key, INVALID_TYPE_ID, projectOverloadsFor(objectType, it->second.overloads), it->second.isNative};
 }
 
 // Поиск метода в одном дескрипторе: алиас (имя → ключ цели) или метод с совпадающим именем
 // (предпочтительно с точным совпадением константности запроса, иначе первый).
-static std::optional<MethodRef> findMethodInDescriptor(const TypeDescriptor& desc, const MethodKey& want) {
+std::optional<MethodRef> MethodTable::findMethodInDescriptor(const TypeDescriptor& desc, const MethodKey& want, TypeId objectType) const {
     if (auto it = desc.methodAliases.find(want.name); it != desc.methodAliases.end()) {
-        if (auto r = methodRefByKey(desc, it->second)) {
+        if (auto r = methodRefByKey(desc, it->second, objectType)) {
             return r;
         }
     }
@@ -39,10 +40,10 @@ static std::optional<MethodRef> findMethodInDescriptor(const TypeDescriptor& des
             continue;
         }
         if (key.isConst == want.isConst) {
-            return methodRefByKey(desc, key);
+            return methodRefByKey(desc, key, objectType);
         }
         if (!pref) {
-            pref = methodRefByKey(desc, key);
+            pref = methodRefByKey(desc, key, objectType);
         }
     }
     return pref;
@@ -81,13 +82,13 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
     }
     // Handle-API ссылочных видов (`shared`/`weak`): методы принадлежат builtin-маркеру вида;
     // члены pointee на самой ссылке недоступны (нужно явное разыменование `*`/`**`).
-    if (const RefType rk = typeRefOf(canonical); rk == RefType::kShared || rk == RefType::kWeak) {
+    if (const std::optional<RefType> rk = typeRefOf(canonical); rk == RefType::kShared || rk == RefType::kWeak) {
         const TypeId owner = memberOwnerBuiltinOf(m_store, canonical);
         if (owner == INVALID_TYPE_ID) {
             return std::nullopt;
         }
         if (const TypeDescriptor* desc = m_store.descriptorOf(owner)) {
-            if (auto r = findMethodInDescriptor(*desc, want)) {
+            if (auto r = findMethodInDescriptor(*desc, want, owner)) {
                 return r;
             }
         }
@@ -115,7 +116,7 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
             m_materializer->materializeRecordInstanceMembers(cur);
         }
         if (const TypeDescriptor* desc = m_store.descriptorOf(cur)) {
-            if (auto r = findMethodInDescriptor(*desc, want)) {
+            if (auto r = findMethodInDescriptor(*desc, want, cur)) {
                 r->owner = cur; // объявивший тип: неявный object-параметр имеет этот тип
                 return r;
             }
@@ -138,7 +139,8 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
     const TypeId owner = memberOwnerBuiltinOf(m_store, canonical);
     if (owner != INVALID_TYPE_ID && owner != canonical) {
         if (const TypeDescriptor* desc = m_store.descriptorOf(owner)) {
-            if (auto r = findMethodInDescriptor(*desc, want)) {
+            if (auto r = findMethodInDescriptor(*desc, want, owner)) {
+                r->owner = owner; // владелец — абстрактный builtin (неявный объект-параметр имеет его тип)
                 return r;
             }
         }
@@ -154,7 +156,7 @@ std::optional<MethodRef> MethodTable::findInBuiltinMethods(TypeId builtinId, con
     if (it == m_builtinMethods.end()) {
         return std::nullopt;
     }
-    auto found = findMethodInDescriptor(it->second, want);
+    auto found = findMethodInDescriptor(it->second, want, builtinId);
     if (found) {
         found->owner = builtinId;
     }
@@ -175,7 +177,7 @@ std::vector<MethodKey> MethodTable::collectMemberKeys(TypeId type, bool includeA
     if (canonical == INVALID_TYPE_ID) {
         return keys;
     }
-    if (const RefType rk = typeRefOf(canonical); rk == RefType::kShared || rk == RefType::kWeak) {
+    if (const std::optional<RefType> rk = typeRefOf(canonical); rk == RefType::kShared || rk == RefType::kWeak) {
         const TypeId owner = memberOwnerBuiltinOf(m_store, canonical);
         if (owner == INVALID_TYPE_ID) {
             return keys;

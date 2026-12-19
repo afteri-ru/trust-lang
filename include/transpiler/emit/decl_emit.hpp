@@ -51,6 +51,7 @@ struct CppClassSpec {
     std::vector<CppFieldSpec> fields;
     bool podStruct = false;    ///< Struct: поля без NSDMI (POD); Class/обёртка — NSDMI из инициализатора
     std::string trailer;       ///< после `};\n` (POD-assert Struct)
+    bool isFinal = false;      ///< `@[final@]` на типе: C++ `final` после имени класса
     MapperRange typeNameRange; ///< диапазон имени типа (mapping); может быть invalid
 };
 

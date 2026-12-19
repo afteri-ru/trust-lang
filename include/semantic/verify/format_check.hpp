@@ -107,6 +107,36 @@ struct FormatParseResult {
 /// явная диагностика. Невалидная строка — `ok=false` с текстом ошибки.
 [[nodiscard]] FormatParseResult parse_format_string(std::string_view fmt);
 
+/// Разбор `@[format(...)]` на объявлении функции: формат-строка — ЛЮБОЙ аргумент объявления,
+/// её позиция задаётся декларацией (1-based `stringIdx`/`firstToCheck`, как GCC format-attribute).
+/// `stringIdx` по умолчанию 1; `firstToCheck` по умолчанию `stringIdx + 1` (следующий за форматом).
+enum class FormatDeclError : uint8_t {
+    kNone,
+    kUnknownArgument,  ///< первый аргумент — не `"printf"` и не числовой индекс
+    kTooManyArguments, ///< больше двух индексов после архетипа
+    kNotInteger,       ///< индекс не целое число
+    kNotPositive,      ///< индекс < 1
+};
+
+/// Декларация формата на объявлении функции (архетип и 1-based позиции аргументов).
+struct FormatDeclContract {
+    FormatKind kind{FormatKind::Format};
+    std::size_t stringIdx{1};
+    std::size_t firstToCheck{2};
+};
+
+/// Результат разбора аргументов `@[format(...)]` объявления.
+struct FormatDeclParse {
+    FormatDeclContract contract;
+    FormatDeclError error{FormatDeclError::kNone};
+    std::string badArg; ///< текст невалидного аргумента (для kUnknownArgument)
+};
+
+/// ЕДИНЫЙ разбор аргументов `@[format(...)]` объявления (`attr::Format`): архетип (`"printf"` или
+/// числовые индексы = `std::format`) и 1-based индексы `stringIdx`/`firstToCheck`.
+/// `attrArgs == nullptr`/пусто — `std::format`, индексы 1 и 2.
+[[nodiscard]] FormatDeclParse parse_format_decl_args(const std::vector<std::string>* attrArgs);
+
 /// Перестраивает format-строку с ЯВНЫМИ позиционными индексами для каждого плейсхолдера
 /// (`{N}` / `{N:spec}`); `resolvedIndices` параллелен `parsed.placeholders`. Границы
 /// плейсхолдеров — span'ы парсера (повторного разбора строки нет). Единственный владелец пересчёта.

@@ -2,7 +2,7 @@
 
 > scope: include/types/subst
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-20
 > review_period: 30
 
 ## Architecture
@@ -27,6 +27,7 @@
   `setRecordTemplateParams`): одинаковые имена в РАЗНЫХ шаблонах — разные TypeId (owner-scoping,
   C++-модель TemplateTypeParmDecl); подстановка/унификация работают по равенству TypeId внутри шаблона.
 - **⚠ подстановка ветки FunctionTypeData ОБЯЗАНА сохранять pack-слот/позицию и `kTrustFlag`.**
+- **⚠ инстанцирование объявленной сигнатуры — `instantiateDeclaredSignature` (единый владелец для явного вызова и явного адреса):** подстановка `TemplateBindings` + разворот type-pack ИЗ ПРИВЯЗОК в плоские параметры (в отличие от `substituteTemplateParams`, которая pack-слот сохраняет). `instantiateCallSignature` — вариант для вызова по фактическим `argTypes`; оба делят один worker.
 
 - **⚠ Унификация типовых параметров — строгая:** завершённые поддеревья сравниваются через
   `sameSemanticType`; числовые конверсии — ПОЗЖЕ (по инстанцированной сигнатуре). `collectTemplateParams`

@@ -142,12 +142,10 @@ JumpStmt::JumpStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
     }
 
     if (!body.empty() && m_kind != ParserToken::Kind::BreakStmt && m_kind != ParserToken::Kind::ContinueStmt) {
-        // void return `++ _ ++`: значение `_` - служебный символ, m_value = nullptr.
-        if (m_kind == ParserToken::Kind::ReturnStmt && body[0] && body[0]->kind() == ParserToken::Kind::Ident && isNoneMarker(body[0].get())) {
-            m_value = nullptr;
-        } else {
-            m_value = std::move(body[0]);
-        }
+        // `_` сохраняется как none-маркер (значение/возврат): его допустимость зависит от целевого
+        // типа и проверяется семантикой (`Optional`/`shared`/`weak`/`unique` — пустое значение,
+        // `Void` — пустой возврат; прочие — ошибка). Ранняя потеря `_` давала `return;` в кодогене C++.
+        m_value = std::move(body[0]);
     }
 }
 

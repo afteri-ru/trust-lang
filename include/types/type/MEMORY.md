@@ -2,7 +2,7 @@
 
 > scope: include/types/type
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-21
 > review_period: 30
 
 ## Architecture
@@ -12,9 +12,17 @@
 
 ## Facts and invariants
 
-- **⚠ Таблица `RefType × операция` — `ref_operation.hpp` (R64):** полная X-macro
-  (`TRUST_REF_OPERATION_TABLE`, ячейка `{allowed, diagnostic, lowering}`), `refOperationRule` даёт FAULT при
-  отсутствии ячейки; `refConversionRule` (`ref_conversion.hpp`) — единственный вход разрешения ref-конверсии
+- **⚠ Роли сегментов scope-пути типа — `TypeDescriptor::scopeRoles` (`type/scope_role.hpp`):**
+  `Namespace`/`TypeScope`; заполняются семантикой (`NamespaceScope::namespaceRoles` →
+  `materializeTypeScopeRoles`), `TypeScope` — вложенный тип/class-scope (не манплится как
+  extension-namespace). Текст `namespacePath` остаётся ключевой проекцией; пустой `scopeRoles` —
+  все сегменты Namespace.
+
+- **⚠ Таблица `RefType × операция` — `ref_operation.hpp` (R64):** полная X-macro (`TRUST_REF_OPERATION_TABLE`
+  — 7 видов, `TRUST_REF_VALUE_OPERATION_TABLE` — значение; вместе `kRefOperationTable` 8 × операции;
+  ячейка `{allowed, diagnostic, lowering}`), `refOperationRule` — O(1) по `[вид][операция]` и FAULT при
+  отсутствии ячейки; перечень операций/имён — X-macro `TRUST_REF_OPERATION_TYPES`; `refConversionRule`
+  (`ref_conversion.hpp`) — единственный вход разрешения ref-конверсии
   в позиции (assign/init/return/поле/элемент и viability аргумента в `overloadConversionRank`).
   **Контракт ячеек:** запрещённая ячейка несёт диагностический ключ (`kNone` — только у разрешённых);
   `kNotApplicable` — операция не относится к виду (предикат `kInitTracking` / extension point `kExpiredCatch`);
@@ -22,6 +30,14 @@
   `kMakeWeak`/`kMakeDependent`, материализуется анализатором в `RefMakeExpr::m_lowering`. Второй перечень
   допустимых видов/операций у потребителей запрещён.
 
+- **⚠ Контракт ссылки — `reference_contract.hpp`:** `ReferenceContract` (оси ownership/access/guard/capability;
+  capability — проекция таблицы `RefOperation`, `kCapInitTracking` — проекция `kInitTracking`); импортируемый
+  контракт (`@[ref_contract(ownership[, access[, guard]])]` в `.src`) хранит `TypeAnnotationFacts::refContractOf`
+  и разрешается через `types/registry/reference_contract_of.hpp`; обход иерархии типа — единый
+  `types/registry/type_hierarchy.hpp`.
+- **⚠ Оси-модификаторы ссылочного узла — ОДИН владелец `types/type/ref_modifiers.hpp`:** канонический порядок осей (`deleter`, `accessPolicy`, `impl`; он же порядок детей `TypeKey`, кода идентичности, отображения, сбора инклюдов), `forEachRefModifier`/`refModifierOf`/`setRefModifier`, читающие аксессоры (`refDeleterOf`/`refAccessPolicyOf`/`refImplOf`) и матрица применимости `refModifierApplicable` (deleter — unique|shared; policy/impl — shared|weak; deleter на guarded shared отвергается семантикой `SemanticDeleterAccessPolicyUnsupported`). Умные ссылки — std-типы (`std::shared_ptr`/`std::weak_ptr`/`std::unique_ptr`). Прямое чтение полей `RefTypeData` вне types-зоны запрещено; новая ось добавляется в enum/switch `ref_modifiers` (единственное место соответствия ось→поле).
+- **⚠ Capability политики доступа — X-macro `TRUST_ACCESS_POLICY_TABLE` (`types/access_policy.hpp`):** ЕДИНЫЙ перечень политик (имя, Data-код, threadSafe, singleThread); из него строятся регистрация builtin-политик и capability-таблица (`types/access_policy.cpp`). `TypeStore::isAccessPolicyType` делегирует `isAccessPolicyTypeOf`; потребители читают свойства только через `accessPolicyCapabilityOf`/`isThreadSafeAccessPolicy`/`isSingleThreadAccessPolicy`; новая политика — строка перечня. Атомарность — библиотечный `atomic<T>` (`std::atomic`), НЕ policy-форма.
+- **⚠ `kPromote`/`kDemote` (явная смена вида владения) — ячейки таблицы `RefType × операция`:** `kPromote` (unique→shared) и `kDemote` (shared→unique) — единственный источник допустимости; язык-поверхность — интринсики `to_shared(u)`/`to_unique(s)`, опустошающие источник (move-out). Неявные конверсии между осями остаются `kOwnershipMismatch`; конверсия запрещена при guarded shared (AccessShared, fail-closed). Lowering у этих ячеек — `kNone` (материализованная форма не вводится; кодоген транслирует интринсик буквально).
 - **⚠ `TypeClass` — явный lifecycle-факт встроенного типа, НЕ производное от `Data`:** канонический
   `TypeKind` собирается `runtime/trust/type_state.hpp::makeBuiltinTypeKind`; строки/Rational/BigInteger/Dict/
   access-обёртки — `NonTrivial`, `Char*`/числа/Bool/Complex32/64 — `Trivial`.
@@ -31,14 +47,21 @@
   Нативность — свойство ЗАПИСИ `MethodInfo::isNative`, а не ключ. `methodKeyFromSpelling` ОТВЕРГАЕТ `%`
   (EXPECT): имя метода trust-only. Ведущий dot-сигил экземплярного члена (`.size`/`.data^`) в
   `methodKeyFromSpelling` срезается (`stripMemberDotSigil`) — ключ/поиск метода не содержат точки.
-- **⚠ C++-представление вида ссылки — ОДИН источник (`ref_type.hpp`):** `CppTypeRenderer` и
-  `TypeNameResolver::wrapRefKind` строят обёртку/суффикс только там.
+- **⚠ C++-представление вида ссылки:** обёртку/суффикс строит ЕДИНЫЙ `types/type/ref_type.hpp`
+  (`refTypeCppName(kind, pointee, templateCpp[, deleter])`), а композицию обёртки (kind + deleter +
+  guarded policy/impl) — единый `renderCppRefWrapper` (`transpiler/type/cpp_type_renderer.hpp`),
+  которому делегируют и `CppTypeRenderer`, и `TypeNameResolver::wrapRefKind`; C++-имя шаблона-обёртки
+  и include вида — целевые факты `target`
+  (`RefCppFacts`/`builtinRefCppSeed`, `TypeCppFacts::refCppTemplateOf`/`refIncludesOf`, R37);
+  guarded — `trust::AccessShared`/`trust::Weak<...>` (реальные типы реестра).
 - **⚠ Обход type-полей `TypeData` исчерпывающий:** `type_traversal.hpp` — `std::visit`; новый вариант не
   компилируется без type-полей; не-типовые поля в обход не входят. Это — ЕДИНСТВЕННЫЙ исчерпывающий обход
   существующего `TypeData`; потребители не пишут собственных «ручных» traversals. Сборка типа заново
   (подстановка, `substituteTypeParamsImpl`) следует тому же принципу `std::visit`+`static_assert`.
-- **⚠ RefType — X-macro единый источник** (enum + имена/сиглы/строки): `&!`=unique, `&*`=shared, `&?`=weak,
-  `&`=dependent; ось `ptr`/`ref`/`rref`/`ptrptr` — только явный `@[reftype@]`. Над АЛИАСОМ ref-вид — составной узел `getOrCreateRefType`;
+- **⚠ RefType — X-macro единый источник мнемоники/сиглов** (значения enum — контракт представления
+  `runtime/trust/type_state.hpp`; 7 видов, `0` = вида ссылки нет, `typeRefOf` → `std::optional<RefType>`,
+  коды 8–15 — `FAULT`): `&!`=unique, `&*`=shared, `&?`=weak,
+  `&` = ссылка `T&` (`ref`); ось `ptr`/`ref`/`rref` — только явный `@[reftype@]`. Над АЛИАСОМ ref-вид — составной узел `getOrCreateRefType`;
   C++-имя pointee «как написано».
 - **⚠ Вложенная цепочка ref-видов:** `:SS ::- :@[reftype("shared")@] S` над уже-ссылочным `S` строит
   вложенный узел только в аннотации ТИПА (`applyDeclaredRefKind` `nestOnRef=true`); квалификатор
@@ -55,8 +78,9 @@
   умного вида (константность привязки; §15.3 REFType.md).
 - **⚠ deleter — часть типа только для `unique`:** `@[deleter(D)@]`; у `unique` D входит в ТИП, у `shared` D
   СТИРАЕТСЯ и применяется кодогеном при `adopt`.
-- **⚠ Двухосевая модель:** ось ВЛАДЕНИЯ (value/shared/weak/unique) × ось ДОСТУПА (сырой `&`/`*` vs охраняемый
-  `kLocker`). `kLocker` — только у reference-wrapper (`lock()`); многоуровневая ссылочность валидна,
+- **⚠ Двухосевая модель:** ось ВЛАДЕНИЯ (shared/weak/unique) × ось ДОСТУПА (сырой `&`/`*` vs охраняемый
+  `access=guarded`/`guard=locker` контракта). Вид `locker` в `RefType` отсутствует (охранник —
+  библиотечный `trust::Locker<T>`); многоуровневая ссылочность валидна,
   пересечение уровней в одном операторе запрещено.
 - **⚠ Типы полей/элементов — `QualType`:** форма record СОХРАНЯЕТ `const` объявленного поля; для
   `TupleTypeData::elements` состояние нормализуется к identity — в `TypeKey` входит только `getTypeId()`.
@@ -70,6 +94,9 @@
   const проецируется), `baseIdentityOf(TypeId)` (identity без ref-битов/pointee-const — общий для
   `getPointeeType` и `cppFactsKeyOf`). `getPointeeType` — низкоуровневая проекция (возвращает сам тип
   для не-ссылки), не предикат. `isBoolType` — единый предикат Bool. Вторых написаний нет.
+  Классификаторы вида ссылки — `isViewRefKind`/`isSmartRefKind`/`isLvalueNativeRefKind`
+  (`kRef`=`T&`, без `rref`)/`isTrivialRefKind` (тривиальный C++-член: `ptr`/`mptr`) — потребители не
+  перечисляют виды вручную (R1/R64).
 - **⚠ Представление `TypeId` (byte-aligned):** `registry_index` — биты 0–23, qualifier-байт — 24–31.
   `setFlag/clearFlag/testFlag(TypeId)` — ТОЛЬКО тесты; production мутирует состояние ЧЕРЕЗ `QualType`.
 - **⚠ `TypeId`/`QualType` физически определены в `runtime/trust/type_state.hpp`** — единственное определение

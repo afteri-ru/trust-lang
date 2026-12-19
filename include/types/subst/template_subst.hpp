@@ -21,8 +21,14 @@ TypeId substituteTypeParams(TypeWriteContext ctx, const std::vector<std::pair<Ty
 /// Identity-only (см. substituteTypeParams).
 TypeId substituteTemplateParams(TypeWriteContext ctx, const TemplateBindings& bindings, TypeId type);
 
-/// Эффективная сигнатура вызова: подстановка bindings + разворот типового пакета.
+/// Эффективная сигнатура вызова: подстановка bindings + разворот типового пакета по фактическим
+/// аргументам вызова (`argTypes`, начиная с фиксированных параметров).
 TypeId instantiateCallSignature(TypeWriteContext ctx, TypeId declaredSig, const TemplateBindings& bindings, std::span<const TypeId> argTypes);
+
+/// Инстанцированная сигнатура объявления по ЯВНЫМ привязкам (без фактических аргументов вызова):
+/// подстановка bindings + разворот type-pack из привязок в плоские параметры. INVALID — пак в
+/// одиночной позиции (эффективную сигнатуру построить нельзя).
+TypeId instantiateDeclaredSignature(TypeWriteContext ctx, TypeId declaredSig, const TemplateBindings& bindings);
 
 /// Подстановка в список типовых аргументов (pack splice).
 std::vector<TypeId> substituteTemplateArgList(TypeWriteContext ctx, const TemplateBindings& bindings, TypeId arg);

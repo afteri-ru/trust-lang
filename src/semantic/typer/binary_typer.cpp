@@ -22,6 +22,8 @@
 #include "types/type_data.hpp"
 #include "types/type_subtype.hpp"
 #include "types/type/ref_operation.hpp"
+#include "types/type/ref_modifiers.hpp"
+#include "types/type/reference_contract.hpp"
 #include "semantic/typer/ref_op_diag.hpp"
 #include "utils/strings.hpp"
 #include "ast/ident_name.hpp"
@@ -87,37 +89,51 @@ bool isSignedMachineInt(const TypeReadModel& reg, TypeId t) {
 /// управляющих конструкций): форма приведения либо `std::nullopt` — у типа НЕТ логического
 /// значения (ни `:Bool`, ни определённой конверсии). Механического приведения к несуществующему
 /// логическому значению нет: потребитель обязан выдать диагностику.
-std::optional<LogicalConversion> classifyLogicalConversion(AnalysisContext& actx, TypeId rt) {
+/// Результат классификации логического приведения: форма и (для объявленной конверсии `Bool()`) —
+/// идентичность члена-конверсии, её эффективная сигнатура и тип-владелец (R68).
+struct LogicalConversionResolution {
+    LogicalConversion form = LogicalConversion::None;
+    DeclId decl{};
+    TypeId signature{INVALID_TYPE_ID};
+    TypeId methodOwner{INVALID_TYPE_ID};
+};
+
+std::optional<LogicalConversionResolution> resolveLogicalConversion(AnalysisContext& actx, TypeId rt) {
     if (rt == INVALID_TYPE_ID) {
         return std::nullopt;
     }
     const TypeReadModel& reg = actx.registry();
     const TypeId boolT = reg.getType(type::Bool);
     if (isBoolType(rt, reg)) {
-        return LogicalConversion::Identity;
+        return LogicalConversionResolution{LogicalConversion::Identity};
     }
     if (isAnyType(rt, reg)) {
-        return LogicalConversion::RuntimeAny;
+        return LogicalConversionResolution{LogicalConversion::RuntimeAny};
     }
     const TypeId canon = reg.store().desugaredTypeId(rt);
     const Group g = typeGroupOf(canon);
     if (isNumericGroup(g) || g == Group::kChars) {
-        return LogicalConversion::NotZero;
+        return LogicalConversionResolution{LogicalConversion::NotZero};
     }
     if (g == Group::kStrings) {
-        return LogicalConversion::NonEmpty;
+        return LogicalConversionResolution{LogicalConversion::NonEmpty};
     }
     if (isOptionalTypeId(reg, rt)) {
-        return LogicalConversion::HasValue;
+        return LogicalConversionResolution{LogicalConversion::HasValue};
     }
     // Пользовательский тип: логическое значение задаёт объявленная конверсия `Bool(): Bool`.
     if (semantic::isUserOperatorType(reg, rt)) {
         if (const std::optional<::trust::MethodRef> member = reg.methods().findMethodInfo(canon, op::boolConversionFunctionName()); member.has_value()) {
             const std::vector<TypeId> sigs = effectiveMethodSignatures(actx.registry(), canon, *member);
             if (sigs.size() == 1) {
-                const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(sigs.front()));
+                const TypeId effective = getUnqualifiedType(sigs.front());
+                const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(effective);
                 if (fd != nullptr && fd->paramTypes.empty() && reg.store().desugaredTypeId(fd->returnType) == reg.store().desugaredTypeId(boolT)) {
-                    return LogicalConversion::UserConversion;
+                    EXPECT(member->entries.size() == 1 && member->entries.front().decl.isValid() &&
+                           "logical conversion: chosen Bool() member has no DeclId (R68)");
+                    if (member->entries.size() == 1 && member->entries.front().decl.isValid()) {
+                        return LogicalConversionResolution{LogicalConversion::UserConversion, member->entries.front().decl, effective, member->owner};
+                    }
                 }
             }
         }
@@ -133,10 +149,10 @@ bool isStringType(const TypeReadModel& reg, TypeId t) {
 } // namespace
 
 /// Есть ли у типа логическое значение (Bool либо определённая конверсия к bool). Единая
-/// классификация — `classifyLogicalConversion`; потребители (условия `if`/`while`/`do-while`)
+/// классификация — `resolveLogicalConversion`; потребители (условия `if`/`while`/`do-while`)
 /// при `false` обязаны выдать ошибку, а не приводить значение «механически».
 bool hasLogicalValue(AnalysisContext& actx, TypeId type) {
-    return classifyLogicalConversion(actx, type).has_value();
+    return resolveLogicalConversion(actx, type).has_value();
 }
 
 void BinaryTyper::checkDoubleCapture(const Binary& b) {
@@ -207,11 +223,17 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
     const TypeReadModel& reg = m_actx.registry();
     // Нативная ссылка `ref` (`@[reftype("ref")@]`, C++ `T&`) как ОПЕРАНД выражения ведёт себя как
     // значение (C++-совместимо): `kRef`-операнд разворачивается к pointee, поэтому `x + 1`, `x == 0`
-    // работают напрямую. Прочие ссылочные виды (`ptr`/smart) по-прежнему требуют явного `*` (ниже).
+    // работают напрямую. Прочие ссылочные виды (`ptr`/smart) требуют явного `*` (ниже).
     // ИСКЛЮЧЕНИЕ — касты (`~~>`/`~>`): их ветви различают ИСТОЧНИК ref/ptr/value, поэтому тип операнда
     // НЕ разворачиваем (иначе downcast по ref-источнику потеряет runtime-проверку).
     auto unwrapNativeRefOperand = [&reg](TypeId t) -> TypeId {
-        if (t == INVALID_TYPE_ID || typeRefOf(t) != RefType::kRef) {
+        if (t == INVALID_TYPE_ID) {
+            return t;
+        }
+        const std::optional<RefType> kind = typeRefOf(t);
+        // Нативную `ref`-ссылку разворачиваем по ячейке таблицы `kCopyToValue` (R64): она
+        // разрешена только для `ref`, прочие ссылочные виды требуют явного `*`.
+        if (!kind.has_value() || !refOpAllowed(*kind, RefOperation::kCopyToValue)) {
             return t;
         }
         const QualType pointee = reg.store().getPointeeType(QualType::fromTypeId(t));
@@ -300,13 +322,13 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
     }
 
     // Ссылочная ИДЕНТИЧНОСТЬ (REFType.md §8 I1): `==`/`!=` между `shared` ОДНОГО типа — операция над
-    // владением (control block), не над значением. Runtime `trust::Shared` имеет identity `operator==`;
+    // владением (control block), не над значением. Runtime `std::shared_ptr` имеет identity `operator==`;
     // кодоген эмитит `a == b` без разыменования. Обрабатывается ДО пользовательских операторов (иначе
     // `shared<UserClass>` попадает в `typeUserOperator` и отвергается). Контент-сравнение — `*a == *b`.
     if (b.kind() == ParserToken::Kind::CompareOp && (b.m_op == BinaryOp::Eq || b.m_op == BinaryOp::Ne) && isReferenceType(lt) && isReferenceType(rt)) {
         const TypeId ld = reg.store().desugaredTypeId(lt);
         const TypeId rd = reg.store().desugaredTypeId(rt);
-        if (ld == rd && typeRefOf(ld) == RefType::kShared) {
+        if (ld == rd && refOperationRule(typeRefOf(ld), RefOperation::kIdentityEq).allowed) {
             const TypeId boolT = reg.store().desugaredTypeId(reg.getType(type::Bool));
             b.lhsType = QualType::fromTypeId(lt);
             b.rhsType = QualType::fromTypeId(rt);
@@ -337,10 +359,11 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
         if (lRef || rRef) {
             const AstNodeBase* bad = lRef ? b.m_left.get() : b.m_right.get();
             const char* opname = (b.kind() == ParserToken::Kind::MathOp) ? "arithmetic" : "comparison";
-            auto* entry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOn, b.range(), opname, binaryOpSpelling(b.m_op),
-                                                          bad ? requiredText(*bad) : "");
-            if (entry != nullptr && bad && !bad->range().isInvalid()) {
-                m_actx.ctx().diag().fixit(entry, bad->range(), "*" + std::string(requiredText(*bad)));
+            const std::optional<std::string> badText = fixitTextOf(bad);
+            auto* entry =
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOn, b.range(), opname, binaryOpSpelling(b.m_op), badText.value_or(""));
+            if (entry != nullptr && badText.has_value()) {
+                m_actx.ctx().diag().fixit(entry, bad->range(), "*" + *badText);
             }
             b.lhsType = QualType::fromTypeId(lt);
             b.rhsType = QualType::fromTypeId(rt);
@@ -513,7 +536,7 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
             }
             // Только символ-ЗНАЧЕНИЕ (не C-строка `ptr<Char>`/view): указатель сравнивается обычным путём.
             const TypeId charCanon = reg.store().desugaredTypeId(charType);
-            if (typeRefOf(getTypeKind(charCanon)) != RefType::kValue) {
+            if (typeRefOf(getTypeKind(charCanon)).has_value()) {
                 return false;
             }
             const auto& lit = static_cast<const Literal&>(*side);
@@ -601,8 +624,10 @@ TypeId BinaryTyper::typeUserOperator(Binary& b, std::span<const TypeId> operands
         const TypeId canonR = (operands.back() != INVALID_TYPE_ID) ? opStore.desugaredTypeId(operands.back()) : INVALID_TYPE_ID;
         const bool nativeOperand = (canonL != INVALID_TYPE_ID && (opStore.isNativeClassType(canonL) || opStore.isNativeTemplateType(canonL))) ||
                                    (canonR != INVALID_TYPE_ID && (opStore.isNativeClassType(canonR) || opStore.isNativeTemplateType(canonR)));
-        if (((b.resolvedOperator.form == OperatorForm::Free && b.resolvedOperator.native) || nativeOperand) &&
-            m_actx.ctx().target().cppOperatorGlyph(symbol).empty()) {
+        const AstNodeBase* opDeclNode = b.selection.callee.isValid() ? m_actx.ctx().declNodes().find(b.selection.callee) : nullptr;
+        const bool nativeFreeOperator = b.selection.axes.calleeKind == CallCalleeKind::kOperator && b.selection.methodOwner == INVALID_TYPE_ID &&
+                                        opDeclNode != nullptr && opDeclNode->is<FuncDecl>() && opDeclNode->as<FuncDecl>()->isNativeImport();
+        if ((nativeFreeOperator || nativeOperand) && m_actx.ctx().target().cppOperatorGlyph(symbol).empty()) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeOperatorNoInfix, b.range(), std::string(symbol));
         }
     }
@@ -785,14 +810,15 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     b.m_typeCheck = {};
 
     const AstNodeBase* rhs = b.m_right.get();
-    const RefType lhsSourceRef = (lt != INVALID_TYPE_ID) ? typeRefOf(lt) : RefType::kValue;
+    const std::optional<RefType> lhsSourceRef = (lt != INVALID_TYPE_ID) ? typeRefOf(lt) : std::nullopt;
+    const bool lhsSourceGuarded = lt != INVALID_TYPE_ID && refAccessPolicyOf(reg.store(), lt) != INVALID_TYPE_ID;
     // Тип ЛЕВОГО операнда: для типового операнда (`:T`) - обозначаемый тип, иначе - тип значения.
     TypeId lhsType = lt;
     if (b.m_left && b.m_left->kind() == ParserToken::Kind::TypeName) {
         if (auto r = m_actx.types().resolveTypeRef(*b.m_left)) {
             lhsType = *r;
         }
-    } else if (lhsType != INVALID_TYPE_ID && typeRefOf(lhsType) != RefType::kValue) {
+    } else if (lhsType != INVALID_TYPE_ID && typeRefOf(lhsType).has_value()) {
         // LHS — ССЫЛКА (ptr/shared/ref/...): членство определяется ЗНАЧЕНИЕМ, на которое ссылка
         // указывает (pointee), а не ref-обёрткой. Иначе `b ~ :T` при `b: T&` давал бы ложную
         // проверку по базовым классам pointee (см. `isSubtypeOf`), а не по самому T.
@@ -836,7 +862,9 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
             return boolT;
         }
         const TypeCheckDecision decision = planTypeCheck(
-            m_actx, TypeCheckRequest{b.range(), b.range(), relation, lhsType, INVALID_TYPE_ID, TypeCheckPatternForm::kRuntimeName, {}, spelling, lhsSourceRef});
+            m_actx,
+            TypeCheckRequest{
+                b.range(), b.range(), relation, lhsType, INVALID_TYPE_ID, TypeCheckPatternForm::kRuntimeName, {}, spelling, lhsSourceRef, lhsSourceGuarded});
         if (!decision.error) {
             b.m_typeCheck = decision.plan;
         }
@@ -849,8 +877,9 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     }
 
     if (target != INVALID_TYPE_ID) {
-        const TypeCheckDecision decision =
-            planTypeCheck(m_actx, TypeCheckRequest{b.range(), b.range(), relation, lhsType, target, TypeCheckPatternForm::kType, {}, spelling, lhsSourceRef});
+        const TypeCheckDecision decision = planTypeCheck(
+            m_actx,
+            TypeCheckRequest{b.range(), b.range(), relation, lhsType, target, TypeCheckPatternForm::kType, {}, spelling, lhsSourceRef, lhsSourceGuarded});
         if (!decision.error) {
             b.m_typeCheck = decision.plan;
         }
@@ -865,8 +894,9 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
             m_actx.facts().setExprType(&b, boolT);
             return boolT;
         }
-        const TypeCheckDecision decision = planTypeCheck(m_actx, TypeCheckRequest{b.range(), b.range(), relation, lhsType, INVALID_TYPE_ID,
-                                                                                  TypeCheckPatternForm::kLiteralMembers, *members, spelling, lhsSourceRef});
+        const TypeCheckDecision decision =
+            planTypeCheck(m_actx, TypeCheckRequest{b.range(), b.range(), relation, lhsType, INVALID_TYPE_ID, TypeCheckPatternForm::kLiteralMembers, *members,
+                                                   spelling, lhsSourceRef, lhsSourceGuarded});
         if (!decision.error) {
             b.m_typeCheck = decision.plan;
         }
@@ -931,19 +961,30 @@ TypeId BinaryTyper::typeCastBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     const bool staticSub = ltD != INVALID_TYPE_ID && isSubtypeOf(reg, ltD, targetD);
     // Источник — ССЫЛОЧНЫЙ тип (ptr/shared/ref/...): цель каста — POINTEE источника; upcast/downcast
     // сравниваем с pointee, а результат СОХРАНЯЕТ вид ссылки источника (`p: ptr A; p ~> :B` → `B*`).
-    RefType srcRefKind = RefType::kValue;
+    std::optional<RefType> srcRefKind{};
     TypeId srcPointee = INVALID_TYPE_ID;
     if (ltD != INVALID_TYPE_ID) {
-        const RefType declaredRef = typeRefOf(ltD);
-        if (declaredRef != RefType::kValue) {
+        const std::optional<RefType> declaredRef = typeRefOf(ltD);
+        if (declaredRef.has_value()) {
             // Источник — ЛЮБОЙ ссылочный вид (ptr/ref/rref/shared/unique/...): подтипы сравниваем по POINTEE
             // (`const Derived& ~> :Derived`/`:Base` — валидный upcast/identity).
             srcPointee = reg.store().desugaredTypeId(reg.store().getPointeeType(QualType::fromTypeId(ltD)).getTypeId());
         }
-        // Вид ссылки РЕЗУЛЬТАТА сохраняют `ptr` (`p: ptr A; p ~> :B` → `B*`) и `shared`
-        // (`s: shared A; s ~> :B` → `shared B`, control block сохраняется); прочие источники
-        // дают ЗНАЧЕНИЕ `T` (как value-источник) — `b: const Derived&; b ~> :Derived` → `Derived`.
-        srcRefKind = (declaredRef == RefType::kPtr || declaredRef == RefType::kShared) ? declaredRef : RefType::kValue;
+        // Вид ссылки РЕЗУЛЬТАТА сохраняют только ковариантные по контракту виды (`ptr`/`shared`/`weak`)
+        // и только в НЕохраняемой форме (`refAccessPolicyOf == INVALID`). Источником каста-значения
+        // допустимы только нативные ссылки (`ref`/`rref`, `dynamic_cast<T&>` по pointee) и
+        // ковариантные неохраняемые виды (ptr/shared/weak). Остальные ссылочные виды (unique,
+        // guarded shared/weak, mptr) не имеют C++-представления динамического каста — fail-closed.
+        const bool unguardedRef = refAccessPolicyOf(reg.store(), ltD) == INVALID_TYPE_ID;
+        const bool covariantRef = declaredRef.has_value() && referenceContractOf(*declaredRef).has(kCapCovariant);
+        if (declaredRef.has_value() && !isViewRefKind(*declaredRef) && !(covariantRef && unguardedRef)) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCastSourceUnsupported, b.range(), refTypeName(*declaredRef));
+            b.resultType = QualType{};
+            b.commonType = QualType{};
+            m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+            return INVALID_TYPE_ID;
+        }
+        srcRefKind = (covariantRef && unguardedRef) ? declaredRef : std::nullopt;
     }
     const bool refUp = srcPointee != INVALID_TYPE_ID && isSubtypeOf(reg, srcPointee, targetD);
     const bool refDown = srcPointee != INVALID_TYPE_ID && isSubtypeOf(reg, targetD, srcPointee);
@@ -1020,8 +1061,8 @@ TypeId BinaryTyper::typeCastBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     // Итоговый тип результата: для ссылочного источника — цель с сохранением вида ссылки (`B*`),
     // иначе — сам тип-цель (значение).
     TypeId outcome = target;
-    if (srcPointee != INVALID_TYPE_ID) {
-        outcome = m_actx.registry().interner().applyRefType(target, srcRefKind);
+    if (srcPointee != INVALID_TYPE_ID && srcRefKind.has_value()) {
+        outcome = m_actx.registry().interner().applyRefType(target, *srcRefKind);
         if (outcome == INVALID_TYPE_ID) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnable, b.range());
             b.resultType = QualType{};
@@ -1261,7 +1302,7 @@ void BinaryTyper::typeBinaryNode(Binary& b) {
     // Ошибка на уровне Trust, а не только в C++.
     if (target != nullptr && writes && target->kind() == ParserToken::Kind::RefTakeExpr) {
         const auto* take = target->as<RefTakeExpr>();
-        const RefType targetRefKind = take != nullptr ? take->m_opRefKind : RefType::kValue;
+        const std::optional<RefType> targetRefKind = take != nullptr ? take->m_opRefKind : std::nullopt;
         const RefOperationRule writeRule = refOperationRule(targetRefKind, RefOperation::kWriteThrough);
         if (!writeRule.allowed || m_actx.facts().exprState(*target).isConst()) {
             const trust::semantic::ErrorId id =
@@ -1310,10 +1351,14 @@ TypeId BinaryTyper::typeLogicalNot(Binary& b) {
     b.resultType = b.commonType = QualType::fromTypeId(boolT);
     b.commonType = QualType{};
     b.m_overflowCheck = std::nullopt;
-    // Форма логического приведения операнда `!x` — ЕДИНАЯ классификация (см. classifyLogicalConversion),
+    // Форма логического приведения операнда `!x` — ЕДИНАЯ классификация (см. resolveLogicalConversion),
     // общая с проверкой условий `if`/`while`/`do-while`.
-    if (const std::optional<LogicalConversion> form = classifyLogicalConversion(m_actx, rt)) {
-        return succeed(*form);
+    if (const std::optional<LogicalConversionResolution> res = resolveLogicalConversion(m_actx, rt)) {
+        if (res->form == LogicalConversion::UserConversion) {
+            // R68: вызов объявленной конверсии идентифицируется `DeclId` члена-конверсии.
+            applyCallSelection(b, res->decl, res->signature, CallAxes{CallSyntax::kDirect, CallCalleeKind::kConversion}, res->methodOwner);
+        }
+        return succeed(res->form);
     }
     // Диагностика: пользовательский тип без валидной `Bool()` — своя (подсказка про конверсию);
     // прочие типы без логического значения — общая «требуется Bool-совместимый операнд».

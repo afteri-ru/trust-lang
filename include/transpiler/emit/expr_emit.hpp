@@ -15,6 +15,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace trust {
@@ -33,6 +34,8 @@ class ExprEmitter {
     explicit ExprEmitter(CppEmitContext& ectx, CppTranspiler& driver)
     : m_ectx(ectx)
     , m_driver(driver) {}
+    /// Подставить материализованное значение вместо повторного выражения узла.
+    bool emitSubstitutedExpr(const AstNodeBase* node);
     void emitBinaryOpRaw(const Binary& binary_node);
     void emitBinaryOperand(const AstNodeBase* operand, TypeId operandType, TypeId castType);
     void emitBinaryStmtOrExpr(const Binary& binary_node);
@@ -113,8 +116,6 @@ class ExprEmitter {
     void visit_AwaitExpr(const AwaitExpr& n);
     void visit_TypeName(const IdentType& n);
     void visit_CallExpr(const CallExpr& n);
-    void emitFormatCall(const CallExpr& n);
-    void emitRuntimeFormatCall(const CallExpr& n);
     /// Единый вход понижения аргумента печати: языковой тип (enum/variant/record) отдаёт текстовую
     /// форму через `trust::printArg` (член `toString()` по статической рефлексии); прочие типы —
     /// без изменений (свой std::formatter). Зависит только от статического типа аргумента, поэтому
@@ -153,6 +154,14 @@ class ExprEmitter {
     void emitTypedDictValue(const AstNodeBase* valueNode, QualType state);
     void visit_RefMakeExpr(const RefMakeExpr&);
     void visit_RefTakeExpr(const RefTakeExpr&);
+
+    /// Печать `<T1, T2, ...>` по инстанцированным типовым аргументам — единый рендер для `CallExpr`
+    /// и адреса generic-функции `&name<targs>`. Пустой список — ничего не печатает.
+    void emitTemplateTypeArgList(std::span<const TypeId> args);
+
+    /// Печать `<...>` по ЯВНОМУ AST-списку шаблонных аргументов (`:f<...>`): value-аргументы —
+    /// выражения, типовые — имена типов. false — имя типа не отрендерено (placeholder уже выведен).
+    [[nodiscard]] bool emitExplicitTemplateArgList(const std::vector<TemplateArg>& args, const FuncDecl& callee);
     void visit_RefLockExpr(const Sequence&);
     void visit_RefLockDeref(const Sequence&);
     void visit_Ellipsis(const Sequence&);
@@ -160,10 +169,10 @@ class ExprEmitter {
     /// ЕДИНАЯ эмиссия аргументов вызова (функции И метода) - включая закрывающую ')'. Семейство
     /// многоточия (`... expr ...`/`...`) раскрыто (МАТЕРИАЛИЗОВАНО) семантикой, поэтому кодоген
     /// видит обычный список аргументов. Одна реализация для visit_CallExpr и вызовов методов.
-    void emitCallArgs(const CallExpr& call, std::string_view defaultScope = {});
+    void emitCallArgs(const CallExpr& call, std::string_view defaultScope = {}, std::size_t startSlot = 0);
     /// Значения аргументов вызова через ", " (без открывающей/закрывающей скобок).
     /// Единая точка для обычных вызовов и конструкторов (native/record template).
-    void emitCallArgValues(const CallExpr& call, std::string_view defaultScope = {});
+    void emitCallArgValues(const CallExpr& call, std::string_view defaultScope = {}, std::size_t startSlot = 0);
     /// Вызов `callee(args)` с опциональной защитой стека: `(guard(), callee(args))`.
     void emitGuardedCall(const std::optional<std::string>& guard, std::string_view callee, const CallExpr& n);
     /// Значения-элементы контейнера через ", " (пустые пропускаются).
@@ -173,12 +182,13 @@ class ExprEmitter {
     /// Перегруженный пользовательский оператор: explicit-форма с приведением операндов к
     /// объявленным типам параметров. Выбор сделан СЕМАНТИКОЙ; кодоген только связывает сигнатуру.
     void emitOperatorDispatch(const Binary& binary_node);
-    /// ЕДИНАЯ эмиссия вызова выбранного пользовательского оператора (R1/R2): member ->
-    /// `((receiver).op(args))`, free -> `(ns::op(args))`. `args[0]` — получатель для member
-    /// (приведение к нему не применяется) либо первый аргумент для free. Приведения берутся из
-    /// целей операндов (единственный владелец — материализованные `argCasts`, не сигнатура).
-    /// Используется бинарным/унарным дисплейчем (`Binary`) и дисплейчем `*` (`RefTakeExpr`).
-    void emitUserOperatorCall(std::string_view symbol, OperatorForm form, std::string_view namespacePath, std::span<const OperatorCallOperand> args);
+    /// Единая эмиссия вызова оператора (R1/R2/R68): member -> `((receiver).op(args))`, free ->
+    /// `(ns::op(args))`. Приведения берутся из материализованных `CallResolution::argumentCasts`.
+    void emitUserOperatorCall(std::string_view symbol, const CallSelection& selection, std::span<const OperatorCallOperand> args);
+    /// Trust-namespace объявления выбранного оператора (по `DeclId`).
+    [[nodiscard]] std::string_view operatorNamespacePath(const CallSelection& selection) const;
+    /// Выбранный свободный оператор — нативный импорт (эмитится инфиксом).
+    [[nodiscard]] bool operatorIsNativeImport(const CallSelection& selection) const;
 
     /// `X []= v` с ОБЪЯВЛЕННЫМ оператором `_appenditem_`: member-вызов `X.<binding>(v)` по привязке
     /// объявления (R37) — без выбора по виду контейнера.
@@ -189,11 +199,20 @@ class ExprEmitter {
     void emitDeclaredSetItem(const Binary& n);
     void emitCastOperand(const AstNodeBase* operand, TypeId paramType);
     /// Печатает аргументы вызова с приведениями, материализованными СЕМАНТИКОЙ
-    /// (`CallExpr::argCasts`); сигнатура здесь не читается.
-    void emitCastCallArgs(const CallExpr& call, std::string_view defaultScope = {});
-    /// Аргументы вызова с приведениями по `argCasts` (если семантика их материализовала для всех
+    /// (`CallResolution::argumentCasts`); сигнатура здесь не читается.
+    void emitCastCallArgs(const CallExpr& call, std::string_view defaultScope = {}, std::size_t startSlot = 0);
+    /// Аргументы вызова с приведениями по `argumentCasts` (если семантика их материализовала для всех
     /// аргументов), иначе — простые значения.
-    void emitCallArgsWithCasts(const CallExpr& call, std::string_view defaultScope = {});
+    void emitCallArgsWithCasts(const CallExpr& call, std::string_view defaultScope = {}, std::size_t startSlot = 0);
+
+    /// R67: эмиссия плана закрытого рантайм-выбора (`x.f(args)` при статической неопределённости
+    /// типа получателя): генерируемое ветвление по индексу/динамическому типу с вызовами
+    /// выбранных реализаций; при статической определённости не вызывается.
+    void emitRuntimeDispatch(const Binary& n, const CallExpr& call);
+
+    /// Именованная агрегатная конструкция `Type{.field = value, ...}` (C++20 designated
+    /// initializers); пропущенные поля (value=nullptr) не печатаются (default-инициализатор поля).
+    void emitAggregateInit(std::string_view typeCpp, std::span<const BoundArgument> boundArguments, TypeId typeId);
 
   private:
     /// Подставленный default-аргумент: вызов аксессора объявления (`scope::<accessor><T...>()`).
@@ -244,10 +263,69 @@ class ExprEmitter {
     /// trust_stack_check_set_limit(f1, f2, ...) -> set_limit({адреса}) для m_stack_limit.
     void emitSetLimitFunctions(const CallExpr& n);
 
+    /// Единая форма bound-аргументов для кодогена (CallExpr, `:T(...)`, `[]`): аргументы в слотах
+    /// параметров (с позиции 0 — неявный объект в `boundArguments` не входит), материализованные
+    /// цели приведений и типовые аргументы аксессоров.
+    struct BoundArgumentSite {
+        std::span<const BoundArgument> bound;
+        std::span<const TypeId> argumentCasts;
+        std::span<const TypeId> templateArguments;
+        std::string_view defaultScope;
+    };
+    /// Аргумент-значение с приведением к цели (Any/TypeSet — носителем, иначе cast).
+    void emitCastBoundValue(const AstNodeBase* value, TypeId castTarget);
+    /// Подставленный default-аргумент вызова: вызов аксессора объявления (либо уже вычисленный
+    /// локальный `__def*`, если слот материализован в lambda-IIFE зависимых defaults).
+    /// `parameterIndex` — индекс параметра объявления (без префикса-получателя явной формы).
+    void emitBoundDefaultSlot(const BoundArgumentSite& site, std::size_t parameterIndex);
+    /// Позиция default-аксессора вызова (область видимости аксессора по callee/получателю).
+    std::string callDefaultScope(const CallExpr& n);
+    /// Проекция C++-имени выбранной свободной функции по `DeclId` (native — target-факт
+    /// объявления, trust — `DeclFacts::functionCppNameOf`); `native` управляет печатью template-args.
+    struct FreeFunctionCalleeProjection {
+        std::string cppName;
+        std::string defaultScope;
+        bool native = false;
+    };
+    [[nodiscard]] FreeFunctionCalleeProjection projectFreeFunctionCallee(DeclId decl);
+    /// Целевая проекция member-вызова: C++-имя/форма (member или свободный делегат) по
+    /// владельцу и целевому контракту (`MethodDelegates`), R37/R68. `methodDecl` — идентичность
+    /// выбранного семантикой метода (`DeclId`, валидна и для синтетических/builtin-вызовов):
+    /// имя-ключ берётся из объявления (`DeclNodeIndex`) либо из целевого факта `DeclCppFacts`;
+    /// `methodOwner` — владелец объявления (`MethodRef::owner`), нужен для делегата унаследованного
+    /// метода на базе.
+    struct MethodTargetProjection {
+        std::string callee;
+        bool freeForm = false;
+    };
+    [[nodiscard]] MethodTargetProjection projectMethodTarget(TypeId objType, DeclId methodDecl, TypeId methodOwner = INVALID_TYPE_ID);
+    /// ЕДИНАЯ целевая проекция вызова (R68): C++-имя callee по выбору семантики (`CallSelection`):
+    /// свободная функция/расширение (`DeclFacts`/target-факт), квалифицированный статический член
+    /// (`<Type>::<member>` по `selection.methodOwner`), неявный вызов метода типа-тела.
+    struct CalleeProjection {
+        std::string cppName;
+        bool native = false;
+    };
+    [[nodiscard]] CalleeProjection projectCallee(const CallSelection& selection);
+    /// Однократное вычисление значений, на которые ссылаются default-выражения: явные аргументы
+    /// и default-слоты, от которых зависят другие default (lambda-IIFE). true — тело уже эмитировано.
+    bool emitMaterializedBoundDeps(const std::vector<BoundArgument>& bound, const AstNodeBase& node, const std::function<void()>& emitBody,
+                                   const std::function<void(std::size_t)>& emitDefaultSlot);
+    bool emitCallWithMaterializedDeps(const CallExpr& n);
+    /// То же для вызова МЕТОДА (`obj.m(args)`): тело эмитирует `emitBody` с уже подставленными
+    /// материализованными значениями (операнды `emitCallArgsWithCasts` читают overrides).
+    bool emitMethodWithMaterializedDeps(const CallExpr& call, std::string_view defaultScope, const std::function<void()>& emitBody);
+    bool emitSubscriptWithMaterializedDeps(const Binary& n, TypeId objectType);
+
     CppEmitContext& m_ectx;
     CppTranspiler& m_driver;
     /// Счётчик синтетических временных `x :=: _` (уникальные имена в пределах компиляции).
     uint32_t m_discardCounter = 0;
+    /// Временные имена явных аргументов на время эмиссии тела IIFE зависимого default.
+    std::unordered_map<const AstNodeBase*, std::string> m_argOverrides;
+    /// Узел, для которого IIFE уже строится (внутренняя эмиссия тела не оборачивается повторно).
+    const AstNodeBase* m_wrapSkipNode = nullptr;
+    int m_wrapDepth = 0;
 };
 
 } // namespace trust

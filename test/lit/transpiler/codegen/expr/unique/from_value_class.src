@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 #
-# TL-1005: `unique`-владелец КЛАССА из временного значения — braced-init `StaticUnique<T> name{T()}`.
+# `unique`-владелец КЛАССА из временного значения — единая фабрика `trust::ref_from_value`.
 # Прежняя форма `name(T())` давала most-vexing-parse (парсилось как объявление функции).
 \std();
 
@@ -13,6 +13,6 @@
     @return 0;
 };
 
-# GEN: trust::StaticUnique<Node> u{Node()}
+# GEN: std::unique_ptr<Node> u = trust::ref_from_value<std::unique_ptr<Node>>(Node());
 
 # CHECK: n

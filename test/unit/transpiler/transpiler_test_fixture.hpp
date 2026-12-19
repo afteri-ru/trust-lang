@@ -51,7 +51,7 @@ class TranspilerTest : public ::testing::Test {
         // Seed целевых C++-фактов встроенных интринсиков (как `Pipeline`).
         test::seedIntrinsicCppFacts(*m_target, m_ctx.readTypes());
         // Тестовое зеркало `.src`-API (в бою методы регистрирует анализатор `=`-тела).
-        test::installBuiltinSrcMethods(*m_types);
+        test::installBuiltinSrcMethods(*m_types, &m_ctx);
         // Реализации StrChar/StrWChar и Rational/BigInteger (в реальной сборке — stdlib/builtin/*.src).
         seedStringRuntimeImpl(m_ctx);
         seedRationalRuntimeImpl(m_ctx);
@@ -80,7 +80,7 @@ class TranspilerTest : public ::testing::Test {
         seedAnyRuntimeImpl(m_ctx);
         // `reset()` семантики чистит per-instance overlay — восстанавливаем `.src`-API.
         m_types->methods().clearBuiltinMethods();
-        test::installBuiltinSrcMethods(*m_types);
+        test::installBuiltinSrcMethods(*m_types, &m_ctx);
         return buildHir(analyzedAst, m_ctx, *m_types);
     }
 

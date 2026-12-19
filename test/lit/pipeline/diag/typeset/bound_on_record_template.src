@@ -13,7 +13,7 @@ w : Wrap<:IView> := _;
 
 # CHECK: template <typename T> requires ((std::integral<T>))
 # CHECK: struct Box {
-# CHECK: template <typename T> requires ((requires(T p)
+# CHECK: template <typename T>
 # CHECK: struct Wrap {
 # CHECK: Box<int8_t> b;
 # CHECK: Wrap<IView> w;

@@ -1,4 +1,5 @@
 #include "transpiler/emit/stmt_emit.hpp"
+#include "transpiler/emit/cpp_names.hpp"
 #include "transpiler/transpiler.hpp"
 #include "transpiler/emit/emit_common.hpp"
 #include "ast/ast_nodes.hpp"
@@ -211,10 +212,13 @@ void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {
         m_driver.emitSequenceBody(n, m_ectx.m_output.out);
         return;
     }
-    const std::string nsName = utils::cppNamespacePath(text);
+    const std::string parentTrustNs = m_ectx.m_output.trustNamespaceStack.empty() ? std::string() : m_ectx.m_output.trustNamespaceStack.back();
+    const std::string nsName = namespaceCppPath(m_ectx.m_services.readTypes(), text, parentTrustNs);
+    m_ectx.m_output.trustNamespaceStack.push_back(absoluteTrustNamespacePath(parentTrustNs, text));
     m_ectx.m_output.namespaceStack.push_back(nsName);
     emitNamespaceScope(n, nsName);
     m_ectx.m_output.namespaceStack.pop_back();
+    m_ectx.m_output.trustNamespaceStack.pop_back();
     // Вышли на ГЛОБАЛЬНЫЙ уровень: сбросить хвостовую секцию (postlude) — `std::formatter<T>` для типа
     // в `ns` и out-of-line тела обязаны стоять после закрытия namespace, но ДО точек использования в теле.
     if (m_ectx.m_output.namespaceStack.empty()) {
@@ -372,7 +376,7 @@ void StmtEmitter::visit_SemicolonStmt(const SemicolonStmt& n) {
             }
             // Ссылочные handle-виды: `_` — сброс ссылки в пустое (но валидное) состояние.
             const TypeId lhsTypeId = b.lhsType.getTypeId();
-            const RefType lhsRefKind = (lhsTypeId != INVALID_TYPE_ID) ? typeRefOf(lhsTypeId) : RefType::kValue;
+            const std::optional<RefType> lhsRefKind = (lhsTypeId != INVALID_TYPE_ID) ? typeRefOf(lhsTypeId) : std::nullopt;
             if (refOperationRule(lhsRefKind, RefOperation::kReset).lowering == RefOpLowering::kResetHandle) {
                 m_driver.emitExpr(b.m_left.get());
                 m_ectx.append(".reset();");
@@ -457,16 +461,16 @@ void StmtEmitter::generateWithToFile(const WithStmt& node, MapperFile output_idx
     // Захваты (m_locks - пары (lock, binding)): объявлены ВНУТРИ try (скоуп RAII; при исключении
     // в последующем инициализаторе уже созданные объекты уничтожаются автоматически).
     // Логика пар (после LOWERING):
-    //   (Locker-темп VarDecl, binding VarDecl) → `auto trust_cap_N = ref.lock();` (темп, держится) +
+    //   (Locker-темп VarDecl, binding VarDecl) → `auto trust_cap_N = trust::lock(ref);` (темп, держится) +
     //                                            биндинг `T& name = *trust_cap_N;` (авторазыменов);
     //   (Locker-темп VarDecl, nullptr)          → только темп (держится, `_` - без значения);
-    //   (RefLockExpr, nullptr)                  → `ref.lock();` (временный лок, снимается сразу);
+    //   (RefLockExpr, nullptr)                  → `trust::lock(ref);` (временный лок, снимается сразу);
     //   (nullptr, binding VarDecl)              → обычный value-биндинг.
     for (const auto& [lock, binding] : node.m_locks) {
         if (lock) {
             m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
             if (lock->kind() == ParserToken::Kind::VarDecl) {
-                // Locker-темп: auto trust_cap_N = ref.lock(); (держится; emitSyntheticVar завершает переводом).
+                // Locker-темп: auto trust_cap_N = trust::lock(ref); (держится; emitSyntheticVar завершает переводом).
                 emitSyntheticVar(static_cast<const VarDecl&>(*lock), out);
             } else {
                 // Голый лок `with(*ref)`: временный Locker, снимается сразу после выражения.

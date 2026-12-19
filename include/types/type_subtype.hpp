@@ -9,7 +9,7 @@
 
 #include "types/access_policy.hpp"
 #include "types/group.hpp"
-#include "types/type/ref_operation.hpp"
+#include "types/type/reference_contract.hpp"
 #include "types/type_id.hpp"
 #include "types/type_read.hpp"
 #include "types/typekind.hpp"
@@ -80,9 +80,9 @@ namespace trust {
 [[nodiscard]] inline bool isCovariantRefConversion(const TypeReadModel& reg, TypeId from, TypeId to) {
     const TypeId fc = reg.store().desugaredTypeId(from);
     const TypeId tc = reg.store().desugaredTypeId(to);
-    const RefType fk = typeRefOf(fc);
-    const RefType tk = typeRefOf(tc);
-    if (fk != tk || !refOperationRule(fk, RefOperation::kCovariantUpcast).allowed) {
+    const std::optional<RefType> fk = typeRefOf(fc);
+    const std::optional<RefType> tk = typeRefOf(tc);
+    if (fk != tk || !fk.has_value() || !referenceContractOf(*fk).has(kCapCovariant)) {
         return false;
     }
     // Эффективный замок должен СОВПАДАТЬ у источника и цели: тогда ковариантный upcast сохраняет

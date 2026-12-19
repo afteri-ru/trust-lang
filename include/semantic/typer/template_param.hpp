@@ -7,12 +7,14 @@
 // (второе хранилище факта — нарушение R1).
 
 #include "ast/ast_nodes.hpp"
+#include "types/call/binders.hpp"
 #include "types/type_id.hpp"
 #include "types/type_read.hpp"
 
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 namespace trust {
 
@@ -32,6 +34,27 @@ inline constexpr std::string_view kTypeSetParamName = "__type_set";
 /// одно-веточный набор, именованный набор берётся как есть, inline-набор собирается из веток.
 [[nodiscard]] TypeId templateParamTypeId(const TypeResolution& types, TypeSystem& reg, const TemplateParam& binder, TypeId owner, uint32_t depth,
                                          uint32_t index);
+
+/// Результат разбора ЯВНЫХ шаблонных аргументов формы `:f<...>` (IdentType с templateArgs) по
+/// биндерам объявления: типовые параметры получают привязки, value-аргументы остаются в AST
+/// (использует кодоген). Единственный владелец правила «позиция аргумента → биндер».
+struct ExplicitTemplateArgBinding {
+    TemplateBindings bindings; ///< привязки ТИПОВЫХ параметров (в порядке биндеров)
+    std::size_t provided{0};   ///< сколько аргументов записано в форме
+    std::size_t expected{0};   ///< минимум обязательных аргументов (pack допускает больше)
+    bool arityOk{true};        ///< число аргументов соответствует биндерам
+    bool resolved{true};       ///< все типовые аргументы разрешились в тип
+};
+
+/// Разобрать явные шаблонные аргументы `ident` для функции `callee` (value-параметры пропускаются;
+/// типовой pack забирает остаток аргументов).
+[[nodiscard]] ExplicitTemplateArgBinding bindExplicitTemplateArgs(const TypeResolution& types, const FuncDecl& callee, const IdentType& ident);
+
+/// Дописать инстанцированные типовые аргументы в порядке биндеров (value-параметры пропускаются,
+/// type-pack разворачивается) — единый источник для `CallResolution::templateArguments` (`CallExpr` и
+/// `RefMakeExpr`) адреса generic-функции.
+void appendResolvedTemplateArgs(const TypeResolution& types, TypeSystem& reg, const FuncDecl& callee, const TemplateBindings& bindings,
+                                std::vector<TypeId>& out);
 
 /// TypeId набора, если аннотация ЯВЛЯЕТСЯ набором (именованный тип-набор `:combi` либо inline
 /// `:(:A + :B)`); INVALID — аннотация не набор либо не разрешилась. ЕДИНЫЙ владелец факта

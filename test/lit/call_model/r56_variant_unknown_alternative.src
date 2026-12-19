@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R56 (краш-регресс call-model): обращение к несуществующей альтернативе варианта —
+# семантическая диагностика, а не ICE.
+\std();
+:IA ::= :Class{ v(): Int32 := { @return 1; }; };
+Shape ::= (A:IA,):Variant;
+@main(): Int32 := {
+    s : Shape := Shape.Unknown(IA());
+    @print("{}\n", s.v());
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error:

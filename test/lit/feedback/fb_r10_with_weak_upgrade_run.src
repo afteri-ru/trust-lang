@@ -13,6 +13,6 @@ Node ::= :Class { v: Int32 := 4; };
     with(s = *w) { @print("s={}\n", (*s).v); };
     @return 0;
 };
-# GEN: trust::Shared<Node> s(
+# GEN: std::shared_ptr<Node> s(
 # CHECK: x=4
 # CHECK: s=4

@@ -50,34 +50,35 @@ Nested references are expressed by a chain of separate reference types, not by a
 
 ## Reference kinds {#variables}
 
-All variants of the reference kind (`RefType`):
+**Reference kinds (`RefType`; a value type has no reference kind — it is not an enumerator value):**
 
 | Kind (`@[reftype("…")@]`) | Marker | Meaning | C++ type | Copyability |
 |---|---|---|---|---|
-| `value` | — | ownership of a value (no reference) | `T` | by the type `T` |
-| `shared` | `&*` | shared ownership (reference counter) | `trust::Shared<T>` | copied (the counter grows) |
-| `weak` | `&?` | weak (non-owning) reference to `shared` | `trust::Weak<trust::Shared<T>>` | copied |
-| `dependent` | `&` | dependent reference (C++ `T&` analog): local, non-escaping, tied to its owner | `T&` | — (rebind) |
-| `unique` | `&!` | exclusive ownership (single owner) | `trust::StaticUnique<T>` (inline) / `trust::Unique<T,D>` (with a deleter) | **move-only** |
+| `shared` | `&*` | shared ownership (reference counter) | `std::shared_ptr<T>` | copied (the counter grows) |
+| `weak` | `&?` | weak (non-owning) reference to `shared` | `std::weak_ptr<T>` | copied |
+| `unique` | `&!` | exclusive ownership (single owner) | `std::unique_ptr<T>` / `std::unique_ptr<T, D>` (with a deleter) | **move-only** |
 | `ptr` | `@[reftype("ptr")@]` | raw pointer (explicit only) | `T*` | copied |
 | `ref` | `@[reftype("ref")@]` | native reference (explicit only) | `T&` | — |
 | `mptr` | `@[reftype("mptr")@] Class::Member` | pointer to member | `T C::*` | copied |
 | `rref` | `@[reftype("rref")@]` | rvalue reference (native kind) | `T&&` | — (rebind) |
-| `ptrptr` | `@[reftype("ptrptr")@]` | pointer to pointer | `T**` | copied |
-| `locker` | — (only a result of `lock()`, not declarable) | access guard to `shared`/`weak` | `trust::Locker<T>` | move-only |
+
+A dependent view is a **property** (`@[dependent@]`), not a reference kind; the `&` borrow creates a
+plain `T&` reference. A double pointer `T**` is expressed by the `ptr<ptr<T>>` composition (a nested
+reference type, e.g. via an alias); the `trust::Locker<T>` access guard is a library type returned by
+`lock()`/`lock_const()` for `shared`/`weak` (not a reference kind).
 
 Examples:
 
 ```python
-s : @[reftype("shared")@] Int32 := 5;    # canonically: the kind is on the type -> trust::Shared<int32_t>
-u : @[reftype("unique")@] Int32 := 10;    # trust::StaticUnique<int32_t> (inline, zero-cost)
-w : @[reftype("weak")@] Int32 := &? s;   # trust::Weak<trust::Shared<int32_t>> (weak is created explicitly with &?)
+s : @[reftype("shared")@] Int32 := 5;    # canonically: the kind is on the type -> std::shared_ptr<int32_t>
+u : @[reftype("unique")@] Int32 := 10;    # std::unique_ptr<int32_t>
+w : @[reftype("weak")@] Int32 := &? s;   # std::weak_ptr<int32_t> (weak is created explicitly with &?)
 x : &*Int32 := 5;                        # marker on the TYPE: the same as shared
 &* y := 7;                               # marker on the VARIABLE, type omitted (auto-inference) -> shared
 &? z := &? x;                            # weak from shared (auto-inference)
 &* bad : Int32 := 5;                     # ERROR: the kind is on the variable, but the explicit type has no kind
 &* dup : &*Int32 := 5;                   # WARNING -Wref-kind-dup (redundant qualifier)
-x : &*^Int32 := 5;                       # marker with '^': const binding -> const trust::Shared<int32_t>
+x : &*^Int32 := 5;                       # marker with '^': const binding -> const std::shared_ptr<int32_t>
 x : @[reftype(ptr)@] Int32^ := ...;     # low-level const pointee -> const int32_t* (part of the type identity)
 ```
 
@@ -93,8 +94,8 @@ reset `= _`, address-of, member access, covariant upcast) is defined by a single
 contract; conversion in a position (argument, initialization, assignment, return, field, element) is
 checked by one rule owned by the type system.
 
-**Native kinds.** Raw kinds (`ptr`/`ref`/`rref`/`ptrptr`) are specified only by an explicit `@[reftype(...)@]` (a transitional compatibility axis
-with C++) and are not mixed with smart references.
+**Native kinds.** Raw kinds (`ptr`/`ref`/`rref`) are specified only by an explicit `@[reftype(...)@]` (a transitional compatibility axis
+with C++) and are not mixed with smart references. `T**` is the `ptr<ptr<T>>` composition.
 
 ## Access policies (the access and synchronization axis) {#access}
 
@@ -120,13 +121,13 @@ h : @[reftype("unique")@] @[deleter(FileDeleter)@] File := open_file(...);
 ```
 
 - It is allowed only on owning kinds (`unique`/`shared`); on non-owning kinds it is an error.
-- For `unique`, `D` is **part of the type**: `trust::Unique<T, D>` (like `std::unique_ptr<T, D>`), therefore
+- For `unique`, `D` is **part of the type**: `std::unique_ptr<T, D>`, therefore
   `unique<T, D1>` and `unique<T, D2>` are different types.
-- For `shared`, `D` is **erased** from the type (`trust::Shared<T>`) and is applied at creation/`adopt`.
+- For `shared`, `D` is **erased** from the type (`std::shared_ptr<T>`; the deleter is erased) and is applied at creation/`adopt`.
 
 ## Lifetime regions and `@[lifetime@]` {#region}
 
-`@[lifetime(<area>[, <name>])@]` marks a **non-owning view** (`ptr`/`ref`/`rref`/`ptrptr`) with a validity boundary (a region). The contract is validated; static region analysis and escape rules for returning from a function are under development. Details — in [Status](../status/).
+`@[lifetime(<area>[, <name>])@]` marks a **non-owning view** (`ptr`/`ref`/`rref`) with a validity boundary (a region). The contract is validated; static region analysis and escape rules for returning from a function are under development. Details — in [Status](../status/).
 
 ## Address stability (`@[pin@]`) {#pin}
 
@@ -140,7 +141,7 @@ Access depends on the reference KIND:
 - **native `ref`** (`@[reftype("ref")@]`, C++ `T&`) addresses the object DIRECTLY: `r.field`, `r.method()`,
   `r + 1`, `r == 0` — WITHOUT `*`; dereferencing `*r` on `ref` is an **error**; passing `ref<T>` to a
   value parameter `T` and `:T(r)` **copy the value** (including string families);
-- **`ptr`/`shared`/`weak`/`unique`/`locker`** — access via the dereference operator; `*` removes ONE level
+- **`ptr`/`shared`/`weak`/`unique`** — access via the dereference operator; `*` removes ONE level
   of reference: for `shared` — capture (with locking during synchronization) and access to the data; for
   `weak` — UPGRADE to an owning `shared` (the same object; the data is obtained with a second `*`: `**w`):
 
@@ -150,7 +151,7 @@ Access depends on the reference KIND:
 - `&^ref` — create a **const** reference (`const T&`) from a non-const variable; the target is read-only,
   writing through it is a compile error. Taking a non-const reference (`&ref`) from an immutable value is
   an error (use `&^ref`);
-- `with(l = *ref) { ... }` — holding the capture for the whole block (for `ptr`/`shared`/`weak`/`unique`/`locker`);
+- `with(l = *ref) { ... }` — holding the capture for the whole block (for `ptr`/`shared`/`weak`/`unique`);
   several references — a group capture. `with(x = ref)` without `*` copies the reference instead of capturing
   it (warning `-Wwith-without-capture`); a native `ref` needs no `with` — access the object directly.
 
@@ -158,9 +159,9 @@ A repeated capture of the same object in one expression (`*a + *a`) is a warning
 (for synchronized references this is self-locking).
 
 **Handle API of references (`shared`/`weak`):** methods of the wrapper itself (without dereferencing) —
-`has_value()` (presence/liveness check), `expired()` (for `weak`: the reference has expired) and `reset()`
-(reset to an empty valid state). Access to pointee members requires an explicit `*`. `*w` on an expired
-weak returns an empty `shared`; dereferencing an empty reference (`**w`/`(*p).field`) throws `trust::Error`
+`has_value()` (single presence/liveness check) and `reset()` (reset to an empty valid state). Access to
+pointee members requires an explicit `*`. `*w` on an expired weak returns an empty `shared`;
+dereferencing an empty reference (`**w`/`(*p).field`) throws `trust::Error`
 (caught by `catch(e:Error)`, `catch(:std::runtime_error)`, `catch(:Exception)`, `catch(_)`). Chaining after
 a dereference is supported: `(*r).field.method()`, `(*r).field[i]`.
 
@@ -172,17 +173,18 @@ change the initialization state of the root `p`.
 
 Guarded access to a synchronized object is provided by the guard `trust::Locker<T>` (for `shared`/`weak`;
 the result of `lock()`/`lock_const()`). `unique` has no access policy: there is only one owner,
-therefore access `*u` is direct, without a runtime guard. Raw `ptr`/`ptrptr` are dereferenced through
+therefore access `*u` is direct, without a runtime guard. Raw `ptr` pointers (including the nested `ptr<ptr<T>>`)
+are dereferenced through
 `trust::checked_deref` — a `nullptr` check that throws instead of UB; the native `ref` is used directly
 (C++ reference semantics), without dereference.
 
 **Creating owning references (in-place).** `&* x := :T(args)` and `&* x := T(args)` with a declared
-constructor build the object **directly in the control block** (`from_emplace`/`from_emplace_as`),
+constructor build the object **directly in the control block** (`ref_from_emplace`/`ref_from_emplace_as`),
 with no temporary object and no hidden copy (important for AST nodes or types with a user-defined
-destructor); `&* x := value` copies/moves a ready value (`from_value`).
+destructor); `&* x := value` copies/moves a ready value (`ref_from_value`).
 
 **Self-reference (`shared_from_this`/`weak_from_this`).** A class marked
-`@[enable_shared_from_this@]` derives from `trust::EnableSharedFromThis<C>`; its methods can call
+`@[enable_shared_from_this@]` derives from `std::enable_shared_from_this<C>`; its methods can call
 `shared_from_this(): shared<C>` and `weak_from_this(): weak<C>` (the control block is attached when the
 object is created through `shared`; for synchronized `AccessShared` the control block is not attached —
 `shared_from_this()` throws `trust::Error`; a call outside a marked class method is a compile error).

@@ -30,8 +30,11 @@
 #include "semantic/decl/type_completeness.hpp"
 #include "semantic/ref/thread_check.hpp"
 #include "semantic/typer/call_binding.hpp"
+#include "semantic/typer/arg_casts.hpp"
+#include "semantic/typer/extension_lookup.hpp"
 #include "semantic/typer/template_param.hpp"
 #include "semantic/typer/type_inference.hpp"
+#include "symbols/decl_binders.hpp"
 #include "symbols/symbol_table.hpp"
 #include "module_api/module_resolver.hpp"
 #include "types/call.hpp"
@@ -39,6 +42,7 @@
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_pool.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/ident_name.hpp"
 #include "ast/ref_syntax.hpp"
 #include "ast/token.hpp"
 #include "diag/diag.hpp"
@@ -51,21 +55,42 @@
 #include "semantic/diag.hpp"
 #include <algorithm>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace trust {
 
 namespace {
 
-bool referencesParameter(const AstNodeBase* node, const std::vector<std::string>& params) {
+void collectDefaultParamRefs(const AstNodeBase* node, const std::unordered_map<const AstNodeBase*, std::uint32_t>& slotByParam,
+                             std::vector<std::uint32_t>& out) {
+    if (node == nullptr) {
+        return;
+    }
+    if (node->kind() == ParserToken::Kind::Ident) {
+        const AstNodeBase* decl = node->as<IdentName>()->resolvedDecl;
+        if (decl != nullptr) {
+            if (const auto it = slotByParam.find(decl); it != slotByParam.end()) {
+                out.push_back(it->second);
+            }
+        }
+    }
+    for (const auto& child : node->children()) {
+        if (child) {
+            collectDefaultParamRefs(child.get(), slotByParam, out);
+        }
+    }
+}
+
+bool defaultExprReferencesSelf(const AstNodeBase* node) {
     if (node == nullptr) {
         return false;
     }
-    if (node->kind() == ParserToken::Kind::Ident) {
-        return std::find(params.begin(), params.end(), std::string(requiredText(*node))) != params.end();
+    if (node->kind() == ParserToken::Kind::SelfExpr) {
+        return true;
     }
     for (const auto& child : node->children()) {
-        if (child && referencesParameter(child.get(), params)) {
+        if (child && defaultExprReferencesSelf(child.get())) {
             return true;
         }
     }
@@ -181,7 +206,7 @@ void FuncDeclAnalyzer::analyzeNameAlias(FuncDecl& func_node) {
     }
     const auto& target = *target_node->as<IdentName>();
     // Цель — в ТЕКУЩЕМ модуле: qualified-имя области (`ns::h`) либо простое имя. C++-имя вызова
-    // берётся из выбранной перегрузки (`SymbolOverload::namespacePath`), поэтому путь области
+    // берётся из выбранной перегрузки (`CallableOverload::namespacePath`), поэтому путь области
     // не требуется в узле.
     const Symbol* target_sym = m_actx.symbols().resolve(requiredText(target));
     if (target_sym == nullptr) {
@@ -232,13 +257,21 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
         analyzeNamespaceAlias(func_node);
         return;
     }
-    // `@[dependent@]` на функции-методе помечает метод (см. dependent_flow). Метка регистрируется в
-    // TypeSystem, чтобы borrow-анализ видел методы, пришедшие ИМПОРТОМ.
-    if (func_node.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
-        m_actx.registry().annotations().markDependentMethod(std::string(func_node.text()));
-    }
     // Драйверное состояние вычисляется ОДИН раз и передаётся проверкам значением.
     const bool in_type_body = m_actx.namespaces().insideTypeBody();
+    // `@[dependent@]` на СВОБОДНОЙ функции помечает контракт результата (см. dependent_flow):
+    // метка регистрируется по DeclId, чтобы анализ видел функции ИМПОРТИРУЕМЫХ модулей. Методы
+    // типов метит владелец объявления (`applyMethodAnalyticAttrs`).
+    if (!in_type_body && func_node.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
+        m_actx.registry().annotations().markDependentFunction(func_node.declId());
+    }
+    // `@[releases@]`/`@[container@]` — атрибуты метода/типа: у свободной функции невалидны.
+    if (!in_type_body && func_node.has_attr(m_actx.ctx().attrs(), attr::Releases)) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReleasesNotMethod, func_node.range(), func_node.text());
+    }
+    if (!in_type_body && func_node.has_attr(m_actx.ctx().attrs(), attr::Container)) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticContainerNotTemplate, func_node.range(), func_node.text());
+    }
     // Стандартные C++-атрибуты функции/метода и параметров: единая матрица применимости.
     // Нативный импорт не порождает C++-декларации — C++-атрибуты на нём невыразимы (явная ошибка).
     const semantic::AttrCarrier func_carrier =
@@ -368,6 +401,7 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
         }
     }
     registerFuncSymbol(func_node, func_type);
+    checkTypeScopeExtension(func_node, func_type);
     // Тип-ключевой факт (владелец `types`): тип-операнд ПРЕДОСТАВЛЯЕТ объявленный СВОБОДНЫЙ
     // оператор. Нужен проверке интерфейсной границы (`<~ :IComparable>`/`:IEquatable`) независимо
     // от области видимости места проверки — как lookup реализаций trait/инстансов в других языках.
@@ -388,6 +422,56 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
     }
 }
 
+void FuncDeclAnalyzer::checkTypeScopeExtension(const FuncDecl& func_node, TypeId func_type) {
+    if (func_node.m_isOperator || m_actx.namespaces().insideTypeBody()) {
+        return;
+    }
+    const TypeReadModel& reg = m_actx.registry().read();
+    const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(func_type));
+    if (fd == nullptr || fd->paramTypes.empty()) {
+        return;
+    }
+    const TypeId recv = reg.store().desugaredTypeId(fd->paramTypes.front());
+    if (recv == INVALID_TYPE_ID || reg.store().isTemplateParamType(recv)) {
+        return;
+    }
+    const bool marked = func_node.has_attr(m_actx.ctx().attrs(), attr::Supersede);
+    const std::string scopeName = typeScopeNamespaceOf(reg, recv);
+    const std::string declarationScope = m_actx.namespaces().namespacePath();
+    const std::string extName = scopeName.empty() ? std::string(func_node.text()) : utils::qualifyTrustName(scopeName, func_node.text());
+    if (scopeName.empty() || declarationScope != scopeName) {
+        if (marked) {
+            const std::string declaredName =
+                declarationScope.empty() ? std::string(func_node.text()) : utils::qualifyTrustName(declarationScope, func_node.text());
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSupersedeNotMember, func_node.range(), declaredName);
+        }
+        return;
+    }
+    const std::optional<MethodRef> mi = reg.methods().findMethodInfo(recv, func_node.text());
+    const CallableOverload* matching = nullptr;
+    if (mi.has_value() && !mi->entries.empty() && !mi->key.isStatic) {
+        for (const CallableOverload& entry : mi->entries) {
+            if (extensionSignatureShadowsMember(reg, func_type, entry.signature, recv)) {
+                matching = &entry;
+                break;
+            }
+        }
+    }
+    if (marked) {
+        if (matching == nullptr) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSupersedeNoTarget, func_node.range(), extName, func_node.text(),
+                                            reg.printer().typeNameOf(recv));
+            return;
+        }
+        m_actx.ctx().report(func_node.range(), semantic::DiagId::MemberSuperseded,
+                            "member '{}' of type '{}' is superseded by the type-scope extension '{}'; the extension replaces the member implementation",
+                            func_node.text(), reg.printer().typeNameOf(recv), extName);
+    } else if (matching != nullptr) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSupersedeAttributeRequired, func_node.range(), extName,
+                                        reg.printer().typeNameOf(recv), func_node.text());
+    }
+}
+
 // Z16: символ функции в текущем скоупе + уведомление хуков. Ошибки дубля/несовпадения forward-
 // объявления решает ЕДИНЫЙ код SymbolTable::declareOrComplete (с binder-контекстом конкретного
 // FuncDecl), поэтому повторных проверок здесь нет.
@@ -397,10 +481,18 @@ void FuncDeclAnalyzer::registerFuncSymbol(FuncDecl& func_node, TypeId func_type)
     sym.name = stableSymbolName(func_name);
     sym.type = QualType::fromTypeId(func_type);
     sym.decl = &func_node;
-    sym.overloads.push_back(SymbolOverload{func_type, callableParamInfo(func_node), &func_node});
-    // Константность члена (`@[const@]`/`^`) — часть идентичности перегрузки символа:
-    // const/non-const варианты одного метода различаются только ею (сигнатура её не несёт).
-    sym.overloads.back().isConst = func_node.has_attr(m_actx.ctx().attrs(), attr::Const);
+    // R68/D-C2: запись перегрузки принадлежит единому реестру `CallableRegistry`; символ хранит
+    // только её `CallableId` (= `DeclId`). Метод уже зарегистрирован анализатором типа в
+    // MethodTable — запись одна (тот же конструктор), повторно не перезаписываем.
+    CallableOverload record = semantic::callableRecordOfFuncDecl(m_actx.ctx().attrs(), func_node, func_type);
+    const CallableId callableId = record.decl;
+    if (!m_actx.registry().callables().contains(callableId)) {
+        m_actx.registry().callables().add(std::move(record));
+    } else {
+        EXPECT(m_actx.registry().callables().get(callableId).signature == record.signature &&
+               "registerFuncSymbol: callable record signature differs from method registration");
+    }
+    sym.overloads.push_back(callableId);
 
     // Forward-объявление (без тела) может быть завершено последующим определением.
     switch (m_actx.symbols().declareOrComplete(sym)) {
@@ -428,17 +520,19 @@ void FuncDeclAnalyzer::validateThreadAttrs(const FuncDecl& func_node) {
 }
 
 // Проверка параметров со значениями по умолчанию после анализа тела: defaults только в хвосте,
-// default не ссылается на другой параметр и его тип совместим с типом параметра.
+// default ссылается только на предыдущие параметры (не на self и не на параметры лямбды из C++-
+// ограничения default-аргумента) и его тип совместим с типом параметра.
 void FuncDeclAnalyzer::validateFuncDefaults(const FuncDecl& func_node) {
     if (!func_node.m_params) {
         return;
     }
-    std::vector<std::string> param_names;
-    forEachArgParam<Parameter>(func_node.m_params, [&](const Parameter& arg, std::size_t) {
-        if (!isVariadicParamMarker(&arg)) {
-            param_names.emplace_back(arg.text());
-        }
-    });
+    std::vector<const Parameter*> paramNodes;
+    (void)callableParamInfo(func_node, &paramNodes);
+    std::unordered_map<const AstNodeBase*, std::uint32_t> slotByParam;
+    slotByParam.reserve(paramNodes.size());
+    for (std::uint32_t i = 0; i < paramNodes.size(); ++i) {
+        slotByParam.emplace(paramNodes[i], i);
+    }
     bool sawDefault = false;
     forEachArgParam<Parameter>(func_node.m_params, [&](const Parameter& pd, std::size_t) {
         if (isVariadicParamMarker(&pd) || pd.isTypePack) {
@@ -451,10 +545,34 @@ void FuncDeclAnalyzer::validateFuncDefaults(const FuncDecl& func_node) {
             return;
         }
         sawDefault = true;
-        if (referencesParameter(pd.m_value.get(), param_names)) {
+        if (defaultExprReferencesSelf(pd.m_value.get())) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefaultSelfReference, pd.m_value->range(), pd.text());
+            return;
+        }
+        // Default может ссылаться только на ПРЕДЫДУЩИЕ параметры: факт зависимостей
+        // материализуется на Parameter (кодоген строит параметризованный аксессор).
+        std::vector<std::uint32_t> refs;
+        collectDefaultParamRefs(pd.m_value.get(), slotByParam, refs);
+        const auto ownIt = slotByParam.find(&pd);
+        const std::uint32_t ownSlot = ownIt != slotByParam.end() ? ownIt->second : static_cast<std::uint32_t>(slotByParam.size());
+        bool refsValid = true;
+        for (const std::uint32_t ref : refs) {
+            if (ref >= ownSlot) {
+                refsValid = false;
+                break;
+            }
+        }
+        if (!refsValid) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefaultValueFor, pd.m_value->range(), pd.text());
             return;
         }
+        if (func_node.isLambda() && !refs.empty()) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefaultLambdaParameterReference, pd.m_value->range(), pd.text());
+            return;
+        }
+        std::sort(refs.begin(), refs.end());
+        refs.erase(std::unique(refs.begin(), refs.end()), refs.end());
+        const_cast<Parameter&>(pd).defaultParamRefs = std::move(refs);
         const TypeId defaultType = m_actx.facts().exprType(*pd.m_value);
         const Symbol* param = m_actx.symbols().resolve(pd.text());
         if (param == nullptr || param->type.getTypeId() == INVALID_TYPE_ID) {
@@ -468,7 +586,9 @@ void FuncDeclAnalyzer::validateFuncDefaults(const FuncDecl& func_node) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefaultValue, pd.m_value->range(),
                                             m_actx.ctx().readTypes().printer().typeNameOf(defaultType), pd.text(),
                                             m_actx.ctx().readTypes().printer().typeNameOf(param->type.getTypeId()));
+            return;
         }
+        checkArgumentFamilyMismatchForValue(m_actx.ctx(), pd.m_value.get(), param->type.getTypeId(), ownSlot + 1, /*fromDefault=*/false);
     });
 }
 
@@ -658,7 +778,7 @@ void FuncDeclAnalyzer::analyzeLambdaCaptures(FuncDecl& func_node) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCapture, c.range(), name);
                 continue;
             }
-            if (sourceType != INVALID_TYPE_ID && typeRefOf(sourceType) != RefType::kValue) {
+            if (sourceType != INVALID_TYPE_ID && typeRefOf(sourceType).has_value()) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureSmart, c.range(), name, name);
                 continue;
             }

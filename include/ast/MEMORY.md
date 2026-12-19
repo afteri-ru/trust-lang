@@ -2,7 +2,7 @@
 
 > scope: include/ast (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-22
 > review_period: 30
 
 ## Architecture
@@ -16,11 +16,14 @@ Term не хранится, текст — mixin `WithText`. **Две табли
 
 ## Facts and invariants
 
+- **⚠ Имя объявления — единый аксессор `ast/decl_name.hpp` (`declaredNameOf`/`isDeclarationNodeKind`):** `TypeDecl` — Binary-обёртка (`Name ::= ...`), trust-имя лежит в `m_left` (не traversed-ребро); второй разбор имени объявления по kind/тексту запрещён (R1). Потребитель — макро-изоляция `transpiler`.
+- **⚠ Аргументные факты вызова — единое хранилище `CallResolution` (`ast/call_resolution.hpp`):** `boundArguments`/`argumentCasts`/`templateArguments`/`isExplicitTemplateArgsRequired`/`isNativeOverloadResolved` на узлах вызова (`CallExpr`/`Binary`/`DictLiteralNode`/`RefTakeExpr`/`RefMakeExpr`; `RuntimeDispatchAlternative::resolution`); поля приватны, потребители читают только аксессоры, второй записи на узле нет (R1/R68).
 - **⚠ Проекция type-state значения — `ast/value_state.hpp` (ЕДИНСТВЕННОЕ определение «kind узла → поле»):**
   владелец факта (и единственный писатель слотов) — `semantic`; и семантика (`ExprFacts::exprState`), и
   кодоген читают тип значения только через `ast::materializedValueType`; вторую таблицу не заводить.
 - **⚠ Проекция «значение аргумента / параметр по ПОЗИЦИИ» — `ast/value_slots.hpp` (`argumentValueAt`,
-  `argumentCount`, `parameterAt`):** единое разворачивание `boundArgs`→`m_args`/`CallArgument` и `FuncDecl::m_params`.
+  `argumentCount`, `hasNamedArguments`, `parameterAt`, `templateBindersOf`):** единое разворачивание `boundArguments`→`m_args`/`CallArgument` и `FuncDecl::m_params`.
+  `templateBindersOf` — ЕДИНЫЙ владелец соответствия «позиция явного шаблонного аргумента → биндер» (не-`TemplateParam` узлы пропускаются) для семантики и кодогена.
   Потребители (`optimize`, кодоген) не разворачивают слоты сами (R1/R12). **⚠ `$N` — синтаксический `ArgRefExpr`:**
   все `$N` (включая `$0`) лексятся одним `ARGUMENT`; `TermToAst` строит `ArgRefExpr` с `argIndex`; роль
   (`$0` → приёмник метода и т.п.) определяет СЕМАНТИКА (`NameResolutionPass`), а не лексер/парсер.

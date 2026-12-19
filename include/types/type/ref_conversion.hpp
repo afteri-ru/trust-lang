@@ -6,9 +6,12 @@
 // Семантика только переводит диагностический ключ в `ErrorId` и печатает сообщение.
 
 #include "types/type/ref_operation.hpp"
+#include "types/type/reference_contract.hpp"
 #include "types/type_subtype.hpp"
 #include "types/type_id.hpp"
 #include "types/type_read.hpp"
+
+#include <optional>
 
 namespace trust {
 
@@ -18,15 +21,27 @@ namespace trust {
 [[nodiscard]] inline bool isRefValueWrapConversion(const TypeReadModel& reg, TypeId from, TypeId to) {
     const TypeId fc = reg.store().desugaredTypeId(from);
     const TypeId tc = reg.store().desugaredTypeId(to);
-    const RefType tk = typeRefOf(tc);
-    if (tk == RefType::kValue) {
+    const std::optional<RefType> tk = typeRefOf(tc);
+    if (!tk.has_value()) {
         return false;
     }
-    const RefType fk = typeRefOf(fc);
-    if (fk == RefType::kValue) {
+    const std::optional<RefType> fk = typeRefOf(fc);
+    if (!fk.has_value()) {
+        // Функциональное значение (std::function/lambda) НЕ становится указателем/ссылкой на функцию:
+        // обратная конверсия запрещена, это отдельное правило совместимости сигнатур.
+        if (typeGroupOf(getTypeKind(fc)) == Group::kCallable) {
+            return false;
+        }
+        // Значение оборачивается в ссылочную цель (таблица `kWrapFromValue` решает допустимость
+        // вида; специальные конверсии — строковый литерал→C-строка, ковариантный upcast — на стороне
+        // семантики/кодогена: `Derived` → `shared<Base>`).
         return true;
     }
-    if (!isSmartRefKind(tk) || fk == RefType::kUnique) {
+    const ReferenceContract targetContract = referenceContractOf(*tk);
+    if (!targetContract.isManaged()) {
+        return false;
+    }
+    if (referenceContractOf(*fk).has(kCapMoveOnly)) {
         return false;
     }
     const TypeId tp = reg.store().getPointeeType(tc);
@@ -37,34 +52,50 @@ namespace trust {
 [[nodiscard]] inline RefOperationRule refConversionRule(const TypeReadModel& reg, TypeId from, TypeId to) {
     const TypeId fc = reg.store().desugaredTypeId(from);
     const TypeId tc = reg.store().desugaredTypeId(to);
-    const RefType fk = typeRefOf(fc);
-    const RefType tk = typeRefOf(tc);
-    if (fk == RefType::kValue && tk == RefType::kValue) {
+    const std::optional<RefType> fk = typeRefOf(fc);
+    const std::optional<RefType> tk = typeRefOf(tc);
+    if (!fk.has_value() && !tk.has_value()) {
         return {true, RefOpDiagnostic::kNone, RefOpLowering::kNone};
     }
-    if (isRefValueWrapConversion(reg, fc, tc)) {
-        const RefOperationRule rule = refOperationRule(tk, RefOperation::kWrapFromValue);
+    if (tk.has_value() && isRefValueWrapConversion(reg, fc, tc)) {
+        const RefOperationRule rule = refOperationRule(*tk, RefOperation::kWrapFromValue);
         return {rule.allowed, rule.diagnostic, rule.lowering};
     }
-    if (tk == RefType::kValue) {
-        const RefOperationRule rule = refOperationRule(fk, RefOperation::kCopyToValue);
+    if (!tk.has_value()) {
+        const RefOperationRule rule = refOperationRule(*fk, RefOperation::kCopyToValue);
         return {rule.allowed, rule.diagnostic, rule.lowering};
     }
-    // Обе стороны — ссылочные виды.
-    if (isViewRefKind(fk) != isViewRefKind(tk)) {
+    // Значение ссылки `T&` (C++-семантика: ссылка даёт lvalue pointee) копируется в цель,
+    // совпадающую с её pointee `T` (в т.ч. когда `T` сам ссылочный вид: `ref<shared<T>>` → `shared<T>`).
+    {
+        const RefOperationRule fromCopy = refOperationRule(fk, RefOperation::kCopyToValue);
+        const TypeId fp = reg.store().getPointeeType(fc);
+        if (fromCopy.allowed && fp != INVALID_TYPE_ID && reg.store().desugaredTypeId(fp) == tc) {
+            // Копия значения `unique` запрещена (move-only, как и для вида `unique`).
+            if (referenceContractOf(*tk).has(kCapMoveOnly)) {
+                return {false, RefOpDiagnostic::kCopyUnique, RefOpLowering::kNone};
+            }
+            return {true, RefOpDiagnostic::kNone, RefOpLowering::kNone};
+        }
+    }
+    // Обе стороны — ссылочные виды (либо значение к ссылке без оборачивания: несовместимо).
+    const ReferenceContract fromContract = fk.has_value() ? referenceContractOf(*fk) : valueReferenceContract();
+    const ReferenceContract toContract = referenceContractOf(*tk);
+    if (fromContract.has(kCapView) != toContract.has(kCapView)) {
         return {false, RefOpDiagnostic::kMixNativeSmart, RefOpLowering::kNone};
     }
-    if (refAxisOf(fk) != refAxisOf(tk)) {
+    const RefAxis fromAxis = fk.has_value() ? refAxisOf(*fk) : RefAxis::Value;
+    if (fromAxis != refAxisOf(*tk)) {
         return {false, RefOpDiagnostic::kOwnershipMismatch, RefOpLowering::kNone};
     }
-    if (fk == RefType::kWeak && tk == RefType::kShared) {
+    if (fromContract.ownership == RefOwnership::kWeak && toContract.ownership == RefOwnership::kShared) {
         return {false, RefOpDiagnostic::kWeakToShared, RefOpLowering::kNone};
     }
-    if (fk == RefType::kShared && tk == RefType::kWeak) {
+    if (fromContract.ownership == RefOwnership::kShared && toContract.ownership == RefOwnership::kWeak) {
         // Weak создаётся ЯВНО оператором `&? shared`; неявное понижение скрывает намерение.
         return {false, RefOpDiagnostic::kWeakFromShared, RefOpLowering::kNone};
     }
-    if (refAxisOf(fk) == RefAxis::Unique) {
+    if (fromContract.ownership == RefOwnership::kUnique) {
         return {false, RefOpDiagnostic::kCopyUnique, RefOpLowering::kNone};
     }
     // Разный эффективный замок (политика/impl одной оси shared/weak) — разные типы: конверсия

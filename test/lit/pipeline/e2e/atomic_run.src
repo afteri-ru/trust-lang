@@ -1,0 +1,36 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir && %run-if-full '%trust -q --temp-dir $TD -o $TD/atomic_run %s'
+# RUN: %run-if-full '$TD/atomic_run > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Библиотечный `atomic<T>` (`\atomic();`): лоуэрится в std::atomic<T>; операции load/store/exchange/
+# compare_exchange_strong/fetch_add. Отдельного compiler-флага atomic нет.
+\std();
+\atomic();
+@main():Int32 := {
+    a : atomic<Int32> := 0;
+    a.store(5);
+    @print("v={}\n", a.load());
+    e : Int32 := 5;
+    ok := a.compare_exchange_strong(e, 6);
+    if (ok) {
+        @print("cas=ok\n");
+    } else {
+        @print("cas=fail\n");
+    };
+    @print("v2={}\n", a.load());
+    old := a.exchange(9);
+    @print("old={} v3={}\n", old, a.load());
+    @print("add={}\n", a.fetch_add(2));
+    @print("v4={}\n", a.load());
+    @return 0;
+}
+
+# GEN: std::atomic<int32_t>
+# CHECK: v=5
+# CHECK: cas=ok
+# CHECK: v2=6
+# CHECK: old=6 v3=9
+# CHECK: add=9
+# CHECK: v4=11

@@ -7,8 +7,9 @@
 #include "attrs/attr_builtin.hpp"
 #include "session/context.hpp"
 #include "types/group.hpp"
-#include "types/type_id.hpp"
 #include "types/type_read.hpp"
+#include "types/type_id.hpp"
+#include "types/type/ref_operation.hpp"
 
 #include <utility>
 #include <vector>
@@ -128,8 +129,8 @@ void reportIndexTypeWarnings(Context& ctx, const std::vector<AstNodePtr>& roots)
                 TypeId lt = ast::materializedValueType(*bin.m_left).getTypeId();
                 if (lt != INVALID_TYPE_ID) {
                     lt = reg.store().desugaredTypeId(lt);
-                    const RefType refKind = typeRefOf(lt);
-                    if (refKind == RefType::kPtr || refKind == RefType::kPtrPtr) {
+                    const std::optional<RefType> refKind = typeRefOf(lt);
+                    if (refOpAllowed(refKind, RefOperation::kSubscript)) {
                         services.report(
                             node->range(), semantic::DiagId::UncheckedPtrIndex,
                             "indexing a raw pointer ('{}') is not bounds-checked; use a span (StrSpan/ByteSpan::sub) or mark the access '@[inbounds@]'",

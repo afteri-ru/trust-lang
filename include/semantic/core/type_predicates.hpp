@@ -33,7 +33,7 @@ inline bool typeHasVirtualMethodOf(const TypeReadModel& read, TypeId type) {
         if (!ref.has_value()) {
             continue;
         }
-        for (const CallableSignature& entry : ref->entries) {
+        for (const CallableOverload& entry : ref->entries) {
             if (entry.isVirtual) {
                 return true;
             }

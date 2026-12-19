@@ -36,34 +36,34 @@ void NativeRefHook::exitScope() {
     }
 }
 
-RefType NativeRefHook::nativeKindOfTypeNode(const AstNodeBase* typeNode) {
+std::optional<RefType> NativeRefHook::nativeKindOfTypeNode(const AstNodeBase* typeNode) {
     if (!typeNode) {
-        return RefType::kValue;
+        return std::nullopt;
     }
     const auto k = refKindOfTypeNode(typeNode);
-    if (k.has_value() && isNativeRefKind(*k)) {
+    if (k.has_value() && isViewRefKind(*k)) {
         return *k;
     }
-    return RefType::kValue;
+    return std::nullopt;
 }
 
-RefType NativeRefHook::nativeKindOfTypeSpec(const AstNodeBase* typeNode, const AttrPool& attrs) {
+std::optional<RefType> NativeRefHook::nativeKindOfTypeSpec(const AstNodeBase* typeNode, const AttrPool& attrs) {
     if (!typeNode) {
-        return RefType::kValue;
+        return std::nullopt;
     }
     const auto k = refKindOfTypeSpec(typeNode, attrs);
-    if (k.has_value() && isNativeRefKind(*k)) {
+    if (k.has_value() && isViewRefKind(*k)) {
         return *k;
     }
-    return RefType::kValue;
+    return std::nullopt;
 }
 
-static RefType nativeKindOfTypeId(TypeId tid) {
+static std::optional<RefType> nativeKindOfTypeId(TypeId tid) {
     if (tid == INVALID_TYPE_ID) {
-        return RefType::kValue;
+        return std::nullopt;
     }
-    const RefType rt = typeRefOf(tid);
-    return isNativeRefKind(rt) ? rt : RefType::kValue;
+    const std::optional<RefType> rt = typeRefOf(tid);
+    return (rt.has_value() && isViewRefKind(*rt)) ? rt : std::nullopt;
 }
 
 void NativeRefHook::registerNativeVar(const Symbol& sym, RefType kind) {
@@ -94,13 +94,13 @@ void NativeRefHook::onDeclare(const Symbol& sym) {
     if (!sym.decl || sym.decl->kind() != ParserToken::Kind::VarDecl) {
         return;
     }
-    RefType nativeKind = nativeKindOfTypeId(sym.type.getTypeId());
-    if (nativeKind == RefType::kValue) {
+    std::optional<RefType> nativeKind = nativeKindOfTypeId(sym.type.getTypeId());
+    if (!nativeKind.has_value()) {
         const auto& vd = static_cast<const VarDecl&>(*sym.decl);
         nativeKind = nativeKindOfTypeNode(vd.m_type.get());
     }
-    if (nativeKind != RefType::kValue) {
-        registerNativeVar(sym, nativeKind);
+    if (nativeKind.has_value()) {
+        registerNativeVar(sym, *nativeKind);
     }
 }
 
@@ -109,13 +109,12 @@ void NativeRefHook::checkFuncSignature(const FuncDecl& fn) {
         return;
     }
     // NR1a: нативные символьные маркеры в параметрах запрещены (атрибут-указатели разрешены).
-    // `dependent` (`&`) — контракт параметра: владелец жив на время вызова.
     if (fn.m_params) {
         for (const auto& p : *fn.m_params) {
             if (p && p->is<Parameter>()) {
                 const auto& pd = static_cast<const Parameter&>(*p);
-                const RefType pk = pd.m_type ? nativeKindOfTypeNode(pd.m_type.get()) : RefType::kValue;
-                if (pk != RefType::kValue && pk != RefType::kDependent) {
+                const std::optional<RefType> pk = pd.m_type ? nativeKindOfTypeNode(pd.m_type.get()) : std::nullopt;
+                if (pk.has_value()) {
                     m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeReferenceIs, pd.m_type->range());
                 }
             }
@@ -127,7 +126,8 @@ void NativeRefHook::checkReturnEscape(const FuncDecl& fn) const {
     if (fn.m_type == nullptr || !fn.hasBody() || fn.body() == nullptr) {
         return;
     }
-    if (!isNativeRefKind(nativeKindOfTypeSpec(fn.m_type.get(), m_actx.ctx().attrs()))) {
+    const std::optional<RefType> returnKind = nativeKindOfTypeSpec(fn.m_type.get(), m_actx.ctx().attrs());
+    if (!returnKind.has_value() || !isViewRefKind(*returnKind)) {
         return;
     }
     // Строковый литерал живёт статически; значение параметра/глобала и результат вызова
@@ -167,14 +167,16 @@ void NativeRefHook::checkReturnEscape(const FuncDecl& fn) const {
             return false; // параметр/глобал/внешний владелец
         }
         const VarDecl* vd = it->second;
-        if (isNativeRefKind(nativeKindOfTypeSpec(vd->m_type.get(), m_actx.ctx().attrs())) && vd->m_initializer) {
+        const std::optional<RefType> inferredKind = nativeKindOfTypeId(vd->inferredType.getTypeId());
+        const std::optional<RefType> annotatedKind = nativeKindOfTypeSpec(vd->m_type.get(), m_actx.ctx().attrs());
+        if ((inferredKind.has_value() || annotatedKind.has_value()) && vd->m_initializer) {
             return self(self, vd->m_initializer.get(), depth + 1);
         }
         return true; // адрес/ссылка на локальное значение
     };
-    bool escapes = false;
+    const AstNodeBase* escapeSite = nullptr;
     const auto checkReturns = [&](const auto& self, const AstNodeBase& node) -> void {
-        if (escapes) {
+        if (escapeSite != nullptr) {
             return;
         }
         if (&node != &fn && node.is<FuncDecl>()) {
@@ -182,7 +184,7 @@ void NativeRefHook::checkReturnEscape(const FuncDecl& fn) const {
         }
         if (node.is<JumpStmt>() && node.kind() == ParserToken::Kind::ReturnStmt) {
             if (escapesLocal(escapesLocal, node.as<JumpStmt>()->m_value.get(), 0)) {
-                escapes = true;
+                escapeSite = node.as<JumpStmt>()->m_value.get();
             }
             return;
         }
@@ -197,8 +199,8 @@ void NativeRefHook::checkReturnEscape(const FuncDecl& fn) const {
             checkReturns(checkReturns, *stmt);
         }
     }
-    if (escapes) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeReference, fn.m_type->range());
+    if (escapeSite != nullptr) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeReference, escapeSite->range());
     }
 }
 
@@ -237,7 +239,7 @@ bool NativeRefHook::exprProducesNativeRef(const AstNodeBase* e) const {
         const Symbol* sym = m_actx.symbols().resolve(requiredText(*call.m_callee));
         if (sym && sym->type.getTypeId() != INVALID_TYPE_ID) {
             const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(sym->type.getTypeId());
-            if (fd && nativeKindOfTypeId(fd->returnType) != RefType::kValue) {
+            if (fd && nativeKindOfTypeId(fd->returnType).has_value()) {
                 return true;
             }
         }

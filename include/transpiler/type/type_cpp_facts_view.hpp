@@ -50,6 +50,10 @@ class TypeCppFactsView {
     /// C++-имя материализуемого `Any` из фактов реализации; отсутствие реализации — FAULT
     /// (provider-gate обязан отработать до кодогена; fallback-имени нет).
     [[nodiscard]] std::string_view anyCppName() const;
+    /// C++-имя шаблона обёртки вида ссылки из целевых фактов (`std::shared_ptr`, …).
+    [[nodiscard]] std::string_view refCppTemplateOf(RefType kind) const noexcept { return m_facts.refCppTemplateOf(kind); }
+    /// Include-директивы вида ссылки (`sync` добавляет заголовок синхронизации).
+    [[nodiscard]] std::vector<std::string> refIncludesOf(RefType kind, bool sync) const { return m_facts.refIncludesOf(kind, sync); }
 
     /// Модуль-уникальный СУФФИКС C++-имени файл-приватного (`__::`) ТИПА (`__<enc>`; пусто —
     /// тип не файл-приватен/нет резолвера модулей). Та же формула, что у объявления типа

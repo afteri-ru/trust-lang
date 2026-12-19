@@ -43,7 +43,7 @@ applicable to a destructor (C++ accepts it but ignores it).
 `@[inline@]` is the C++ `inline` specifier (a keyword, not `[[…]]`): it allows multiple definitions and
 hints at inlining. Applicable to a function/method (emitted as `inline` in the declaration specifiers).
 
-`@[enable_shared_from_this@]` (on `:Class`) — the class derives from `trust::EnableSharedFromThis<C>`
+`@[enable_shared_from_this@]` (on `:Class`) — the class derives from `std::enable_shared_from_this<C>`
 and its methods can call `shared_from_this(): shared<C>` and `weak_from_this(): weak<C>` (the control
 block is attached when the object is created through `shared`; a call outside a marked class method is
 an error).
@@ -125,14 +125,20 @@ Native function/variable imports, function name aliases (`:-`) and native-class 
 generate a C++ declaration, so standard attributes are rejected on them as well.
 
 Language-level attributes with a C++ effect (`@[const@]`, `@[thread_local@]`, `@[comptime@]`,
-`@[virtual@]`, `@[override@]`) are checked by the same applicability matrix: `@[const@]` is valid on a
+`@[virtual@]`, `@[override@]`, `@[supersede@]`, `@[final@]`) are checked by the same applicability matrix: `@[const@]` is valid on a
 variable/field/parameter and on a type usage (`x : @[const@] Int32`) as well as on a native-class
 interface member (`^`); `@[const@]` on a method is the C++ `const` qualifier (not on a
 constructor/destructor); `@[thread_local@]` — on module/local variables; `@[comptime@]` — on a
 function/method, a module variable and a static class member (the C++ qualifier is derived from
 carrier × `comptime` × `const`: function → `consteval`; variable + `^` → `constexpr`, without
 `^` → `constinit`; static class member → `static constexpr`); `@[virtual@]` — on a method (including a virtual
-destructor `@[virtual@] ~Name()`), a base class and a native member; `@[override@]` — on methods only.
+destructor `@[virtual@] ~Name()`), a base class and a native member; `@[override@]` — on methods only;
+`@[supersede@]` — only on a free function in the type's namespace area (`Type:: { ... }`): explicitly
+replaces an existing definition of a type member with the same signature (different from `@[override@]` for
+virtual methods); a collision without the attribute, the attribute without a target and the attribute
+outside a type namespace area are errors; `@[final@]` — on a method (forbids overriding in derived classes; the method must be virtual — via
+`@[virtual@]`/`@[override@]` or by overriding a virtual base method) and on a `:Class` type (forbids
+inheritance).
 
 ### Required C++ version (`@[cpp_std("c++NN")@]`)
 

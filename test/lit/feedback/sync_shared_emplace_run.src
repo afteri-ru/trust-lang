@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s --check-prefix=OUT <%t.out'
 #
 # Синхронизированная ссылка (`AccessShared`): in-place создание через конструктор
-# (`from_emplace`/`from_emplace_as`) сохраняет один control block/замок и динамический тип.
+# (`ref_from_emplace`/`ref_from_emplace_as<Owner, Actual>`) сохраняет один control block/замок и динамический тип.
 \std();
 
 Base ::= :Class {
@@ -24,6 +24,6 @@ make_der(): @[reftype("shared", "AccessMutex")@] Base := { @return :Der(); };
     @print("{} {}\n", (*b).v, (*d).v);
     @return 0;
 };
-# GEN: from_emplace(
-# GEN: from_emplace_as<Der>(
+# GEN: ref_from_emplace<trust::AccessShared<Base, trust::AccessMutex>>(
+# GEN: ref_from_emplace_as<trust::AccessShared<Base, trust::AccessMutex>, Der>(
 # OUT: 5 9

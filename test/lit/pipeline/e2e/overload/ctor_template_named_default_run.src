@@ -1,0 +1,22 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Конструктор record-шаблона: named/default-аргументы в обеих формах (`:Box<Int32>(...)` и
+# `Box(...)` при известном типе-цели) сопоставляются с параметрами выбранного конструктора.
+\std();
+<T> :Box ::= :Class{
+    v:Int32 := 0;
+    Box(a:T, b:Int32 = 7) := { self.v = b; };
+};
+@main():Int32 := {
+    b1 : Box<Int32> := :Box<Int32>(.b = 3, .a = 1);
+    b2 : Box<Int32> := Box(.b = 4, .a = 2);
+    b3 : Box<Int32> := :Box<Int32>(5);
+    @print("{} {} {}\n", b1.v, b2.v, b3.v);
+    @return 0;
+}
+# GEN: Box<int32_t>(static_cast<int32_t>(1), static_cast<int32_t>(3))
+# CHECK: 3 4 7

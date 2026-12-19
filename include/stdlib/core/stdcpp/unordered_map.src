@@ -8,11 +8,13 @@
 @[include("@trust/container_support.hpp")@]
 @[cpp_std("c++11")@]
 std:: {
+    @[container@]
     <K <~ (:IEquatable, :IHashable), V, Hash = :std::hash<:K>, KeyEq = :std::equal_to<:K>, Alloc = :allocator<:std::MapValue<:K,:V>>> unordered_map ::- %std::unordered_map<K, V, Hash, KeyEq, Alloc> {
         # Элемент итерации/`value_type` C++-класса — из определения импортированного шаблона.
         :value_type ::- :std::pair<:K,:V>;
         .size(): UInt64 := ...;
         .empty(): Bool := ...;
+        @[releases@]
         .clear(): Void := ...;
         .at(k: K): V := ...;
         .count(k: K): UInt64 := ...;

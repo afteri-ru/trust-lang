@@ -2,7 +2,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # Оператор TAKE: *ref -> *(ref.lock()) (мутабельный лок), *^ref -> *(ref.lock_const())
-# (read-only лок). Reference-переменная @[reftype("shared")@] объявляется как trust::Shared<T>
+# (read-only лок). Reference-переменная @[reftype("shared")@] объявляется как std::shared_ptr<T>
 # (конструкторный init), транспилятор записывает рантайм-заголовок trust/trusted-cpp.hpp.
 
 @main():Int32 := {
@@ -12,6 +12,6 @@
     return y;
 }
 # CHECK: #include "stdlib/trusted-cpp.hpp"
-# CHECK: trust::Shared<int32_t> x = trust::shared_wrap<int32_t>(5);
-# CHECK: int32_t y = *(x.lock());
-# CHECK: int32_t z = *(x.lock_const());
+# CHECK: std::shared_ptr<int32_t> x = trust::ref_from_value<std::shared_ptr<int32_t>>(5);
+# CHECK: int32_t y = *(trust::lock(x));
+# CHECK: int32_t z = *(trust::lock_const(x));

@@ -87,7 +87,7 @@ if (o.has_value()) {      # or if (!!o)
 The reference kind is applied **before** the optional wrapper:
 
 ```trust
-&* x? := 5;              # Optional<Shared<T>>
+&* x? := 5;              # Optional<shared<T>>
 x? : &*Int32 := 5;       # the same, explicitly
 Optional<&*Int32>        # the short form of the reference in a type argument (no attribute)
 ```
@@ -98,6 +98,22 @@ Optional<&*Int32>        # the short form of the reference in a type argument (n
 x? : Int32 := 5;
 x = _;                   # x = std::nullopt
 ```
+
+`_` is a full none-literal in contextual positions: whether it is valid is decided by the target
+type (initialization/assignment/`@return`/call argument/container literal element):
+
+```trust
+g : Optional<Int32> := 5;
+x : Optional<Int32> := _;        # std::nullopt
+f(a : Optional<Int32>): Void;
+f(_);                            # empty optional as an argument
+h(): Optional<Int32> := { @return _; };
+xs : Vector<Optional<Int32>> := [1, _,];    # contextual wrapping of literal elements
+```
+
+For non-wrapper targets (e.g. `Int32`) `_` is a compile-time error with a diagnostic naming the
+target type. The same rule applies to `shared`/`weak`/`unique` (`@return _;` and an `_` argument
+produce an empty wrapper, not `return;`/invalid C++).
 
 ## Difference from TypeScript
 

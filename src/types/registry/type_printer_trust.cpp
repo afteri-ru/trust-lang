@@ -8,6 +8,7 @@
 #include "types/registry/type_printer_detail.hpp"
 #include "types/registry/type_store.hpp"
 #include "types/type/data_payload.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/type/ref_type.hpp"
 #include "types/typekind.hpp"
 #include "utils/strings.hpp"
@@ -54,9 +55,9 @@ std::expected<std::string, std::string> printTemplateInstanceName(const TypePrin
 /// `Array<Elem>`): ВИД ссылки показывается, а не только базовый тип. Структурные типы без
 /// собственного имени (сигнатуры) дают пустую строку - это их номинальное имя.
 std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, TypeId id, TypePrintScope scope) {
-    const RefType rt = typeRefOf(id);
-    if (rt != RefType::kValue) {
-        if (rt == RefType::kMptr) {
+    const std::optional<RefType> rt = typeRefOf(id);
+    if (rt.has_value()) {
+        if (*rt == RefType::kMptr) {
             const auto* mp = reg.store().getTypeDataAs<MemberPointerTypeData>(id);
             if (mp == nullptr) {
                 return std::unexpected(std::format("printType: member pointer id {} has no MemberPointerTypeData", id.raw()));
@@ -82,27 +83,28 @@ std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, T
         if (hasPointeeConstFlag(getTypeKind(id))) {
             *pointee += " const";
         }
-        std::string deleter;
-        if (rt == RefType::kUnique) {
-            if (const auto* rd = reg.store().getTypeDataAs<RefTypeData>(id); rd && rd->deleterType != INVALID_TYPE_ID) {
-                auto del = printTrustName(reg, rd->deleterType, scope);
-                if (!del) {
-                    return del;
+        // Оси-модификаторы (`RefTypeData`) — единый перечень/порядок (`ref_modifiers.hpp`);
+        // отображение имени — вид<pointee[, modifier]…>.
+        bool hasModifiers = false;
+        if (const auto* rd = reg.store().getTypeDataAs<RefTypeData>(id); rd != nullptr) {
+            for (std::size_t i = 0; i < kRefModifierAxisCount; ++i) {
+                const auto axis = static_cast<RefModifierAxis>(i);
+                const TypeId modifier = refModifierOf(*rd, axis);
+                if (modifier == INVALID_TYPE_ID) {
+                    continue;
                 }
-                deleter = std::move(*del);
+                auto printed = printTrustName(reg, modifier, scope);
+                if (!printed) {
+                    return printed;
+                }
+                *pointee += ", " + *printed;
+                hasModifiers = true;
             }
         }
-        // Sync-backend: политика - второй аргумент отображаемого имени (`shared<T, Policy>`).
-        if (rt == RefType::kShared || rt == RefType::kWeak) {
-            if (const auto* rd = reg.store().getTypeDataAs<RefTypeData>(id); rd && rd->accessPolicyType != INVALID_TYPE_ID) {
-                auto policy = printTrustName(reg, rd->accessPolicyType, scope);
-                if (!policy) {
-                    return policy;
-                }
-                return std::string(refTypeName(rt)) + "<" + *pointee + ", " + *policy + ">";
-            }
+        if (hasModifiers) {
+            return std::string(refTypeName(*rt)) + "<" + *pointee + ">";
         }
-        return refTypeDisplayName(rt, *pointee, deleter);
+        return refTypeDisplayName(*rt, *pointee);
     }
     if (!reg.store().hasDescriptor(id)) {
         return std::unexpected(std::format("printType: no descriptor for type id {}", id.raw()));

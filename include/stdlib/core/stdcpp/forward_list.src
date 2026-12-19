@@ -5,9 +5,11 @@
 @[include("<forward_list>")@]
 @[cpp_std("c++11")@]
 std:: {
+    @[container@]
     <T, Alloc = :allocator<:T>> forward_list ::- %std::forward_list<T, Alloc> {
         :value_type ::- :T;
         .empty(): Bool := ...;
+        @[releases@]
         .clear(): Void := ...;
         .front(): T := ...;
         .push_front(v: T): Void := ...;

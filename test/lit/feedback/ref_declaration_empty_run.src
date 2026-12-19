@@ -9,10 +9,12 @@ Node ::= :Class { v: Int32 := 0; };
     s : @[reftype("shared")@] Node := _;
     w : @[reftype("weak")@] Node := _;
     u : @[reftype("unique")@] Node := _;
-    @print("{} {} {}\n", s.has_value(), w.has_value(), w.expired());
+    @print("{} {}\n", s.has_value(), w.has_value());
     @return 0;
 };
-# GEN: trust::Shared<Node> s;
-# GEN: trust::Weak<trust::Shared<Node>> w;
-# GEN: trust::StaticUnique<Node> u;
-# CHECK: false false true
+# GEN: std::shared_ptr<Node> s;
+# GEN: std::weak_ptr<Node> w;
+# GEN: std::unique_ptr<Node> u;
+# GEN: trust::has_value(s)
+# GEN: trust::has_value(w)
+# CHECK: false false

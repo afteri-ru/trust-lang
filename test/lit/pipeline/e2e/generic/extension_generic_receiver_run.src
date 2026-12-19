@@ -1,0 +1,22 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+#
+# R65: generic-свободная функция `<T> ident(v: T)` вызывается явно (`ident(x)`); получатель-
+# расширение через точку доступно только членам типа (type-scope расширения). Вывод T — из
+# аргумента (унификация).
+\std();
+
+<T> ident(v: T): T := { @return v; };
+
+@main(): Int32 := {
+    x : Int32 := 5;
+    y : StrChar := "hi";
+    @print("{} {}\n", ident(x), ident(y));
+    @return 0;
+}
+
+# GEN: ident<int32_t>(
+# GEN: ident<trust::TString<char, std::allocator<char>>>(
+# GEN: static_cast<trust::TString<char, std::allocator<char>>>(y))
+
+# CHECK: 5 hi

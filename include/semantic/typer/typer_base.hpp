@@ -8,6 +8,8 @@
 #include "ast/ast_nodes.hpp"
 #include "types/type_id.hpp"
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -25,6 +27,16 @@ enum class ScalarWidthPolicy : std::uint8_t {
     kRuntime,
 };
 
+/// Можно ли обернуть узел кастом `:T(expr)` в fix-it по его диапазону: диапазон обязан покрывать
+/// всё выражение (у `CallExpr`/части узлов он может не включать скобки/хвост — fix-it был бы битым).
+[[nodiscard]] inline bool fixitCanWrapExpression(const AstNodeBase* node) noexcept {
+    if (node == nullptr) {
+        return false;
+    }
+    const ParserToken::Kind k = node->kind();
+    return k == ParserToken::Kind::Ident || node->is<Binary>() || is_literal_kind(k);
+}
+
 class TyperBase {
   protected:
     TyperBase(AnalysisContext& actx, NameResolutionPass& core);
@@ -41,6 +53,10 @@ class TyperBase {
     /// Диагностика неявного понижения `shared` → `weak` с fix-it `&?<expr>` — единый владелец
     /// текста/подсказки; используется присваиванием/возвратом и маркерным объявлением `&? w := n`.
     void reportWeakFromShared(const AstNodeBase* valueNode, std::string_view sourceTypeName);
+    /// Исходный текст узла для fix-it/сообщения диагностики: читается из буфера исходника по
+    /// диапазону (`requiredText` применим только к узлам с интернированным текстом и падает на
+    /// вычисляемых выражениях). `nullopt` — диапазон невалиден/вне источника.
+    [[nodiscard]] std::optional<std::string> fixitTextOf(const AstNodeBase* node) const;
     /// Константную цель/ссылку нельзя превратить в неконстантную: `r : &Int32 := &^ v` (и присваивание
     /// `r = &^ v` при неконстантном `r`) — ошибка. Проверяются только ссылочные типы; предикат — `isConstView`.
     void checkConstViewAssignment(const AstNodeBase* valueNode, QualType sourceState, QualType targetState, std::string_view targetName);

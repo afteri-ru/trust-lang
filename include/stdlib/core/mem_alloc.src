@@ -1,0 +1,12 @@
+\mem_alloc;
+# mem_alloc.src - пользовательская аллокация `shared` (C++-паритет `std::allocate_shared`).
+# Отдельный модуль (загружается явно `\mem_alloc();`): возвращает `shared`, поэтому включает
+# `trusted-cpp.hpp`; явная загрузка сохраняет provider-gate заголовков для минимальных программ
+# (`\std();` под c++11 не обязан тянуть trusted-cpp).
+
+# Пользовательский аллокатор для `shared`: объект и control block — одна аллокация; аллокатор —
+# аргумент создания, не часть типа ссылки. Пользовательская аллокация ресурса — `@[deleter(D)@]` + `adopt`.
+@[include("@stdlib/trusted-cpp.hpp")@]
+<V, Alloc> allocate_shared(a: Alloc, value: V): @[reftype("shared")@] V := {
+    {% return std::allocate_shared<V>(a, value); %}
+};

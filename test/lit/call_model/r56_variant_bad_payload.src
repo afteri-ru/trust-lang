@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R56 (краш-регресс call-model): неверный payload альтернативы варианта — семантическая
+# диагностика, а не ICE.
+\std();
+:IA ::= :Class{ v(): Int32 := { @return 1; }; };
+:IB ::= :Class{ real(): Int32 := { @return 2; }; };
+Shape ::= (A:IA, B:IB,):Variant;
+@main(): Int32 := {
+    s : Shape := Shape.A(IB());
+    @print("{}\n", s.v());
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error:

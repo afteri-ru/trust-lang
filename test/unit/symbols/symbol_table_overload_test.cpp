@@ -4,9 +4,11 @@
 
 #include "symbols/symbol_table.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/declaration_ids.hpp"
 #include "ast/token.hpp"
 #include "ast/token_type.hpp"
 #include "session/context.hpp"
+#include "symbols/decl_binders.hpp"
 #include "syntax/term/term.h"
 #include "syntax/term/term_types.h"
 #include "types/type_system.hpp"
@@ -38,6 +40,8 @@ class SymbolTableOverloadTest : public ::testing::Test {
         if (definition) {
             f->m_definition = Definition::fromBody({});
         }
+        const std::string module = "\\symbol_table_overload_" + std::to_string(m_nextModule++);
+        assignDeclarationIds({f}, module);
         return f;
     }
 
@@ -51,6 +55,8 @@ class SymbolTableOverloadTest : public ::testing::Test {
         }
         f->m_templateParams = std::move(params);
         f->m_definition = Definition::fromBody({});
+        const std::string module = "\\symbol_table_overload_binders_" + std::to_string(m_nextModule++);
+        assignDeclarationIds({f}, module);
         return f;
     }
 
@@ -59,7 +65,11 @@ class SymbolTableOverloadTest : public ::testing::Test {
         s.name = trust::stableSymbolName(name);
         s.type = QualType::fromTypeId(signature);
         s.decl = decl;
-        s.overloads.push_back(SymbolOverload{signature, {}, decl});
+        const CallableId id = declarationIdOf(*decl);
+        if (!m_types->callables().contains(id)) {
+            m_types->callables().add(callableOverloadOfDecl(decl, signature, {}));
+        }
+        s.overloads.push_back(id);
         return s;
     }
 
@@ -68,6 +78,7 @@ class SymbolTableOverloadTest : public ::testing::Test {
     SymbolTable m_symbols;
     TypeId m_i32 = INVALID_TYPE_ID;
     TypeId m_i64 = INVALID_TYPE_ID;
+    int m_nextModule = 0;
 };
 
 TEST_F(SymbolTableOverloadTest, CompletesOneOverloadInExistingSet) {
@@ -84,10 +95,10 @@ TEST_F(SymbolTableOverloadTest, CompletesOneOverloadInExistingSet) {
     const Symbol* s = m_symbols.resolve("f");
     ASSERT_NE(s, nullptr);
     ASSERT_EQ(s->overloads.size(), 2u);
-    EXPECT_EQ(s->overloads[0].signature, getUnqualifiedType(sig32));
-    EXPECT_EQ(s->overloads[1].signature, getUnqualifiedType(sig64));
+    EXPECT_EQ(m_types->callables().get(s->overloads[0]).signature, getUnqualifiedType(sig32));
+    EXPECT_EQ(m_types->callables().get(s->overloads[1]).signature, getUnqualifiedType(sig64));
     ASSERT_EQ(s->overloads.size(), 2u);
-    EXPECT_EQ(s->overloads[0].decl, def32.get()); // forward заменён определением
+    EXPECT_EQ(s->overloads[0], def32->declId()); // forward заменён определением
 }
 
 TEST_F(SymbolTableOverloadTest, SingleFunctionSymbolHasOneTypedEntry) {
@@ -97,9 +108,9 @@ TEST_F(SymbolTableOverloadTest, SingleFunctionSymbolHasOneTypedEntry) {
     const Symbol* s = m_symbols.resolve("f");
     ASSERT_NE(s, nullptr);
     ASSERT_EQ(s->overloads.size(), 1u);
-    EXPECT_EQ(s->overloads[0].signature, getUnqualifiedType(sig32));
-    EXPECT_EQ(s->overloads[0].decl, def.get());
-    EXPECT_EQ(overloadSignatures(*s), (std::vector<TypeId>{getUnqualifiedType(sig32)}));
+    EXPECT_EQ(m_types->callables().get(s->overloads[0]).signature, getUnqualifiedType(sig32));
+    EXPECT_EQ(s->overloads[0], def->declId());
+    EXPECT_EQ(overloadSignatures(m_types->callables(), *s), (std::vector<TypeId>{getUnqualifiedType(sig32)}));
 }
 
 TEST_F(SymbolTableOverloadTest, DuplicateSignatureInSetIsDiagnosticResult) {

@@ -1,7 +1,7 @@
 \mem();
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# `unique` (монопольное владение, StaticUnique inline): разыменование `*u` -> `(u.get())`.
+# `unique` (`std::unique_ptr`): разыменование `*u` -> `trust::checked_deref(u.get())`.
 @main():Int32 := {
     a : @[reftype("unique")@] Int32 := 5;
     x := *a;

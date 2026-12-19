@@ -2,7 +2,7 @@
 
 > scope: include/symbols
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-21
 > review_period: 30
 
 ## Architecture
@@ -16,8 +16,12 @@
 
 - **⚠ Модульный УРОВЕНЬ — `ScopeKind::ModuleRoot`, а НЕ глубина стека:** без `ModuleNode` им становится
   ПЕРВЫЙ вложенный скоуп; `moduleRootNode()` без `ModuleNode` = 0 (global). Детали — `table/MEMORY.md`.
+- **⚠ Объявленные namespace-области — `SymbolTable::declareNamespaceScope/hasNamespaceScope`:** явный
+  реестр полных trust-путей (`a`, `a::b` для `a::b::`); владелец факта для семантической ошибки
+  «тип с именем namespace-области в той же области» (обратное — extension-namespace — разрешено).
 - **⚠ `ScopeStack` persistent:** `pop()` закрывает скоуп, но не удаляет объявления; `Symbol*` переживает
   `pop()`/move. Вход/выход — только `enterScope`/`exitScope`.
+- **⚠ Definition-site резолв (R66):** `SymbolTable::resolveInDeclarationScope(decl, name)` — направленный read-only резолв в лексической области объявления: `ScopeStack::enclosingScopeOf` (родитель скоупа-создателя `decl`, иначе узел символа) + `LookupCursor` (временный путь в `ScopeStack::m_lookupOverride`; `lookupDepth/lookupAt/lookupNodeAt`), для импортированного объявления без скоупа в прогоне — экспорт-поверхность модуля объявления. Второго резолвера/хранилища нет.
 - **⚠ Экспорт-поверхность, forward→определение и канон объявления — `decl/MEMORY.md`;** привязка сайта
   импорта, `ImportSite`, `using`, namespace-алиасы и неоднозначность — `import/MEMORY.md`. Правило
   видимости — `types/names.hpp`; перегрузка — `types/call.hpp`.

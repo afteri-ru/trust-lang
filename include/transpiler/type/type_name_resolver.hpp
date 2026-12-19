@@ -34,6 +34,11 @@ class TypeNameResolver {
     CppTypeName resolveCppTypeId(TypeId type_id);
     CppTypeName resolveCppTypeId(QualType state);
 
+    /// C++-имя обёртки вида ссылки над готовым C++-именем pointee (шаблон — целевой факт `target`;
+    /// единый владелец спэллинга — `refTypeCppName`). Для типов, чей владелец не представлен TypeId
+    /// (например, pointee образца рантайм-проверки).
+    std::string refWrapperName(RefType kind, std::string_view pointeeCpp) const;
+
     /// Приводит identity к рантайм-форме для границы контракта `trust::Any`: у встроенных типов
     /// (и их прозрачных алиасов) identity — только TypeKind (registry_index = 0), т.к. слот
     /// реестра компилятора в рантайме не воспроизводим; у пользовательских (номинальных) типов
@@ -47,20 +52,20 @@ class TypeNameResolver {
   private:
     using CppTypeNameResult = CppTypeName;
 
-    CppTypeNameResult resolveViaPrinter(QualType state, TypeId type_id, TypeId canonical, RefType refKind);
-    CppTypeNameResult renderSimple(QualType state, TypeId type_id, TypeId canonical, RefType refKind);
-    CppTypeNameResult renderTensor(QualType state, TypeId canonical, RefType refKind);
-    CppTypeNameResult renderTuple(QualType state, TypeId canonical, RefType refKind);
-    CppTypeNameResult renderTypeSet(QualType state, TypeId canonical, RefType refKind);
+    CppTypeNameResult resolveViaPrinter(QualType state, TypeId type_id, TypeId canonical, std::optional<RefType> refKind);
+    CppTypeNameResult renderSimple(QualType state, TypeId type_id, TypeId canonical, std::optional<RefType> refKind);
+    CppTypeNameResult renderTensor(QualType state, TypeId canonical, std::optional<RefType> refKind);
+    CppTypeNameResult renderTuple(QualType state, TypeId canonical, std::optional<RefType> refKind);
+    CppTypeNameResult renderTypeSet(QualType state, TypeId canonical, std::optional<RefType> refKind);
     CppTypeNameResult renderNominal(QualType state, TypeId canonical);
     CppTypeNameResult renderRecord(QualType state, TypeId canonical);
-    CppTypeNameResult renderNativeTemplate(QualType state, TypeId canonical, RefType refKind);
+    CppTypeNameResult renderNativeTemplate(QualType state, TypeId canonical, std::optional<RefType> refKind);
     /// Квалификатор ТИПА (top-level `^`/`@[const@]`) — лидирующий `const ` (для любой категории, как
     /// `CppTypeRenderer::render(QualType)`). НЕ путать с pointee-const (bit 26), который применяет
     /// `wrapRefKind`/`printCppName`. C++ стирает top-level const by-value параметра из типа функции
     /// ([dcl.fct]/5), поэтому эмиссия во всех случаях безвредна и единообразна.
     static std::string applyValueConst(const QualType& state, std::string name);
-    static std::string wrapRefKind(RefType refKind, std::string base, TypeId canonical);
+    std::string wrapRefKind(std::optional<RefType> refKind, std::string base, TypeId canonical);
 
     CppEmitContext& m_ectx;
     TypeIncludeCollector& m_includes;

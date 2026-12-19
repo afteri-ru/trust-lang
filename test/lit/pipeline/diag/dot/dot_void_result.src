@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `_dot_` обязан возвращать конкретный тип значения: Void/неизвестный результат — явная ошибка
+# компиляции до кодогена.
+
+\std();
+
+Obj ::= :Class{
+    _dot_(name:StrChar): Void := { };
+};
+
+f(o:Obj): Void := {
+    o.missing;
+};
+# CHECK: error: operator '.' of 'Obj' must return a concrete value type (not Void/unknown) for member 'missing'

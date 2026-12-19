@@ -6,11 +6,13 @@
 @[include("<set>")@]
 @[cpp_std("c++11")@]
 std:: {
+    @[container@]
     <K <~ :IComparable, Compare = :std::less<:K>, Alloc = :allocator<:K>> set ::- %std::set<K, Compare, Alloc> {
         # Элемент итерации: ключ (протокол `value_type`, как C++ `std::set::value_type`).
         :value_type ::- :K;
         .size(): UInt64 := ...;
         .empty(): Bool := ...;
+        @[releases@]
         .clear(): Void := ...;
         .count(k: K): UInt64 := ...;
         .contains(k: K): Bool := ...;

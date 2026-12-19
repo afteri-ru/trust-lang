@@ -1,0 +1,20 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-pkg-config %s | %FileCheck %s
+# RUN: %trust -q --temp-dir %t.dir --emit-pkg-config -o %t.dir/libfb24.a %s | %FileCheck %s --check-prefix=LIB
+#
+# R24: .pc-манифест валиден для pkgconf: абсолютный prefix, абсолютные include-каталоги,
+# link-опции в Libs; при `-o libX.a` — `-L`/`-l` собранного архива.
+\std();
+@[link("m")@]
+fsqrt(x: Float64): Float64 := %sqrt...;
+@main(): Int32 := {
+    d := fsqrt(2.0);
+    @return 0;
+};
+# CHECK: prefix=/
+# CHECK: Name:
+# CHECK: Libs: {{.*}}-lm
+# CHECK: -pthread
+# CHECK: Cflags: -std=c++
+# CHECK: -I/
+# LIB: Libs: -L
+# LIB: -lfb24

@@ -41,16 +41,20 @@ struct UsingResolveResult {
 };
 
 /// ЕДИНСТВЕННАЯ точка финализации «символа как значения» перед кодогеном: у функции обязан быть
-/// непустой набор перегрузок (представитель) и namespace-путь у каждой перегрузки.
-void ensureOverloadView(Symbol& symbol, std::string_view namespacePath);
+/// непустой набор перегрузок (представитель) и namespace-путь у каждой перегрузки (запись — в
+/// едином реестре `CallableRegistry`, R68/D-C2).
+void ensureOverloadView(Symbol& symbol, std::string_view namespacePath, CallableRegistry& callables);
 
 class NameResolver {
   public:
     NameResolver(ScopeStack& scopes, AliasRegistry& aliases, ModuleSurface& surface, ImportSiteRegistry& imports, ModuleContext& module,
-                 SymbolArena& arena, const StorageKeyFactory& keys);
+                 SymbolArena& arena, const StorageKeyFactory& keys, CallableRegistry* callables = nullptr);
     /// Перепривязать зоны после перемещения таблицы.
     void rebind(ScopeStack& scopes, AliasRegistry& aliases, ModuleSurface& surface, ImportSiteRegistry& imports, ModuleContext& module,
                 SymbolArena& arena, const StorageKeyFactory& keys) noexcept;
+
+    /// Реестр записей вызываемых сущностей (единый контейнер, R68/D-C2); не владеет.
+    void setCallables(CallableRegistry* callables) noexcept { m_callables = callables; }
 
     /// Резолв простого имени от текущего скоупа вверх. Скоупы не мутируются;
     /// `materialize` включает материализацию «символа как значения» (точки привязки).
@@ -96,6 +100,8 @@ class NameResolver {
     ModuleContext* m_module;
     SymbolArena* m_arena;
     const StorageKeyFactory* m_keys;
+    /// Единый реестр записей вызываемых сущностей (R68/D-C2); не владеет (ставится SymbolTable).
+    CallableRegistry* m_callables = nullptr;
 };
 
 } // namespace trust

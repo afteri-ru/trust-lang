@@ -1,4 +1,5 @@
 #include "transpiler/transpiler_test_fixture.hpp"
+#include "support/test_decl_ids.hpp"
 #include "ast/declaration_ids.hpp"
 #include "types/type_system.hpp"
 
@@ -25,7 +26,7 @@ TEST_F(TranspilerTest, NameMapping_VarDecl) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_nm_var.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -58,7 +59,7 @@ TEST_F(TranspilerTest, NameMapping_TypeDecl) {
     seq.push_back(std::move(b));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_nm_type.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -249,7 +250,7 @@ TEST_F(TranspilerTest, NameMapping_FuncDeclName) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    runner.run(seq);
+    test::runTestSemantic(runner, seq, "\\unit-codegen-func");
 
     MapperFile out_idx = m_ctx.source().addOutput("test_nm_func.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -288,7 +289,7 @@ TEST_F(TranspilerTest, NameMapping_FuncParams) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    runner.run(seq);
+    test::runTestSemantic(runner, seq, "\\unit-codegen-func");
 
     MapperFile out_idx = m_ctx.source().addOutput("test_nm_params.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -734,7 +735,7 @@ TEST_F(TranspilerTest, GenerateVarDeclConstConst) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_output.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -757,7 +758,7 @@ TEST_F(TranspilerTest, GenerateVarDeclThreadLocal) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_output.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -781,7 +782,7 @@ TEST_F(TranspilerTest, GenerateVarDeclConstThreadLocal) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_output.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -832,7 +833,7 @@ TEST_F(TranspilerTest, GenerateFuncDeclAttributeQualifiers) {
     assignDeclarationIds(seq, "codegen_attr_test", &m_ctx.declCppFacts());
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_func.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -870,7 +871,7 @@ TEST_F(TranspilerTest, GenerateNativeFuncCollectsLinkLib) {
     markNativeCpp(seq, m_ctx, seq.back().get(), "sqrt");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_link.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -907,7 +908,7 @@ TEST_F(TranspilerTest, GenerateNativeIncludeEmitsHeader) {
     markNativeCpp(seq, m_ctx, seq.back().get(), "f");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_inc.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -934,7 +935,7 @@ TEST_F(TranspilerTest, GenerateNativeNoIncludeByDefault) {
     markNativeCpp(seq, m_ctx, seq.back().get(), "f");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_ni.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -973,7 +974,7 @@ TEST_F(TranspilerTest, GenerateScopeIntegrationDepsForEnclosedDecls) {
     markNativeCpp(seq, m_ctx, func.get(), "f");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_scope.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -1002,7 +1003,7 @@ TEST_F(TranspilerTest, GenerateNativeImportAlias) {
     markNativeCpp(seq, m_ctx, seq.back().get(), "abs");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_import.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -1029,7 +1030,7 @@ TEST_F(TranspilerTest, GenerateNativeDeclLinkage) {
         seq.push_back(std::move(func));
         markNativeCpp(seq, m_ctx, seq.back().get(), nativeName);
         SemanticPassRunner runner(m_ctx, *m_types);
-        if (!runner.run(seq)) {
+        if (!test::runTestSemantic(runner, seq, "\\unit-codegen-func")) {
             return {};
         }
         MapperFile out_idx = m_ctx.source().addOutput(std::string(outName) + ".cpp", true);
@@ -1072,7 +1073,7 @@ TEST_F(TranspilerTest, ConstParamEmitsConst) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_ro_param.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());

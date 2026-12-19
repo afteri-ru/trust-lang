@@ -40,10 +40,6 @@ namespace trust {
             auto refkind = refKindFromAttrArgs(rargs);
             if (!refkind) {
                 ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownReference, range, rargs->front());
-            } else if (*refkind == RefType::kLocker) {
-                // `locker` — внутренний вид-результат `lock()/lock_const()` (RAII-охранник), а не вид
-                // владения. В объявлении не задаётся: пользователь получает его через `*ref`/`with`.
-                ctx.diag().reportError(trust::semantic::ErrorId::SemanticReferenceKind, range);
             } else {
                 if (rargs->size() > 3) {
                     ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeReftype, range);
@@ -61,24 +57,32 @@ namespace trust {
     auto deleter_attr = attrs.lookup(attr::Deleter);
     if (deleter_attr.has_value() && node.has_attr(*deleter_attr)) {
         const std::vector<std::string>* dargs = node.attr_args(*deleter_attr);
-        const RefType curKind = typeRefOf(base.getTypeId());
+        const std::optional<RefType> curKind = typeRefOf(base.getTypeId());
         if (!dargs || dargs->empty()) {
             ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeDeleterRequires, range);
         } else if (dargs->size() != 1) {
             ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeDeleter, range);
         } else if (checkQualifierApplicable(ctx, attr::Deleter, curKind, range)) {
+            EXPECT(curKind.has_value() && "deleter applicability implies a reference kind");
             TypeSystem& reg = types.registry();
-            const auto did = types.lookupTypeName(dargs->front());
-            if (!did.has_value() || (!reg.read().store().isDeleterPolicyType(*did) && !reg.read().store().isNativeClassType(*did))) {
-                ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownDeleter, range, dargs->front());
+            const TypeId policy = refAccessPolicyOf(reg.read().store(), reg.read().store().desugaredTypeId(base.getTypeId()));
+            if (*curKind == RefType::kShared && policy != INVALID_TYPE_ID) {
+                // Синхронизированный `AccessShared` хранит значение в собственном control block
+                // (AccessBox + замок); adopt внешнего handle с deleter не поддерживается — fail-closed.
+                ctx.diag().reportError(trust::semantic::ErrorId::SemanticDeleterAccessPolicyUnsupported, range);
             } else {
-                // Resolve — единственная точка: кодоген тип D не резолвит по тексту (R39/R53).
-                // У `unique` D входит в identity типа (`RefTypeData`), поэтому отдельного факта
-                // объявления нет; иначе (shared) тип D хранится на объявлении (выход вызывающего).
-                if (curKind == RefType::kUnique) {
-                    base = reg.interner().applyRefType(reg.read().store().getPointeeType(base), RefType::kUnique, *did);
-                } else if (deleterOutsideType != nullptr) {
-                    *deleterOutsideType = *did;
+                const auto did = types.lookupTypeName(dargs->front());
+                if (!did.has_value() || (!reg.read().store().isDeleterPolicyType(*did) && !reg.read().store().isNativeClassType(*did))) {
+                    ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownDeleter, range, dargs->front());
+                } else {
+                    // Resolve — единственная точка: кодоген тип D не резолвит по тексту (R39/R53).
+                    // У `unique` D входит в identity типа (`RefTypeData`), поэтому отдельного факта
+                    // объявления нет; иначе (shared) тип D хранится на объявлении (выход вызывающего).
+                    if (*curKind == RefType::kUnique) {
+                        base = reg.interner().applyRefType(reg.read().store().getPointeeType(base), RefType::kUnique, *did);
+                    } else if (deleterOutsideType != nullptr) {
+                        *deleterOutsideType = *did;
+                    }
                 }
             }
         }

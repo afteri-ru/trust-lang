@@ -7,6 +7,12 @@ tags: [overview, development, verification]
 ## Implemented in the current version (0.7.0)
 
 - [x] The [syntax concept](/en/docs/syntax/concept/) has been developed
+- [x] Call model: `x.f(y)` — only type members and extensions in the type's namespace area
+  (`Class:: { ... }`, including built-in types); explicit member replacement `@[supersede@]`; a single
+  "type member" entity (class body, native import, builtin `=`-definition, type-scope extension — one
+  registration path); ordinary free functions are not dot-callable (`f(x, y)`), no ADL; restricted
+  receiver conversions, explicit `X::m(x, y)` form, scope-aware generic bounds (definition-site),
+  runtime selection for `:Variant` and type-set values ([call model](call-model/))
 - [x] The [macro syntax](/en/docs/syntax/macros/) has been defined
 - [x] Documentation comments of declarations and record fields (`/** */`, `/**< ... */`, `##`, `##<`, `///`, `///<`) — [Comments](/en/docs/syntax/comments/)
 - [x] Logical operators `!`, `&&`, `||` with `Bool` operands
@@ -27,6 +33,7 @@ tags: [overview, development, verification]
 - [x] Generic METHODS: static (`@::name`) and instance (`.name`) — type-argument deduction is the same as for free generic functions; a static member's C++ name is not mangled (`Cls::name<T...>(...)`)
 - [x] Generic OPERATORS with their own type parameters (member and free; a free form requires a user-defined bound): template-aware resolution, C++ `requires` from the bound, type-argument deduction from the operands
 - [x] Generic LAMBDAS `<T> [](x:T):T {...}`: closure type (C++ `auto`, not `std::function`), `T` deduced at a call, immediate invocation `( <T> lambda )(args)`
+- [x] Generic function as a value/pointer: explicit instantiation `&:f<:T,...>` (including value arguments and type packs) and type-argument deduction from the target type (`:Function<...>` / the synonym `:Handler ::- :Function<...>`) — value `ptr<Function<...>>`, C++ `&name<args>`
 - [x] Pseudo-variable `$^` (the result of the last statement/block, including the tail of
   `if`/`match`/`try`/loop branches; `try` without explicit `catch` and lambda bodies) — [Object naming](/en/docs/syntax/naming/)
 - [x] System name `$0` (the current object inside a method body)
@@ -65,25 +72,27 @@ tags: [overview, development, verification]
 
 ## References and memory management
 
-
-## References and memory management
-
-- [x] Reference kinds: `value`, `shared`, `weak`, `unique` (including `@[deleter@]`), `dependent`; native
-  `ptr`/`ref`/`rref`/`ptrptr`/`mptr` — only via an explicit `@[reftype(...)@]`.
+- [x] Reference kinds: `shared`, `weak`, `unique` (including `@[deleter@]`); native
+  `ptr`/`ref`/`rref`/`mptr` — only via an explicit `@[reftype(...)@]` (`@[dependent@]` is a view property;
+  `T**` is the `ptr<ptr<T>>` composition).
 - [x] Symbolic markers `&`/`&!`/`&*`/`&?` (and their `^` binding-constness variants), automatic kind
   inference when the type is omitted; the rule "the kind is given in exactly one position".
 - [x] Operators `*`/`*^`/`&`/`&^`/`:=:`; access policies `AccessMutex`/`AccessRwMutex`/`AccessSingleThread`;
   `with(...)`; `@[pin@]`; the `@[lifetime@]` contract; `@[dependent@]` and `-Wdependent-*`; recursive
   reference diagnostics `-Wrecursive-*`.
-- [x] C++ runtime (`trust::`): `Shared::borrow()/borrow_const()` (`SharedBorrowedRef`), `try_lock*`,
-  `alias()`, `use_count`/`owner_before`, demotion when `use_count()==1` (from C++ code; covered by
-  runtime unit tests). `shared_from_this()`/`weak_from_this()` are available at the language level via
-  `@[enable_shared_from_this@]` on a class; in-place `shared` creation (`&* x := :T(args)`) does not
-  create a temporary object.
-- [ ] Not implemented at the language level: promote (`unique`→`shared`), the atomic/intrusive backend
-  (`@[reftype(shared, AtomicPolicy)@]`), containers of references, interprocedural borrows and returning
-  a view from a function, `obj.*ref`, COW/clone, the `not_null` wrapper, `try_lock` syntax. `@[lifetime@]`
-  is validated as a contract; static region analysis and return escape rules are under development.
+- [x] C++ runtime (`trust::`): ownership uses standard types (`std::shared_ptr`/`std::weak_ptr`/
+  `std::unique_ptr`); helpers `checked_deref`, `lock`/`lock_const`, `weak_upgrade`, `has_value`,
+  `to_shared`/`to_unique`, unified owner-type factories `ref_from_value`/`ref_from_emplace`/`ref_from_emplace_as`
+  (`OwnerFactory`), casts `shared_downcast`/`shared_upcast`/`weak_downcast`, `adopt`/`unique_adopt`;
+  `Weak::lock()` is a std-like upgrade (exception at the capture
+  site); `shared_from_this()`/`weak_from_this()` via `@[enable_shared_from_this@]`
+  (`std::enable_shared_from_this`); in-place `shared` creation (`&* x := :T(args)`) without a temporary.
+  Library modules: `atomic<T>` (`\atomic();` → `std::atomic<T>`, `atomic<shared<T>>` requires C++20),
+  `IntrusivePtr<T>`/`IntrusiveBase` (`\intrusive();`, strong-only).
+- [ ] Not implemented at the language level: containers of references, interprocedural borrows and
+  returning a view from a function, `obj.*ref`, COW/clone syntax, the `not_null` wrapper, `try_lock` syntax.
+  `@[lifetime@]` is validated as a contract; static region analysis and return escape rules are under
+  development.
 
 ## Files, groups and packages
 
@@ -147,4 +156,4 @@ tags: [overview, development, verification]
   exclusion is expressed by an explicit name list or by the owner's export set
 - [x] Extended name lookup (`... = ns, ns::sub;`): scope-bound, overload sets
   merge, no cancellation statement (`... = _;` is an error)
-- [~] Full-fledged OOP: virtual methods `@[virtual@]`/`@[override@]`, user constructors/destructors and static members (methods and data, `Type::Name`) are implemented; basic `:Struct`/`:Class` are implemented, see [Classes](types/class/)
+- [~] Full-fledged OOP: virtual methods `@[virtual@]`/`@[override@]`/`@[final@]`, user constructors/destructors and static members (methods and data, `Type::Name`) are implemented; basic `:Struct`/`:Class` are implemented, see [Classes](types/class/)

@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+
+# Член нативного интерфейса с default-аргументом: аксессор эмитится свободной inline-функцией
+# (в чужой C++-класс static-член не добавить), вызов с опущенным default подставляет его вызов.
+@[include("<vector>")@]
+V ::- %std::vector<Int32> {
+    .insert(pos: UInt64, v: Int32 = 5): Void := ...;
+};
+@main():Int32 := {
+    v : V := V();
+    v.insert(0);
+    @return 0;
+}
+# GEN: inline int32_t trust_default_
+# GEN: (v).insert(static_cast<uint64_t>(0), trust_default_

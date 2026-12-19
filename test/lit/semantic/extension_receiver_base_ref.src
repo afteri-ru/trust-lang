@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# R65: type-scope расширение с получателем-ссылкой на базовый класс вызывается через `.` от
+# значения производного класса (облясть имени базового типа + привязка ссылки/upcast).
+\std();
+:Base ::= :Class{ v: Int32 := 5; };
+:Derived ::= :Base{ };
+Base:: {
+    getVal(x: @[reftype("ref")@] Base): Int32 := { @return x.v; };
+};
+@main(): Int32 := {
+    d := Derived();
+    @print("{}\n", d.getVal());
+    @return 0;
+};
+
+# GEN: Base$::getVal(
+# CHECK: 5

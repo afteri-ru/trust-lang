@@ -26,6 +26,7 @@ namespace trust {
     O(BranchHintAttr, Cpp20)             \
     O(NoUniqueAddress, Cpp20)            \
     O(RequiresClause, Cpp20)             \
+    O(DesignatedInitializer, Cpp20)      \
     O(Coroutines, Cpp20)                 \
     O(IfConsteval, Cpp23)
 

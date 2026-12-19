@@ -27,19 +27,19 @@ class AccessResolver {
     /// Срез тензора `t[a..b]` (rank-1): результат — Tensor<Elem, [size]>; полуоткрытый `[a, b)`,
     /// тип зависит от данных/shape. Элементный доступ `t[i]`/`t[i,j]` идёт оператором `[]`.
     void resolveTensorSlice(Binary& n, TypeId tensorType);
-    /// Тензорные методы `sum()/matmul(t)/reshape(dims...)` (не объявлены в реестре: сигнатура
-    /// зависит от самого тензора). true - вызов обработан (успех или диагностика).
-    bool resolveTensorMethodCall(Binary& n, TypeId tensorType);
     /// Индексация пользовательского типа через объявленный оператор `[]`: `a[i]` → C++ `(obj)[idx]`.
     void resolveSubscriptOperatorAccess(Binary& n, TypeId objType);
     /// Индексация СЫРОГО указателя `p[i]` (C-семантика доступа к элементу): прямой непроверяемый
-    /// доступ `(p)[i]` (не словарный `.at(i)`); результат — pointee. Сырые указатели (kPtr/kPtrPtr)
-    /// не несут объявленного `_getitem_`, поэтому словарный путь для них невалиден.
+    /// доступ `(p)[i]` (не словарный `.at(i)`); результат — pointee. Сырой указатель (kPtr)
+    /// не несёт объявленного `_getitem_`, поэтому словарный путь для него невалиден.
     void resolvePointerSubscriptAccess(Binary& n, TypeId pointerType);
     void handleMethodCall(Binary& n);
 
   private:
     bool resolveObjectAccess(Binary& n, TypeId leftT);
+    /// Fallback перегружаемого `.`: `_dot_(name: StrChar): T`, если обычное поле/метод не найдены.
+    /// true — узел обработан (успех или диагностика); false — тип не объявляет `_dot_`.
+    bool tryDotMemberAccess(Binary& n, TypeId objType, std::string_view memberName);
     /// `obj?.field` (SafeField): объект — `Optional<Record>`, результат — `Optional<тип поля>`.
     void resolveSafeFieldAccess(Binary& n, TypeId leftT);
     void resolveDictAccess(Binary& n);

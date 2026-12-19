@@ -2,7 +2,7 @@
 
 > scope: include/types
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-22
 > review_period: 30
 
 ## Architecture
@@ -15,15 +15,37 @@
 Детали зон — в `MEMORY.md` internal-подкаталогов `types/*/`.
 
 ## Facts and invariants
+- **⚠ `@[final@]` — семантический факт на `types`, не чтение AST:** переопределение/наследование проверяются по `CallableOverload::isFinal` (перегрузка, вкл. операторы) и `TypeStore::isFinalType` (импортированные базы читаются без AST-узла).
 - **⚠ Контракт операций ссылочного вида — ЕДИНАЯ таблица `types/type/ref_operation.hpp` (R64):**
-  X-macro `TRUST_REF_OPERATION_TABLE` (`allowed, diagnostic, lowering`) на пару `RefType × RefOperation`;
-  доступ — `refOperationRule`/`refOpAllowed` (отсутствие ячейки — FAULT, полнота проверяется unit-тестом).
+  X-macro `TRUST_REF_OPERATION_TABLE` (7 видов) + `TRUST_REF_VALUE_OPERATION_TABLE` (строка
+  типа-значения, `std::nullopt`) (`allowed, diagnostic, lowering`), объединённые в
+  `kRefOperationTable` (8 строк × операции); перечень операций/имён — X-macro
+  `TRUST_REF_OPERATION_TYPES`. Доступ — `refOperationRule`/`refOpAllowed` за O(1) по
+  `[вид][операция]` (отсутствие ячейки — FAULT, полнота проверяется unit-тестом).
+  Строка типа-значения читается той же таблицей (`refOperationRule(std::nullopt, op)`).
   Диагностические ключи НЕЙТРАЛЬНЫ (types не зависит от semantic), единственный маппинг ключ → `ErrorId` —
   `semantic/typer/ref_op_diag.hpp` (полный switch без fallback). Запрещённая ячейка обязана иметь ключ
   (кроме `kNotApplicable` — операция не относится к виду). Единый вход разрешения ref-конверсии в
   позиции (init/assign/return/поле/элемент и viability аргумента в `overloadConversionRank`) —
   `types/type/ref_conversion.hpp::refConversionRule`; потребители не переписывают правила по виду ссылки
   (R1/R2/R64). `kExpiredCatch` — extension point без текущей языковой поверхности.
+- **⚠ «Единый контракт ссылки» — `types/type/reference_contract.hpp` + `types/registry/reference_contract_of.hpp` (R1/R2/R64):**
+  `ReferenceContract` — единственное описание поведения ссылочного типа: оси `ownership`/`access`/`guard`/`capabilities`;
+  `borrow` — capability (аннотация `@[dependent@]` на типе/классе/методе); ось `access` — режим доступа
+  (`none`/`guarded`), guarded-механизм задают модификаторы `RefTypeData` (`policy`/`impl`). Встроенный `RefType`
+  проецируется в контракт (`referenceContractOf`); capability — из таблицы `RefType × RefOperation`
+  (второго перечня нет; вывод — единый helper `detail::referenceCapabilities`); контракт типа-значения —
+  `valueReferenceContract()` (capability из строки value единой таблицы). Ось владения (`RefOwnership`) и её
+  группировка `RefAxis` — единственная X-macro-таблица (`TRUST_REF_OWNERSHIP_TABLE` в `typekind.hpp`,
+  проекция `RefType → RefOwnership` — `TRUST_REF_TYPE_OWNERSHIPS`); `refOwnershipOf`/`refAxisOf`/
+  `isSmartRefKind`/`isViewRefKind`/`isLvalueNativeRefKind` (`kRef`=`T&`, без `rref`)/`isTrivialRefKind` — производные одной таблицы. Импортируемые
+  шаблоны объявляют контракт в `.src` атрибутом `@[ref_contract(<ownership>[, <access>[, <guard>]])@]` (факт
+  `TypeAnnotationFacts::refContractOf`, наследование `templateOf`/базы); `resolveReferenceContract` —
+  единый аксессор контракта (`RefCycleHook`, DA `kCapInitTracking`, view/borrow, конверсии, const/представимость;
+  guarded-встроенный ref экспонирует `access=guarded`/`guard=locker`, `@[dependent@]` — `kCapBorrow`).
+- **⚠ C++-факты вида ссылки — `target` (R37):** C++-имя шаблона обёртки и include (`RefCppFacts`,
+  `builtinRefCppSeed`, `TypeCppFacts::refCppTemplateOf`/`refIncludesOf`) объявляются в `target`, а не в
+  языковой модели; `types/type/ref_type.cpp` строит обёртку по переданному `templateCpp`.
 - **⚠ Handle-API ref-kind — builtin-маркеры `SharedHandle`/`WeakHandle`:** `memberOwnerBuiltinOf`
   отображает `typeRefOf == kShared` → `SharedHandle`, `kWeak` → `WeakHandle` (политика/deleter/impl —
   параметры `RefTypeData`, не отдельные владельцы). `MethodTable::findMethodInfo` для ref-kind handle
@@ -91,8 +113,9 @@
   (qualifier-байт, identity не входит). Ставится на узел ссылки; `getPointeeType(QualType)` проецирует
   в const pointee и НЕ переносит top-level const УМНОГО вида (это константность привязки, §15.3 REFType.md).
   Второго представления pointee-const нет (R1).
-- **`RuntimeSymbol`** — только не-типовые функции (X-macro); два имени — trust-код и C++-символ
-  (`runtime_symbols.hpp`).
+- **`RuntimeSymbol`** — только не-типовые функции (X-macro): языковая идентичность (имя в trust-коде,
+  `RuntimeSymbolId`, `DeclId`) — нейтральный каталог `analysis/builtin_catalog.hpp`; C++-символ и заголовки —
+  целевые факты `target/runtime_symbols.hpp` (ключ — `RuntimeSymbolId`, R37).
 - **⚠ Допустимый источник инициализации тензора — ОДИН предикат `types/tensor_source.hpp::tensorSourceKindOf`**
   (`TensorSourceKind` Str/Dict/Range/Tensor/Other и `tensorSourceFactory`; `Range` -> `fromRange`): его используют И семантика
   (`checkAssignmentNarrowing`), И кодоген (`emitValueForTarget`/`ExprEmitter`) — второго пути решения
@@ -115,6 +138,14 @@
   ломать сборку, а не молча получать «нет категории»). Трейты — независимые оси, не сливаются в один предикат.
 - **⚠ `TypeReadModel::groupOf` — единственный путь «каноническая группа типа»:** снимает алиасы;
   потребители не собирают `typeGroupOf(store().desugaredTypeId(...))` вручную (R2).
+- **⚠ Единственный владелец потери точности числовой конверсии — `types/type/numeric_conversion.hpp`
+  (`isLossyNumericConversion`):** `Float* → Int*/UInt*` и сужение ширины float запрещены без явного
+  каста; используется семантикой в init/assign/return, элементах литералов и аргументах вызова
+  (R1/R2). Отдельные перечни «float→int» в потребителях запрещены.
+- **⚠ Value→ref wrap — часть единого `refConversionRule`/`isRefValueWrapConversion`:** значение
+  `D` оборачивается в `shared<B>`/`ptr<B>`/... если `D <: B` (wrap + ковариантный upcast);
+  `overloadConversionRank` даёт такому аргументу ранг `kRepresentation` (ниже точного `Base` и
+  ковариантного `shared<Derived>`).
 - **⚠ Ковариантность ссылок — ЕДИНЫЙ владелец `isCovariantRefConversion` (`types/type_subtype.hpp`):**
   `shared<D>`→`shared<B>`, `ptr<D>`→`ptr<B>` при `isSubtypeOf(D,B)` (control block сохраняется, динамический
   тип не срезается). Предикат используют И `overloadConversionRank` (позиция аргумента), И `semantic`
@@ -138,10 +169,13 @@
   identity (`ClosureTag{nominal}` + сигнатура-child); ОПАКЕН для `forEachTypeChild`/вывода. Конверсия
   closure→`:Function` запрещена (шаблонный call-оператор), closure→`:Any` — нет; в C++ эмитится
   именованным closure-классом, `auto` НЕ используется.
-- **⚠ Зависимая ссылка (`RefType::kDependent`, маркер `&`) — нативный вид (Native-ось):** кодоген `T&`
-  (общий с `kRef`); зависимость — analysis-only (не в identity типа); локальная/неэскейпящая
-  (поле запрещено, параметр разрешён); короткий маркер `&` — только локальная зона (граница API —
-  `@[reftype("dependent")@]`).
+- **⚠ `dependent` — СВОЙСТВО (аннотация `@[dependent@]`), а НЕ вид ссылки (R1/R48):** маркер/атрибут `&`
+  создаёт обычную ссылку `T&` (`RefType::kRef`, C++ `T&`). Зависимым
+  представлением объект/ссылка становится ТОЛЬКО при `@[dependent@]`; без атрибута не отслеживается.
+  Владелец свойства — `TypeAnnotationFacts`/capability `kCapBorrow` (`reference_contract_of`,
+  `isDependentViewType`), оно ортогонально категории типа. `@[dependent@]`-поле запрещено
+  (`SemanticDependent`), параметр/локальная — разрешены; возврат представления из функции — функция
+  помечена `@[dependent@]`. Зависимая ссылка = `@[reftype("ref")@]`/`&` + `@[dependent@]`.
 - **⚠ C-строка — ПРОИЗВОДНЫЙ указатель `ptr<const Char>` / `ptr<const WChar>`:** `applyRefType(element, kPtr,
   pointeeConst=true)`, отдельного зарегистрированного типа нет (R1). Элементы строк — самостоятельные
   базовые типы `Char`/`Char8`/`Char16`/`Char32`/`WChar` (C++ `char`/`char8_t`/`char16_t`/`char32_t`/`wchar_t`),

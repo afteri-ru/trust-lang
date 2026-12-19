@@ -46,7 +46,7 @@ not at runtime.
 |---|---|---|
 | The `@[dependent@]` attribute | the contract "this object holds a view into someone else's data"; set on a class/type, method, or variable | `-Wdependent` (**Error** by default), `-Wdependent-escape` (**Error** by default); `=ignore\|warning\|error` |
 | Smart-reference views (`&?`) | a `&?` observer from `shared`: source mutation/move while the observer is alive (weak expiry is safe — Warning by default) | `-Wdependent-owner-mutated`, `-Wdependent-owner-moved`, `-Wdependent-region-mismatch`, `-Wdependent-escape` |
-| `Shared::borrow()` | a **runtime** observer (`SharedBorrowedRef`): expiry is checked at runtime (`valid()`/`access()`) | — (not a static analysis) |
+| `weak` (`std::weak_ptr`) | a **runtime** observer: expiry is checked at runtime (`expired()`/`lock()`) | — (not a static analysis) |
 
 ## What the `@[dependent@]` attribute tracks
 
@@ -56,8 +56,27 @@ not at runtime.
   types `StrSpan`/`ByteSpan`/`StrCursor`); no separate marking of methods is required;
 - a **method** and a **free function** marked with `@[dependent@]` (they return a view into internal
   data / the passed argument — the result depends on the object/argument: `strSpanOf`, `byteSpanOf`,
-  `cursorOf`, `data`/`c_str`/`chars`);
-- a **variable** marked with `@[dependent@]` (it explicitly declares the variable dependent).
+  `cursorOf`, `data`/`c_str`/`chars`), and a method of a dependent class returning a reference/view;
+- a **variable** marked with `@[dependent@]` (it explicitly declares the variable dependent);
+- a **container with a dependent element type** (`Vector<StrSpan>`, `Array<StrSpan,N>`,
+  `Optional<StrSpan>`, `Dictionary`/`Tuple`/`Map<K,StrSpan>` and other container kinds) — a dependency
+  holder: inserting a view into a literal/`push_back`/`append` and returning the container from a local
+  source is diagnosed (`dependent-escape`), mutating the source with a live container is `dependent`.
+  A container is a **template marked `@[container@]`**; its elements are the **template arguments** of
+  the instance (checked recursively; `value_type` is not required), while `Tuple`/`Dictionary` are
+  containers by shape. Iterators and other native templates are not containers (iterators are
+  dependent separately via `@[dependent@]`).
+- **releasing a dependency by a method:** a type method marked `@[releases@]` (e.g. `.clear()` of a
+  container or `reset()` of a class) unconditionally drops the receiver's dependent state, so after the
+  call the receiver's dependency on the corresponding sources is released; partial removal
+  (`pop_back`/`erase`) keeps the dependency. The attribute applies to a method of any type: on a
+  non-method (free function/field/variable) or on a non-template with `@[container@]` a diagnostic is
+  issued (the attribute is never accepted silently); `@[dependent@]`/`@[releases@]` are not supported
+  on operators.
+
+The type dependency is computed by a single predicate over `TypeId` (`@[dependent@]` with inheritance
+and abstract-template instantiation + the container element type), so inferred types
+(`it := s.chars()`, `c := cursorOf(strSpanOf(s))`) are tracked the same way as explicitly annotated ones.
 
 Tracking is **by the declared `@[dependent@]` contract** (type/method/function/variable), NOT by
 expression form: value-copies (including `obj[i]` — a **copy** of an element) are not dependent. For
@@ -71,10 +90,35 @@ smart references (`shared`/`weak`) their views are tracked by a separate analyze
   `-Wdependent-owner-mutated` does not fire for `shared`, `-Wdependent-owner-moved` is a Warning by
   default;
 - a value-copy (`obj[i]`, copying an object) is not a view;
-- expiry of `weak`/`SharedBorrowedRef` is a runtime check (`valid()`/`access()`), not static
+- expiry of `weak` is a runtime check (`expired()`/`lock()`), not static
   invalidation.
+- an **owning copy from `*w`** (weak-upgrade → `shared`), `*shared`/`*unique` (a value) is not a
+  view: `n.reset()` while a live copy `p` exists is safe (refcount keeps the object alive);
+- **`.reset()`** on `shared`/`weak` is marked `@[releases@]` and releases the dependency like
+  `p = _;`;
+- a **`with(...)` binding** lives only inside its block (its own scope): after leaving `with` the
+  binding's dependency is released;
+- **const methods of native classes** (e.g. `std::string::size^()`/`data^()`/`c_str^()`) must be
+  declared with `^`: only a non-const method is treated as receiver mutation (R6).
 
 ## Examples
+
+A container with a dependent element type is a dependency holder (control at the element-type level):
+
+```trust
+\std();
+s : StrChar := "abcdef";
+xs : Vector<StrSpan> := [strSpanOf(s),];   # xs depends on s
+s = "changed";                             # ERROR -Wdependent: source mutated with live xs
+```
+
+Returning a view from an immutable global table is allowed; a mutable non-local source
+(global/static/`@[thread_local@]`) is an error:
+
+```trust
+KEYS^ : StrChar := "if";
+key(): StrSpan := { @return strSpanOf(KEYS); };   # OK: KEYS is a const binding
+```
 
 The `@[dependent@]` contract can be attached to a variable (explicit dependency), to a class/type
 (all variables of the type are dependent), or to a method (its result is dependent on the object).
@@ -120,6 +164,10 @@ The view's lifetime must not exceed the source's lifetime (`dependent-region-mis
 inferred from the storage: local/temporary — `scope`, `@[thread_local@]` — `thread`,
 static/global — `program`. For a refcount observer, exceeding the source's region is not UB
 (expiry is safe) — it is a contract check; native references are governed by NR1–NR4 (`NativeRefHook`).
+
+Returning a view from a global/static/`@[thread_local@]` source is allowed when the source is
+**immutable**: a const binding (`S^ : StrChar := "..."`) or `@[comptime@]`. Returning a view from a
+mutable non-local source is diagnosed (`dependent-escape`) — its mutation elsewhere would dangle the view.
 
 A lambda reference capture is also a view: while the lambda value is alive, the captured local source
 must not be mutated/moved, and returning it / passing it by value / storing it into a field is an

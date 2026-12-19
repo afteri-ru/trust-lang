@@ -8,7 +8,7 @@
 //     SCC (refcount-утечка; разрыв - weak);
 //   * все рёбра 'unique'-указательные (>=2 типов) -> -Wrecursive-unique (взаимное эксклюзивное
 //     владение неконструируемо: каждый обязан быть единственным владельцем другого);
-//   * все рёбра inline (value / StaticUnique) -> -Wrecursive-value (бесконечный размер типа).
+//   * все рёбра inline (value / array / tuple / база) -> -Wrecursive-value (бесконечный размер типа).
 // Смешанный цикл unique-указатель + value конструктивен (указатель рвёт размер) и НЕ диагностируется.
 // Self-ссылка unique-указателем (`Node` владеет другим `Node`) - легальный owned-список, не цикл.
 // Реализация - finalize-постпроход по реестру типов (все типы уже зарегистрированы, включая
@@ -39,10 +39,11 @@ class RefCycleHook : public InlineAnalysisHook {
   private:
     /// Вид ребра владения/вложения между record-типами.
     enum class EdgeKind {
-        Inline,     ///< вложение по значению (value-поле, `:Array^`/std::array, tuple, база, StaticUnique)
+        Inline,     ///< вложение по значению (value-поле, `:Array^`/std::array, tuple, база)
         HeapInline, ///< вложение через heap-контейнер (`:Array`=std::vector): элементы не inline (конечный размер)
         UniquePtr,  ///< эксклюзивное владение через указатель (unique<T,D>)
-        Shared,     ///< совместное владение (shared), включая sync-backend
+        Shared,     ///< совместное владение (shared/guarded AccessShared),
+        Intrusive,  ///< intrusive-владение (счётчик в объекте; strong-ребро, цикл = утечка)
     };
 
     struct Edge {

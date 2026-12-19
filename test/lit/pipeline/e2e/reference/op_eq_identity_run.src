@@ -2,7 +2,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 #
 # TL-1006: identity `==`/`!=` для `shared` ОДНОГО типа (REFType.md §8 I1) — операция над владением
-# (control block), не над значением. Кодоген эмитит `a == b` (trust::Shared::operator==), без
+# (control block), не над значением. Кодоген эмитит `a == b` (std::shared_ptr::operator==), без
 # разыменования; контент-сравнение остаётся явным (`*a == *b`).
 \std();
 

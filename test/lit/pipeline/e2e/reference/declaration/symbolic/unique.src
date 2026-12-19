@@ -4,9 +4,9 @@
 # RUN: %run-if-full '$TD/ref_unique > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Маркер `&! u` → trust::StaticUnique<T> (эксклюзивное владение, авто-вывод). _deref_ здесь -
+# Маркер `&! u` → std::unique_ptr<T> (эксклюзивное владение, авто-вывод). _deref_ здесь -
 # доступ к ДАННЫМ в unique (безопасный trust::checked_deref, без UB на nullptr). Владелец
-# создаётся из значения (inline-конструктор StaticUnique), swap unique - через `:=:` (std::swap).
+# создаётся из значения (`trust::ref_from_value`), swap unique - через `:=:` (std::swap).
 
 \std();
 @main():Int32 := {

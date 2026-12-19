@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+
+# Нативный generic-import: привязка из целевого типа (в т.ч. «только в возврате») невыразима
+# C++-выводом из аргументов — кодоген печатает явные типовые аргументы.
+<T> make(): T := %some::make...;
+<T> id(x: T): T := %some::id...;
+
+@main(): Int32 := {
+    a : Int32 := make();
+    b : Int64 := id(1:Int32);
+    @return 0;
+}
+
+# GEN: some::make<int32_t>();
+# GEN: some::id<int64_t>(1);

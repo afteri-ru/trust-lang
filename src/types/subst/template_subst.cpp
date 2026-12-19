@@ -6,6 +6,7 @@
 #include "types/type_system.hpp"
 #include "types/type_data.hpp"
 #include "types/type/data_record_access.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/type/type_traversal.hpp"
 #include "types/typekind.hpp"
 #include "utils/error.hpp"
@@ -58,7 +59,7 @@ TypeId substituteTemplateParams(TypeWriteContext ctx, const TemplateBindings& bi
     }
     // Pack-splice в списковом контексте native-шаблона. Только НЕ-ссылочные узлы: ссылочный
     // вид обрабатывает pair-механизм ниже (иначе потерялся бы ref-бит/узел).
-    if (typeRefOf(canonical) == RefType::kValue) {
+    if (!typeRefOf(canonical).has_value()) {
         // Нативный шаблон: splice нужен ТОЛЬКО при наличии PackExpansion-аргумента; обычная
         // подстановка уходит в pair-механизм (единая реализация, без дублирования).
         if (const auto* nt = ctx.read.store().getTypeDataAs<NativeTemplateTypeData>(canonical)) {
@@ -127,17 +128,22 @@ TypeId substituteTemplateParams(TypeWriteContext ctx, const TemplateBindings& bi
     return substituteTypeParams(ctx, mapping, type);
 }
 
-TypeId instantiateCallSignature(TypeWriteContext ctx, TypeId declaredSig, const TemplateBindings& bindings, std::span<const TypeId> argTypes) {
+namespace {
+
+/// Общий worker инстанцирования сигнатуры: подстановка bindings + разворот type-pack заданными
+/// `packArgs` (плоские параметры за фиксированными). `pack0` — слот пака, его наличие проверяется
+/// вызывающим; INVALID — пак в одиночной позиции возврата (эффективную сигнатуру построить нельзя).
+TypeId instantiateFunctionTypeImpl(TypeWriteContext ctx, TypeId declaredSig, const TemplateBindings& bindings, std::span<const TypeId> packArgs) {
     const TypeId sig = getUnqualifiedType(declaredSig);
     const auto* fd = ctx.read.store().getTypeDataAs<FunctionTypeData>(sig);
-    EXPECT(fd != nullptr && "instantiateCallSignature: declared signature must be a function type");
+    EXPECT(fd != nullptr && "instantiateFunctionTypeImpl: declared signature must be a function type");
     const TypeId ret0 = fd->returnType;
     const TypeId var0 = fd->variadicType;
     const TypeId pack0 = fd->paramPackType;
     const std::vector<TypeId> p0 = fd->paramTypes;
     const bool hasTrust = isTrustedType(sig);
     std::vector<TypeId> params;
-    params.reserve(p0.size() + argTypes.size());
+    params.reserve(p0.size() + packArgs.size());
     for (const TypeId p : p0) {
         const TypeId sub = substituteTemplateParams(ctx, bindings, p);
         // INVALID параметр (нетипизированный) - законный Any-подобный случай; ошибка только если
@@ -151,9 +157,8 @@ TypeId instantiateCallSignature(TypeWriteContext ctx, TypeId declaredSig, const 
         // Trailing type-pack: фактические аргументы начиная с fixed-позиции образуют плоский
         // список параметров (порядок значим). В эффективной сигнатуре pack-слота НЕТ (C++-модель
         // специализации: пак развёрнут в конкретные параметры).
-        EXPECT(argTypes.size() >= p0.size() && "instantiateCallSignature: fewer arguments than fixed parameters");
-        for (std::size_t i = p0.size(); i < argTypes.size(); ++i) {
-            params.push_back(getUnqualifiedType(argTypes[i]));
+        for (const TypeId actual : packArgs) {
+            params.push_back(getUnqualifiedType(actual));
         }
         pack = INVALID_TYPE_ID;
         packPos = 0;
@@ -166,6 +171,34 @@ TypeId instantiateCallSignature(TypeWriteContext ctx, TypeId declaredSig, const 
     }
     const TypeId var = substituteTemplateParams(ctx, bindings, var0);
     return ctx.interner.getOrCreateFunctionType(ret, std::move(params), var, hasTrust, pack, packPos);
+}
+
+} // namespace
+
+TypeId instantiateCallSignature(TypeWriteContext ctx, TypeId declaredSig, const TemplateBindings& bindings, std::span<const TypeId> argTypes) {
+    const TypeId sig = getUnqualifiedType(declaredSig);
+    const auto* fd = ctx.read.store().getTypeDataAs<FunctionTypeData>(sig);
+    EXPECT(fd != nullptr && "instantiateCallSignature: declared signature must be a function type");
+    if (fd->paramPackType == INVALID_TYPE_ID) {
+        return instantiateFunctionTypeImpl(ctx, declaredSig, bindings, {});
+    }
+    EXPECT(argTypes.size() >= fd->paramTypes.size() && "instantiateCallSignature: fewer arguments than fixed parameters");
+    return instantiateFunctionTypeImpl(ctx, declaredSig, bindings, argTypes.subspan(fd->paramTypes.size()));
+}
+
+TypeId instantiateDeclaredSignature(TypeWriteContext ctx, TypeId declaredSig, const TemplateBindings& bindings) {
+    const TypeId sig = getUnqualifiedType(declaredSig);
+    const auto* fd = ctx.read.store().getTypeDataAs<FunctionTypeData>(sig);
+    EXPECT(fd != nullptr && "instantiateDeclaredSignature: declared signature must be a function type");
+    std::vector<TypeId> packArgs;
+    if (fd->paramPackType != INVALID_TYPE_ID) {
+        for (const auto& binding : bindings) {
+            if (binding.isPack) {
+                packArgs.insert(packArgs.end(), binding.types.begin(), binding.types.end());
+            }
+        }
+    }
+    return instantiateFunctionTypeImpl(ctx, declaredSig, bindings, packArgs);
 }
 
 std::vector<TypeId> substituteTemplateArgList(TypeWriteContext ctx, const TemplateBindings& bindings, TypeId arg) {
@@ -253,8 +286,12 @@ struct SubstVisitor {
             if (pointee == INVALID_TYPE_ID) {
                 return INVALID_TYPE_ID;
             }
-            return ctx.interner.getOrCreateRefType(typeRefOf(canonical), pointee, sub(d.deleterType), sub(d.accessPolicyType), sub(d.implType),
-                                                   hasPointeeConstFlag(getTypeKind(canonical)));
+            RefTypeData data = d;
+            data.pointeeType = pointee;
+            forEachRefModifier(d, [&](RefModifierAxis axis, TypeId modifier) { setRefModifier(data, axis, sub(modifier)); });
+            const std::optional<RefType> nodeKind = typeRefOf(canonical);
+            EXPECT(nodeKind.has_value() && "RefTypeData node must carry a reference kind");
+            return ctx.interner.getOrCreateRefType(*nodeKind, data, hasPointeeConstFlag(getTypeKind(canonical)));
         } else if constexpr (std::is_same_v<D, TensorTypeData>) {
             return ctx.interner.getOrCreateTensorType(sub(d.elementType), d.shape, ctx.read.store().isSparseTensorType(canonical));
         } else if constexpr (std::is_same_v<D, TupleTypeData>) {
@@ -338,15 +375,15 @@ TypeId substituteTypeParamsImpl(TypeWriteContext ctx, const SubstArgMap& byId, T
     // TypeData отсутствует, поэтому ветки ниже не сработали бы и `shared<T>` в шаблоне НЕ
     // подставился бы. Снимаем вид, подставляем pointee, применяем вид заново.
     {
-        const RefType fastKind = typeRefOf(canonical);
-        if (fastKind != RefType::kValue && ctx.read.store().getTypeDataAs<RefTypeData>(canonical) == nullptr) {
+        const std::optional<RefType> fastKind = typeRefOf(canonical);
+        if (fastKind.has_value() && ctx.read.store().getTypeDataAs<RefTypeData>(canonical) == nullptr) {
             const TypeId pointee = ctx.read.store().getPointeeType(canonical);
             const bool pointeeConst = hasPointeeConstFlag(getTypeKind(canonical));
             const TypeId substitutedPointee = substituteTypeParamsImpl(ctx, byId, pointee);
             if (substitutedPointee == INVALID_TYPE_ID) {
                 return INVALID_TYPE_ID; // диагностику выдал вложенный запрос инстанциации (R9)
             }
-            return ctx.interner.applyRefType(substitutedPointee, fastKind, pointeeConst);
+            return ctx.interner.applyRefType(substitutedPointee, *fastKind, pointeeConst);
         }
     }
     const std::optional<TypeData>& data = ctx.read.store().getTypeData(canonical);

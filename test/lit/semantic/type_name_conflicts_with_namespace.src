@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R37/R65: новый тип с именем уже объявленной namespace-области в той же лексической области —
+# ошибка семантики (как и в C++: класс и одноимённый namespace несовместимы). Обратное направление
+# (namespace после типа) — extension-namespace — разрешено и кодируется целевым кодеком `$`.
+\std();
+
+ns:: {
+    f(): Int32 := { @return 1; };
+};
+
+ns ::= :Struct{ x: Int32 := _; };
+
+# CHECK: error: type 'ns' conflicts with namespace area 'ns'

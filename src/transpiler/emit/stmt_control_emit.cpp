@@ -324,7 +324,7 @@ void StmtEmitter::emitMatchIfElse(const MatchStmt& node, const std::string& tmp,
                     init = *cppType + "(" + tmp + ")";
                     break;
                 case MatchNarrowForm::kDynamicShared:
-                    init = *cppType + "::from_shared_ptr(" + branchPtr + ")";
+                    init = branchPtr;
                     break;
                 case MatchNarrowForm::kNone:
                     break;

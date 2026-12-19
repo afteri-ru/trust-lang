@@ -21,8 +21,8 @@ namespace semantic {
     const TypeId canon = reg.store().desugaredTypeId(id);
     const TypeKind kind = getTypeKind(canon);
     // Ссылки-обёртки (владение/охрана) и ссылки — нетривиальные члены. Сырые указатели тривиальны.
-    const RefType ref = typeRefOf(kind);
-    if (ref != RefType::kValue && ref != RefType::kPtr && ref != RefType::kMptr) {
+    const std::optional<RefType> ref = typeRefOf(kind);
+    if (ref.has_value() && !isTrivialRefKind(*ref)) {
         return true;
     }
     const Group group = typeGroupOf(kind);

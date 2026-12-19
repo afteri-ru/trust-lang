@@ -4,4 +4,4 @@
 # Граница API: явный @[reftype(...)@] на уровне модуля ДОПУСТИМ (в отличие от короткого маркера).
 g : @[reftype("shared")@] Int32 := 5;
 @main():Int32 := { return *g; };
-# CHECK: trust::Shared<int32_t> g = trust::shared_wrap<int32_t>(5);
+# CHECK: std::shared_ptr<int32_t> g = trust::ref_from_value<std::shared_ptr<int32_t>>(5);

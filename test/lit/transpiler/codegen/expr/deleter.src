@@ -2,8 +2,8 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # @[deleter(D)@] на владеющем виде: создание ресурса через <Wrapper>::adopt(handle, D{}).
-# unique<T,D> - D ЧАСТЬ ТИПА (trust::Unique<T, D>, как unique_ptr<T,D>); shared<T> - D
-# стирается (тип остаётся trust::Shared<T>), применяется как аргумент adopt. Инклуды:
+# unique<T,D> - D ЧАСТЬ ТИПА (std::unique_ptr<T, D>, как unique_ptr<T,D>); shared<T> - D
+# стирается (тип остаётся std::shared_ptr<T>), применяется как аргумент adopt. Инклуды:
 # trust/trusted-cpp.hpp (обёртки) + trust/resource.hpp (deleter-тип).
 
 get_handle():@[reftype(ptr)@] Int32 := %test_raw...;
@@ -15,5 +15,5 @@ get_handle():@[reftype(ptr)@] Int32 := %test_raw...;
 };
 # CHECK: #include "stdlib/resource.hpp"
 # CHECK: #include "stdlib/trusted-cpp.hpp"
-# CHECK: trust::Unique<int32_t, trust::FreeDeleter> h = trust::Unique<int32_t, trust::FreeDeleter>::adopt(test_raw(), trust::FreeDeleter{});
-# CHECK: trust::Shared<int32_t> s = trust::Shared<int32_t>::adopt(test_raw(), trust::FreeDeleter{});
+# CHECK: std::unique_ptr<int32_t, trust::FreeDeleter> h = trust::unique_adopt<int32_t, trust::FreeDeleter>(test_raw(), trust::FreeDeleter{});
+# CHECK: std::shared_ptr<int32_t> s = trust::shared_adopt<int32_t>(test_raw(), trust::FreeDeleter{});

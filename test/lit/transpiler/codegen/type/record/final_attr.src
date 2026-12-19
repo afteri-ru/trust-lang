@@ -1,0 +1,37 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# `@[final@]`: на виртуальном методе -> C++ `final` (завершающий спецификатор);
+# на классе (:Class) -> `final` после имени класса перед списком баз.
+
+:Shape ::= :Class{
+    @[virtual@]
+    describe():Int32 := { return 1; };
+    @[virtual@] @[final@]
+    area():Int32 := { return 5; };
+};
+
+@[final@]
+Sealed ::= :Class{
+    v:Int32 := 3;
+};
+
+:Rect ::= :Shape{
+    @[override@]
+    describe():Int32 := { return 2; };
+};
+
+:Base2 ::= :Class{
+    @[virtual@]
+    tag():Int32 := { return 1; };
+};
+
+:Leaf ::= :Base2{
+    @[final@]
+    tag():Int32 := { return 4; };
+};
+
+# CHECK: struct Shape {
+# CHECK: virtual int32_t area() final {
+# CHECK: struct Sealed final {
+# CHECK: int32_t describe() override {
+# CHECK: int32_t tag() final {

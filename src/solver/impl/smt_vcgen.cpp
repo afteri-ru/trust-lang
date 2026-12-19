@@ -906,6 +906,8 @@ bool TrustToSmt::BodyEncoder::applyElement(const MirInstruction& element, State&
         self.reportOutsideEnvelope(*element.site, "move/reset (swap, '= _') is not modeled");
         failed = true;
         return false;
+    case MirOp::InitDone:
+        return true; // маркер завершения инициализации; значение уже смоделировано на Declare
     case MirOp::Call:
         return applyCall(element, state);
     case MirOp::Assert: {

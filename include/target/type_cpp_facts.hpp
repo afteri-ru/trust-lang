@@ -3,13 +3,14 @@
 // `target`), а НЕ языковая модель (`types`). Ключ — КАНОНИЧЕСКИЙ `TypeId` (канонизация — у
 // вызывающего через `TypeStore::cppFactsKeyOf`; `target` не зависит от `types`).
 //
-// Seed встроенных интринсиков (Bool/Int*/UInt*/Float32/64/Char/WChar) объявляется статической таблицей
-// (см. `target::builtinCppSeed()`); `Pipeline` связывает её «имя↔TypeId» и засевает контракт.
+// Seed встроенных интринсиков (`builtinCppSeed`) и вида ссылки (`builtinRefCppSeed`) объявляется
+// статическими таблицами; `Pipeline` (и тестовая фикстура) связывают «имя↔TypeId» и засевают контракт.
 //
 
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -46,8 +47,28 @@ struct BuiltinCppSeedEntry {
     std::string_view cppTemplate;
 };
 
+/// Целевые C++-факты ВИДА ССЫЛКИ (C++-имя шаблона обёртки и её include). Ключ — `RefType`
+/// (ось представления `trust/type_state.hpp`); владелец — `TypeCppFacts` (R1/R37).
+struct RefCppFacts {
+    std::string cppTemplate;           ///< C++-имя шаблона обёртки (`std::shared_ptr`, …)
+    std::vector<std::string> includes; ///< базовые include-директивы вида (без sync-добавки)
+};
+
+/// Строка seed-таблицы целевых фактов вида ссылки.
+struct BuiltinRefCppSeedEntry {
+    RefType kind;
+    std::string_view cppTemplate;
+    std::vector<std::string_view> includes;
+};
+
+/// Статическая seed-таблица целевых фактов вида ссылки (владелец — `target`).
+[[nodiscard]] const std::vector<BuiltinRefCppSeedEntry>& builtinRefCppSeed();
+
 /// Статическая seed-таблица целевых фактов встроенных интринсиков (владелец — `target`).
 [[nodiscard]] const std::vector<BuiltinCppSeedEntry>& builtinCppSeed();
+
+/// Проекция строки seed-таблицы в целевые факты (единая точка seed → `CppTypeFacts`).
+[[nodiscard]] CppTypeFacts cppTypeFactsFromSeed(const BuiltinCppSeedEntry& entry);
 
 /// Хранилище целевых C++-фактов типа (карта `TypeId → CppTypeFacts`). Per-run.
 class TypeCppFacts {
@@ -56,6 +77,8 @@ class TypeCppFacts {
     void set(TypeId id, CppTypeFacts facts);
     /// Seed-факты встроенного интринсика — НЕ помечают ключ как user (предикат `hasUser`).
     void seed(TypeId id, CppTypeFacts facts);
+    /// Seed целевых фактов вида ссылки (C++-имя шаблона и include).
+    void seedRef(RefType kind, RefCppFacts facts);
 
     /// Записать ТОЛЬКО требование стандарта, объявленное на объявлении типа (`@[cpp_std@]`), не трогая
     /// прочие факты и НЕ помечая ключ как user: тип регистрируется всегда, требование проверяется
@@ -66,10 +89,19 @@ class TypeCppFacts {
     /// Есть ли ПОЛЬЗОВАТЕЛЬСКАЯ реализация (не seed) — предикат «реализовано».
     [[nodiscard]] bool hasUser(TypeId id) const noexcept;
     [[nodiscard]] std::string_view cppNameOf(TypeId id) const noexcept;
+    [[nodiscard]] const RefCppFacts* refFactsOf(RefType kind) const noexcept;
+    /// C++-имя шаблона обёртки вида ссылки (пусто — факт не засеян/вид не шаблонный).
+    [[nodiscard]] std::string_view refCppTemplateOf(RefType kind) const noexcept;
+    /// Include-директивы вида ссылки; `sync` добавляет заголовок синхронизации.
+    [[nodiscard]] std::vector<std::string> refIncludesOf(RefType kind, bool sync) const;
 
   private:
     std::unordered_map<TypeId, CppTypeFacts> m_byType;
     std::unordered_set<TypeId> m_user;
+    std::map<RefType, RefCppFacts> m_refByKind;
 };
+
+/// Заполнить хранилище целевыми фактами всех видов ссылки из `builtinRefCppSeed` (единая точка seed).
+void seedBuiltinRefCppFacts(TypeCppFacts& facts);
 
 } // namespace trust

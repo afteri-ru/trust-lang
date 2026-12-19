@@ -2,7 +2,7 @@
 
 > scope: include/semantic (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-21
 > review_period: 30
 
 ## Architecture
@@ -16,6 +16,7 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
 
 ## Facts and invariants
 
+- **⚠ Перегружаемый `.` (`_dot_`)** — `types/call/operator_registry.hpp` (`Arity::kDot`, `dotFunctionName()`, member-only, `StrChar`), `target` без `operator.` (именованная реализация `_dot_`); разрешение и все ошибки — семантика (`Typer`), кодоген только печатает готовый вызов по `MemberAccess::selection` (единый факт выбора `CallSelection`, R68).
 - **⚠ Значение-вариант `:Variant`: единственный путь создания — явный вызов альтернативы `Shape.Member(args)`** (зона `typer/variant_access`, `resolveVariantConstruction(actx, core, n)`); извлечение payload — `v.Member` (тип = payload; кодоген `std::get<I>`); `~`-match по альтернативе — сравнение ИНДЕКСА (`NominalRuntimeMode::kVariantMemberIndex`, паттерн `Shape.Member`). Неявного биндинга нет; ошибочные формы (payload без аргументов, извлечение из bare, константа как конструктор) — диагностика без fallback.
 - **⚠ Единственность фактов проверяется в точке записи:** `verifyTypedAst` видит только корневой AST
   (`ModuleNode` — без слотов), поэтому инварианты формы импортируемых модулей проверяет писатель (R13).
@@ -46,6 +47,10 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
   неразмеченный `TypeSet` в `ExprTyper` — набор как значение.
 - **⚠ ICE — политика `reportInternalError`:** CLI → `Fatal` + backtrace, код 1; LSP → `Error` и продолжение
   с частичным AST. Тихий `Error` в CLI ЗАПРЕЩЁН (маскирует баг).
+- **⚠ `_` — контекстный none-литерал:** в выражениях допустим только при цели `Optional`/`shared`/
+  `weak`/`unique` (пустое значение) и `Void` (пустой возврат); иначе `SemanticNoneUnsupported`
+  (проверки — `checkFunctionReturnValue`, `checkArgumentFamilyMismatchForValue`,
+  `arrayElementValueCompatible`). Fix-it текст берётся из диапазона исходника, не из `requiredText`.
 - **lowering НЕ мутирует AST:** решения материализуются в HIR; синтетические узлы имеют невалидный range
   (детали — `ir/hir/MEMORY.md`).
 - **⚠ UNKNOWN-тип не должен доходить до кодогенерации:** при `INVALID_TYPE_ID` — диагностика + FAULT.
@@ -54,11 +59,11 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
   nullptr (детали — `ref`/`typer`).
 - **⚠ Разименование ССЫЛКИ — встроенный deref, приоритетнее пользовательского `*`:** `isUserOperatorType`
   разворачивает `shared<Class>` к целевому классу; поэтому `ref_typer` проверяет ref-kind
-  (shared/weak/unique/ptr/ptrptr/dependent/ref) ДО пользовательского оператора — иначе оператор класса ложно
+  (shared/weak/unique/ptr/ref) ДО пользовательского оператора — иначе оператор класса ложно
   перехватывал бы `*ref`.
 - **⚠ Операторы проверки типа (`~`/`~~`/`~~~`/`<~`/`<~~`) на ССЫЛОЧНОМ LHS проверяют POINTEE, а не ref:**
   `typeCheckBinaryResult` разыменовывает ссылочный тип операнда (`getPointeeType` при
-  `typeRefOf(lhsType) != kValue`) — иначе `b ~ :T` при `b: T&` шло бы по базовым классам pointee
+  `typeRefOf(lhsType).has_value()`) — иначе `b ~ :T` при `b: T&` шло бы по базовым классам pointee
   (теряя сам pointee: `Derived& ~ :Derived` давало бы false). Единый путь для выражений и `match`.
 - **⚠ Условие управляющей конструкции (`if`/`while`/`do-while`) обязано нести логическое значение**
   (`checkConditionHasLogicalValue` в `core/name_resolution.cpp`): скаляры/строки/`:Any`/контейнеры/
@@ -83,7 +88,11 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
   `shared<Base> := Derived()` и ковариантность `shared<D>`→`shared<B>`/`ptr<D>`→`ptr<B>` (при `D <: B`)
   разрешены во ВСЕХ позициях (аргумент/возврат/init/assign/поле/элемент) — единый владелец правила
   `isCovariantRefConversion` (`types/type_subtype.hpp`), используемый и рангом перегрузки, и
-  `checkAssignmentNarrowing`; динамический тип сохраняется (кодоген — `trust::shared_wrap<V>`).
+  `checkAssignmentNarrowing`; динамический тип сохраняется (кодоген — `trust::ref_from_value<Owner>`).
+- **⚠ Guarded `shared`/`weak` — fail-closed для динамических форм:** `~>`-каст (`SemanticCastSourceUnsupported`),
+  runtime-проверка `~` и match-биндинг по синхронизированной ссылке диагностируются ДО кодогена
+  (`TypeCheckRequest::sourceGuarded`): `shared_downcast` определён для `std::shared_ptr`/`std::weak_ptr`,
+  не для `AccessShared`.
 - **⚠ trust-контракты:** обработка — `verify/MEMORY.md`; обход — `core/MEMORY.md`.
 - **⚠ Полнота `match` и биндинг-сужение — семантика-владелец:** `checkTypeMatchExhaustive` (диагностика
   `type-match-not-exhaustive`, Error, отключаема) проверяет закрытую trust-иерархию по

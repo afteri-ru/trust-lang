@@ -1,0 +1,47 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir && %run-if-full '%trust -q --temp-dir $TD -o $TD/cast_weak %s'
+# RUN: %run-if-full '$TD/cast_weak > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# A3: каст `weak<Base> ~> weak<Derived>` сохраняет ВИД ссылки (upgrade + downcast),
+# статический upcast `weak<Derived> ~> weak<Base>` — через ковариантный конструктор;
+# `~>?` даёт `Optional<weak<Derived>>` (истёкшая weak — пусто).
+\std();
+:Base ::= :Class{ @[virtual@] id():Int32 := { @return 1; }; };
+:Derived ::= :Base{ @[override@] id():Int32 := { @return 2; }; };
+
+expired_case(): Bool := {
+    s : @[reftype("shared")@] Base := Derived();
+    w : @[reftype("weak")@] Base := &? s;
+    s = _;
+    o := w ~>? :Derived;
+    @return o.has_value();
+};
+
+@main():Int32 := {
+    s : &* Base := Derived();
+    w : @[reftype("weak")@] Base := &? s;
+    d := w ~> :Derived;             # weak<Derived>
+    up := d ~> :Base;               # статический upcast: weak<Base>
+    up_safe := d ~>? :Base;         # Optional<weak<Base>>
+    d2 : &* Derived := *d;          # upgrade -> shared<Derived>
+    b2 : &* Base := *up;
+    @print("v={} up_v={} up_safe={}\n", (*d2).id(), (*b2).id(), up_safe.has_value());
+    maybe := w ~>? :Derived;        # Optional<weak<Derived>>
+    @print("safe={}\n", maybe.has_value());
+    dd := maybe.value();
+    s3 : &* Derived := *dd;
+    @print("safe_v={}\n", (*s3).id());
+    @print("expired={}\n", expired_case());
+    return 0;
+};
+
+# GEN: std::weak_ptr<Base> w = std::weak_ptr<Base>(s);
+# GEN: trust::weak_downcast<Derived>
+# GEN: std::weak_ptr<Derived>
+# GEN: std::optional<std::weak_ptr<Derived>>
+# CHECK: v=2 up_v=2 up_safe=true
+# CHECK: safe=true
+# CHECK: safe_v=2
+# CHECK: expired=false

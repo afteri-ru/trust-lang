@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Явные шаблонные аргументы у не-generic функции — ошибка (без ICE).
+id(x: Int32): Int32 := { @return x; };
+
+@main() := {
+    f := &:id<:Int32>;
+}
+# CHECK: error: cannot use explicit template arguments with non-generic function 'id'

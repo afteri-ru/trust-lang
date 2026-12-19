@@ -1,10 +1,12 @@
 #include "symbols/decl/decl_registry.hpp"
 
 #include "ast/ast_nodes.hpp"
+#include "ast/declaration_ids.hpp"
 #include "ast/token.hpp"
 #include "ast/token_type.hpp"
 #include "gtest/gtest.h"
 #include "session/context.hpp"
+#include "symbols/decl_binders.hpp"
 #include "syntax/term/term.h"
 #include "syntax/term/term_types.h"
 #include "types/type_system.hpp"
@@ -55,6 +57,9 @@ class DeclRegistryTest : public ::testing::Test {
         if (definition) {
             f->m_definition = Definition::fromBody({});
         }
+        // Тестовый узел-объявление: идентичность назначает владелец (`assignDeclarationIds`, R23).
+        const std::string module = "\\decl_registry_test_" + std::to_string(m_nextModule++);
+        assignDeclarationIds({f}, module);
         return f;
     }
 
@@ -63,13 +68,18 @@ class DeclRegistryTest : public ::testing::Test {
         s.name = trust::stableSymbolName(name);
         s.type = QualType::fromTypeId(signature);
         s.decl = decl;
-        s.overloads.push_back(SymbolOverload{signature, {}, decl});
+        const CallableId id = declarationIdOf(*decl);
+        if (!m_types->callables().contains(id)) {
+            m_types->callables().add(callableOverloadOfDecl(decl, signature, {}));
+        }
+        s.overloads.push_back(id);
         return s;
     }
 
     Context m_ctx;
     std::unique_ptr<TypeSystem> m_types;
     Scope m_scope;
+    int m_nextModule = 0;
     /// Журнал канона «forward → определение» (владелец — `DeclarationRegistry`; здесь — вход вызова).
     std::map<DeclId, DeclId> m_canonical;
 };
@@ -80,10 +90,12 @@ TEST_F(DeclRegistryTest, InsertThenIdempotentReRegistration) {
     auto func = makeFunc("f", false);
     const StorageKey key = exportedKey("", "f");
 
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, func.get()), key, m_types.get(), m_canonical), DeclResult::Inserted);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, func.get()), key, m_types.get(), &m_types->callables(), m_canonical),
+              DeclResult::Inserted);
     EXPECT_EQ(m_scope.symbols.size(), 1u);
     // Тот же узел — идемпотентно.
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, func.get()), key, m_types.get(), m_canonical), DeclResult::AlreadyRegistered);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, func.get()), key, m_types.get(), &m_types->callables(), m_canonical),
+              DeclResult::AlreadyRegistered);
 }
 
 TEST_F(DeclRegistryTest, ForwardThenDefinitionCompletes) {
@@ -93,10 +105,12 @@ TEST_F(DeclRegistryTest, ForwardThenDefinitionCompletes) {
     auto definition = makeFunc("f", true);
     const StorageKey key = exportedKey("", "f");
 
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, forward.get()), key, m_types.get(), m_canonical), DeclResult::Inserted);
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, definition.get()), key, m_types.get(), m_canonical), DeclResult::Completed);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, forward.get()), key, m_types.get(), &m_types->callables(), m_canonical),
+              DeclResult::Inserted);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, definition.get()), key, m_types.get(), &m_types->callables(), m_canonical),
+              DeclResult::Completed);
     ASSERT_EQ(m_scope.symbols.at(key).overloads.size(), 1u);
-    EXPECT_EQ(m_scope.symbols.at(key).overloads.front().decl, definition.get());
+    EXPECT_EQ(m_scope.symbols.at(key).overloads.front(), definition->declId());
 }
 
 TEST_F(DeclRegistryTest, DifferentSignatureBecomesOverload) {
@@ -106,9 +120,11 @@ TEST_F(DeclRegistryTest, DifferentSignatureBecomesOverload) {
     auto f64 = makeFunc("f", true);
     const StorageKey key = exportedKey("", "f");
 
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", m_types->interner().getOrCreateFunctionType(i32, {i32}), f32.get()), key, m_types.get(), m_canonical),
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", m_types->interner().getOrCreateFunctionType(i32, {i32}), f32.get()), key, m_types.get(),
+                                       &m_types->callables(), m_canonical),
               DeclResult::Inserted);
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", m_types->interner().getOrCreateFunctionType(i32, {i64}), f64.get()), key, m_types.get(), m_canonical),
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", m_types->interner().getOrCreateFunctionType(i32, {i64}), f64.get()), key, m_types.get(),
+                                       &m_types->callables(), m_canonical),
               DeclResult::Overloaded);
     EXPECT_EQ(m_scope.symbols.at(key).overloads.size(), 2u);
 }
@@ -120,8 +136,10 @@ TEST_F(DeclRegistryTest, TwoDefinitionsOfSameSignatureAreDuplicate) {
     auto second = makeFunc("f", true);
     const StorageKey key = exportedKey("", "f");
 
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, first.get()), key, m_types.get(), m_canonical), DeclResult::Inserted);
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, second.get()), key, m_types.get(), m_canonical), DeclResult::Duplicate);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, first.get()), key, m_types.get(), &m_types->callables(), m_canonical),
+              DeclResult::Inserted);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, second.get()), key, m_types.get(), &m_types->callables(), m_canonical),
+              DeclResult::Duplicate);
 }
 
 TEST_F(DeclRegistryTest, AmbiguityRecordsModulesAndDecls) {
@@ -173,6 +191,7 @@ class StorePolicyTest : public ::testing::Test {
 
 TEST_F(StorePolicyTest, InsertOnlyRegistersOnceAndRejectsAnotherNode) {
     DeclarationRegistry registry(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys, m_types.get());
+    registry.setCallables(&m_types->callables());
     VarDecl firstNode("x");
     VarDecl secondNode("x");
     const Symbol first = symbolOf("x", &firstNode);
@@ -188,6 +207,7 @@ TEST_F(StorePolicyTest, InsertOnlyRegistersOnceAndRejectsAnotherNode) {
 
 TEST_F(StorePolicyTest, ForwardPolicyCompletesAndPublishesSurfaceOnce) {
     DeclarationRegistry registry(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys, m_types.get());
+    registry.setCallables(&m_types->callables());
     VarDecl forwardNode("x"); // без инициализатора — forward
     VarDecl definedNode("x");
     definedNode.m_initializer = std::make_shared<VarDecl>("y");
@@ -203,6 +223,7 @@ TEST_F(StorePolicyTest, ForwardPolicyCompletesAndPublishesSurfaceOnce) {
 
 TEST_F(StorePolicyTest, ForeignDeclarationUnderFlatKeyBecomesAmbiguous) {
     DeclarationRegistry registry(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys, m_types.get());
+    registry.setCallables(&m_types->callables());
     VarDecl foreignNode("x");
     foreignNode.module = ModuleIndex{2};
     VarDecl localNode("x");
@@ -218,6 +239,7 @@ TEST_F(StorePolicyTest, ForeignDeclarationUnderFlatKeyBecomesAmbiguous) {
 
 TEST_F(StorePolicyTest, ModuleRootRejectsConflictWithOwnVisibilityKey) {
     DeclarationRegistry registry(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys, m_types.get());
+    registry.setCallables(&m_types->callables());
     VarDecl privateNode("x");
     privateNode.module = ModuleIndex{1};
     VarDecl exportedNode("x");
@@ -225,8 +247,7 @@ TEST_F(StorePolicyTest, ModuleRootRejectsConflictWithOwnVisibilityKey) {
     const StorageKey privateKey = m_keys.privateKey(ModuleIndex{1}, "x");
     const StorageKey flat = exportedKey("", "x");
 
-    EXPECT_EQ(registry.store(m_scopes.current(), symbolOf("x", &privateNode), one(privateKey), StorePolicy{.completeForward = false}),
-              DeclResult::Inserted);
+    EXPECT_EQ(registry.store(m_scopes.current(), symbolOf("x", &privateNode), one(privateKey), StorePolicy{.completeForward = false}), DeclResult::Inserted);
     // Тот же spelling уже объявлен под private-ключом своего модуля — конфликт видимости.
     EXPECT_EQ(registry.store(m_scopes.current(), symbolOf("x", &exportedNode), one(flat), StorePolicy{.completeForward = false, .moduleRoot = true}),
               DeclResult::Duplicate);
@@ -234,6 +255,7 @@ TEST_F(StorePolicyTest, ModuleRootRejectsConflictWithOwnVisibilityKey) {
 
 TEST_F(StorePolicyTest, SameModuleReexportIsNotAmbiguity) {
     DeclarationRegistry registry(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys, m_types.get());
+    registry.setCallables(&m_types->callables());
     VarDecl facadeNode("x");
     facadeNode.module = ModuleIndex{2};
     VarDecl ownerNode("x");
@@ -250,6 +272,7 @@ TEST_F(StorePolicyTest, SameModuleReexportIsNotAmbiguity) {
 
 TEST_F(StorePolicyTest, RootDeclarationPublishesRecognizedDeclaration) {
     DeclarationRegistry registry(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys, m_types.get());
+    registry.setCallables(&m_types->callables());
     VarDecl node("x");
     node.module = ModuleIndex{1};
     const Symbol sym = symbolOf("x", &node);
@@ -264,14 +287,16 @@ TEST_F(StorePolicyTest, RootDeclarationPublishesRecognizedDeclaration) {
 
 TEST_F(StorePolicyTest, AliasKeepsTargetOverloadPathAndPublishesSurface) {
     DeclarationRegistry registry(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys, m_types.get());
+    registry.setCallables(&m_types->callables());
     const TypeId i32 = m_types->read().getType(type::Int32);
-    VarDecl targetNode("f");
-    targetNode.module = ModuleIndex{2};
+    auto targetNode = std::make_shared<VarDecl>("f");
+    targetNode->module = ModuleIndex{2};
+    assignDeclarationIds({targetNode}, "\\decl_registry_alias_target");
     Symbol target;
     target.name = trust::stableSymbolName("f");
     target.type = QualType::fromTypeId(i32);
-    target.decl = &targetNode;
-    target.overloads.push_back(SymbolOverload{i32, {}, &targetNode, "ns"});
+    target.decl = targetNode.get();
+    target.overloads.push_back(m_types->callables().add(callableOverloadOfDecl(targetNode.get(), i32, CallableParamInfo{}, "ns")));
 
     // Имя-алиас: тип/перегрузки/decl — от цели, видимое имя — алиас.
     Symbol alias = target;
@@ -282,20 +307,20 @@ TEST_F(StorePolicyTest, AliasKeepsTargetOverloadPathAndPublishesSurface) {
     EXPECT_EQ(registry.store(m_scopes.current(), alias, one(aliasKey), policy), DeclResult::Inserted);
     const Symbol& stored = m_scopes.current().symbols.at(aliasKey);
     EXPECT_EQ(stored.name, "g");
-    EXPECT_EQ(stored.decl, &targetNode);
+    EXPECT_EQ(stored.decl, targetNode.get());
     // Путь объявления ЦЕЛИ не перезаписывается путём ключа алиаса: кодоген печатает C++-имя цели.
     ASSERT_EQ(stored.overloads.size(), 1u);
-    EXPECT_EQ(stored.overloads.front().namespacePath, "ns");
+    EXPECT_EQ(m_types->callables().get(stored.overloads.front()).namespacePath, "ns");
     EXPECT_TRUE(m_surface.hasModule(ModuleIndex{1}));
 }
 
 TEST_F(StorePolicyTest, AliasOfOccupiedNameIsDuplicate) {
     DeclarationRegistry registry(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys, m_types.get());
+    registry.setCallables(&m_types->callables());
     VarDecl existingNode("g");
     VarDecl targetNode("f");
     const StorageKey key = exportedKey("", "g");
-    EXPECT_EQ(registry.store(m_scopes.current(), symbolOf("g", &existingNode), one(key), StorePolicy{.completeForward = false}),
-              DeclResult::Inserted);
+    EXPECT_EQ(registry.store(m_scopes.current(), symbolOf("g", &existingNode), one(key), StorePolicy{.completeForward = false}), DeclResult::Inserted);
 
     Symbol alias = symbolOf("g", &targetNode);
     const StorePolicy policy{.surface = SurfacePolicy::PositionDerived, .aliasOfThisFile = true, .completeForward = false};
@@ -305,6 +330,7 @@ TEST_F(StorePolicyTest, AliasOfOccupiedNameIsDuplicate) {
 
 TEST_F(StorePolicyTest, GlobalStoreIsInsertOrCompleteAndKeepsFirstDeclaration) {
     DeclarationRegistry registry(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys, m_types.get());
+    registry.setCallables(&m_types->callables());
     VarDecl forwardNode("gv");
     VarDecl definition("gv");
     definition.m_initializer = std::make_shared<VarDecl>("y");
@@ -327,6 +353,7 @@ TEST_F(StorePolicyTest, GlobalStoreIsInsertOrCompleteAndKeepsFirstDeclaration) {
 
 TEST_F(StorePolicyTest, CompleteTypeUpdatesEntriesWithSameTypeId) {
     DeclarationRegistry registry(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys, m_types.get());
+    registry.setCallables(&m_types->callables());
     const TypeId i32 = m_types->read().getType(type::Int32);
     VarDecl forwardNode("T");
     Symbol forwardSym;

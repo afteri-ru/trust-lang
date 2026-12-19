@@ -15,6 +15,6 @@ Node ::= :Class { xs: Vector<Int32> := [,]; };
     @print("{}\n", (*n).xs[0]);
     @return 0;
 };
-# GEN: (*(n.lock())).xs
+# GEN: (*(trust::lock(n))).xs
 # CHECK: 2 1
 # CHECK: 7

@@ -37,7 +37,7 @@ ExprTyper::ExprTyper(AnalysisContext& actx, NameResolutionPass& core)
 , m_container(std::make_unique<ContainerTyper>(actx, core))
 , m_var(std::make_unique<VarTyper>(actx, core, *m_container))
 , m_call(std::make_unique<CallTyper>(actx, core, *m_container))
-, m_method_call(std::make_unique<MethodCallTyper>(actx, core, *m_container))
+, m_method_call(std::make_unique<MethodCallTyper>(actx, core, *m_container, *m_call))
 , m_ref(std::make_unique<RefTyper>(actx, core))
 , m_binary(std::make_unique<BinaryTyper>(actx, core, *m_container)) {
 }
@@ -86,7 +86,20 @@ TypeId ExprTyper::dictFieldTypeOf(const Binary& access) const {
 }
 
 void ExprTyper::typeMethodCall(Binary& n) {
-    m_method_call->typeMethodCall(n);
+    // ОТДЕЛЬНЫЙ вход типизатора (мимо `typeExpr`): member-call приходит из `AccessResolver`
+    // напрямую. Ожидаемый тип потребляется здесь ОДИН раз на узел; маршрутизация MemberAccess
+    // через `typeExpr` сняла бы цель раньше и потеряла её для method-типера (R1).
+    const std::optional<TypeId> expected = m_actx.state().takeExpectedType(&n);
+    m_method_call->typeMethodCall(n, expected.value_or(INVALID_TYPE_ID));
+}
+
+void ExprTyper::typeExplicitInstanceCall(CallExpr& call, const AstNodeBase* receiverNode, TypeId receiverType, const MethodRef& methodInfo,
+                                         TypeId expectedReturn) {
+    m_method_call->typeExplicitInstanceCall(call, receiverNode, receiverType, methodInfo, expectedReturn);
+}
+
+void ExprTyper::typeImplicitMemberCall(CallExpr& call, TypeId owner, const MethodRef& methodInfo, TypeId expectedReturn) {
+    m_method_call->typeImplicitMemberCall(call, owner, methodInfo, expectedReturn);
 }
 
 // Семейства обрабатываются профильными типизаторами (Var/Call/MethodCall/Container/Binary/Ref).
@@ -94,6 +107,10 @@ void ExprTyper::typeExpr(AstNodeBase* node) {
     if (!node) {
         return;
     }
+    // Целевой (ожидаемый) тип зарегистрирован родителем (аннотация/`return`) ДО обхода этого
+    // выражения; потребляется один раз и используется только там, где типизатор умеет его учесть.
+    const std::optional<TypeId> expected = m_actx.state().takeExpectedType(node);
+    const TypeId expectedReturn = expected.value_or(INVALID_TYPE_ID);
     if (node->kind() == ParserToken::Kind::Filling) {
         typeFillingNode(static_cast<Sequence&>(*node));
         return;
@@ -121,7 +138,7 @@ void ExprTyper::typeExpr(AstNodeBase* node) {
         return;
     }
     if (node->is<CallExpr>()) {
-        m_call->typeCallNode(*node->as<CallExpr>());
+        m_call->typeCallNode(*node->as<CallExpr>(), expectedReturn);
         return;
     }
     if (node->is<AwaitExpr>()) {
@@ -131,7 +148,7 @@ void ExprTyper::typeExpr(AstNodeBase* node) {
     // Ссылочные выражения (address-of/borrow, take, нативные операторы) - отдельная зона
     // ответственности, реализована в ref_typer.cpp (RefTyper::typeRefExpr).
     if (node->is<RefMakeExpr>() || node->is<RefTakeExpr>()) {
-        m_ref->typeRefExpr(node);
+        m_ref->typeRefExpr(node, expectedReturn);
     }
 }
 

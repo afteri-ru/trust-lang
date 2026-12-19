@@ -3,6 +3,7 @@
 // C-строка = указатель на Char/WChar, метод StrChar.c_str() и односторонний поиск.
 
 #include "support/builtin_src_methods_test_util.hpp"
+#include "support/test_decl_ids.hpp"
 #include "support/cpp_facts_test_util.hpp"
 #include "types/type_system.hpp"
 #include "types/call/method_signatures.hpp"
@@ -189,7 +190,9 @@ TEST_F(TypeMethodFixture, AddMethodRejectsBuiltinRegistration) {
     const TypeId cstr = cStringOf(reg, "Char");
     // "c_str^" объявлен `string.src` (overlay встроенного `:Str`) → повторная регистрация
     // через `addMethod` (пользовательский путь) обязана упасть.
-    EXPECT_THROW(reg.methods().addMethod(strChar, "c_str^", reg.interner().getOrCreateFunctionType(cstr, {})), std::runtime_error);
+    EXPECT_THROW(reg.methods().addMethod(strChar, "c_str^", reg.interner().getOrCreateFunctionType(cstr, {}), test::nextTestCallableId(), {}, {}, {},
+                                         Visibility::Public),
+                 std::runtime_error);
 }
 
 TEST_F(TypeMethodFixture, AddMethodRejectsExactDuplicate) {
@@ -197,7 +200,9 @@ TEST_F(TypeMethodFixture, AddMethodRejectsExactDuplicate) {
     const TypeId strChar = reg.read().getType("StrChar");
     const TypeId cstr = cStringOf(reg, "Char");
     // Повторная регистрация того же "c_str^" - ошибка.
-    EXPECT_THROW(reg.methods().addMethod(strChar, "c_str^", reg.interner().getOrCreateFunctionType(cstr, {})), std::runtime_error);
+    EXPECT_THROW(reg.methods().addMethod(strChar, "c_str^", reg.interner().getOrCreateFunctionType(cstr, {}), test::nextTestCallableId(), {}, {}, {},
+                                         Visibility::Public),
+                 std::runtime_error);
 }
 
 // Универсальный диапазон `:Range` получает методы из `range.src` (trust::Range<Elem>):
@@ -227,7 +232,7 @@ TEST_F(TypeMethodFixture, MemberKeysOfStringsIncludeImplementationOverlay) {
     EXPECT_TRUE(hasKey(withAliases, "size"));
 
     // Overlay: метод, объявленный `.src`-реализацией (`string.src`: capacity^()).
-    reg.methods().addBuiltinMethod(strId, methodKeyFromSpelling("capacity^"), reg.interner().getOrCreateFunctionType(u64, {}));
+    reg.methods().addBuiltinMethod(strId, methodKeyFromSpelling("capacity^"), reg.interner().getOrCreateFunctionType(u64, {}), {}, test::nextTestCallableId());
     const std::vector<MethodKey> withOverlay = reg.methods().memberKeysOf(strChar);
     EXPECT_TRUE(hasKey(withOverlay, "capacity"));
 }
@@ -273,14 +278,14 @@ TEST_F(TypeMethodFixture, AddMethodConstNonConstOverloads) {
     const TypeId t = reg.registrar().registerEnumType("MyType", base, std::vector<EnumMemberData>{{"A", "0"}});
     ASSERT_NE(t, INVALID_TYPE_ID);
     const TypeId sig = reg.interner().getOrCreateFunctionType(base, {});
-    reg.methods().addMethod(t, "get^", sig); // const-перегрузка
-    reg.methods().addMethod(t, "get", sig);  // не-const перегрузка - допустима (другая константность)
+    reg.methods().addMethod(t, "get^", sig, test::nextTestCallableId(), {}, {}, {}, Visibility::Public); // const-перегрузка
+    reg.methods().addMethod(t, "get", sig, test::nextTestCallableId(), {}, {}, {}, Visibility::Public);  // не-const перегрузка - допустима
     const auto info = reg.read().methods().findMethodInfo(t, "get");
     ASSERT_TRUE(info.has_value());
     EXPECT_EQ(info->key.name, "get");
     EXPECT_EQ(info->entries.front().signature, sig);
     // Точный дубль (та же константность) - ошибка.
-    EXPECT_THROW(reg.methods().addMethod(t, "get^", sig), std::runtime_error);
+    EXPECT_THROW(reg.methods().addMethod(t, "get^", sig, test::nextTestCallableId(), {}, {}, {}, Visibility::Public), std::runtime_error);
 }
 
 // Параметризованный Range<Elem> (C++-модель шаблонов): структурный тип, интернируемый по
@@ -389,9 +394,11 @@ TEST_F(TypeMethodFixture, NativeMemberAliasDuplicateIsRejected) {
     ASSERT_NE(cls, INVALID_TYPE_ID);
     const TypeId alias = reg.registrar().registerType("MyInt", i32);
     ASSERT_NE(alias, INVALID_TYPE_ID);
-    reg.methods().addMethod(cls, "f", reg.interner().getOrCreateFunctionType(i32, {i32}));
+    reg.methods().addMethod(cls, "f", reg.interner().getOrCreateFunctionType(i32, {i32}), test::nextTestCallableId(), {}, {}, {}, Visibility::Public);
     EXPECT_TRUE(reg.read().methods().hasOwnMethodSignature(cls, "f", reg.interner().getOrCreateFunctionType(i32, {alias})));
-    EXPECT_THROW(reg.methods().addMethod(cls, "f", reg.interner().getOrCreateFunctionType(i32, {alias})), std::runtime_error);
+    EXPECT_THROW(
+        reg.methods().addMethod(cls, "f", reg.interner().getOrCreateFunctionType(i32, {alias}), test::nextTestCallableId(), {}, {}, {}, Visibility::Public),
+        std::runtime_error);
 }
 
 // Реализация builtin-типа живёт на АБСТРАКТНОМ типе (`:Array`/`:Range`/`:Tensor`), а метод

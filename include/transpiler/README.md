@@ -5,7 +5,7 @@
 Генерация C++ кода из HIR (производная от AST структурная форма: клон AST + lowering) после успешного
 семантического анализа. Исходная AST не мутируется; для эмиссии читается HIR, а данные анализа — ТОЛЬКО
 из материализованных полей узлов (`IdentName::resolvedTypeId`, `VarDecl::inferredType`,
-`CallExpr::resolvedSignature`); `SymbolTable`/кэш модели в бэкенд не передаются. Транспилятор — только
+`CallExpr::selection.effectiveSignature`); `SymbolTable`/кэш модели в бэкенд не передаются. Транспилятор — только
 кодогенерация: требующее анализа структуры (goto-метки, `;`, break/continue) зашито lowering'ом.
 
 ## Архитектура

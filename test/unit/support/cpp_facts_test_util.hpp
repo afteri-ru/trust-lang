@@ -7,6 +7,7 @@
 #include "session/context.hpp"
 #include "target/target.hpp"
 #include "transpiler/type/type_cpp_facts_view.hpp"
+#include "types/registry/builtin_callables.hpp"
 #include "transpiler/type/cpp_type_renderer.hpp"
 #include "types/type_read.hpp"
 #include "types/type_system.hpp"
@@ -28,14 +29,18 @@ inline void seedIntrinsicCppFacts(TargetContract& target, const TypeReadModel& r
         if (!id.has_value()) {
             continue;
         }
-        CppTypeFacts facts;
-        facts.cppName = std::string(entry.cppName);
-        facts.cppTemplate = std::string(entry.cppTemplate);
-        for (const std::string_view include : entry.includes) {
-            facts.preprocIncludes.emplace_back(include);
-        }
-        target.typeCppFacts().seed(read.store().cppFactsKeyOf(read.store().desugaredTypeId(*id)), std::move(facts));
+        target.typeCppFacts().seed(read.store().cppFactsKeyOf(read.store().desugaredTypeId(*id)), cppTypeFactsFromSeed(entry));
     }
+    seedBuiltinRefCppFacts(target.typeCppFacts());
+    // R68: целевое C++-имя программных core-методов `shape` (`:Tensor`/`:SparseTensor`).
+    target.declCppFacts().setCppName(builtinTensorShapeDeclId(/*sparse=*/false), "shape");
+    target.declCppFacts().setCppName(builtinTensorShapeDeclId(/*sparse=*/true), "shape");
+    for (const std::string_view name : builtinTensorMethodNames()) {
+        target.declCppFacts().setCppName(builtinTensorMethodDeclId(name), std::string(name));
+    }
+    // Обычная целевая функция `std::format` (выбирается формат-вызовом как обычный callee).
+    target.declCppFacts().setCppName(builtinStdFormatDeclId(), "std::format");
+    target.declCppFacts().setRequiredIncludes(builtinStdFormatDeclId(), {"#include <format>"});
 }
 
 /// Реализация builtin-типа в тестах: C++-факты в контракт цели (в реальной сборке — stdlib/builtin/*.src).

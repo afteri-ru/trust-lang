@@ -14,9 +14,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 #include "location/decl_id.hpp"
 
@@ -28,6 +30,10 @@ class DeclCppFacts {
     void setCppName(DeclId id, std::string cppName);
     /// C/C++-имя нативной привязки; пусто — привязки нет.
     [[nodiscard]] std::string_view cppNameOf(DeclId id) const noexcept;
+
+    /// Обязательные `#include`-директивы целевой функции/объявления (например `"#include <format>"`).
+    void setRequiredIncludes(DeclId id, std::vector<std::string> includes);
+    [[nodiscard]] std::span<const std::string> requiredIncludesOf(DeclId id) const noexcept;
 
     /// C-ABI-имя символа экспорта (`@[export("NAME")@]` без `::`, Model B(b)): реальное C++-имя
     /// объявления СОХРАНЯЕТСЯ, а `NAME` публикуется `asm`-меткой. Пусто — C-ABI-экспорта нет.
@@ -44,9 +50,10 @@ class DeclCppFacts {
 
   private:
     struct Facts {
-        std::string cppName;       ///< C/C++-имя нативной привязки (пусто — привязки нет)
-        std::string cppAlias;      ///< C-ABI-имя символа экспорта (пусто — C-ABI-экспорта нет)
-        bool bodyInHeader = false; ///< тело free-функции обязано быть в заголовке модуля
+        std::string cppName;                       ///< C/C++-имя нативной привязки (пусто — привязки нет)
+        std::string cppAlias;                      ///< C-ABI-имя символа экспорта (пусто — C-ABI-экспорта нет)
+        bool bodyInHeader = false;                 ///< тело free-функции обязано быть в заголовке модуля
+        std::vector<std::string> requiredIncludes; ///< обязательные `#include`-директивы
     };
 
     struct DeclIdHash {

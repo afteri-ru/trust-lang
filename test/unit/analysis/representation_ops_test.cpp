@@ -48,14 +48,12 @@ TEST(RepresentationOperationsTest, MatrixOperationByBackend) {
 
 TEST(RepresentationOperationsTest, FactMapping) {
     using TL = RefTakeExpr::TakeLowering;
-    const std::array<std::pair<TL, RepresentationOperation>, 8> takeMapping = {{
+    const std::array<std::pair<TL, RepresentationOperation>, 6> takeMapping = {{
         {TL::Direct, RepresentationOperation::DerefPtrChecked},
-        {TL::StaticUnique, RepresentationOperation::DerefStaticUnique},
         {TL::UniqueDirect, RepresentationOperation::DerefUniqueChecked},
         {TL::SharedLocked, RepresentationOperation::DerefSharedLocked},
         {TL::WeakUpgrade, RepresentationOperation::DerefWeakUpgrade},
         {TL::UserOperator, RepresentationOperation::DerefUserOperator},
-        {TL::ReferenceDirect, RepresentationOperation::DerefReferenceDirect},
         {TL::OptionalUnwrap, RepresentationOperation::DerefOptionalUnwrap},
     }};
     for (const auto& [lowering, operation] : takeMapping) {
@@ -81,8 +79,8 @@ TEST(RepresentationOperationsTest, FactMapping) {
     RefMakeExpr make(ParserToken::Kind::RefMakeExpr);
     make.m_lowering = RefMakeExpr::MakeLowering::kWeak;
     EXPECT_EQ(representationOperationOf(make), RepresentationOperation::RefMakeWeak);
-    make.m_lowering = RefMakeExpr::MakeLowering::kDependent;
-    EXPECT_EQ(representationOperationOf(make), RepresentationOperation::RefMakeDependent);
+    make.m_lowering = RefMakeExpr::MakeLowering::kReference;
+    EXPECT_EQ(representationOperationOf(make), RepresentationOperation::RefMakeReference);
     make.m_lowering = RefMakeExpr::MakeLowering::kFunctionPointer;
     EXPECT_FALSE(representationOperationOf(make).has_value());
     make.m_lowering = RefMakeExpr::MakeLowering::kUnset;

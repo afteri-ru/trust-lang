@@ -60,7 +60,7 @@
     C(JumpStmt, SLOTS_JumpStmt)               \
     C(DictLiteralNode, SLOTS_DictLiteralNode) \
     C(RangeExpr, SLOTS_RangeExpr)             \
-    C(RefMakeExpr, AST_NO_SLOTS)              \
+    C(RefMakeExpr, SLOTS_RefMakeExpr)         \
     C(RefTakeExpr, AST_NO_SLOTS)              \
     C(IfStmt, SLOTS_IfStmt)                   \
     C(WhileStmt, SLOTS_WhileStmt)             \
@@ -93,7 +93,8 @@
     X(Ptr, m_left, Traversed, SkipKinds(ParserToken::Kind::TypeDecl, ParserToken::Kind::NameDecl)) \
     X(Ptr, m_right, Traversed, None)                                                               \
     X(ListDeduped, m_indices, Traversed, m_right)                                                  \
-    X(NonOwnPtr, m_typeDecl, Internal, None)
+    X(NonOwnPtr, m_typeDecl, Internal, None)                                                       \
+    X(CallResolution, callResolution, Internal, None)
 
 #define SLOTS_IdentName(X) X(NonOwnPtr, resolvedDecl, Internal, None)
 
@@ -126,7 +127,7 @@
 #define SLOTS_CallExpr(X)               \
     X(Ptr, m_callee, Traversed, None)   \
     X(OptList, m_args, Traversed, None) \
-    X(BoundArgOptList, boundArgs, Internal, None)
+    X(CallResolution, callResolution, Internal, None)
 
 #define SLOTS_AwaitExpr(X) X(Ptr, m_value, Traversed, None)
 
@@ -139,9 +140,13 @@
 #define SLOTS_DictLiteralNode(X)                   \
     X(Ptr, m_type, Internal, None)                 \
     X(Ptr, arrayElementAnnotation, Internal, None) \
-    X(NonOwnFuncPtr, m_explicitCalleeDecl, Internal, None)
+    X(CallResolution, callResolution, Internal, None)
 
 #define SLOTS_RangeExpr(X) X(List, operandTypes, Internal, None)
+
+// Явный AST-список шаблонных аргументов `&:f<...>` — владеемые узлы, скрытые от generic-обхода
+// (операнд нормализован в `IdentName`; аргументы нужны только кодогену и клону).
+#define SLOTS_RefMakeExpr(X) X(OptRecordList, m_explicitTemplateArgs, Internal, None)
 
 #define SLOTS_IfStmt(X) X(List, m_init, Traversed, None)
 

@@ -1,0 +1,40 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+#
+# R37/R65: инъективность кодекa — extension-namespace `I` (`I$`) и обычный namespace `I_ns`
+# не сталкиваются; extension-сегмент `X$` внутри namespace `outer` распознаётся scope-aware
+# предикатом (тип `X` в области `outer`), а не плоским поиском по имени.
+\std();
+
+I ::= :Class{ v: Int32 := 5; };
+
+I:: {
+    T ::= :Class{ x: Int32 := 7; };
+};
+I_ns:: {
+    T ::= :Class{ x: Int32 := 9; };
+};
+
+outer:: {
+    X ::= :Class{ n: Int32 := 3; };
+    X:: {
+        get(x: X): Int32 := { @return x.n; };
+    };
+};
+
+@main(): Int32 := {
+    a : I::T := I::T();
+    b : I_ns::T := I_ns::T();
+    c : outer::X := outer::X();
+    @print("{} {} {}\n", a.x, b.x, c.get());
+    @return 0;
+}
+
+# GEN: namespace I$ {
+# GEN: namespace I_ns {
+# GEN: namespace outer {
+# GEN: struct X {
+# GEN: namespace X$ {
+# GEN: outer::X$::get
+# CHECK: 7 9 3

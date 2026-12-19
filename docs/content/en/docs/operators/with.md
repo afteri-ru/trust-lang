@@ -29,8 +29,8 @@ the example of capturing-locking a reference:
 ## Capturing and locking references {#lock}
 
 Reference variables are declared with the attributes `@[reftype("shared")@]`/`@[reftype("weak")@]` and
-are transpiled into `trust::Shared`/`trust::Weak`; the take operator `*ref`/`*^ref` captures a reference
-(`lock`/`lock_const`) and returns a guarded access `trust::Locker<T>`. More about reference
+are transpiled into `std::shared_ptr`/`std::weak_ptr` (guarded — `trust::AccessShared`/`trust::Weak<AccessShared>`); the take operator `*ref`/`*^ref` captures a reference
+(`trust::lock`/`trust::lock_const`) and returns a guarded access `trust::Locker<T>`. More about reference
 types and the reference model — in [Memory management](../safety/memory/).
 
 `with` stores a list of `(lock, binding)` pairs and binds the captured references to names inside the body:

@@ -15,5 +15,5 @@ Node ::= :Class {
     @print("{}\n", (*p).flag);
     @return 0;
 };
-# GEN: (*(p.lock()))
+# GEN: *(trust::lock(p))
 # CHECK-NOT: error

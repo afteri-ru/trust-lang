@@ -29,6 +29,7 @@ enum class Arity : uint8_t {
     kIndex,      // operator[] - вариадический: 1..N индексов (multidim-subscript)
     kIndexWrite, // operator[] write (`_setitem_`): N индексов + ЗНАЧЕНИЕ (запись по подписке)
     kIncDec,     // ++/--: prefix (0 member / 1 free) и postfix (1 member / 2 free)
+    kDot,        // operator. (`.`): имя члена строковым литералом (1 параметр member)
 };
 
 struct OperatorInfo {
@@ -56,6 +57,7 @@ struct OperatorInfo {
     O(spell::kNeExact, "_neexact_", Arity::kBinary, true, true)        /* !== */        \
     O(spell::kCall, "_call_", Arity::kCall, true, false)               /* ()  */        \
     O(spell::kIndex, "_getitem_", Arity::kIndex, true, false)          /* [] */         \
+    O(spell::kMember, "_dot_", Arity::kDot, true, false)               /* .  */         \
     O(spell::kAppend, "_appenditem_", Arity::kBinary, true, false)     /* []= append */ \
     O(spell::kSetItem, "_setitem_", Arity::kIndexWrite, true, false)   /* []=write */   \
     O(spell::kMul, "_deref_", Arity::kUnary, true, true)               /* *x  */        \
@@ -201,6 +203,11 @@ namespace detail {
     return functionNameOfSymbol(spell::kCall);
 }
 
+/// Dunder-имя оператора точки (`_dot_`): перегружаемый доступ к члену (fallback к полям/методам).
+[[nodiscard]] inline std::string_view dotFunctionName() noexcept {
+    return functionNameOfSymbol(spell::kMember);
+}
+
 /// Имя логической конверсии — имя целевого типа `Bool` (единый механизм конверсии по
 /// целевому типу: `Bool(): Bool := ...;`). ЕДИНЫЙ источник имени для семантики, валидации
 /// и кодогена (R1/R5). Конверсия объявляется member-методом без параметров, возвращающим `Bool`.
@@ -232,6 +239,8 @@ namespace detail {
         return std::nullopt; // operator() - произвольное число аргументов
     case Arity::kIncDec:
         return std::nullopt; // prefix/postfix - разное число параметров (обрабатывается отдельно)
+    case Arity::kDot:
+        return 1u; // `_dot_` member-only (allowFree=false): единственный параметр — имя члена
     }
     return std::nullopt;
 }

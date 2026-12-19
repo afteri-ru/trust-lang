@@ -2,7 +2,7 @@
 
 > scope: include/semantic/verify
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-22
 > review_period: 30
 
 ## Architecture
@@ -36,6 +36,16 @@
   нарушение — ICE-политика `reportInternalError` (Fatal в CLI, Error в LSP), не Warning. Проверяет и
   `FuncDecl::m_captures` (Internal-слот не входит в `children()`): каждый захват обязан быть
   `Capture` с `resolvedDecl` и валидным `resultType` — их читает dependent-flow/кодоген.
+  `RefMakeExpr`: `m_lowering` выражения (тип-позиционная аннотация — `kUnset` при валидном `m_resultType`),
+  `kFunctionPointer` — операнд `IdentName` с `resolvedDecl`=`FuncDecl`, валидность
+  `templateArguments` и взаимоисключаемость явной (`m_explicitTemplateArgs`) / выведенной форм.
+  Инварианты `CallSelection`/`CallResolution`: для разрешённого callable-таргета (кроме `kAggregate`, неразрешённого
+  `kIndirect`, intrinsic и вызова с активным `runtimeDispatch`) `selection.callee` зарегистрирован в `CallableRegistry`,
+  а `effectiveSignature` — материализованный функциональный тип; валидность `templateArguments`; `isExplicitTemplateArgsRequired` ⇒
+  непустые `templateArguments`; `isNativeOverloadResolved` ⇒ материализованная `effectiveSignature`;
+  согласованность размера `argumentCasts` с аргументами (и пустота при `argumentLowering != kDeclared`);
+  `boundArguments` без `nullptr`-значений (кроме агрегатной формы); `RuntimeDispatchAlternative::resolution`
+  — те же инварианты template-аргументов.
 - **⚠ `verifyTypedAst` не видит тел импортированных модулей:** `ModuleNode` объявлен `AST_NO_SLOTS`,
   обход идёт по `children()`; инварианты формы импортируемых record проверяются в точке записи (R13).
 - **⚠ `format_check` не хранит проекцию `TChar`:** `TChar` — builtin БЕЗ встроенного C++-имени. `%ls`
@@ -60,7 +70,7 @@
   (Warning). `mayThrow` — эффект (clang иначе теряет исключения). **Классификация «операция может бросить» НЕ дублируется:**
   единый предикат `analysis::throwsAtRuntime` (владелец — `analysis`; включает рантайм-проверки,
   `.at()`-bounds, any_cast, аллокацию).
-  **Виртуальный вызов / generic-приёмник непрозрачны** (`CallableSignature::isVirtual`): тело статической
+  **Виртуальный вызов / generic-приёмник непрозрачны** (`CallableOverload::isVirtual`): тело статической
   реализации не контракт. Ручной атрибут — код пользователя и НЕ удаляется: противоречие только
   диагностируется (Error по умолчанию, отключаемая). Авто-атрибуты снимаются в начале прохода
   (`removeAutoAttr`), чтобы повторный прогон не сохранял устаревший вывод. `@[thread@]` к типу
@@ -100,22 +110,28 @@
   `noreturn` (безусловная ошибка, не отключается `-Wfunc-attr-mismatch`).
 - **⚠ Provider-gate — НЕ ICE и НЕ в `SemanticPassRunner`:** `verifySemanticProviders` (semantic/verify/
   provider_check) вызывается Pipeline ПОСЛЕ успешной семантики и ДО HIR; ошибки — пользовательские `Error`
-  (missing implementation / зависимая реализация), после них кодоген не запускается.
+  (missing implementation / зависимая реализация), после них кодоген не запускается. Единый энумератор
+  type-полей (`forEachNodeTypeField`) включает `RefMakeExpr` (`m_resultType`, `templateArguments`,
+  типы явных `m_explicitTemplateArgs`) — provider-gate и `TypeCollector` видят те же поля.
 - **⚠ Форматирование — единый владелец разбора/проверки `semantic/verify/format_check`:** архетипы
   `printf`/`format` (не связаны с типом строки/параметра). `@[format("<archetype>", [strIdx], [first])@]`
   — только явный на объявлении функции (индексы 1-based, по умолчанию 1 и 2; 1..3 параметра — wildcard).
   Для строкового литерала-вызова способ выводится по СОДЕРЖИМОМУ (`%...` vs `{...}`/`{$name}`), при
   неоднозначности — диагностика с требованием явного атрибута `@[format("printf")@]`/`@[format@]` на литерале;
-  выбранный способ материализуется атрибутом `attr::Format` на узле вызова. Недостаток аргументов/тип/
+  выбранный способ — обычный callee в `CallSelection` (`std::format` — синтетическое объявление
+  с целевыми C++-фактами, либо runtime-функции `formatPrintf`/`formatDynamic`, R68); атрибут `attr::Format` на узел вызова НЕ копируется (единственный факт — запись, R1/R68),
+  гейт C++20 в `representation_checks` читает выбранный callee (`kFormatDynamic` и `std::format` — C++20; `kFormatPrintf` — без гейта; `@print`/`@eprint` — по выбранному runtime-символу `kTrustPrint`/`kTrustPrintErr`). Недостаток аргументов/тип/
   индекс/имя/синтаксис — `Error` (`DiagId::Format`); избыток/неиспользованные аргументы — `Warning`
   (`DiagId::FormatExtraArgs`, `-Wformat-extra-args`), как в C printf/`std::format` (лишние аргументы
   легальны). format-стиль: типы-спецификаторы — типизированный `FormatArgType` (символ грамматики —
   единственный `formatArgTypeFromChar`); именованные `{$name}` + `name=value` пересчитываются в явные
-  позиционные индексы (`rewrite_format_string` по span'ам парсера), порядок аргументов/вычисления
-  сохраняется; смешение auto и явных числовых индексов запрещено. Runtime-строка format проверяется
+  позиционные индексы (`rewrite_format_string` по span'ам парсера) и материализуются переписыванием текста
+  литерала-аргумента (порядок аргументов/вычисления сохраняется); смешение auto и явных числовых индексов запрещено. Runtime-строка format проверяется
   динамически (`trust::formatDynamic`, fail-closed), printf-стиль литерала — `trust::formatPrintf`
   (типизированный `PExpect` + проверка типов).
-- **`@[format("printf", strIdx, firstToCheck)@]`** — индексы 1-based (GCC), необязательны (дефолты 1/2);
+- **`@[format("printf", strIdx, firstToCheck)@]`** — индексы 1-based (GCC); `strIdx` по умолчанию 1,
+  `firstToCheck` — `strIdx + 1` (формат-строка — ЛЮБОЙ аргумент объявления; по умолчанию следующий
+  за ней). Разбор — единый `format_check::parse_format_decl_args` (используется `checkFormatArgs`);
   `%s` ожидает `const char*`, StrChar-значение требует `.c_str()` (литерал допустим).
 - **⚠ trust-контракты:** `collectChildren()` их не отдают — ядро обрабатывает явно; severity `-Wsolver`
   действует только когда `--solver-mode` НЕ задан. В Pre имя самой функции — ошибка; в Post имя функции

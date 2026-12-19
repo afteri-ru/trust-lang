@@ -298,8 +298,7 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
         // Закрытое пространство `_..._`: системное имя, не являющееся ни оператором, ни
         // рефлектором, ни рантайм-символом, — ошибка (не «undefined name», чтобы подсказать
         // ближайшее имя реестра). Рантайм-символы (`_print_`/`_abort_`) — обычные вызовы.
-        if (op::isSystemName(name) && name != moduleEntrySuffix() && !op::isOperatorFunctionName(name) && !findRuntimeSymbolBySourceName(name).has_value() &&
-            !findIntrinsicByName(name).has_value()) {
+        if (op::isSystemName(name) && name != moduleEntrySuffix() && !op::isOperatorFunctionName(name) && !builtinCallableByName(name).has_value()) {
             const std::string_view hint = reflect::closestReflectName(name);
             if (!hint.empty()) {
                 actx.ctx().diag().report(Severity::Error, call.range(), semantic::DiagId::ReflectUnknown,

@@ -11,6 +11,7 @@
 #include <vector>
 
 namespace trust {
+
 namespace fs = std::filesystem;
 
 namespace {
@@ -226,7 +227,7 @@ const DeclCppFacts& Context::declCppFacts() const {
 TypeReadModel Context::readTypes() const {
     EXPECT(m_type_registry);
     return TypeReadModel(m_type_registry->store(), m_type_registry->names(), m_type_registry->printer(), m_type_registry->builtins(),
-                         m_type_registry->methods(), m_type_registry->typeCodes());
+                         m_type_registry->methods(), m_type_registry->callables(), m_type_registry->annotations(), m_type_registry->typeCodes());
 }
 
 RunServices Context::runServices() {

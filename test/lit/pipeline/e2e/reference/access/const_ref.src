@@ -11,7 +11,7 @@
 @main():Int32 := {
     v : Int32 := 5;
     r : &^Int32 := &^ v;
-    print("r={}\n", *r);
+    print("r={}\n", r);
     return 0;
 };
 

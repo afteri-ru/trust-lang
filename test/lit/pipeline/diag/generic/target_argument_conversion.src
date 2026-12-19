@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Цель связывает T=Int64; аргумент StrChar не конвертируется в Int64 — кандидат не подходит.
+<T> id(x: T): T := { @return x; };
+
+@main(): Int32 := {
+    r : Int64 := id("s");
+    @return 0;
+}
+
+# CHECK: error: no matching overload for function 'id' with 1 argument(s)

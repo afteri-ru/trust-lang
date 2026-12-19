@@ -24,6 +24,6 @@ take(x: @[reftype("shared")@] Base): Int32 := { @return (*x).v; };
     @print("{} {} {}\n", take($b1.b), take($b2.b), take($b3));
     @return 0;
 };
-# GEN: static_cast<trust::Shared<Base>>(d)
-# GEN: from_emplace_as<Der>(
+# GEN: static_cast<std::shared_ptr<Base>>(d)
+# GEN: ref_from_emplace_as<std::shared_ptr<Base>, Der>(
 # OUT: 1 1 1

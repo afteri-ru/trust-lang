@@ -128,15 +128,17 @@ const Symbol* SemanticModel::symbolOf(const AstNodeBase* decl) const {
     if (decl == nullptr) {
         return nullptr;
     }
+    const DeclId declIdentity = declarationIdOf(*decl);
+    EXPECT(declIdentity.isValid() && "symbolOf requires a declared node with an assigned DeclId (R23/R68)");
     const ScopeStack& scopes = table().scopes();
     for (std::size_t index = 0; index < scopes.size(); ++index) {
         for (const auto& [key, symbol] : scopes.node(index).symbols) {
             (void)key;
-            if (symbol.decl == decl) {
+            if (symbol.decl != nullptr && declarationIdOf(*symbol.decl) == declIdentity) {
                 return &symbol;
             }
-            for (const SymbolOverload& overload : symbol.overloads) {
-                if (overload.decl == decl) {
+            for (const CallableId overloadId : symbol.overloads) {
+                if (overloadId == declIdentity) {
                     return &symbol;
                 }
             }

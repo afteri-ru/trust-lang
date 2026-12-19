@@ -4,12 +4,15 @@
 
 #include "types/registry/builtin_seed_zones.hpp"
 
+#include "analysis/builtin_catalog.hpp"
+#include "types/access_policy.hpp"
 #include "types/group.hpp"
 #include "types/names/type_names.hpp"
 #include "types/registry/method_table.hpp"
 #include "types/registry/named_type_registrar.hpp"
 #include "types/registry/structural_interner.hpp"
 #include "types/registry/type_store.hpp"
+#include "types/type/method_key.hpp"
 #include "types/type_read.hpp"
 
 namespace trust {
@@ -82,18 +85,17 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     auto dictId = registerBuiltinType(z, type::Dict, Group::kDicts, 1, {}, false, TypeClass::kNonTrivial);
     z.registrar.registerBuiltinAlias(type::Dictionary, dictId);
 
-    // Политики доступа/владения: ПРЕДОБЪЯВЛЕНИЕ (интерфейс) БЕЗ реализации, cppName и include
+    // Политики доступа: ПРЕДОБЪЯВЛЕНИЕ (интерфейс) БЕЗ реализации, cppName и include
     // приходят из stdlib/core/mem.src (`AccessMutex = %trust::AccessMutex { };` и т.п.).
-    // Признак HasAttrsFlag (markAttrs) - «тип несёт атрибуты» (политика `sync`) - задаётся здесь,
-    // он ортогонален cppName/include. Имя в реестре = РЕАЛЬНОЕ имя класса (без алиасов):
-    // 2-й аргумент reftype (`@[reftype("shared", AccessMutex)@]`) резолвится через findType.
-    registerBuiltinType(z, type::AccessMutex, Group::kAccessPolicy, 1, {}, /*markAttrs=*/true, TypeClass::kNonTrivial);
-    registerBuiltinType(z, type::AccessRwMutex, Group::kAccessPolicy, 2, {}, /*markAttrs=*/true, TypeClass::kNonTrivial);
-    registerBuiltinType(z, type::AccessSingleThread, Group::kAccessPolicy, 3, {}, /*markAttrs=*/true, TypeClass::kNonTrivial);
+    // Признак HasAttrsFlag (markAttrs) - «тип несёт атрибуты» (политика `sync`).
+    // ЕДИНЫЙ перечень политик — X-macro `TRUST_ACCESS_POLICY_TABLE` (types/access_policy.hpp):
+    // регистрация и capability-таблица строятся из одного источника.
+#define TRUST_REGISTER_ACCESS_POLICY(name, data, threadSafe, singleThread) \
+    registerBuiltinType(z, type::name, Group::kAccessPolicy, data, {}, /*markAttrs=*/true, TypeClass::kNonTrivial);
+    TRUST_ACCESS_POLICY_TABLE(TRUST_REGISTER_ACCESS_POLICY)
+#undef TRUST_REGISTER_ACCESS_POLICY
     // Обёртка синхронизированной сильной ссылки (НЕ политика: Data=4 вне диапазона политик 1..3).
     registerBuiltinType(z, type::AccessShared, Group::kAccessPolicy, 4, {}, false, TypeClass::kNonTrivial);
-    // Обёртка статического эксклюзивного владения `unique` (Data=7 - НЕ политика).
-    registerBuiltinType(z, type::StaticUnique, Group::kAccessPolicy, 7, {}, false, TypeClass::kNonTrivial);
     // Владельцы handle-API ref-kind (`shared`/`weak`): маркеры для .src-реализаций методов
     // ссылочных обёрток (`has_value`/`expired`/`reset`); не номинальные шаблоны (см. REFType.md).
     registerBuiltinType(z, type::SharedHandle, Group::kStructured);
@@ -219,8 +221,29 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // пользовательским `Vector<Int64>` (дефолт-филл до 2 аргументов после загрузки `.src`).
     const TypeId shapeAlloc = z.interner.getOrCreateNativeTemplateType(allocatorTplId, {int64Id});
     const TypeId shapeVec = z.interner.getOrCreateNativeTemplateType(vectorId, {int64Id, shapeAlloc});
-    z.methods.addMethod(tensorId, "shape^", z.interner.getOrCreateFunctionType(shapeVec, {}));
-    z.methods.addMethod(sparseTensorId, "shape^", z.interner.getOrCreateFunctionType(shapeVec, {}));
+    // R68: программный core-метод получает синтетическую идентичность (DeclId) — целевое имя
+    // `shape` регистрируется в `DeclCppFacts` (seed в Pipeline/тестовом фикстуре).
+    EXPECT(builtinTensorShapeDeclId(/*sparse=*/false) != builtinTensorShapeDeclId(/*sparse=*/true) && "builtin tensor shape synthetic DeclId collision");
+    z.methods.addMethod(tensorId, "shape^", z.interner.getOrCreateFunctionType(shapeVec, {}), builtinTensorShapeDeclId(/*sparse=*/false), {}, {}, {},
+                        Visibility::Public);
+    z.methods.addMethod(sparseTensorId, "shape^", z.interner.getOrCreateFunctionType(shapeVec, {}), builtinTensorShapeDeclId(/*sparse=*/true), {}, {}, {},
+                        Visibility::Public);
+    // Shape-зависимые tensor-методы (`sum`/`matmul`/`reshape`/…): обычные методы абстрактных
+    // `:Tensor`/`:SparseTensor` в `MethodTable` (R65: кандидаты — проекции владельцев, выбор —
+    // общий `resolveCall`). Сигнатура зависит от статической формы и аргументов, поэтому запись
+    // помечена `signatureDependent` (прототип `Auto(...) -> Auto`); конкретную сигнатуру вычисляет
+    // единый вычислитель семантики (`semantic/typer/tensor_method_signature`) в общем method-пути.
+    const TypeId autoType = z.read.getType(type_generic::Auto);
+    EXPECT(autoType != INVALID_TYPE_ID && "builtin seed: Auto type is required for dependent signatures");
+    const TypeId dependentSignature = z.interner.getOrCreateFunctionType(autoType, {}, autoType);
+    for (const std::string_view name : builtinTensorMethodNames()) {
+        CallableOverload method{dependentSignature, {}, builtinTensorMethodDeclId(name)};
+        method.signatureDependent = true;
+        method.isConst = true;
+        const MethodKey key = methodKeyFromSpelling(std::string(name) + "^");
+        z.methods.addMethod(tensorId, key, method);
+        z.methods.addMethod(sparseTensorId, key, method);
+    }
 
     // Системные интерфейсы-core: стандартная функциональность на INTRINSIC-операторах языка —
     // ядро знает их как встроенные маркеры. Наличие требования проверяется общим путём

@@ -228,9 +228,9 @@ enum class MatchNarrowForm : uint8_t {
     kVariantGetIf,  ///< альтернатива набора-значения: `const T* p = std::get_if<T>(&_match)` + `const T& x = *p`
     kStaticPtrRef,  ///< `ptr<T>` статический: `_match != nullptr`, `const T& x = *_match`
     kDynamicPtrRef, ///< `ptr<T>` downcast: `const T* p = dynamic_cast<const T*>(_match)` + `const T& x = *p`
-    kStaticShared,  ///< `shared<T>` статический upcast: `_match.has_value()`, `shared<T> x = shared<T>(_match)`
-    kDynamicShared, ///< `shared<T>` downcast: `std::shared_ptr<T> p = std::dynamic_pointer_cast<T>(_match.get_shared())`, `shared<T> x =
-                    ///< shared<T>::from_shared_ptr(p)`
+    kStaticShared,  ///< `shared<T>` статический upcast: `static_cast<bool>(_match)`, `std::shared_ptr<T> x = _match`
+    kDynamicShared, ///< `shared<T>` downcast: `std::shared_ptr<T> p = std::dynamic_pointer_cast<T>(_match)`, `shared<T> x =
+                    ///< std::shared_ptr<T>(p)`
 };
 
 /// MatchStmt - оператор сопоставления (match/switch).

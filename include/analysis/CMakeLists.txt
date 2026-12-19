@@ -11,5 +11,6 @@
 trust_component(analysis
     INTERFACE
     PUBLIC_HEADERS representation_operations.hpp representation_operation_facts.hpp modes.hpp runtime_checks.hpp type_check_metadata.hpp builtin_class.hpp
-    LINK_PUBLIC trust_contract_include_dirs
+                   builtin_catalog.hpp
+    LINK_PUBLIC location_lib trust_contract_include_dirs
 )

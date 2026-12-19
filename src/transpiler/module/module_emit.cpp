@@ -2,6 +2,7 @@
 #include "transpiler/emit/decl_emit_common.hpp"
 #include "analysis/builtin_class.hpp"
 #include "transpiler/transpiler.hpp"
+#include "transpiler/emit/cpp_names.hpp"
 #include "transpiler/emit/emit_common.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/declaration_ids.hpp"
@@ -228,7 +229,8 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
                 continue;
             }
             // Именованная область `ns::` - оборачиваем в `namespace ns { ... }`.
-            const std::string nsName = utils::cppNamespacePath(text);
+            const std::string parentTrustNs = m_ectx.m_output.trustNamespaceStack.empty() ? std::string() : m_ectx.m_output.trustNamespaceStack.back();
+            const std::string nsName = namespaceCppPath(m_ectx.m_services.readTypes(), text, parentTrustNs);
             // Областные `@[include@]`/`@[link@]` — часть ИНТЕРФЕЙСА области: активируем их на время
             // эмиссии членов И эмитим безусловно. Иначе нативные импорты (не порождающие
             // C++-объявления) теряли бы заголовок области — `@[include@]` области ОБЯЗАН применяться
@@ -236,6 +238,7 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             ScopeIntegrationGuard scopeIntegration(m_ectx, sb);
             m_driver.m_includes.collectInclude(sb);
             m_driver.m_includes.collectLinkLib(sb);
+            m_ectx.m_output.trustNamespaceStack.push_back(absoluteTrustNamespacePath(parentTrustNs, text));
             m_ectx.m_output.namespaceStack.push_back(nsName);
             m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
             m_ectx.appendTo(out, m_ectx.m_output.indentPrefix() + "namespace " + nsName + " {\n");
@@ -243,6 +246,7 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             m_ectx.m_output.scopeStack.pop_back();
             m_ectx.appendTo(out, m_ectx.m_output.indentPrefix() + "}\n");
             m_ectx.m_output.namespaceStack.pop_back();
+            m_ectx.m_output.trustNamespaceStack.pop_back();
             // Вышли на глобальный уровень — сбросить хвостовую секцию (см. stmt_emit): `std::formatter`
             // для типа в `ns` обязан стоять после закрытия namespace, но ДО точек использования.
             if (m_ectx.m_output.namespaceStack.empty()) {

@@ -23,5 +23,5 @@ Point ::= :Class {
 # фаза (compile+link+run).
 
 # GEN: visibility("default")
-# GEN: Shared<int32_t> Point::S = trust::shared_wrap<int32_t>(41)
+# GEN: std::shared_ptr<int32_t> Point::S = trust::ref_from_value<std::shared_ptr<int32_t>>(41)
 # CHECK: ok

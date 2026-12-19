@@ -15,11 +15,13 @@
 #include "attrs/attr.hpp"
 #include "location/location.hpp"
 #include "location/module_index.hpp"
+#include "location/decl_id.hpp"
 #include "types/call/callable_info.hpp"
 #include "types/group.hpp"
 #include "types/inheritance.hpp"
 #include "types/type/method_key.hpp"
 #include "types/type/ref_type.hpp"
+#include "types/type/scope_role.hpp"
 #include "types/type_id.hpp"
 
 namespace trust {
@@ -52,8 +54,9 @@ enum class DefaultConstructibility : uint8_t { Unknown = 0, Constructible, NotCo
 // Нативность — свойство записи/объявления, НЕ идентичность перегрузки (симметрия со свободной
 // функцией, где это целевой факт `DeclCppFacts::cppNameOf`).
 struct MethodInfo {
-    std::vector<CallableSignature> overloads; ///< >= 1; identity + параметры + ключ суффикса (DeclId)
-    bool isNative = false;                    ///< C++-имя без манглинга
+    /// >= 1; индексы в `CallableRegistry` (единственный контейнер записей, R68/D-C2).
+    std::vector<CallableId> overloads;
+    bool isNative = false; ///< C++-имя без манглинга
 };
 
 struct TypeDescriptor {
@@ -89,6 +92,8 @@ struct TypeDescriptor {
     // types/storage_key.hpp): name остаётся display-именем, namespacePath/filePrivate/module -
     // вычисленные из ключа проекции.
     std::string namespacePath;
+    /// Роли сегментов namespacePath (внешний→внутренний): Namespace/TypeScope. Пусто — все Namespace.
+    std::vector<TypeScopeRole> scopeRoles;
     bool filePrivate{false};
     /// Protected (`_::`) module-level объявление: доступно файлам той же группы/пакета. Отличается
     /// от public (экспорт) и private (`filePrivate`) — нужно для раздельного C++-суффикса имён.
@@ -102,6 +107,13 @@ struct TypeDescriptor {
     TemplateSpecializationKind specializationKind{TemplateSpecializationKind::kNone};
     /// Default-конструируемость (см. DefaultConstructibility); Unknown по умолчанию.
     DefaultConstructibility defaultConstructibility{DefaultConstructibility::Unknown};
+    /// Финальность типа (`@[final@]` на `:Class`): наследники запрещены. Семантический факт —
+    /// нужен проверке баз в других модулях, где узел-объявление атрибута недоступен по TypeId.
+    bool isFinal{false};
+    /// Идентичность объявления типа (`DeclId`) — якорь к узлу-объявлению (R23/R66): из него
+    /// берётся область объявления для definition-site проверки границ шаблона. Ссылка на
+    /// идентичность, не копия данных объявления; заполняет семантика при привязке имени типа.
+    DeclId typeDeclaration{};
 };
 
 } // namespace trust

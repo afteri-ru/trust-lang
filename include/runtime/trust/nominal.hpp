@@ -3,7 +3,7 @@
 //
 // `Name ::= :Base;` — номинальный тип: `Nominal<Tag, Base>` даёт ОТДЕЛЬНЫЙ C++-тип (иначе
 // перегрузки, различающиеся лишь номиналом, дали бы одну C++-сигнатуру). `Tag` — маркер номинала.
-// Конверсии в обе стороны неявные: выбор перегрузки фиксируют явные `static_cast` (argCasts),
+// Конверсии в обе стороны неявные: выбор перегрузки фиксируют явные `static_cast` (`CallResolution::argumentCasts`),
 // а арифметика/инициализация/печать идут через базовое значение.
 #pragma once
 
@@ -18,10 +18,9 @@ struct Nominal {
     Base value{};
 
     Nominal() = default;
-    Nominal(Base v) : value(v) {}
-    operator Base() const {
-        return value;
-    }
+    Nominal(Base v)
+    : value(v) {}
+    operator Base() const { return value; }
 };
 
 } // namespace trust

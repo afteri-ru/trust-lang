@@ -14,6 +14,8 @@
 #include "session/context.hpp"
 #include "symbols/symbol_table.hpp"
 #include "types/access_policy.hpp"
+#include "types/type/reference_contract.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/names.hpp"
 #include "types/type_data.hpp"
 #include "types/type_id.hpp"
@@ -81,7 +83,7 @@ const FuncDecl* threadTargetOf(const AstNodeBase* arg) {
 namespace {
 
 bool isReferenceParam(TypeId paramType) {
-    return paramType != INVALID_TYPE_ID && typeRefOf(paramType) != RefType::kValue;
+    return paramType != INVALID_TYPE_ID && typeRefOf(paramType).has_value();
 }
 
 void checkThreadResultVoid(AnalysisContext& actx, const FuncDecl& fn, const FunctionTypeData& fd, std::string_view what) {
@@ -132,12 +134,14 @@ void checkThreadLaunchSignature(AnalysisContext& actx, const FuncDecl& fn, std::
             if (!hasRefType) {
                 continue;
             }
-            const RefType kind = typeRefOf(ptype);
-            if (kind != RefType::kShared && kind != RefType::kWeak) {
+            const std::optional<RefType> kind = typeRefOf(ptype);
+            const bool managedSharedOrWeak = kind.has_value() && (referenceContractOf(*kind).ownership == RefOwnership::kShared ||
+                                                                  referenceContractOf(*kind).ownership == RefOwnership::kWeak);
+            if (!managedSharedOrWeak) {
                 actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferencePointer, pd.range(), pd.text(), what);
                 continue;
             }
-            const TypeId policy = accessPolicyOf(store, ptype);
+            const TypeId policy = refAccessPolicyOf(store, ptype);
             if (marked && isSingleThreadAccessPolicy(store, policy)) {
                 actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticThreadSafe, pd.range(), pd.text());
                 continue;

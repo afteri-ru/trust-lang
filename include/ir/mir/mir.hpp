@@ -23,24 +23,27 @@ namespace trust {
 class AstNodeBase;
 
 // Единый источник: X-макрос генерирует и enum, и строковое имя операции (mirOpName ниже).
-#define TRUST_MIR_OP_NAMES(O)                                                        \
-    /* объявление места (VarDecl / цель деструктуризации / catch-binding) */         \
-    O(Declare, "declare")                                                            \
-    /* чтение места */                                                               \
-    O(Read, "read")                                                                  \
-    /* запись места (assign/incdec/append/деструктуризация) */                       \
-    O(Write, "write")                                                                \
-    /* перемещение/сброс значения места (swap, `= _`) */                             \
-    O(Move, "move")                                                                  \
-    /* вызов: site — CallExpr, place — разрешённый callee (может быть nullptr) */    \
-    O(Call, "call")                                                                  \
-    /* конец области видимости (scope — выходящий скоуп) */                          \
-    O(ScopeExit, "scope-exit")                                                       \
-    /* утверждение/посторонний контракт: site — TrustContract (kind != Invariant) */ \
-    O(Assert, "assert")                                                              \
-    /* инвариант цикла: site — TrustContract с PropertyKind::Invariant */            \
-    O(Invariant, "invariant")                                                        \
-    /* источник терминатора (только BasicBlockT::terminatorNode) */                  \
+#define TRUST_MIR_OP_NAMES(O)                                                          \
+    /* объявление места (VarDecl / цель деструктуризации / catch-binding) */           \
+    O(Declare, "declare")                                                              \
+    /* чтение места */                                                                 \
+    O(Read, "read")                                                                    \
+    /* запись места (assign/incdec/append/деструктуризация) */                         \
+    O(Write, "write")                                                                  \
+    /* перемещение/сброс значения места (swap, `= _`) */                               \
+    O(Move, "move")                                                                    \
+    /* инициализатор объявленной переменной вычислен: значение готово, представления \
+     * (dependent/weak) активируются; place/site — VarDecl */            \
+    O(InitDone, "init-done")                                                           \
+    /* вызов: site — CallExpr, place — разрешённый callee (может быть nullptr) */      \
+    O(Call, "call")                                                                    \
+    /* конец области видимости (scope — выходящий скоуп) */                            \
+    O(ScopeExit, "scope-exit")                                                         \
+    /* утверждение/посторонний контракт: site — TrustContract (kind != Invariant) */   \
+    O(Assert, "assert")                                                                \
+    /* инвариант цикла: site — TrustContract с PropertyKind::Invariant */              \
+    O(Invariant, "invariant")                                                          \
+    /* источник терминатора (только BasicBlockT::terminatorNode) */                    \
     O(Terminator, "terminator")
 
 enum class MirOp : std::uint8_t {

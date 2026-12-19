@@ -54,7 +54,7 @@
 - **⚠ `stdcpp/*.src` — точные алиасы нативных шаблонов:** `set/multiset/multimap/deque/list/forward_list/stack/
   queue/priority_queue/unordered_set/unordered_map/unordered_multiset/unordered_multimap/array` добавлены рядом с
   `string/string_view/vector/map`. Загрузка — `\\stdcpp\X();`, в `\std()` НЕ входят (по требованию).
-  Методы, возвращающие ССЫЛКУ/view на внутренние данные (`data`, `c_str`), несут `@[dependent@]`;
+  Методы, возвращающие ССЫЛКУ/view на внутренние данные (`data`, `c_str`, `chars`), несут `@[dependent@]`;
   итераторы — НЕ члены и НЕ свободные `begin/rbegin`: контейнер НЕ предоставляет фабрик обхода, курсор
   создаётся **конструктором вида** от ОДНОГО объекта: `IterForward`/`IterBidirectional`/`IterRandomAccess`
   (`IterReverseBidirectional`/`IterReverseRandomAccess` для обратного направления). C++-итератор STL не есть
@@ -130,9 +130,9 @@
 - **⚠ Системные исключения форматируемы:** `error.hpp` специализирует `std::formatter<trust::Error>`
   (печатает `what()`) — `@print("{}", e)` для пойманного `Error` компилируется; прочие типы без
   специализации `std::format` падает на `static_assert`.
-- **⚠ `trust::Shared<V>` — конвертирующий конструктор для ковариантного upcast** (`Shared<Derived>` →
-  `Shared<Base>` при `D*`→`B*`), сохраняет control block (`std::static_pointer_cast`); поддерживает
-  передачу производного в параметр базового `shared`. Синхронизированный `trust::AccessShared<V,Policy,Impl>`
+- **⚠ Ковариантный upcast `shared`** (`shared<Derived>` → `shared<Base>` при `D*`→`B*`) — штатный
+  конвертирующий конструктор `std::shared_ptr<T>`; сохраняет control block. Передача производного в
+  параметр базового `shared` разрешена. Синхронизированный `trust::AccessShared<V,Policy,Impl>`
   ковариантен на том же правиле при СОВПАДЕНИИ эффективного `Lock` (см. `core/MEMORY.md`).
 - Каждый пакет сам регистрирует свой target в `TRUST_PACKAGE_TARGETS`.
 

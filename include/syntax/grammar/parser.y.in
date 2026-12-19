@@ -463,6 +463,16 @@ type_ref_op:  ptr
                 TERM($$)->m_id = TermID::TAKE;
             }
 
+/* Композиция ссылочных видов в ОДНОМ типе: `:&*&!Int32` = `shared<unique<Int32>>`
+ * (внешний вид — левее). Цепочка строится по `m_left` (convertSeq не разворачивает `m_left`
+ * в список, поэтому вложенность сохраняется; `m_right` — список — развернул бы её). */
+type_ref_ops:  type_ref_op
+        |  type_ref_ops  type_ref_op
+            {
+                $$ = $1;
+                TERM($$)->AppendLeft(TERM($2));
+            }
+
 type_plain:  type_class
         |  type_class  LBRACKET  type_dims  RBRACKET
             {
@@ -471,13 +481,18 @@ type_plain:  type_class
             }
 
 type_name:  type_plain
-        |  COLON  type_ref_op  type_ref_core
+        |  COLON  type_ref_ops  type_ref_core
             {
-                // Префиксный оператор над типом: ':&!Int8', ':&*Int8', ':*Int8' (+ размерности).
+                // Префиксный оператор(ы) над типом: ':&!Int8', ':&*Int8', ':*Int8', композиция
+                // ':&*&!Int8' (внешний вид — левее; цепочка по m_right, ядро — в хвосте).
                 $$ = $2;
                 TERM($3)->AppendLeft(TERM($1));
                 TERM($3)->FinalizeAndTest(TermID::TYPE);
-                TERM($$)->AppendRight(TERM($3));
+                trust::TermPtr innermost = $2;
+                while (TERM(innermost) && TERM(innermost)->m_left) {
+                    innermost = TERM(innermost)->m_left;
+                }
+                TERM(innermost)->AppendRight(TERM($3));
             }
 
 type_call: type_name   call
@@ -494,6 +509,7 @@ type_item:  type_name
                 driver.markTypeRoot(TERM($$));
             }
         | type_call
+        | tmpl_ctor
         | t_tmpl_core
             {
                 // Шаблонный тип как ЗНАЧЕНИЕ (`:Box<:Int32>`) — полное покрытие сценариев:
@@ -2035,7 +2051,7 @@ assign_item:  lval
             |  ptr   assign_name  OPTIONAL
                 {
                     // `&* x? := ...`: ref-вид применяется сначала, затем optional-обёртка —
-                    // итоговый тип Optional<Shared<T>>.
+                    // итоговый тип Optional<shared<T>>.
                     $$ = $1;
                     driver.appendOptionalMarker(TERM($2), TERM($3));
                     TERM($$)->AppendRight(TERM($2));
@@ -2352,12 +2368,6 @@ block_type: block_all
             }
         
 body:  condition
-        |  tmpl_ctor
-            {
-                // Явная конструкция шаблон-типа `:Box<Int32>(...)` в позиции значения (RHS `:=`/`=`).
-                $$ = $1;
-            }
-
         |  block_type
         |  exit
 

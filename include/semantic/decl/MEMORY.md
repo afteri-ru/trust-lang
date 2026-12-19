@@ -2,7 +2,7 @@
 
 > scope: include/semantic/decl
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-22
 > review_period: 30
 
 ## Architecture
@@ -15,9 +15,19 @@ type-объявления разделены по зонам ответстве�
 `analyzeFuncDecl`. Дополнительно: `exported_signature_check`, `type_completeness`.
 
 ## Facts and invariants
+- **⚠ `@[final@]` — семантические факты на `types`, а не чтение AST:** метод — `CallableOverload::isFinal` (рядом с `isVirtual`; перегрузка владеет фактом, в т.ч. оператор-методы), тип — `TypeDescriptor::isFinal` + аксессор `TypeStore::isFinalType` (доступно и для импортированных баз, где узел-атрибут недоступен по `TypeId`). Предикат «метод виртуален» (`@[virtual@]`/`@[override@]`/`@[final@]`) — ЕДИНЫЙ `methodDeclaresVirtual` (`attr_applicability`); используется регистрацией, проверкой полиморфизма и `function_attrs`. Проверки в `record_decl_analyzer::validatePolymorphismAttrs`: `final`-метод обязан быть виртуальным; переопределение `final`-метода базы (поиск по прямым базам — `findMethodInfo` сам обходит базы и отдаёт владельца) и наследование от `final`-типа — ошибки. Кодоген печатает `final` (метод — завершающий in-class, класс — после имени).
 - **⚠ Матрица атрибутов = таблица `attrs` (`builtinAttrRule`).** `attr_applicability.cpp` — только
   тексты/проверка аргументов; `AttrCarrier` — `trust::AttrCarrier` (алиас в semantic). `include`/`link`/`cpp_std`
   помечены `m_scopeLevel`; functional-атрибуты — `m_functional` (оба флага — из таблицы).
+- **⚠ Разметка `@[dependent@]`/`@[releases@]` методов типов:** методы `:Class`/record/`::-` НЕ обходит
+  `FuncDeclAnalyzer` (ClassDecl/StructDecl — `doSkip` в name resolution); их метки по `DeclId` ставят
+  `record_decl_analyzer`/`class_decl_analyzer`, у `=`-реализаций builtin — `type_decl_analyzer`. Ключ —
+  `DeclId` (`f.declId()`), в `MethodTable::addBuiltinMethod` он же кладётся в `CallableOverload::decl`.
+  Применимость проверяет единая `applyMethodAnalyticAttrs` (`type_declaration`): `@[container@]` — только
+  на шаблоне (диагностика на типе/методе/поле/функции); `@[releases@]` — метод любого типа (класс или
+  контейнер), безусловно сбрасывающий зависимое состояние получателя. Метки ставятся ПОСЛЕ успешной
+  регистрации сигнатуры. Оператор-метод получает реальный `DeclId` (`f.declId()`, R68); `@[dependent@]`/`@[releases@]` на
+  операторе диагностируются по `f.m_isOperator` (`SemanticAttributeIsNotSupported`), а не принимаются молча.
 
 - **⚠ Базовые инициализаторы конструктора:** ведущие операторы `:Base(args);` в теле конструктора до его анализа — это `FuncDecl::m_baseInits` (DictLiteralNode prefix, `resultState` = базовый TypeId); валидируются как прямые базы и эмитятся в C++ mem-initializer-list (`sig.trail += " : Base(args)"`), не как выражения тела.
 - **⚠ Adoption (`Name ::- TTemplate<:Arg> { }`) — привязка к инстансу trust-шаблона без смены TypeId:**
@@ -75,7 +85,7 @@ type-объявления разделены по зонам ответстве�
   изменяемый массив); неизвестные/нативные типы остаются вердикту C++ `static_assert` (R4 — layout не
   моделируется). Шаблон-классы: класс-скоуп до резолва баз; конструктор `Box(...)` — по
   типу-цели. `@[virtual@]`/`@[override@]` — реализованы: `virtual`-метод (тело опционально; без тела →
-  C++ `= 0`), `override` проверяется против виртуального метода базы (`CallableSignature::isVirtual`).
+  C++ `= 0`), `override` проверяется против виртуального метода базы (`CallableOverload::isVirtual`).
   `@[virtual@]` допустим и на члене `::-`-импорта нативного класса (носитель `NativeMember`): это ОПИСАНИЕ
   существующего C++-контракта (объявление не эмитится), по нему проверяется `@[override@]` trust-наследника.
   Конструктор — член с именем КЛАССА, деструктор — `~Имя` (маркер `~` восстанавливается в `FuncDecl`;
@@ -222,6 +232,8 @@ type-объявления разделены по зонам ответстве�
   `record_decl_analyzer` (конструктор с 0 обязательных параметров / отсутствие конструкторов + default-базы;
   нативные и шаблонные — Unknown). Наследник прямой `NotConstructible`-базы диагностируется семантически
   (`SemanticBaseNoDefaultConstructor`) до C++; `Base.field = v` в конструкторе — Warning `-Wbase-field-init`.
+
+- **⚠ Z18 `FuncDeclAnalyzer::checkTypeScopeExtension` (R65):** свободная функция в области имени типа-получателя (`Type:: { ... }`) — член типа: контракт `@[supersede@]` (коллизия сигнатуры с членом без атрибута → `SemanticSupersedeAttributeRequired`; атрибут без члена → `SemanticSupersedeNoTarget`; атрибут вне type-scope → `SemanticSupersedeNotMember`; успешная замена → Warning `MemberSuperseded`); в `analyzeFuncDecl` после `registerFuncSymbol`; члены классов (`insideTypeBody`) и операторы не проверяются. Обычная свободная функция вне области имени типа — не член и через точку не вызывается.
 
 ## Relations
 

@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --cpp-standard=c++17 --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `atomic<shared<T>>` требует C++20 (std::atomic<std::shared_ptr<T>>).
+\std();
+\atomic();
+:S ::- :@[reftype("shared")@] Int32;
+f(a: atomic<S>): Int32 := { @return 0; }
+
+# CHECK: requires c++20

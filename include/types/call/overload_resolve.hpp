@@ -18,6 +18,7 @@
 #include "types/subst/template_subst.hpp"
 #include "types/group.hpp"
 #include "types/type_system.hpp"
+#include "types/call/argument_rank.hpp"
 #include "types/call/template_unify.hpp"
 #include "types/call/function_type_match.hpp"
 #include "types/type_id.hpp"
@@ -38,254 +39,15 @@
 
 namespace trust {
 
-/// Единая шкала рангов неявной конверсии аргумента. Тир — обычное упорядоченное перечисление
-/// (`Tier`, порядок объявления = приоритет); числовой ранг вычисляется как
-/// `rank = tier * kTierStride + width`, где width — вторичный ключ (ширина цели). Any-подобные —
-/// последний тир: они остаются жизнеспособными, но никогда не побеждают конкретную конверсию.
-namespace conversion_rank {
-
-/// Тир неявной конверсии, от лучшего к худшему. Числовой порядок задаётся ПОРЯДКОМ объявления
-/// (C++-модель; trust-специфичные Representation/AnyLike - в конце).
-enum class Tier : uint8_t {
-    kExact,          ///< точное совпадение Trust-типов
-    kPromotion,      ///< integral/floating promotion (8/16 -> 32, float -> double)
-    kWidening,       ///< расширение/смена знаковости к более широкому; derived -> base; AP widen
-    kCrossNumeric,   ///< int -> float; machine number -> arbitrary precision
-    kNarrowing,      ///< сужение / равная ширина со сменой знаковости / float -> int
-    kRepresentation, ///< номинальный алиас <-> база для НЕчисловых типов (числовые - по underlying выше)
-    kAnyLike,        ///< параметр/аргумент неизвестен или `:Any` (всегда последний)
+/// Уровень предпочтения кандидата в едином наборе вызова (R65): `kSupersede` — член типа,
+/// явно заменяющий существующее определение члена (`@[supersede@]`); он побеждает заменяемый
+/// член, если жизнеспособен. `kNormal` — прочие кандидаты (члены типа и type-scope расширения
+/// ранжируются обычным overload resolution). Кандидаты более низкого уровня ранжируются только
+/// при отсутствии жизнеспособных кандидатов более высокого уровня.
+enum class OverloadPreference : std::uint8_t {
+    kNormal = 0,
+    kSupersede = 1,
 };
-
-/// Шаг между тирами: оставляет место для вторичного ключа (ширина цели, 0..255).
-constexpr int kTierStride = 1000;
-/// Конверсия невозможна (кандидат отбрасывается).
-constexpr int kNotViable = -1;
-
-/// Ранг = tier * stride + width (меньше - лучше). Ширина - вторичный ключ («более узкая цель
-/// предпочтительнее», как в C++).
-[[nodiscard]] constexpr int rank(Tier tier, int width = 0) noexcept {
-    return static_cast<int>(tier) * kTierStride + width;
-}
-static_assert(kTierStride > 255, "tier stride must exceed the width secondary key");
-
-} // namespace conversion_rank
-
-/// Ранг конверсии аргумента (from) в параметр (to). `conversion_rank::kNotViable` = кандидат
-/// нежизнеспособен; меньше - лучше. Exact сравнивается по НОМИНАЛЬНОЙ Trust-identity; числовые
-/// тиры классифицируются по underlying (см. `conversion_rank`).
-inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId to) {
-    // Неизвестный тип аргумента (ошибка уже диагностирована выше) не должен превращаться в
-    // каскад: он остаётся жизнеспособным с низшим рангом. Нетипизированный параметр (`INVALID`
-    // в сигнатуре) кодоген трактует как `:Any`, поэтому он также принимает всё.
-    if (from == INVALID_TYPE_ID || to == INVALID_TYPE_ID || isAutoType(from, reg) || isAutoType(to, reg)) {
-        return conversion_rank::rank(conversion_rank::Tier::kAnyLike);
-    }
-    // Ref-involved конверсия корня: разрешение/запрет — ЕДИНЫЙ вход `refConversionRule` (R64);
-    // ранг ниже учитывает точные правила связывания (lvalue-привязка, pointee).
-    {
-        const TypeId fromCanonical = reg.store().desugaredTypeId(from);
-        const TypeId toCanonical = reg.store().desugaredTypeId(to);
-        const RefType fromKind = typeRefOf(fromCanonical);
-        const RefType toKind = typeRefOf(toCanonical);
-        // Указатель на функцию → функциональное значение — отдельное правило совместимости
-        // сигнатур (`functionValueTypesCompatible`), не ref-конверсия.
-        const bool toFunctionalValue = toKind == RefType::kValue && reg.store().getTypeDataAs<FunctionTypeData>(toCanonical) != nullptr;
-        if (!toFunctionalValue && (fromKind != RefType::kValue || toKind != RefType::kValue) && !refConversionRule(reg, from, to).allowed) {
-            return conversion_rank::kNotViable;
-        }
-    }
-    // Нативный ссылочный параметр (`@[reftype("ref")@]`/dependent, C++ `T&`): аргумент связывается
-    // с lvalue-ссылкой на pointee (C++-binding lvalue→T&). Ранг — по pointee; прочие виды ссылок
-    // (`ptr`/`rref`/`shared`/…) сохраняют собственную классификацию. Позволяет свободному
-    // мутирующему оператору (`+=`) получать изменяемую ссылку-получателя (R1: единая точка
-    // ранжирования).
-    {
-        const RefType refKind = typeRefOf(reg.store().desugaredTypeId(to));
-        if (refKind == RefType::kRef || refKind == RefType::kDependent) {
-            const TypeId pointee = reg.store().getPointeeType(reg.store().desugaredTypeId(to));
-            if (pointee != INVALID_TYPE_ID) {
-                const int pointeeRank = overloadConversionRank(reg, from, pointee);
-                if (pointeeRank < 0) {
-                    return pointeeRank;
-                }
-                // lvalue→T& связывается только reference-СОВМЕСТИМЫМ lvalue: арифметическая конверсия
-                // (Int8→Int32 и т.п.) даёт ВРЕМЕННОЕ значение, а не ссылку — C++-биндинг невалиден, и
-                // кодоген не вправе эмитить `static_cast<T&>(...)` между разными типами (TL-B008).
-                const TypeId fromCanonical = reg.store().desugaredTypeId(from);
-                const RefType fromKind = typeRefOf(fromCanonical);
-                const TypeId fromBase = (fromKind == RefType::kRef || fromKind == RefType::kDependent) ? reg.store().getPointeeType(fromCanonical) : from;
-                if (fromBase != INVALID_TYPE_ID && isArithmeticGroup(reg.groupOf(fromBase)) && isArithmeticGroup(reg.groupOf(pointee)) &&
-                    !reg.identity().sameSemanticType(fromBase, pointee)) {
-                    return conversion_rank::kNotViable;
-                }
-                return pointeeRank;
-            }
-        }
-    }
-    // Аргумент-ссылка (`ref`/dependent view): чтение view даёт pointee (C++ lvalue→value). Зеркало
-    // блока выше (ссылочный ПАРАМЕТР). Без него ref-аргумент не связывается с параметром-значением —
-    // напр. `std::string::compare(ref string)` или `std::filesystem::path::compare(replacement)`.
-    {
-        const RefType fromKind = typeRefOf(reg.store().desugaredTypeId(from));
-        if (fromKind == RefType::kRef || fromKind == RefType::kDependent) {
-            const TypeId pointee = reg.store().getPointeeType(reg.store().desugaredTypeId(from));
-            if (pointee != INVALID_TYPE_ID) {
-                return overloadConversionRank(reg, pointee, to);
-            }
-        }
-    }
-    const TypeId fc = reg.store().identityOf(from, TypeIdentityScope::kCanonical);
-    const TypeId tc = reg.store().identityOf(to, TypeIdentityScope::kCanonical);
-    // Exact match — НОМИНАЛЬНАЯ Trust-идентичность (пользовательский алиас отличен от базы;
-    // встроенные representation-алиасы раскрываются). `:Any` — КОНКРЕТНЫЙ тип, поэтому
-    // `Any -> Any` exact. Канонические fc/tc ниже используются и для классификации числовых
-    // конверсий. Проверка `:Any`-правил идёт ПОСЛЕ exact.
-    const FunctionIdentity& identity = reg.identity();
-    if (identity.sameSemanticType(from, to)) {
-        return conversion_rank::rank(conversion_rank::Tier::kExact);
-    }
-    // Функциональное значение-цель (`std::function<...>`) принимает адрес функции с совместимой
-    // сигнатурой (C++-конверсия указателя/ссылки на функцию). Обратная конверсия НЕ разрешена:
-    // функциональное значение (возможно, с захватами) не становится указателем на функцию.
-    const TypeId toCanonical = reg.store().desugaredTypeId(to);
-    if (typeRefOf(toCanonical) == RefType::kValue && reg.store().getTypeDataAs<FunctionTypeData>(toCanonical) != nullptr) {
-        if (const std::optional<TypeId> fromSignature = callableSignatureOf(reg, from);
-            fromSignature.has_value() && functionValueTypesCompatible(reg, *fromSignature, to)) {
-            return conversion_rank::rank(conversion_rank::Tier::kExact);
-        }
-    }
-    if (isAnyType(to, reg)) {
-        // Closure-значение нельзя положить в `:Any`: у анонимного closure-типа нет C++-имени для
-        // trust-тега носителя (явная ошибка, не тихая подмена).
-        if (reg.store().isClosureType(reg.store().desugaredTypeId(from))) {
-            return conversion_rank::kNotViable;
-        }
-        return conversion_rank::rank(conversion_rank::Tier::kAnyLike); // параметр `:Any` принимает любой тип
-    }
-    // `:Any` — конкретный тип (`std::any`) БЕЗ неявной конверсии в другие типы: передача
-    // Any-значения в конкретный параметр нежизнеспособна (явная конверсия на call-site -
-    // отдельная функциональность, а не silent fallback).
-    if (isAnyType(from, reg)) {
-        return conversion_rank::kNotViable;
-    }
-    // Параметр Optional<T> принимает значение, конвертируемое во внутренний T
-    // (`f(a? : Int32)` ← `5`), как assignment `Optional<T> ← T`.
-    const auto* toOpt = reg.store().getTypeDataAs<NativeTemplateTypeData>(reg.store().desugaredTypeId(to));
-    if (toOpt != nullptr && toOpt->templateOf != INVALID_TYPE_ID && toOpt->args.size() == 1) {
-        const auto optionalBase = reg.findType(type_category::Optional);
-        if (optionalBase.has_value() && reg.store().desugaredTypeId(toOpt->templateOf) == reg.store().desugaredTypeId(*optionalBase)) {
-            return overloadConversionRank(reg, from, toOpt->args[0]);
-        }
-    }
-    // Ковариантность умных/сырых ссылок: `shared<D>`→`shared<B>`, `ptr<D>`→`ptr<B>` (как
-    // `std::shared_ptr<D>`→`std::shared_ptr<B>`); владение/control block сохраняются, динамический
-    // тип не срезается. ЕДИНЫЙ владелец правила — `isCovariantRefConversion` (types/type_subtype.hpp);
-    // второй реализации (локального блока) нет.
-    if (isCovariantRefConversion(reg, fc, tc)) {
-        return conversion_rank::rank(conversion_rank::Tier::kExact);
-    }
-    const Group fg = typeGroupOf(fc);
-    const Group tg = typeGroupOf(tc);
-    const uint8_t fw = typeDataOf(fc);
-    const uint8_t tw = typeDataOf(tc);
-    const bool fInt = (fg == Group::kIntegers || fg == Group::kUnsigned);
-    const bool tInt = (tg == Group::kIntegers || tg == Group::kUnsigned);
-    // Произвольная точность (BigInteger/Rational): машинное число → AP (конструктор, C++-неявно);
-    // BigInteger→Rational - расширение, Rational→BigInteger - сужение.
-    const bool fAP = (fg == Group::kArbitraryPrecision);
-    const bool tAP = (tg == Group::kArbitraryPrecision);
-    if (tAP) {
-        const TypeId rat = reg.store().desugaredTypeId(reg.getType(type::Rational));
-        if (fAP) {
-            const bool fRat = (fc == rat);
-            const bool tRat = (tc == rat);
-            if (fRat && !tRat) {
-                return conversion_rank::rank(conversion_rank::Tier::kNarrowing); // Rational -> BigInteger (сужение)
-            }
-            if (!fRat && tRat) {
-                return conversion_rank::rank(conversion_rank::Tier::kWidening); // BigInteger -> Rational (расширение)
-            }
-            return conversion_rank::rank(conversion_rank::Tier::kWidening);
-        }
-        if (fInt || fg == Group::kNumbers || fg == Group::kLogical) {
-            return conversion_rank::rank(conversion_rank::Tier::kCrossNumeric, fw); // машинное число -> BigInteger/Rational
-        }
-        return conversion_rank::kNotViable;
-    }
-    if (fAP) {
-        return conversion_rank::kNotViable; // BigInteger/Rational -> конкретный машинный тип
-    }
-    // Числовые конверсии: модель ЗЕРКАЛИТ допустимые C++ неявные конверсии (включая сужение и
-    // смену знаковости) - анализатор РЕШАЕТ, но не запрещает их. Ранг: exact < промоция <
-    // расширение < int→float < сужение/знаковость. Меньше - лучше.
-    if (fInt && tInt) {
-        if (fg == tg && tw > fw) {
-            const auto tier = (fw < 32 && tw >= 32) ? conversion_rank::Tier::kPromotion : conversion_rank::Tier::kWidening;
-            return conversion_rank::rank(tier, tw);
-        }
-        if (fg != tg && tw > fw) {
-            return conversion_rank::rank(conversion_rank::Tier::kWidening, tw); // к более широкому (смена знаковости)
-        }
-        return conversion_rank::rank(conversion_rank::Tier::kNarrowing, fw); // сужение или равная ширина
-    }
-    if (fg == Group::kNumbers && tg == Group::kNumbers) {
-        return (tw > fw) ? conversion_rank::rank(conversion_rank::Tier::kPromotion, tw) : conversion_rank::rank(conversion_rank::Tier::kNarrowing, fw);
-    }
-    if (fInt && tg == Group::kNumbers) {
-        return (tw >= fw) ? conversion_rank::rank(conversion_rank::Tier::kCrossNumeric, tw) : conversion_rank::rank(conversion_rank::Tier::kNarrowing, fw);
-    }
-    if (fg == Group::kNumbers && tInt) {
-        return conversion_rank::rank(conversion_rank::Tier::kNarrowing, fw); // float -> int (C++-совместимо)
-    }
-    // Производный Record-класс → базовый (C++-совместимое неявное преобразование).
-    if (reg.store().isRecordType(fc)) {
-        std::vector<TypeId> pending;
-        for (const BaseClass& base : reg.store().basesOf(fc)) {
-            pending.push_back(base.type);
-        }
-        // visited: наследование может быть ромбовидным (и в пределе циклическим) - без защиты
-        // обход повторяет базовые классы экспоненциально/зацикливается.
-        std::vector<TypeId> visited;
-        while (!pending.empty()) {
-            const TypeId b = reg.store().desugaredTypeId(pending.back());
-            pending.pop_back();
-            bool seen = false;
-            for (const TypeId v : visited) {
-                if (v == b) {
-                    seen = true;
-                    break;
-                }
-            }
-            if (seen) {
-                continue;
-            }
-            visited.push_back(b);
-            if (b == tc) {
-                return conversion_rank::rank(conversion_rank::Tier::kWidening); // derived -> base
-            }
-            for (const BaseClass& base : reg.store().basesOf(b)) {
-                pending.push_back(base.type);
-            }
-        }
-    }
-    // Номинальный алиас и его представление совпадают (fc == tc), но Trust-типы различны:
-    // конверсия представления (record/прочие нечисловые алиасы); хуже любой числовой.
-    // Строковый литерал → элемент-`Char` СВОЕЙ семьи: конверсия реализуется в месте использования
-    // (только односимвольный литерал — её проверяет постконтроль `checkArgumentFamilyMismatch`).
-    // Тир ниже exact, поэтому строковая перегрузка (`Str<Elem>`) всегда предпочтительнее; несемейные
-    // группы и неустановленное семейство (Data=0 у `Str<T>`) — нежизнеспособны.
-    if (fg == Group::kStrings && tg == Group::kChars) {
-        const std::uint8_t fromFam = reg.store().stringFamilyOf(fc);
-        const std::uint8_t toFam = reg.store().stringFamilyCodeOf(tc);
-        if (fromFam != 0 && fromFam == toFam) {
-            return conversion_rank::rank(conversion_rank::Tier::kRepresentation);
-        }
-    }
-    if (fc == tc) {
-        return conversion_rank::rank(conversion_rank::Tier::kRepresentation);
-    }
-    return conversion_rank::kNotViable; // несовместимые категории
-}
 
 /// Результат разрешения перегрузки (один тип для всех форм вызова).
 struct OverloadResolution {
@@ -298,6 +60,9 @@ struct OverloadResolution {
     /// развёрнут. Для non-generic совпадает с `chosen`. INVALID — инстанциация невозможна.
     TypeId effectiveSig = INVALID_TYPE_ID;
     TemplateBindings bindings;
+    /// Привязка хотя бы одного типового параметра получена из ЦЕЛЕВОГО типа возврата
+    /// (`OverloadCandidate::expectedReturn`): C++-вывод из аргументов такие случаи не покрывает.
+    bool targetDirected = false;
     std::vector<TypeId> ambiguous; ///< Несравнимые ЛУЧШИЕ кандидаты (непусто ⟺ ambiguous).
     enum class Failure {
         None,
@@ -317,43 +82,30 @@ struct OverloadResolution {
     TypeId failedParam = INVALID_TYPE_ID;
     /// Детализация отказа (для BoundViolation — какого члена/типа не хватает); пусто — без деталей.
     std::string failureDetail;
+    /// Уровень предпочтения, из которого сделан выбор/обнаружена неоднозначность: `kSupersede` —
+    /// ранжировались кандидаты с явной заменой члена (`@[supersede@]`), `kNormal` — прочие.
+    OverloadPreference resolvedPreference = OverloadPreference::kNormal;
+    /// Были жизнеспособные кандидаты более низкого уровня, подавленные выбором более высокого
+    /// (явная замена члена подавила заменяемый член).
+    bool suppressedLowerTier = false;
 };
 
-/// Один кандидат вызова. Форма вызова (свободная функция/метод/оператор) влияет только на
-/// СПОСОБ заполнения `arguments` (позиционно или после named/default binding) и на флаг
-/// `templateAware`; сам выбор — один алгоритм для всех форм.
-/// Один аргумент кандидата: тип значения + целевой тип параметра в его СЛОТЕ.
-/// `ranked=false` — подставленный default (в C++ conversion ranking не участвует, но остаётся
-/// в каноническом списке для эмиссии полного вызова).
-struct OverloadArgument {
-    TypeId type{INVALID_TYPE_ID};
-    TypeId target{INVALID_TYPE_ID};
-    bool ranked = true;
-    /// Элемент-тип ОДНОСИМВОЛЬНОГО строкового литерала в этой позиции (INVALID — не такой литерал).
-    /// Факт о позиции, а не о типе: используется tie-break'ом `overloadArgumentRank` (Char/StrChar).
-    TypeId charLiteralElement{INVALID_TYPE_ID};
-};
+/// Неявный объект member-формы (C++ [over.match.oper]): самостоятельный компонент ранжирования,
+/// НЕ является позиционным аргументом `arguments`. `receiver` — фактический тип получателя;
+/// `parameter` — объявленный тип неявного объекта (номинальный владелец-класс либо поверхность
+/// структурного builtin-контейнера; INVALID ⇒ точный получатель).
+struct ImplicitObject {
+    TypeId receiver = INVALID_TYPE_ID;
+    TypeId parameter = INVALID_TYPE_ID;
 
-/// Ранг конверсии аргумента с учётом односимвольного строкового литерала (Char/StrChar).
-/// Литерал длины 1 (`arg.charLiteralElement` — его элемент-тип СВОЕЙ семьи) неявно конвертируется и в
-/// `Char` СВОЕЙ семьи (эта цель становится ТОЧНОЙ), и в свою строку (`StrChar`, тоже exact) — если
-/// присутствуют ОБЕ перегрузки, выбор НЕОДНОЗНАЧЕН (ошибка), а не «тихий» каст: ранги Char- и
-/// string-цели в этом случае равны. Длина >1 флага не ставит → идёт общим путём (побеждает `StrChar`).
-inline int overloadArgumentRank(const TypeReadModel& reg, const OverloadArgument& arg, TypeId target) {
-    if (arg.charLiteralElement != INVALID_TYPE_ID) {
-        const TypeId tc = reg.store().desugaredTypeId(target);
-        const Group tg = typeGroupOf(tc);
-        const std::uint8_t family = reg.store().stringFamilyCodeOf(arg.charLiteralElement);
-        if (family != 0 && tg == Group::kChars && reg.store().stringFamilyCodeOf(tc) == family) {
-            return conversion_rank::rank(conversion_rank::Tier::kExact);
-        }
-    }
-    return overloadConversionRank(reg, arg.type, target);
-}
+    [[nodiscard]] bool present() const noexcept { return receiver != INVALID_TYPE_ID; }
+    [[nodiscard]] TypeId rankedParameter() const noexcept { return parameter != INVALID_TYPE_ID ? parameter : receiver; }
+};
 
 struct OverloadCandidate {
     TypeId declaredSig = INVALID_TYPE_ID;
     /// Аргументы в каноническом порядке параметров (после binding, если он применялся).
+    /// Неявный объект member-формы хранится отдельно (`implicitObject`), НЕ в `arguments`.
     std::vector<OverloadArgument> arguments;
     /// Минимум явно переданных позиций (для defaults; 0 = полная арность).
     std::size_t requiredCount = 0;
@@ -361,26 +113,46 @@ struct OverloadCandidate {
     bool templateAware = false;
     /// Разрешить хвостовые default-параметры (bound-путь).
     bool allowDefaults = false;
-    /// Тип, объявивший member-оператор: `arguments[0]` - получатель, неявный object-параметр
-    /// имеет тип `objectOwner` (объявленные параметры выровнены с `arguments[1..]`).
-    /// INVALID - кандидат без неявного объекта (free-форма). Позволяет ранжировать member и
-    /// free формы в ОДНОМ наборе (C++ [over.match.oper]).
-    TypeId objectOwner = INVALID_TYPE_ID;
+    /// Исходный индекс объявления в наборе вызывающего (до фильтрации кандидатов binding'ом):
+    /// `OverloadResolution::chosenIndex` индексирует поданный массив кандидатов, а не владельца.
+    std::size_t sourceIndex = 0;
+    /// Неявный объект member-формы: отдельный компонент ранжирования (не `arguments[0]`).
+    /// INVALID(receiver)/`present()==false` — кандидат без неявного объекта (free-форма).
+    ImplicitObject implicitObject;
+    /// Целевой (ожидаемый) тип выражения вызова: если задан, объявленный возврат унифицируется с
+    /// ним и параметры, встречающиеся в возврате, выводятся из цели (в т.ч. «только в возврате»).
+    TypeId expectedReturn = INVALID_TYPE_ID;
+    /// Уровень предпочтения кандидата (`OverloadPreference`): явная замена члена (`@[supersede@]`)
+    /// побеждает заменяемый член; прочие кандидаты ранжируются обычным overload resolution.
+    OverloadPreference preference = OverloadPreference::kNormal;
 
     OverloadCandidate() = default;
     /// Позиционный кандидат: все аргументы переданы явно (ranked=true), цели — из сигнатуры.
-    OverloadCandidate(TypeId sig, std::vector<TypeId> types, std::size_t required, bool templateAware_, bool allowDefaults_, TypeId owner = INVALID_TYPE_ID)
+    OverloadCandidate(TypeId sig, std::vector<TypeId> types, std::size_t required, bool templateAware_, bool allowDefaults_,
+                      ImplicitObject implicitObject_ = {})
     : declaredSig(sig)
     , requiredCount(required)
     , templateAware(templateAware_)
     , allowDefaults(allowDefaults_)
-    , objectOwner(owner) {
+    , implicitObject(implicitObject_) {
         arguments.reserve(types.size());
         for (const TypeId type : types) {
             arguments.push_back(OverloadArgument{type, INVALID_TYPE_ID, true});
         }
     }
 };
+
+/// Типы аргументов кандидата в порядке объявленных параметров. Для template-унификации и
+/// инстанцирования нужна полная арность, поэтому подставленные defaults входят, хотя в
+/// ранжировании (`ranked`) не участвуют. Неявный объект сюда не входит (он отдельный компонент).
+[[nodiscard]] inline std::vector<TypeId> rankedDeclaredArgTypes(const OverloadCandidate& cand) {
+    std::vector<TypeId> types;
+    types.reserve(cand.arguments.size());
+    for (const OverloadArgument& argument : cand.arguments) {
+        types.push_back(argument.type);
+    }
+    return types;
+}
 
 /// Кандидат с уже вычисленными рангами аргументов (общая часть всех путей).
 struct OverloadRankedCandidate {
@@ -487,12 +259,13 @@ inline OverloadResolution chooseBestOverload(std::vector<OverloadRankedCandidate
 
 /// ЕДИНЫЙ путь РАНЖИРОВАНИЯ/ВЫБОРА кандидата для всех форм вызова (free/method/operator/[]/()).
 /// Кандидаты отличаются только заполнением `arguments` (позиционно/после binding), флагом
-/// `templateAware` и неявным object-параметром member-формы (`objectOwner`); алгоритм один.
+/// `templateAware` и неявным объектом member-формы (`implicitObject`); алгоритм один.
 /// ⚠ READ-ONLY: унификация и ранги БЕЗ подстановки и БЕЗ интернирования (StructuralInterner сюда
 /// не передаётся — DoD). Шаблонная позиция после успешной унификации ранжируется `kExact`;
 /// конкретная (без TemplateParam) — напрямую через `overloadConversionRank`. `effectiveSig` здесь
 /// НЕ строится; инстанцирование — отдельный шаг (`resolveCall`).
-inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::span<const OverloadCandidate> candidates) {
+inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::span<const OverloadCandidate> candidates,
+                                              const BoundFreeExtensionProvider& freeExtensions) {
     OverloadResolution res;
     struct Prepared {
         OverloadCandidate cand;
@@ -519,22 +292,20 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
         const bool variadic = (fd->variadicType != INVALID_TYPE_ID);
         const std::size_t nargs = std::count_if(cand.arguments.begin(), cand.arguments.end(), [](const OverloadArgument& a) { return a.ranked; });
         TemplateDeduction ded;
+        ded.freeExtensions = &freeExtensions;
         bool generic = false;
         std::vector<int> ranks;
 
         if (cand.templateAware) {
-            // Member-форма с собственными типовыми параметрами (generic-оператор): неявный объект —
-            // `arguments[0]`, объявленные параметры выровнены с `arguments[1..]` (C++ [over.match.oper]).
-            const std::size_t objectOffset = (cand.objectOwner != INVALID_TYPE_ID) ? 1 : 0;
-            std::vector<TypeId> declaredArgTypes;
-            declaredArgTypes.reserve(cand.arguments.size());
-            for (std::size_t i = objectOffset; i < cand.arguments.size(); ++i) {
-                if (cand.arguments[i].ranked) {
-                    declaredArgTypes.push_back(cand.arguments[i].type);
-                }
+            // Неявный объект member-формы ранжируется отдельным компонентом (не `arguments[0]`);
+            // `arguments` — только объявленные параметры.
+            std::vector<TypeId> declaredArgTypes = rankedDeclaredArgTypes(cand);
+            std::vector<std::uint8_t> deduceSlots(declaredArgTypes.size(), 1);
+            for (std::size_t i = 0; i < cand.arguments.size(); ++i) {
+                deduceSlots[i] = cand.arguments[i].ranked ? 1 : 0;
             }
             const std::span<const TypeId> declaredArgs(declaredArgTypes);
-            if (!unifyTemplateSignature(reg, sig, declaredArgs, ded)) {
+            if (!unifyTemplateSignature(reg, sig, declaredArgs, ded, cand.expectedReturn, deduceSlots)) {
                 if (ded.status == TemplateDeduction::Status::Conflict) {
                     sawConflict = true;
                 } else if (ded.status == TemplateDeduction::Status::Unbound) {
@@ -555,14 +326,14 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
             collectTemplateParams(reg, sig, typeParams);
             generic = !typeParams.empty();
             bool ok = true;
-            // Неявный объект ранжируется как обычный параметр (точная форма — exact).
-            for (std::size_t i = 0; i < objectOffset && ok; ++i) {
-                const int k = overloadConversionRank(reg, cand.arguments[i].type, cand.objectOwner);
+            // Неявный объект — отдельный компонент ранжирования (C++ [over.match.oper]).
+            if (cand.implicitObject.present()) {
+                const int k = overloadConversionRank(reg, cand.implicitObject.receiver, cand.implicitObject.rankedParameter());
                 if (k < 0) {
                     ok = false;
-                    break;
+                } else {
+                    ranks.push_back(k);
                 }
-                ranks.push_back(k);
             }
             // Read-only: реестр здесь не мутируется, но поля держим в локальных копиях как
             // защиту от будущего интернирования (дескрипторы живут в deque - адреса стабильны).
@@ -570,19 +341,26 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
             const TypeId variadicType = fd->variadicType;
             const bool hasPack = fd->paramPackType != INVALID_TYPE_ID;
             const std::size_t fixed = paramTypes.size();
-            for (std::size_t i = objectOffset; i < cand.arguments.size() && ok; ++i) {
+            for (std::size_t i = 0; i < cand.arguments.size() && ok; ++i) {
                 if (!cand.arguments[i].ranked) {
                     continue;
                 }
-                const std::size_t pos = i - objectOffset;
+                const std::size_t pos = i;
                 if (pos < fixed) {
                     // ⚠ Read-only: БЕЗ подстановки/интернирования на этапе выбора. Шаблонная
                     // позиция после успешной унификации — exact (подставленный тип канонически
-                    // равен аргументу); конкретная позиция ранжируется напрямую.
-                    std::vector<TypeId> pparams;
-                    collectTemplateParams(reg, paramTypes[pos], pparams);
-                    const int k =
-                        pparams.empty() ? overloadArgumentRank(reg, cand.arguments[i], paramTypes[pos]) : conversion_rank::rank(conversion_rank::Tier::kExact);
+                    // равен аргументу); конкретная позиция ранжируется напрямую. Голой позиции,
+                    // связанной ЦЕЛЬЮ, ранг даёт фактическая конверсия к связанному типу.
+                    int k = conversion_rank::rank(conversion_rank::Tier::kExact);
+                    if (const TypeId bound = targetBoundBareParamType(reg, ded, paramTypes[pos]); bound != INVALID_TYPE_ID) {
+                        k = overloadArgumentRank(reg, cand.arguments[i], bound);
+                    } else {
+                        std::vector<TypeId> pparams;
+                        collectTemplateParams(reg, paramTypes[pos], pparams);
+                        if (pparams.empty()) {
+                            k = overloadArgumentRank(reg, cand.arguments[i], paramTypes[pos]);
+                        }
+                    }
                     if (k < 0) {
                         ok = false;
                         break;
@@ -612,10 +390,9 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                 sawPackWithoutTemplate = true;
                 continue;
             }
-            // Member-форма: `arguments[0]` - неявный object-параметр объявившего типа,
-            // объявленные параметры выровнены с `arguments[1..]` (C++ [over.match.oper]).
-            const std::size_t implicitObject = (cand.objectOwner != INVALID_TYPE_ID) ? 1 : 0;
-            const std::size_t declaredParams = fd->paramTypes.size() + implicitObject;
+            // Неявный объект member-формы — отдельный компонент ранжирования; `arguments` — только
+            // объявленные параметры (выровнены с `paramTypes[0..]`).
+            const std::size_t declaredParams = fd->paramTypes.size();
             bool arityOk = true;
             if (cand.allowDefaults) {
                 arityOk = !(nargs < cand.requiredCount || (!variadic && nargs > declaredParams));
@@ -629,6 +406,14 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                 continue;
             }
             bool ok = true;
+            if (cand.implicitObject.present()) {
+                const int k = overloadConversionRank(reg, cand.implicitObject.receiver, cand.implicitObject.rankedParameter());
+                if (k < 0) {
+                    ok = false;
+                } else {
+                    ranks.push_back(k);
+                }
+            }
             for (std::size_t i = 0; i < cand.arguments.size() && ok; ++i) {
                 const OverloadArgument& argument = cand.arguments[i];
                 if (!argument.ranked) {
@@ -636,8 +421,7 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                 }
                 TypeId pt = argument.target;
                 if (pt == INVALID_TYPE_ID) {
-                    pt = (i < implicitObject) ? cand.objectOwner
-                                              : ((i - implicitObject < fd->paramTypes.size()) ? fd->paramTypes[i - implicitObject] : fd->variadicType);
+                    pt = (i < fd->paramTypes.size()) ? fd->paramTypes[i] : fd->variadicType;
                 }
                 const int k = overloadArgumentRank(reg, argument, pt);
                 if (k < 0) {
@@ -678,6 +462,31 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
         return res;
     }
 
+    // R65: строгий приоритет уровня — явная замена члена (`@[supersede@]`) побеждает заменяемый
+    // член. Если есть жизнеспособные кандидаты более высокого уровня, более низкие не участвуют в
+    // ранжировании; подавленные жизнеспособные кандидаты фиксируются фактом `suppressedLowerTier`.
+    OverloadPreference maxPreference = OverloadPreference::kNormal;
+    for (const Prepared& p : prepared) {
+        if (static_cast<std::uint8_t>(p.cand.preference) > static_cast<std::uint8_t>(maxPreference)) {
+            maxPreference = p.cand.preference;
+        }
+    }
+    if (maxPreference != OverloadPreference::kNormal) {
+        std::vector<Prepared> kept;
+        kept.reserve(prepared.size());
+        bool suppressed = false;
+        for (Prepared& p : prepared) {
+            if (p.cand.preference == maxPreference) {
+                kept.push_back(std::move(p));
+            } else {
+                suppressed = true;
+            }
+        }
+        prepared = std::move(kept);
+        res.resolvedPreference = maxPreference;
+        res.suppressedLowerTier = suppressed;
+    }
+
     std::vector<OverloadRankedCandidate> ranked;
     ranked.reserve(prepared.size());
     for (const auto& p : prepared) {
@@ -699,6 +508,7 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
         }
         res.chosen = best.chosen;
         res.chosenIndex = p.declIndex;
+        res.targetDirected = !p.ded.targetBoundParams.empty();
         res.bindings = std::move(p.ded.bindings);
         // effectiveSig НЕ заполняется здесь — инстанцирование выполняет resolveCall (ниже).
         break;
@@ -709,33 +519,42 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
 /// ЕДИНЫЙ путь выбора и инстанцирования сигнатуры вызова для всех форм (free/method/operator/[]/()).
 /// Селекция — read-only (`selectCallCandidate`); инстанцирование эффективной сигнатуры
 /// (единственная запись в интернер) выполняется ТОЛЬКО для выбранного template-aware кандидата.
-inline OverloadResolution resolveCall(TypeWriteContext ctx, std::span<const OverloadCandidate> candidates) {
-    OverloadResolution res = selectCallCandidate(ctx.read, candidates);
+inline OverloadResolution resolveCall(TypeWriteContext ctx, std::span<const OverloadCandidate> candidates, const BoundFreeExtensionProvider& freeExtensions) {
+    OverloadResolution res = selectCallCandidate(ctx.read, candidates, freeExtensions);
     if (res.chosen == INVALID_TYPE_ID) {
         return res; // NoMatch/Conflict/Unbound/ambiguous/pack-no-template диагностированы выше
     }
     EXPECT(res.chosenIndex < candidates.size() && "resolveCall: chosen index must be in-bounds");
     const OverloadCandidate& chosen = candidates[res.chosenIndex];
     if (chosen.templateAware) {
-        // Member-форма: неявный объект (slot 0) в инстанцирование сигнатуры не входит —
-        // pack-развёртывание считается от объявленных параметров.
-        const std::size_t objectOffset = (chosen.objectOwner != INVALID_TYPE_ID) ? 1 : 0;
-        std::vector<TypeId> declaredArgTypes;
-        declaredArgTypes.reserve(chosen.arguments.size());
-        for (std::size_t i = objectOffset; i < chosen.arguments.size(); ++i) {
-            if (chosen.arguments[i].ranked) {
-                declaredArgTypes.push_back(chosen.arguments[i].type);
-            }
-        }
+        // Неявный объект в инстанцирование сигнатуры не входит: `arguments` — объявленные
+        // параметры, pack-развёртывание считается от них.
+        std::vector<TypeId> declaredArgTypes = rankedDeclaredArgTypes(chosen);
         const std::span<const TypeId> declaredArgs(declaredArgTypes);
         res.effectiveSig = instantiateCallSignature(ctx, res.chosen, res.bindings, declaredArgs);
         if (res.effectiveSig != INVALID_TYPE_ID) {
+            // Остаток проверяем только по СОБСТВЕННЫМ типовым параметрам объявленной сигнатуры:
+            // подстановка может ввести «чужой» параметр объемлющего generic-контекста (`<U> g()`
+            // вызывает `<T> f(x: T)` → `T := U`): он связан вне этого вызова и не является
+            // невыведенным параметром калли. Это ПОСТ-подстановочная гарантия эффективной
+            // сигнатуры; до-подстановочный `unifyTemplateSignature` отдельно отбирает кандидатов
+            // по собственным параметрам объявленной сигнатуры (Unbound до выбора).
+            std::vector<TypeId> ownParams;
+            collectTemplateParams(ctx.read, res.chosen, ownParams);
             std::vector<TypeId> remaining;
             collectTemplateParams(ctx.read, res.effectiveSig, remaining);
-            if (!remaining.empty()) {
+            std::vector<TypeId> unresolved;
+            for (const TypeId p : remaining) {
+                const bool own =
+                    std::any_of(ownParams.begin(), ownParams.end(), [&](TypeId declared) { return ctx.read.identity().sameSemanticType(p, declared); });
+                if (own) {
+                    unresolved.push_back(p);
+                }
+            }
+            if (!unresolved.empty()) {
                 res.effectiveSig = INVALID_TYPE_ID;
                 res.failure = OverloadResolution::Failure::Unbound;
-                res.failedParam = remaining.front();
+                res.failedParam = unresolved.front();
             }
         } else {
             // instantiateCallSignature fails only when a type-pack appears in a single-type

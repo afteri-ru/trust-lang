@@ -186,12 +186,14 @@ AstNodePtr TermToAstConverter::visit_TAKE(const trust::TermPtr& term, ConvertSer
 }
 
 AstNodePtr TermToAstConverter::visit_OPERATOR_PTR(const trust::TermPtr& term, ConvertServices& ctx) {
-    // `&` в позиции типа: RefMakeExpr; вид smart-ссылки (`&!`/`&*`/`&?`/`&`) переносим в поле
-    // m_sigilKind (`&` -> kDependent). Необязательный `^` (`&!^`/`&*^`/`&?^`) = const
+    // `&` в позиции типа: RefMakeExpr; вид ссылки (`&!`/`&*`/`&?`/`&`) переносим в поле
+    // m_sigilKind (`&` -> kRef — обычная ссылка `T&`; зависимость — только `@[dependent@]`). Необязательный `^` (`&!^`/`&*^`/`&?^`) = const
     // (m_sigilConst; const применяет resolveRefAnnotation/applyRefAttrs).
     auto node = std::make_shared<RefMakeExpr>(ParserToken::Kind::RefMakeExpr, term, &ctx);
     const auto sig = refSigilOf(term ? std::string_view(term->getText()) : std::string_view{});
-    node->m_sigilKind = sig ? sig->kind : RefType::kValue;
+    if (sig.has_value()) {
+        node->m_sigilKind = sig->kind;
+    }
     node->m_sigilConst = sig.has_value() && sig->isConst;
     return node;
 }

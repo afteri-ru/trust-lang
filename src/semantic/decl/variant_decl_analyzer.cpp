@@ -25,6 +25,9 @@ void DeclAnalyzer::analyzeVariantDecl(Binary& binary_node) {
     const std::string variant_name = std::string(requiredText(*binary_node.m_left));
     TypeSystem& reg = m_actx.registry();
     const MapperRange decl_range = binary_node.range();
+    if (!semantic::checkTypeNameConflictsWithNamespace(m_actx, variant_name, decl_range)) {
+        return;
+    }
 
     auto* right = binary_node.m_right.get();
     EXPECT(right && right->kind() == ParserToken::Kind::DictLiteral && "analyzeVariantDecl: RHS must be Variant-annotated DictLiteral");
@@ -78,6 +81,7 @@ void DeclAnalyzer::analyzeVariantDecl(Binary& binary_node) {
     if (variant_id != INVALID_TYPE_ID && binary_node.visibility == AstNodeBase::Visibility::Protected) {
         reg.registrar().markProtected(variant_id);
     }
+    semantic::materializeTypeScopeRoles(m_actx, variant_id);
 
     if (variant_id == INVALID_TYPE_ID) {
         return;

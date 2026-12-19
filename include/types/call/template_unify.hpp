@@ -10,12 +10,15 @@
 
 #include "types/type_read.hpp"
 #include "types/func/fn_identity.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 #include "types/call/template_bound.hpp"
 #include "types/call/function_type_match.hpp"
+#include "types/call/argument_rank.hpp"
 #include "types/type/type_traversal.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -28,11 +31,18 @@ struct TemplateDeduction {
     enum class Status { Ok, NotMatch, Conflict, Unbound, BoundViolation };
 
     TemplateBindings bindings;
+    /// Параметры, привязка которых получена из ЦЕЛЕВОГО типа возврата (не из аргументов):
+    /// в позиции голого параметра аргумент проверяется конвертируемостью к связанному типу,
+    /// а не строгим каноническим равенством (внутри конструкторов типов — строгое равенство).
+    std::vector<TypeId> targetBoundParams;
     Status status = Status::Ok;
     TypeId conflictingParam = INVALID_TYPE_ID;
     /// Человекочитаемая ПРИЧИНА отказа (сейчас — нарушение границы: какого члена не хватает).
     /// Пустая строка — причина не детализирована. Сам предикат остаётся в types/call/template_bound.
     std::string failureDetail;
+    /// R66: провайдер свободных функций из области объявления ограниченной сущности
+    /// (передаётся из semantic через `resolveCall`; nullptr — только type-keyed проверка).
+    const BoundFreeExtensionProvider* freeExtensions = nullptr;
 
     [[nodiscard]] bool ok() const noexcept { return status == Status::Ok; }
     [[nodiscard]] bool hasBinding(TypeId param) const noexcept {
@@ -42,6 +52,22 @@ struct TemplateDeduction {
             }
         }
         return false;
+    }
+    [[nodiscard]] bool isTargetBound(TypeId param) const noexcept {
+        for (const TypeId p : targetBoundParams) {
+            if (p == param) {
+                return true;
+            }
+        }
+        return false;
+    }
+    [[nodiscard]] TypeId boundType(TypeId param) const noexcept {
+        for (const auto& b : bindings) {
+            if (b.param == param && !b.types.empty()) {
+                return b.types.front();
+            }
+        }
+        return INVALID_TYPE_ID;
     }
     TemplateBinding* findBinding(TypeId param) noexcept {
         for (auto& b : bindings) {
@@ -53,6 +79,17 @@ struct TemplateDeduction {
     }
 };
 
+/// Целевой тип привязки ГОЛОГО типового параметра, связанного ЦЕЛЬЮ (INVALID — иначе). Голый
+/// цель-связанный параметр-аргумент проверяется конверсией значения; внутри конструкторов типов
+/// (`Vector<T>`, `Optional<T>`, record-шаблоны, ref-виды) — строгим структурным равенством.
+inline TypeId targetBoundBareParamType(const TypeReadModel& reg, const TemplateDeduction& ded, TypeId param) {
+    const TypeId pc = reg.store().identityOf(param, TypeIdentityScope::kCanonical);
+    if (typeRefOf(pc).has_value() || !reg.store().isTemplateParamType(pc) || !ded.isTargetBound(pc)) {
+        return INVALID_TYPE_ID;
+    }
+    return ded.boundType(pc);
+}
+
 /// Собрать типовые параметры, встречающиеся в типе (рекурсивно). Используется для проверки
 /// «все ли параметры выведены» (T только в возврате => Unbound).
 void collectTemplateParams(const TypeReadModel& reg, TypeId type, std::vector<TypeId>& out);
@@ -60,9 +97,15 @@ void collectTemplateParams(const TypeReadModel& reg, TypeId type, std::vector<Ty
 /// Унифицировать один тип-параметр с конкретным типом.
 bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg, TemplateDeduction& ded);
 
-/// Унифицировать сигнатуру `sig` с типами аргументов вызова.
+/// Унифицировать сигнатуру `sig` с типами аргументов вызова и (если задан) с ЦЕЛЕВЫМ типом
+/// возврата `expectedReturn`: параметры, встречающиеся в возврате, выводятся из цели (структурное
+/// равенство `returnType ~ expectedReturn`). В позиции голого параметра, связанного целью, аргумент
+/// проверяется конвертируемостью значения; внутри конструкторов типов — только структурным равенством.
+/// `deduceSlots` (необязательный, по позициям объявленных параметров): 0 — слот подставлен из
+/// default-выражения и в выводе типовых параметров не участвует (его тип известен из сигнатуры).
 /// Для не-generic сигнатур (без TemplateParam/paramPack) ведёт себя как проверка арности.
-bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::span<const TypeId> argTypes, TemplateDeduction& ded);
+bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::span<const TypeId> argTypes, TemplateDeduction& ded,
+                            TypeId expectedReturn = INVALID_TYPE_ID, std::span<const std::uint8_t> deduceSlots = {});
 
 inline void collectTemplateParams(const TypeReadModel& reg, TypeId type, std::vector<TypeId>& out) {
     if (type == INVALID_TYPE_ID) {
@@ -92,12 +135,10 @@ inline void collectTemplateParams(const TypeReadModel& reg, TypeId type, std::ve
         // (`shared<T>`) по группе выглядит как сам `T`, но это ссылочный тип; его pointee/aux
         // поля - отдельные type-дети (для fast-path бита RefTypeData нет — общий обход ниже его
         // не увидел бы, поэтому pointee берётся здесь).
-        if (typeRefOf(t) != RefType::kValue) {
+        if (typeRefOf(t).has_value()) {
             stack.push_back(reg.store().getPointeeType(t));
             if (const auto* rd = reg.store().getTypeDataAs<RefTypeData>(t); rd != nullptr) {
-                stack.push_back(rd->deleterType);
-                stack.push_back(rd->accessPolicyType);
-                stack.push_back(rd->implType);
+                forEachRefModifier(*rd, [&](RefModifierAxis, TypeId modifier) { stack.push_back(modifier); });
             }
             continue;
         }
@@ -159,16 +200,16 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
         }
         return unifyTemplateType(reg, pm->memberType, am->memberType, ded);
     }
-    const RefType pr = typeRefOf(p);
-    const RefType ar = typeRefOf(a);
+    const std::optional<RefType> pr = typeRefOf(p);
+    const std::optional<RefType> ar = typeRefOf(a);
     // Голый типовой параметр (`<F> f(fn: F)`) связывается с любым типом аргумента, включая
     // ссылочный вид (`& f` → F = указатель на функцию). Проверка идёт ДО ветки ref-вида, т.к.
     // fast-path ref-бит поверх TemplateParam (`shared<T>`) по группе выглядит как сам T.
-    if (pr == RefType::kValue && reg.store().isTemplateParamType(p)) {
+    if (!pr.has_value() && reg.store().isTemplateParamType(p)) {
         // ГРАНИЦА параметра `T:Bound` (bound): задаёт допустимое МНОЖЕСТВО типов, поэтому проверка —
         // ЧЛЕНСТВО `X ∈ Bound`, а не только сужение (внутри границы `+` расширяет множество, `-` сужает).
         // Проверяется ДО связывания (иначе T связался бы с недопустимым типом, диагностика была бы поздней).
-        if (std::optional<std::string> reason = boundViolationReason(reg, p, a)) {
+        if (std::optional<std::string> reason = boundViolationReason(reg, p, a, ded.freeExtensions)) {
             ded.status = TemplateDeduction::Status::BoundViolation;
             ded.conflictingParam = p;
             ded.failureDetail = std::move(*reason);
@@ -193,21 +234,30 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
     // Адрес функции (указатель/ссылка) → значение функционального типа: сигнатуры унифицируются
     // по pointee. Обратная конверсия не допускается (значение, тем более с захватами, не
     // становится указателем на функцию).
-    if (pr == RefType::kValue && ar != RefType::kValue && reg.store().getTypeDataAs<FunctionTypeData>(p) != nullptr) {
+    if (!pr.has_value() && ar.has_value() && reg.store().getTypeDataAs<FunctionTypeData>(p) != nullptr) {
         if (const std::optional<TypeId> signature = callableSignatureOf(reg, a)) {
             return unifyTemplateType(reg, p, *signature, ded);
         }
     }
-    if (pr != RefType::kValue || ar != RefType::kValue) {
+    if (pr.has_value() || ar.has_value()) {
         // ⚠ НАТИВНАЯ ссылка (`@[reftype("ref")@]` → C++ `T&`) с VALUE-аргументом: C++-вывод снимает
         // ссылку аргумента (binding lvalue→T&), поэтому шаблонный параметр выводится из pointee
         // ПАРАМЕТРА против САМОГО аргумента. Симметрично ранжированию (`overloadConversionRank`).
-        // ⚠ `dependent` СЮДА НЕ ВХОДИТ: это маркер ЗАВИСИМОЙ ссылки (может лежать ВНУТРИ объекта,
-        // передаваемого ПО ЗНАЧЕНИЮ), а не нативный ссылочный вид — снятие ссылки было бы неверным.
-        if (pr == RefType::kRef && ar == RefType::kValue) {
+        if (pr.has_value() && isLvalueNativeRefKind(*pr) && !ar.has_value()) {
             const TypeId pointee = reg.store().getPointeeType(p);
             if (pointee != INVALID_TYPE_ID) {
                 return unifyTemplateType(reg, pointee, a, ded);
+            }
+        }
+        // Конкретный (не-шаблонный) ref-параметр: форму и конверсию (в т.ч. value→ref wrap,
+        // ковариантный upcast, запрет смены оси/замка) проверяет единое ранжирование
+        // `overloadConversionRank` → `refConversionRule`; унификация не должна отвергать
+        // совместимые по единому правилу типы (R1/R2).
+        {
+            std::vector<TypeId> pparams;
+            collectTemplateParams(reg, p, pparams);
+            if (pparams.empty()) {
+                return true;
             }
         }
         if (pr != ar) {
@@ -219,21 +269,17 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
         }
         const auto* prd = reg.store().getTypeDataAs<RefTypeData>(p);
         const auto* ard = reg.store().getTypeDataAs<RefTypeData>(a);
-        // Отсутствующий узел (fast-path ref-бит) эквивалентен узлу с INVALID aux-полями:
+        // Отсутствующий узел (fast-path ref-бит) эквивалентен узлу с пустыми осями-модификаторами:
         // `shared<Int32>` битом и `shared<Int32>` структурным узлом — один C++-тип.
-        const TypeId pd = prd != nullptr ? prd->deleterType : INVALID_TYPE_ID;
-        const TypeId ad = ard != nullptr ? ard->deleterType : INVALID_TYPE_ID;
-        if (!unifyTemplateType(reg, pd, ad, ded)) {
-            return false;
+        for (std::size_t i = 0; i < kRefModifierAxisCount; ++i) {
+            const auto axis = static_cast<RefModifierAxis>(i);
+            const TypeId pm = prd != nullptr ? refModifierOf(*prd, axis) : INVALID_TYPE_ID;
+            const TypeId am = ard != nullptr ? refModifierOf(*ard, axis) : INVALID_TYPE_ID;
+            if (!unifyTemplateType(reg, pm, am, ded)) {
+                return false;
+            }
         }
-        const TypeId pp = prd != nullptr ? prd->accessPolicyType : INVALID_TYPE_ID;
-        const TypeId ap = ard != nullptr ? ard->accessPolicyType : INVALID_TYPE_ID;
-        if (!unifyTemplateType(reg, pp, ap, ded)) {
-            return false;
-        }
-        const TypeId pi = prd != nullptr ? prd->implType : INVALID_TYPE_ID;
-        const TypeId ai = ard != nullptr ? ard->implType : INVALID_TYPE_ID;
-        return unifyTemplateType(reg, pi, ai, ded);
+        return true;
     }
     // Не-generic параметр: форму проверяет обычное ранжирование (включая числовые конверсии),
     // унификация здесь не должна отвергать совместимые по C++ типы.
@@ -361,18 +407,110 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
     return false;
 }
 
-inline bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::span<const TypeId> argTypes, TemplateDeduction& ded) {
+/// Фаза ЦЕЛИ вывода: структурная унификация объявленного возврата с ожидаемым типом; привязки
+/// помечаются как `targetBoundParams`. Несовпадение формы цели привязок не даёт (конкретный
+/// возврат расширяется конверсией при присваивании), нарушение границы — BoundViolation;
+/// привязки, затрагивающие pack, пропускаются (pack-позиция привязывается только аргументами).
+inline bool applyExpectedReturnDeduction(const TypeReadModel& reg, const FunctionTypeData& fd, bool hasPack, TypeId expectedReturn, TemplateDeduction& ded) {
+    if (expectedReturn == INVALID_TYPE_ID || fd.returnType == INVALID_TYPE_ID) {
+        return true;
+    }
+    std::vector<TypeId> packParams;
+    if (hasPack) {
+        collectTemplateParams(reg, fd.paramPackType, packParams);
+    }
+    TemplateDeduction target;
+    target.freeExtensions = ded.freeExtensions;
+    if (unifyTemplateType(reg, fd.returnType, expectedReturn, target)) {
+        bool touchesPack = false;
+        for (const auto& b : target.bindings) {
+            for (const TypeId pp : packParams) {
+                if (reg.identity().sameSemanticType(b.param, pp)) {
+                    touchesPack = true;
+                }
+            }
+        }
+        if (!touchesPack) {
+            for (auto& b : target.bindings) {
+                const TypeId param = b.param;
+                const TypeId bound = b.types.empty() ? INVALID_TYPE_ID : b.types.front();
+                const bool isPack = b.isPack;
+                if (ded.hasBinding(param)) {
+                    continue;
+                }
+                ded.bindings.push_back(TemplateBinding{param, isPack, std::move(b.types)});
+                if (!isPack && bound != INVALID_TYPE_ID) {
+                    ded.targetBoundParams.push_back(param);
+                }
+            }
+        }
+        return true;
+    }
+    if (target.status == TemplateDeduction::Status::BoundViolation) {
+        ded.status = TemplateDeduction::Status::BoundViolation;
+        ded.conflictingParam = target.conflictingParam;
+        ded.failureDetail = std::move(target.failureDetail);
+        return false;
+    }
+    return true;
+}
+
+/// Все типовые параметры объявленной сигнатуры (параметры + variadic + pack + возврат) обязаны
+/// быть выведены: иначе эффективная сигнатура содержала бы T вне шаблона.
+[[nodiscard]] inline bool requireAllTemplateParamsBound(const TypeReadModel& reg, TypeId sig, TemplateDeduction& ded) {
+    std::vector<TypeId> params;
+    collectTemplateParams(reg, sig, params);
+    for (const TypeId p : params) {
+        if (!ded.hasBinding(p)) {
+            ded.status = TemplateDeduction::Status::Unbound;
+            ded.conflictingParam = p;
+            return false;
+        }
+    }
+    return true;
+}
+
+inline bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::span<const TypeId> argTypes, TemplateDeduction& ded, TypeId expectedReturn,
+                                   std::span<const std::uint8_t> deduceSlots) {
     const TypeId s = getUnqualifiedType(sig);
     const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(s);
     if (fd == nullptr) {
         ded.status = TemplateDeduction::Status::NotMatch;
         return false;
     }
+    const auto deduceAt = [&](std::size_t pos) { return deduceSlots.empty() || pos >= deduceSlots.size() || deduceSlots[pos] != 0; };
     const bool hasPack = fd->paramPackType != INVALID_TYPE_ID;
     if (hasPack && fd->variadicType != INVALID_TYPE_ID) {
         ded.status = TemplateDeduction::Status::NotMatch; // C-вариадик и type-pack несовместимы
         return false;
     }
+    // Фаза ЦЕЛИ: параметры возврата выводятся из ожидаемого типа (структурно, до аргументной
+    // фазы); BoundViolation цели прерывает кандидата.
+    if (!applyExpectedReturnDeduction(reg, *fd, hasPack, expectedReturn, ded)) {
+        return false;
+    }
+    // Позиция аргумента: голый типовой параметр, уже связанный ЦЕЛЬЮ, проверяется
+    // конвертируемостью значения к связанному типу (числовые расширения/подтипы), а не строгим
+    // равенством; параметры внутри конструкторов типов (Vector<T>, Optional<T>, ...) остаются
+    // строгими (контейнеры инвариантны).
+    const auto unifyArgument = [&](TypeId paramType, TypeId argType) -> bool {
+        const TypeId bound = targetBoundBareParamType(reg, ded, paramType);
+        if (bound != INVALID_TYPE_ID) {
+            if (argType == INVALID_TYPE_ID) {
+                return true; // неизвестный аргумент: решает C++-слой, как и для не-generic позиции
+            }
+            // Унификация проверяет жизнеспособность конверсией значения (`overloadConversionRank`);
+            // ранжирование той же позиции идёт `overloadArgumentRank` (тот же ранг + tie-break
+            // односимвольного литерала), см. `selectCallCandidate`.
+            if (overloadConversionRank(reg, argType, bound) < 0) {
+                ded.status = TemplateDeduction::Status::NotMatch;
+                ded.conflictingParam = reg.store().identityOf(paramType, TypeIdentityScope::kCanonical);
+                return false;
+            }
+            return true;
+        }
+        return unifyTemplateType(reg, paramType, argType, ded);
+    };
     if (!hasPack) {
         if (argTypes.size() < fd->paramTypes.size()) {
             ded.status = TemplateDeduction::Status::NotMatch;
@@ -383,7 +521,10 @@ inline bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::sp
             return false;
         }
         for (size_t i = 0; i < fd->paramTypes.size(); ++i) {
-            if (!unifyTemplateType(reg, fd->paramTypes[i], argTypes[i], ded)) {
+            if (!deduceAt(i)) {
+                continue; // default-слот: не участвует в выводе типовых параметров
+            }
+            if (!unifyArgument(fd->paramTypes[i], argTypes[i])) {
                 return false;
             }
         }
@@ -397,7 +538,10 @@ inline bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::sp
             return false;
         }
         for (size_t i = 0; i < fixed; ++i) {
-            if (!unifyTemplateType(reg, fd->paramTypes[i], argTypes[i], ded)) {
+            if (!deduceAt(i)) {
+                continue;
+            }
+            if (!unifyArgument(fd->paramTypes[i], argTypes[i])) {
                 return false;
             }
         }
@@ -437,6 +581,7 @@ inline bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::sp
             }
             // Zip-паттерн: вывести пакетный параметр из каждого аргумента (`Ctor<T>` ~ `Ctor<Arg>`).
             TemplateDeduction element;
+            element.freeExtensions = ded.freeExtensions;
             if (!unifyTemplateType(reg, pattern, argTypes[i], element)) {
                 ded.status = element.status;
                 ded.failureDetail = element.failureDetail;
@@ -456,16 +601,30 @@ inline bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::sp
             binding->types.push_back(elementBinding->types.front());
         }
     }
-    // ВСЕ типовые параметры объявленной сигнатуры (параметры + variadic + pack + возврат)
-    // обязаны быть выведены: иначе эффективная сигнатура содержала бы T вне шаблона.
-    std::vector<TypeId> sigParams;
-    collectTemplateParams(reg, sig, sigParams);
-    for (const TypeId p : sigParams) {
-        if (!ded.hasBinding(p)) {
-            ded.status = TemplateDeduction::Status::Unbound;
-            ded.conflictingParam = p;
-            return false;
-        }
+    if (!requireAllTemplateParamsBound(reg, sig, ded)) {
+        return false;
+    }
+    ded.status = TemplateDeduction::Status::Ok;
+    return true;
+}
+
+/// Вывод типовых параметров generic-ФУНКЦИИ из ЦЕЛЕВОЙ сигнатуры адреса функции:
+/// `declaredSig ~ targetSig` (обе — `FunctionTypeData`). После унификации все типовые параметры
+/// объявленной сигнатуры обязаны быть связаны; вызывающий затем подставляет привязки и сверяет
+/// инстанцированную сигнатуру с целью через `functionValueTypesCompatible` (закрывает не-generic
+/// позиции, которые `unifyTemplateType` пропускает, и нормализацию `:Void`/`INVALID`). Типовые
+/// паки из целевой сигнатуры не выводятся (форма `:Function<...>` их не выражает).
+[[nodiscard]] inline bool deduceTemplateBindingsFromFunctionTarget(const TypeReadModel& reg, TypeId declaredSig, TypeId targetSig, TemplateDeduction& ded) {
+    ded = TemplateDeduction{};
+    if (declaredSig == INVALID_TYPE_ID || targetSig == INVALID_TYPE_ID) {
+        ded.status = TemplateDeduction::Status::NotMatch;
+        return false;
+    }
+    if (!unifyTemplateType(reg, declaredSig, targetSig, ded)) {
+        return false;
+    }
+    if (!requireAllTemplateParamsBound(reg, declaredSig, ded)) {
+        return false;
     }
     ded.status = TemplateDeduction::Status::Ok;
     return true;

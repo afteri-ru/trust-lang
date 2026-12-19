@@ -11,6 +11,9 @@ Header-only контракт между анализатором и его по�
 - **`modes.hpp`** - `BehavioralModes`, `SolverMode`, `StackCheckMode`, `SolverLoopMode`, имена нативных
   функций контроля стека и чистые предикаты. Владелец `FlagKind` — `semantic`; значения разрешаются им
   (`semantic::behavioralModesFromOptions`) и передаются как ДАННЫЕ.
+- **`builtin_catalog.hpp`** - нейтральный каталог идентичности встроенных операций (`BuiltinOpKind`,
+  `IntrinsicId`, `RuntimeSymbolId`, `builtinStdFormatDeclId`, tensor-методы, синтетические `DeclId`; seed для
+  `CallableRegistry`). Целевые C++-факты (C++-символ/заголовки) — `target`, не здесь.
 - **`representation_operations.hpp`** - `RepresentationOperation`/`RepresentationOwner`,
   `representationOperationInfo`: единый каталог операций представления (имя контракта и владелец
   семантической проверки); бэкенды имеют per-operation capability-столбцы.

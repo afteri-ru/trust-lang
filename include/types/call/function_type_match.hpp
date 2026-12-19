@@ -22,7 +22,7 @@ namespace trust {
         return std::nullopt;
     }
     const TypeId canonical = reg.store().desugaredTypeId(type);
-    if (typeRefOf(canonical) == RefType::kValue && reg.store().getTypeDataAs<FunctionTypeData>(canonical) != nullptr) {
+    if (!typeRefOf(canonical).has_value() && reg.store().getTypeDataAs<FunctionTypeData>(canonical) != nullptr) {
         return canonical;
     }
     const TypeId pointee = reg.store().getPointeeType(canonical);
@@ -30,6 +30,21 @@ namespace trust {
         return pointee;
     }
     return std::nullopt;
+}
+
+/// Тип рендерится как C++-декларатор указателя/ссылки на функцию (`Ret(*)(Args)` и т.п.),
+/// поэтому имя переменной обязано стоять ВНУТРИ декларатора. Вложенный указатель на функцию в
+/// шаблонном аргументе (`Array<Ret(*)(Args)>`) сюда не относится — имя идёт после типа.
+[[nodiscard]] inline bool isFunctionPointerDeclaratorType(const TypeReadModel& reg, TypeId type) {
+    if (type == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId canonical = reg.store().desugaredTypeId(type);
+    const std::optional<RefType> rt = typeRefOf(canonical);
+    if (!rt.has_value() || !isViewRefKind(*rt)) {
+        return false;
+    }
+    return reg.store().getTypeDataAs<FunctionTypeData>(canonical) != nullptr;
 }
 
 /// Совместимы ли два функциональных значения для присваивания/передачи/возврата.

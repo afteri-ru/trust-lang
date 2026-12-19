@@ -1,10 +1,15 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Default, ссылающийся на другой параметр, не может быть C++ default-аргументом.
-# Явная ошибка на объявлении (без генерации некорректного C++).
+\std();
+# Default может ссылаться на ПРЕДЫДУЩИЙ параметр; аксессор принимает его значение.
 f(a:Int32, b:Int32 = a):Int32 := { @return a + b; };
-@main() := {
+@main():Int32 := {
     @print("{}\n", f(1));
     @return 0;
 }
-# CHECK: default value for parameter 'b' must not reference another parameter
+# GEN: trust_default_
+# CHECK: 2

@@ -10,6 +10,7 @@
 #include "types/group.hpp"
 #include "types/names/storage_key.hpp"
 #include "types/names/type_names.hpp"
+#include "types/registry/annotation_facts.hpp"
 #include "types/registry/builtin_registry.hpp"
 #include "types/registry/method_table.hpp"
 #include "types/registry/named_type_registrar.hpp"
@@ -20,6 +21,7 @@
 #include "types/registry/type_store.hpp"
 #include "types/type/data_payload.hpp"
 #include "types/type_read.hpp"
+#include "analysis/builtin_catalog.hpp"
 #include "utils/error.hpp"
 
 #include <cstddef>
@@ -29,6 +31,31 @@
 #include <vector>
 
 namespace trust {
+
+namespace {
+
+/// Сид записей встроенных операций в единый реестр `Callable` (R68): intrinsic и runtime-символы.
+/// Tensor-методы — обычные синтетические объявления методов (`CallableOverload`) с зависимой
+/// сигнатурой. Источник — нейтральный каталог `analysis/builtin_catalog.hpp`.
+void seedBuiltinCallables(CallableRegistry& callables, StructuralInterner& interner, const TypeReadModel& read) {
+    for (size_t i = 0; i < static_cast<size_t>(IntrinsicId::kCount); ++i) {
+        const auto id = static_cast<IntrinsicId>(i);
+        callables.addBuiltin(BuiltinOp{intrinsicDeclId(id), id});
+    }
+    for (size_t i = 0; i < static_cast<size_t>(RuntimeSymbolId::kCount); ++i) {
+        const auto id = static_cast<RuntimeSymbolId>(i);
+        callables.addBuiltin(BuiltinOp{runtimeSymbolDeclId(id), id, runtimeSymbolArgumentLowering(id)});
+    }
+    // Обычная целевая функция `std::format` — синтетическое объявление (не BuiltinOp).
+    CallableOverload stdFormat;
+    stdFormat.decl = builtinStdFormatDeclId();
+    stdFormat.signature = interner.getOrCreateFunctionType(read.getType(type_generic::Auto), {}, read.getType(type_generic::Auto));
+    stdFormat.signatureDependent = true;
+    stdFormat.argumentLowering = ArgumentLowering::kPrintFormatArgs;
+    callables.add(std::move(stdFormat));
+}
+
+} // namespace
 
 TypeId BuiltinCoreBuilder::registerBuiltinType(BuiltinSeedZones& z, std::string_view name, Group group, uint8_t data, std::string_view cpp_name, bool markAttrs,
                                                std::optional<TypeClass> typeClass, bool templateMarker) {
@@ -79,13 +106,16 @@ BuiltinTypeCore BuiltinCoreBuilder::build() {
     TypePrinter printer(store, builtins);
     TypeCodeCache codes;
     FunctionIdentity identity(store, printer, codes);
-    MethodTable methods(store, identity);
-    TypeReadModel read(store, names, printer, builtins, methods, codes);
+    CallableRegistry callables;
+    MethodTable methods(store, identity, callables);
+    TypeAnnotationFacts annotations;
+    TypeReadModel read(store, names, printer, builtins, methods, callables, annotations, codes);
     StructuralInterner interner(read, store, names, diag, opts);
     NamedTypeRegistrar registrar(store, names, diag, opts);
 
     BuiltinSeedZones zones{store, names, registrar, builtins, methods, interner, read};
     registerBuiltinTypes(zones);
+    seedBuiltinCallables(callables, interner, read);
 
     BuiltinTypeCore core;
     core.descriptors = store.takeDescriptors();
@@ -94,6 +124,7 @@ BuiltinTypeCore BuiltinCoreBuilder::build() {
     // Таблица интернирования seed-структурных типов: инстансы продолжают её (иначе та же
     // структура получила бы второй TypeId, нарушая инвариант «один экземпляр на структуру»).
     core.structural = interner.takeStructuralTable();
+    core.callables = std::move(callables);
     return core;
 }
 

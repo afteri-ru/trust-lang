@@ -13,5 +13,5 @@ Der ::= :Base { w: Int32 := 2; };
     @print("has={} v={}\n", o.has_value(), (**o).v);
     @return 0;
 };
-# GEN: std::optional<trust::Shared<Base>> o
+# GEN: std::optional<std::shared_ptr<Base>> o
 # CHECK: has=true v=1

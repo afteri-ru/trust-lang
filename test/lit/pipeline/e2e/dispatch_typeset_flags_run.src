@@ -1,0 +1,31 @@
+# RUN: %trust -q -fno-runtime-type-info -fno-method-tables --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q -fno-runtime-type-info -fno-method-tables --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir2 && mkdir -p $TD
+# RUN: %run-if-full 'cd $TD && %trust -q -fno-runtime-type-info -fno-method-tables --temp-dir $TD -o $TD/app %s'
+# RUN: %run-if-full '$TD/app > %t.run.out && %FileCheck %s <%t.run.out'
+#
+# R67: индексный рантайм-выбор набора-значения независим от метаданных динамической
+# идентичности и работает при `-fno-runtime-type-info`/`-fno-method-tables`. Реализации —
+# type-scope расширения в областях имени типов-альтернатив.
+\std();
+
+Int32:: {
+    m(x: Int32): Int32 := { @return x + 1; };
+};
+Str:: {
+    m(x: StrChar): Int32 := { @return 10; };
+};
+
+@main(): Int32 := {
+    v : (:Int32 + :StrChar) := :Int32(5);
+    @print("{} ", v.m());
+    v = "s";
+    @print("{}\n", v.m());
+    @return 0;
+}
+
+# GEN: switch (__td.index())
+# GEN: case 0:
+# GEN: case 1:
+
+# CHECK: 6 10

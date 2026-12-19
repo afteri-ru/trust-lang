@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `@[ref_contract]` — атрибут типа; на функции он не применим (carrier-проверка).
+\std();
+@[ref_contract(shared)@]
+fn(): Void := { };
+@main():Int32 := { return 0; };
+# CHECK: error: attribute '@[ref_contract@]' does not apply to a function declaration

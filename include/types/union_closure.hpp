@@ -60,14 +60,15 @@ class UnionClosurePort {
 
 /// Член by-value представления обязан быть ХРАНИМЫМ объектным C++-типом: нативные `ref`/`rref` —
 /// ссылки (`std::variant<T&>` невалиден, параметр-ссылка не принимает rvalue), требование/пакет
-/// значением не бывают. Обёртки `Shared/Weak/Unique/Locker` и указатели — значения.
+/// значением не бывают. Обёртки `Shared/Weak/Unique` и указатели — значения.
 [[nodiscard]] inline bool isValueStorable(TypeId id, const TypeReadModel& reg) noexcept {
     if (id == INVALID_TYPE_ID) {
         return false;
     }
     const TypeId c = reg.store().desugaredTypeId(id);
-    const RefType refKind = typeRefOf(c);
-    if (refKind == RefType::kRef || refKind == RefType::kRref || refKind == RefType::kDependent) {
+    const std::optional<RefType> refKind = typeRefOf(c);
+    // Нативная ссылка (`T&`/`T&&`) — не хранимое by-value значение C++ (`std::variant<T&>` невалиден).
+    if (refKind.has_value() && refOwnershipOf(*refKind) == RefOwnership::kNativeRef) {
         return false;
     }
     return !reg.store().isTypeDataKind(c, TypeDataKind::kRequirement) && !reg.store().isTypeDataKind(c, TypeDataKind::kPackExpansion);

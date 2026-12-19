@@ -5,11 +5,14 @@
 #include "diag/diag.hpp"
 #include "location/decl_node_index.hpp"
 #include "types/group.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/type_data.hpp"
+#include "types/registry/reference_contract_of.hpp"
 #include "types/type_system.hpp"
 #include "utils/graph.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <set>
 
 namespace trust {
@@ -126,7 +129,7 @@ void RefCycleHook::finalize() {
             for (const int v : comp) {
                 const TypeId u = nodes[static_cast<size_t>(v)];
                 for (const Edge& e : edgesOf(u)) {
-                    if (e.kind != EdgeKind::Shared) {
+                    if (e.kind != EdgeKind::Shared && e.kind != EdgeKind::Intrusive) {
                         continue;
                     }
                     const auto tit = indexOf.find(e.target);
@@ -145,6 +148,11 @@ void RefCycleHook::finalize() {
                         }
                     }
                     std::string msg = "recursive strong (shared) reference cycle in class fields (ownership loop; break it with 'weak'): " + list;
+                    if (e.kind == EdgeKind::Intrusive) {
+                        msg = "recursive strong (intrusive) reference cycle in class fields (ownership loop; use a non-owning reference or "
+                              "break it explicitly): " +
+                              list;
+                    }
                     pending.push_back({range, std::move(msg)});
                 }
             }
@@ -219,35 +227,32 @@ void RefCycleHook::collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& o
     }
     const TypeReadModel reg = m_actx.ctx().readTypes();
     const TypeId t = getUnqualifiedType(type);
-    const RefType rt = typeRefOf(t);
-    if (rt != RefType::kValue) {
+    // Единый контракт ссылки: встроенный вид ИЛИ импортируемый шаблон с `@[ref_contract]`
+    // (напр. `IntrusivePtr`) — один и тот же анализ гарантий (R1/R2).
+    const std::optional<ReferenceContract> contract = resolveReferenceContract(t, reg, m_actx.registry().annotations());
+    if (contract.has_value() && contract->isReference()) {
         EdgeKind nk = kind;
-        switch (rt) {
-        case RefType::kShared:
+        switch (contract->ownership) {
+        case RefOwnership::kShared:
             nk = EdgeKind::Shared;
             break;
-        case RefType::kUnique: {
-            // Указательная форма (unique<T,D>, есть deleter) - owning-указатель; иначе
-            // `trust::StaticUnique<T>` хранит значение inline (вложение по значению).
-            const auto* rd = reg.store().getTypeDataAs<RefTypeData>(t);
-            if (rd != nullptr && rd->deleterType != INVALID_TYPE_ID && kind != EdgeKind::Shared) {
+        case RefOwnership::kIntrusive:
+            nk = EdgeKind::Intrusive;
+            break;
+        case RefOwnership::kUnique:
+            // `unique<T[,D]>` = std::unique_ptr (указательное владение), а не inline-вложение.
+            if (kind != EdgeKind::Shared && kind != EdgeKind::Intrusive) {
                 nk = EdgeKind::UniquePtr;
             }
             break;
-        }
-        case RefType::kWeak:
-        case RefType::kPtr:
-        case RefType::kRef:
-        case RefType::kRref:
-        case RefType::kPtrPtr:
-        case RefType::kDependent:
-        case RefType::kLocker:
-        case RefType::kMptr:
+        case RefOwnership::kWeak:
+        case RefOwnership::kRawPtr:
+        case RefOwnership::kNativeRef:
+        case RefOwnership::kMemberPtr:
+        case RefOwnership::kValue:
             return; // невладеющее/наблюдающее - владельческого/размерного цикла не создаёт
-        default:
-            break;
         }
-        collectHolds(reg.store().getPointeeType(t), nk, out, false, origin);
+        collectHolds(referencePointeeOf(t, reg), nk, out, false, origin);
         return;
     }
     // value-вложение.

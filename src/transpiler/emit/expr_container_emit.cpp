@@ -5,6 +5,7 @@
 #include "transpiler/transpiler.hpp"
 #include "transpiler/emit/emit_common.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/value_slots.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ident_name.hpp"
 #include "ast/kind_dispatch.hpp"
@@ -19,6 +20,7 @@
 #include "types/intrinsics.hpp"
 #include "types/type_read.hpp"
 #include "types/type_id.hpp"
+#include "types/type/ref_operation.hpp"
 #include "types/names.hpp"
 #include "types/tensor_source.hpp"
 #include "types/types.hpp"
@@ -116,20 +118,21 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
         }
     }
     // Единый оператор индексации `[]`: наличие ВЫБРАННОГО оператора решено семантикой (R1/R39) —
-    // кодоген читает `resolvedOperator.form` и НЕ перезапрашивает таблицу методов. Форму целевого
-    // C++-доступа задаёт native-привязка (R37). Dict `[]` — названное исключение: `resolvedOperator`
+    // кодоген читает `selection.axes` (calleeKind=kOperator; member/free — по `methodOwner`) и НЕ перезапрашивает таблицу методов. Форму целевого
+    // C++-доступа задаёт native-привязка (R37). Dict `[]` — названное исключение: `selection`
     // не устанавливается, идёт словарный путь ниже.
     const TypeId subscriptLhs = n.lhsType.getTypeId();
     // Raw-pointer element access p[i] (C semantics): direct (p)[i] (NOT dict .at()).
     // A raw pointer carries no _getitem_ delegate, so the subscript form (kSubscript) applies.
     if (subscriptLhs != INVALID_TYPE_ID) {
-        const RefType refKind = typeRefOf(subscriptLhs);
-        if (refKind == RefType::kPtr || refKind == RefType::kPtrPtr) {
+        const std::optional<RefType> refKind = typeRefOf(subscriptLhs);
+        if (refOpAllowed(refKind, RefOperation::kSubscript)) {
             emitSubscriptAccess(n, subscriptLhs);
             return;
         }
     }
-    if (n.resolvedOperator.form != OperatorForm::None) {
+    if (isOperatorCall(n.selection.axes)) {
+        EXPECT(n.selection.callee.isValid() && "subscript operator: operator selection has no DeclId (R68)");
         EXPECT(subscriptLhs != INVALID_TYPE_ID && "operator '[]' emission requires the object type");
         emitSubscriptAccess(n, subscriptLhs);
         return;
@@ -143,6 +146,9 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
 // member-method → `(obj).<member>(args)`, subscript → `(obj)[args]`, call → `(obj)(args)`.
 // Пользовательский `operator[]` привязки не имеет → подписочная форма по умолчанию.
 void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
+    if (emitSubscriptWithMaterializedDeps(n, objectType)) {
+        return;
+    }
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
     const TypeId canonical = reg.store().desugaredTypeId(objectType);
     const MethodDelegates& delegates = m_ectx.m_services.target().methodDelegates();
@@ -180,14 +186,40 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
         indices.push_back(n.m_right.get());
     }
     // Приведение индексов к типам параметров выбранной перегрузки: цели материализованы СЕМАНТИКОЙ
-    // в `n.argCasts` (единый владелец, как у call/deref); INVALID в слоте = без приведения.
+    // в `CallResolution::argumentCasts` (единый владелец, как у call/deref); INVALID в слоте = без приведения.
+    std::string defaultScope;
+    if (n.callResolution.hasBoundArguments()) {
+        const TypeId canonicalObj = reg.store().desugaredTypeId(objectType);
+        if (auto cpp = m_driver.m_names.emitTypeName(canonicalObj)) {
+            defaultScope = std::move(*cpp);
+        }
+    }
     const auto emitIndices = [&]() {
+        if (n.callResolution.hasBoundArguments()) {
+            const BoundArgumentSite site{n.callResolution.boundArguments(), n.callResolution.argumentCasts(), n.callResolution.templateArguments(),
+                                         defaultScope};
+            for (std::size_t i = 0; i < site.bound.size(); ++i) {
+                if (i > 0) {
+                    m_ectx.append(", ");
+                }
+                const BoundArgument& rec = site.bound[i];
+                if (rec.isDefault()) {
+                    emitBoundDefaultSlot(site, i);
+                    continue;
+                }
+                const std::span<const TypeId> casts = n.callResolution.argumentCasts();
+                const TypeId castTarget = i < casts.size() ? casts[i] : INVALID_TYPE_ID;
+                emitCastBoundValue(rec.value, castTarget);
+            }
+            return;
+        }
         for (size_t i = 0; i < indices.size(); ++i) {
             if (i > 0) {
                 m_ectx.append(", ");
             }
-            if (i < n.argCasts.size() && n.argCasts[i] != INVALID_TYPE_ID) {
-                emitCastOperand(indices[i], n.argCasts[i]);
+            const std::span<const TypeId> casts = n.callResolution.argumentCasts();
+            if (i < casts.size() && casts[i] != INVALID_TYPE_ID) {
+                emitCastOperand(indices[i], casts[i]);
             } else {
                 m_driver.emitExpr(indices[i]);
             }
@@ -250,7 +282,7 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
 }
 // `X[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_` (insert-on-write): member-вызов по привязке
 // объявления (R37), как `[]`→`_getitem_`. Приведения индексов берём из анализа подписки
-// (`sub.argCasts`); значение — без приведения (тип согласован семантикой).
+// (`CallResolution::argumentCasts`); значение — без приведения (тип согласован семантикой).
 void ExprEmitter::emitDeclaredSetItem(const Binary& n) {
     const auto& sub = static_cast<const Binary&>(*n.m_left);
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
@@ -295,8 +327,9 @@ void ExprEmitter::emitDeclaredSetItem(const Binary& n) {
             m_ectx.append(", ");
         }
         first = false;
-        if (i < n.argCasts.size() && n.argCasts[i] != INVALID_TYPE_ID) {
-            emitCastOperand(indices[i], n.argCasts[i]);
+        const std::span<const TypeId> casts = n.callResolution.argumentCasts();
+        if (i < casts.size() && casts[i] != INVALID_TYPE_ID) {
+            emitCastOperand(indices[i], casts[i]);
         } else {
             m_driver.emitExpr(indices[i]);
         }
@@ -305,8 +338,9 @@ void ExprEmitter::emitDeclaredSetItem(const Binary& n) {
         m_ectx.append(", ");
     }
     const size_t valueCastIndex = indices.size();
-    if (valueCastIndex < n.argCasts.size() && n.argCasts[valueCastIndex] != INVALID_TYPE_ID) {
-        emitCastOperand(n.m_right.get(), n.argCasts[valueCastIndex]);
+    const std::span<const TypeId> casts = n.callResolution.argumentCasts();
+    if (valueCastIndex < casts.size() && casts[valueCastIndex] != INVALID_TYPE_ID) {
+        emitCastOperand(n.m_right.get(), casts[valueCastIndex]);
     } else {
         m_driver.emitExpr(n.m_right.get());
     }
@@ -428,6 +462,20 @@ void ExprEmitter::emitTensorLiteral(const DictLiteralNode& n, QualType tensorTyp
 // типизированный `:Type(...)`/`(...):Type` (не Tuple) → emitTypedConstruction (каст/конструктор);
 // голый `(...)` → emitDictLiteralBody (trust::Dict). Контракт элементов - Binary(AssignOp)
 // (term_to_ast::visit_DICT); тип значения - единый источник Binary::resultType.
+bool ExprEmitter::emitSubscriptWithMaterializedDeps(const Binary& n, TypeId objectType) {
+    const std::vector<BoundArgument>* bound = n.callResolution.boundArgumentList();
+    if (bound == nullptr || m_wrapSkipNode == &n) {
+        return false;
+    }
+    const TypeReadModel& reg = m_ectx.m_services.readTypes();
+    std::string scope;
+    if (auto cpp = m_driver.m_names.emitTypeName(reg.store().desugaredTypeId(objectType)); cpp.has_value()) {
+        scope = std::move(*cpp);
+    }
+    const BoundArgumentSite site{n.callResolution.boundArguments(), n.callResolution.argumentCasts(), n.callResolution.templateArguments(), scope};
+    return emitMaterializedBoundDeps(*bound, n, [&]() { emitSubscriptAccess(n, objectType); }, [&](std::size_t slot) { emitBoundDefaultSlot(site, slot); });
+}
+
 void ExprEmitter::visit_DictLiteral(const DictLiteralNode& n) {
     if (n.tensorType.getTypeId() != INVALID_TYPE_ID) {
         // `:Tensor(expr)` с одиночным операндом-источником — объявленная конверсия
@@ -439,6 +487,8 @@ void ExprEmitter::visit_DictLiteral(const DictLiteralNode& n) {
         emitTensorLiteral(n, n.tensorType);
         return;
     }
+    // Тип-цель конструкции/каста: `:T(args)` — единый `emitTypedConstruction` (агрегат/конструктор/
+    // каст); default-аргументы конструктора материализуются внутри его ветки (там известен `typeCpp`).
     if (n.m_type) {
         emitTypedConstruction(n);
         return;
@@ -562,6 +612,31 @@ void ExprEmitter::emitDictLiteralBody(const DictLiteralNode& n) {
     m_ectx.append("}");
 }
 
+// Именованная агрегатная конструкция `Type{.field = value, ...}` (C++20 designated initializers):
+// поля печатаются в порядке объявления; пропущенные (value=nullptr) не печатаются.
+void ExprEmitter::emitAggregateInit(std::string_view typeCpp, std::span<const BoundArgument> boundArguments, TypeId typeId) {
+    const TypeReadModel& reg = m_ectx.m_services.readTypes();
+    const TypeId canonical = reg.store().desugaredTypeId(typeId);
+    const std::vector<TupleElementData>* fields = reg.store().fieldsOf(canonical);
+    EXPECT(fields != nullptr && fields->size() == boundArguments.size() && "aggregate init: field form must match bound args");
+    m_ectx.append(typeCpp);
+    m_ectx.append("{");
+    bool first = true;
+    for (std::size_t i = 0; i < boundArguments.size(); ++i) {
+        const AstNodeBase* value = boundArguments[i].value;
+        if (value == nullptr) {
+            continue;
+        }
+        if (!first) {
+            m_ectx.append(", ");
+        }
+        first = false;
+        m_ectx.append("." + utils::cppIdent((*fields)[i].name) + " = ");
+        m_driver.emitExpr(value);
+    }
+    m_ectx.append("}");
+}
+
 // Типизированная конструкция/каст `:Type(...)`/`(...):Type` (не Tuple). Решение по типу из реестра:
 //   - если аннотация резолвится в сам универсальный Dict → обычный словарь (emitDictLiteralBody);
 //   - один элемент → каст trust::checked_cast<Type>(v) / trust::any_to<Type>(v);
@@ -630,42 +705,25 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
             values.push_back(el.value);
         }
     }
-    // Явный вызов generic-функции с типовыми аргументами `:f<:T>(args)`: семантика пометила
-    // вызываемую функцию (`m_explicitCalleeDecl`). Эмитим `f<targs>(args)` (имя + угловые аргументы).
+    // Явный вызов generic-функции с типовыми аргументами `:f<:T>(args)`: семантика пометила выбор
+    // (`selection`, `axes.syntax=kExplicitTemplate`, `callee` — выбранная перегрузка). Эмитим
+    // `f<targs>(args)`; имя/список типовых параметров — из объявления выбранной перегрузки (`DeclId`).
     // ВАЖНО: до резолва m_type как ТИПА (ниже), иначе `id` рендерится как C++-тип и падает.
-    if (n.m_explicitCalleeDecl != nullptr) {
+    if (isExplicitTemplateCall(n.selection.axes)) {
         const auto* typeIdent2 = typeNode->as<IdentType>();
-        if (typeIdent2 != nullptr && typeIdent2->isTemplate()) {
-            const FuncDecl& callee = *n.m_explicitCalleeDecl;
-            const std::vector<AstNodePtr>* binders = callee.m_templateParams.has_value() ? &*callee.m_templateParams : nullptr;
+        const AstNodeBase* calleeNode = m_ectx.m_services.declNodes().find(n.selection.callee);
+        const FuncDecl* calleeDecl = (calleeNode != nullptr && calleeNode->is<FuncDecl>()) ? calleeNode->as<FuncDecl>() : nullptr;
+        EXPECT(typeIdent2 != nullptr && typeIdent2->isTemplate() && calleeDecl != nullptr &&
+               "explicit template call: template arguments and chosen function declaration are required");
+        if (typeIdent2 == nullptr || calleeDecl == nullptr) {
+            return;
+        }
+        if (typeIdent2->isTemplate()) {
             m_ectx.append(std::string(requiredText(*typeNode)));
-            m_ectx.append("<");
-            bool firstArg = true;
-            std::size_t argPos = 0;
-            for (const TemplateArg& ta : *typeIdent2->templateArgs()) {
-                if (!ta.node) {
-                    continue;
-                }
-                const bool valueArg = binders != nullptr && argPos < binders->size() && (*binders)[argPos] && (*binders)[argPos]->is<TemplateParam>() &&
-                                      (*binders)[argPos]->as<TemplateParam>()->isValueTemplateParam;
-                ++argPos;
-                if (!firstArg) {
-                    m_ectx.append(", ");
-                }
-                firstArg = false;
-                if (valueArg) {
-                    // value-аргумент (`getn<5>`): эмитится КАК ВЫРАЖЕНИЕ, а не как C++-имя типа.
-                    m_driver.emitExpr(ta.node.get());
-                    continue;
-                }
-                const std::optional<std::string> argCpp = m_driver.m_names.emitTypeNameForNode(ta.node.get());
-                if (!argCpp) {
-                    m_driver.emitPlaceholderExpr(m_ectx.m_output.out);
-                    return;
-                }
-                m_ectx.append(*argCpp);
+            if (!emitExplicitTemplateArgList(*typeIdent2->templateArgs(), *calleeDecl)) {
+                return;
             }
-            m_ectx.append(">(");
+            m_ectx.append("(");
             emitCommaSeparatedExprs(values);
             m_ectx.append(")");
             return;
@@ -684,41 +742,66 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
         }
         typeCpp = *resolved;
     }
-    // Явная конструкция record-шаблона `:Box<Int32>(...)`: эмитим `typeCpp(args...)` напрямую -
-    // в т.ч. ПУСТОЙ список (default-инициализация), а не каст/placeholder.
-    if (m_driver.m_names.isRecordTemplateAnnotation(typeNode)) {
+    if (isAggregateInitCall(n.selection.axes) && n.callResolution.boundArgumentList() != nullptr && annotationId != INVALID_TYPE_ID) {
+        emitAggregateInit(typeCpp, n.callResolution.boundArguments(), annotationId);
+        return;
+    }
+    // Явная конструкция record-шаблона `:Box<Int32>(...)` без разрешённого конструктора: эмитим
+    // `typeCpp(args...)` напрямую (в т.ч. ПУСТОЙ список), а не каст/placeholder. С объявленным
+    // конструктором (selection.effectiveSignature) идёт общий bound-путь ниже (приведения/default).
+    if (n.selection.effectiveSignature == INVALID_TYPE_ID && m_driver.m_names.isRecordTemplateAnnotation(typeNode)) {
         m_ectx.append(typeCpp + "(");
         emitCommaSeparatedExprs(values);
         m_ectx.append(")");
         return;
     }
     // Типизированная конструкция record-класса с выбранным семантикой конструктором — вызов
-    // конструктора (НЕ каст): аргументы приводятся по `argCasts` (как у CallExpr).
-    if (n.resolvedSignature != INVALID_TYPE_ID) {
-        m_ectx.append(typeCpp + "(");
-        bool first = true;
-        for (std::size_t i = 0; i < values.size(); ++i) {
-            if (!first) {
-                m_ectx.append(", ");
-            }
-            first = false;
-            const TypeId castTarget = i < n.argCasts.size() ? n.argCasts[i] : INVALID_TYPE_ID;
-            const TypeReadModel& reg = m_ectx.m_services.readTypes();
-            if (castTarget == INVALID_TYPE_ID) {
-                m_driver.emitExpr(values[i]);
-            } else if (isAnyType(castTarget, reg) || isTypeSetType(castTarget, reg)) {
-                m_driver.emitValueForTarget(values[i], castTarget);
+    // конструктора (НЕ каст): аргументы приводятся по `argumentCasts` (как у CallExpr). Объявленная
+    // конверсия `:T(x)` (`kConversion`) идёт своим путём ниже.
+    if (n.selection.effectiveSignature != INVALID_TYPE_ID && !isMemberConversionCall(n.selection.axes)) {
+        const std::span<const BoundArgument> boundSpan = n.callResolution.boundArguments();
+        const std::span<const TypeId> constructorCasts = n.callResolution.argumentCasts();
+        const BoundArgumentSite site{boundSpan, constructorCasts, std::span<const TypeId>{}, typeCpp};
+        const auto emitBody = [&]() {
+            m_ectx.append(typeCpp + "(");
+            if (n.callResolution.hasBoundArguments()) {
+                for (std::size_t i = 0; i < site.bound.size(); ++i) {
+                    if (i > 0) {
+                        m_ectx.append(", ");
+                    }
+                    const BoundArgument& rec = site.bound[i];
+                    if (rec.isDefault()) {
+                        emitBoundDefaultSlot(site, i);
+                        continue;
+                    }
+                    EXPECT(rec.value != nullptr && "constructor bound argument has no value");
+                    const TypeId castTarget = i < constructorCasts.size() ? constructorCasts[i] : INVALID_TYPE_ID;
+                    emitCastBoundValue(rec.value, castTarget);
+                }
             } else {
-                emitCastOperand(values[i], castTarget);
+                bool first = true;
+                for (std::size_t i = 0; i < values.size(); ++i) {
+                    if (!first) {
+                        m_ectx.append(", ");
+                    }
+                    first = false;
+                    const TypeId castTarget = i < constructorCasts.size() ? constructorCasts[i] : INVALID_TYPE_ID;
+                    emitCastBoundValue(values[i], castTarget);
+                }
             }
+            m_ectx.append(")");
+        };
+        const std::vector<BoundArgument>* bound = n.callResolution.boundArgumentList();
+        if (bound != nullptr && emitMaterializedBoundDeps(*bound, n, emitBody, [&](std::size_t slot) { emitBoundDefaultSlot(site, slot); })) {
+            return;
         }
-        m_ectx.append(")");
+        emitBody();
         return;
     }
     if (values.empty()) {
         // Пустая типизированная конструкция значения `:T()` → `T{}` (value-init): конкретный тип
-        // нужен в позиции аргумента/возврата обёртки (`Shared<T>::from_value(T{})`, `return T{}`) —
-        // placeholder `{}` там неоднозначен (`Shared<T>({})`) либо теряет тип (TL-0101/TL-0103).
+        // нужен в позиции аргумента/возврата владеющей ссылки (`trust::ref_from_value<Owner>(T{})`, `return T{}`) —
+        // placeholder `{}` там неоднозначен либо теряет тип (TL-0101/TL-0103).
         m_ectx.append(typeCpp + "{}");
         return;
     }
@@ -780,7 +863,7 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
             m_ectx.append(")");
             return;
         }
-        if (n.castConversionCall && operand != nullptr) {
+        if (isMemberConversionCall(n.selection.axes) && operand != nullptr) {
             const TypeReadModel& convReg = m_ectx.m_services.readTypes();
             const TypeId srcId =
                 n.castSourceType.getTypeId() != INVALID_TYPE_ID ? convReg.store().desugaredTypeId(n.castSourceType.getTypeId()) : INVALID_TYPE_ID;
@@ -791,18 +874,16 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
                 m_ectx.append(")");
                 return;
             }
-            std::string methodName(convReg.printer().typeNameOf(annotationId));
-            const std::size_t angle = methodName.find('<');
-            if (angle != std::string::npos) {
-                methodName.erase(angle);
-            }
-            const std::size_t separator = methodName.rfind("::");
-            if (separator != std::string::npos) {
-                methodName.erase(0, separator + 2);
+            // R68: имя члена-конверсии проецируется по `DeclId` выбранного члена (без разбора имени типа).
+            EXPECT(n.selection.callee.isValid() && "declared conversion: selection has no DeclId (R68)");
+            const MethodTargetProjection target = projectMethodTarget(srcId, n.selection.callee, n.selection.methodOwner);
+            EXPECT(!target.freeForm && !target.callee.empty() && "declared conversion: member name is not projected");
+            if (target.freeForm || target.callee.empty()) {
+                return;
             }
             m_ectx.append("(");
             m_driver.emitExpr(operand);
-            m_ectx.append(")." + methodName + "()");
+            m_ectx.append(")." + target.callee + "()");
             return;
         }
         m_driver.m_includes.recordRuntimeSymbolHeaders(RuntimeSymbolId::kCheckedCast);

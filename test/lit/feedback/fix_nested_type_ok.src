@@ -13,4 +13,5 @@ Expr ::= :Class {
     return 0;
 };
 # GEN: struct Type : trust::Enum
+# GEN: Expr::Type t
 # CHECK: 0

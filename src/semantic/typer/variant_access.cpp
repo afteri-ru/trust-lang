@@ -3,12 +3,16 @@
 #include "semantic/typer/variant_access.hpp"
 
 #include "semantic/core/name_resolution.hpp"
+#include "semantic/typer/bound_extensions.hpp"
+#include "semantic/typer/call_resolver.hpp"
 #include "semantic/typer/overload_call.hpp"
+#include "ast/value_slots.hpp"
 #include "types/call.hpp"
 #include "types/group.hpp"
 #include "types/type_data.hpp"
 #include "types/type_id.hpp"
 #include "types/type_system.hpp"
+#include "types/registry/builtin_callables.hpp"
 #include "types/types.hpp"
 #include "diag/diag.hpp"
 #include "ast/ident_name.hpp"
@@ -52,9 +56,14 @@ bool resolveVariantConstruction(AnalysisContext& actx, NameResolutionPass& core,
             }
         }
     }
+    if (ast::hasNamedArguments(call)) {
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamed, call.range(), std::string("variant alternative constructor"));
+        n.resultType = n.commonType = QualType{};
+        actx.facts().setExprType(&n, INVALID_TYPE_ID);
+        return true;
+    }
     if (!member->alternative) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticVariantMember, n.range(),
-                                 reg.printer().typeNameOf(vtype), mname);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticVariantMember, n.range(), reg.printer().typeNameOf(vtype), mname);
         n.resultType = n.commonType = QualType{};
         actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return true;
@@ -76,14 +85,33 @@ bool resolveVariantConstruction(AnalysisContext& actx, NameResolutionPass& core,
     const std::vector<TypeId> argTypes = callArgTypes(actx, call);
     const std::string vname(reg.printer().typeNameOf(vtype));
     const std::string what = std::format("variant alternative '{}.{}'", vname, mname);
-    const OverloadResolution r = resolveCallOverload(actx, std::span<const TypeId>(&sig, 1), argTypes, call.range(), what);
-    if (r.chosen == INVALID_TYPE_ID) {
+    BoundExtensionScope variantScope = BoundExtensionScope::none(actx);
+    const BoundFreeExtensionProvider variantProvider = variantScope.provider();
+    // Синтетическое объявление конструктора альтернативы `:Variant` (идентичность
+    // детерминирована структурным кодом типа и именем альтернативы); сигнатура — обычная функция.
+    const DeclId altDecl = builtinVariantAlternativeDeclId(reg.identity(), vtype, mname);
+    CallCandidateSet candidates;
+    CallCandidate candidate;
+    candidate.signature = sig;
+    candidate.decl = altDecl;
+    candidate.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kConstructor};
+    candidates.entries.push_back(candidate);
+    CallSite site;
+    site.range = call.range();
+    site.what = what;
+    site.args = positionalCallArgs(std::span<const TypeId>(argTypes));
+    const CallOutcome out = resolveCallSite(actx, site, candidates.entries, variantProvider);
+    if (!out.resolved()) {
         n.resultType = n.commonType = QualType{};
         actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return true;
     }
-    // Эффективная сигнатура — владелец материализации целей приведения аргументов (argCasts).
-    call.resolvedSignature = sig;
+    CallableOverload altRecord;
+    altRecord.decl = altDecl;
+    altRecord.signature = out.effectiveSignature();
+    typeReg.callables().ensureOverload(std::move(altRecord));
+    const FinalizedCall finalized = finalizeResolvedCall(actx, call, out);
+    EXPECT(finalized.effectiveSignature != INVALID_TYPE_ID && "variant alternative: effective signature must be materialized");
     n.resultType = n.commonType = QualType::fromTypeId(vtype);
     actx.facts().setExprType(&n, vtype);
     return true;

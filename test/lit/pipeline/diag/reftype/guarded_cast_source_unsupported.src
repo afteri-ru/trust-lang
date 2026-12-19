@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Динамический каст `~>` от синхронизированной (guarded) ссылки запрещён fail-closed:
+# у неё нет C++-формы `std::shared_ptr` для `dynamic_pointer_cast` (единое правило с `unique`).
+\mem();
+:Base ::= :Class{ @[virtual@] id():Int32 := { @return 1; }; };
+:Der ::= :Base{ @[override@] id():Int32 := { @return 2; }; };
+@main():Int32 := {
+    s : @[reftype("shared", "AccessMutex")@] Base := Der();
+    d := s ~> :Der;
+    return 0;
+};
+# CHECK: error: cannot dynamically cast from 'shared': dereference the reference first ('*') or cast a value, 'ptr', 'shared', or 'weak'

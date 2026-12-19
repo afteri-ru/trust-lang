@@ -10,11 +10,13 @@ std:: {
     # Параметры зеркалят C++: `std::map<Key, T, Compare = std::less<Key>, Allocator =
     # std::allocator<std::pair<const Key, T>>>` (R57; опускаются только ХВОСТОВЫЕ — как в C++).
     # `std::MapValue`/`std::less` — из модуля `\stdcpp\functional()` (единый владелец).
+    @[container@]
     <K <~ :IComparable, V, Compare = :std::less<:K>, Alloc = :allocator<:std::MapValue<:K, :V>>> map ::- %std::map<K, V, Compare, Alloc> {
         # Элемент итерации/`value_type` C++-класса — из определения импортированного шаблона.
         :value_type ::- :std::pair<:K,:V>;
         .size(): UInt64 := ...;
         .empty(): Bool := ...;
+        @[releases@]
         .clear(): Void := ...;
         .at(k: K): V := ...;
         .count(k: K): UInt64 := ...;

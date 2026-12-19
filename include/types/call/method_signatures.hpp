@@ -45,7 +45,7 @@ namespace trust {
 [[nodiscard]] inline std::vector<TypeId> effectiveMethodSignatures(TypeSystem& reg, TypeId objectType, const ::trust::MethodRef& method) {
     std::vector<TypeId> signatures;
     signatures.reserve(method.entries.size());
-    for (const CallableSignature& entry : method.entries) {
+    for (const CallableOverload& entry : method.entries) {
         signatures.push_back(entry.signature);
     }
     return effectiveMethodSignatures(reg, objectType, std::span<const TypeId>(signatures));

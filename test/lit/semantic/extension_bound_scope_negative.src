@@ -1,0 +1,25 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R66: свободная функция-расширение, видимая только в ДРУГОЙ области (namespace `M`), НЕ
+# удовлетворяет границе ограниченной сущности `N::call`: проверка идёт в области объявления
+# (definition-site), без ADL.
+\std();
+
+:IView ::= :Class{ v(): Int32 := { @return 0; }; };
+:Impl ::= :Class{ };
+
+N :: {
+    <T <~ :IView> call(x: T): Int32 := { @return 1; };
+};
+
+M :: {
+    v(x: Impl): Int32 := { @return 7; };
+};
+
+@main(): Int32 := {
+    @print("{}\n", N::call(Impl()));
+    @return 0;
+}
+
+# CHECK: error: argument does not satisfy the bound of function 'N::call'
+# CHECK: does not contain method 'v'

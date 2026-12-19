@@ -37,7 +37,8 @@ namespace {
     O(spell::kEqExact, "_eqexact_", "", "==")      \
     O(spell::kNeExact, "_neexact_", "", "!=")      \
     O(spell::kAppend, "_appenditem_", "", "")      \
-    O(spell::kSetItem, "_setitem_", "", "")
+    O(spell::kSetItem, "_setitem_", "", "")        \
+    O(spell::kMember, "_dot_", "", "")
 
 struct CppOpRow {
     std::string_view symbol;

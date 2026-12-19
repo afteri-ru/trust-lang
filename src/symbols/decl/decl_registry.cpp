@@ -6,6 +6,7 @@
 #include "ast/declaration_ids.hpp"
 #include "ast/token.hpp"
 #include "types/call.hpp"
+#include "types/registry/callable_registry.hpp"
 #include "types/type_system.hpp"
 #include "utils/error.hpp"
 #include "utils/string_interner.hpp"
@@ -28,27 +29,35 @@ bool isNativeFuncDecl(const AstNodeBase* decl) {
     return f.bindsNativeCpp();
 }
 
-/// В наборе есть перегрузка, объявленная нативным C++-символом.
-bool anyNativeOverload(const std::vector<SymbolOverload>& overloads) {
-    for (const SymbolOverload& overload : overloads) {
-        if (isNativeFuncDecl(overload.decl)) {
+/// В наборе есть перегрузка, объявленная нативным C++-символом (проекция из записи реестра, R68).
+bool anyNativeOverload(const std::vector<CallableId>& overloads, const CallableRegistry& callables) {
+    for (const CallableId id : overloads) {
+        if (callables.get(id).nativeCpp) {
             return true;
         }
     }
     return false;
 }
 
-/// Символ объявляет @p decl: как представитель либо как одна из перегрузок набора.
+/// Символ объявляет @p decl: идентичность — `DeclId` объявления (R68); адресное сравнение
+/// остаётся только для синтетических тестовых узлов без назначенного `DeclId`.
 bool symbolDeclares(const Symbol& symbol, const AstNodeBase* decl) noexcept {
-    if (symbol.decl == decl) {
-        return true;
+    if (decl == nullptr) {
+        return symbol.decl == nullptr;
     }
-    for (const SymbolOverload& overload : symbol.overloads) {
-        if (overload.decl == decl) {
+    const DeclId id = declarationIdOf(*decl);
+    if (id.isValid()) {
+        if (symbol.decl != nullptr && declarationIdOf(*symbol.decl) == id) {
             return true;
         }
+        for (const CallableId overloadId : symbol.overloads) {
+            if (overloadId == id) {
+                return true;
+            }
+        }
+        return false;
     }
-    return false;
+    return symbol.decl == decl;
 }
 
 Symbol* bestDeclaringSymbolInScope(Scope& scope, const AstNodeBase* decl, Symbol* best) {
@@ -85,28 +94,26 @@ bool isForeignDeclaration(const Symbol& sym, ModuleIndex currentModule) {
     return module.isValid() && module != currentModule;
 }
 
-/// Записать канон «forward → определение» в том же скоупе: узел forward-объявления заменяется в записи
-/// перегрузки, поэтому его `DeclId` иначе потерялся бы. Синтетика без id каноном не адресуется.
-void recordCanonical(std::map<DeclId, DeclId>& canonical, const AstNodeBase& previous, const AstNodeBase& completing) {
-    const DeclId previousId = declarationIdOf(previous);
-    const DeclId completingId = declarationIdOf(completing);
+/// Записать канон «forward → определение» в том же скоупе: запись перегрузки заменяется
+/// определением, поэтому id forward-объявления иначе потерялся бы. Синтетика без id каноном не адресуется.
+void recordCanonical(std::map<DeclId, DeclId>& canonical, DeclId previousId, DeclId completingId) {
     if (!previousId.isValid() || !completingId.isValid() || previousId == completingId) {
         return;
     }
     canonical[previousId] = completingId;
 }
 
-DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const StorageKey& key, const TypeSystem* types, std::map<DeclId, DeclId>& canonical) {
+DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const StorageKey& key, const TypeSystem* types, CallableRegistry* callables,
+                                    std::map<DeclId, DeclId>& canonical) {
     auto it = scope.symbols.find(key);
     if (it == scope.symbols.end()) {
         scope.symbols.emplace(key, sym);
         // Namespace-путь перегрузки — из КЛЮЧА регистрации, если объявление не несёт своего:
         // алиас/привязка сайта сохраняют путь СОБСТВЕННОГО объявления цели (ключ описывает
         // видимое имя, а не место определения).
-        for (SymbolOverload& overload : scope.symbols.find(key)->second.overloads) {
-            if (overload.namespacePath.empty()) {
-                overload.namespacePath = key.namespacePath;
-            }
+        for (const CallableId id : scope.symbols.find(key)->second.overloads) {
+            EXPECT(callables != nullptr && "declareOrComplete: callable registry is required for overload namespace path");
+            callables->setNamespacePathIfEmpty(id, key.namespacePath);
         }
         return DeclResult::Inserted;
     }
@@ -123,33 +130,35 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
     const bool bothFunc = existing.decl != nullptr && existing.decl->is<FuncDecl>() && sym.decl->is<FuncDecl>();
     if (bothFunc) {
         EXPECT(types != nullptr && "function overload identity requires a TypeSystem");
+        EXPECT(callables != nullptr && "function overload identity requires a CallableRegistry (R68/D-C2)");
         const FunctionIdentity& identity = types->identity();
 
-        // Единый набор: сигнатура + параметры + объявление в одном элементе.
+        // Единый набор: записи принадлежат реестру, символ хранит только индексы (`CallableId`).
         // Инвариант: функциональный символ ВСЕГДА несёт >= 1 запись (её создаёт
         // регистрация объявления); нарушение — внутренняя ошибка.
         EXPECT(!existing.overloads.empty() && "function symbol must carry at least one overload entry");
         EXPECT(!sym.overloads.empty() && "function declaration must carry its overload entry");
-        std::vector<SymbolOverload>& entries = existing.overloads;
-        SymbolOverload incoming = sym.overloads.front();
-        if (incoming.namespacePath.empty()) {
-            incoming.namespacePath = key.namespacePath;
-        }
+        std::vector<CallableId>& entries = existing.overloads;
+        const CallableId incomingId = sym.overloads.front();
+        EXPECT(incomingId.isValid() && "function declaration overload requires a callable identity");
+        callables->setNamespacePathIfEmpty(incomingId, key.namespacePath);
+        const CallableOverload incoming = callables->get(incomingId);
 
         std::size_t found = entries.size();
         for (std::size_t i = 0; i < entries.size(); ++i) {
-            EXPECT(entries[i].decl != nullptr && "function overload entry requires a declaration node");
-            // То же объявление (тот же узел): повторная регистрация идемпотентна.
-            if (entries[i].decl == sym.decl) {
+            EXPECT(entries[i].isValid() && "function overload entry requires a declaration identity");
+            // То же объявление (та же идентичность): повторная регистрация идемпотентна.
+            if (entries[i] == incomingId) {
                 return DeclResult::AlreadyRegistered;
             }
+            const CallableOverload& entry = callables->get(entries[i]);
             // const/non-const перегрузки члена различаются КОНСТАНТНОСТЬЮ (сигнатура её не несёт):
             // это разные перегрузки, а не дубль (`get^()` и `get()`).
-            if (entries[i].isConst != incoming.isConst) {
+            if (entry.isConst != incoming.isConst) {
                 continue;
             }
-            if (identity.compare(entries[i].signature, bindersOfDecl(entries[i].decl), incoming.signature, bindersOfDecl(incoming.decl),
-                                 IdentityScope::kOverload) != SignatureRelation::kDifferent) {
+            if (identity.compare(entry.signature, entry.binders, incoming.signature, incoming.binders, IdentityScope::kOverload) !=
+                SignatureRelation::kDifferent) {
                 found = i;
                 break;
             }
@@ -157,13 +166,14 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
         // Нативный C++-символ не различает `using`-алиасы: если C++-сигнатуры совпадают,
         // объявление неразличимо для внешнего символа (номинальные Trust-типы тут не помогают).
         bool nativeCollision = false;
-        if (found == entries.size() && (isNativeFuncDecl(sym.decl) || anyNativeOverload(entries))) {
+        if (found == entries.size() && (isNativeFuncDecl(sym.decl) || anyNativeOverload(entries, *callables))) {
             for (std::size_t i = 0; i < entries.size(); ++i) {
-                if (entries[i].isConst != incoming.isConst) {
+                const CallableOverload& entry = callables->get(entries[i]);
+                if (entry.isConst != incoming.isConst) {
                     continue; // разные константностью — не один и тот же нативный символ
                 }
-                if (identity.compare(entries[i].signature, bindersOfDecl(entries[i].decl), incoming.signature, bindersOfDecl(incoming.decl),
-                                     IdentityScope::kInterop) != SignatureRelation::kDifferent) {
+                if (identity.compare(entry.signature, entry.binders, incoming.signature, incoming.binders, IdentityScope::kInterop) !=
+                    SignatureRelation::kDifferent) {
                     nativeCollision = true;
                     break;
                 }
@@ -175,21 +185,22 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
         }
 
         if (found < entries.size()) {
-            const bool existingForward = isForwardDeclaration(*entries[found].decl);
-            const bool newDefinition = !isForwardDeclaration(*sym.decl);
+            const CallableId previousId = entries[found];
+            const CallableOverload& previous = callables->get(previousId);
+            const bool existingForward = previous.forwardDeclared;
+            const bool newDefinition = !incoming.forwardDeclared;
             if (existingForward && newDefinition) {
                 // Declaration и definition эмитятся в C++ как ОДНА функция. Один вызов
                 // kDeclaration проверяет и параметры, и хвост контракта (return/trust): забыть
                 // вторую половину проверки невозможно.
-                if (identity.compare(entries[found].signature, bindersOfDecl(entries[found].decl), incoming.signature, bindersOfDecl(incoming.decl),
-                                     IdentityScope::kDeclaration) != SignatureRelation::kEquivalent) {
+                if (identity.compare(previous.signature, previous.binders, incoming.signature, incoming.binders, IdentityScope::kDeclaration) !=
+                    SignatureRelation::kEquivalent) {
                     return DeclResult::SignatureMismatch;
                 }
                 // Default-аргументы принадлежат API forward-объявления; определение может их не
-                // повторять — переносим их в completing-символ.
-                const AstNodeBase* const previous = entries[found].decl;
-                SymbolOverload completed = incoming;
-                const CallableParamInfo& oldInfo = entries[found].params;
+                // повторять — переносим их в completing-запись (владелец — реестр).
+                CallableOverload completed = incoming;
+                const CallableParamInfo& oldInfo = previous.params;
                 if (oldInfo.slots.size() == completed.params.slots.size()) {
                     for (std::size_t i = 0; i < completed.params.slots.size(); ++i) {
                         if (oldInfo.slots[i].hasDefault) {
@@ -200,8 +211,9 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
                         completed.params.defaultsDecl = oldInfo.defaultsDecl;
                     }
                 }
-                entries[found] = std::move(completed);
-                recordCanonical(canonical, *previous, *sym.decl);
+                callables->update(std::move(completed));
+                entries[found] = incomingId;
+                recordCanonical(canonical, previousId, incomingId);
                 if (found == 0) {
                     existing.type = sym.type;
                     existing.decl = sym.decl;
@@ -211,13 +223,13 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
             return DeclResult::Duplicate;
         }
 
-        entries.push_back(incoming);
+        entries.push_back(incomingId);
         return DeclResult::Overloaded;
     }
 
     // Завершение forward-объявления определением того же kind в том же скоупе (не-функции).
     if (isForwardDeclaration(existing) && !isForwardDeclaration(*sym.decl) && existing.decl->kind() == sym.decl->kind()) {
-        recordCanonical(canonical, *existing.decl, *sym.decl);
+        recordCanonical(canonical, declarationIdOf(*existing.decl), declarationIdOf(*sym.decl));
         existing = sym;
         return DeclResult::Completed;
     }
@@ -260,7 +272,8 @@ void recordAmbiguousBinding(Scope& scope, const StorageKey& flatKey, const Symbo
     }
 }
 
-Symbol* mergeCallableCandidates(const std::vector<const Symbol*>& candidates, bool rejectDuplicateSignatures, SymbolArena& arena) {
+Symbol* mergeCallableCandidates(const std::vector<const Symbol*>& candidates, bool rejectDuplicateSignatures, SymbolArena& arena,
+                                const CallableRegistry& callables) {
     if (candidates.size() < 2) {
         return nullptr;
     }
@@ -272,16 +285,9 @@ Symbol* mergeCallableCandidates(const std::vector<const Symbol*>& candidates, bo
     Symbol merged = *candidates.front();
     merged.overloads.clear();
     for (const Symbol* candidate : candidates) {
-        for (const SymbolOverload& overload : candidate->overloads) {
-            bool duplicate = false;
-            for (const SymbolOverload& existing : merged.overloads) {
-                if (existing.decl == overload.decl) {
-                    duplicate = true;
-                    break;
-                }
-            }
-            if (!duplicate) {
-                merged.overloads.push_back(overload);
+        for (const CallableId id : candidate->overloads) {
+            if (std::find(merged.overloads.begin(), merged.overloads.end(), id) == merged.overloads.end()) {
+                merged.overloads.push_back(id);
             }
         }
     }
@@ -290,7 +296,7 @@ Symbol* mergeCallableCandidates(const std::vector<const Symbol*>& candidates, bo
     if (rejectDuplicateSignatures) {
         for (std::size_t i = 0; i < merged.overloads.size(); ++i) {
             for (std::size_t j = i + 1; j < merged.overloads.size(); ++j) {
-                if (merged.overloads[i].signature == merged.overloads[j].signature) {
+                if (callables.get(merged.overloads[i]).signature == callables.get(merged.overloads[j]).signature) {
                     return nullptr;
                 }
             }
@@ -383,16 +389,15 @@ DeclResult DeclarationRegistry::store(Scope& scope, const Symbol& sym, std::span
             scope.symbols.emplace(key, sym);
             // Namespace-путь перегрузки — из КЛЮЧА регистрации, если объявление не несёт своего
             // (алиас/привязка сайта сохраняют путь собственного объявления цели).
-            for (SymbolOverload& overload : scope.symbols.find(key)->second.overloads) {
-                if (overload.namespacePath.empty()) {
-                    overload.namespacePath = key.namespacePath;
-                }
+            for (const CallableId id : scope.symbols.find(key)->second.overloads) {
+                EXPECT(m_callables != nullptr && "DeclarationRegistry::store: callable registry is not injected");
+                m_callables->setNamespacePathIfEmpty(id, key.namespacePath);
             }
             result = DeclResult::Inserted;
             insertedAny = true;
             continue;
         }
-        const DeclResult step = declareOrCompleteInScope(scope, sym, key, m_types, m_canonical);
+        const DeclResult step = declareOrCompleteInScope(scope, sym, key, m_types, m_callables, m_canonical);
         if (step == DeclResult::Duplicate || step == DeclResult::SignatureMismatch) {
             return step;
         }
@@ -454,7 +459,7 @@ void DeclarationRegistry::completeType(const Symbol& sym, const StorageKey& key)
 }
 
 DeclResult DeclarationRegistry::storeGlobal(const Symbol& sym) {
-    return declareOrCompleteInScope(m_scopes->front(), sym, m_keys->localKey(sym.name), m_types, m_canonical);
+    return declareOrCompleteInScope(m_scopes->front(), sym, m_keys->localKey(sym.name), m_types, m_callables, m_canonical);
 }
 
 void DeclarationRegistry::storeGlobalIfAbsent(const Symbol& sym) {
@@ -479,10 +484,9 @@ void DeclarationRegistry::publishSurface(const Symbol& sym, const StorageKey& ke
     // Снимок должен нести путь объявления у каждой перегрузки: кодоген выбирает C++-имя
     // ВЫБРАННОЙ перегрузки, а не spelling ссылки (`using`/namespace-алиас).
     if (stored != nullptr && !key.namespacePath.empty()) {
-        for (SymbolOverload& overload : stored->overloads) {
-            if (overload.namespacePath.empty()) {
-                overload.namespacePath = internText(key.namespacePath);
-            }
+        for (const CallableId id : stored->overloads) {
+            EXPECT(m_callables != nullptr && "DeclarationRegistry::publishSurface: callable registry is not injected");
+            m_callables->setNamespacePathIfEmpty(id, internText(key.namespacePath));
         }
     }
     m_surface->recordDeclaration(m_module->currentModule(), ExportRecord{interned, stored});
@@ -553,8 +557,8 @@ Symbol* findDeclaringSymbol(ScopeStack& scopes, ModuleContext& module, const Ast
     if (hasRoot && rootNode != 0) {
         best = bestDeclaringSymbolInScope(scopes.node(rootNode), decl, best);
     }
-    for (std::size_t index = scopes.depth(); index-- > 0;) {
-        const std::size_t node = scopes.activePath()[index];
+    for (std::size_t index = scopes.lookupDepth(); index-- > 0;) {
+        const std::size_t node = scopes.lookupNodeAt(index);
         if (node == 0 || (hasRoot && node == rootNode)) {
             continue;
         }

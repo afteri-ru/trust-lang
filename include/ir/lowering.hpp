@@ -44,7 +44,7 @@ struct LowerCtx {
     /// анализатор»), транспилятор только читает/эмитит через emitSyntheticVar.
     int withFailCounter = 0;
     /// Счётчик Locker-темпа `trust_cap_N` захвата ссылки в `with` (`lock = *ref`): создаёт lowering
-    /// (инвариант «временные создаёт анализатор»), транспилятор эмитит как `auto trust_cap_N = ref.lock();`.
+    /// (инвариант «временные создаёт анализатор»), транспилятор эмитит как `auto trust_cap_N = trust::lock(ref);`.
     int withCapCounter = 0;
 };
 

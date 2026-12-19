@@ -1,0 +1,20 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R68/R65: диагностика неоднозначности вызова в member-форме идёт единым маппингом
+# `OverloadResolution::Failure → диагностика` (без ICE и без молчаливого выбора перегрузки).
+\std();
+:M ::= :Class{
+    f(a: Int32, b: Int64): Int32 := { return 1; };
+    f(a: Int64, b: Int32): Int32 := { return 2; };
+};
+@main(): Int32 := {
+    m : M := :M();
+    x : Int8 := 3;
+    y : Int8 := 4;
+    @print("{}\n", m.f(x, y));
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error:
+# CHECK: ambiguous

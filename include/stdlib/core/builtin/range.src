@@ -6,6 +6,7 @@
 
 # `:Vector` (C++ std::vector) нужен для типизированных возвратов `toVector/toArray/toList`.
 \\builtin\vector();
+@[container@]
 @[include("@stdlib/builtin/range.hpp")@]
 @[cpp_std("c++11")@]
 <Elem:Arithmetics> Range = %trust::Range<Elem> {

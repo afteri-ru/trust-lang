@@ -12,7 +12,8 @@ class RefTyper : public TyperBase {
     RefTyper(AnalysisContext& actx, NameResolutionPass& core)
     : TyperBase(actx, core) {}
 
-    void typeRefExpr(AstNodeBase* node);
+    /// `expectedType` — целевой тип выражения (для вывода типовых аргументов `&generic`).
+    void typeRefExpr(AstNodeBase* node, TypeId expectedType = INVALID_TYPE_ID);
 };
 
 } // namespace trust

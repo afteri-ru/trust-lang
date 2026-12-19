@@ -17,6 +17,7 @@
 
 #include "types/names/storage_key.hpp"
 #include "types/names/type_names.hpp"
+#include "types/registry/callable_registry.hpp"
 #include "types/type_data.hpp"
 #include "types/type_id.hpp"
 #include "types/typekind.hpp"
@@ -28,6 +29,8 @@ struct BuiltinTypeCore {
     std::unordered_map<StorageKey, TypeId, StorageKeyHash> name_to_id; ///< встроенные имена (+ cpp-имена)
     std::size_t builtinCount = 0;                                      ///< = descriptors.size()
     std::unordered_map<TypeKey, TypeId, TypeKeyHash> structural;
+    /// Записи вызываемых сущностей ядра (seed для `TypeSystem::m_callables`; R68/D-C2).
+    CallableRegistry callables;
 
     /// Канонические имена встроенных типов в порядке регистрации (проекция, не адрес дескриптора:
     /// §4/R49 — `TypeDescriptor` наружу не выдаётся).

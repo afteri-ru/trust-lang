@@ -12,6 +12,7 @@
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/types.hpp"
 #include "target/runtime_symbols.hpp"
 #include "target/cpp_include.hpp"
@@ -142,25 +143,22 @@ void TypeIncludeCollector::collectTypeIncludes() {
         for (const auto& inc : m_ectx.cppFactsView().preprocIncludesOf(id)) {
             recordRequiredInclude(inc);
         }
-        // Рантайм-заголовки вида ссылки - единый источник (refTypeRuntimeIncludes); sync-обёртка
-        // определяется наличием РЕАЛЬНОГО типа политики в узле (RefTypeData::accessPolicyType).
+        // Рантайм-заголовки вида ссылки - целевые факты (`TypeCppFacts::refIncludesOf`); sync-обёртка
+        // определяется наличием РЕАЛЬНОГО типа политики в узле (`refAccessPolicyOf`).
         const auto* rd = m_ectx.m_services.readTypes().store().getTypeDataAs<RefTypeData>(id);
-        const bool hasSync = rd != nullptr && rd->accessPolicyType != INVALID_TYPE_ID;
-        const RefType rt = typeRefOf(id);
-        for (std::string_view inc : refTypeRuntimeIncludes(rt, hasSync)) {
-            recordRequiredInclude(inc);
+        const bool hasSync = refAccessPolicyOf(m_ectx.m_services.readTypes().store(), id) != INVALID_TYPE_ID;
+        const std::optional<RefType> rt = typeRefOf(id);
+        if (rt.has_value()) {
+            for (const std::string& inc : m_ectx.cppFactsView().refIncludesOf(*rt, hasSync)) {
+                recordRequiredInclude(inc);
+            }
         }
-        // Структурный ссылочный узел: инклуды pointee, deleter и политики доступа.
+        // Структурный ссылочный узел: инклуды pointee и всех осей-модификаторов (единый перечень).
         if (rd != nullptr) {
             if (rd->pointeeType != INVALID_TYPE_ID) {
                 work.push_back(rd->pointeeType);
             }
-            if (rd->deleterType != INVALID_TYPE_ID) {
-                work.push_back(rd->deleterType);
-            }
-            if (rd->accessPolicyType != INVALID_TYPE_ID) {
-                work.push_back(rd->accessPolicyType);
-            }
+            forEachRefModifier(*rd, [&](RefModifierAxis, TypeId modifier) { work.push_back(modifier); });
         }
     }
 }

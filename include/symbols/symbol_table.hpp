@@ -27,6 +27,8 @@
 #include "utils/string_interner.hpp"
 
 #include <array>
+#include <set>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -34,9 +36,10 @@
 namespace trust {
 
 class AstNodeBase;
+class DeclNodeIndex;
 class TypeSystem;
 
-// Типы Symbol/SymbolOverload/DeclResult/Storage — symbols/table/symbol.hpp (общие для подсистем).
+// Типы Symbol/CallableOverload/DeclResult/Storage — symbols/table/symbol.hpp (общие для подсистем).
 // Scope/PrefixScope/NamespaceAlias/ScopeStack — symbols/table/scope_stack.hpp.
 
 /// SymbolTable - стек вложенных скоупов (единая таблица символов).
@@ -93,12 +96,21 @@ class SymbolTable {
     /// (используется переносом namespace-контейнера при выходе из `::`/`name::`).
     DeclResult declareInRoot(const Symbol& sym);
 
-    /// Тип-реестр для C++-идентичности сигнатур. Устанавливается AnalysisContext (агрегат прогона); SymbolTable
+    /// Тип-реестр для C++-идентичности сигнатур и единого реестра записей вызываемых сущностей
+    /// (`CallableRegistry`, R68/D-C2). Устанавливается AnalysisContext (агрегат прогона); SymbolTable
     /// не владеет реестром (время жизни - дольше таблицы).
-    void setTypes(const TypeSystem& types) {
+    void setTypes(TypeSystem& types) {
         m_types = &types;
+        m_callables = &types.callables();
         m_registry.setTypes(&types);
+        m_registry.setCallables(m_callables);
+        m_names.setCallables(m_callables);
     }
+
+    /// Индекс `DeclId → узел` прогона (владелец `Context`): адресация объявления по идентичности
+    /// перегрузки (R68). Устанавливается AnalysisContext; не владеет.
+    void setDeclNodes(const DeclNodeIndex* nodes) noexcept { m_declNodes = nodes; }
+    [[nodiscard]] const DeclNodeIndex* declNodes() const noexcept { return m_declNodes; }
 
     /// Регистрирует символ в текущем скоупе с поддержкой завершения forward-объявления.
     /// Возвращает DeclResult: Inserted (новое имя), Completed (существующее forward-объявление
@@ -147,6 +159,10 @@ class SymbolTable {
     /// Диагностику формирует ядро (ему известен range узла).
     [[nodiscard]] const std::vector<ModuleIndex>* ambiguousModules(std::string_view name) const;
 
+    /// Квалифицированные имена `ns::name` в активном стеке скоупов для короткого имени `shortName`
+    /// (подсказка квалификации для импортированного namespace-имени; порядок детерминирован).
+    [[nodiscard]] std::vector<std::string> qualifiedCandidates(std::string_view shortName) const;
+
     /// Объявление принадлежит ДРУГОМУ модулю (site-binding импорта), а не текущему.
     [[nodiscard]] bool isForeignDeclaration(const Symbol& sym) const;
 
@@ -156,8 +172,19 @@ class SymbolTable {
     /// Существует ли область `path` в экспорт-наборе указанного модуля.
     [[nodiscard]] bool hasNamespaceInModule(ModuleIndex module, std::string_view path) const;
 
+    /// Объявление namespace-области (полный путь `a::b`): владелец факта для проверки
+    /// «тип повторяет namespace-область в той же области видимости» (ошибка; обратное
+    /// направление — extension-namespace — разрешено и манплится кодеком).
+    void declareNamespaceScope(std::string_view fullPath);
+    [[nodiscard]] bool hasNamespaceScope(std::string_view fullPath) const;
+
     /// Поиск имени от текущего скоупа вверх (учитывает вложенность и shadowing).
     const Symbol* resolve(std::string_view name) const;
+
+    /// Поиск имени в ЛЕКСИЧЕСКОЙ ОБЛАСТИ объявления (definition-site, R66): направленный курсор
+    /// резолва в область объявления `decl`; для импортированного объявления без скоупа в текущем
+    /// прогоне — экспорт-поверхность модуля объявления.
+    const Symbol* resolveInDeclarationScope(const AstNodeBase* decl, std::string_view name) const;
 
     /// Найти имя так, как его связал сайт импорта модуля @p module: имя обязано быть
     /// экспортом ЭТОГО модуля и видимым на текущем сайте (маски, M1). `maskBypass=true`
@@ -242,10 +269,16 @@ class SymbolTable {
     mutable SymbolArena m_arena;
     /// Невладеющий реестр для C++-идентичности сигнатур (setTypes из AnalysisContext).
     const TypeSystem* m_types = nullptr;
+    /// Невладеющий единый реестр записей вызываемых сущностей (`CallableRegistry`, R68/D-C2).
+    CallableRegistry* m_callables = nullptr;
+    /// Невладеющий индекс `DeclId → узел` прогона (setDeclNodes из AnalysisContext, R68).
+    const DeclNodeIndex* m_declNodes = nullptr;
     /// Логический модульный контекст (текущий модуль, корневой скоуп, private-уровень).
     ModuleContext m_module;
     /// Единственная точка построения ключей таблицы (привязана к текущему модулю).
     StorageKeyFactory m_keys;
+    /// Объявленные namespace-области (полные trust-пути `a::b`): один владелец факта.
+    std::set<std::string> m_namespaceScopes;
     /// Зона резолва имён: единственная точка ответа «что означает имя в этой позиции».
     /// Объявлена после зон-членов: держит указатели на них.
     NameResolver m_names;

@@ -1,0 +1,29 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R21/attrs: @[container@] применим только к шаблону; @[releases@] — метод любого типа (не поля/функции);
+# @[dependent@]/@[releases@] на операторе не поддерживаются.
+\std();
+@[container@]
+NotTemplate ::= :Struct { x: Int32 := _; };
+@[releases@]
+freeFn(): Void := { };
+@[container@]
+freeBad(): Void := { };
+Plain ::= :Class {
+    @[releases@]
+    badField : Int32 := 0;
+    @[releases@]
+    clear(): Void := { };
+    @[container@]
+    m(): Void := { };
+    @[dependent@]
+    _add_(other: Plain): Int32 := { @return 0; };
+};
+@main(): Int32 := { @return 0; };
+
+# CHECK: error: attribute '@[container@]' applies only to a template declaration
+# CHECK: error: attribute '@[releases@]' applies only to a method of a type
+# CHECK: error: attribute '@[container@]' applies only to a template declaration
+# CHECK: error: attribute '@[releases@]' applies only to a method of a type
+# CHECK: error: attribute '@[container@]' applies only to a template declaration
+# CHECK: error: attribute '@[dependent@]' is not supported on an operator method

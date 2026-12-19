@@ -1,0 +1,21 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Generic-функция/метод с default, ссылающимся на параметр шаблонного типа: слот подставленного
+# default не участвует в выводе типовых параметров, сигнатура инстанцируется по явному аргументу.
+\std();
+<T> pick(a:T, b:T = a):T := { return b; };
+<T> :Box ::= :Class{
+    v:T := _;
+    first(x:T, y:T = x):T := { return y; };
+};
+@main():Int32 := {
+    box : Box<Int32> := Box();
+    @print("{} {}\n", pick(:Int32(5)), box.first(:Int32(7)));
+    @return 0;
+}
+# GEN: pick<int32_t>(
+# CHECK: 5 7

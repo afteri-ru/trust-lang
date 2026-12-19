@@ -78,7 +78,7 @@ inline constexpr std::string_view Format = "format";
 inline constexpr std::string_view FormatPrintf = "printf";
 
 // Вид ссылки - плоский enum RefType (types/typekind.hpp). Первый параметр - мнемоника вида
-// (value/shared/weak/unique/ptr/mptr/ref/rref/ptrptr); для shared/weak опциональны РЕАЛЬНОЕ имя
+// (shared/weak/unique/ptr/mptr/ref/rref); для shared/weak опциональны РЕАЛЬНОЕ имя
 // класса синхронизации доступа (резолвится через TypeSystem, не строковым маппингом) и
 // пер-объектный таймаут детектора (<ms|s|nano>, без суффикса - секунды). См. types/type/REFType.md.
 inline constexpr std::string_view Reftype = "reftype";
@@ -93,6 +93,26 @@ inline constexpr std::string_view Deleter = "deleter";
 // класс/тип, метод или переменную; КОПИРУЕТСЯ при создании/присваивании (переприсваивание
 // независимым значением снимает зависимость). Severity - -Wdependent=. См. semantic/nativeref.hpp.
 inline constexpr std::string_view Dependent = "dependent";
+
+// Тип-шаблон — КОНТЕЙНЕР: объявляет, что его типовые аргументы — потенциальные элементы,
+// поэтому контейнер с зависимым элементом сам является носителем зависимостей
+// (`Vector<StrSpan>`, `Optional<StrSpan>`, `map<K,StrSpan>` и др.). Ставится на объявление
+// шаблона (нативный `::-`/`=`-шаблон, record-шаблон); инстансы наследуют через `templateOf`.
+// Элементы читаются из типовых АРГУМЕНТОВ инстанса (не из `value_type`). См.
+// `types/registry/dependent_type.hpp`.
+inline constexpr std::string_view Container = "container";
+
+// Единый контракт ссылки для ИМПОРТИРУЕМОГО шаблона/класса (`.src`, нативный `::-`):
+// `@[ref_contract(<ownership>)@]`, ownership ∈ intrusive|shared|unique|weak|raw|ref|value.
+// Capability выводятся из единой таблицы `RefType × RefOperation` (R1/R64). Наследуется
+// инстансами через `templateOf`; разрешение — `types/registry/reference_contract_of.hpp`.
+inline constexpr std::string_view RefContract = "ref_contract";
+
+// Метод-контейнер, после вызова которого все хранимые элементы удаляются безусловно
+// (напр. `.clear()`): зависимость получателя от источников его view-элементов снимается.
+// Не ставится на частичное удаление (`pop_back`/`erase`) — там зависимость консервативно
+// сохраняется. См. semantic/ref/dependent_flow.cpp.
+inline constexpr std::string_view Releases = "releases";
 
 // Невладеющий view над данными со статическим временем жизни (литерал/статический буфер):
 // `StrSpan`, `ByteSpan`, `TSeqView`, `std::string_view`. Capability вычисляется автоматически по
@@ -146,7 +166,16 @@ inline constexpr std::string_view Awaitable = "awaitable";
 // (`record_decl_analyzer`) и кодогеном (`virtual`/`override`/`= 0`).
 inline constexpr std::string_view Virtual = "virtual";
 inline constexpr std::string_view Override = "override";
-// Класс наследует trust::EnableSharedFromThis<C>: в методах доступны интринсики
+// `@[supersede@]` — свободная функция в области имени типа (`Type:: { ... }`) явно заменяет
+// (переопределяет) существующее определение члена типа той же сигнатуры. Отлично от
+// `@[override@]` (виртуальные методы/наследование). Проверяется семантикой
+// (`func_decl_analyzer`); в C++ не эмитится — вызов идёт обычной свободной функцией.
+inline constexpr std::string_view Supersede = "supersede";
+// `@[final@]` — C++ `final`: на методе запрещает переопределение в наследниках (метод обязан
+// быть виртуальным), на типе (:Class) запрещает наследование. Реализованы анализатором типа и
+// кодогеном (`final`).
+inline constexpr std::string_view Final = "final";
+// Класс наследует std::enable_shared_from_this<C>: в методах доступны интринсики
 // `shared_from_this()` / `weak_from_this()` (K1 REFType.md §8; control block привязывает
 // Shared при создании через shared).
 inline constexpr std::string_view EnableSharedFromThis = "enable_shared_from_this";

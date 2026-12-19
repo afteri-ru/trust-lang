@@ -8,6 +8,7 @@
 #include "ast/ast_nodes.hpp"
 #include "ast/trust_prop.hpp"
 #include "symbols/symbol_table.hpp"
+#include "types/type/scope_role.hpp"
 #include "types/type_id.hpp"
 
 #include <cstddef>
@@ -25,6 +26,8 @@ class NamespaceScope {
 
     /// Путь текущей области имён (например "ns::inner"); пустой - глобальная.
     [[nodiscard]] std::string namespacePath() const;
+    /// Роли сегментов текущего namespacePath (Namespace/TypeScope), внешний→внутренний.
+    [[nodiscard]] const std::vector<TypeScopeRole>& namespaceRoles() const;
     /// Полная область имён: "::ns::name::" (глобальная → "::").
     [[nodiscard]] std::string namespaceFull() const;
     /// Include-директивы (`@[include(...)@]`) ВСЕХ объемлющих namespace-областей (внутренняя→внешняя,
@@ -63,6 +66,7 @@ class NamespaceScope {
     mutable std::size_t m_pathDepth = 0;
     mutable const AstNodeBase* m_pathCreator = nullptr;
     mutable std::string m_path;
+    mutable std::vector<TypeScopeRole> m_pathRoles;
 };
 
 } // namespace trust

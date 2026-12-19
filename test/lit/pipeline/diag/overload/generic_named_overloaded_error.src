@@ -1,11 +1,18 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Overloaded generic-функция: named/default binding не выбирает перегрузку — явная диагностика
-# вместо тихого выбора (для одной сигнатуры binding выполняется до унификации).
+# Overloaded generic-функция: binding по именам выполняется для каждого кандидата до унификации
+# шаблонов; выбирается подходящая перегрузка.
+\std();
 <T> g(a:T):Int32 := { @return 1; };
 <T> g(a:T, b:Int32 = 2):Int32 := { @return 2; };
-@main() := {
-    @print("{}\n", g(.a=:Int32(1)));
+@main():Int32 := {
+    @print("{}\n", g(.a = :Int32(1), .b = 3));
+    @return 0;
 }
 
-# CHECK: named/default arguments are not supported for overloaded generic function 'g'
+# GEN: generic_named_overloaded_error_main_(
+# CHECK: 2

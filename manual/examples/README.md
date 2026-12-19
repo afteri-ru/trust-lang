@@ -49,7 +49,7 @@ trustc -I . -o program <файл>.src && ./program
 | `ref<T>` в параметре-значении/касте `:T(x)` (копия значения) | `ref_param_value_run.src` |
 | Ковариантность `shared<Derived>→shared<Base>` в аргументе конструктора | `shared_covariance_ctor_run.src` |
 | In-place создание `shared` (`&* x := :T(args)`, без временного объекта/копии) | `shared_inplace_ctor_run.src` |
-| In-place `AccessShared` (синхронизированная ссылка: `from_emplace`/`from_emplace_as`) | `sync_shared_emplace_run.src` |
+| In-place `AccessShared` (синхронизированная ссылка: `ref_from_emplace`/`ref_from_emplace_as<Owner, Actual>`) | `sync_shared_emplace_run.src` |
 | Языковой `shared_from_this`/`weak_from_this` (`@[enable_shared_from_this@]`) | `shared_from_this_run.src` |
 | Миграция intrusive `SharedImpl`/`SharedObj` (in-place `shared`, `weak`-обратные рёбра, ковариантный `detach`-аналог) | `shared_impl_migration_run.src` |
 | Научная запись с целой мантиссой (`1e-12`, `2E+3`) | `float_sci_literal_run.src` |

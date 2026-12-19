@@ -1,0 +1,23 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+#
+# R65: нативная свободная функция (`%sqrt`) как type-scope расширение через `.`: C++-имя не
+# мангилируется, аргументы передаются общим путём, include/link объявления сохраняются.
+\std();
+
+Float64:: {
+    @[include("<cmath>")@]
+    @[link("m")@]
+    fsqrt(x: Float64): Float64 := %sqrt ...;
+};
+
+@main(): Int32 := {
+    d : Float64 := 9.0;
+    @print("{}\n", d.fsqrt());
+    @return 0;
+}
+
+# GEN: sqrt(static_cast<double>(d))
+# GEN-NOT: .fsqrt(
+
+# CHECK: 3

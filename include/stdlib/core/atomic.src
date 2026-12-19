@@ -1,0 +1,32 @@
+\atomic;
+# atomic.src - атомарный контейнер `Atomic<T>` (языковой алиас `atomic<T>`).
+#
+# Реализация — библиотечный шаблон поверх `std::atomic<T>`: отдельного compiler-флага/оси нет.
+# Загружается ЯВНО `\atomic();` (не входит в `\std();`): так минимальные программы не тянут
+# `<atomic>` без необходимости (тот же provider-gate, что у `\mem_alloc();`).
+#
+# `atomic<shared<T>>` лоуэрится в `std::atomic<std::shared_ptr<T>>` и требует C++20 —
+# проверка стандарта и запрет `atomic<unique/weak/AccessShared>` — в семантике (ON-USE).
+
+@[include("<atomic>")@]
+@[cpp_std("c++11")@]
+<T> Atomic ::- %std::atomic<T> {
+    :value_type ::- :T;
+    # Чтение/запись значения с последовательной согласованностью (seq_cst, по умолчанию std::atomic).
+    .load^(): T := %load ...;
+    .store(val: T): Void := %store ...;
+    .exchange(val: T): T := %exchange ...;
+    # CAS: `expected` — lvalue (при неудаче std::atomic обновляет его фактическим значением).
+    .compare_exchange_weak(expected: @[reftype("ref")@] T, desired: T): Bool := %compare_exchange_weak ...;
+    .compare_exchange_strong(expected: @[reftype("ref")@] T, desired: T): Bool := %compare_exchange_strong ...;
+    .is_lock_free^(): Bool := %is_lock_free ...;
+    # Атомарные RMW-операции (для целочисленных типов и указателей; std::atomic-контракт).
+    .fetch_add(delta: T): T := %fetch_add ...;
+    .fetch_sub(delta: T): T := %fetch_sub ...;
+    .fetch_and(mask: T): T := %fetch_and ...;
+    .fetch_or(mask: T): T := %fetch_or ...;
+    .fetch_xor(mask: T): T := %fetch_xor ...;
+};
+
+# C++-стилевой алиас `atomic` (тот же тип, что `Atomic`).
+:atomic ::- :Atomic;

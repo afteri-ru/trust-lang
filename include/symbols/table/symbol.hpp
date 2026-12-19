@@ -5,6 +5,7 @@
 // заголовок, не завися от фасада SymbolTable.
 
 #include "types/call.hpp"
+#include "types/registry/callable_registry.hpp"
 #include "types/type_id.hpp"
 #include "utils/error.hpp"
 #include "utils/string_interner.hpp"
@@ -56,20 +57,8 @@ enum class Storage {
 #undef TRUST_STORAGE_ENUM
 };
 
-/// Одна перегрузка функции на привязке имени: сигнатура + метаданные вызова + объявление.
-/// Элементы набора самодостаточны: сигнатура, метаданные вызова и объявление в одном элементе.
-struct SymbolOverload {
-    TypeId signature{INVALID_TYPE_ID}; ///< интернированный FunctionTypeData
-    CallableParamInfo params;          ///< имена/defaults параметров объявления
-    AstNodeBase* decl = nullptr;       ///< узел объявления (FuncDecl) перегрузки
-    /// Namespace-путь объявления внутри его модуля (`ns::sub`; пусто — модульный уровень).
-    /// Материализуется таблицей из ключа регистрации: кодоген обязан печатать C++-имя
-    /// ВЫБРАННОЙ перегрузки, а не spelling ссылки (слияние `using` из разных областей).
-    std::string_view namespacePath;
-    /// Константность члена (`@[const@]`/`^`): отличает const/non-const перегрузки одного метода
-    /// (сигнатура функции константность не несёт). Для свободных функций/переменных — false.
-    bool isConst = false;
-};
+/// Перегрузки вызываемой сущности на привязке имени — единая запись `CallableOverload` (R68,
+/// определена в `types/call/callable_info.hpp`): сигнатура + метаданные + идентичность (`DeclId`).
 
 /// Symbol entry stored in the symbol table.
 /// Узел объявления (decl) - источник истины: kind, range, атрибуты и определение (init/body).
@@ -93,18 +82,25 @@ struct Symbol {
     /// Элементы словаря (порядок = порядок литерала/append); nullopt — состав неизвестен (R14).
     std::optional<std::vector<DictSlot>> dictElements;
 
-    /// Набор перегрузок функционального имени; пуст для не-функций (выбор сигнатуры — резолвер).
-    std::vector<SymbolOverload> overloads;
+    /// Индексы перегрузок функционального имени в `CallableRegistry` (`CallableId` = `DeclId`);
+    /// пуст для не-функций (записи принадлежат единому реестру, R68/D-C2). Выбор сигнатуры — резолвер.
+    std::vector<CallableId> overloads;
 };
 
-/// Проекция набора сигнатур (identity) символа в порядке набора. Требует вызываемый символ
-/// (непустой `overloads`): для не-функции проекция не определена.
-[[nodiscard]] inline std::vector<TypeId> overloadSignatures(const Symbol& sym) {
+/// Основная (первая) объявленная сигнатура вызываемого символа (проекция записи реестра).
+[[nodiscard]] inline TypeId primarySignature(const CallableRegistry& callables, const Symbol& sym) {
+    EXPECT(!sym.overloads.empty() && "primarySignature requires a callable symbol");
+    return callables.get(sym.overloads.front()).signature;
+}
+
+/// Проекция набора сигнатур (identity) символа в порядке набора (записи — в `CallableRegistry`).
+/// Требует вызываемый символ (непустой `overloads`): для не-функции проекция не определена.
+[[nodiscard]] inline std::vector<TypeId> overloadSignatures(const CallableRegistry& callables, const Symbol& sym) {
     EXPECT(!sym.overloads.empty() && "overloadSignatures requires a callable symbol");
     std::vector<TypeId> out;
     out.reserve(sym.overloads.size());
-    for (const SymbolOverload& overload : sym.overloads) {
-        out.push_back(overload.signature);
+    for (const CallableId id : sym.overloads) {
+        out.push_back(callables.get(id).signature);
     }
     return out;
 }

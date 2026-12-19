@@ -31,16 +31,14 @@ enum class RepresentationOwner : std::uint8_t {
 /// Операции представления/понижения (R63). Формат записи X:
 ///   X(id, "имя", owner)
 #define TRUST_REPRESENTATION_OPERATION_TABLE(X)                               \
-    X(DerefStaticUnique, "deref-static-unique", kRefTyper)                    \
     X(DerefUniqueChecked, "deref-unique-checked", kRefTyper)                  \
     X(DerefSharedLocked, "deref-shared-locked", kRefTyper)                    \
     X(DerefWeakUpgrade, "deref-weak-upgrade", kRefTyper)                      \
-    X(DerefReferenceDirect, "deref-reference-direct", kRefTyper)              \
     X(DerefPtrChecked, "deref-ptr-checked", kRefTyper)                        \
     X(DerefOptionalUnwrap, "deref-optional-unwrap", kRefTyper)                \
     X(DerefUserOperator, "deref-user-operator", kRefTyper)                    \
     X(RefMakeWeak, "ref-make-weak", kRefTyper)                                \
-    X(RefMakeDependent, "ref-make-dependent", kRefTyper)                      \
+    X(RefMakeReference, "ref-make-reference", kRefTyper)                      \
     X(RefCopyValue, "ref-copy-value", kTyperBase)                             \
     X(CovariantSharedUpcast, "covariant-shared-upcast", kTyperBase)           \
     X(CovariantPtrUpcast, "covariant-ptr-upcast", kTyperBase)                 \

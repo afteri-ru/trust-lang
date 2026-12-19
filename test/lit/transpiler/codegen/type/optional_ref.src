@@ -10,7 +10,7 @@
     return 0;
 };
 
-# CHECK: std::optional<trust::Shared<int8_t>> x = trust::Shared<int8_t>::from_value(5);
-# CHECK: std::optional<trust::StaticUnique<int8_t>> u = trust::StaticUnique<int8_t>(10);
-# CHECK: x = trust::Shared<int8_t>::from_value(6);
+# CHECK: std::optional<std::shared_ptr<int8_t>> x = trust::ref_from_value<std::shared_ptr<int8_t>>(5);
+# CHECK: std::optional<std::unique_ptr<int8_t>> u = trust::ref_from_value<std::unique_ptr<int8_t>>(10);
+# CHECK: x = trust::ref_from_value<std::shared_ptr<int8_t>>(6);
 # CHECK: x = std::nullopt;

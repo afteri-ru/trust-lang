@@ -9,7 +9,10 @@
 #include "types/type/ref_type.hpp"
 #include "types/type/method_key.hpp"
 #include "types/type_system.hpp"
+#include "location/decl_id.hpp"
+#include "session/context.hpp"
 
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -17,7 +20,7 @@
 namespace trust {
 namespace test {
 
-inline void installBuiltinSrcMethods(TypeSystem& reg) {
+inline void installBuiltinSrcMethods(TypeSystem& reg, Context* ctx = nullptr) {
     auto& interner = reg.interner();
     const auto ft = [&](TypeId ret, std::vector<TypeId> params = {}) { return interner.getOrCreateFunctionType(ret, std::move(params)); };
     const TypeId u64 = reg.read().getType("UInt64");
@@ -27,7 +30,17 @@ inline void installBuiltinSrcMethods(TypeSystem& reg) {
     const TypeId autoId = reg.read().getType(type_generic::Auto);
     const TypeId dict = reg.read().getType(type::Dict);
     const TypeId strChar = reg.read().getType(type::StrChar);
-    const auto add = [&](TypeId owner, std::string_view spelling, TypeId sig) { reg.methods().addBuiltinMethod(owner, methodKeyFromSpelling(spelling), sig); };
+    // Тестовое зеркало: каждый метод получает синтетическую идентичность (R68) и целевой
+    // C++-факт имени (кодоген проецирует имя по DeclId, без повторного поиска в MethodTable).
+    const auto add = [&](TypeId owner, std::string_view spelling, TypeId sig) {
+        const MethodKey key = methodKeyFromSpelling(spelling);
+        const std::string discriminator = "\\test-builtin:" + std::string(reg.read().printer().typeNameOf(owner)) + "::" + key.name;
+        const DeclId id = syntheticDeclId(declarationOwnerHash(discriminator), "builtin-src");
+        if (ctx != nullptr) {
+            ctx->declCppFacts().setCppName(id, key.name);
+        }
+        reg.methods().addBuiltinMethod(owner, key, sig, {}, id);
+    };
 
     // :Str — string.src: публичный API (для тестов достаточно ядровых членов).
     const TypeId strId = reg.read().getType(type::Str);

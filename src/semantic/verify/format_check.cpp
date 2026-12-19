@@ -2,6 +2,7 @@
 
 #include "types/type_read.hpp"
 #include "semantic/verify/format_check.hpp"
+#include "attrs/attr_builtin.hpp"
 #include "target/type_cpp_facts.hpp"
 #include "types/group.hpp"
 #include "types/type_system.hpp"
@@ -212,7 +213,7 @@ bool arg_matches_format_type(const TypeReadModel& reg, TypeId argType, FormatArg
     }
     const TypeKind k = getTypeKind(c);
     const Group g = typeGroupOf(k);
-    const bool isValue = typeRefOf(k) == RefType::kValue;
+    const bool isValue = !typeRefOf(k).has_value();
     switch (type) {
     case FormatArgType::Any:
     case FormatArgType::Debug:
@@ -365,7 +366,7 @@ std::optional<std::string_view> tcharCppElementOf(const TypeReadModel& reg, cons
     }
     const TypeKind k = getTypeKind(c);
     const TypeId tchar = reg.store().desugaredTypeId(reg.getType(type::TChar));
-    if (typeRefOf(k) == RefType::kValue) {
+    if (!typeRefOf(k).has_value()) {
         // StrTChar по значению (литерал '…' либо переменная выбираемого семейства).
         if (c != reg.store().desugaredTypeId(reg.getType(type::StrTChar))) {
             return std::nullopt;
@@ -396,7 +397,7 @@ bool arg_matches_expect(const TypeReadModel& reg, const TypeCppFacts& typeFacts,
     }
     const TypeKind k = getTypeKind(c);
     const Group g = typeGroupOf(k);
-    const bool isValue = (typeRefOf(k) == RefType::kValue);
+    const bool isValue = !(typeRefOf(k).has_value());
     switch (expect) {
     case Expect::Integer:
         // Любое целое по значению (числовые группы). %c - целый аргумент.
@@ -435,6 +436,84 @@ bool arg_matches_expect(const TypeReadModel& reg, const TypeCppFacts& typeFacts,
         return g == Group::kReftype || !isValue || c == reg.getType(type_generic::Any);
     }
     return false;
+}
+
+FormatDeclParse parse_format_decl_args(const std::vector<std::string>* attrArgs) {
+    FormatDeclParse out;
+    if (attrArgs == nullptr || attrArgs->empty()) {
+        return out;
+    }
+    std::size_t idxBase = 0;
+    const std::string& first = attrArgs->at(0);
+    if (first == attr::FormatPrintf) {
+        out.contract.kind = FormatKind::Printf;
+        idxBase = 1;
+    } else {
+        bool allDigits = !first.empty();
+        for (const char ch : first) {
+            if (ch < '0' || ch > '9') {
+                allDigits = false;
+                break;
+            }
+        }
+        if (!allDigits) {
+            out.error = FormatDeclError::kUnknownArgument;
+            out.badArg = first;
+            return out;
+        }
+    }
+    if (attrArgs->size() > idxBase + 2) {
+        out.error = FormatDeclError::kTooManyArguments;
+        return out;
+    }
+    const auto parseIdx = [&](std::size_t rel, std::size_t def) -> std::optional<long long> {
+        if (attrArgs->size() <= idxBase + rel) {
+            return static_cast<long long>(def);
+        }
+        const std::string& s = attrArgs->at(idxBase + rel);
+        if (s.empty()) {
+            out.error = FormatDeclError::kNotInteger;
+            return std::nullopt;
+        }
+        std::size_t i = 0;
+        bool negative = false;
+        if (s[0] == '+' || s[0] == '-') {
+            negative = s[0] == '-';
+            i = 1;
+            if (i == s.size()) {
+                out.error = FormatDeclError::kNotInteger;
+                return std::nullopt;
+            }
+        }
+        long long value = 0;
+        for (; i < s.size(); ++i) {
+            if (s[i] < '0' || s[i] > '9' || value > 1000000) {
+                out.error = FormatDeclError::kNotInteger;
+                return std::nullopt;
+            }
+            value = value * 10 + (s[i] - '0');
+        }
+        return negative ? -value : value;
+    };
+    const std::optional<long long> stringIdx = parseIdx(0, 1);
+    if (!stringIdx.has_value()) {
+        return out;
+    }
+    if (*stringIdx <= 0) {
+        out.error = FormatDeclError::kNotPositive;
+        return out;
+    }
+    const std::optional<long long> firstToCheck = parseIdx(1, static_cast<std::size_t>(*stringIdx) + 1);
+    if (!firstToCheck.has_value()) {
+        return out;
+    }
+    if (*firstToCheck <= 0) {
+        out.error = FormatDeclError::kNotPositive;
+        return out;
+    }
+    out.contract.stringIdx = static_cast<std::size_t>(*stringIdx);
+    out.contract.firstToCheck = static_cast<std::size_t>(*firstToCheck);
+    return out;
 }
 
 } // namespace format_check

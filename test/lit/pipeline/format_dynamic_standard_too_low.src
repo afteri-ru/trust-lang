@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --cpp-standard=c++17 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Динамическая format-строка `fmt(args...)` (callee — строковое значение → runtime-функция
+# `trust::formatDynamic`, реализация через `std::vformat`) требует C++20: под низким целевым
+# стандартом выводится декларативная диагностика версии C++ (fail-closed), а не сырая ошибка C++.
+
+\std();
+f(s:StrChar):StrChar := {
+    @return s(1);
+};
+# CHECK: error: trust::formatDynamic requires c++20 or newer, but the target C++ standard is c++17

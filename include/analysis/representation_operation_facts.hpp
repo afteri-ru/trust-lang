@@ -15,16 +15,12 @@ namespace trust {
 
 [[nodiscard]] inline RepresentationOperation representationOperationOf(RefTakeExpr::TakeLowering lowering) {
     switch (lowering) {
-    case RefTakeExpr::TakeLowering::StaticUnique:
-        return RepresentationOperation::DerefStaticUnique;
     case RefTakeExpr::TakeLowering::UniqueDirect:
         return RepresentationOperation::DerefUniqueChecked;
     case RefTakeExpr::TakeLowering::SharedLocked:
         return RepresentationOperation::DerefSharedLocked;
     case RefTakeExpr::TakeLowering::WeakUpgrade:
         return RepresentationOperation::DerefWeakUpgrade;
-    case RefTakeExpr::TakeLowering::ReferenceDirect:
-        return RepresentationOperation::DerefReferenceDirect;
     case RefTakeExpr::TakeLowering::Direct:
         return RepresentationOperation::DerefPtrChecked;
     case RefTakeExpr::TakeLowering::OptionalUnwrap:
@@ -79,8 +75,8 @@ namespace trust {
         switch (make.m_lowering) {
         case RefMakeExpr::MakeLowering::kWeak:
             return RepresentationOperation::RefMakeWeak;
-        case RefMakeExpr::MakeLowering::kDependent:
-            return RepresentationOperation::RefMakeDependent;
+        case RefMakeExpr::MakeLowering::kReference:
+            return RepresentationOperation::RefMakeReference;
         case RefMakeExpr::MakeLowering::kFunctionPointer:
         case RefMakeExpr::MakeLowering::kUnset:
             return std::nullopt;

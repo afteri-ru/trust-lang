@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `@[ref_contract]` без аргумента-оси владения — явная диагностика (не тихий игнор).
+\std();
+@[ref_contract@]
+<T> X ::- %trust::X<T> { };
+@main():Int32 := { return 0; };
+# CHECK: error: attribute 'ref_contract' requires an ownership argument

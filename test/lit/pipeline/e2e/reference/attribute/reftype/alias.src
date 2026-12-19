@@ -5,7 +5,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Вид ссылки над АЛИАСОМ: C++-имя pointee - «как написан» (MyInt → MyInt, Integer → int64_t),
-# а НЕ канонический тип; обёртка trust::Shared/Weak/Unique сохраняется (иначе терялся ref).
+# а НЕ канонический тип; обёртка std::shared_ptr/Weak/Unique сохраняется (иначе терялся ref).
 # До исправления: `shared<MyInt>` давал невалидный C++ (`s s(...)`, `.lock()` на не-обёртке).
 
 \std();

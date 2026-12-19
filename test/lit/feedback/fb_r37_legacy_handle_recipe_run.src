@@ -1,0 +1,21 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/r37 %s && $TD/r37 > %t.out && %FileCheck %s <%t.out'
+#
+# R37: легаси-поля сырых указателей переносятся UInt64-хендлами (0 = null) без нарушения
+# запрета raw-полей; проверка ненулевости — на стороне trust-кода.
+\std();
+LegacyDef ::= :Class {
+    env: UInt64 := 0;          # Env* (0 = null)
+    native_fn: UInt64 := 0;    # Native_Function
+    cookie: UInt64 := 0;       # void*
+};
+@main(): Int32 := {
+    $d := :LegacyDef();
+    @print("null {} {} {}\\n", d.env == 0, d.native_fn == 0, d.cookie == 0);
+    @return 0;
+};
+
+# GEN: struct LegacyDef
+# GEN: uint64_t env
+# CHECK: null true true true

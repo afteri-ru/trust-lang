@@ -31,4 +31,13 @@ class CppTypeRenderer {
     TypeCppFactsView m_facts;
 };
 
+/// ЕДИНЫЙ владелец C++-спэллинга ссылочной обёртки (R1/R37): kind + deleter (`unique<T,D>`) +
+/// guarded-оси (`AccessShared<T,Policy,Impl>`/`trust::Weak<...>`) + низкоуровневый const pointee
+/// (bit 26 TypeKind, кладётся на `base` ДО обёртки) + `refTypeCppName`.
+/// `base` — готовое C++-имя pointee БЕЗ низкоуровневого const (его добавляет этот вход).
+/// Оба потребителя (CppTypeRenderer и TypeNameResolver) вызывают этот вход, а не строят
+/// обёртку/префикс const самостоятельно (иначе пути расходятся при добавлении deleter/policy/impl).
+[[nodiscard]] std::expected<std::string, std::string> renderCppRefWrapper(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId refTypeId,
+                                                                          std::string base);
+
 } // namespace trust

@@ -7,6 +7,7 @@
 #include "types/registry/builtin_registry.hpp"
 #include "types/type_subtype.hpp"
 #include "types/registry/structural_interner.hpp"
+#include "types/type_data.hpp"
 #include "types/type/data_kind.hpp"
 #include "types/names/type_names.hpp"
 
@@ -69,6 +70,32 @@ inline bool isBuiltinDerivedType(TypeId id, const TypeReadModel& reg) noexcept {
 // проверки «это кортеж?» рядом с isEnumType/isVariantType (второго написания в потребителях нет). INVALID → false.
 inline bool isTupleType(TypeId id, const TypeReadModel& reg) noexcept {
     return id != INVALID_TYPE_ID && reg.store().isTypeDataKind(reg.store().desugaredTypeId(id), TypeDataKind::kTuple);
+}
+
+// Истина, если TypeId — инстанциация builtin `Optional<T>`. Единый владелец проверки
+// «optional-цель» для семантики и кодогенерации (второго определения нет). INVALID → false.
+inline bool isOptionalInstanceType(TypeId id, const TypeReadModel& reg) noexcept {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId canon = reg.store().desugaredTypeId(id);
+    const auto* nt = reg.store().getTypeDataAs<NativeTemplateTypeData>(canon);
+    const std::optional<TypeId> base = reg.findType(type_category::Optional);
+    return nt != nullptr && nt->templateOf != INVALID_TYPE_ID && base.has_value() &&
+           reg.store().desugaredTypeId(nt->templateOf) == reg.store().desugaredTypeId(*base);
+}
+
+// Истина, если целевой тип допускает none-литерал `_` (пустое значение): `Optional<T>` и
+// handle-виды, для которых таблица `RefType × операция` разрешает init-tracking (`shared/weak/unique`).
+// Единый владелец правила для семантических проверок и кодогенерации (`emitValueForTarget`);
+// `Void`-возврат обрабатывается отдельно позицией return.
+inline bool isNoneLiteralTargetType(const TypeReadModel& reg, TypeId id) noexcept {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId canon = reg.store().desugaredTypeId(id);
+    const std::optional<RefType> rk = typeRefOf(getTypeKind(canon));
+    return refOperationRule(rk, RefOperation::kInitTracking).allowed || isOptionalInstanceType(canon, reg);
 }
 
 // Истина, если TypeId - структурный Array-тип с НЕСКОЛЬКИМИ размерностями (`:Bool[3,4]`) ИЛИ

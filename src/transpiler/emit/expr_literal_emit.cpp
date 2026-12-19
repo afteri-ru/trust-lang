@@ -286,9 +286,8 @@ void ExprEmitter::visit_Ident(const IdentName& n) {
         m_driver.emitExprText(m_ectx.m_result.cpp);
         return;
     }
-    // Нативный импорт-алиас: вызов trust-имени переписывается в прямой вызов нативного C++-имени.
-    // Ключ — ОБЪЯВЛЕНИЕ ссылки (`resolvedDecl`), а не текст: одноимённые импорты разных модулей
-    // дают разные записи.
+    // Нативный импорт-алиас: ключ — ОБЪЯВЛЕНИЕ ссылки (`resolvedDecl`), а не текст: одноимённые импорты
+    // разных модулей дают разные записи.
     if (const std::string_view native = m_ectx.nativeCppNameOf(n.resolvedDecl); !native.empty()) {
         m_driver.emitExprText(native);
         return;

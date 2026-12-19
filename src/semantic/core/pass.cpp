@@ -14,6 +14,8 @@ AnalysisContext::AnalysisContext(Context& ctx, TypeSystem& registry)
 , m_facts(ctx, m_types) {
     // SymbolTable использует FunctionIdentity для C++-идентичности шаблонных сигнатур.
     m_symbols.setTypes(m_registry);
+    // Адресация объявлений по `DeclId` (R68): индекс `DeclId → узел` принадлежит Context.
+    m_symbols.setDeclNodes(&ctx.declNodes());
 }
 
 bool AnalysisContext::hasErrors() const {

@@ -1,0 +1,25 @@
+# RUN: %trust -q --cpp-standard=c++20 --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++20 --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir && %run-if-full '%trust -q --cpp-standard=c++20 --temp-dir $TD -o $TD/atomic_shared %s'
+# RUN: %run-if-full '$TD/atomic_shared > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# `atomic<shared<T>>` -> std::atomic<std::shared_ptr<T>> (C++20).
+\std();
+\atomic();
+:S ::- :@[reftype("shared")@] Int32;
+@main():Int32 := {
+    s : S := 4;
+    a : atomic<S> := :atomic<S>();
+    a.store(s);
+    l := a.load();
+    @print("v={}\n", *l);
+    s2 : S := 7;
+    old := a.exchange(s2);
+    @print("old={}\n", *old);
+    @return 0;
+}
+
+# GEN: std::atomic<std::shared_ptr<int32_t>>
+# CHECK: v=4
+# CHECK: old=4

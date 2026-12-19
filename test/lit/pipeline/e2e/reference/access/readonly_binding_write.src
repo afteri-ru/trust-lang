@@ -4,7 +4,7 @@
 # RUN: %run-if-full '$TD/const_binding_write > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Константность ПРИВЯЗКИ (`&*^` → `const trust::Shared<T>`): перепривязка запрещена,
+# Константность ПРИВЯЗКИ (`&*^` → `const std::shared_ptr<T>`): перепривязка запрещена,
 # но запись через хранимую ссылку РАЗРЕШЕНА — два канона независимы (REFType.md §15.3).
 
 \std();

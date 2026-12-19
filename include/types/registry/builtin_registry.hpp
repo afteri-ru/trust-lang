@@ -4,6 +4,7 @@
 // предикат абстрактного структурного контейнера. Целевые C++-факты (реализации/привязки) живут ВНЕ
 // языковой модели — в компоненте `target` (R37); здесь их нет.
 
+#include "location/decl_id.hpp"
 #include "types/registry/builtin_type_core.hpp"
 #include "types/type_id.hpp"
 
@@ -12,6 +13,13 @@
 namespace trust {
 
 class TypeStore;
+
+/// R68: синтетическая идентичность программного core-метода `shape` (единственный builtin-метод
+/// вне `.src`): `:Tensor`/`:SparseTensor` — разные объявления. Целевое C++-имя (`DeclCppFacts`)
+/// сидится `Pipeline::seedIntrinsicCppFacts` и тестовым фикстуром.
+[[nodiscard]] inline DeclId builtinTensorShapeDeclId(bool sparse) noexcept {
+    return syntheticDeclId(builtinSyntheticOwnerHash(), sparse ? "tensor.shape.sparse" : "tensor.shape");
+}
 
 /// Абстрактный builtin-тип, которому принадлежит реализация структурного контейнера
 /// (`Array<T>`→`:Array`, `Vector<T>`→`:Vector`, `Range<T>`→`:Range`, `Tensor<T,shape>`→`:Tensor`/

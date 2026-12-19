@@ -6,16 +6,20 @@
 // ICE-политика `reportInternalError`. Гейт запускается только на УСПЕШНОМ прогоне
 // семантики (`!crashed && !hasErrors()`), поэтому частичный AST LSP сюда не попадает.
 // Проверяемые инварианты (см. `semantic/MEMORY.md`):
-//   1) `CallExpr::resolvedSignature`, если задан, — интернированный функциональный тип;
+//   1) `CallExpr::selection.effectiveSignature`, если задан, — интернированный функциональный тип;
+//   2) `Binary` пользовательского оператора: `selection` — оси оператора (`axes.calleeKind=kOperator`;
+//      member/free — по `methodOwner`), валидный `callee` (`DeclId`) и интернированная `effectiveSignature`.
 //   2) типы материализованы в позициях, которые кодоген читает БЕЗ пере-резолва и которые
 //      семантика ОБЯЗАНА заполнять на успешном прогоне:
 //      `VarDecl::inferredType` (кроме `x := _` и типизированного forward-объявления),
 //      `Binary::m_typeCheck`/`m_overflowCheck` для соответствующих операторов,
-//      `CallExpr::argCasts`/`resolvedTemplateArgs`.
+//      `CallResolution` (`argumentCasts`/`templateArguments`), `RefMakeExpr` (lowering, операнд адреса
+//      функции, типовые аргументы).
 // Намеренно НЕ проверяются здесь: `Literal::typeState`, `Binary::resultType`,
 // `IdentName::valueType` (может быть не выведен на момент завершения семантики — отложен
 // к flow-анализам/DAO), `IdentName::resolvedTypeId` (тип-именные позиции точечны; полноту
-// контракта HIR проверяет `verifyHir`), `CallArgument::resultType`, `RefMakeExpr::m_resultType`,
+// контракта HIR проверяет `verifyHir`), `CallArgument::resultType`, `RefMakeExpr::m_resultType`
+// (используется только как признак тип-позиции; выражение обязано иметь lowering),
 // `DestructureDecl::m_sourceType` (заполняются в частных ветках/позже lowering'ом).
 
 #include "types/type_read.hpp"

@@ -1,9 +1,11 @@
 #include "transpiler/emit/decl_emit.hpp"
+#include "transpiler/emit/cpp_names.hpp"
 #include "transpiler/emit/decl_emit_common.hpp"
 #include "analysis/builtin_class.hpp"
 #include "transpiler/transpiler.hpp"
 #include "transpiler/emit/emit_common.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/value_slots.hpp"
 #include "ast/enum_variant_decl.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ref_syntax.hpp"
@@ -28,6 +30,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 namespace trust {
@@ -630,6 +633,7 @@ DeclEmitter::StructEmitParts DeclEmitter::buildNestedRecord(const RecordDecl& nr
     spec.className = std::string(nestedShort);
     spec.bases = std::move(baseCpp);
     spec.recordIsTemplate = outerIsTemplate; // внутри C++-шаблона — тела методов в заголовке
+    spec.isFinal = nrec.has_attr(m_ectx.m_services.attrs(), attr::Final);
     spec.ownerTrustName = nrec.text();
     spec.members = *nrec.body();
     spec.fields = std::move(fieldSpecs);
@@ -866,7 +870,7 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
     const std::string recordNamespacePath(utils::namespacePathOf(qualifiedRecName));
     const bool wrapInNamespace = !recordNamespacePath.empty() && m_ectx.m_output.namespaceStack.empty();
     if (wrapInNamespace) {
-        m_ectx.appendTo(output_idx, "namespace " + utils::cppNamespacePath(recordNamespacePath) + " {\n");
+        m_ectx.appendTo(output_idx, "namespace " + namespaceCppPath(m_ectx.m_services.readTypes(), recordNamespacePath) + " {\n");
     }
     struct NamespaceCloseGuard {
         CppEmitContext* ectx = nullptr;
@@ -963,7 +967,7 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
         baseCpp.push_back(CppBase{std::move(bn.first), b.access, /*omitAccessKeyword=*/false, b.isVirtual});
     }
     if (rec.has_attr(m_ectx.m_services.attrs(), attr::EnableSharedFromThis)) {
-        m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        m_driver.m_includes.recordRequiredInclude("#include <memory>");
         std::string selfCpp = rec_cpp;
         if (!paramNames.empty()) {
             selfCpp += "<";
@@ -975,7 +979,7 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
             }
             selfCpp += ">";
         }
-        baseCpp.push_back(CppBase{"trust::EnableSharedFromThis<" + selfCpp + ">", Visibility::Public, /*omitAccessKeyword=*/false, /*isVirtual=*/false});
+        baseCpp.push_back(CppBase{"std::enable_shared_from_this<" + selfCpp + ">", Visibility::Public, /*omitAccessKeyword=*/false, /*isVirtual=*/false});
     }
 
     // Активные имена типовых параметров - на время эмиссии членов (RAII: снимаются на ЛЮБОМ
@@ -995,6 +999,7 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
     spec.className = rec_cpp;
     spec.bases = std::move(baseCpp);
     spec.recordIsTemplate = recordIsTemplate;
+    spec.isFinal = rec.has_attr(m_ectx.m_services.attrs(), attr::Final);
     spec.ownerTrustName = rec.text();
     spec.members = *rec.body();
     spec.fields = std::move(fieldSpecs);
@@ -1021,29 +1026,18 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
     // Автоспециализация импортированного нативного шаблона `std::hash<T>` для trust-класса с
     // контрактным `hash(): UInt64` (const): делает `std::unordered_map<K,V>`/`OrderedMap<K,V>`
     // с дефолтным `Hash = std::hash<K>` работоспособными без ручной C++-специализации.
-    if (!recordIsTemplate && !specialization && rec_id != INVALID_TYPE_ID) {
-        const TypeReadModel& hashReg = m_ectx.m_services.readTypes();
-        const std::optional<MethodRef> hashMethod = hashReg.methods().findMethodInfo(rec_id, "hash");
-        bool hasContractHash = false;
-        if (hashMethod.has_value() && hashMethod->key.isConst && !hashMethod->entries.empty()) {
-            const TypeId sig = hashMethod->entries.front().signature;
-            if (const auto* fn = sig != INVALID_TYPE_ID ? hashReg.store().getTypeDataAs<FunctionTypeData>(hashReg.store().desugaredTypeId(sig)) : nullptr;
-                fn != nullptr && fn->paramTypes.empty()) {
-                hasContractHash = hashReg.store().nameOf(hashReg.store().desugaredTypeId(fn->returnType)) == type::UInt64;
-            }
-        }
-        if (hasContractHash) {
-            m_driver.m_includes.recordRequiredInclude("#include <functional>");
-            const std::string hashTarget = recordNamespacePath.empty() ? rec_cpp : utils::cppNamespacePath(recordNamespacePath) + "::" + rec_cpp;
-            const std::string spec = "namespace std {\ntemplate <> struct hash<" + hashTarget + "> {\n    std::size_t operator()(const " + hashTarget +
-                                     "& value) const { return static_cast<std::size_t>(value.hash()); }\n};\n} // namespace std\n";
-            // Специализация std::hash обязана быть на глобальном уровне: из namespace-блока/обёртки
-            // уходит в postlude (flush на выходе на глобальный уровень).
-            if (wrapInNamespace || !m_ectx.m_output.namespaceStack.empty()) {
-                m_ectx.m_services.source().outputPostlude(output_idx, spec);
-            } else {
-                m_ectx.appendTo(output_idx, spec);
-            }
+    if (!recordIsTemplate && !specialization && rec_id != INVALID_TYPE_ID && m_ectx.m_services.readTypes().annotations().hasHashContract(rec_id)) {
+        m_driver.m_includes.recordRequiredInclude("#include <functional>");
+        const std::string hashTarget =
+            recordNamespacePath.empty() ? rec_cpp : namespaceCppPath(m_ectx.m_services.readTypes(), recordNamespacePath) + "::" + rec_cpp;
+        const std::string spec = "namespace std {\ntemplate <> struct hash<" + hashTarget + "> {\n    std::size_t operator()(const " + hashTarget +
+                                 "& value) const { return static_cast<std::size_t>(value.hash()); }\n};\n} // namespace std\n";
+        // Специализация std::hash обязана быть на глобальном уровне: из namespace-блока/обёртки
+        // уходит в postlude (flush на выходе на глобальный уровень).
+        if (wrapInNamespace || !m_ectx.m_output.namespaceStack.empty()) {
+            m_ectx.m_services.source().outputPostlude(output_idx, spec);
+        } else {
+            m_ectx.appendTo(output_idx, spec);
         }
     }
     if (hasNested) {
@@ -1214,7 +1208,8 @@ void DeclEmitter::flushOutput(MapperFile output_idx, std::string& buffer) const 
 /// ЕДИНЫЙ генератор C++-класса: каркас, пролог, обход членов в ПОРЯДКЕ ОБЪЯВЛЕНИЯ и секции
 /// доступа. Различия Record/обёртки/builtin-класса — в `CppClassSpec` (данные), не в коде.
 void DeclEmitter::emitCppClass(const CppClassSpec& spec, MapperFile output_idx) {
-    const CppClassFrame frame = cppClassFrame(spec.keyword, spec.templateHeader, spec.namespaces, spec.attributePrefix, spec.className, spec.bases);
+    const CppClassFrame frame =
+        cppClassFrame(spec.keyword, spec.templateHeader, spec.namespaces, spec.attributePrefix, spec.className, spec.bases, spec.isFinal);
     std::string out = frame.open;
     out += spec.preamble;
     // Старт — Public (C++-default `struct`; у обёртки пролог уже вывел `public:`).
@@ -1521,6 +1516,78 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
         clsId = typeDecl.m_left->as<IdentName>()->resolvedTypeId;
     }
     EXPECT(clsId != INVALID_TYPE_ID && "native class type must be resolved by semantic analysis");
+    // Default-аксессоры членов native-интерфейса: свободные inline-функции (в чужой C++-класс
+    // нельзя добавить static-член). Единый кодоген default-аксессора, имя — `defaultAccessorName`.
+    bool hasNativeMemberDefaults = false;
+    for (const auto& member : cls.m_body) {
+        if (!member || !member->is<FuncDecl>()) {
+            continue;
+        }
+        for (const Parameter* p : ast::parameterSlotsOf(*member->as<FuncDecl>())) {
+            if (p != nullptr && p->m_value != nullptr) {
+                hasNativeMemberDefaults = true;
+                break;
+            }
+        }
+        if (hasNativeMemberDefaults) {
+            break;
+        }
+    }
+    if (hasNativeMemberDefaults) {
+        CppTemplateParams classTpl = cppTemplateParams(cls.m_templateParams);
+        std::unique_ptr<ActiveTemplateParamsGuard> classGuard;
+        if (!classTpl.names.empty()) {
+            classGuard = std::make_unique<ActiveTemplateParamsGuard>(m_ectx, classTpl.names);
+        }
+        for (const auto& member : cls.m_body) {
+            if (!member || !member->is<FuncDecl>()) {
+                continue;
+            }
+            const auto& fn = static_cast<const FuncDecl&>(*member);
+            const std::vector<const Parameter*> slotParams = ast::parameterSlotsOf(fn);
+            std::unordered_map<const Parameter*, std::size_t> rawIndexByParam;
+            if (fn.m_params) {
+                for (std::size_t ri = 0; ri < fn.m_params->size(); ++ri) {
+                    const AstNodeBase* raw = (*fn.m_params)[ri].get();
+                    if (raw != nullptr && raw->is<Parameter>()) {
+                        rawIndexByParam.emplace(raw->as<Parameter>(), ri);
+                    }
+                }
+            }
+            for (std::size_t si = 0; si < slotParams.size(); ++si) {
+                const Parameter* param = slotParams[si];
+                if (param == nullptr || param->m_value == nullptr) {
+                    continue;
+                }
+                std::string retType;
+                const std::size_t rawIdx = rawIndexByParam.contains(param) ? rawIndexByParam.at(param) : 0;
+                if (!resolveParamCppType(fn, *param, rawIdx, retType)) {
+                    continue;
+                }
+                std::string params;
+                bool first = true;
+                for (const std::uint32_t dep : param->defaultParamRefs) {
+                    if (dep >= slotParams.size()) {
+                        continue;
+                    }
+                    const Parameter* depParam = slotParams[dep];
+                    std::string depType;
+                    const std::size_t depRaw = rawIndexByParam.contains(depParam) ? rawIndexByParam.at(depParam) : 0;
+                    if (!resolveParamCppType(fn, *depParam, depRaw, depType)) {
+                        return;
+                    }
+                    if (!first) {
+                        params += ", ";
+                    }
+                    first = false;
+                    params += depType + " " + utils::cppDeclName(requiredText(*depParam));
+                }
+                const std::string header = (!params.empty() && !classTpl.header.empty()) ? classTpl.header + " " : std::string();
+                m_ectx.appendTo(output_idx, header + "inline " + retType + " " + defaultAccessorName(fn.declId(), static_cast<std::uint32_t>(si)) + "(" +
+                                                params + ") { return " + m_driver.renderExprToString(param->m_value.get()) + "; }\n");
+            }
+        }
+    }
     const bool builtinImpl = m_ectx.m_services.readTypes().store().isBuiltinType(clsId);
     // Реализация builtin, описывающая СВОЙ класс (базисы в синтаксисе либо метод с телом) —
     // генерируется; реализация только из нативных привязок — проекция на внешний C++-тип.
@@ -1658,6 +1725,7 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
     spec.className = classCpp.name;
     spec.bases = std::move(baseCppList);
     spec.preamble = std::move(preamble);
+    spec.isFinal = cls.has_attr(attrs, attr::Final);
     // Члены эмитятся ТОЛЬКО у сгенерированного класса реализации builtin: обёртка нативного типа
     // (`::= %Native`) интерфейсом не владеет (её члены объявлены внешним C++-заголовком).
     spec.emitMethods = generatedBuiltin;

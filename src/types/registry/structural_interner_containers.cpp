@@ -524,7 +524,7 @@ TypeId StructuralInterner::getOrCreateRecordTemplateInstance(TypeId templateId, 
         }
         // Цикл ПО ЗНАЧЕНИЮ (поле — сама инстанциация без ссылочной обёртки) невыразим в C++;
         // ссылочные виды (weak/ptr/ref/shared) допустимы (циклы shared проверяет ref_cycle).
-        if (typeRefOf(f.type.getTypeId()) == RefType::kValue && getUnqualifiedType(substituted) == placeholderId) {
+        if (!typeRefOf(f.type.getTypeId()).has_value() && getUnqualifiedType(substituted) == placeholderId) {
             m_failedInstantiationCycles.insert(instanceKey);
             diag::reportWithOptions(m_diag, m_opts, diag::DiagId::ParseError, {},
                                     "recursive instantiation of template '{}': its field type is the template's own instantiation",
@@ -592,31 +592,35 @@ TypeId StructuralInterner::materializeRecordInstanceMembers(TypeId id) {
     if (!desc->methods.empty()) {
         return id; // memo: члены уже материализованы (повторный доступ не дублирует)
     }
-    std::vector<std::pair<TypeId, TypeId>> mapping;
+    // Методы специализации — ТЕ ЖЕ объявления шаблона: `MethodInfo` хранит только ИНДЕКСЫ
+    // (`CallableId`) в едином реестре (R68/D-C2); эффективная сигнатура для инстанса получается
+    // подстановкой при проекции `MethodRef` (`substituteRecordInstanceSignature`), а не копией
+    // записей в дескриптор.
+    desc->methods = tdesc->methods;
+    desc->methodAliases = tdesc->methodAliases;
+    return id;
+}
+
+TypeId StructuralInterner::substituteRecordInstanceSignature(TypeId instanceType, TypeId declaredSignature) {
+    if (instanceType == INVALID_TYPE_ID || declaredSignature == INVALID_TYPE_ID) {
+        return declaredSignature;
+    }
+    const RecordTypeData* rdata = m_read.store().getTypeDataAs<RecordTypeData>(m_read.store().desugaredTypeId(instanceType));
+    if (rdata == nullptr || RecordTypeAccess::templateOf(*rdata) == INVALID_TYPE_ID) {
+        return declaredSignature; // не record-специализация: сигнатура уже эффективна/шаблонная
+    }
     const TypeId instanceOfTemplate = RecordTypeAccess::templateOf(*rdata);
     const std::vector<TypeId> params = m_read.store().templateParamsOf(instanceOfTemplate);
     const std::vector<TypeId>& args = RecordTypeAccess::templateArgsOf(*rdata);
+    std::vector<std::pair<TypeId, TypeId>> mapping;
     mapping.reserve(std::min(params.size(), args.size()));
     for (std::size_t i = 0; i < params.size() && i < args.size(); ++i) {
         mapping.emplace_back(params[i], args[i]);
     }
-    // Методы - те же объявления шаблона: подставляется только identity сигнатуры; параметры/defaults
-    // и идентичность объявления (DeclId, ключ целевого C++-суффикса) копируются как есть - сам
-    // целевой суффикс хранится у владельца (`target`/DeclCppFacts) и резолвится по DeclId.
-    std::map<MethodKey, MethodInfo> methods;
-    for (const auto& [key, info] : tdesc->methods) {
-        std::vector<CallableSignature> substituted;
-        substituted.reserve(info.overloads.size());
-        for (const CallableSignature& entry : info.overloads) {
-            CallableSignature copy = entry;
-            copy.signature = trust::substituteTypeParams(TypeWriteContext{m_read, *this}, mapping, entry.signature);
-            substituted.push_back(std::move(copy));
-        }
-        methods[key] = MethodInfo{std::move(substituted), info.isNative};
+    if (mapping.empty()) {
+        return declaredSignature;
     }
-    desc->methods = std::move(methods);
-    desc->methodAliases = tdesc->methodAliases;
-    return id;
+    return trust::substituteTypeParams(TypeWriteContext{m_read, *this}, mapping, declaredSignature);
 }
 
 } // namespace trust

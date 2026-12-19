@@ -1,0 +1,17 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Многоточие в аргументах вызова результата `_dot_` не поддерживается — явная диагностика.
+
+\std();
+
+Obj ::= :Class{
+    _dot_(name:StrChar):Function<:Int32, :Int32> := {
+        val :Function<:Int32, :Int32> := [](x:Int32):Int32 { @return x; };
+        return val;
+    };
+};
+
+f(o:Obj): Int32 := {
+    return o.miss(... 7 ..., 1);
+};
+# CHECK: error: ellipsis in arguments is not supported for a call of operator '.' result

@@ -20,5 +20,5 @@ Weak ::= :Class { w : @[reftype("weak")@] Inner := _; Weak(i: @[reftype("shared"
     @print("{}\n", d);
     @return 0;
 };
-# GEN: .lock())
+# GEN: trust::lock(
 # CHECK: 7

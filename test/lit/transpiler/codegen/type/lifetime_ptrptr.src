@@ -1,9 +1,11 @@
 # RUN: %trust -q --emit-cpp -Wsigil=ignore %s > %t.out && %FileCheck %s <%t.out
 
-# @[lifetime@] на нативном view `ptrptr` принимается (набор: ptr/ref/rref/ptrptr).
+# @[lifetime@] на нативном view `ptr` принимается (набор: ptr/ref/rref); вложенный `ptr<ptr<T>>`
+# строится композицией через алиас.
 \std();
+:P ::- :@[reftype("ptr")@] Int32;
 @main():Int32 := {
-    y : @[reftype("ptrptr")@] @[lifetime("program")@] Int32 := _;
+    y : @[reftype("ptr")@] @[lifetime("program")@] P := _;
     return 0;
 };
 # CHECK: int32_t** y;

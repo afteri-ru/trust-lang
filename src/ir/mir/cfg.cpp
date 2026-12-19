@@ -356,6 +356,11 @@ void Builder::appendNode(const AstNodeBase& node) {
         if (var.m_initializer) {
             appendExpr(*var.m_initializer);
         }
+        if (initialized) {
+            // Инициализация завершена — представления (dependent/weak) рождаются ЗДЕСЬ, а не на Declare:
+            // мутации/вызовы внутри инициализатора не должны видеть ещё не созданный view (R6/порядок).
+            emitInstruction(MirInstruction{.kind = MirOp::InitDone, .place = &node, .site = &node});
+        }
         return;
     }
     if (node.is<DestructureDecl>()) {
@@ -910,6 +915,8 @@ void Builder::buildWith(const WithStmt& stmt, BuildCtx& ctx) {
     const std::size_t dispatch = newBlock();
     finishPath(dispatch);
 
+    const std::size_t savedScopeDepth = m_scopeStack.size();
+    m_scopeStack.push_back(&stmt);
     m_current = dispatch;
     for (const auto& [lock, binding] : stmt.m_locks) {
         if (lock) {
@@ -932,6 +939,7 @@ void Builder::buildWith(const WithStmt& stmt, BuildCtx& ctx) {
         addEdge(dispatchEnd, elseEntry, EdgeKind::Exception);
         m_current = elseEntry;
         buildBody(stmt.m_else, ctx);
+        emitScopeExits(savedScopeDepth, &stmt);
         finishPath(join);
     } else {
         addEdge(dispatchEnd, ctx.throwTarget.value_or(m_cfg.exit), EdgeKind::Exception);
@@ -939,8 +947,11 @@ void Builder::buildWith(const WithStmt& stmt, BuildCtx& ctx) {
 
     m_current = bodyEntry;
     buildBody(stmt.m_body, ctx);
+    // Биндинги `with` живут только в блоке: ScopeExit на выходе (как у ScopeBlock).
+    emitScopeExits(savedScopeDepth, &stmt);
     finishPath(join);
     m_current = join;
+    m_scopeStack.pop_back();
 }
 
 void Builder::buildTry(const TryCatchStmt& stmt, BuildCtx& ctx) {

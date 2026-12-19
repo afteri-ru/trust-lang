@@ -7,6 +7,7 @@
 // float по разрядности) - единый TypeId-aware источник `types/promotion.hpp`.
 
 #include "types/type_read.hpp"
+#include "types/registry/type_predicates.hpp"
 #include "ast/token.hpp"
 #include "ast/ast_nodes.hpp"
 #include "types/group.hpp"
@@ -40,11 +41,9 @@ namespace trust {
     return reg.interner().getOrCreateNativeTemplateType(base, {inner});
 }
 
-/// Тип — инстанциация builtin `Optional<T>`.
+/// Тип — инстанциация builtin `Optional<T>` (единый владелец — `types/registry/type_predicates.hpp`).
 [[nodiscard]] inline bool isOptionalTypeId(const TypeReadModel& reg, TypeId id) {
-    const TypeId canon = reg.store().desugaredTypeId(id);
-    const auto* nt = reg.store().getTypeDataAs<NativeTemplateTypeData>(canon);
-    return nt != nullptr && nt->templateOf != INVALID_TYPE_ID && reg.store().desugaredTypeId(nt->templateOf) == optionalBaseType(reg);
+    return isOptionalInstanceType(id, reg);
 }
 
 /// Внутренний тип `T` инстанциации `Optional<T>`. INVALID, если id — не Optional<T>

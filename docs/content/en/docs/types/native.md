@@ -118,6 +118,36 @@ the regular `:Enum` remains the `trust::Enum` C++ wrapper.
 # -> enum SassValueKind : int32_t {Null = 0, Bool = 1, Number = 2};
 ```
 
+## Raw pointer and function-pointer fields in trust classes {#raw-pointer-fields}
+
+Raw pointers/references (`@[reftype("ptr")@]`, `@[reftype("ref")@]`) and function pointers in
+**trust-class fields** are forbidden: such a pointer may outlive its owner — a UB risk (diagnostic
+`native pointer/reference field ... is not supported in a trust class`). Typical legacy-AST fields
+(`Env*`, `Native_Function`, `void* cookie`, `Sass_Function_Entry`) are ported without weakening the
+guarantees:
+
+| Legacy field | Safe recipe |
+|---|---|
+| non-owning `Env*`/parent node | `shared<Env>`/`weak<Env>` (if ownership can be expressed) or an arena index/`Vector` index |
+| `Native_Function` (function pointer) | `UInt64` handle/index into a callback table; the table lives in a C++ adapter or a native `::-` class |
+| `void*`/`Sass_Function_Entry` (`cookie`) | `UInt64` handle (0 = null) + `handle_to_ptr`/`ptr_to_handle` at the C++ boundary |
+| the whole class holds raw pointers | keep the class as a native `@[include]`/`::-` import and replace methods one by one |
+
+A `UInt64` handle loses type/ABI safety: convert it to a pointer in a single wrapper at the C++
+boundary (and check for null).
+
+```trust
+@[include("legacy_ast.hpp")@]
+LegacyDef ::= :Class {
+    env: UInt64 := 0;          # Env* (0 = null)
+    native_fn: UInt64 := 0;    # Native_Function
+    cookie: UInt64 := 0;       # void*
+};
+@[include("legacy_ast.hpp")@]
+legacy_ptr_of(h: UInt64): @[reftype("ptr")@] Char := %legacy_ptr_of ...;
+```
+
+
 ## Native template types
 
 Any native C++ template type can be declared in TrustLang code (registration during AST analysis);
@@ -213,6 +243,11 @@ in the module's implementation artifact (`.cppt`); no wrapper class is generated
 class is used. The migrated method's definition is removed from the **project's own C++ sources**
 (the project that TrustLang compiles) — the generated `.cppt` takes its place. The external
 class/header is left untouched: we merely **provide** the definition of one of its declared members.
+
+> This is one syntax of the unified "type member" model (see [call model](call-model/)): the same member
+> is added/replaced by a type-scope extension (`Type:: { f(recv: Type, ...) }`, replacement requires
+> `@[supersede@]`), as well as by a `:Class`/`:Struct` body and a builtin `=`-definition. Nativeness is
+> a target projection detail (out-of-class vs a free function), not a separate member kind.
 
 ```trust
 @include("parser.h")

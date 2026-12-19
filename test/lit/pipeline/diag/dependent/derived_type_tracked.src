@@ -8,7 +8,7 @@
 
 @main():Int32 := {
     a : Int32 := 1;
-    b : Box<Int32> := Box(a);
+    b : Box<Int32> := :Box<Int32>(a);
     a = 2;
     @print("{}\n", b);
     return 0;

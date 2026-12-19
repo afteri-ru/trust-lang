@@ -4,8 +4,8 @@
 # RUN: %run-if-full '$TD/prog > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Унарный GENERIC-оператор `_neg_`: путь явной диспетчеризации (resolvedOperator)
-# с материализацией приведения операнда (argCasts) для унарной формы.
+# Унарный GENERIC-оператор `_neg_`: путь явной диспетчеризации (selection)
+# с материализацией приведения операнда (argumentCasts) для унарной формы.
 \std();
 :P ::= :Class{ x: Int32 := _; };
 <T:P> _neg_(a: T): Int32 := { return a.x; };

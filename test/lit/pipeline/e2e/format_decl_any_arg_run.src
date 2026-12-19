@@ -1,0 +1,21 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full 'rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s'
+#
+# Декларация `@[format(..., strIdx, firstToCheck)]`: формат-строка — ЛЮБОЙ аргумент объявления.
+# Формат-строка здесь второй (printf-стиль) и третий (format-стиль) аргумент; порядок аргументов
+# вызова при эмиссии сохраняется.
+
+\std();
+
+@[format("printf", 2)@] myp(tag: Int32, fmt: StrChar, x: Int32): Int32 := { @return tag + x; };
+@[format(3)@] myf(x: Int32, y: Int32, fmt: StrChar, z: Int32): Int32 := { @return x + y + z; };
+
+@main(): Int32 := {
+    a := myp(40, "%d", 2);
+    b := myf(1, 2, "{}", 4);
+    @print("{}\n", a + b);
+    @return 0;
+};
+# GEN: int32_t a = myp(static_cast<int32_t>(40), static_cast<trust::TString<char, std::allocator<char>>>("%d"), static_cast<int32_t>(2));
+# GEN: int32_t b = myf(static_cast<int32_t>(1), static_cast<int32_t>(2), static_cast<trust::TString<char, std::allocator<char>>>("{}"), static_cast<int32_t>(4));
+# CHECK: 49

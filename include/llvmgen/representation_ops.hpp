@@ -20,16 +20,14 @@ enum class LlvmRepresentationSupport : std::uint8_t {
 // X(id, support): текущий LLVM-бэкенд — скалярный subset (литералы/return/print); ни одна операция
 // представления уровня HIR не реализована, поэтому каждая запись — `kUnsupported`.
 #define TRUST_LLVM_REPRESENTATION_TABLE(X)     \
-    X(DerefStaticUnique, kUnsupported)         \
     X(DerefUniqueChecked, kUnsupported)        \
     X(DerefSharedLocked, kUnsupported)         \
     X(DerefWeakUpgrade, kUnsupported)          \
-    X(DerefReferenceDirect, kUnsupported)      \
     X(DerefPtrChecked, kUnsupported)           \
     X(DerefOptionalUnwrap, kUnsupported)       \
     X(DerefUserOperator, kUnsupported)         \
     X(RefMakeWeak, kUnsupported)               \
-    X(RefMakeDependent, kUnsupported)          \
+    X(RefMakeReference, kUnsupported)          \
     X(RefCopyValue, kUnsupported)              \
     X(CovariantSharedUpcast, kUnsupported)     \
     X(CovariantPtrUpcast, kUnsupported)        \

@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Несовпадение конкретного (не-типового) параметра объявленной сигнатуры с целевой сигнатурой:
+# `unifyTemplateType` пропускает не-generic позиции, финальная сверка обязана отвергнуть.
+<T> f(x: Int32, y: T): T := { @return y; };
+
+@main() := {
+    g : Function<:Int64, :Int64, :Int64> := &f;
+}
+# CHECK: error: the target type does not match the instantiated signature of function 'f'

@@ -2,7 +2,7 @@
 
 > scope: include/target
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-22
 > review_period: 30
 
 ## Architecture
@@ -18,6 +18,12 @@
 
 ## Facts and invariants
 
+- **⚠ Рантайм-символы: языковая идентичность и целевая проекция разделены (R37/R68):** `RuntimeSymbolId`,
+  имя в trust-коде и синтетический `DeclId` принадлежат нейтральному каталогу `analysis/builtin_catalog.hpp`;
+  `target/runtime_symbols.hpp` владеет только целевыми C++-фактами (C++-символ, include-заголовки),
+  ключ — типизированный `RuntimeSymbolId` (не ordinal, R14; покрытие проверяется compile-time `static_assert`).
+  Кодоген получает C++-имя по `DeclId` через запись `BuiltinOp` (`CallableRegistry::builtinOpOf`) →
+  `RuntimeSymbolId` → `runtimeSymbolName`; второй копии C++-имени в `DeclCppFacts` нет (R1).
 - **⚠ Узкий C++-класс строки (`std::string`) — целевой факт `target/cpp_string_class.hpp::isCppNarrowStringClass`;**
   семантика не хардкодит C++-орфографию (R37).
 - **⚠ R63: C++-столбец операций представления — `target/representation_ops.hpp`:** ключ —
@@ -28,8 +34,15 @@
   `semantic/verify/representation_checks`) и в столбце не дублируются. `analysis` не линкует `ast_lib`, а
   `target` включает только leaf-каталог (`representation_operations.hpp`), поэтому `target→analysis` не
   создаёт зависимости от `ast`/`types`.
-- **⚠ `DeclCppFacts` неизменяем после назначения (D1):** `setCppName`/`setCppAliasName` допускают
+- **⚠ `DeclCppFacts` неизменяем после назначения (D1):** `setCppName`/`setCppAliasName`; также хранит
+  обязательные `#include`-директивы целевой функции (`requiredIncludesOf`, напр. `std::format` →
+  `#include <format>`) — целевой факт, не языковая модель.
   повтор только с тем же значением; иная перезапись — `EXPECT` (ICE), а не тихая подмена символа.
+- **⚠ C++-факты вида ссылки (`RefType`) — `target` (R37):** `RefCppFacts` (шаблон-обёртка + include)
+  засеваются `Pipeline` из `builtinRefCppSeed()` (ключ — `RefType` из `trust/type_state.hpp`;
+  seed-проекции `cppTypeFactsFromSeed`/`seedBuiltinRefCppFacts` — единая точка для боевого и тестового
+  засева); кодоген читает `TypeCppFacts::refCppTemplateOf`/`refIncludesOf` (через `TypeCppFactsView`),
+  в `types` строк C++-имён обёрток нет. `refTypeCppName` получает `templateCpp` от вызывающего.
 
 - **⚠ Ширина символа и triple — целевые факты `TargetContract` (R1/R37):** `TargetContract` считает ОДИН раз
   `ParsedTriple` (`target/triple.hpp`: `llvm::Triple` — нормализация/arch/os/env; host при пустом
@@ -74,7 +87,9 @@
   `_floordiv_`→`_floordiv_`; изоляция — `namespace trust`, эмитит кодоген);
   `cppOperatorHasCppForm` — есть ли у оператора C++-аналог (делегатор). Для операторов без C++-аналога
   (`//`/`//=`/`===`/`!==`) `operator…` не генерируется: `cppOperatorName` даёт dunder-имя
-  (`_floordiv_`/`_eqexact_`), точка вызова — `trust::<dunder>`.
+  (`_floordiv_`/`_eqexact_`), точка вызова — `trust::<dunder>`. То же у перегружаемого `.`
+  (`_dot_`): в C++ `operator.` не существует — строка таблицы `O(spell::kMember, "_dot_", "", "")`,
+  эмитится именованный вызов `(obj)._dot_("name")`.
   `target` не знает `TypeId` (ребро `target→types` не вводится). Генерации суффиксов/манглинга имён
   нет: C++-имена различает C++-ABI.
 - **⚠ C++-примитив ПРОВЕРЯЕМОЙ арифметики — здесь (R37):** `cppOverflowBuiltin(ArithOverflowOp)`

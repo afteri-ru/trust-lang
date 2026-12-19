@@ -95,11 +95,15 @@ TypeSystem::TypeSystem(DiagnosticEngine& diag, const Options& opts)
 , m_printer(m_store, m_builtins)
 , m_identity(m_store, m_printer, m_codes)
 , m_registrar(m_store, m_names, diag, opts)
-, m_methods(m_store, m_identity)
-, m_read(m_store, m_names, m_printer, m_builtins, m_methods, m_codes)
+, m_callables()
+, m_methods(m_store, m_identity, m_callables)
+, m_read(m_store, m_names, m_printer, m_builtins, m_methods, m_callables, m_annotations, m_codes)
 , m_interner(m_read, m_store, m_names, diag, opts) {
     m_store.resetToBuiltin(builtinCore());
     m_names.setBuiltinCore(m_store.builtinCore());
+    // Seed записей вызываемых сущностей ядра (R68/D-C2): единый реестр прогона. Ядро immutable,
+    // каждый экземпляр получает свою копию записей (reset() возвращает к ней).
+    m_callables.resetFrom(builtinCore().callables);
     // Продолжаем интернирование seed-структурных типов (единый TypeId на структуру).
     m_interner.reset(m_store.builtinCore()->structural);
     // On-demand материализация членов record-специализаций (C++-модель неявной инстанциации).
@@ -118,6 +122,8 @@ void TypeSystem::reset() {
     m_store.resetToBuiltin(builtinCore());
     m_names.clearUser();
     m_names.setBuiltinCore(m_store.builtinCore());
+    // Единый реестр записей возвращается к builtin-состоянию (seed ядра + per-instance overlay).
+    m_callables.resetFrom(builtinCore().callables);
     // Структурное интернирование продолжается таблицей ядра: seed-структурные типы сохраняют
     // тот же TypeId (одна структура - один TypeId).
     m_interner.reset(m_store.builtinCore()->structural);

@@ -1,0 +1,23 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+
+# Дополнительные контексты целевого типа: присваивание в явно-типизированную переменную/поле,
+# явный каст `:T(expr)`, аргумент вызова с конкретным типом параметра.
+<T> make(a: Int32): T := { @return a; };
+intake(x: Int32): Int32 := { @return x; };
+:Holder ::= :Class{ v: Int32 := 0; };
+
+@main(): Int32 := {
+    r : Int32 := 0;
+    r = make(1);
+    h : Holder := Holder();
+    h.v = make(2);
+    s : Int32 := :Int32(make(3));
+    t : Int32 := intake(make(4));
+    @return 0;
+}
+
+# GEN: make<int32_t>(static_cast<int32_t>(1))
+# GEN: (h).v = make<int32_t>(static_cast<int32_t>(2))
+# GEN: make<int32_t>(static_cast<int32_t>(3))
+# GEN: make<int32_t>(static_cast<int32_t>(4))

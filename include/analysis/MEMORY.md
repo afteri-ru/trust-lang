@@ -2,7 +2,7 @@
 
 > scope: include/analysis
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -16,6 +16,19 @@
 
 ## Facts and invariants
 
+- **⚠ `builtin_catalog.hpp` — единый нейтральный каталог идентичности встроенных операций (R68):**
+  `BuiltinOpKind` (`kIntrinsic`/`kRuntimeSymbol`), `IntrinsicId`, `RuntimeSymbolId`,
+  `builtinTensorMethodDeclId` / обратный `tensorMethodIdOfDecl`, `builtinStdFormatDeclId`, `ArgumentLowering` (`kDeclared`/`kPassthrough`/
+  `kPrintFormatArgs`, `runtimeSymbolArgumentLowering`) и их детерминированные синтетические `DeclId`
+  (аналог `Builtin::ID` Clang/`LangItem` Rust). Единый дескриптор `BuiltinCallableDescriptor` (строгий
+  sum-type операции + проекции `kind`/`sourceName`/`signature`/`checker`/`lowering` из того же X-macro)
+  читается по `DeclId` (`builtinCallableOfDecl`) или по имени (`builtinCallableByName`); name resolution
+  материализует его идентичность на `IdentName::resolvedBuiltin`, потребители текст callee не разбирают.
+  Tensor-методы и целевая функция `std::format` — синтетические объявления (`CallableOverload` с
+  `signatureDependent`), а не `BuiltinOp`. Только
+  compile-time seed-метаданные; рантайм-вид операции хранится в записи `BuiltinOp` единого
+  `CallableRegistry` (`types`). Целевые C++-факты (C++-символ/заголовки) в каталог не входят (R37) —
+  они у `target`, связь по типизированному id.
 - **⚠ Нейтральный каталог операций представления — `representation_operations.hpp` (R63):**
   X-macro `TRUST_REPRESENTATION_OPERATION_TABLE` (`id, name, owner`); `owner` — семантический
   владелец проверки (R62, до HIR). Требуемые семантические факты каталог не дублирует (их читают
@@ -25,6 +38,9 @@
   операций у бэкенда нет; отсутствие записи в столбце — `FAULT` (fail-closed). Материализованные
   факты AST → операция (единственное сопоставление) — `representation_operation_facts.hpp`
   (`RefTakeExpr::TakeLowering`, `LogicalConversion`, `RuntimeCheckKind`, `RefMakeExpr::MakeLowering`).
+  Capability-записи `ResetHandle`/`ResetOptional`/`RefCopyValue`/`CovariantSharedUpcast`/`CovariantPtrUpcast`
+  не порождаются отдельным AST-фактом: сброс и ковариантность исполняются через таблицу R64
+  (`ref_operation`/`ref_conversion`) и столбцы бэкендов; второй факт-маппинг не вводится.
 
 - **⚠ Поведенческие режимы приходят ДАННЫМИ:** значения разрешают владельцы флагов —
   `semantic` (`semantic::behavioralModesFromOptions`: solver/stack-check+RTTI/method-tables/reflection) и

@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Default параметра не может ссылаться на `self`: аксессор default-значения эмитится вне
+# объекта (static/глобальная область), значение объекта там недоступно.
+\std();
+:C ::= :Class{ v:Int32 := 5; m(a:Int32 = self.v):Int32 := { @return a; }; };
+@main():Int32 := { @return 0; }
+# CHECK: default value for parameter 'a' must not reference 'self'

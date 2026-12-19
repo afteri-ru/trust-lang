@@ -25,6 +25,10 @@ class DeclCppFacts;
 void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts = nullptr,
                           DeclNodeIndex* declIndex = nullptr);
 
+/// Есть ли уже назначенный `DeclId` хотя бы у одного объявления дерева (любой `ownerHash`):
+/// предикат идемпотентности/проверки «идентичности назначены владельцем представления» (R23).
+[[nodiscard]] bool hasAssignedDeclarationIds(const std::vector<AstNodePtr>& roots) noexcept;
+
 /// Идентичность объявления узла (R23): `DeclId` носителя-объявления (`VarDecl`/`FuncDecl`/
 /// `ClassDecl`/`RecordDecl`) либо `TypeDecl`-обёртки, когда она сама является объявлением (alias —
 /// без объявления-ребёнка); у типа с телом id принадлежит объявлению-ребёнку. `DeclId{}`

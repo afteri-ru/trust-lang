@@ -308,34 +308,14 @@ inline constexpr std::string_view kRuIdentMarker = "ru_";
     return std::string(ident);
 }
 
-/// trust-имя (возможно квалифицированное `ns::f`/`::f`, локальное `$x`) -> C++-имя.
-/// Ведущий `$` срезается (локальная переменная), `::` разбирается по сегментам.
+/// trust-имя (возможно квалифицированное `ns::f`/`::f`, локальное `$x`) -> C++-имя для
+/// низкоуровневых потребителей вне кодогена (embed/local). Пространства имён TrustLang
+/// кодируются целевым кодеком scope-пути (`target/cpp_name_codec.hpp`); здесь только сегменты
+/// через `encodeIdent`.
 [[nodiscard]] inline std::string nameToCpp(std::string_view name);
 
-/// C++-путь namespace-контейнера: каждый сегмент через `encodeIdent` (`ns::sub` -> `ns::sub`).
-/// ЕДИНАЯ точка маппинга сегментов (кодоген типов и идентификаторов).
-[[nodiscard]] inline std::string cppNamespacePath(std::string_view ns) {
-    std::string result;
-    std::size_t pos = 0;
-    while (pos <= ns.size()) {
-        const std::size_t sep = ns.find("::", pos);
-        const std::string_view seg = (sep == std::string_view::npos) ? ns.substr(pos) : ns.substr(pos, sep - pos);
-        if (!seg.empty()) {
-            if (!result.empty()) {
-                result += "::";
-            }
-            result += encodeIdent(seg);
-        }
-        if (sep == std::string_view::npos) {
-            break;
-        }
-        pos = sep + 2;
-    }
-    return result;
-}
-
 /// Единый C++-идентификатор для ОДНОГО сегмента имени (без `::`). Кодоген обязан манглить
-/// квалифицированные имена через `qualifiedCppName`, а не передавать их в `nameToCpp`
+/// квалифицированные имена через `qualifiedCppName` целевого кодека, а не передавать их в `nameToCpp`
 /// (иначе сегмент с `::` был бы экранирован целиком). Ведущий `$`-сигил локальной переменной
 /// срезается (локальная `$x` → `x`, согласовано с embed-ссылками `{% $x %}`); спец-имя `$$`
 /// (родитель) не трогаем.
@@ -345,20 +325,6 @@ inline constexpr std::string_view kRuIdentMarker = "ru_";
         segment.remove_prefix(1);
     }
     return encodeIdent(segment);
-}
-
-/// C++-имя trust-сущности по её (возможно квалифицированному) trust-имени:
-/// `ns::f` -> `ns::f`, `ns::Class::f` -> `ns::Class::f`, `::f` -> `f`.
-[[nodiscard]] inline std::string qualifiedCppName(std::string_view trustName) {
-    std::string_view qualified = trustName;
-    if (qualified.rfind("::", 0) == 0) {
-        qualified.remove_prefix(2); // глобальная область `::f`
-    }
-    const std::size_t sep = qualified.rfind("::");
-    if (sep == std::string_view::npos) {
-        return cppIdent(qualified);
-    }
-    return cppNamespacePath(qualified.substr(0, sep)) + "::" + cppIdent(qualified.substr(sep + 2));
 }
 
 /// C++-имя в DECLARATION-позиции: объявление всегда лежит в своей лексической области
@@ -373,10 +339,23 @@ inline constexpr std::string_view kRuIdentMarker = "ru_";
     if (!name.empty() && name.front() == '$' && name.size() > 1 && name[1] != '$') {
         name.remove_prefix(1);
     }
-    if (name.find("::") != std::string_view::npos) {
-        return qualifiedCppName(name);
+    std::string result;
+    std::size_t pos = 0;
+    while (pos <= name.size()) {
+        const std::size_t sep = name.find("::", pos);
+        const std::string_view seg = (sep == std::string_view::npos) ? name.substr(pos) : name.substr(pos, sep - pos);
+        if (!seg.empty()) {
+            if (!result.empty()) {
+                result += "::";
+            }
+            result += cppIdent(seg);
+        }
+        if (sep == std::string_view::npos) {
+            break;
+        }
+        pos = sep + 2;
     }
-    return encodeIdent(name);
+    return result;
 }
 
 } // namespace trust::utils

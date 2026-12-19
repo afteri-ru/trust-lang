@@ -1,0 +1,10 @@
+# RUN: %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out --implicit-check-not='dependent variable'
+
+# `&` без `@[dependent@]` — обычная ссылка `T&`: потоковая инвалидация НЕ включается.
+@main():Int32 := {
+    v : Int32 := 5;
+    r : &Int32 := & v;
+    v = 7;
+    return r;
+};
+# CHECK: This file was generated automatically

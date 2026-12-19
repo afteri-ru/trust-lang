@@ -76,6 +76,9 @@ class TypeStore {
     [[nodiscard]] bool isForwardDecl(TypeId id) const noexcept;
 
     [[nodiscard]] MapperRange getTypeSourceRange(TypeId id) const;
+    /// Идентичность объявления типа (`DeclId`) — якорь к узлу-объявлению (R66); невалидна у
+    /// синтетических/builtin типов без объявления в AST.
+    [[nodiscard]] DeclId typeDeclarationId(TypeId id) const noexcept;
     /// Форма record-типа: поля в порядке объявления; nullptr — форма не материализована (не record либо
     /// forward-объявление, см. `isForwardDecl`). Единственный аксессор формы вне `types` (E1/R1).
     [[nodiscard]] const std::vector<TupleElementData>* fieldsOf(TypeId id) const noexcept;
@@ -125,6 +128,8 @@ class TypeStore {
     [[nodiscard]] std::optional<FieldAccessInfo> findFieldAccess(TypeId type, std::string_view name) const noexcept;
     /// Default-конструируемость типа (Unknown — нативные/шаблонные/неизвестные).
     [[nodiscard]] DefaultConstructibility defaultConstructibilityOf(TypeId id) const noexcept;
+    /// Тип объявлен с `@[final@]` (наследование запрещено).
+    [[nodiscard]] bool isFinalType(TypeId id) const noexcept;
 
     /// Обновить объявленный тип поля record-типа по КЛЮЧУ объявления (`DeclId`, R14/R23):
     /// ЕДИНСТВЕННАЯ точка изменения формы после `defineRecord` (монотонный вывод типа поля — путь,
@@ -132,6 +137,8 @@ class TypeStore {
     bool updateRecordFieldType(TypeId id, DeclId fieldDeclId, QualType type) noexcept;
 
     [[nodiscard]] std::string_view namespacePath(TypeId id) const;
+    /// Роли сегментов namespacePath типа (пусто — все сегменты трактуются как Namespace).
+    [[nodiscard]] const std::vector<TypeScopeRole>& scopeRoles(TypeId id) const;
     [[nodiscard]] ModuleIndex moduleOf(TypeId id) const;
     [[nodiscard]] bool isFilePrivate(TypeId id) const;
     /// Protected (`_::`) module-level тип (не экспорт, не file-private): доступен файлам той же
@@ -219,6 +226,9 @@ class TypeStore {
     /// call-оператора (для generic-лямбды содержит TemplateParam-вхождения); INVALID — не closure.
     [[nodiscard]] bool isClosureType(TypeId id) const noexcept;
     [[nodiscard]] TypeId closureSignatureOf(TypeId id) const noexcept;
+    /// Номинальная идентичность замыкания как `DeclId` (lambda-объявление; для вызова значения —
+    /// `CallSelection::callee` с `axes.calleeKind=kIndirect`). Невалидный id — тип не closure/без объявления.
+    [[nodiscard]] DeclId closureDeclarationIdOf(TypeId id) const noexcept;
     [[nodiscard]] uint64_t closureNominalOf(TypeId id) const noexcept;
     [[nodiscard]] bool isPackExpansionType(TypeId id) const noexcept;
     [[nodiscard]] TypeId packExpansionPattern(TypeId id) const noexcept;
@@ -231,7 +241,7 @@ class TypeStore {
     /// ⚠ Для НЕ-ссылки возвращает сам тип (не INVALID): это низкоуровневая проекция, а не предикат
     /// ссылочности. Предикат — `isReferenceType`, безопасное извлечение — `pointeeOf`.
     [[nodiscard]] QualType getPointeeType(QualType state) const noexcept;
-    /// Pointee-цель ссылки с переносом квалификаторов; `nullopt` — значение не ссылка (kValue/kMptr).
+    /// Pointee-цель ссылки с переносом квалификаторов; `nullopt` — значение не ссылка (тип-значение/kMptr).
     /// Единственный безопасный путь «разыменовать, если это ссылка» (без ловушки «сам тип»).
     [[nodiscard]] std::optional<QualType> pointeeOf(QualType state) const noexcept;
 

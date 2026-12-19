@@ -36,7 +36,7 @@ A ::= :Class {
     @print("p3={}\n", (*a).p3());
     @return 0;
 };
-# GEN: .lock()
+# GEN: trust::lock(
 # CHECK: p1=7
 # CHECK: p2=7
 # CHECK: p3=7

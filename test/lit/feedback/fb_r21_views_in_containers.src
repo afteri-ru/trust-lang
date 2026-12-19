@@ -1,0 +1,32 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent=error -Wdependent-escape=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R21: view-значения в литералах/контейнерах Vector/Array и через push_back отслеживаются
+# (контроль на уровне типа элемента): побег от локального источника и мутация источника.
+\std();
+mkvec(): Vector<StrSpan> := {
+    s : StrChar := "abcdef";
+    xs : Vector<StrSpan> := [strSpanOf(s),];
+    @return xs;
+};
+mkpush(): Vector<StrSpan> := {
+    s : StrChar := "abcdef";
+    xs : Vector<StrSpan> := [,];
+    xs.push_back(strSpanOf(s));
+    @return xs;
+};
+mka(): Array<StrSpan, 1> := {
+    s : StrChar := "abcdef";
+    v : Array<StrSpan, 1> := [strSpanOf(s),];
+    @return v;
+};
+mutate(s: StrChar): Int32 := {
+    xs : Vector<StrSpan> := [strSpanOf(s),];
+    s = "changed";
+    @return 0;
+};
+@main(): Int32 := { @return 0; };
+
+# CHECK: error: derived view 'xs' escapes its scope (returned); source 's'
+# CHECK: error: derived view 'xs' escapes its scope (returned); source 's'
+# CHECK: error: derived view 'v' escapes its scope (returned); source 's'
+# CHECK: error: cannot change the owner 's' while dependent variable(s) 'xs' are alive

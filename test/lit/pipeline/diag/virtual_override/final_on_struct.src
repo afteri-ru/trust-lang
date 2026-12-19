@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `@[final@]` на методе :Struct отвергается (POD не полиморфен).
+
+:Point ::= :Struct{
+    @[final@]
+    f():Int32 := { return 1; };
+};
+# CHECK: error: attribute '@[final@]' is not allowed on a Struct member: a POD type cannot be polymorphic

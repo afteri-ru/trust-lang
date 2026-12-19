@@ -38,6 +38,10 @@ class FuncDeclAnalyzer {
     /// Z16: символ функции в текущем скоупе (набор перегрузок, C++-суффикс идентичности,
     /// declareOrComplete) + уведомление хуков `onDeclare`.
     void registerFuncSymbol(FuncDecl& func_node, TypeId func_type);
+    /// Z18: свободная функция в области имени типа-получателя (`Type:: { ... }`) — член типа:
+    /// контракт `@[supersede@]` (замена существующего члена с той же сигнатурой → Warning
+    /// `MemberSuperseded`; коллизия без атрибута/атрибут без цели/не в области типа → Error).
+    void checkTypeScopeExtension(const FuncDecl& func_node, TypeId func_type);
 };
 
 } // namespace trust

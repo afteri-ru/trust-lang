@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `_dot_` member-форма принимает ровно один параметр (имя члена).
+
+Bad0 ::= :Class{
+    _dot_(): Int32 := { return 1; };
+};
+# CHECK: error: operator '.' in this form expects 1 parameter(s), got 0
+
+Bad2 ::= :Class{
+    _dot_(name:StrChar, extra:Int32): Int32 := { return 1; };
+};
+# CHECK: error: operator '.' in this form expects 1 parameter(s), got 2
+

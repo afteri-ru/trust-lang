@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# FILLING в аргументах вызова: сигнатура вызываемого неизвестна (встроенная variadic-функция) -
-# число позиций определить нельзя.
+# FILLING в аргументах вызова: вызываемый — variadic-функция (`_print_` после `@print`),
+# число фиксированных позиций определить нельзя.
 @print(1, ... 2 ...);
 
-# CHECK: error: call arguments: number of parameters of the called function is unknown
+# CHECK: error: call arguments: number of positions is unknown (variadic callee)

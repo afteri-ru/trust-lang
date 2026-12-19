@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `&:name`, где имя — символ-переменная (не функция): отдельная диагностика (не «address of type»).
+@main() := {
+    x : Int32 := 1;
+    f := &:x;
+}
+# CHECK: error: cannot take the address of 'x'; '&:' requires a function name

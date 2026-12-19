@@ -1,0 +1,35 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/r33 %s && $TD/r33 > %t.out && %FileCheck %s <%t.out'
+#
+# R33: weak-upgrade `*w` — владеющая копия (не view), `n.reset()` разрешён; `.reset()` снимает
+# представление; биндинг `with(p = *w)` ограничен блоком.
+\std();
+N ::= :Class { v: Int32 := 0; };
+@main(): Int32 := {
+    &* n := :N();
+    &? w := &? n;
+    &* p := *w;
+    n.reset();
+    @print("a={}\n", p.has_value());
+
+    &* m := :N();
+    &? wm := &? m;
+    &* q := *wm;
+    q.reset();
+    m.reset();
+
+    &* r := :N();
+    &? wr := &? r;
+    with(t = *wr) {
+        @print("in={}\n", t.has_value());
+    };
+    r.reset();
+    @print("ok\n");
+    @return 0;
+};
+
+# GEN: std::shared_ptr<N> p(
+# CHECK: a=true
+# CHECK: in=true
+# CHECK: ok

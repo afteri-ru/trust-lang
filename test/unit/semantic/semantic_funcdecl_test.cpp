@@ -1,6 +1,8 @@
 #include "semantic/semantic_test_fixture.hpp"
+#include "support/test_decl_ids.hpp"
 #include "semantic/decl/func_signature_check.hpp"
 #include "semantic/core/pass.hpp"
+#include "ast/declaration_ids.hpp"
 
 namespace trust {
 TEST_F(FuncDeclTest, ForwardDeclNoReturn) {
@@ -17,7 +19,7 @@ TEST_F(FuncDeclTest, ForwardDeclNoReturn) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    bool ok = runner.run(seq);
+    bool ok = test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl");
 
     EXPECT_TRUE(ok);
     EXPECT_EQ(runner.analysis().symbols().globalSize(), 1);
@@ -42,7 +44,7 @@ TEST_F(FuncDeclTest, ForwardDeclWithReturn) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    bool ok = runner.run(seq);
+    bool ok = test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl");
 
     EXPECT_TRUE(ok);
     EXPECT_EQ(runner.analysis().symbols().globalSize(), 1);
@@ -67,7 +69,7 @@ TEST_F(FuncDeclTest, ForwardDeclMultipleParams) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    bool ok = runner.run(seq);
+    bool ok = test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl");
 
     EXPECT_TRUE(ok);
     EXPECT_EQ(runner.analysis().symbols().globalSize(), 1);
@@ -87,7 +89,7 @@ TEST_F(FuncDeclTest, ForwardDeclNoParams) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    bool ok = runner.run(seq);
+    bool ok = test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl");
 
     EXPECT_TRUE(ok);
     EXPECT_EQ(runner.analysis().symbols().globalSize(), 1);
@@ -115,9 +117,11 @@ TEST_F(FuncDeclTest, DuplicateFuncName) {
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(f1));
     seq.push_back(std::move(f2));
+    // R68: идентичность объявлений (`DeclId`) назначает владелец представления до семантики.
+    assignDeclarationIds(seq, "\\semantic_funcdecl_duplicate");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    bool ok = runner.run(seq);
+    bool ok = test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl");
 
     EXPECT_FALSE(ok);
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
@@ -141,7 +145,7 @@ TEST_F(FuncDeclTest, FuncAndVarSameName) {
     seq.push_back(std::move(v1));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    bool ok = runner.run(seq);
+    bool ok = test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl");
 
     EXPECT_FALSE(ok);
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
@@ -161,7 +165,7 @@ TEST_F(FuncDeclTest, BuildsFunctionType) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl"));
 
     auto* sym = runner.analysis().symbols().resolve("func");
     ASSERT_NE(sym, nullptr);
@@ -191,7 +195,7 @@ TEST_F(FuncDeclTest, NativeImportFuncWithReturnType) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    EXPECT_TRUE(runner.run(seq));
+    EXPECT_TRUE(test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl"));
     auto* sym = runner.analysis().symbols().resolve("f");
     ASSERT_NE(sym, nullptr);
     EXPECT_NE(sym->type.getTypeId(), INVALID_TYPE_ID);
@@ -209,7 +213,7 @@ TEST_F(FuncDeclTest, NativeImportNoReturnTypeError) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    EXPECT_FALSE(runner.run(seq));
+    EXPECT_FALSE(test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl"));
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 
@@ -234,9 +238,10 @@ TEST_F(FuncDeclTest, ForwardFuncCompletedByDefinition) {
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(fwd));
     seq.push_back(std::move(def));
+    assignDeclarationIds(seq, "\\semantic_funcdecl_forward_complete");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    EXPECT_TRUE(runner.run(seq));
+    EXPECT_TRUE(test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl"));
     auto* sym = runner.analysis().symbols().resolve("f");
     ASSERT_NE(sym, nullptr);
     ASSERT_NE(sym->decl, nullptr);

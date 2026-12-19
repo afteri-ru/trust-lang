@@ -1,6 +1,6 @@
 // test/unit/optimize/inventory_test.cpp
-// Канонический аргумент вызова (зона `inventory`): `boundArgs` (порядок параметров, материализует
-// семантика) имеет приоритет над синтаксическим `m_args`; `m_args` читается только без `boundArgs`.
+// Канонический аргумент вызова (зона `inventory`): `boundArguments` (порядок параметров, материализует
+// семантика) имеет приоритет над синтаксическим `m_args`; `m_args` читается только без `boundArguments`.
 #include "optimize/analysis/inventory.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/value_slots.hpp"
@@ -18,7 +18,7 @@ TEST(ArgumentValueAt, BoundArgsAreCanonicalParameterOrder) {
     CallExpr call(ParserToken::Kind::CallExpr, AstNodePtr{});
     auto first = std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1");
     auto second = std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "2");
-    call.boundArgs = std::vector<BoundArgument>{BoundArgument{first.get(), {}}, BoundArgument{second.get(), {}}};
+    call.callResolution.setBoundArguments(std::vector<BoundArgument>{BoundArgument{first.get(), {}}, BoundArgument{second.get(), {}}});
     EXPECT_EQ(ast::argumentValueAt(call, 0), first.get());
     EXPECT_EQ(ast::argumentValueAt(call, 1), second.get());
     // Хвостовой опущенный default: позиции нет — nullptr (позиция выбывает отдельно).

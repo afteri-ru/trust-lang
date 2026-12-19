@@ -11,6 +11,7 @@
 Dict = %trust::Dict {
     .size^(): UInt64 := %size ...;
     .empty^(): Bool := %empty ...;
+    @[releases@]
     .clear() := %clear ...;
     .contains^(name: StrChar): Bool := %contains ...;
     .index^(name: StrChar): Int64 := %index ...;

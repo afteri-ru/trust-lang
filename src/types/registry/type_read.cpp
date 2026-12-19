@@ -11,6 +11,9 @@ TypeReadModel::TypeReadModel(const TypeSystem& registry) noexcept
 , m_printer(registry.printer())
 , m_builtins(registry.builtins())
 , m_methods(registry.methods())
-, m_codes(registry.typeCodes()) {}
+, m_callables(registry.callables())
+, m_annotations(registry.annotations())
+, m_codes(registry.typeCodes()) {
+}
 
 } // namespace trust

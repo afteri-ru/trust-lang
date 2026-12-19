@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Тип без `_dot_` и без поля: доступ к отсутствующему члену — явная ошибка (без тихого fallback).
+
+Obj ::= :Class{
+    real:Int32 := 1;
+};
+
+f(o:Obj):Int32 := {
+    return o.missing;
+};
+# CHECK: error: type 'Obj' has no field 'missing'

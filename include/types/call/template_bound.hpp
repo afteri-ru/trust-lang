@@ -82,7 +82,7 @@ namespace bound_detail {
         if (!info.has_value()) {
             continue;
         }
-        for (const CallableSignature& entry : info->entries) {
+        for (const CallableOverload& entry : info->entries) {
             if (entry.access != Visibility::Public) {
                 continue;
             }
@@ -183,12 +183,57 @@ namespace bound_detail {
 
 } // namespace bound_detail
 
+/// Кандидат свободной функции/расширения, лексически видимой в области объявления ограниченной
+/// сущности (R66): сигнатура (получатель — первый параметр) и trust-имя выбранной функции.
+struct BoundFreeExtension {
+    TypeId signature{INVALID_TYPE_ID};
+    std::string qualifiedName;
+};
+
+/// Провайдер свободных функций/расширений из лексической области объявления ограниченной
+/// сущности (R66). `types` остаётся владельцем отношений/требований; кандидатов предоставляет
+/// `semantic`, отфильтровывая по допустимой конверсии получателя (R65).
+struct BoundFreeExtensionProvider {
+    void* ctx = nullptr;
+    std::vector<BoundFreeExtension> (*candidates)(void* ctx, TypeId candidate, std::string_view memberName) = nullptr;
+};
+
+namespace bound_detail {
+
+/// Сигнатура свободной функции `freeSig` (получатель — параметр 0) удовлетворяет
+/// требованию-методу `required` (без неявного получателя): остальные параметры и возврат.
+[[nodiscard]] inline bool freeExtensionRequirementMatch(const TypeReadModel& reg, TypeId freeSig, TypeId required, SignatureMatchMode mode) {
+    const TypeId fs = reg.store().desugaredTypeId(freeSig);
+    const TypeId rs = reg.store().desugaredTypeId(required);
+    const auto* f = reg.store().getTypeDataAs<FunctionTypeData>(fs);
+    const auto* r = reg.store().getTypeDataAs<FunctionTypeData>(rs);
+    if (f == nullptr || r == nullptr || f->paramTypes.empty() || f->paramTypes.size() - 1 != r->paramTypes.size()) {
+        return false;
+    }
+    if (mode == SignatureMatchMode::kExact) {
+        for (std::size_t i = 0; i < r->paramTypes.size(); ++i) {
+            if (getUnqualifiedType(f->paramTypes[i + 1]) != getUnqualifiedType(r->paramTypes[i])) {
+                return false;
+            }
+        }
+        return getUnqualifiedType(f->returnType) == getUnqualifiedType(r->returnType);
+    }
+    for (std::size_t i = 0; i < r->paramTypes.size(); ++i) {
+        if (!isSubtypeOf(reg, getUnqualifiedType(r->paramTypes[i]), getUnqualifiedType(f->paramTypes[i + 1]))) {
+            return false;
+        }
+    }
+    return isSubtypeOf(reg, getUnqualifiedType(f->returnType), getUnqualifiedType(r->returnType));
+}
+
+} // namespace bound_detail
+
 /// ПРИЧИНА несоответствия набору ТРЕБОВАНИЙ (`nullopt` — совместим, иначе первое невыполненное).
 /// ЕДИНСТВЕННАЯ реализация предиката `~~`. ВИД члена СТРОГИЙ: поле не удовлетворяется одноимённым
 /// методом и наоборот — диагностика называет вид и причину.
 [[nodiscard]] inline std::optional<std::string> structuralMismatchTo(const TypeReadModel& reg, TypeId candidate, std::span<const MemberRequirementTag> members,
-                                                                     std::string_view patternLabel,
-                                                                     bound_detail::SignatureMatchMode mode = bound_detail::SignatureMatchMode::kExact) {
+                                                                     std::string_view patternLabel, bound_detail::SignatureMatchMode mode,
+                                                                     const BoundFreeExtensionProvider* freeExtensions) {
     const TypeId cand = reg.store().desugaredTypeId(candidate);
     if (cand == INVALID_TYPE_ID) {
         return std::string("invalid type in a structural bound check");
@@ -223,10 +268,21 @@ namespace bound_detail {
         const bool sameShape = candidateMethod.has_value() && candidateMethod->key.isConst == want.isConst && candidateMethod->key.isStatic == want.isStatic;
         bool satisfied = false;
         if (sameShape && member.type != INVALID_TYPE_ID) {
-            for (const CallableSignature& entry : candidateMethod->entries) {
+            for (const CallableOverload& entry : candidateMethod->entries) {
                 const bool ok = (mode == bound_detail::SignatureMatchMode::kExact) ? bound_detail::sameSignatureShape(reg, entry.signature, member.type)
                                                                                    : bound_detail::signatureCompatible(reg, entry.signature, member.type);
                 if (ok) {
+                    satisfied = true;
+                    break;
+                }
+            }
+        }
+        // R66: требование-метод может быть обеспечено свободной функцией/расширением, лексически
+        // видимой в области объявления ограниченной сущности (получатель — первый параметр).
+        if (!satisfied && freeExtensions != nullptr && freeExtensions->candidates != nullptr && member.type != INVALID_TYPE_ID) {
+            const std::vector<BoundFreeExtension> free = freeExtensions->candidates(freeExtensions->ctx, cand, member.name);
+            for (const BoundFreeExtension& candidate : free) {
+                if (bound_detail::freeExtensionRequirementMatch(reg, candidate.signature, member.type, mode)) {
                     satisfied = true;
                     break;
                 }
@@ -250,7 +306,7 @@ namespace bound_detail {
 /// `kIface*` — его публичные методы (см. memberRequirementsOfPattern). ЕДИНСТВЕННЫЙ вход для
 /// границ/наборов; выражения используют тот же проектор.
 [[nodiscard]] inline std::optional<std::string> structuralMismatch(const TypeReadModel& reg, TypeId candidate, TypeId pattern, BoundRelation relation,
-                                                                   SignatureMatchMode mode = SignatureMatchMode::kExact) {
+                                                                   SignatureMatchMode mode, const BoundFreeExtensionProvider* freeExtensions) {
     const TypeId pat = reg.store().desugaredTypeId(pattern);
     if (pat == INVALID_TYPE_ID || candidate == INVALID_TYPE_ID) {
         return std::string("invalid type in a structural bound check");
@@ -274,7 +330,7 @@ namespace bound_detail {
     const std::string patName{reg.printer().typeNameOf(pat)};
     const std::vector<MemberRequirementTag> members = memberRequirementsOfPattern(reg, pat, relation);
     const std::string label = reg.store().getTypeDataAs<RequirementTypeData>(pat) != nullptr ? "the structural pattern" : "structural bound '" + patName + "'";
-    return structuralMismatchTo(reg, candidate, members, label, mode);
+    return structuralMismatchTo(reg, candidate, members, label, mode, freeExtensions);
 }
 } // namespace bound_detail
 
@@ -382,7 +438,7 @@ struct TypeRelationCheck {
         if (!ref.has_value()) {
             continue;
         }
-        for (const CallableSignature& entry : ref->entries) {
+        for (const CallableOverload& entry : ref->entries) {
             if (entry.isVirtual) {
                 return true;
             }
@@ -396,7 +452,7 @@ struct TypeRelationCheck {
 /// словаря-образца (`~~ ( n: Int32, )`), где TypeId образца нет. `relation` — только поля/интерфейс.
 [[nodiscard]] inline TypeRelationCheck evaluateTypeRelationWithRequirements(const TypeReadModel& reg, TypeId candidate,
                                                                             std::span<const MemberRequirementTag> patternRequirements, TypeRelation relation,
-                                                                            std::string_view patternLabel) {
+                                                                            std::string_view patternLabel, const BoundFreeExtensionProvider* freeExtensions) {
     TypeRelationCheck out;
     if (candidate == INVALID_TYPE_ID) {
         out.mismatchReason = "invalid type in a type relation check";
@@ -428,7 +484,7 @@ struct TypeRelationCheck {
                 out.mismatchReason = "the candidate does not have exactly the required fields";
             }
         } else {
-            out.mismatchReason = structuralMismatchTo(reg, cand, patternRequirements, patternLabel);
+            out.mismatchReason = structuralMismatchTo(reg, cand, patternRequirements, patternLabel, bound_detail::SignatureMatchMode::kExact, freeExtensions);
             out.holds = !out.mismatchReason.has_value();
         }
         return out;
@@ -440,7 +496,7 @@ struct TypeRelationCheck {
             out.mismatchReason = "the candidate does not have exactly the required methods";
         }
     } else {
-        out.mismatchReason = structuralMismatchTo(reg, cand, patternRequirements, patternLabel, bound_detail::SignatureMatchMode::kCompatible);
+        out.mismatchReason = structuralMismatchTo(reg, cand, patternRequirements, patternLabel, bound_detail::SignatureMatchMode::kCompatible, freeExtensions);
         out.holds = !out.mismatchReason.has_value();
     }
     out.runtimeMayDiffer = !out.holds && out.dynamicTypePossible;
@@ -450,7 +506,8 @@ struct TypeRelationCheck {
 /// ЕДИНСТВЕННОЕ вычисление отношения «кандидат × образец-ТИП» для выражений и `match`.
 /// Требования к членам берутся через `memberRequirementsOfPattern` (R1/R2), подтип — через
 /// `isSubtypeOf`; второго правила членства нет.
-[[nodiscard]] inline TypeRelationCheck evaluateTypeRelation(const TypeReadModel& reg, TypeId candidate, TypeId pattern, TypeRelation relation) {
+[[nodiscard]] inline TypeRelationCheck evaluateTypeRelation(const TypeReadModel& reg, TypeId candidate, TypeId pattern, TypeRelation relation,
+                                                            const BoundFreeExtensionProvider* freeExtensions) {
     TypeRelationCheck out;
     if (candidate == INVALID_TYPE_ID || pattern == INVALID_TYPE_ID) {
         out.mismatchReason = "invalid type in a type relation check";
@@ -493,17 +550,18 @@ struct TypeRelationCheck {
     const std::string name{reg.printer().typeNameOf(pat)};
     if (isFieldsRelation(relation)) {
         const std::vector<MemberRequirementTag> want = memberRequirementsOfPattern(reg, pat, BoundRelation::kFields);
-        return evaluateTypeRelationWithRequirements(reg, cand, want, relation, "fields of '" + name + "'");
+        return evaluateTypeRelationWithRequirements(reg, cand, want, relation, "fields of '" + name + "'", freeExtensions);
     }
     // Интерфейс: требования образца — его публичные МЕТОДЫ; образец задан типом.
     const std::vector<MemberRequirementTag> want = memberRequirementsOfPattern(reg, pat, BoundRelation::kIfaceLoose);
-    return evaluateTypeRelationWithRequirements(reg, cand, want, relation, "interface '" + name + "'");
+    return evaluateTypeRelationWithRequirements(reg, cand, want, relation, "interface '" + name + "'", freeExtensions);
 }
 
 /// ПРИЧИНА нарушения границы параметра: `nullopt` — членство выполнено, иначе описание первого
 /// невыполненного предиката (для диагностики вызова). ЕДИНСТВЕННАЯ реализация проверки:
 /// `templateParamBoundSatisfied` — это отсутствие причины.
-[[nodiscard]] inline std::optional<std::string> boundViolationReason(const TypeReadModel& reg, TypeId param, TypeId arg) {
+[[nodiscard]] inline std::optional<std::string> boundViolationReason(const TypeReadModel& reg, TypeId param, TypeId arg,
+                                                                     const BoundFreeExtensionProvider* freeExtensions) {
     const TypeId p = reg.store().desugaredTypeId(param);
     const auto* tp = reg.store().getTypeDataAs<TemplateParamTypeData>(p);
     // Вызывается ТОЛЬКО для типового параметра (см. unifyTemplateType) — иное состояние контракта.
@@ -525,7 +583,7 @@ struct TypeRelationCheck {
         bool branchSatisfied = true;
         const auto checkPattern = [&](TypeId pattern) {
             if (isStructuralRelation(branch.relation)) {
-                if (std::optional<std::string> reason = bound_detail::structuralMismatch(reg, a, pattern, branch.relation, mode)) {
+                if (std::optional<std::string> reason = bound_detail::structuralMismatch(reg, a, pattern, branch.relation, mode, freeExtensions)) {
                     if (!firstReason.has_value()) {
                         firstReason = std::move(reason);
                     }
@@ -564,8 +622,8 @@ struct TypeRelationCheck {
 
 /// Принимает ли граница параметра `param` конкретный тип `arg` (членство `arg ∈ Bound`). Параметр без
 /// границы (INVALID bound) принимает любой тип. `param` — TypeId типового параметра.
-[[nodiscard]] inline bool templateParamBoundSatisfied(const TypeReadModel& reg, TypeId param, TypeId arg) {
-    return !boundViolationReason(reg, param, arg).has_value();
+[[nodiscard]] inline bool templateParamBoundSatisfied(const TypeReadModel& reg, TypeId param, TypeId arg, const BoundFreeExtensionProvider* freeExtensions) {
+    return !boundViolationReason(reg, param, arg, freeExtensions).has_value();
 }
 
 /// Итог валидации типовых аргументов объявления шаблона (ЕДИНЫЙ вход для record- и native-шаблонов, R2).
@@ -586,7 +644,8 @@ struct TemplateArgValidation {
 /// НЕ-типовой параметр (value-NTTP) границе не проверяются: граница разрешается при конкретной инстанциации,
 /// а value-NTTP границы не несёт. Второй процедуры «арность+границы» быть не должно (R2).
 [[nodiscard]] inline TemplateArgValidation validateTemplateArgs(const TypeReadModel& reg, std::span<const TypeId> params, std::span<const TypeId> defaults,
-                                                                std::span<const TypeId> args, bool hasPackArg) {
+                                                                std::span<const TypeId> args, bool hasPackArg,
+                                                                const BoundFreeExtensionProvider* freeExtensions) {
     TemplateArgValidation result;
     // Обязательны только ВЕДУЩИЕ параметры (до первого дефолта); дефолты — непрерывный хвост.
     std::size_t requiredArgs = params.size();
@@ -611,7 +670,7 @@ struct TemplateArgValidation {
         if (reg.store().isTemplateParamType(reg.store().desugaredTypeId(args[i]))) {
             continue; // абстрактный аргумент внутри generic-тела: граница проверяется при инстанциации
         }
-        if (std::optional<std::string> reason = boundViolationReason(reg, params[i], args[i])) {
+        if (std::optional<std::string> reason = boundViolationReason(reg, params[i], args[i], freeExtensions)) {
             // Пользовательский функтор (Compare/Hash/KeyEq) в другом аргументе того же шаблона
             // задаёт контракт вместо требования к K (C++-семантика std::map/std::unordered_map):
             // вызов наличием operator() (системное имя `_call_`) снимает bound-проверку ключа.

@@ -17,6 +17,7 @@
 #include "sourcemap/mapper.hpp"
 #include "syntax/macro.h"
 #include "support/cpp_facts_test_util.hpp"
+#include "support/test_decl_ids.hpp"
 #include "transpiler/builtin_string_impl_test_util.hpp"
 #include "transpiler/builtin_rational_impl_test_util.hpp"
 #include "transpiler/builtin_dict_impl_test_util.hpp"
@@ -57,6 +58,7 @@ inline void transpileForTest(TypeSystem& registry, Context& ctx, std::string_vie
 
     // 3. Semantic analysis
     SemanticPassRunner runner(ctx, registry);
+    test::ensureTestDeclarationIds(ast_nodes, "\\unit-transpile");
     runner.run(ast_nodes);
 
     // 4. HIR: производная форма (клон AST + lowering) — структурный вход кодогенерации.

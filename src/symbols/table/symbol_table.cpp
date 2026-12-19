@@ -7,6 +7,7 @@
 #include "ast/ast_nodes.hpp"
 #include "ast/token.hpp"
 
+#include <algorithm>
 #include <array>
 #include <utility>
 
@@ -24,10 +25,15 @@ SymbolTable::SymbolTable(SymbolTable&& other) noexcept
 , m_surface(std::move(other.m_surface))
 , m_arena(std::move(other.m_arena))
 , m_types(other.m_types)
+, m_callables(other.m_callables)
+, m_declNodes(other.m_declNodes)
 , m_module(std::move(other.m_module))
 , m_keys(other.m_keys)
+, m_namespaceScopes(std::move(other.m_namespaceScopes))
 , m_names(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys)
 , m_registry(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys, m_types) {
+    m_names.setCallables(m_callables);
+    m_registry.setCallables(m_callables);
 }
 
 SymbolTable& SymbolTable::operator=(SymbolTable&& other) noexcept {
@@ -37,12 +43,27 @@ SymbolTable& SymbolTable::operator=(SymbolTable&& other) noexcept {
     m_surface = std::move(other.m_surface);
     m_arena = std::move(other.m_arena);
     m_types = other.m_types;
+    m_callables = other.m_callables;
+    m_declNodes = other.m_declNodes;
     m_module = std::move(other.m_module);
     m_keys = other.m_keys;
+    m_namespaceScopes = std::move(other.m_namespaceScopes);
     m_names.rebind(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys);
+    m_names.setCallables(m_callables);
     m_registry.rebind(m_scopes, m_surface, m_arena, m_module, m_imports, m_keys);
     m_registry.setTypes(m_types);
+    m_registry.setCallables(m_callables);
     return *this;
+}
+
+void SymbolTable::declareNamespaceScope(std::string_view fullPath) {
+    if (!fullPath.empty()) {
+        m_namespaceScopes.emplace(fullPath);
+    }
+}
+
+bool SymbolTable::hasNamespaceScope(std::string_view fullPath) const {
+    return !fullPath.empty() && m_namespaceScopes.find(std::string(fullPath)) != m_namespaceScopes.end();
 }
 
 void SymbolTable::push(const AstNodeBase* creator) {
@@ -141,6 +162,28 @@ const std::vector<ModuleIndex>* SymbolTable::ambiguousModules(std::string_view n
     return m_names.ambiguousModules(name);
 }
 
+std::vector<std::string> SymbolTable::qualifiedCandidates(std::string_view shortName) const {
+    std::vector<std::string> out;
+    for (std::size_t i = m_scopes.depth(); i > 0; --i) {
+        const Scope& scope = m_scopes.at(i - 1);
+        for (const auto& [key, sym] : scope.symbols) {
+            (void)sym;
+            if (key.name != shortName || key.namespacePath.empty()) {
+                continue;
+            }
+            std::string qualified;
+            qualified.reserve(key.namespacePath.size() + 2 + shortName.size());
+            qualified += key.namespacePath;
+            qualified += "::";
+            qualified += shortName;
+            if (std::find(out.begin(), out.end(), qualified) == out.end()) {
+                out.push_back(std::move(qualified));
+            }
+        }
+    }
+    return out;
+}
+
 bool SymbolTable::bindAlias(std::string_view aliasName, const Symbol& target, const AstNodeBase& aliasDecl) {
     const bool moduleRoot = (atModuleLevel());
     const SiteDeclVisibility declVisibility = aliasDecl.isFilePrivate() ? SiteDeclVisibility::Private : SiteDeclVisibility::Public;
@@ -217,6 +260,26 @@ const Symbol* SymbolTable::lookupCurrent(std::string_view name) const {
 
 const Symbol* SymbolTable::resolve(std::string_view name) const {
     return m_names.resolvePlain(name);
+}
+
+const Symbol* SymbolTable::resolveInDeclarationScope(const AstNodeBase* decl, std::string_view name) const {
+    if (decl == nullptr) {
+        return nullptr;
+    }
+    const ModuleIndex declModule = decl->module;
+    const bool sameRun = !declModule.isValid() || declModule == m_module.currentModule();
+    if (sameRun) {
+        if (const std::optional<std::size_t> scopeNode = m_scopes.enclosingScopeOf(decl); scopeNode.has_value()) {
+            const ScopeStack::LookupCursor cursor = m_scopes.lookupInScope(*scopeNode);
+            return m_names.resolvePlain(name);
+        }
+    }
+    if (declModule.isValid()) {
+        // Импортированное объявление: лексически видимые в его модуле экспорты (через явную
+        // привязку модуляции — `viaAlias`).
+        return m_names.findExported(declModule, name, ResolveOptions{.viaAlias = true});
+    }
+    return nullptr;
 }
 
 Symbol* SymbolTable::resolveMutable(std::string_view name) {

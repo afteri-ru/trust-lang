@@ -4,16 +4,16 @@
 # RUN: %run-if-full '$TD/ref_addr_shared > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Оператор `&` от shared-переменной — зависимый заём хендла (`dependent<shared<T>>`, C++ `Shared<T>&`),
-# НЕ weak. Weak создаётся только оператором `&?` (`&? d`).
+# Оператор `&` от shared-переменной — обычная ссылка на хендл (`ref<shared<T>>`, C++ `Shared<T>&`),
+# НЕ weak. Weak создаётся только оператором `&?` (`&? d`); копия хендла — через значение ссылки.
 \std();
 @main():Int32 := {
     &* d := 5:Int32;
     h := & d;
-    &* c := *h;
+    c : @[reftype("shared")@] Int32 := h;
     print("v={}\n", *c);
     return 0;
 };
 
-# GEN: trust::Shared<int32_t>& h = d;
+# GEN: std::shared_ptr<int32_t>& h = d;
 # CHECK: v=5

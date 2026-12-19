@@ -197,7 +197,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // читает `VarDecl::deleterType`, а не резолвит имя по тексту).
     var_state = m_core.applyRefAttrs(var_state, var_node, var_range, &var_node.m_deleterType);
     // Optional-маркер объявления (`x?`): итоговый тип — Optional<внутренний тип>.
-    // Ref-вид применяется ДО optional-обёртки: `x? : &*T` = Optional<Shared<T>>.
+    // Ref-вид применяется ДО optional-обёртки: `x? : &*T` = Optional<std::shared_ptr<T>>.
     const bool isOptionalDecl = var_node.has_attr(m_actx.ctx().attrs(), attr::Optional);
     if (isOptionalDecl && var_state.isValid()) {
         const bool wasConst = var_state.isConst();
@@ -215,7 +215,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // Кодоген рендерит ссылочную/optional переменную из материализованного типа.
     // Тип-набор (`x : (:A + :B)`) тоже материализуется сюда: у узла-набора нет имена-аннотации
     // `IdentType`, и без этого кодоген не смог бы отрендерить `std::variant<...>`.
-    if (isOptionalDecl || typeRefOf(var_state.getTypeId()) != RefType::kValue || (var_node.m_type && var_node.m_type->kind() == ParserToken::Kind::TypeSet)) {
+    if (isOptionalDecl || typeRefOf(var_state.getTypeId()).has_value() || (var_node.m_type && var_node.m_type->kind() == ParserToken::Kind::TypeSet)) {
         // withoutInferred: identity-квалификатор «выведен» снимается, но const (type-level/привязки)
         // сохраняется — иначе кодоген терял `const` для ref-переменных (D2/D3).
         var_node.inferredType = var_state.withoutInferred();
@@ -283,6 +283,13 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     TRUST_DEBUG("declare", "var '{}' depth={}", var_name, m_actx.symbols().depth());
     for (auto& hook : m_core.hooks()) {
         hook->onDeclare(sym);
+    }
+
+    // Целевой (ожидаемый) тип инициализатора: явная аннотация объявления задаёт цель для
+    // выражения-инициализатора (`x : T := make()` → типовые параметры, встречающиеся в возврате
+    // вызова, выводятся из T). Регистрируется ДО обхода дочернего выражения.
+    if (var_node.m_type != nullptr && var_node.m_initializer != nullptr && sym.type.getTypeId() != INVALID_TYPE_ID) {
+        m_actx.state().setExpectedType(var_node.m_initializer.get(), sym.type.getTypeId());
     }
 
     // `x := _;` не инициализирует переменную: flow-факт (read-before-init) вычисляет

@@ -1,4 +1,5 @@
 #include "transpiler/transpiler_test_fixture.hpp"
+#include "support/test_decl_ids.hpp"
 #include "ast/declaration_ids.hpp"
 #include "types/type_system.hpp"
 
@@ -15,7 +16,7 @@ TEST_F(TranspilerTest, GenerateToFileIntVar) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_output.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -44,7 +45,7 @@ TEST_F(TranspilerTest, GenerateToFileRationalLiteral) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("rat_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -80,7 +81,7 @@ TEST_F(TranspilerTest, GenerateToFileDictLiteral) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("dict_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -118,7 +119,7 @@ TEST_F(TranspilerTest, GenerateToFileRangeLiteral) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("range_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -144,7 +145,7 @@ TEST_F(TranspilerTest, VariantCompositeMemberValueNotImplemented) {
     seq.push_back(std::move(variantDecl));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq)); // анализ не блокирует - ошибка на кодогенерации
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal")); // анализ не блокирует - ошибка на кодогенерации
 
     MapperFile out_idx = m_ctx.source().addOutput("value_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -167,7 +168,7 @@ TEST_F(TranspilerTest, EnumCompositeMemberValueNotImplemented) {
     seq.push_back(std::move(enumDecl));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("color_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -215,7 +216,7 @@ TEST_F(TranspilerTest, GenerateToFileRangeConstCall) {
 
     SemanticPassRunner runner(m_ctx, *m_types);
     // `run` с сохранением overlay: тестовое зеркало `.src`-API уже подготовлено в SetUp.
-    ASSERT_TRUE(runner.run(seq, /*resetRegistry=*/false));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal", /*resetRegistry=*/false));
 
     MapperFile out_idx = m_ctx.source().addOutput("rc_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -243,7 +244,7 @@ TEST_F(TranspilerTest, GenerateEntryFunction) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("entry_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -272,7 +273,7 @@ TEST_F(TranspilerTest, GenerateRegularFunctionVoid) {
     assignDeclarationIds(seq, "codegen_literal_test", &m_ctx.declCppFacts());
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("helper_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -301,7 +302,7 @@ TEST_F(TranspilerTest, DocumentAfterFunctionOnOwnLine) {
     seq.push_back(std::move(doc));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("docfn_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -335,7 +336,7 @@ TEST_F(TranspilerTest, GenerateToFileWithDocument) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("doc_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -369,7 +370,7 @@ TEST_F(TranspilerTest, GenerateToFileSuppressDocument) {
     const analysis::BehavioralModes modes = codegenModes({}, m_ctx.opts());
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("doc_suppress_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -398,7 +399,7 @@ TEST_F(TranspilerTest, GenerateToFileNormalizesHashDocument) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("doc_hash_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -425,7 +426,7 @@ TEST_F(TranspilerTest, GenerateToFileStringVar) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_str.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -453,7 +454,7 @@ TEST_F(TranspilerTest, GenerateToFileTypedVar) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_output.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -489,7 +490,7 @@ TEST_F(TranspilerTest, GenerateToFileTypeDecl) {
     seq.push_back(std::move(b));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-literal"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_type.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());

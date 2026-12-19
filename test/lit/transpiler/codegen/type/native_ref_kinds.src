@@ -2,11 +2,13 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # Нативные виды (Native-ось, задаются только явным @[reftype(...)@]): rref -> C++ `T&&`,
-# ptrptr -> C++ `T**`. Снятие одного уровня с `T**` оператором `*` -> `T*` через перегрузку
-# trust::checked_deref(T**) (без UB на null).
+# вложенный `ptr<ptr<T>>` -> C++ `T**`. Снятие одного уровня оператором `*` -> `T*` через
+# перегрузку trust::checked_deref(T**) (без UB на null).
+:P ::- :@[reftype("ptr")@] Int32;
+:PP ::- :@[reftype("ptr")@] P;
 @main():Int32 := {
     x : @[reftype("rref")@] Int32 := 5;
-    y : @[reftype("ptrptr")@] Int32 := 5;
+    y : PP := 5;
     z := *y;
     return 0;
 }

@@ -2,8 +2,8 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 
 # BUG-01: инициализация/возврат `shared<Base>` из ЗНАЧЕНИЯ наследника не срезает динамический тип.
-# Единая фабрика `trust::shared_wrap<V>` конструирует фактический (производный) тип; старого
-# копирующего `from_value` (слайсинг) для подтипа больше нет.
+# Единая фабрика `trust::ref_from_value<Owner>` конструирует фактический (производный) тип; слайсинга
+# для подтипа нет.
 \std();
 ASTNode ::= :Class{
     @[virtual@] kind(): Int32 := { @return 0; };
@@ -24,7 +24,7 @@ Number ::= :ASTNode{
 };
 
 # фактический тип конструируется на месте (не копия в базу):
-# GEN: trust::shared_wrap<ASTNode>(Number(
+# GEN: trust::ref_from_value<std::shared_ptr<ASTNode>>(Number(
 # динамический тип сохраняется:
 # CHECK: {{^}}kind=2{{$}}
 # CHECK: {{^}}clone=2{{$}}

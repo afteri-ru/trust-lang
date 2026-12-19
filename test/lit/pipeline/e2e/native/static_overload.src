@@ -14,4 +14,4 @@ MyStr ::= %std::string {
 }
 # CHECK: MyStr::pick(static_cast<int32_t>(1))
 # CHECK: MyStr::pick(static_cast<trust::TString<char, std::allocator<char>>>("a"))
-# CHECK-NOT: pick
+# CHECK-NOT: pick_

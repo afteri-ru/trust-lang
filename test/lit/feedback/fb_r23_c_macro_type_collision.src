@@ -1,0 +1,31 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_macro_type_fb.hpp $TD/legacy_macro_type_fb.hpp
+# RUN: %trust -q --emit-cpp -I$TD %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_macro_type_fb.hpp $TD/legacy_macro_type_fb.hpp && %trust -q --temp-dir $TD -I$TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_macro_type_fb.hpp $TD/legacy_macro_type_fb.hpp && %trust -q --temp-dir $TD -I$TD -o $TD/r23 %s && $TD/r23 > %t.out && %FileCheck %s <%t.out'
+#
+# R23: C-макросы из `@[include]`-заголовка не подменяют имена trust-типов (class/struct/enum/alias):
+# изоляция `#pragma push_macro`/`#undef` собирается из имён объявлений через единый аксессор.
+\std();
+@[include("legacy_macro_type_fb.hpp")@]
+LegacyColor ::= :Class { x: Int32 := 1; };
+LegacyNode ::= :Struct { y: Int32 := _; };
+LegacyMode ::= (Low = 0, High = 1,):Enum;
+:LegacyAlias ::- :Int32;
+@main(): Int32 := {
+    $c := LegacyColor();
+    n : LegacyNode := LegacyNode(2);
+    $m := LegacyMode.High;
+    a : LegacyAlias := 5;
+    @print("{}\n", c.x + n.y + a);
+    if (m == LegacyMode.High) {
+        @print("9\n");
+    };
+    @return 0;
+};
+
+# GEN-DAG: #undef LegacyColor
+# GEN-DAG: #undef LegacyNode
+# GEN-DAG: #undef LegacyMode
+# GEN-DAG: #undef LegacyAlias
+# CHECK: 8
+# CHECK: 9

@@ -18,6 +18,7 @@
 #include "types/typekind.hpp"
 
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -50,10 +51,10 @@ class NativeRefHook : public InlineAnalysisHook {
 
     AnalysisContext& m_actx;
 
-    /// Вид нативной ссылки из аннотации типа (`@[reftype("ptr"|"ref")@]`). kValue - не нативная.
-    static RefType nativeKindOfTypeNode(const AstNodeBase* typeNode);
+    /// Вид нативной ссылки из аннотации типа (`@[reftype("ptr"|"ref")@]`). `nullopt` - не нативная.
+    static std::optional<RefType> nativeKindOfTypeNode(const AstNodeBase* typeNode);
     /// Вид нативной ссылки из ПОЛНОЙ аннотации типа (атрибут `reftype` + символьный маркер).
-    static RefType nativeKindOfTypeSpec(const AstNodeBase* typeNode, const AttrPool& attrs);
+    static std::optional<RefType> nativeKindOfTypeSpec(const AstNodeBase* typeNode, const AttrPool& attrs);
     /// Регистрирует нативную переменную в текущем фрейме + NR2 (static/global native -> error).
     void registerNativeVar(const Symbol& sym, RefType kind);
     /// NR1a: нативные маркеры в параметрах функции -> error.

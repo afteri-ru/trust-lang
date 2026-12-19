@@ -1,0 +1,26 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir && %run-if-full '%trust -q --temp-dir $TD -o $TD/expired_weak %s'
+# RUN: %run-if-full '$TD/expired_weak > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Идеология безопасности: разыменование истёкшей `weak` — `weak_upgrade` даёт пустой владелец,
+# захват `shared` через `trust::lock` бросает `trust::Error` (не UB).
+\std();
+@main():Int32 := {
+    &* s := 7;
+    &? w := &? s;
+    s = _;
+    caught := 0;
+    try {
+        v := **w;
+        @print("unexpected {}\n", v);
+    } catch(e:Error) {
+        caught = 1;
+    };
+    @print("caught={}\n", caught);
+    @return 0;
+};
+
+# GEN: trust::weak_upgrade(w)
+# CHECK: caught=1

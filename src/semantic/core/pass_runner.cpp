@@ -125,7 +125,7 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes, bool resetRegis
     }
     if (!crashed) {
         // Решения о неявных конверсиях фиксируются на узле ДО lowering/кодогена:
-        // эмиттеры печатают приведение по argCasts, не пересчитывая его из сигнатуры.
+        // эмиттеры печатают приведение по CallResolution::argumentCasts, не пересчитывая его из сигнатуры.
         materializeArgCasts(ast_nodes, m_ctx);
     }
     core.finalize();

@@ -4,7 +4,7 @@
 # RUN: %run-if-full '$TD/reference_shared > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Reference-переменные @[reftype("shared"/"weak")@] транслируются в trust::Shared/trust::Weak
+# Reference-переменные @[reftype("shared"/"weak")@] транслируются в std::shared_ptr/trust::Weak
 # (заголовок trust/trusted-cpp.hpp извлекается pipeline). Оператор take `*ref` захватывает
 # ссылку (lock) и разыменовывает; `*x = 7` мутирует значение под блокировкой. Слабая ссылка
 # наблюдает тот же объект, поэтому до мутации *w == 5.

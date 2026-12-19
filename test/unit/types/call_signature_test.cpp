@@ -6,6 +6,7 @@
 #include "types/type_system.hpp"
 #include "types/registry/structural_interner.hpp"
 #include "types/subst/template_subst.hpp"
+#include "support/test_decl_ids.hpp"
 #include "types/names.hpp"
 #include "types/call.hpp"
 #include "session/context.hpp"
@@ -133,7 +134,7 @@ TEST_F(CallSignatureFixture, TemplateInstanceKeepsMethodParams) {
 
     CallableParamInfo info;
     info.slots = {{"a", false}, {"b", true}};
-    reg.methods().addMethod(tmpl, "f", reg.interner().getOrCreateFunctionType(i32, {i32, i32}), {}, info);
+    reg.methods().addMethod(tmpl, "f", reg.interner().getOrCreateFunctionType(i32, {i32, i32}), test::nextTestCallableId(), {}, info, {}, Visibility::Public);
 
     const TypeId inst = reg.interner().getOrCreateRecordTemplateInstance(tmpl, {i32});
     ASSERT_NE(inst, INVALID_TYPE_ID);
@@ -178,7 +179,7 @@ TEST_F(CallSignatureFixture, RecordTemplateInstanceMemoizesMethods) {
     ASSERT_NE(reg.registrar().defineRecord("MemoBox", Group::kClassDefs, {{"v", QualType::fromTypeId(t)}}), INVALID_TYPE_ID);
     CallableParamInfo info;
     info.slots = {{"x", false}};
-    reg.methods().addMethod(tmpl, "get", reg.interner().getOrCreateFunctionType(i32, {i32}), {}, info);
+    reg.methods().addMethod(tmpl, "get", reg.interner().getOrCreateFunctionType(i32, {i32}), test::nextTestCallableId(), {}, info, {}, Visibility::Public);
     const TypeId inst1 = reg.interner().getOrCreateRecordTemplateInstance(tmpl, {i32});
     ASSERT_NE(inst1, INVALID_TYPE_ID);
     const TypeId inst2 = reg.interner().getOrCreateRecordTemplateInstance(tmpl, {i32});

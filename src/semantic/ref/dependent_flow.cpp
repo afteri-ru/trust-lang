@@ -9,14 +9,20 @@
 #include "ir/place_root.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/binary_op.hpp"
+#include "ast/declaration_ids.hpp"
 #include "ast/ident_name.hpp"
 #include "ast/ref_syntax.hpp"
+#include "ast/value_state.hpp"
 #include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_pool.hpp"
 #include "semantic/diag.hpp"
 #include "session/context.hpp"
+#include "types/registry/dependent_type.hpp"
+#include "types/registry/reference_contract_of.hpp"
 #include "types/type_system.hpp"
+#include "types/type/method_key.hpp"
+#include "types/type/ref_type.hpp"
 #include "types/typekind.hpp"
 #include "utils/error.hpp"
 #include "utils/strings.hpp"
@@ -36,6 +42,15 @@ namespace {
 using flow::ControlFlowGraph;
 using flow::Direction;
 using flow::FlowBlock;
+
+/// Владеющая/наблюдающая/охраняемая ссылка: копия из разыменования — значение, не представление.
+[[nodiscard]] bool isOwningReferenceType(TypeId id, const Context& ctx) {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const std::optional<ReferenceContract> contract = resolveReferenceContract(id, ctx.readTypes(), ctx.types().annotations());
+    return contract.has_value() && (contract->isManaged() || contract->guard != RefGuardKind::kNone);
+}
 
 /// Регион времени жизни (порядок: scope < thread < program).
 enum class Region : std::uint8_t { Scope = 0, Thread = 1, Program = 2 };
@@ -63,22 +78,27 @@ struct Instance {
 /// Факты одной функции/лямбды, собранные статически по AST.
 struct FnScan {
     std::vector<Instance> inst;
-    std::map<const AstNodeBase*, std::vector<int>> byPlace;        ///< view place -> instances
-    std::map<const AstNodeBase*, int> rebindAt;                    ///< AssignOp -> instance
-    std::map<const AstNodeBase*, const AstNodeBase*> callReceiver; ///< CallExpr -> receiver root
-    std::map<const AstNodeBase*, RefType> declKind;                ///< source kind (shared/unique/...)
-    std::map<const AstNodeBase*, Region> declRegion;               ///< место -> регион
-    std::map<const AstNodeBase*, const AstNodeBase*> declScope;    ///< VarDecl/параметр -> скоуп объявления (nullptr — верх функции)
+    std::map<const AstNodeBase*, std::vector<int>> byPlace;  ///< view place -> instances
+    std::map<const AstNodeBase*, std::vector<int>> rebindAt; ///< AssignOp -> instance
+    struct CallReceiver {
+        const AstNodeBase* receiver = nullptr;
+        bool release = false;
+    };
+    std::map<const AstNodeBase*, CallReceiver> callReceiver;    ///< CallExpr -> получатель не-const вызова
+    std::map<const AstNodeBase*, RefType> declKind;             ///< source kind (shared/unique/...)
+    std::map<const AstNodeBase*, Region> declRegion;            ///< место -> регион
+    std::map<const AstNodeBase*, const AstNodeBase*> declScope; ///< VarDecl/параметр -> скоуп объявления (nullptr — верх функции)
     /// Места, содержащие ref-захватывающую лямбду (литерал или копия) — нужны для escape
     /// при копировании/возврате/передаче, где RHS уже не FuncDecl.
     std::set<const AstNodeBase*> lambdaViews;
-    std::map<const AstNodeBase*, std::vector<const AstNodeBase*>> escapeOnWrite; ///< AssignOp -> утёкшие view places
-    std::map<const AstNodeBase*, const AstNodeBase*> returnView;                 ///< JumpStmt(return) -> view place
-    std::map<const AstNodeBase*, const AstNodeBase*> returnDependent;            ///< JumpStmt(return) -> source (inline view-выражение)
+    std::map<const AstNodeBase*, std::vector<const AstNodeBase*>> escapeOnWrite;       ///< AssignOp -> утёкшие view places
+    std::map<const AstNodeBase*, const AstNodeBase*> returnView;                       ///< JumpStmt(return) -> view place
+    std::map<const AstNodeBase*, std::vector<const AstNodeBase*>> returnDependent;     ///< JumpStmt(return) -> local sources
+    std::map<const AstNodeBase*, std::vector<const AstNodeBase*>> returnMutableGlobal; ///< JumpStmt(return) -> mutable global sources
     /// Сайты побега лямбды со ссылочными захватами (передача значением/возврат литерала).
     std::vector<const AstNodeBase*> escapeLambda;
     /// Вид возвращаемого типа функции (`dependent` = неэскейпящее представление).
-    RefType returnKind = RefType::kValue;
+    bool returnBorrow = false;
 };
 
 struct ViewBits {
@@ -127,6 +147,7 @@ struct Liveness {
         case MirOp::Declare:
         case MirOp::Write:
         case MirOp::Move:
+        case MirOp::InitDone:
             // def представления (перепривязка/сброс). Мутация источника НЕ является def:
             // последующее использование уже инвалидированного представления должно остаться
             // видимым для liveness (иначе "используется после мутации" теряется).
@@ -187,22 +208,31 @@ class Analyzer {
     const AttrPool& m_attrs;
     const flow::MirModule& m_mir;
 
-    std::set<std::string> m_markedClasses;
-    std::set<std::string> m_markedMethods;
     std::vector<const FuncDecl*> m_functions;
     std::map<const FuncDecl*, FnScan> m_scans;
     /// Текущая цепочка ScopeBlock при сканировании функции (ancestor scopes).
     std::vector<const AstNodeBase*> m_scanScopes;
     mutable std::set<DiagKey> m_reported;
 
-    void collectMarks(const AstNodeBase& node);
     void scanFunction(const FuncDecl& fn);
     void scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* scope);
 
-    [[nodiscard]] const AstNodeBase* sourceRootOfInit(const AstNodeBase* init);
     [[nodiscard]] bool varHasDependentAttr(const VarDecl& var) const;
-    [[nodiscard]] bool varIsMarkedClassType(const VarDecl& var) const;
-    [[nodiscard]] bool exprIsDependent(const AstNodeBase* init) const;
+    [[nodiscard]] bool varIsDependentView(const VarDecl& var) const;
+    /// Единое вычисление: значение-выражение является производным представлением.
+    [[nodiscard]] bool isViewExpr(const AstNodeBase* expr, const FnScan& fs) const;
+    /// Единое вычисление: корневые места-источники представления, в которое вычисляется выражение.
+    [[nodiscard]] std::vector<const AstNodeBase*> sourcePlacesOf(const AstNodeBase* expr, const FnScan& fs) const;
+    [[nodiscard]] std::vector<const AstNodeBase*> sourcePlacesFromArgs(const CallExpr& call, const FnScan& fs) const;
+    [[nodiscard]] bool methodCallIsDependent(const Binary& memberAccess, const CallExpr& call) const;
+    [[nodiscard]] bool methodCallIsRelease(const Binary& memberAccess, const CallExpr& call) const;
+    [[nodiscard]] bool calleeIsDependent(const AstNodeBase* callee) const;
+    [[nodiscard]] bool isViewTypeId(TypeId id) const;
+    /// Тип получателя member-access (`obj.m()`): из материализованного type-state операнда.
+    [[nodiscard]] static TypeId receiverTypeOf(const Binary& memberAccess) noexcept;
+    /// Регион источника: локальная переменная (Scope) vs module-level (Program).
+    [[nodiscard]] bool sourceIsLocalPlace(const AstNodeBase* source) const;
+    [[nodiscard]] bool sourceIsMutableGlobal(const AstNodeBase* source) const;
     /// true — вызов метода `obj.m(...)` является const-вызовом (не мутирует получателя).
     /// Константность берётся из таблицы методов получателя (имя может не нести `^` в вызове).
     [[nodiscard]] bool callIsConst(const Binary& memberAccess) const;
@@ -212,6 +242,8 @@ class Analyzer {
 
     [[nodiscard]] static const AstNodeBase* resolveSource(const FnScan& fs, const AstNodeBase* place);
     void addInstance(FnScan& fs, const AstNodeBase* place, const AstNodeBase* source, const AstNodeBase* scope, bool weak);
+    void addDependentInstances(FnScan& fs, const AstNodeBase* place, const std::vector<const AstNodeBase*>& sources, const AstNodeBase* scope,
+                               bool weak = false);
     /// Захваты по ссылке — представления на источники: место — переменная/цель хранения лямбды.
     void addRefLambdaViews(FnScan& fs, const AstNodeBase* place, const FuncDecl& lambda, const AstNodeBase* scope);
     /// Побег лямбды со ссылочными захватами (передача значением/возврат литерала).
@@ -273,6 +305,15 @@ class Analyzer {
             m_ctx.report(site->range(), DiagId::DependentEscape, "derived view escapes its scope (returned); source '{}'", source);
         }
     }
+    /// Возврат view, указывающего в изменяемый глобальный источник: объявите его const (`^`) или
+    /// `@[comptime@]`, либо не выносите view за пределы выражения.
+    void reportEscapeMutableGlobal(const AstNodeBase* site, const std::string& source) const {
+        if (markReported(site, DiagId::DependentEscape, nullptr)) {
+            m_ctx.report(site->range(), DiagId::DependentEscape,
+                         "derived view escapes its scope (returned); source '{}' is a mutable global — declare it const ('{}^') or '@[comptime@]'", source,
+                         source);
+        }
+    }
 
     friend struct Forward;
 };
@@ -289,72 +330,185 @@ std::string Analyzer::normalizeMethodName(std::string_view name) {
 }
 
 bool Analyzer::varHasDependentAttr(const VarDecl& var) const {
-    if (var.has_attr(m_attrs, attr::Dependent)) {
-        return true;
-    }
-    const AstNodeBase* typeNode = var.m_type.get();
-    return typeNode != nullptr && typeNode->as_attr() != nullptr && typeNode->as_attr()->has_attr(m_attrs, attr::Dependent);
+    return hasDependentAnnotation(var, var.m_type ? var.m_type->as_attr() : nullptr, m_attrs);
 }
 
-bool Analyzer::varIsMarkedClassType(const VarDecl& var) const {
-    if (!var.m_type) {
-        return false;
-    }
-    // Тип объявления может быть маркером ссылки (RefMake/RefTake) без текста: такой тип не
-    // является именем помеченного класса (виды ссылок проверяются отдельно).
-    const HasText* typeText = var.m_type->as_text();
-    if (typeText == nullptr) {
-        return false;
-    }
-    const std::string t(typeText->text());
-    for (const auto& c : m_markedClasses) {
-        if (t == c) {
-            return true;
+namespace {
+
+/// Значение элемента контейнерного литерала/аргумента: снимает обёртки CallArgument/ElementMember/
+/// именованного `name = value` (AssignOp).
+[[nodiscard]] const AstNodeBase* unwrapElementValue(const AstNodeBase* node) {
+    while (node != nullptr) {
+        if (node->is<CallArgument>()) {
+            node = node->as<CallArgument>()->m_value.get();
+            continue;
         }
-        if (t.size() > c.size() && t.compare(0, c.size(), c) == 0 && t[c.size()] == '<') {
+        if (node->is<ElementMember>()) {
+            node = node->as<ElementMember>()->m_value.get();
+            continue;
+        }
+        if (node->kind() == ParserToken::Kind::AssignOp) {
+            const auto* binary = node->as<Binary>();
+            if (binary == nullptr || binary->m_right == nullptr) {
+                return nullptr;
+            }
+            node = binary->m_right.get();
+            continue;
+        }
+        return node;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+namespace {
+bool lambdaHasRefCapture(const FuncDecl& lambda);
+} // namespace
+
+bool Analyzer::isViewTypeId(TypeId id) const {
+    return isDependentViewType(id, m_ctx.readTypes(), m_ctx.types().annotations());
+}
+
+TypeId Analyzer::receiverTypeOf(const Binary& memberAccess) noexcept {
+    return memberAccess.m_left != nullptr ? ast::materializedValueType(*memberAccess.m_left).getTypeId() : INVALID_TYPE_ID;
+}
+
+bool Analyzer::varIsDependentView(const VarDecl& var) const {
+    if (varHasDependentAttr(var)) {
+        return true;
+    }
+    const TypeId vt = var.inferredType.getTypeId();
+    return vt != INVALID_TYPE_ID && isViewTypeId(vt);
+}
+
+bool Analyzer::calleeIsDependent(const AstNodeBase* callee) const {
+    if (callee == nullptr || callee->kind() != ParserToken::Kind::Ident) {
+        return false;
+    }
+    const auto* ident = callee->as<IdentName>();
+    if (ident == nullptr || ident->resolvedDecl == nullptr) {
+        return false;
+    }
+    return m_ctx.types().annotations().isDependentFunction(declarationIdOf(*ident->resolvedDecl));
+}
+
+bool Analyzer::methodCallIsDependent(const Binary& memberAccess, const CallExpr& call) const {
+    if (call.m_callee == nullptr || call.m_callee->kind() != ParserToken::Kind::Ident) {
+        return false;
+    }
+    const TypeId receiver = receiverTypeOf(memberAccess);
+    if (receiver == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeReadModel reg = m_ctx.readTypes();
+    const auto& facts = m_ctx.types().annotations();
+    const std::string name = normalizeMethodName(requiredText(*call.m_callee));
+    const auto methodRef = reg.methods().findMethodInfo(receiver, name);
+    if (methodRef.has_value()) {
+        for (const CallableOverload& entry : methodRef->entries) {
+            if (facts.isDependentFunction(entry.decl)) {
+                return true;
+            }
+        }
+    }
+    // Возвращаемая ссылка/view зависимого класса — представление, зависимое от получателя.
+    // `resultState` — авторитетный type-state вызова; `resultType` зеркалит тип-цель, пока state не материализован.
+    TypeId result = call.resultState.getTypeId();
+    if (result == INVALID_TYPE_ID) {
+        result = memberAccess.resultType.getTypeId();
+    }
+    if (result != INVALID_TYPE_ID && isDependentTypeContract(receiver, reg, facts) && isViewValueType(result, reg, facts)) {
+        return true;
+    }
+    return false;
+}
+
+bool Analyzer::methodCallIsRelease(const Binary& memberAccess, const CallExpr& call) const {
+    if (call.m_callee == nullptr || call.m_callee->kind() != ParserToken::Kind::Ident) {
+        return false;
+    }
+    const TypeId receiver = receiverTypeOf(memberAccess);
+    if (receiver == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeReadModel reg = m_ctx.readTypes();
+    const std::string name = normalizeMethodName(requiredText(*call.m_callee));
+    const auto methodRef = reg.methods().findMethodInfo(receiver, name);
+    if (!methodRef.has_value()) {
+        return false;
+    }
+    const auto& facts = m_ctx.types().annotations();
+    for (const CallableOverload& entry : methodRef->entries) {
+        if (facts.isReleaseMethod(entry.decl)) {
             return true;
         }
     }
     return false;
 }
 
-bool Analyzer::exprIsDependent(const AstNodeBase* init) const {
-    if (init == nullptr) {
+bool Analyzer::isViewExpr(const AstNodeBase* expr, const FnScan& fs) const {
+    if (expr == nullptr) {
         return false;
     }
-    if (init->kind() == ParserToken::Kind::MemberAccess) {
-        const auto& b = static_cast<const Binary&>(*init);
-        if (b.m_right && b.m_right->kind() == ParserToken::Kind::CallExpr) {
-            const auto& call = static_cast<const CallExpr&>(*b.m_right);
-            if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
-                return m_markedMethods.count(normalizeMethodName(requiredText(*call.m_callee))) != 0;
+    if (expr->is<FuncDecl>()) {
+        return lambdaHasRefCapture(*expr->as<FuncDecl>());
+    }
+    // Владеющая копия из `*ref` (weak-upgrade `*w` → shared, `*unique`, `*shared` → значение)
+    // НЕ является представлением: это значение/владеющая обёртка (DEPENDENT_CHECKER §5).
+    if (expr->is<RefTakeExpr>()) {
+        const TypeId taken = ast::materializedValueType(*expr).getTypeId();
+        if (taken != INVALID_TYPE_ID && isOwningReferenceType(taken, m_ctx)) {
+            return false;
+        }
+    }
+    if (expr->is<DictLiteralNode>()) {
+        const auto& dl = *expr->as<DictLiteralNode>();
+        if (isViewTypeId(ast::materializedValueType(dl).getTypeId())) {
+            return true;
+        }
+        for (const AstNodePtr& element : dl.m_body) {
+            const AstNodeBase* value = unwrapElementValue(element.get());
+            if (value != nullptr && isViewExpr(value, fs)) {
+                return true;
             }
         }
         return false;
     }
-    if (init->kind() == ParserToken::Kind::CallExpr) {
-        const auto& call = static_cast<const CallExpr&>(*init);
-        if (!(call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident)) {
-            return false;
-        }
-        const std::string name(requiredText(*call.m_callee));
-        // Конструктор помеченного @[dependent@]-КЛАССА ЛИБО СВОБОДНАЯ @[dependent@]-ФУНКЦИЯ
-        // (`strSpanOf(s)`, `cursorOf(sp)`, `byteSpanOf(p,n)`, `strSpanOfPtr(p,n)`) — результат
-        // держит невладеющий view в переданный аргумент (P-001).
-        return m_markedClasses.count(name) != 0 || m_markedMethods.count(normalizeMethodName(name)) != 0;
+    const AstNodeBase* place = flow::placeRoot(expr);
+    if (place != nullptr && fs.byPlace.contains(place)) {
+        return true;
     }
-    if (init->kind() == ParserToken::Kind::ArrayAccess) {
-        // Срез Array/Str `a[i..j]` → view `SeqView<Elem>` (не владеет буфером, см.
-        // `AccessResolver::resolveContainerSlice`): результат держит view в контейнер `a`.
-        // Тензорный срез — НЕ сюда (свой вид; `t[a..b]` не невладеющий SeqView).
-        const auto& b = static_cast<const Binary&>(*init);
-        const AstNodeBase* idx = !b.m_indices.empty() ? b.m_indices.front().get() : b.m_right.get();
-        if (idx != nullptr && idx->kind() == ParserToken::Kind::RangeExpr) {
-            const TypeId cont = b.lhsType.getTypeId();
-            const bool tensor = cont != INVALID_TYPE_ID && m_ctx.readTypes().store().isTensorType(m_ctx.readTypes().store().desugaredTypeId(cont));
+    if (expr->kind() == ParserToken::Kind::MemberAccess) {
+        const auto& binary = *expr->as<Binary>();
+        if (binary.m_right != nullptr) {
+            if (binary.m_right->kind() == ParserToken::Kind::CallExpr && methodCallIsDependent(binary, *binary.m_right->as<CallExpr>())) {
+                return true;
+            }
+            const TypeId memberResult = ast::materializedValueType(*binary.m_right).getTypeId();
+            if (memberResult != INVALID_TYPE_ID && isViewTypeId(memberResult)) {
+                return true;
+            }
+        }
+    }
+    if (expr->kind() == ParserToken::Kind::CallExpr) {
+        if (calleeIsDependent(expr->as<CallExpr>()->m_callee.get())) {
+            return true;
+        }
+    }
+    const TypeId type = ast::materializedValueType(*expr).getTypeId();
+    if (type != INVALID_TYPE_ID && isViewTypeId(type)) {
+        return true;
+    }
+    if (expr->kind() == ParserToken::Kind::ArrayAccess) {
+        // Срез Array/Str `a[i..j]` → невладеющий SeqView (если тип результата не материализован).
+        const auto& binary = *expr->as<Binary>();
+        const AstNodeBase* index = !binary.m_indices.empty() ? binary.m_indices.front().get() : binary.m_right.get();
+        if (index != nullptr && index->kind() == ParserToken::Kind::RangeExpr) {
+            const TypeId container = binary.lhsType.getTypeId();
+            const bool tensor = container != INVALID_TYPE_ID && m_ctx.readTypes().store().isTensorType(m_ctx.readTypes().store().desugaredTypeId(container));
             return !tensor;
         }
-        return false;
     }
     return false;
 }
@@ -374,13 +528,8 @@ bool Analyzer::callIsConst(const Binary& memberAccess) const {
             return true;
         }
         // Объявленный const-метод вызывается обычным именем (без `^`): константность берём из
-        // таблицы методов ПОЛУЧАТЕЛЯ (тип идентификатора материализован семантикой).
-        TypeId receiver = INVALID_TYPE_ID;
-        if (memberAccess.m_left && memberAccess.m_left->kind() == ParserToken::Kind::Ident) {
-            if (const auto* id = memberAccess.m_left->as<IdentName>()) {
-                receiver = id->valueType.getTypeId();
-            }
-        }
+        // таблицы методов ПОЛУЧАТЕЛЯ (тип получателя материализован семантикой).
+        const TypeId receiver = receiverTypeOf(memberAccess);
         if (receiver == INVALID_TYPE_ID) {
             return false; // тип получателя неизвестен — консервативно считаем вызов мутацией
         }
@@ -394,34 +543,174 @@ bool Analyzer::isViewPlace(const FnScan& fs, const AstNodeBase* decl) const {
     return decl != nullptr && fs.byPlace.count(decl) != 0;
 }
 
-const AstNodeBase* Analyzer::sourceRootOfInit(const AstNodeBase* init) {
-    if (init == nullptr) {
-        return nullptr;
+std::vector<const AstNodeBase*> Analyzer::sourcePlacesFromArgs(const CallExpr& call, const FnScan& fs) const {
+    std::vector<const AstNodeBase*> out;
+    if (!call.m_args) {
+        return out;
     }
-    if (init->kind() == ParserToken::Kind::CallExpr) {
-        const auto& call = static_cast<const CallExpr&>(*init);
-        if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident && call.m_args && !call.m_args->empty()) {
-            const std::string name(requiredText(*call.m_callee));
-            // Помеченный @[dependent@]-КЛАСС (`Tok(...)`) либо @[dependent@]-ФУНКЦИЯ (`strSpanOf(s)`):
-            // источник — первый аргумент (для view-конструктора/функции это ref-источник).
-            if (m_markedClasses.count(name) != 0 || m_markedMethods.count(normalizeMethodName(name)) != 0) {
-                const AstNodeBase* value = (*call.m_args)[0].get();
-                if (value != nullptr && value->is<CallArgument>()) {
-                    value = value->as<CallArgument>()->m_value.get();
-                }
-                return flow::placeRoot(value);
+    const auto addSource = [&out](const AstNodeBase* source) {
+        if (source != nullptr && std::find(out.begin(), out.end(), source) == out.end()) {
+            out.push_back(source);
+        }
+    };
+    for (const AstNodePtr& arg : *call.m_args) {
+        const AstNodeBase* value = unwrapElementValue(arg.get());
+        if (value == nullptr) {
+            continue;
+        }
+        if (isViewExpr(value, fs)) {
+            for (const AstNodeBase* source : sourcePlacesOf(value, fs)) {
+                addSource(source);
             }
+            continue;
+        }
+        const AstNodeBase* place = flow::placeRoot(value);
+        if (place == nullptr) {
+            continue;
+        }
+        const auto it = fs.byPlace.find(place);
+        if (it != fs.byPlace.end() && !it->second.empty()) {
+            for (const int idx : it->second) {
+                addSource(fs.inst[static_cast<std::size_t>(idx)].source);
+            }
+        } else {
+            addSource(place);
         }
     }
-    return flow::placeRoot(init);
+    return out;
+}
+
+std::vector<const AstNodeBase*> Analyzer::sourcePlacesOf(const AstNodeBase* expr, const FnScan& fs) const {
+    std::vector<const AstNodeBase*> out;
+    expr = unwrapElementValue(expr);
+    if (expr == nullptr) {
+        return out;
+    }
+    const auto add = [&out](const AstNodeBase* place) {
+        if (place != nullptr && std::find(out.begin(), out.end(), place) == out.end()) {
+            out.push_back(place);
+        }
+    };
+    const auto addPlaceSources = [&](const AstNodeBase* place) {
+        if (place == nullptr) {
+            return;
+        }
+        const auto it = fs.byPlace.find(place);
+        if (it != fs.byPlace.end() && !it->second.empty()) {
+            for (const int idx : it->second) {
+                add(fs.inst[static_cast<std::size_t>(idx)].source);
+            }
+            return;
+        }
+        add(place);
+    };
+    if (expr->kind() == ParserToken::Kind::Ident) {
+        addPlaceSources(flow::placeRoot(expr));
+        return out;
+    }
+    if (expr->kind() == ParserToken::Kind::MemberAccess) {
+        const auto& binary = *expr->as<Binary>();
+        if (binary.m_right != nullptr && binary.m_right->kind() == ParserToken::Kind::CallExpr && isViewExpr(expr, fs)) {
+            for (const AstNodeBase* source : sourcePlacesOf(binary.m_left.get(), fs)) {
+                add(source);
+            }
+        }
+        return out;
+    }
+    if (expr->kind() == ParserToken::Kind::ArrayAccess) {
+        const auto& binary = *expr->as<Binary>();
+        if (isViewExpr(expr, fs)) {
+            for (const AstNodeBase* source : sourcePlacesOf(binary.m_left.get(), fs)) {
+                add(source);
+            }
+        }
+        return out;
+    }
+    if (expr->kind() == ParserToken::Kind::CallExpr) {
+        if (!isViewExpr(expr, fs)) {
+            return out;
+        }
+        for (const AstNodeBase* source : sourcePlacesFromArgs(*expr->as<CallExpr>(), fs)) {
+            add(source);
+        }
+        return out;
+    }
+    if (expr->is<DictLiteralNode>()) {
+        if (!isViewExpr(expr, fs)) {
+            return out;
+        }
+        const auto& dl = *expr->as<DictLiteralNode>();
+        const auto addPlaceOrView = [&](const AstNodeBase* value) {
+            if (value == nullptr) {
+                return;
+            }
+            if (isViewExpr(value, fs)) {
+                for (const AstNodeBase* source : sourcePlacesOf(value, fs)) {
+                    add(source);
+                }
+                return;
+            }
+            addPlaceSources(flow::placeRoot(value));
+        };
+        const bool typedConstruction = dl.prefix || dl.m_type != nullptr;
+        for (const AstNodePtr& element : dl.m_body) {
+            const AstNodeBase* value = unwrapElementValue(element.get());
+            if (value == nullptr) {
+                continue;
+            }
+            if (typedConstruction) {
+                addPlaceOrView(value);
+            } else if (isViewExpr(value, fs)) {
+                for (const AstNodeBase* source : sourcePlacesOf(value, fs)) {
+                    add(source);
+                }
+            }
+        }
+        return out;
+    }
+    if (expr->is<RefMakeExpr>() || expr->is<RefTakeExpr>()) {
+        const auto* seq = expr->as<Sequence>();
+        if (seq != nullptr) {
+            for (const AstNodePtr& operand : seq->m_body) {
+                if (operand == nullptr) {
+                    continue;
+                }
+                for (const AstNodeBase* source : sourcePlacesOf(operand.get(), fs)) {
+                    add(source);
+                }
+            }
+        }
+        return out;
+    }
+    addPlaceSources(flow::placeRoot(expr));
+    return out;
+}
+
+bool Analyzer::sourceIsLocalPlace(const AstNodeBase* source) const {
+    if (source == nullptr || !source->is<VarDecl>()) {
+        return false; // параметр живёт весь вызов; глобал — Program
+    }
+    return regionOfVar(*source->as<VarDecl>()) == Region::Scope;
+}
+
+bool Analyzer::sourceIsMutableGlobal(const AstNodeBase* source) const {
+    if (source == nullptr || !source->is<VarDecl>()) {
+        return false;
+    }
+    const auto& var = *source->as<VarDecl>();
+    // Любой НЕлокальный (module-level: program/thread) источник изменяем, пока не помечен const/comptime.
+    if (regionOfVar(var) == Region::Scope) {
+        return false;
+    }
+    return !var.has_attr(m_attrs, attr::Const) && !var.has_attr(m_attrs, attr::Comptime);
 }
 
 Region Analyzer::regionOfVar(const VarDecl& var) const {
     if (var.has_attr(m_attrs, attr::ThreadLocal)) {
         return Region::Thread;
     }
-    const std::string name(var.text());
-    if (name.find("::") != std::string::npos) {
+    // Модульный уровень штампуется загрузчиком (`AstNodeBase::module`); локальные — Scope.
+    if (var.module.isValid()) {
         return Region::Program;
     }
     return Region::Scope;
@@ -451,6 +740,17 @@ void Analyzer::addInstance(FnScan& fs, const AstNodeBase* place, const AstNodeBa
     const int idx = static_cast<int>(fs.inst.size());
     fs.inst.push_back(Instance{.place = place, .source = source, .scope = scope, .weak = weak});
     fs.byPlace[place].push_back(idx);
+}
+
+void Analyzer::addDependentInstances(FnScan& fs, const AstNodeBase* place, const std::vector<const AstNodeBase*>& sources, const AstNodeBase* scope,
+                                     bool weak) {
+    for (const AstNodeBase* source : sources) {
+        if (source == nullptr) {
+            continue;
+        }
+        const AstNodeBase* resolved = weak ? source : resolveSource(fs, source);
+        addInstance(fs, place, resolved, scope, weak);
+    }
 }
 
 namespace {
@@ -511,35 +811,10 @@ bool Analyzer::assignmentTargetOutlives(const FnScan& fs, const AstNodeBase* tar
     return it->second != scope; // объявление во внешнем ScopeBlock живёт дольше
 }
 
-void Analyzer::collectMarks(const AstNodeBase& node) {
-    if (node.kind() == ParserToken::Kind::ClassDecl) {
-        const auto& cls = static_cast<const ClassDecl&>(node);
-        if (cls.has_attr(m_attrs, attr::Dependent)) {
-            m_markedClasses.insert(std::string(cls.text()));
-        }
-    }
-    if (node.kind() == ParserToken::Kind::FuncDecl) {
-        const auto& fn = static_cast<const FuncDecl&>(node);
-        if (fn.has_attr(m_attrs, attr::Dependent)) {
-            m_markedMethods.insert(normalizeMethodName(fn.text()));
-        }
-    }
-    std::vector<AstNodePtr*> children;
-    const_cast<AstNodeBase&>(node).collectChildren(children);
-    for (AstNodePtr* child : children) {
-        if (child && *child) {
-            collectMarks(**child);
-        }
-    }
-}
-
 void Analyzer::scanFunction(const FuncDecl& fn) {
     FnScan fs;
-    if (fn.m_type != nullptr) {
-        if (const auto rk = refKindOfTypeSpec(fn.m_type.get(), m_attrs)) {
-            fs.returnKind = *rk;
-        }
-    }
+    // Возврат представления из функции — только при `@[dependent@]` на объявлении/возвращаемом типе.
+    fs.returnBorrow = hasDependentAnnotation(fn, fn.m_type ? fn.m_type->as_attr() : nullptr, m_attrs);
     // Параметры принадлежат верхнему скоупу функции (nullptr) — цель присваивания
     // ref-лямбды из вложенного блока переживает источник.
     if (fn.m_params) {
@@ -565,7 +840,7 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
     if (node->is<FuncDecl>() || node->is<RecordDecl>() || node->is<ClassDecl>()) {
         return; // тела вложенных функций/лямбд — отдельный анализ
     }
-    const bool ownsScope = node->kind() == ParserToken::Kind::ScopeBlock;
+    const bool ownsScope = node->kind() == ParserToken::Kind::ScopeBlock || node->kind() == ParserToken::Kind::WithStmt;
     if (ownsScope) {
         scope = node.get();
         m_scanScopes.push_back(node.get());
@@ -593,31 +868,42 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
         fs.declRegion[&var] = regionOfVar(var);
         fs.declScope[&var] = scope;
         if (kind.has_value()) {
-            const bool owner = *kind == RefType::kUnique || *kind == RefType::kShared;
+            const bool owner = referenceContractOf(*kind).has(kCapStrongOwner);
             TRUST_DEBUG("dependent", "decl '{}' kind={} owner={} region={}", bareLocalName(var.text()), refTypeName(*kind), owner ? "yes" : "no",
                         regionName(regionOfVar(var)));
         }
         const AstNodeBase* init = var.m_initializer.get();
-        const AstNodeBase* source = nullptr;
+        const AstNodeBase* initView = (init != nullptr && !init->is<FuncDecl>()) ? flow::placeRoot(init) : nullptr;
+        const bool copiesRefLambda = initView != nullptr && fs.lambdaViews.contains(initView);
         bool weak = false;
         if (init != nullptr && init->is<RefMakeExpr>()) {
             const auto& seq = *init->as<Sequence>();
+            const TypeId makeTypeId = init->as<RefMakeExpr>()->m_resultType.getTypeId();
+            const std::optional<ReferenceContract> makeContract = resolveReferenceContract(makeTypeId, m_ctx.readTypes(), m_ctx.types().annotations());
+            weak = makeContract.has_value() && makeContract->has(kCapObserver);
+            std::vector<const AstNodeBase*> sources;
             if (!seq.m_body.empty()) {
-                source = flow::placeRoot(seq.m_body[0].get());
+                const AstNodeBase* operand = seq.m_body[0].get();
+                const AstNodeBase* place = flow::placeRoot(operand);
+                if (place != nullptr) {
+                    if (weak) {
+                        sources.push_back(place);
+                    } else {
+                        sources = sourcePlacesOf(operand, fs);
+                    }
+                }
             }
-            // weak-наблюдатель — ТОЛЬКО результат слабой ссылки (`& shared_var`); `& value`
-            // даёт dependent-заём (borrow) — это НЕ weak (см. ref_typer).
-            weak = typeRefOf(init->as<RefMakeExpr>()->m_resultType.getTypeId()) == RefType::kWeak;
-        } else if (varHasDependentAttr(var) || varIsMarkedClassType(var) || exprIsDependent(init) || isViewPlace(fs, flow::placeRoot(init))) {
-            source = sourceRootOfInit(init);
-        }
-        const AstNodeBase* initView = (init != nullptr && !init->is<FuncDecl>()) ? flow::placeRoot(init) : nullptr;
-        const bool copiesRefLambda = initView != nullptr && fs.lambdaViews.contains(initView);
-        if (source != nullptr && !copiesRefLambda) {
-            if (!weak) {
-                source = resolveSource(fs, source);
+            if (weak) {
+                addDependentInstances(fs, &var, sources, scope, true);
+            } else if (varIsDependentView(var)) {
+                // `@[dependent@]`-переменная, инициализированная займом `&`: представление источника.
+                addDependentInstances(fs, &var, sources, scope, false);
             }
-            addInstance(fs, &var, source, scope, weak);
+        } else if (init != nullptr && !copiesRefLambda && (varIsDependentView(var) || isViewExpr(init, fs) || (!(init->is<RefTakeExpr>() && [&]() {
+                                                               const TypeId taken = ast::materializedValueType(*init).getTypeId();
+                                                               return isOwningReferenceType(taken, m_ctx);
+                                                           }()) && isViewPlace(fs, initView)))) {
+            addDependentInstances(fs, &var, sourcePlacesOf(init, fs), scope, false);
         }
         // Лямбда со ссылочными захватами, сохранённая в переменной, — представление источников.
         if (init != nullptr && init->is<FuncDecl>()) {
@@ -636,11 +922,13 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
         const AstNodeBase* lhs = flow::placeRoot(b.m_left.get());
         const AstNodeBase* rhs = b.m_right.get();
         const bool reset = rhs == nullptr || isNoneMarker(rhs);
-        const AstNodeBase* rhsRoot = reset ? nullptr : sourceRootOfInit(rhs);
-        const RefType rhsMakeKind =
-            (!reset && rhs != nullptr && rhs->is<RefMakeExpr>()) ? typeRefOf(rhs->as<RefMakeExpr>()->m_resultType.getTypeId()) : RefType::kValue;
-        const bool rhsWeak = rhsMakeKind == RefType::kWeak;
-        const bool rhsDependent = !reset && (rhsMakeKind == RefType::kDependent || isViewPlace(fs, flow::placeRoot(rhs)) || exprIsDependent(rhs));
+        std::optional<ReferenceContract> rhsMakeContract;
+        if (!reset && rhs != nullptr && rhs->is<RefMakeExpr>()) {
+            rhsMakeContract = resolveReferenceContract(rhs->as<RefMakeExpr>()->m_resultType.getTypeId(), m_ctx.readTypes(), m_ctx.types().annotations());
+        }
+        const bool rhsWeak = rhsMakeContract.has_value() && rhsMakeContract->has(kCapObserver);
+        const bool lhsDependent = !reset && lhs != nullptr && lhs->kind() == ParserToken::Kind::VarDecl && varIsDependentView(*lhs->as<VarDecl>());
+        const bool rhsDependent = !reset && (lhsDependent || (rhs != nullptr && isViewExpr(rhs, fs)));
         const AstNodeBase* rhsView = (rhs != nullptr && rhs->kind() == ParserToken::Kind::Ident) ? flow::placeRoot(rhs) : nullptr;
         const bool rhsIsRefLambda = !reset && ((rhs != nullptr && rhs->is<FuncDecl>() && lambdaHasRefCapture(*rhs->as<FuncDecl>())) ||
                                                (rhsView != nullptr && fs.lambdaViews.contains(rhsView)));
@@ -656,27 +944,45 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
                     addLambdaEscape(fs, node.get());
                 } else if (rhs != nullptr && rhs->is<FuncDecl>()) {
                     addRefLambdaViews(fs, lhs, *rhs->as<FuncDecl>(), scope);
-                    if (!fs.inst.empty()) {
-                        fs.rebindAt[node.get()] = static_cast<int>(fs.inst.size()) - 1;
+                    auto& rebindSlots = fs.rebindAt[node.get()];
+                    for (std::size_t idx = 0; idx < fs.inst.size(); ++idx) {
+                        if (fs.inst[idx].place == lhs) {
+                            rebindSlots.push_back(static_cast<int>(idx));
+                        }
                     }
                 } else {
                     // Копия ref-лямбды-значения: переносим все её источники.
                     fs.lambdaViews.insert(lhs);
                     if (const auto it = fs.byPlace.find(rhsView); it != fs.byPlace.end()) {
+                        auto& rebindSlots = fs.rebindAt[node.get()];
                         for (const int idx : it->second) {
+                            const std::size_t before = fs.inst.size();
                             addInstance(fs, lhs, fs.inst[static_cast<std::size_t>(idx)].source, scope, fs.inst[static_cast<std::size_t>(idx)].weak);
-                        }
-                        if (!fs.inst.empty()) {
-                            fs.rebindAt[node.get()] = static_cast<int>(fs.inst.size()) - 1;
+                            if (fs.inst.size() > before) {
+                                rebindSlots.push_back(static_cast<int>(before));
+                            }
                         }
                     }
                 }
             } else if (rhsDependent && projectedLhs && rhsView != nullptr && fs.byPlace.count(rhsView) != 0) {
                 fs.escapeOnWrite[node.get()].push_back(rhsView);
-            } else if ((rhsDependent || rhsWeak) && rhsRoot != nullptr) {
-                const AstNodeBase* resolved = rhsWeak ? rhsRoot : resolveSource(fs, rhsRoot);
-                addInstance(fs, lhs, resolved, scope, rhsWeak);
-                fs.rebindAt[node.get()] = static_cast<int>(fs.inst.size()) - 1;
+            } else if ((rhsDependent || rhsWeak) && lhs != nullptr) {
+                std::vector<const AstNodeBase*> sources;
+                if (rhsWeak) {
+                    if (rhsView != nullptr) {
+                        sources.push_back(rhsView);
+                    }
+                } else {
+                    sources = sourcePlacesOf(rhs, fs);
+                }
+                const std::size_t before = fs.inst.size();
+                addDependentInstances(fs, lhs, sources, scope, rhsWeak);
+                if (!projectedLhs && fs.inst.size() > before) {
+                    auto& rebindSlots = fs.rebindAt[node.get()];
+                    for (std::size_t idx = before; idx < fs.inst.size(); ++idx) {
+                        rebindSlots.push_back(static_cast<int>(idx));
+                    }
+                }
             }
         }
     }
@@ -687,9 +993,38 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
             const bool isConst = callIsConst(b);
             if (!isConst) {
                 if (const AstNodeBase* receiver = flow::placeRoot(b.m_left.get())) {
-                    fs.callReceiver[b.m_right.get()] = receiver;
+                    fs.callReceiver[b.m_right.get()] = FnScan::CallReceiver{receiver, methodCallIsRelease(b, call)};
+                    const TypeReadModel reg = m_ctx.readTypes();
+                    const TypeId receiverType = receiverTypeOf(b);
+                    const bool holdsViews = receiverType != INVALID_TYPE_ID && containerHoldsDependentElements(receiverType, reg, m_ctx.types().annotations());
+                    if (holdsViews && call.m_args) {
+                        std::vector<const AstNodeBase*> sources;
+                        for (const AstNodePtr& arg : *call.m_args) {
+                            const AstNodeBase* value = unwrapElementValue(arg.get());
+                            if (value == nullptr || !isViewExpr(value, fs)) {
+                                continue;
+                            }
+                            for (const AstNodeBase* source : sourcePlacesOf(value, fs)) {
+                                if (source != nullptr && std::find(sources.begin(), sources.end(), source) == sources.end()) {
+                                    sources.push_back(source);
+                                }
+                            }
+                        }
+                        addDependentInstances(fs, receiver, sources, scope, false);
+                    }
                 }
             }
+        }
+    }
+    if (node->kind() == ParserToken::Kind::AppendStmt) {
+        const auto& b = *node->as<Binary>();
+        const AstNodeBase* receiver = flow::placeRoot(b.m_left.get());
+        const AstNodeBase* value = b.m_right.get();
+        const TypeId receiverType = b.m_left != nullptr ? ast::materializedValueType(*b.m_left).getTypeId() : INVALID_TYPE_ID;
+        const TypeReadModel reg = m_ctx.readTypes();
+        const bool holdsViews = receiverType != INVALID_TYPE_ID && containerHoldsDependentElements(receiverType, reg, m_ctx.types().annotations());
+        if (holdsViews && receiver != nullptr && value != nullptr && isViewExpr(value, fs)) {
+            addDependentInstances(fs, receiver, sourcePlacesOf(value, fs), scope, false);
         }
     }
     if (node->is<CallExpr>()) {
@@ -722,17 +1057,33 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
             const AstNodeBase* view = flow::placeRoot(jump.m_value.get());
             if (view != nullptr && fs.byPlace.count(view) != 0) {
                 fs.returnView[&jump] = view;
-            } else if (exprIsDependent(jump.m_value.get())) {
-                // Возврат ВЫРАЖЕНИЯ-представления (`@return strSpanOf(local)`) — без промежуточного
-                // места. Побег только если источник — ЛОКАЛЬНАЯ переменная (view переживёт её);
-                // источник-параметр живёт весь вызов и утечки нет.
-                if (const AstNodeBase* src = sourceRootOfInit(jump.m_value.get()); src != nullptr && src->is<VarDecl>()) {
-                    fs.returnDependent[jump.m_value.get()] = src;
+            } else if (isViewExpr(jump.m_value.get(), fs)) {
+                // Возврат ВЫРАЖЕНИЯ-представления (`@return strSpanOf(s)`, `@return s.chars()`):
+                // побег — только от локального источника; глобальный источник допустим, пока он
+                // неизменяем (const-binding/`@[comptime@]`), иначе — явная диагностика.
+                auto& localSources = fs.returnDependent[jump.m_value.get()];
+                auto& globalSources = fs.returnMutableGlobal[jump.m_value.get()];
+                for (const AstNodeBase* source : sourcePlacesOf(jump.m_value.get(), fs)) {
+                    if (sourceIsLocalPlace(source)) {
+                        if (std::find(localSources.begin(), localSources.end(), source) == localSources.end()) {
+                            localSources.push_back(source);
+                        }
+                    } else if (sourceIsMutableGlobal(source)) {
+                        if (std::find(globalSources.begin(), globalSources.end(), source) == globalSources.end()) {
+                            globalSources.push_back(source);
+                        }
+                    }
                 }
-            } else if (fs.returnKind == RefType::kDependent && view != nullptr && view->is<VarDecl>() && fs.declRegion.count(view) != 0) {
+                if (localSources.empty()) {
+                    fs.returnDependent.erase(jump.m_value.get());
+                }
+                if (globalSources.empty()) {
+                    fs.returnMutableGlobal.erase(jump.m_value.get());
+                }
+            } else if (fs.returnBorrow && view != nullptr && view->is<VarDecl>() && fs.declRegion.count(view) != 0) {
                 // Возврат `dependent`-значения, производного от ЛОКАЛЬНОГО источника (`x`, `*n`,
                 // `(*r).field`): представление переживёт владельца при выходе из функции.
-                fs.returnDependent[jump.m_value.get()] = view;
+                fs.returnDependent[jump.m_value.get()].push_back(view);
             }
         }
     }
@@ -802,7 +1153,7 @@ struct Forward {
                 }
             } else {
                 const auto kind = fs.declKind.find(e.place);
-                const bool shared = kind != fs.declKind.end() && kind->second == RefType::kShared;
+                const bool shared = kind != fs.declKind.end() && referenceContractOf(kind->second).ownership == RefOwnership::kShared;
                 if (!shared && analyzer.markReported(e.site, DiagId::DependentOwnerMutated, e.place)) {
                     analyzer.m_ctx.report(e.site->range(), DiagId::DependentOwnerMutated, "cannot mutate source '{}' while a derived view is alive",
                                           sourceName);
@@ -823,46 +1174,57 @@ struct Forward {
         }
     }
 
-    State step(const MirInstruction& e, State state, const State& after) const {
-        if (e.kind == MirOp::Declare) {
-            const auto it = fs.byPlace.find(e.place);
-            if (it != fs.byPlace.end()) {
-                for (int idx : it->second) {
-                    state[static_cast<std::size_t>(idx)] = 1;
-                    const Instance& v = fs.inst[static_cast<std::size_t>(idx)];
-                    TRUST_DEBUG("dependent", "view '{}' -> source '{}' born-epoch=0 region={}", nameOf(v.place), nameOf(v.source),
-                                v.weak ? "scope" : "dependent");
-                    if (v.weak) {
-                        const auto viewRegion = fs.declRegion.find(v.place);
-                        if (viewRegion != fs.declRegion.end()) {
-                            const auto sourceRegion = fs.declRegion.find(v.source);
-                            // Источник вне тела функции — параметр (scope) или глобал (program).
-                            Region sr = Region::Scope;
-                            if (sourceRegion != fs.declRegion.end()) {
-                                sr = sourceRegion->second;
-                            } else if (v.source->is<VarDecl>()) {
-                                const auto& sourceVar = *v.source->as<VarDecl>();
-                                sr = sourceVar.has_attr(analyzer.m_attrs, attr::ThreadLocal) ? Region::Thread : Region::Program;
-                            }
-                            if (viewRegion->second > sr) {
-                                analyzer.reportRegion(v.place, v.place, nameOf(v.place), viewRegion->second, nameOf(v.source), sr);
-                            }
-                        }
+    void activateViews(const MirInstruction& e, State& state) const {
+        const auto it = fs.byPlace.find(e.place);
+        if (it == fs.byPlace.end()) {
+            return;
+        }
+        for (int idx : it->second) {
+            state[static_cast<std::size_t>(idx)] = 1;
+            const Instance& v = fs.inst[static_cast<std::size_t>(idx)];
+            TRUST_DEBUG("dependent", "view '{}' -> source '{}' born-epoch=0 region={}", nameOf(v.place), nameOf(v.source), v.weak ? "scope" : "dependent");
+            if (v.weak) {
+                const auto viewRegion = fs.declRegion.find(v.place);
+                if (viewRegion != fs.declRegion.end()) {
+                    const auto sourceRegion = fs.declRegion.find(v.source);
+                    // Источник вне тела функции — параметр (scope) или глобал (program).
+                    Region sr = Region::Scope;
+                    if (sourceRegion != fs.declRegion.end()) {
+                        sr = sourceRegion->second;
+                    } else if (v.source->is<VarDecl>()) {
+                        sr = analyzer.regionOfVar(*v.source->as<VarDecl>());
+                    }
+                    if (viewRegion->second > sr) {
+                        analyzer.reportRegion(v.place, v.place, nameOf(v.place), viewRegion->second, nameOf(v.source), sr);
                     }
                 }
             }
+        }
+    }
+
+    State step(const MirInstruction& e, State state, const State& after) const {
+        if (e.kind == MirOp::Declare) {
+            // Представление рождается по завершении инициализатора (Write с site=VarDecl), не на Declare.
             return state;
         }
         if (e.kind == MirOp::Write || e.kind == MirOp::Move) {
-            const auto bp = fs.byPlace.find(e.place);
-            if (bp != fs.byPlace.end()) {
-                for (int idx : bp->second) {
-                    state[static_cast<std::size_t>(idx)] = 0;
+            // Проекционная запись (`obj.f = ...`, `a[i] = ...`) не перепривязывает место-корень:
+            // живые представления контейнера/агрегата не сбрасываются.
+            if (e.projection == nullptr) {
+                const auto bp = fs.byPlace.find(e.place);
+                if (bp != fs.byPlace.end()) {
+                    for (int idx : bp->second) {
+                        state[static_cast<std::size_t>(idx)] = 0;
+                    }
                 }
-            }
-            const auto rebind = fs.rebindAt.find(e.site);
-            if (rebind != fs.rebindAt.end()) {
-                state[static_cast<std::size_t>(rebind->second)] = 1;
+                const auto rebind = fs.rebindAt.find(e.site);
+                if (rebind != fs.rebindAt.end()) {
+                    for (const int idx : rebind->second) {
+                        if (idx >= 0 && static_cast<std::size_t>(idx) < state.size()) {
+                            state[static_cast<std::size_t>(idx)] = 1;
+                        }
+                    }
+                }
             }
             const auto esc = fs.escapeOnWrite.find(e.site);
             if (esc != fs.escapeOnWrite.end()) {
@@ -881,6 +1243,10 @@ struct Forward {
             mutateSource(e, state, after);
             return state;
         }
+        if (e.kind == MirOp::InitDone) {
+            activateViews(e, state);
+            return state;
+        }
         if (e.kind == MirOp::ScopeExit) {
             for (std::size_t i = 0; i < fs.inst.size(); ++i) {
                 if (fs.inst[i].scope == e.scope) {
@@ -894,9 +1260,18 @@ struct Forward {
             if (receiver != fs.callReceiver.end()) {
                 MirInstruction write;
                 write.kind = MirOp::Write;
-                write.place = receiver->second;
+                write.place = receiver->second.receiver;
                 write.site = e.site;
                 mutateSource(write, state, after);
+                // `@[releases@]`-метод (напр. `clear()`): получатель безусловно отпускает свои
+                // элементы-представления — зависимость от их источников снята.
+                if (receiver->second.release) {
+                    for (std::size_t i = 0; i < fs.inst.size(); ++i) {
+                        if (fs.inst[i].place == receiver->second.receiver) {
+                            state[i] = 0;
+                        }
+                    }
+                }
             }
             return state;
         }
@@ -914,8 +1289,14 @@ struct Forward {
                 const auto views = fs.byPlace.find(it->second);
                 if (views != fs.byPlace.end()) {
                     for (int idx : views->second) {
-                        if (!fs.inst[static_cast<std::size_t>(idx)].weak) {
-                            analyzer.reportEscapeReturned(term.site, it->second, nameOf(fs.inst[static_cast<std::size_t>(idx)].source));
+                        const Instance& v = fs.inst[static_cast<std::size_t>(idx)];
+                        if (v.weak) {
+                            continue;
+                        }
+                        if (analyzer.sourceIsLocalPlace(v.source)) {
+                            analyzer.reportEscapeReturned(term.site, it->second, nameOf(v.source));
+                        } else if (analyzer.sourceIsMutableGlobal(v.source)) {
+                            analyzer.reportEscapeMutableGlobal(term.site, nameOf(v.source));
                         }
                     }
                 }
@@ -927,7 +1308,7 @@ struct Forward {
 
 void Analyzer::checkLifetime(const VarDecl& var, std::optional<RefType> kind) {
     // @[lifetime@] применим только к нативным (невладеющим) видам.
-    if (!kind.has_value() || !isNativeRefKind(*kind)) {
+    if (!kind.has_value() || !isViewRefKind(*kind)) {
         return;
     }
     const auto lid = m_attrs.lookup(attr::Lifetime);
@@ -992,24 +1373,43 @@ void Analyzer::analyzeFunction(const FuncDecl& fn, const ControlFlowGraph& cfg) 
     }
     // Возврат ВЫРАЖЕНИЯ-представления (`@return strSpanOf(local)`) не создаёт инстанс-место,
     // поэтому обрабатывается ДО dataflow (как побег лямбды). Порядок — по диапазонам (R42).
-    if (!fs.returnDependent.empty()) {
-        std::vector<std::pair<const AstNodeBase*, const AstNodeBase*>> rets(fs.returnDependent.begin(), fs.returnDependent.end());
-        std::sort(rets.begin(), rets.end(), [](const auto& a, const auto& b) {
-            if (a.first->range().isInvalid() != b.first->range().isInvalid()) {
-                return !a.first->range().isInvalid();
+    const auto reportReturnSites = [&](const std::map<const AstNodeBase*, std::vector<const AstNodeBase*>>& sites, bool mutableGlobal) {
+        if (sites.empty()) {
+            return;
+        }
+        std::vector<const AstNodeBase*> ordered;
+        ordered.reserve(sites.size());
+        for (const auto& [site, sources] : sites) {
+            (void)sources;
+            ordered.push_back(site);
+        }
+        std::sort(ordered.begin(), ordered.end(), [](const AstNodeBase* a, const AstNodeBase* b) {
+            if (a->range().isInvalid() != b->range().isInvalid()) {
+                return !a->range().isInvalid();
             }
-            if (!a.first->range().isInvalid()) {
-                const auto cmp = a.first->range() <=> b.first->range();
+            if (!a->range().isInvalid()) {
+                const auto cmp = a->range() <=> b->range();
                 if (cmp != 0) {
                     return cmp < 0;
                 }
             }
-            return a.first < b.first;
+            return a < b;
         });
-        for (const auto& [site, src] : rets) {
-            reportEscapeReturnedExpr(site, bareLocalName(requiredText(*src)));
+        for (const AstNodeBase* site : ordered) {
+            const auto it = sites.find(site);
+            if (it == sites.end() || it->second.empty()) {
+                continue;
+            }
+            const std::string source = bareLocalName(requiredText(*it->second.front()));
+            if (mutableGlobal) {
+                reportEscapeMutableGlobal(site, source);
+            } else {
+                reportEscapeReturnedExpr(site, source);
+            }
         }
-    }
+    };
+    reportReturnSites(fs.returnDependent, /*mutableGlobal=*/false);
+    reportReturnSites(fs.returnMutableGlobal, /*mutableGlobal=*/true);
     if (fs.inst.empty()) {
         return;
     }
@@ -1033,19 +1433,6 @@ void Analyzer::analyzeFunction(const FuncDecl& fn, const ControlFlowGraph& cfg) 
 }
 
 void Analyzer::run() {
-    for (const AstNodePtr& root : m_mir.roots) {
-        if (root) {
-            collectMarks(*root);
-        }
-    }
-    // Метки из ИМПОРТИРУЕМЫХ модулей: их AST не входит в корневой AST, но `@[dependent@]` на
-    // классе/методе регистрируется семантикой в TypeSystem (см. analyzeClassDecl/analyzeFuncDecl).
-    for (const std::string& name : m_ctx.types().annotations().dependentClasses()) {
-        m_markedClasses.insert(name);
-    }
-    for (const std::string& name : m_ctx.types().annotations().dependentMethods()) {
-        m_markedMethods.insert(normalizeMethodName(name));
-    }
     m_functions.reserve(m_mir.functions.size());
     for (const flow::MirFunction& function : m_mir.functions) {
         EXPECT(function.func != nullptr && "MirModule function must have a declaration");

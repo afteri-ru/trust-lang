@@ -2,7 +2,7 @@
 
 > scope: include/ir/hir
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-22
 > review_period: 30
 
 ## Architecture
@@ -20,7 +20,7 @@ lowering, верификатор и диагностики (`ir/hir/diag.hpp`).
   вложенный `IfStmt` в `m_else`, понижается рекурсивно (`lowerBodyNode`).
 - **⚠ `verifyHir` — единственный гейт контракта HIR:** recovery-узлов нет, тип-имена материализованы, каждый
   `goto` имеет одну метку, именованные break/continue развёрнуты, у нетипизированной переменной есть
-  `inferredType`, `argCasts` согласован по арности, контролируемая арифметика классифицирована, временные
+  `inferredType`, `argumentCasts` согласован по арности, контролируемая арифметика классифицирована, временные
   уникальны в функции, каждый invariant привязан ровно к одному циклу. Нарушение — ICE, не Warning.
 - **⚠ Новый синтетический префикс временной обязан попасть в `isSyntheticTempName` (`src/ir/hir/verify.cpp`):**
   иначе верификатор либо потребует `inferredType` у lowering-временной, либо не проверит уникальность имён.

@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Адрес функции с невалидной сигнатурой не приводит к ICE: ошибка объявления уже выдана,
+# recovery-символ без перегрузок не требует каскадной диагностики.
+<T> constant(): Int32 := { @return 1; };
+
+@main() := {
+    f := &:constant<:Int64>;
+}
+# CHECK: error: template parameter 'T' is not used in the signature
+# CHECK-NOT: internal compiler error

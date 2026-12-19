@@ -1,0 +1,29 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_member_macros_fb.hpp $TD/
+# RUN: %trust -q --emit-cpp -I$TD %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_member_macros_fb.hpp $TD/ && %trust -q --temp-dir $TD -I$TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_member_macros_fb.hpp $TD/ && %trust -q --temp-dir $TD -I$TD -o $TD/r32 %s && $TD/r32 > %t.out && %FileCheck %s <%t.out'
+#
+# R32: макросы из `@[include]` изолируются от ВСЕХ trust-идентификаторов: поле, метод,
+# enum-член, локальная переменная и параметр (а не только top-level имена R23/R15).
+\std();
+@[include("legacy_member_macros_fb.hpp")@]
+dummy(): Int32 := { @return 1; };
+E ::= (A:Int32=0, B:Int32=1,):Enum;
+C ::= :Class {
+    x: Int32 := 3;
+    foo(): Int32 := { @return 4; };
+};
+fn(x: Int32): Int32 := { @return x + 1; };
+@main(): Int32 := {
+    $x : Int32 := 5;
+    $c := C();
+    @print("{} {} {} {}\n", c.x, c.foo(), fn(6), :Int32(E.B));
+    @print("x={}\n", x);
+    @return 0;
+};
+
+# GEN-DAG: #undef x
+# GEN-DAG: #undef foo
+# GEN-DAG: #undef A
+# CHECK: 3 4 7 1
+# CHECK: x=5

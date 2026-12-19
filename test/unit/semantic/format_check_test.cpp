@@ -16,6 +16,55 @@
 namespace trust {
 namespace {
 
+TEST(FormatCheck, ParseDeclArgs) {
+    using format_check::FormatDeclError;
+    using format_check::FormatKind;
+    // Пустые аргументы `@[format@]`: std::format, формат-строка — 1-й аргумент, значения со 2-го.
+    {
+        const format_check::FormatDeclParse parsed = format_check::parse_format_decl_args(nullptr);
+        EXPECT_EQ(parsed.error, FormatDeclError::kNone);
+        EXPECT_EQ(parsed.contract.kind, FormatKind::Format);
+        EXPECT_EQ(parsed.contract.stringIdx, 1u);
+        EXPECT_EQ(parsed.contract.firstToCheck, 2u);
+    }
+    // printf-архетип: формат-строка может быть ЛЮБЫМ аргументом (strIdx, firstToCheck — 1-based).
+    {
+        const std::vector<std::string> args{"printf", "2", "3"};
+        const format_check::FormatDeclParse parsed = format_check::parse_format_decl_args(&args);
+        EXPECT_EQ(parsed.error, FormatDeclError::kNone);
+        EXPECT_EQ(parsed.contract.kind, FormatKind::Printf);
+        EXPECT_EQ(parsed.contract.stringIdx, 2u);
+        EXPECT_EQ(parsed.contract.firstToCheck, 3u);
+    }
+    // Только strIdx: firstToCheck по умолчанию — СЛЕДУЮЩИЙ за форматом аргумент (strIdx + 1).
+    {
+        const std::vector<std::string> args{"printf", "3"};
+        const format_check::FormatDeclParse parsed = format_check::parse_format_decl_args(&args);
+        EXPECT_EQ(parsed.error, FormatDeclError::kNone);
+        EXPECT_EQ(parsed.contract.kind, FormatKind::Printf);
+        EXPECT_EQ(parsed.contract.stringIdx, 3u);
+        EXPECT_EQ(parsed.contract.firstToCheck, 4u);
+    }
+    // format-стиль: числовые индексы задают позицию формат-строки; дефолт firstToCheck = strIdx + 1.
+    {
+        const std::vector<std::string> args{"3"};
+        const format_check::FormatDeclParse parsed = format_check::parse_format_decl_args(&args);
+        EXPECT_EQ(parsed.error, FormatDeclError::kNone);
+        EXPECT_EQ(parsed.contract.kind, FormatKind::Format);
+        EXPECT_EQ(parsed.contract.stringIdx, 3u);
+        EXPECT_EQ(parsed.contract.firstToCheck, 4u);
+    }
+    // Ошибки контракта объявления.
+    const std::vector<std::string> unknown{"bogus"};
+    const std::vector<std::string> notInteger{"printf", "x"};
+    const std::vector<std::string> notPositive{"printf", "0"};
+    const std::vector<std::string> tooMany{"printf", "1", "2", "3"};
+    EXPECT_EQ(format_check::parse_format_decl_args(&unknown).error, FormatDeclError::kUnknownArgument);
+    EXPECT_EQ(format_check::parse_format_decl_args(&notInteger).error, FormatDeclError::kNotInteger);
+    EXPECT_EQ(format_check::parse_format_decl_args(&notPositive).error, FormatDeclError::kNotPositive);
+    EXPECT_EQ(format_check::parse_format_decl_args(&tooMany).error, FormatDeclError::kTooManyArguments);
+}
+
 TEST(FormatCheck, ParseConversions) {
     std::vector<format_check::Conversion> convs;
     // %% - литерал (аргумент не потребляет); %d/%s/%f/%u/%x - конверсии в порядке аргументов.

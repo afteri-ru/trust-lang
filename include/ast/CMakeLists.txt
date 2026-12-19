@@ -5,9 +5,9 @@
 trust_component(ast
     PUBLIC_DIRS convert nodes slots
     PUBLIC_HEADERS
-        ast_nodes.hpp binary_op.hpp clone.hpp declaration_ids.hpp ident_name.hpp kind_dispatch.hpp
+        ast_nodes.hpp binary_op.hpp clone.hpp declaration_ids.hpp decl_name.hpp ident_name.hpp kind_dispatch.hpp
         ref_syntax.hpp term_to_ast.hpp token_base.hpp token.hpp token_type.hpp trust_prop.hpp
-        value_state.hpp owned_walk.hpp definitions.hpp value_slots.hpp
+        value_state.hpp owned_walk.hpp definitions.hpp value_slots.hpp call_resolution.hpp
         convert_services.hpp enum_variant_decl.hpp
     SOURCES
         nodes/ident_name.cpp nodes/ast_children.cpp slots/ast_slots.cpp nodes/clone.cpp

@@ -157,9 +157,10 @@ void ExprEmitter::emitIncDec(const Binary& b) {
     const std::string builtin(overflowBuiltinOf(inc ? BinaryOp::Add : BinaryOp::Sub));
     const std::string asg = inc ? " += 1" : " -= 1";
     // Пользовательский operator++/operator--: факт «объявленный оператор» решён СЕМАНТИКОЙ
-    // (`resolvedOperator` на узле); кодоген его ТОЛЬКО читает и эмитит EXPLICIT-вызов выбранной
+    // (`selection` на узле); кодоген его ТОЛЬКО читает и эмитит EXPLICIT-вызов выбранной
     // перегрузки (member/free) — C++ не переразрешает оператор повторно (R1/R2/R39).
-    if (b.resolvedOperator.form != OperatorForm::None) {
+    if (isOperatorCall(b.selection.axes)) {
+        EXPECT(b.selection.callee.isValid() && "user ++/-- emission: operator selection has no DeclId (R68)");
         EXPECT(target != nullptr && "user ++/-- emission: operand is missing");
         const std::string_view sym = binaryOpSpelling(b.m_op); // "++" | "--"
         // Нативный получатель (класс/шаблон): C++ `++`/`--` корректен и для member-, и для
@@ -182,10 +183,10 @@ void ExprEmitter::emitIncDec(const Binary& b) {
             }
             return;
         }
-        const std::string_view ns = (b.resolvedOperator.form == OperatorForm::Free) ? b.resolvedOperator.namespacePath : std::string_view{};
+        const std::string_view ns = isFreeOperatorCall(b.selection) ? operatorNamespacePath(b.selection) : std::string_view{};
         const std::string cppOp = m_ectx.operatorCppName(sym, ns);
         EXPECT(!cppOp.empty() && "user ++/-- emission: unknown operator symbol");
-        if (b.resolvedOperator.form == OperatorForm::Member) {
+        if (isMemberOperatorCall(b.selection)) {
             // member-форма: получатель — сам операнд; postfix несёт dummy `int` (0).
             m_ectx.append("((");
             m_driver.emitExpr(target);
@@ -347,9 +348,10 @@ void ExprEmitter::visit_AppendStmt(const Binary& n) {
         return;
     }
     // Прочие контейнеры (Vector/Str/…): объявленный оператор наращивания `_appenditem_` (`[]=`),
-    // выбранный семантикой. Кодоген читает resolvedOperator и эмитит member-вызов по привязке
+    // выбранный семантикой. Кодоген читает selection и эмитит member-вызов по привязке
     // объявления (R37) — выбора «какой контейнер» по виду типа здесь НЕТ (единый владелец, R1).
-    if (n.resolvedOperator.form != OperatorForm::None) {
+    if (isOperatorCall(n.selection.axes)) {
+        EXPECT(n.selection.callee.isValid() && "append operator: operator selection has no DeclId (R68)");
         emitDeclaredAppend(n);
         return;
     }
