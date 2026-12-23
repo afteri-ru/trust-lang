@@ -5,6 +5,11 @@
 # каждому примеру, ненулевой RC при любой ошибке/таймауте.
 set -u
 
+# Tensor examples run on CPU by default: the suite result must not depend on the host GPU
+# presence/free memory (the `auto` device policy is covered by the dedicated lit test
+# device_auto.src). An explicitly exported TRUST_TENSOR_DEVICE still wins (see examples/tensor/bench.src).
+export TRUST_TENSOR_DEVICE="${TRUST_TENSOR_DEVICE:-cpu}"
+
 TRUST_BIN="@TRUST_BIN@"
 RUN_DIR="@RUN_DIR@"
 TIMEOUT_SEC="@EXAMPLES_TIMEOUT@"

@@ -1,7 +1,6 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %run-if-full '%trust -q -Wassert --temp-dir $TD -o $TD/amm %s'
-# RUN: ($TD/amm 2> %t.err || true) && %FileCheck %s <%t.err
+# RUN: %run-if-full '%trust -q -Wassert --temp-dir $TD -o $TD/amm %s && ($TD/amm 2> %t.err || true) && %FileCheck %s <%t.err'
 
 # assert(cond, 'fmt', args...): при провале печатается отформатированное сообщение (std::format)
 # вместо текста условия по умолчанию.

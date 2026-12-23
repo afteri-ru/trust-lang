@@ -65,7 +65,7 @@ config.substitutions.append(('%trust', os.path.normpath(os.path.join('@CMAKE_BIN
 config.substitutions.append(('%srcroot', os.path.normpath('@CMAKE_SOURCE_DIR@')))
 
 # -- FileCheck --------------------------------------------------------
-config.substitutions.append(('%FileCheck', '/usr/bin/FileCheck-' + '@CLANG_VERSION@'))
+config.substitutions.append(('%FileCheck', '@TRUST_FILECHECK_EXECUTABLE@'))
 
 # -- Test file suffixes ------------------------------------------------
 config.suffixes = ['.ast', '.src']
@@ -107,5 +107,10 @@ else:
 
 # Tensor connector feature flags are intentionally absent: the `tensor` connector plugin
 # (libtrust_tensor.so) is built ALWAYS, so using the tensor provider needs no capability gate.
+
+# Tensor tests must not depend on the host GPU availability/free memory: pin CPU for the suite
+# (ambient TRUST_TENSOR_DEVICE, if set explicitly, still wins). The device axis itself is
+# exercised explicitly by `device_auto.src` and `device_invalid.src`.
+config.environment.setdefault("TRUST_TENSOR_DEVICE", "cpu")
 
 

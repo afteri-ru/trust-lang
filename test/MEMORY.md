@@ -2,7 +2,7 @@
 
 > scope: test
 > role: persistent-memory
-> last_reviewed: 2026-12-09
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -35,7 +35,8 @@
   bash-гарнесс с параллельным запуском примеров (EXAMPLES_PARALLEL; prime/fibonacci требуют аргументов —
   сборка+запуск); примеры без аргументов идут через `--run` ДВАЖДЫ (второй — кеш-путь `--run`).
 - **⚠ Per-test пределы (НЕ бюджет):** каждый тест запускается через guard (`cmake/test_guard.sh`):
-  per-test лимит времени (`timeout --kill-after`) и памяти (`prlimit --as`, `TRUST_TEST_MEMORY_LIMIT_MIB`);
+  per-test лимит времени (`timeout --kill-after`) и памяти (`prlimit --as`, `TRUST_TEST_MEMORY_LIMIT_MIB`,
+  default 16384 — шард `unit_tests` с libtorch достигает ~9.2 GiB VA);
   lit дополнительно получает `--timeout` (per-test). Параллелизм тестов от БЮДЖЕТА ПАМЯТИ НЕ зависит;
   от числа ЯДЕР зависит (`ctest -j` = ядра, `TRUST_TEST_JOBS` переопределяет).
 - **⚠ lit: ЕДИНСТВЕННЫЙ запуск — нативная цель `lit_tests`** (не ctest-тест): ctest перехватывает
@@ -43,13 +44,22 @@
   `PASS: ... (N of M)`). `run_tests` = ctest-суиты, затем цель `lit_tests`. Число воркеров —
   встроенный параллелизм lit (по умолчанию число ядер; env `LIT_MAX_WORKERS` переопределяет, CMake его не выставляет).
 - **⚠ Тяжёлые lit-тесты — двухфазные:** лёгкая фаза (`--emit-cpp` + `%FileCheck`) выполняется ВСЕГДА;
-  тяжёлая (compile+link+run) обёрнута `%run-if-full` (helper `test/lit/run-heavy.sh`) и гейтится `TRUST_LIT_FULL`
-  (dev default OFF: helper печатает `SKIP heavy part`, тест остаётся `PASS`; release default ON, `OFF` →
-  `FATAL_ERROR`). Тест целиком НЕ пропускается. Scope — только lit, `ctest`/`examples`/`integration`/
-  `vscode`/`package` идут всегда.
+  тяжёлая (compile+link+run) гейтится `%run-if-full` (`lit.cfg.py.in`: ON=`eval`, OFF=notice+`:`;
+  `TRUST_LIT_FULL` — dev default OFF: печатает `SKIP heavy part`, тест остаётся `PASS`; release default ON,
+  `OFF` → `FATAL_ERROR`). **ВСЕ строки, зависящие от тяжёлой сборки** (запуск собранного бинаря, проверки
+  его вывода, `build.conf`, `nm`, сгенерированных артефактов) обязаны быть внутри `%run-if-full` — иначе в dev
+  они выполняются без сборки и тест падает. Тест целиком НЕ пропускается. Scope — только lit,
+  `ctest`/`examples`/`integration`/`vscode`/`package` идут всегда.
 - **Формат RUN-строки:** вывод всегда во временный файл (`> %t.out`), FileCheck читает его
   (`<%t.out`); без `2>/dev/null` (вместо этого `-q`), без пайпов и абсолютных путей; данные для Trust —
   непосредственно в файле.
+- **⚠ Tensor-гарнессы детерминированы по устройству:** `run_examples.sh` и `lit.cfg.py.in`
+  (`config.environment`) по умолчанию выставляют `TRUST_TENSOR_DEVICE=cpu` (явно заданный env
+  сохраняется) — результат не должен зависеть от наличия/занятости GPU; ось устройств проверяют
+  выделенные lit-тесты `device_auto.src`/`device_invalid.src`.
+- **⚠ VSCode unit-тесты требуют локальной установки jest:** `test/vscode/CMakeLists.txt` даёт
+  FATAL_ERROR на configure, если нет `extension/node_modules/.bin/jest` (инструкция: `npm ci --prefix ...`);
+  тест запускает `${NODE} ${VSCODE_JEST}`, а не `npx` (без сети в рантайме, AGENTS §10).
 
 ## Relations
 

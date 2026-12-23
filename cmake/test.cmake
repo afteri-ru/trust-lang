@@ -24,7 +24,10 @@ set(TRUST_SUITE_FIXTURES "examples_deps;package_deps")
 # -- Жёсткие per-test пределы --
 # 0 — соответствующий лимит отключён. Значения — статичные страховочные пределы, НЕ бюджет:
 # отсюда не вычисляется ни `ctest -j`, ни число воркеров lit (см. cmake/parallelism.cmake).
-set(TRUST_TEST_MEMORY_LIMIT_MIB "6144" CACHE STRING "hard RLIMIT_AS ceiling per test process tree (MiB; 0 = off)")
+# 16384 MiB: шард unit_tests с libtorch (torch-маппинги + glibc-арены потоков) на многоядерном
+# хосте достигает ~9.2 GiB виртуального адресного пространства; 6 GiB убивал легитимный шард
+# (Memory allocation failure / terminate при создании потока) — предохранитель обязан быть выше.
+set(TRUST_TEST_MEMORY_LIMIT_MIB "16384" CACHE STRING "hard RLIMIT_AS ceiling per test process tree (MiB; 0 = off)")
 set(TRUST_TEST_KILL_AFTER_SEC "10" CACHE STRING "seconds between SIGTERM and SIGKILL for a timed-out test")
 
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/cmake")

@@ -2,7 +2,7 @@
 
 > scope: cmake
 > role: persistent-memory
-> last_reviewed: 2026-12-12
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -34,7 +34,8 @@ include-цели), `project_options` (опции/режимы/целевая м�
   `TRUST_USE_CCACHE=ON` — WARNING (не ошибка: сборка продолжается без кэша).
 - **⚠ Per-test пределы времени/памяти (НЕ бюджет)** (`cmake/test.cmake`): `trust_add_test_suite` оборачивает
   команду в `cmake/test_guard.sh` — `timeout --kill-after` + RLIMIT_AS (`prlimit --as`,
-  `TRUST_TEST_MEMORY_LIMIT_MIB`); число параллельных тестов/воркеров от памяти и ядер НЕ выводится.
+  `TRUST_TEST_MEMORY_LIMIT_MIB`, default 16384 — шард `unit_tests` с libtorch достигает ~9.2 GiB VA);
+  число параллельных тестов/воркеров от памяти и ядер НЕ выводится.
 - **⚠ `torch_pch` строится всегда** (`-fno-modules`, `-fPIC`): libtorch несовместим с модулями,
   clang отвергает смешивание PCH/TU с разным PIC. Проектные TU — из явных `#include`.
 - **⚠ Компилятор torch-агностичен; тензор = loader `libtrust_tensor.so` + сменные backend-плагины:** отдельного
@@ -86,6 +87,11 @@ include-цели), `project_options` (опции/режимы/целевая м�
 - **⚠ Все тесты — `trust_add_test_suite`** (TIMEOUT обязателен), структурные гейты — `trust_add_guard`.
   Прямой `add_test` запрещён. Исключение — lit: не ctest-тест, а нативная цель `lit_tests`
   (живой вывод lit; ctest его stdout не отдаёт).
+- **⚠ В `test-binaries`/`run_tests` входят ВСЕ бинарники CTest-ов** (`_run_tests_targets`):
+  `no_module_loader_guard` перечислен явно — иначе clean `--target run_tests` его не соберёт.
+- **⚠ FileCheck — обязательный инструмент конфигурации:** `dependencies.cmake` требует через
+  `find_program(... REQUIRED)` и `LIT_EXECUTABLE`, и `TRUST_FILECHECK_EXECUTABLE`; `lit.cfg.py.in`
+  подставляет `@TRUST_FILECHECK_EXECUTABLE@` (хардкод пути запрещён).
 - **⚠ `run_tests` НЕ запускать внутри фоновой сессии** (`--background`): обёртка выставляет
   `TRUST_BUILD_INNER=1`, переменная наследуется `ctest`, и самомтест обёртки получает от `--help` справку
   `cmake --build` → ложный FAIL `--help does not document named sessions`. Тесты — только форграунд

@@ -6,9 +6,9 @@
 # RUN: %run-if-full '$TD/ss_o3/ss > %t.o3'
 # RUN: %run-if-full '%FileCheck %s --check-prefix=O0 < %t.o0'
 # RUN: %run-if-full '%FileCheck %s --check-prefix=O3 < %t.o3'
-# RUN: sed -n 's/^limit=//p' %t.o0 > %t.o0v
-# RUN: sed -n 's/^limit=//p' %t.o3 > %t.o3v
-# RUN: awk 'NR==FNR{a=$0; next} { exit !(a > $0) }' %t.o0v %t.o3v
+# RUN: %run-if-full 'sed -n "s/^limit=//p" %t.o0 > %t.o0v'
+# RUN: %run-if-full 'sed -n "s/^limit=//p" %t.o3 > %t.o3v'
+# RUN: %run-if-full 'awk "NR==FNR{a=\$0; next} { exit !(a > \$0) }" %t.o0v %t.o3v'
 
 # Секция .stack_sizes читается корректно на РАЗНЫХ уровнях оптимизации C++.
 # trust_stack_check_get_limit() возвращает максимум размера стека функций из .stack_sizes

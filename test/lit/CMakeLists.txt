@@ -53,4 +53,7 @@ add_custom_target(lit_tests
     USES_TERMINAL
     COMMENT "Running lit tests (native lit parallelism, live output)"
 )
+if(TARGET tensor)
+    add_dependencies(lit_tests tensor)
+endif()
 add_dependencies(lit_tests trustc trust_packages generate_lit_cfg_py)

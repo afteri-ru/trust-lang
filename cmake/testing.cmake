@@ -94,7 +94,7 @@ if(NOT TRUST_REFACTOR_SKIP_TESTS)
     # Задачи редактора (VSCode tasks.json) ссылаются ТОЛЬКО на готовые target'ы
     # (test-binaries / run_tests), а НЕ перечисляют бинарники вручную.
     # trust-dap НЕ входит в сборку тестов (собирается отдельно и только при TRUST_BUILD_DAP=ON).
-    set(_run_tests_targets unit_tests trustc trust-lsp trust-playground integration generate_lit_cfg_py)
+    set(_run_tests_targets unit_tests trustc trust-lsp trust-playground integration generate_lit_cfg_py no_module_loader_guard)
 
     # The standard library package and all registered provider packages must exist before
     # anything that runs the pipeline (LSP, playground, unit tests, integration harness).

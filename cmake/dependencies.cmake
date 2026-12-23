@@ -10,6 +10,10 @@ find_program(BISON_EXECUTABLE NAMES bison REQUIRED)
 # безымянный `lit` есть не всегда.
 find_program(LIT_EXECUTABLE NAMES lit lit-${CLANG_VERSION} REQUIRED
     HINTS "/usr/lib/llvm-${CLANG_VERSION}/bin" "/usr/local/lib/llvm-${CLANG_VERSION}/bin")
+# FileCheck is required by every lit test (%FileCheck); checked here so a missing tool is a
+# configuration error, not a failure deep inside the lit run (AGENTS.md §10).
+find_program(TRUST_FILECHECK_EXECUTABLE NAMES FileCheck FileCheck-${CLANG_VERSION} REQUIRED
+    HINTS "/usr/lib/llvm-${CLANG_VERSION}/bin" "/usr/local/lib/llvm-${CLANG_VERSION}/bin" "/usr/bin")
 
 # -- Required libraries --
 find_package(PkgConfig REQUIRED)

@@ -2,9 +2,9 @@
 # RUN: TD=%t.dir/sf && mkdir -p $TD
 # RUN: %run-if-full '%trust -q --run --temp-dir $TD %s 7 > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
-# RUN: test -x $TD/main
-# RUN: ! test -e $TD/main_main.cppt
-# RUN: ! grep -q "main_main" $TD/build.conf
+# RUN: %run-if-full 'test -x $TD/main'
+# RUN: %run-if-full '! test -e $TD/main_main.cppt'
+# RUN: %run-if-full '! grep -q "main_main" $TD/build.conf'
 
 # Однофайловый режим генерации (`-fsingle-file`, включён по умолчанию при `--run`):
 # программа с точкой входа @main(argv, args) собирается как ЕДИНЫЙ самодостаточный `.cppt`
