@@ -100,7 +100,7 @@ void reportExtensionReceiverRejection(AnalysisContext& actx, MapperRange range, 
                                   reg.printer().typeNameOf(rejection.receiver), reg.printer().typeNameOf(rejection.param));
 }
 
-bool extensionSignatureShadowsMember(const TypeReadModel& reg, TypeId freeSig, TypeId memberSig, TypeId receiver) {
+bool extensionSignatureMatchesMember(const TypeReadModel& reg, TypeId freeSig, TypeId memberSig, TypeId receiver) {
     const TypeId fs = reg.store().desugaredTypeId(freeSig);
     const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(fs);
     if (fd == nullptr || fd->paramTypes.empty()) {

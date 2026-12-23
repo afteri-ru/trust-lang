@@ -41,10 +41,10 @@ with(lock = *ref) {     # capture-lock of the reference ref
 } else { ... };         # capture error (ref == nullptr) → else
 ```
 
-- `with(lock = *ref)` — creates a temporary lock `auto __cap = ref.lock();`, the binding `lock`
+- `with(lock = *ref)` — creates a temporary lock `auto __cap = ref.lock();`, the binding `lock()`
   is automatically dereferenced to the value; calling `lock()` throws `Error` on failure → the `else` branch.
 - `with(_ = *ref)` — capture of the reference for the whole body without binding the value.
-- `with(*ref)` — a temporary lock: it is released immediately, the body is executed without a lock.
+- `with(*ref)` — a temporary lock(): it is released immediately, the body is executed without a lock.
 - `with(s = *w)` for weak (`*w` upgrades to an owning `shared`): binding `s` is an owning `shared` reference held for the block.
 - Binding a reference variable without `*`/`*^` (`with(v = ref)`) — a compiler warning.
 

@@ -15,6 +15,7 @@
 
 #include "types/type_read.hpp"
 #include "types/func/fn_identity.hpp"
+#include "location/decl_id.hpp"
 #include "types/subst/template_subst.hpp"
 #include "types/group.hpp"
 #include "types/type_system.hpp"
@@ -52,10 +53,10 @@ enum class OverloadPreference : std::uint8_t {
 /// Результат разрешения перегрузки (один тип для всех форм вызова).
 struct OverloadResolution {
     TypeId chosen = INVALID_TYPE_ID; ///< Выбранная ОБЪЯВЛЕННАЯ сигнатура; INVALID - выбора нет.
-    /// Индекс выбранного кандидата во ВХОДНОМ наборе (порядок `sigs`, переданных вызывающим).
-    /// Нужен потому, что два разных объявления могут делить один `TypeId` (позиционная
-    /// идентичность: `<T,U> f(T,U)` и `<U,T> f(T,U)`); суффикс имени выбирается по индексу.
-    std::size_t chosenIndex = 0;
+    /// Идентичность выбранного кандидата ([call.single-entity-and-axes]/[fact.no-ordinal-coupling]): выбор
+    /// возвращает типизированный id, а не порядковый индекс во внешнем контейнере (два объявления могут
+    /// делить один `TypeId` — идентичность различает их по ключу, а не по позиции).
+    DeclId chosenIdentity{};
     /// ЭФФЕКТИВНАЯ (инстанцированная) сигнатура вызова: подставленные параметры/возврат, пак
     /// развёрнут. Для non-generic совпадает с `chosen`. INVALID — инстанциация невозможна.
     TypeId effectiveSig = INVALID_TYPE_ID;
@@ -82,12 +83,6 @@ struct OverloadResolution {
     TypeId failedParam = INVALID_TYPE_ID;
     /// Детализация отказа (для BoundViolation — какого члена/типа не хватает); пусто — без деталей.
     std::string failureDetail;
-    /// Уровень предпочтения, из которого сделан выбор/обнаружена неоднозначность: `kSupersede` —
-    /// ранжировались кандидаты с явной заменой члена (`@[supersede@]`), `kNormal` — прочие.
-    OverloadPreference resolvedPreference = OverloadPreference::kNormal;
-    /// Были жизнеспособные кандидаты более низкого уровня, подавленные выбором более высокого
-    /// (явная замена члена подавила заменяемый член).
-    bool suppressedLowerTier = false;
 };
 
 /// Неявный объект member-формы (C++ [over.match.oper]): самостоятельный компонент ранжирования,
@@ -122,16 +117,20 @@ struct OverloadCandidate {
     /// Уровень предпочтения кандидата (`OverloadPreference`): явная замена члена (`@[supersede@]`)
     /// побеждает заменяемый член; прочие кандидаты ранжируются обычным overload resolution.
     OverloadPreference preference = OverloadPreference::kNormal;
+    /// Идентичность кандидата (`DeclId`, [call.single-entity-and-axes]): результат выбора возвращает её,
+    /// а не позицию кандидата в чужом контейнере ([fact.no-ordinal-coupling]).
+    DeclId identity{};
 
     OverloadCandidate() = default;
     /// Позиционный кандидат: все аргументы переданы явно (ranked=true), цели — из сигнатуры.
     OverloadCandidate(TypeId sig, std::vector<TypeId> types, std::size_t required, bool templateAware_, bool allowDefaults_,
-                      ImplicitObject implicitObject_ = {})
+                      ImplicitObject implicitObject_ = {}, DeclId identity_ = {})
     : declaredSig(sig)
     , requiredCount(required)
     , templateAware(templateAware_)
     , allowDefaults(allowDefaults_)
-    , implicitObject(implicitObject_) {
+    , implicitObject(implicitObject_)
+    , identity(identity_) {
         arguments.reserve(types.size());
         for (const TypeId type : types) {
             arguments.push_back(OverloadArgument{type, INVALID_TYPE_ID, true});
@@ -161,10 +160,18 @@ struct OverloadRankedCandidate {
     int nonFixedPenalty = 0;
     /// C++ rule: at equal rank a non-template function is preferred over a template.
     bool generic = false;
-    /// Index of the candidate in the caller's declared set (suffix/param metadata are per index,
-    /// because two declarations may share one `TypeId`).
-    std::size_t declIndex = 0;
+    /// Идентичность кандидата в наборе вызывающего ([fact.no-ordinal-coupling]: ключ, а не позиция).
+    DeclId identity{};
 };
+
+/// ЕДИНАЯ точка инварианта «сигнатура кандидата — интернированный функциональный тип»
+/// ([diag.fail-closed]): молчаливый пропуск кандидата запрещён — неинстанцируемая сигнатура
+/// обязана диагностироваться производителем набора. Возвращает `nullptr` только после ICE.
+[[nodiscard]] inline const FunctionTypeData* candidateFunctionType(const TypeReadModel& reg, TypeId sig) {
+    const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(sig));
+    EXPECT(fd != nullptr && "call candidate signature must be a function type");
+    return fd;
+}
 
 /// Выбрать лучший кандидат: покомпонентное «не хуже» по рангам, затем variadic tie-break,
 /// затем C++-правило «не-шаблонная перегрузка предпочтительнее шаблонной».
@@ -244,7 +251,7 @@ inline OverloadResolution chooseBestOverload(std::vector<OverloadRankedCandidate
     }
     if (finalists.size() == 1) {
         res.chosen = cands[finalists.front()].sig;
-        res.chosenIndex = cands[finalists.front()].declIndex;
+        res.chosenIdentity = cands[finalists.front()].identity;
         return res;
     }
     res.ambiguous.reserve(finalists.size());
@@ -269,7 +276,6 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
         TemplateDeduction ded;
         std::vector<int> ranks;
         bool generic = false;
-        std::size_t declIndex = 0;
     };
     std::vector<Prepared> prepared;
     bool sawConflict = false;
@@ -284,8 +290,10 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
     for (std::size_t ci = 0; ci < candidates.size(); ++ci) {
         const OverloadCandidate& cand = candidates[ci];
         const TypeId sig = getUnqualifiedType(cand.declaredSig);
-        const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(sig);
-        EXPECT(fd != nullptr && "selectCallCandidate: candidate signature must be a function type");
+        const auto* fd = candidateFunctionType(reg, sig);
+        if (fd == nullptr) {
+            continue;
+        }
         const bool variadic = (fd->variadicType != INVALID_TYPE_ID);
         const std::size_t nargs = std::count_if(cand.arguments.begin(), cand.arguments.end(), [](const OverloadArgument& a) { return a.ranked; });
         TemplateDeduction ded;
@@ -386,17 +394,11 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                 continue;
             }
             // Неявный объект member-формы — отдельный компонент ранжирования; `arguments` — только
-            // объявленные параметры (выровнены с `paramTypes[0..]`).
+            // объявленные параметры (выровнены с `paramTypes[0..]`). Правило арности — единый
+            // предикат `types/call` ([fact.single-derivation]).
             const std::size_t declaredParams = fd->paramTypes.size();
-            bool arityOk = true;
-            if (cand.allowDefaults) {
-                arityOk = !(nargs < cand.requiredCount || (!variadic && nargs > declaredParams));
-            } else if (variadic) {
-                arityOk = nargs >= declaredParams;
-            } else {
-                arityOk = nargs == declaredParams;
-            }
-            if (!arityOk) {
+            const std::size_t minimumArgs = cand.allowDefaults ? cand.requiredCount : declaredParams;
+            if (!signatureAcceptsArgCount(*fd, nargs, minimumArgs)) {
                 sawNonPackMismatch = true;
                 continue;
             }
@@ -430,7 +432,7 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                 continue;
             }
         }
-        prepared.push_back(Prepared{cand, std::move(ded), std::move(ranks), generic, ci});
+        prepared.push_back(Prepared{cand, std::move(ded), std::move(ranks), generic});
     }
 
     if (prepared.empty()) {
@@ -459,7 +461,7 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
 
     // [call.single-resolver]: строгий приоритет уровня — явная замена члена (`@[supersede@]`) побеждает заменяемый
     // член. Если есть жизнеспособные кандидаты более высокого уровня, более низкие не участвуют в
-    // ранжировании; подавленные жизнеспособные кандидаты фиксируются фактом `suppressedLowerTier`.
+    // ранжировании (подавленные жизнеспособные кандидаты в результат не попадают).
     OverloadPreference maxPreference = OverloadPreference::kNormal;
     for (const Prepared& p : prepared) {
         if (static_cast<std::uint8_t>(p.cand.preference) > static_cast<std::uint8_t>(maxPreference)) {
@@ -469,28 +471,25 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
     if (maxPreference != OverloadPreference::kNormal) {
         std::vector<Prepared> kept;
         kept.reserve(prepared.size());
-        bool suppressed = false;
         for (Prepared& p : prepared) {
             if (p.cand.preference == maxPreference) {
                 kept.push_back(std::move(p));
-            } else {
-                suppressed = true;
             }
         }
         prepared = std::move(kept);
-        res.resolvedPreference = maxPreference;
-        res.suppressedLowerTier = suppressed;
     }
 
     std::vector<OverloadRankedCandidate> ranked;
     ranked.reserve(prepared.size());
     for (const auto& p : prepared) {
-        const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(p.cand.declaredSig);
-        EXPECT(fd != nullptr && "selectCallCandidate: candidate signature must be a function type");
+        const auto* fd = candidateFunctionType(reg, p.cand.declaredSig);
+        if (fd == nullptr) {
+            continue;
+        }
         // C++ partial ordering at equal conversion sequences: a signature without non-fixed slots
         // (no C-variadic `...`, no type pack) is more specialized and wins.
         const bool hasNonFixedSlot = fd->variadicType != INVALID_TYPE_ID || fd->paramPackType != INVALID_TYPE_ID;
-        ranked.push_back(OverloadRankedCandidate{getUnqualifiedType(p.cand.declaredSig), p.ranks, hasNonFixedSlot ? 1 : 0, p.generic, p.declIndex});
+        ranked.push_back(OverloadRankedCandidate{getUnqualifiedType(p.cand.declaredSig), p.ranks, hasNonFixedSlot ? 1 : 0, p.generic, p.cand.identity});
     }
     OverloadResolution best = chooseBestOverload(std::move(ranked));
     res.ambiguous = std::move(best.ambiguous);
@@ -498,11 +497,11 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
         return res;
     }
     for (auto& p : prepared) {
-        if (p.declIndex != best.chosenIndex) {
+        if (!(p.cand.identity == best.chosenIdentity)) {
             continue;
         }
         res.chosen = best.chosen;
-        res.chosenIndex = p.declIndex;
+        res.chosenIdentity = p.cand.identity;
         res.targetDirected = !p.ded.targetBoundParams.empty();
         res.bindings = std::move(p.ded.bindings);
         // effectiveSig НЕ заполняется здесь — инстанцирование выполняет resolveCall (ниже).
@@ -519,12 +518,24 @@ inline OverloadResolution resolveCall(TypeWriteContext ctx, std::span<const Over
     if (res.chosen == INVALID_TYPE_ID) {
         return res; // NoMatch/Conflict/Unbound/ambiguous/pack-no-template диагностированы выше
     }
-    EXPECT(res.chosenIndex < candidates.size() && "resolveCall: chosen index must be in-bounds");
-    const OverloadCandidate& chosen = candidates[res.chosenIndex];
-    if (chosen.templateAware) {
+    const OverloadCandidate* chosen = nullptr;
+    for (const OverloadCandidate& cand : candidates) {
+        if (cand.identity == res.chosenIdentity) {
+            chosen = &cand;
+            break;
+        }
+    }
+    EXPECT(chosen != nullptr && "resolveCall: chosen candidate identity must match an input candidate ([fact.no-ordinal-coupling])");
+    if (chosen == nullptr) {
+        res.chosen = INVALID_TYPE_ID;
+        res.effectiveSig = INVALID_TYPE_ID;
+        res.failure = OverloadResolution::Failure::NoMatch;
+        return res;
+    }
+    if (chosen->templateAware) {
         // Неявный объект в инстанцирование сигнатуры не входит: `arguments` — объявленные
         // параметры, pack-развёртывание считается от них.
-        std::vector<TypeId> declaredArgTypes = rankedDeclaredArgTypes(chosen);
+        std::vector<TypeId> declaredArgTypes = rankedDeclaredArgTypes(*chosen);
         const std::span<const TypeId> declaredArgs(declaredArgTypes);
         res.effectiveSig = instantiateCallSignature(ctx, res.chosen, res.bindings, declaredArgs);
         if (res.effectiveSig != INVALID_TYPE_ID) {

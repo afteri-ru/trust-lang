@@ -50,7 +50,8 @@ C++-представление из публичных аксессоров `Typ
   `OutputState::qualifiedCppName` только конкатенирует стек с коротким именем;
   отдельного «нормализатора» пути нет ([fact.canonicalizer]: один кодек, одно применение).
   Роли сегментов типа (class-scope vs namespace) — `TypeStore::scopeRoles`; extension-предикат —
-  `TypeReadModel::hasCppTypeInScope(prefix, name)` (scope-aware, не плоский поиск по имени).
+  `TypeReadModel::hasCppTypeInScope(prefix, name)` (scope-aware, не плоский поиск по имени;
+  включает builtin/native-типы, поэтому extension-namespace получает `$` на сегменте класса).
 - **Граница контракта `trust::Any` — `toRuntimeType`:** элемент несёт `QualType` целиком, identity встроенных
   и прозрачных алиасов — kind-only (`registry_index=0`, слот реестра в рантайме не воспроизводим); у
   номинальных пользовательских типов `registry_index` сохраняется. Невалидный тип элемента — `EXPECT`.

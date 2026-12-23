@@ -51,6 +51,10 @@ class TypeResolution {
 
     /// Резолвит аннотацию и МАТЕРИАЛИЗУЕТ результат в узле (`IdentName::resolvedTypeId`).
     [[nodiscard]] std::optional<TypeId> resolveTypeRef(const AstNodeBase& type_node, TypeId* deleterOutsideType = nullptr) const;
+    /// Резолв аннотации с fail-closed диагностикой неразрешённого имени: `SemanticTypeNot` + note о
+    /// нетранзитивности импортов. ЕДИНСТВЕННАЯ точка диагностики «type not found» у аннотаций;
+    /// `false` — не разрешено (диагностика выдана либо причина уже диагностирована выше).
+    bool resolveAnnotationWithDiagnostic(const AstNodeBase& type_node, TypeId& out) const;
     /// Поиск типа по имени: скоуп-стек (алиасы/shadowing), затем реестр типов.
     [[nodiscard]] std::optional<TypeId> lookupTypeName(std::string_view name) const;
     /// Injected-class-name: короткое имя текущего типа внутри его тела (C++-правило; не зависит от

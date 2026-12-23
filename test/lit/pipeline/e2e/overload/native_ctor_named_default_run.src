@@ -1,0 +1,23 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: printf '#pragma once\n#include <cstdint>\nstruct NBox { int32_t v; NBox(int32_t a, int32_t b) : v(a * 100 + b) {} int32_t get() const { return v; } };\n' > $TD/nbox.hpp
+# RUN: %run-if-full '%trust -q --temp-dir $TD --options "-I$TD" -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out && %FileCheck %s <%t.out'
+#
+# Native-конструктор: именованные аргументы (`C(...)` и `:C(...)`), default и зависимый default.
+\std();
+@[include("<nbox.hpp>")@]
+NBox ::- %NBox {
+    .get^(): Int32 := ...;
+    NBox(a: Int32, b: Int32 = a + 1) := ...;
+};
+
+@main(): Int32 := {
+    x : NBox := NBox(.b = 2, .a = 1);
+    y : NBox := :NBox(.a = 3);
+    @print("{} {}\n", x.get(), y.get());
+    return 0;
+}
+
+# GEN: trust_default_
+# CHECK: 102 304

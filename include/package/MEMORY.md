@@ -2,7 +2,7 @@
 
 > scope: include/package
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-24
 > review_period: 30
 
 ## Architecture
@@ -46,6 +46,7 @@ API корня. Зоны реализации: `archive/` (tar-примитив�
   `<share/trust>` проверяется `[build].toolchain` (совпадение с текущим компилятором); проверка также
   выполняется при валидации stdlib-кеша и при чтении записи архива без распаковки
   (`readResourcePackageEntry`). Пользовательские пакеты не гейтятся (версии/зависимости — `trust-pm`).
+- **⚠ `StdlibCacheResult` — типизированный исход доступа к кэшу (`status`/`entry`/`error`):** `kHit`/`kUnavailable`. `kUnavailable` (нет XDG/HOME, права, ошибка распаковки/целостности) — штатный случай для вызывающего: fallback в build/temp-каталог с ПОВТОРНОЙ проверкой целостности (`extractAndVerifyPackage`), а при неудаче — обычная диагностика (`pipeline::ErrorId::StdlibUnavailable`), НЕ `FAULT`/ICE (внешняя ошибка достижима из пользовательского окружения, [ice.only-unreachable]).
 - **⚠ Кэш распаковки stdlib (≠ packageCacheDir):** XDG_CACHE_HOME/trust-lang/stdlib/<md5>, атомарный rename,
   LRU 30 сут; пользовательские пакеты НЕ кэшируются.
 - **⚠ Пакеты воспроизводимы:** createTarGz — `--sort=name --mtime=@0`, [build].created — дата (не время);

@@ -31,6 +31,10 @@
       "Copying a polymorphic value into a by-value base slices its dynamic type (the copy becomes the base); use a reference/pointer or the exact \
 dynamic cast '~~>' (silence with -Wslicing=ignore)",                                                                                                           \
       WG_None)                                                                                                                                                 \
+    M(SharedValueCast, "shared-value-cast", Warning,                                                                                                           \
+      "Cast '{}' applied to `*` of a smart reference produces a VALUE copy of the pointee: mutations and the dynamic type are lost (upcast of a copy "         \
+      "slices); cast the handle itself instead (e.g. 's ~> :T') (silence with -Wshared-value-cast=ignore)",                                                    \
+      WG_None)                                                                                                                                                 \
     M(GlobalNameCollision, "global-name-collision", Error,                                                                                                     \
       "Top-level function '{}' has the same name as imported native C/C++ symbol '{}'; the generated global C++ definition may shadow the C symbol "           \
       "(e.g. std::round calling ::round); wrap it in an explicit namespace ('Ns:: {{ ... }}')",                                                                \
@@ -48,7 +52,7 @@ dynamic cast '~~>' (silence with -Wslicing=ignore)",                            
       "The same reference is captured ('*ref') more than once in one expression (self-deadlock risk for synchronized references)", WG_Wextra)                  \
     M(ClassMemberDot, "class-member-dot", Warning, "Class field/method should be registered with a leading '.'", WG_Wextra)                                    \
     M(FieldSelectorWithoutObject, "field-selector-without-object", Error,                                                                                      \
-      "Field selector '.name' requires an object ('obj.name'); implicit-this access is not supported", WG_None)                                                \
+      "Field selector '.name' requires an object ('obj.name'); implicit-this access is only available inside an instance method", WG_None)                     \
     M(StaticMemberAsField, "static-member-as-field", Warning, "Accessing a static member of a class as an instance field", WG_Wextra)                          \
     M(BaseFieldInit, "base-field-init", Warning,                                                                                                               \
       "base-qualified assignment '{}' assigns a field of the already-constructed base subobject, not initializes the base; use 'self.<field>' and give the "   \
@@ -86,7 +90,8 @@ dynamic cast '~~>' (silence with -Wslicing=ignore)",                            
       WG_None)                                                                                                                                                 \
     M(RecursiveShared, "recursive-shared", Error,                                                                                                              \
       "Recursive strong (shared) reference cycle in class fields (owning loops leak); break it with 'weak' (severity; silence with "                           \
-      "-Wrecursive-shared=ignore)",                                                                                                                            \
+      "-Wrecursive-shared=ignore, or locally at module/block level via @_OPTION_PUSH_/@_OPTION_(\"recursive-shared\",\"ignore\")/@_OPTION_POP_ "               \
+      "— not inside the class member list)",                                                                                                                   \
       WG_None)                                                                                                                                                 \
     M(RecursiveUnique, "recursive-unique", Error,                                                                                                              \
       "Mutually exclusive ('unique') ownership cycle in class fields (exclusive ownership cannot be mutual; silence with -Wrecursive-unique=ignore)", WG_None) \
@@ -217,7 +222,6 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticArgument, 12019, "argument bound to a '@[thread@]' parameter must be a reference to a function ('& name') or a lambda")                          \
     M(SemanticArgumentDoes, 12020, "argument does not satisfy a template parameter bound of operator '{}'")                                                    \
     M(SemanticArgumentDoesNot, 12021, "argument does not satisfy the bound of operator '{}': {}")                                                              \
-    M(SemanticArgumentOf, 12022, "argument {} of the functional value cannot be converted from '{}' to '{}'")                                                  \
     M(SemanticAttribute, 12023, "attribute '@[{}@]' alignment {} exceeds the target maximum {} bytes")                                                         \
     M(SemanticAttributeApplies, 12024, "attribute '@[{}@]' applies only to a named function or method, not to a lambda, variable, parameter or type")          \
     M(SemanticAttributeAppliesOnly, 12025, "attribute '@[{}@]' applies only to functions/parameters, not to a variable/field")                                 \
@@ -436,8 +440,6 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticFunctionSignature, 12195, "function signature may use at most one distinct type set; two different sets would need combined dispatch")           \
     M(SemanticFunctional, 12196, "functional return mismatch: cannot return '{}' as '{}'")                                                                     \
     M(SemanticFunctionalSignature, 12197, "functional signature mismatch: cannot assign '{}' to '{}'")                                                         \
-    M(SemanticFunctionalValue, 12198, "functional value expects at least {} argument(s), got {}")                                                              \
-    M(SemanticFunctionalValueExpects, 12199, "functional value expects at most {} argument(s), got {}")                                                        \
     M(SemanticHolds, 12200, "{} holds an owning 'unique' reference to incomplete type '{}': the full definition is required")                                  \
     M(SemanticImplementation, 12201, "implementation member of built-in type '{}' must be a method")                                                           \
     M(SemanticImplementationOf, 12202, "implementation of built-in type '{}' is not defined; load the standard library (`\\std();`)")                          \
@@ -976,7 +978,9 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
       "the extension")                                                                                                                                         \
     M(SemanticSupersedeNoTarget, 12675, "'@[supersede@]' on '{}' has no matching member '{}' of type '{}' to supersede")                                       \
     M(SemanticSupersedeNotMember, 12676,                                                                                                                       \
-      "'@[supersede@]' applies only to a free function declared in the type's namespace area; '{}' is not a type member definition")
+      "'@[supersede@]' applies only to a free function declared in the type's namespace area; '{}' is not a type member definition")                           \
+    M(SemanticInstanceMemberWithoutReceiver, 12677,                                                                                                            \
+      "instance member '{}' of '{}' requires an object; the implicit receiver is not available here (static method, lambda, or outside a method)")
 TRUST_ERROR_SET(trust::semantic, ErrorId, SEMANTIC_ERROR_LIST)
 
 #undef SEMANTIC_ERROR_LIST

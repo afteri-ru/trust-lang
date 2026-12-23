@@ -42,6 +42,13 @@ disabled: true
   сверить заявленное с фактическим кодом и тестами, а не с текстом плана. Наличие остатка
   переводит пункт в `OPEN` и блокирует завершение задачи.
 
+## Контракт завершения (anti-false-completion)
+
+Скоуп закрывается только без `OPEN`; универсальные утверждения («единственный/нет/все») требуют исполняемой
+проверки по `src include test examples` либо типового/поведенческого обеспечения; `MEMORY.md` не содержит
+необеспеченных сильных инвариантов. Полный контракт (Closure-блок, инвентарь покрытия требований, независимый
+аудит, запрет «Задача закрыта» при `deviation_open`) — `.clinerules/workflows/FINAL.md`.
+
 ## Before plan complete and stop task execution
 
 - Re-Read `.tasklog/<taskid>.md` and review the original plan for completeness and append any items not completed and the reasons why they were not completed.

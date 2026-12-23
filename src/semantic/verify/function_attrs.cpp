@@ -13,6 +13,7 @@
 #include "analysis/runtime_checks.hpp"
 #include "ast/owned_walk.hpp"
 #include "ast/ref_syntax.hpp"
+#include "ast/value_slots.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_pool.hpp"
 #include "diag/diag.hpp"
@@ -310,7 +311,7 @@ ResolvedCall resolveMethodCall(const TypeReadModel& reg, const std::map<DeclId, 
         chosen = &info->entries.front();
     } else {
         for (const CallableOverload& entry : info->entries) {
-            if (entry.signature == call->selection.effectiveSignature) {
+            if (entry.signature == ast::callSiteOf(*call).effectiveSignature()) {
                 chosen = &entry;
                 break;
             }
@@ -1222,8 +1223,8 @@ void BodyEffects::walkArguments(const CallExpr& call) {
 
 std::vector<const AstNodeBase*> BodyEffects::argumentValues(const CallExpr& call) const {
     std::vector<const AstNodeBase*> out;
-    if (call.callResolution.hasBoundArguments()) {
-        const std::span<const BoundArgument> boundArguments = call.callResolution.boundArguments();
+    if (ast::callSiteOf(call).hasBoundArguments()) {
+        const std::span<const BoundArgument> boundArguments = ast::callSiteOf(call).boundArguments();
         out.reserve(boundArguments.size());
         for (const BoundArgument& arg : boundArguments) {
             out.push_back(arg.value);
@@ -1237,11 +1238,7 @@ std::vector<const AstNodeBase*> BodyEffects::argumentValues(const CallExpr& call
         if (!arg) {
             continue;
         }
-        if (arg->is<CallArgument>()) {
-            out.push_back(static_cast<const CallArgument&>(*arg).m_value.get());
-        } else {
-            out.push_back(arg.get());
-        }
+        out.push_back(ast::syntaxArgumentViewOf(arg).value);
     }
     return out;
 }
@@ -1257,8 +1254,8 @@ std::vector<Target> BodyEffects::argumentTargets(const CallExpr& call) const {
 
 std::vector<bool> BodyEffects::argumentRefLike(const CallExpr& call) const {
     std::vector<bool> out;
-    const auto* fd = call.selection.effectiveSignature != INVALID_TYPE_ID
-                         ? m_pass.m_reg.store().getTypeDataAs<FunctionTypeData>(call.selection.effectiveSignature)
+    const auto* fd = ast::callSiteOf(call).effectiveSignature() != INVALID_TYPE_ID
+                         ? m_pass.m_reg.store().getTypeDataAs<FunctionTypeData>(ast::callSiteOf(call).effectiveSignature())
                          : nullptr;
     if (fd == nullptr) {
         return out;
@@ -1346,12 +1343,8 @@ void ThreadWalker::walkArguments(const CallExpr& call) {
         if (!arg) {
             continue;
         }
-        if (arg->is<CallArgument>()) {
-            if (const auto* value = static_cast<const CallArgument&>(*arg).m_value.get(); value != nullptr) {
-                walkNode(*value);
-            }
-        } else {
-            walkNode(*arg);
+        if (const AstNodeBase* value = ast::syntaxArgumentViewOf(arg).value; value != nullptr) {
+            walkNode(*value);
         }
     }
 }
@@ -1551,7 +1544,8 @@ void ThreadWalker::handleFreeCall(const CallExpr& call) {
                 if (candidate == nullptr) {
                     continue;
                 }
-                if (call.selection.effectiveSignature != INVALID_TYPE_ID && m_actx.types().buildFuncType(*candidate) == call.selection.effectiveSignature) {
+                if (ast::callSiteOf(call).effectiveSignature() != INVALID_TYPE_ID &&
+                    m_actx.types().buildFuncType(*candidate) == ast::callSiteOf(call).effectiveSignature()) {
                     ctor = candidate;
                     break;
                 }

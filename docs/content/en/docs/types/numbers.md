@@ -7,7 +7,7 @@ params:
 ---
 
 Numeric types are simple (scalar) data types of *TrustLang*. The basics of typing are described on the page
-[Type system](type_system/), while arrays, ranges and (in perspective) tensors — in the section
+[Type system](concept/), while arrays, ranges and tensors — in the section
 [Ranges, arrays and tensors](containers/).
 
 ## Integers
@@ -98,6 +98,6 @@ component of the fraction independently (the numerator and the denominator are `
 
 ## See also
 
-- [Type system](type_system/)
-- [Type conversion](type_system/)
+- [Type system](concept/)
+- [Type conversion](concept/)
 - [Ranges, arrays and tensors](containers/)

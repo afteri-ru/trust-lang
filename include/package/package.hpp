@@ -53,14 +53,26 @@ bool isTrustPackage(const std::filesystem::path& path);
 /// false + out_error при ошибке (без silent fallback).
 bool extractAndVerifyPackage(const std::filesystem::path& archive, const std::filesystem::path& dest, std::string& out_error);
 
-/// Кэш-запись распакованного stdlib.trust: ключ = MD5 архива, корень XDG_CACHE_HOME
-/// (fallback ~/.cache), LRU-чистка по last-used (записи старше 30 суток удаляются).
-/// Гарантирует наличие валидной записи: при промахе распаковывает и проверяет архив
-/// (extractAndVerifyPackage) с атомарным rename. Используется сборкой (копия дерева
-/// в build-каталог) и чтением stdlib-исходников (readResourcePackageEntry).
-/// nullopt БЕЗ out_error — кэш недоступен (нет XDG/HOME/не создался): вызывающий
-/// продолжает прямой распаковкой; nullopt С out_error — ошибка распаковки архива.
-[[nodiscard]] std::optional<std::filesystem::path> ensureStdlibCacheEntry(std::string& out_error);
+/// Исход доступа к кэш-записи распакованного `stdlib.trust` (ключ — MD5 архива, корень
+/// XDG_CACHE_HOME / `~/.cache`, LRU 30 суток). Отсутствие кэша — штатный случай: вызывающий
+/// продолжает прямой распаковкой во временный build-каталог; ошибка — диагностика, не ICE.
+enum class StdlibCacheStatus {
+    kHit,
+    kUnavailable,
+};
+
+struct StdlibCacheResult {
+    StdlibCacheStatus status = StdlibCacheStatus::kUnavailable;
+    std::filesystem::path entry;
+    std::string error;
+};
+
+/// Гарантирует наличие валидной записи кэша: при промахе распаковывает и проверяет архив
+/// (`extractAndVerifyPackage`) с атомарным rename. `kUnavailable` означает, что кэш использовать
+/// нельзя (нет XDG/HOME, нет прав, ошибка распаковки/целостности); причина — в `error` (может быть
+/// пустой, если недоступность вызвана отсутствием XDG/HOME). Fallback обязан заново проверить
+/// целостность архива (`extractAndVerifyPackage`).
+[[nodiscard]] StdlibCacheResult ensureStdlibCacheEntry();
 
 /// Проверка целостности распакованного пакета по таблице `[files]` манифеста `trust.toml`
 /// (MD5 каждого файла; лишние файлы - ошибка). Отсутствие `trust.toml` или таблицы `[files]` -

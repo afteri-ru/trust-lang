@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # REQUIRES: with-gxx
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
-# RUN: %run-if-full '%trust -q --temp-dir $TD/build --compiler=%cxx_gcc -o $TD/build/prog %s && $TD/build/prog | %FileCheck %s --check-prefix=OUT'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build --compiler=%cxx_gcc -fsourcemap -o $TD/build/prog %s && $TD/build/prog | %FileCheck %s --check-prefix=OUT'
 # RUN: %run-if-full 'objcopy --dump-section .debug_trust_map=$TD/map.bin $TD/build/prog && cmp -n "$(wc -c < $TD/build/portability_gxx.mapt)" $TD/build/portability_gxx.mapt $TD/map.bin'
 # RUN: %run-if-full '%trust -q --temp-dir $TD/werror --compiler=%cxx_gcc --options "-Werror" -o $TD/werror/prog %s && $TD/werror/prog | %FileCheck %s --check-prefix=OUT'
 #

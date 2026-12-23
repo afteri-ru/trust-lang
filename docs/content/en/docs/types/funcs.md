@@ -4,14 +4,15 @@ weight: 6
 tags: [types]
 ---
 
-The call model — unity of method and function, extensions via `.`, namespace narrowing
-and the runtime dispatcher — is described in [Call model, extensions and dispatcher](call-model/).
-
 A function is defined by the [object creation operators](../operators/create/); the function name must
 comply with the [naming rules](../syntax/naming/) and end with parentheses. The body of an ordinary
 function is a [code block](../syntax/concept/#block) located in the namespace of its definition.
 
 The type is specified for the arguments and for the return type (`arg:Type`).
+
+A type method is called through dot notation — `x.f(y)`; a free function is called normally — `f(x, y)`.
+The explicit method form is `X::f(x, y)`. Adding new members and replacing existing class members
+without changing the class definition is described in [Class extension](class/#class-extension).
 
 ## Sets of allowed types {#type-sets}
 
@@ -157,14 +158,14 @@ with an ellipsis `...`.
 > (`f(a:Int32, b:Int32 = a + 1)`); a self/later reference, a reference to `self` (the accessor is
 > evaluated outside the object) and a reference to another parameter in a lambda default argument are
 > diagnostics. A parameter with a default can
-> be omitted **at any position** in a named call: the analyzer substitutes the declaration's expression
-> into the correct slot (a full argument list), and codegen calls a generated accessor of the
+> be omitted **at any position** in a named call: the compiler substitutes the declaration's expression
+> into the correct slot (a full argument list), and compiler calls a generated accessor of the
 > declaration (for a dependent default the accessor takes the values of earlier parameters). An explicit
 > argument referenced by a default and a default slot referenced by other defaults (a default→default
 > chain) are evaluated exactly once. The default value is compiled in the
 > declaration context (including cross-module) and is not wrapped by overflow
 > checks. Free functions, methods, generic functions (a default slot does not participate in template
-> argument deduction), `()`/`[]` operators, native functions/methods and
+> argument deduction), ``/`[]` operators, native functions/methods and
 > declared constructors (including `:T(...)`; a record-template constructor requires a concrete target
 > type — `:Box<Int32>(...)` or a typed variable) are supported; an immediately invoked lambda (IIFE) uses an
 > inline expression. Through a variable/`:Function` (`std::function`) defaults are erased by the type, so
@@ -207,7 +208,7 @@ reading **through a reference parameter** (C++ `const` does not allow examining 
 compiler may optimize such a read away); reading receiver fields (`$0`) is allowed and inference then
 yields `pure`, not `const`. `func_const`/`func_pure` are **incompatible** with `@[noreturn@]` (g++
 rejects the pair); when both `func_const` and `func_pure` are present, only the stronger
-`__annotation_of__((const))` is emitted.
+`__annotation_of__((const))` is generated.
 
 ### Effect attributes inferred from the body {#effect-attrs}
 
@@ -219,11 +220,11 @@ effect and exit-path analysis; an automatically set attribute carries the `manua
 - `@[noreturn@]` → C++ `[[noreturn]]`: the body never returns to the caller (every path throws or
   loops forever). Inference is conservative: only when no return/fall-through path is provable;
 - `@[willreturn@]` — the contract "every path returns to the caller". There is no C++ source-level
-  counterpart (the IR attribute `willreturn` belongs to LLVM), so the attribute is **not emitted**:
+  counterpart (the IR attribute `willreturn` belongs to LLVM), so the attribute is **not generated**:
   it is an analysis fact for diagnostics and a future LLVM backend; inference is conservative (no
   loops, no uncaught throws, no calls).
 
-An unnamed `%| value |%` raises an exception: codegen emits `throw ...`, so
+An unnamed `%| value |%` raises an exception: compiler generates `throw ...`, so
 the analysis treats such a path as a **throw**, not a return. Manual `@[noexcept@]`/`@[noreturn@]`/
 `@[willreturn@]` are checked for contradiction with the body (`-Wfunc-attr-mismatch`, error by
 default, disableable) and are not removed; these attributes apply only to a named function/method and
@@ -241,7 +242,7 @@ with a concrete parameter type, a declared return type). Explicit type arguments
 substitution of the deduced arguments (`c_identity<int32_t>(...)`).
 
 A templated **native import** declares a generic alias to a C++ function template:
-`<T> run(t: AsyncTask<:T>): T := %trust::sync_wait...;` — no C++ function is emitted, the call
+`<T> run(t: AsyncTask<:T>): T := %trust::sync_wait...;` — no C++ function is generated, the call
 is rewritten to `trust::sync_wait(...)`, and the result type is deduced by unification.
 
 ### Type packs (`<T...>`) {#packs}
@@ -283,9 +284,11 @@ Current limitations:
   the **target type** (`f :Function<:Int32,:Int32> := &id;`, the synonym `:Handler ::- :Function<...>;`,
   `@[reftype("ptr")@] Function<...>`, a function argument/return); without explicit arguments and a
   target type a deduction error is reported. The result is a function pointer `ptr<Function<...>>`
-  (C++ `&name<args>`); an overloaded name without a target remains ambiguous;
+  (C++ `&name<args>`); the target type selects an overload (an overloaded name without a target is
+  an ambiguous error), and the argument target type is propagated in every call form (named/positional
+  arguments of a free function, method, constructor, call operator); a static method is addressed as `&C::st`;
 - a type parameter that occurs in the return type is deduced from the target type of the call (a
-  variable/field annotation, a declared return); without a target (`r := make()`) it is a deduction error;
+  variable/field annotation, a declared return); without a target (`r := make`) it is a deduction error;
 - arithmetic/field access on `T` without constraints is not supported;
 - only one trailing pack is supported; non-trailing packs, zip of several packs, fold/sizeof,
   pack values in a function body and pack parameters in class templates are not supported
@@ -297,7 +300,7 @@ Current limitations:
 Type parameters are also allowed on methods — both an **instance** member (`.map(...)`) and a
 **static** member of a native class (`@::create(...)`). Type-argument deduction is the same as for
 free generic functions. A static member's C++ name is not mangled, so the deduced arguments are
-emitted explicitly: `Cls::create<F, Args...>(...)`. A method's type parameters are combined with those
+generated explicitly: `Cls::create<F, Args...>(...)`. A method's type parameters are combined with those
 of its owning type (positionally, after the class parameters).
 
 ```trust
@@ -320,7 +323,7 @@ operation, as in C++); the frame type is declared **explicitly** (it *is* the co
 | `AsyncGenerator<T>` | `trust::AsyncGenerator<T>` | `\|^\| v \|^\|` → `co_yield`; consumed via the C++ API `next()` |
 | `SyncGenerator<T>` | `trust::SyncGenerator<T>` | `\|^\| v \|^\|` → `co_yield`; synchronous iteration |
 
-`@[coroutine@] f():Int32` is an error: a coroutine function must return a frame type (a type/template
+`@[coroutine@] f:Int32` is an error: a coroutine function must return a frame type (a type/template
 marked `@[coroutine@]`). `|*| v |*|` is an **expression** `co_await`: its result has the type of
 `awaitedTypeOf` of the operand (`T` for `AsyncTask<T>`); the operand must be awaitable (a frame with
 `@[coroutine(awaitable)@]` or an `@[awaitable@]` type), and a frame operand is consumed
@@ -334,8 +337,8 @@ marked `@[coroutine@]`). `|*| v |*|` is an **expression** `co_await`: its result
 An anonymous function is declared at the place of use and does not get its own name (a unique
 identifier). In *TrustLang* an anonymous function is specified by a [lambda expression](#lambda).
 An ordinary lambda is a functional-type value (`std::function<...>`); a **generic lambda** has its
-own **nominal closure type**, emitted in C++ as a named closure class (a functor with a templated
-`operator()`), and the type is computed by the analyzer (`auto` is not used).
+own **nominal closure type**, generated in C++ as a named closure class (a functor with a templated
+`operator()`), and the type is computed by the compiler (`auto` is not used).
 
 ## Lambda expressions (closures) {#lambda}
 
@@ -390,7 +393,7 @@ conv :Function<:Float64, :Int32> := [](n:Int32):Float64 { return :Float64(n); };
 ```
 
 A signature mismatch on initialization/assignment/passing/return and a wrong arity/type on calling a
-functional value are explicit analyzer errors (before C++).
+functional value are explicit compiler errors (before C++).
 
 ### Reference capture and lifetime {#capture-reference}
 
@@ -410,7 +413,7 @@ y := ( [](x:Int32):Int32 { return x * x; } )(5);
 ```
 
 The direct form `[](x){... }(5)` (without wrapping) is **not supported** and produces an error with a hint
-to use `( lambda )(args)`. Argument arity and types of an immediate call are checked by the analyzer;
+to use `( lambda )(args)`. Argument arity and types of an immediate call are checked by the compiler;
 defaults of the inline lambda are available there.
 
 ### Not supported
@@ -426,7 +429,7 @@ function" — purity checking for closures is not implemented (purity is set by 
 
 A function is passed as a value by an **explicit reference** — the `&` operator before the function
 name (`spawn(&body, …)`). The type of such a value is a **pointer to function** (`Ret(*)(Args...)`):
-it is deduced from the function declaration and emitted to C++ as `&<C++-name of the declaration>`;
+it is deduced from the function declaration and generated to C++ as `&<C++-name of the declaration>`;
 the overload is chosen by the context (target type), and an ambiguous address of an overloaded
 function is diagnosed.
 
@@ -506,7 +509,7 @@ incomparable best ones — `ambiguous`.
 `:Any` is a **concrete type** (carrier `trust::Any`). A `:Any` parameter accepts any type with the lowest
 priority; an `Any`↔`Any` match is exact. An `Any` value is **not** implicitly converted to a concrete
 parameter (such a pass is an overload-resolution error). Explicit call-site conversion is the typed
-construction `:T(expr)` / `(expr):T`: for an Any operand the code generator emits `trust::any_to<T>`
+construction `:T(expr)` / `(expr):T`: for an Any operand the code generator generates `trust::any_to<T>`
 (a runtime check; a mismatch throws, never a silent fallback). In a generic function a bare type
 parameter (`<T> f(x:T)`) may be deduced as `:Any` (`T := Any`); for a structural parameter (`Array<T>`)
 an `:Any` argument does not match structurally.
@@ -526,14 +529,14 @@ a2 ~>? :Box;         # matches
 
 Overloading (the selection of a signature and the admissibility/casting of arguments) for functions and methods is
 **always performed by the TrustLang compiler** — even with a single signature too. For native **methods**
-the analyzer checks both the arity and the argument types; for a native **function** with a single
+the compiler checks both the arity and the argument types; for a native **function** with a single
 signature the argument conversion is performed by C++ (overloads of native functions are resolved
-by the analyzer — see below).
+by the compiler — see below).
 
 Overloading of native targets is limited by the linkage model. A target without `::` (`%name`) has C linkage
 (`extern "C"`) — a C symbol has a single C++ name, so **overloading such a name is forbidden**
 (an explicit compile-time diagnostic instead of invalid C++). A target with `::` (`%lib::name`) is overloaded
-naturally: the analyzer selects the signature (for the result type and argument checking), and
+naturally: the compiler selects the signature (for the result type and argument checking), and
 C++ selects the concrete overload from the same argument types — the symbol name is NOT mangled:
 
 ```trust

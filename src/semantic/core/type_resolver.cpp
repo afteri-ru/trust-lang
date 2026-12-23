@@ -347,6 +347,19 @@ QualType TypeResolution::applyAnnotationQualifiers(QualType base, const AstNodeA
     return applyDeclarationQualifiers(m_ctx, *this, base, node, range, deleterOutsideType, /*nestOnRef=*/true);
 }
 
+bool TypeResolution::resolveAnnotationWithDiagnostic(const AstNodeBase& type_node, TypeId& out) const {
+    const std::optional<TypeId> resolved = resolveTypeRef(type_node);
+    if (!resolved.has_value()) {
+        m_ctx.diag().reportError(semantic::ErrorId::SemanticTypeNot, type_node.range(), std::string(requiredText(type_node)));
+        m_ctx.diag().reportNote(type_node.range(),
+                                "imports are not transitive: add the module that declares the type (for a standard type, e.g. '\\\\stdcpp\\\\string();')");
+        out = INVALID_TYPE_ID;
+        return false;
+    }
+    out = *resolved;
+    return out != INVALID_TYPE_ID;
+}
+
 void TypeResolution::reportAmbiguousName(const AstNodeBase& node, std::string_view name, const std::vector<ModuleIndex>& candidates,
                                          std::string_view what) const {
     std::string modules;

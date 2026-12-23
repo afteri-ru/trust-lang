@@ -1,0 +1,43 @@
+#!../_build/trustc --run
+#
+# One file, two capabilities:
+#   1. Extending a standard class (`Str`/`StrChar`) without changing its definition:
+#      a new method `quoted` and replacing the existing `empty` with `@[supersede@]`.
+#   2. Exact C++ ABI export with `std::string`: TrustLang functions can replace
+#      existing C++ translation-unit functions without changing headers/call sites.
+
+\std();
+\\stdcpp\string();
+
+Str:: {
+    quoted(s: StrChar): StrChar := { return "\"" + s + "\""; };
+
+    @[supersede@]
+    empty(s: StrChar): Bool := { return false; };
+};
+
+@[export("Legacy::echo")@]
+legacyEcho(s: std::string): std::string := { return s; };
+
+@[export("Legacy::len")@]
+legacyLen(s: @[reftype("ref")@] std::string^): UInt64 := { return s.size(); };
+
+@[include("<math.h>")@]
+@[link("m")@]
+sqrt(x: Float64): Float64 := %sqrt...;
+
+
+@main(): Int32 := {
+    s : StrChar := "trust";
+    @print("quoted={}\n", s.quoted());
+    e : StrChar := "";
+    @print("empty('')={} (superseded)\n", e.empty());
+
+    a : std::string := :std::string("hello");
+    @print("abi_len={}\n", legacyLen(a));
+
+    x : Float64 := 9.0;
+    @print("sqrt({})={}\n", x, sqrt(x));
+
+    return 0;
+};

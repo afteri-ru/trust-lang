@@ -27,7 +27,7 @@ their source is the tool's help (`trustc --help`, `trustc -Whelp`, LSP hovers).
 | Protection from races and access synchronization | Automatic inter-thread synchronization when accessing shared data | [Memory](memory/) |
 | Contract programming | Pre/postconditions and assertions (`trust_pre`/`trust_post`/`trust_assert`) | [Verification](verification/) |
 | Formal verification (SMT) | Automatic execution of Z3 over contracts, loop invariants, quantifiers | [Verification](verification/) |
-| Static typing and conversion control | Nominal type checking at compile time; narrowing with range control | [Type system](../types/type_system/) |
+| Static typing and conversion control | Nominal type checking at compile time; narrowing with range control | [Type system](../types/concept/) |
 | Range checks of numbers | An error when leaving the type range, instead of silent overflow | [Numbers](../types/numbers/) |
 | Integer overflow control | Built in and **enabled by default**: overflow of signed arithmetic (UB in C++) → catchable `Error` | [Numbers](../types/numbers/#overflow) |
 | Stack overflow protection (stack check) | Stack overflow → catchable `stack_overflow` exception, not a segfault | [stack_check](stack_check/) |

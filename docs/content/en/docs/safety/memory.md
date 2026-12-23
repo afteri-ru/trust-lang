@@ -24,7 +24,7 @@ Therefore, choosing only one memory management approach in a programming languag
 - The language semantics divides variables not by the method of internal implementation, but by semantics, i.e. a variable by value may store data in the heap, but when copying, a copy of all its data located in the heap must also be created.
 - A complete description of an object's lifetime always includes several **orthogonal** axes and no abbreviated symbolic notation can in principle encode the whole set of combinations (reference kind, access, region membership (lifetime), presence of a destructor for the object, etc.). Therefore, the abbreviated symbolic notation of variable types is intended only for variables whose lifetime the compiler can verify automatically at compile time (mainly for **local scopes**).
 - The identity of data types includes not only reference types, but also the methods of inter-thread access synchronization.
-- Since interaction with C++ code is required, it is impossible to completely abandon raw pointers to data, but strict restrictions are introduced for them at the level of the compiler (static analyzer) in order to [limit errors when working with memory](https://github.com/rsashka/memsafe).
+- Since interaction with C++ code is required, it is impossible to completely abandon raw pointers to data, but strict restrictions are introduced for them at the level of the compiler (static compiler) in order to [limit errors when working with memory](https://github.com/rsashka/memsafe).
 - Working with memory must also include [protection of the stack from overflow](/en/docs/safety/stack_check/).
 
 The memory management model is described below; the current implementation boundaries are listed in [Status](/en/docs/status/).
@@ -84,7 +84,7 @@ x : @[reftype(ptr)@] Int32^ := ...;     # low-level const pointee -> const int32
 
 **Copyability and covariance.** `shared`/`weak` are copied; `unique` is **move-only** — copying
 (initialization/assignment from another `unique`) is forbidden; ownership transfer is `a :=: b` (swap),
-`a :=: _` (move-discard, also valid as an initializer expression) or `@move(x)`.
+`a :=: _` (move-discard, also valid as an initializer expression) or `move(x)`/`@move(x)`.
 `shared<Derived>` → `shared<Base>` and `weak<Derived>` → `weak<Base>` are covariant (including inside
 `Optional<shared<...>>`); `shared` ↔ `weak` without `&?` and changing the policy/lock are forbidden.
 Implicit `self` → owning `shared` is an error (the copy loses object identity; use `shared_from_this()`).
@@ -114,7 +114,7 @@ s : @[reftype("shared", AccessMutex)@] Int32 := 5;    # trust::AccessShared<int3
 
 ## Deleter: releasing external resources {#deleter}
 
-The attribute `@[deleter(D)@]` specifies a deleter functor (`D::operator()(V*)`) for **owning** kinds:
+The attribute `@[deleter(D)@]` specifies a deleter functor (`D::operator(V*)`) for **owning** kinds:
 
 ```python
 h : @[reftype("unique")@] @[deleter(FileDeleter)@] File := open_file(...);
@@ -163,7 +163,7 @@ A repeated capture of the same object in one expression (`*a + *a`) is a warning
 pointee members requires an explicit `*`. `*w` on an expired weak returns an empty `shared`;
 dereferencing an empty reference (`**w`/`(*p).field`) throws `trust::Error`
 (caught by `catch(e:Error)`, `catch(:std::runtime_error)`, `catch(:Exception)`, `catch(_)`). Chaining after
-a dereference is supported: `(*r).field.method()`, `(*r).field[i]`.
+a dereference is supported: `(*r).field.method`, `(*r).field[i]`.
 
 **Reset `= _`:** `Optional<T>` → `std::nullopt`; `weak`/`shared`/`unique` → `reset()` (an empty valid
 reference); `dependent` view → release the view; value types → back to the uninitialized state (reading
@@ -183,11 +183,15 @@ constructor build the object **directly in the control block** (`ref_from_emplac
 with no temporary object and no hidden copy (important for AST nodes or types with a user-defined
 destructor); `&* x := value` copies/moves a ready value (`ref_from_value`).
 
-**Self-reference (`shared_from_this`/`weak_from_this`).** A class marked
+**Self-reference (`shared_from_this()`/`weak_from_this()`).** A class marked
 `@[enable_shared_from_this@]` derives from `std::enable_shared_from_this<C>`; its methods can call
 `shared_from_this(): shared<C>` and `weak_from_this(): weak<C>` (the control block is attached when the
 object is created through `shared`; for synchronized `AccessShared` the control block is not attached —
-`shared_from_this()` throws `trust::Error`; a call outside a marked class method is a compile error).
+`shared_from_this()` throws `trust::Error`; a call outside a marked class method is a compile error). In
+a `@[const@]` method the result is `shared<const C>`/`weak<const C>` (mirroring the C++ const overloads
+of `std::enable_shared_from_this`): declare the return type with pointee-const
+(`@[reftype("shared")@] C^`) or remove `@[const@]` from the method; returning it as `shared<C>` is a
+semantic error (dropping pointee-const is forbidden).
 
 ```trust
 @[enable_shared_from_this@]
@@ -199,7 +203,7 @@ Node ::= :Class {
 **Migrating intrusive `SharedImpl`/`SharedObj`:** `SharedObj`/`SharedImpl<T>` → `shared<T>`;
 `pickup(raw*)`/`SASS_MEMORY_NEW(T, args...)` → `&* x := :T(args)`; `detach()` is **not** emulated
 with a raw pointer (dangling/UB risk — return a covariant `shared<Base>` or use an explicit C++ adapter
-at the boundary); `shared_from_this` → `@[enable_shared_from_this@]` or a `weak` self field + `*w`.
+at the boundary); `shared_from_this()` → `@[enable_shared_from_this@]` or a `weak` self field + `*w`.
 Back/cyclic edges — `weak` or indices.
 
 ## Move and exchange of ownership {#move}
@@ -211,6 +215,6 @@ The operator `:=:`:
 - `*a :=: *b` — exchange of values through the references;
 - `x :=: _` — move to discard (the owner remains moved-from; for `unique`/`shared` the resource is
   released automatically);
-- `@move(x)` → `x :=: _`, `@swap(a, b)` → `a :=: b`.
+- `move(x)` → `x :=: _`, `swap(a, b)` → `a :=: b` (`@move`/`@swap` are the same macros).
 
-
+Ready-to-run examples — in the [playground](/en/playground/?file=refs) and [playground](/en/playground/?file=shared_ref_interop).

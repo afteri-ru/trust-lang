@@ -10,7 +10,7 @@ January 7 at 14:53 2026
 
 
 
-Developing the idea of a [trusted programming language](/en/blog/safety/language-guarantees/), I came to the conclusion that, through restrictions of the syntax and the creation of corresponding checks in the static code analyzer, it is possible to protect against practically all technical errors except two — the control of dynamically allocated memory and stack overflow.
+Developing the idea of a [trusted programming language](/en/blog/safety/language-guarantees/), I came to the conclusion that, through restrictions of the syntax and the creation of corresponding checks in the static code compiler, it is possible to protect against practically all technical errors except two — the control of dynamically allocated memory and stack overflow.
 
 Moreover, while solutions exist for reference counting at runtime, stack overflow control cannot be done not only during the analysis of the source text of the program, but it is practically impossible even during the execution of the application! After all, a stack overflow error is always fatal, since there is no way to catch and handle this error from inside the running program in order to then continue its execution as if nothing had happened.
 
@@ -144,7 +144,7 @@ $ clang++ -std=c++20 -Xclang -load -Xclang stack_check_clang.so -Xclang -add-plu
 ## Implementation details
 
 
-The final stack size for a function call depends on many factors, such as the target platform, the degree of optimization of the program, the calling convention of a specific function, etc., which is why it cannot be computed with the help of a static code analyzer based on the AST or by analyzing the IR representation, but can only be determined at the stage of generating machine instructions for a specific target platform.
+The final stack size for a function call depends on many factors, such as the target platform, the degree of optimization of the program, the calling convention of a specific function, etc., which is why it cannot be computed with the help of a static code compiler based on the AST or by analyzing the IR representation, but can only be determined at the stage of generating machine instructions for a specific target platform.
 
 Moreover, for the purposes of automatic control (for functions marked with the `stack_check_size` or `stack_check_limit` attribute) the minimum size of free space on the stack cannot be less than a certain fixed threshold, which is required for creating a program exception with error information. The size of such a threshold depends on the implementation, and it is affected by the target platform, the operating system, the degree of optimization of the program and other factors.
 

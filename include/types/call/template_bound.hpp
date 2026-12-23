@@ -8,6 +8,7 @@
 // отношение подтипа — единый `isSubtypeOf` (types/type_subtype.hpp).
 
 #include "types/call/comparison_match.hpp"
+#include "types/call/function_type_match.hpp"
 #include "types/call/operator_registry.hpp"
 #include "types/group.hpp"
 #include "types/names/type_names.hpp"
@@ -30,22 +31,6 @@
 namespace trust {
 
 namespace bound_detail {
-
-/// Одинаковая ФОРМА сигнатур: те же типы параметров и тот же тип возврата (по identity).
-/// Используется структурной границей (`~~`): «метод образца присутствует у кандидата».
-[[nodiscard]] inline bool sameSignatureShape(const TypeReadModel& reg, TypeId a, TypeId b) {
-    const auto* fa = reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(a));
-    const auto* fb = reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(b));
-    if (fa == nullptr || fb == nullptr || fa->paramTypes.size() != fb->paramTypes.size()) {
-        return false;
-    }
-    for (std::size_t i = 0; i < fa->paramTypes.size(); ++i) {
-        if (getUnqualifiedType(fa->paramTypes[i]) != getUnqualifiedType(fb->paramTypes[i])) {
-            return false;
-        }
-    }
-    return getUnqualifiedType(fa->returnType) == getUnqualifiedType(fb->returnType);
-}
 
 /// Режим сравнения ФОРМЫ сигнатуры метода: точный (тождество типов) или совместимый
 /// (приведение: возврат ковариантен, параметры контравариантны).
@@ -212,11 +197,11 @@ namespace bound_detail {
     }
     if (mode == SignatureMatchMode::kExact) {
         for (std::size_t i = 0; i < r->paramTypes.size(); ++i) {
-            if (getUnqualifiedType(f->paramTypes[i + 1]) != getUnqualifiedType(r->paramTypes[i])) {
+            if (normalizedShapeType(reg, f->paramTypes[i + 1]) != normalizedShapeType(reg, r->paramTypes[i])) {
                 return false;
             }
         }
-        return getUnqualifiedType(f->returnType) == getUnqualifiedType(r->returnType);
+        return normalizedShapeType(reg, f->returnType) == normalizedShapeType(reg, r->returnType);
     }
     for (std::size_t i = 0; i < r->paramTypes.size(); ++i) {
         if (!isSubtypeOf(reg, getUnqualifiedType(r->paramTypes[i]), getUnqualifiedType(f->paramTypes[i + 1]))) {
@@ -269,7 +254,7 @@ namespace bound_detail {
         bool satisfied = false;
         if (sameShape && member.type != INVALID_TYPE_ID) {
             for (const CallableOverload& entry : candidateMethod->entries) {
-                const bool ok = (mode == bound_detail::SignatureMatchMode::kExact) ? bound_detail::sameSignatureShape(reg, entry.signature, member.type)
+                const bool ok = (mode == bound_detail::SignatureMatchMode::kExact) ? signatureShapesEqual(reg, entry.signature, member.type)
                                                                                    : bound_detail::signatureCompatible(reg, entry.signature, member.type);
                 if (ok) {
                     satisfied = true;

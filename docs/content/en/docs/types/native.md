@@ -70,7 +70,7 @@ If a native declaration/type requires including a C++ header, specify it with th
 a quoted include `#include "name"` (project headers); the angle form is requested with a full `<...>` wrapping
 (`@[include("<vector>")@]` → `#include <vector>`); an argument wrapped in `"..."`/`<...>` — the directive as is.
 An unclosed delimiter (a leading `<`/`"` without the matching closing one) is an error. The header
-is emitted into the generated C++ only together with this declaration:
+is generated into the generated C++ only together with this declaration:
 
 ```trust
 @include("cstdlib")
@@ -108,7 +108,7 @@ The user-defined types `Enum`/`Variant`/`Tuple` are described in [Dictionaries a
 ### C-enum (`:CEnum`) {#cenum}
 
 A C-ABI enumeration is declared with the `:CEnum` postfix; the C tag is set by the `@[export("TAG")@]`
-attribute (on a type declaration `@[export@]` applies only to `:CEnum`). It is emitted as
+attribute (on a type declaration `@[export@]` applies only to `:CEnum`). It is generated as
 `enum TAG : <integral> { MEMBER = value, ... };` with a fixed underlying type (`valueType` must be
 integral). C-enums have no `:Enum` helpers (`count`/`fromName`/`fromValue`) — it is a plain `enum`;
 the regular `:Enum` remains the `trust::Enum` C++ wrapper.
@@ -215,7 +215,7 @@ Syntax:
 
 **A native class is reused as an import.** An existing C++ class is attached as an import definition
 (operator `::-`): a trust entity is created whose name exactly matches the native C++ class name, with
-its imported methods. The codegen translates accesses into the **native methods** of that C++ class — no
+its imported methods. The compiler translates accesses into the **native methods** of that C++ class — no
 separate C++ class (wrapper) is generated, the existing C++ class is used. Creation and use of the trust
 entity do **not** depend on the names matching.
 
@@ -227,7 +227,7 @@ MyStr ::- %std::string {
 };
 
 s: MyStr := MyStr("hello");              # constructor → std::string("hello")
-n: UInt64 := s.size();                   # method → (c_s).size()
+n: UInt64 := s.size();                   # method → (c_s).size
 d: @[reftype(ptr)@] Char^ := s.data;                    # field → (c_s).data
 # → #include <string>
 ```
@@ -238,16 +238,16 @@ d: @[reftype(ptr)@] Char^ := s.data;                    # field → (c_s).data
 **method by method**. The class is declared as a `::-` import (its interface is a projection of the
 existing C++ class): members that stay in C++ are forward declarations (`:= ...;`); the member whose
 implementation **we** provide is given **with a body** (`:= { ... }`). This is a *member-level export*:
-codegen emits an **out-of-class definition** of that member (`<Ret> <Owner>::<member>(...) { ... }`)
+compiler generates an **out-of-class definition** of that member (`<Ret> <Owner>::<member>(...) { ... }`)
 in the module's implementation artifact (`.cppt`); no wrapper class is generated — the existing C++
 class is used. The migrated method's definition is removed from the **project's own C++ sources**
 (the project that TrustLang compiles) — the generated `.cppt` takes its place. The external
 class/header is left untouched: we merely **provide** the definition of one of its declared members.
 
-> This is one syntax of the unified "type member" model (see [call model](call-model/)): the same member
-> is added/replaced by a type-scope extension (`Type:: { f(recv: Type, ...) }`, replacement requires
-> `@[supersede@]`), as well as by a `:Class`/`:Struct` body and a builtin `=`-definition. Nativeness is
-> a target projection detail (out-of-class vs a free function), not a separate member kind.
+> This is a special case of [class extension](class/#class-extension): the same member can be added or
+> replaced by an extension `Type:: { f(recv: Type, ...) }` (replacement requires `@[supersede@]`);
+> here we only provide the implementation of a member already declared in C++, leaving the external
+> class and header unchanged.
 
 ```trust
 @include("parser.h")
@@ -263,10 +263,10 @@ Sass::Parser ::- %Sass::Parser {            # trust name == C++ name → a pure 
 ```
 
 Inside a method body the current object is the pseudo-variable `$0` (as in user-class methods);
-codegen emits the receiver `(*this)`. Calls to **other** members of the same class go through an object:
+compiler generates the receiver `(*this)`. Calls to **other** members of the same class go through an object:
 
 ```trust
-p := Sass::Parser();                         # constructor → C++ Sass::Parser()
+p := Sass::Parser();                         # constructor → C++ Sass::Parser
 a := p.parse("a + b");                       # our method (definition — in the generated `.cppt`)
 b := p.tokenize("x");                        # a member implemented in C++
 ```
@@ -274,12 +274,12 @@ b := p.tokenize("x");                        # a member implemented in C++
 This also works for `const` methods (`^`/`@[const@]`) and for an instance member of any class; for a
 **static** member use the `@::name(...)` form. The signature and ABI are checked exactly: the
 out-of-class definition will not compile if it does not match the declaration from the C++ header
-(the responsibility of the target C++ compiler, [fact.delegated]).
+(the responsibility of the target C++ compiler, ).
 
 **Restriction.** A body can be given **only** to a member declared in the C++ header: an external
 class **cannot be extended with new members** (a new member has no C++ declaration — the out-of-class
 definition will not compile). For a **created** wrapper class (`::=`) a member body is disallowed —
-no C++ declaration is emitted, the body would be silently lost (hence it is an error).
+no C++ declaration is generated, the body would be silently lost (hence it is an error).
 
 ## Forward declaration of native template classes {#native-class-template}
 
@@ -340,11 +340,11 @@ not expressible (no C++ class is generated on the import side) and produces an e
 
 ### Logical conversion and extension members {#native-class-extensions}
 
-- **`Bool(): Bool := ...;`** — the logical conversion of a native type; in C++ it is translated into the
+- **`Bool: Bool := ...;`** — the logical conversion of a native type; in C++ it is translated into the
   contextual conversion `static_cast<bool>(x)` (a real `operator bool`, including `explicit`), so
   `!x`/`!!x`/conditions work without a wrapper.
 - **Extension member**: a member with a native binding to a **free function** (`raw(): T := %trust::fn;`)
-  is implemented by a separate trust function (including a template one) for that type; the codegen emits
+  is implemented by a separate trust function (including a template one) for that type; the compiler generates
   `<fn>((obj), args)` instead of an object method, so the native class ABI is unchanged.
 - **A static method of a native template** is declared once (`@::st(...) := ...;`) and is available through
   an instance alias (`Alias<...>`); in C++ — `<C++ instance name>::st(...)`.
@@ -354,18 +354,18 @@ not expressible (no C++ class is generated on the import side) and produces an e
 Operators of a native class are declared with a **symbol literal** (`` `[]` ``, `` `==` ``, …) without a
 manual dunder name — as for [user-defined classes](class/#operators):
 
-- **member operator** (`` `[]` ``, `` `()` ``, `` `==` `` of a type where C++ defines `operator…` as a MEMBER)
+- **member operator** (`` `[]` ``, `` `` ``, `` `==` `` of a type where C++ defines `operator…` as a MEMBER)
   is declared in the `::-` body without a native binding; the C++ symbol is derived from the operator symbol
   (`` `[]`(i: UInt64): Char := ...; `` → `(s)[i]`);
 - **free operator** (C++ defines `operator…` as a FREE function, e.g. `std::string` comparisons) is declared
   **without a body** at the top level of the module that declares the type (module isolation): there is no
-  trust implementation, the C++ symbol (`operator==` etc.) is provided by C++ itself, the call is emitted
+  trust implementation, the C++ symbol (`operator==` etc.) is provided by C++ itself, the call is generated
   **infix** and resolved through ADL:
 
 > **All operator forms of a native type** (unary/binary/compound/`++`/`--`/comparisons/arithmetic) are
-> emitted INFIX (or `++(x)`/`(x)++`) — regardless of whether the C++ operator is a member or a free
+> generated INFIX (or `++(x)`/`(x)++`) — regardless of whether the C++ operator is a member or a free
 > function; `(a).operator==(b)` is not expressible for free C++ operators. An operator with no C++ form
-> (`//` etc.) requires a binding to a free function (`:= %fn`). `Bool` → `static_cast<bool>(x)`.
+> (`//` etc.) requires a binding to a free function (`:= %fn`). `Bool()` → `static_cast<bool>(x)`.
 
 ```trust
 \\stdcpp\string();
@@ -386,11 +386,11 @@ breaks the native name). Operators over an instance of a native **template** wit
 (`std::map<K,V>`) are supported: template parameters are distinguished by INDEX, operator instantiation
 substitutes K→args[0], V→args[1], and module isolation binds the operator to the abstract template's module.
 
-## Ready-made STL aliases: `\stdcpp();` {#stdcpp}
+## Ready-made STL aliases: `\stdcpp;` {#stdcpp}
 
-The `\\stdcpp\<header>();` modules of the stdlib package are named after the C++ **headers**
-(`\\stdcpp\string()`, `\\stdcpp\string_view()`, `\\stdcpp\vector()`, `\\stdcpp\array()`,
-`\\stdcpp\map()`) and provide native-class interfaces under their own C++ names: `std::string`,
+The `\\stdcpp\<header>;` modules of the stdlib package are named after the C++ **headers**
+(`\\stdcpp\string`, `\\stdcpp\string_view`, `\\stdcpp\vector`, `\\stdcpp\array`,
+`\\stdcpp\map`) and provide native-class interfaces under their own C++ names: `std::string`,
 `std::wstring`, `std::string_view`, `std::vector<T>`, `std::array<T,N>`, `std::map<K,V>` — with on-use
 `@[include(...)@]`. The trust name matches the qualified C++ name, so no wrapper class is generated (the
 existing C++ class is used; see [above](#native-class)). For `std::string`/`std::string_view`/`std::map`
@@ -405,7 +405,7 @@ alias' **identity**, with no built-in names hard-coded in the compiler.
 \\stdcpp\map();
 
 s: std::string := std::string("hello");
-n: UInt64 := s.size();                 # → (s).size(), ABI: std::string
+n: UInt64 := s.size();                 # → (s).size, ABI: std::string
 v: std::vector<Int32> := [1, 2, 3,];   # → std::vector<int32_t>
 a: std::array<Int8,3> := :Array(1, 2, 3);    # → std::array<int8_t, 3>
 ```
@@ -442,6 +442,26 @@ forward later():Int32                  # later():Int32 := ...;
     under the full C++ name.
   Requires a definition (body/initializer); an empty name (`@[export("")@]`) and the attribute on a
   type/class/lambda are errors.
+- **Namespace reachability of the export name:** `@[export("a::b")@]` is valid only when the path
+  `a::b` is reachable from the enclosing namespace: inside `Sass:: { ... }` the name must start with
+  `Sass::` (otherwise a semantic error `export name ... is not reachable from the enclosing
+  namespace`, including imported modules). To export into another namespace, declare the function at
+  module top level (as in the example above) or use a name within the current namespace; for a native
+  type bridge use the `::-` alias (`Node ::- %legacy::Node { ... };`).
+- **Direct C++ ABI export with `std::string` (drop-in TU replacement).** Import the type
+  (`\\stdcpp\string();`) and export under the exact C++ name — `std::string` by value,
+  `@[reftype("ref")@] std::string^` → `const std::string&`, `@[reftype("ptr")@] std::string` → pointer:
+  ```trust
+  \\stdcpp\string();
+  @[export("Sass::Util::rtrim")@]
+  trustRtrim(s: std::string): std::string := { return std::string(Sass::Util::rtrim(:StrChar(s))); };
+  @[export("Sass::Util::unvendor")@]
+  trustUnvendor(name: @[reftype("ref")@] std::string^): std::string := { return std::string(Sass::Util::unvendor(:StrChar(name))); };
+  ```
+  `nm -C lib.a` shows the exact original symbols (`Sass::Util::rtrim(std::string)`,
+  `Sass::Util::unvendor(std::string const&)`); existing C++ headers and call-sites stay unchanged.
+  Limitation: mangling matches only for the same `std::string` type (a custom allocator needs a header
+  alias, see the native class import section). A runnable example — [class_extension](/en/playground/?file=class_extension).
 - `forward` — **forward declaration of a trust function/variable** (`name := ...;`); the definition
   must be in the same file (see [File interface](../syntax/hierarchy/#file-interface)).
 - Import is specified only by the RHS target: `name(...):T := %cpp ...;`; a bare
@@ -464,7 +484,7 @@ Native syntax is inserted into the output C++ code directly.
 - `@[include("header")@]` — include the C++ header for a native declaration/type. A bare name
   (`@[include("header.hpp")@]`) → a quoted include `#include "header.hpp"`; the angle form is
   requested with a full `<...>` wrapping (`@[include("<vector>")@]` → `#include <vector>`); an argument wrapped in `"..."`/`<...>` →
-  the directive as is (`#include "my/header.h"` / `#include <cstdlib>`). An unclosed delimiter is an error. The header is emitted into the
+  the directive as is (`#include "my/header.h"` / `#include <cstdlib>`). An unclosed delimiter is an error. The header is generated into the
   generated C++ only together with the declaration (not globally). The mnemonic `@include("name")`
   (without `;`, before a declaration) expands into this attribute.
 - `@[libstd@]` — link with the standard library.
@@ -501,7 +521,7 @@ C linkage accepts only C-compatible types; others require C++ linkage.
 
 | Type at the boundary | `@[export@]` without `::` (C linkage) | `@[export("a::b")@]` (C++ linkage) |
 |---|---|---|
-| Primitive (`Int32`/`Float64`/`Bool`/…) | yes | yes |
+| Primitive (`Int32`/`Float64`/`Bool()`/…) | yes | yes |
 | Pointer `@[reftype(ptr)@] T^` | yes | yes |
 | `:StrChar` and string families | no | yes |
 | Template/namespace type (`:Array`, `Str`, user class) | no | yes |

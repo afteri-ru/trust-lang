@@ -136,6 +136,34 @@ _gt_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bo
 _le_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
 @[cpp_std("c++11")@]
 _ge_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+# Сравнения/конкатенация нативного `std::string` со строковым литералом/`StrChar` (issue 14):
+# `"..."` в TrustLang — `StrChar` (`trust::TString<char>` ПРОИЗВОДЕН от `std::basic_string<char>`),
+# поэтому C++-операции применимы напрямую, а анализатору нужны явные overload'ы (точное
+# сопоставление типов, без глобальной неявной конверсии семейств строк). Только чтение (const-ref).
+@[cpp_std("c++11")@]
+_eq_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
+@[cpp_std("c++11")@]
+_ne_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
+@[cpp_std("c++11")@]
+_lt_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
+@[cpp_std("c++11")@]
+_gt_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
+@[cpp_std("c++11")@]
+_le_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
+@[cpp_std("c++11")@]
+_ge_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
+@[cpp_std("c++11")@]
+_eq_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
+@[cpp_std("c++11")@]
+_ne_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
+@[cpp_std("c++11")@]
+_lt_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
+@[cpp_std("c++11")@]
+_gt_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
+@[cpp_std("c++11")@]
+_le_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
+@[cpp_std("c++11")@]
+_ge_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
 # Конкатенация `std::string` (I-04/P-01): встроенный примитив `+` покрывает только семейства StrChar,
 # нативного `std::string` он не касается. Возвращает НОВОЕ значение (копия+append), без UB.
 @[cpp_std("c++11")@]
@@ -144,6 +172,13 @@ _add_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): s
     out.append(b);
     return out;
 };
+# `s += "x"` / `s += t`: мутирующий `_iadd_` (первый параметр — неконстантная ссылка, как C++
+# `operator+=`); тело не задаётся — кодоген печатает C++ `+=` (member `std::string::operator+=`
+# принимает и `StrChar` по derived-to-base), без глобальной перегрузки `operator+=`.
+@[cpp_std("c++11")@]
+_iadd_(a: @[reftype("ref")@] std::string, b: @[reftype("ref")@] StrChar^): Void := ...;
+@[cpp_std("c++11")@]
+_iadd_(a: @[reftype("ref")@] std::string, b: @[reftype("ref")@] std::string^): Void := ...;
 @[cpp_std("c++11")@]
 _eq_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
 @[cpp_std("c++11")@]

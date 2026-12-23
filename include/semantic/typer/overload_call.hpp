@@ -6,6 +6,7 @@
 // диагностикой для свободных функций, методов и operator().
 
 #include "ast/ast_nodes.hpp"
+#include "ast/binary_op.hpp"
 #include "ast/value_slots.hpp"
 #include "ast/value_state.hpp"
 #include "diag/diag.hpp"
@@ -87,6 +88,24 @@ inline TypeId singleCharLiteralElementOfArg(AnalysisContext& actx, const AstNode
     return INVALID_TYPE_ID;
 }
 
+/// Запись аргумента сайта вызова по значению-узлу (вызов/член-элемент): тип — `exprType` с фолбэком на
+/// материализованный тип слота; нативная ссылка разворачивается к pointee (`nativeRefOperandValue`, единое
+/// правило позиции аргумента). ЕДИНЫЙ владелец проекции «узел-значение → `CallArgSite`» ([fact.single-derivation]).
+[[nodiscard]] inline CallArgSite makeCallArgSite(AnalysisContext& actx, const AstNodeBase* node, std::string_view name = {}) {
+    CallArgSite site;
+    site.node = node;
+    site.name = name;
+    if (node != nullptr) {
+        TypeId t = actx.facts().exprType(*node);
+        if (t == INVALID_TYPE_ID) {
+            t = ast::materializedValueType(*node).getTypeId();
+        }
+        site.type = nativeRefOperandValue(actx.registry(), t);
+        site.charLiteral = singleCharLiteralElementOfArg(actx, node);
+    }
+    return site;
+}
+
 /// ЕДИНЫЙ сборщик аргументов сайта вызова ([fact.no-ordinal-coupling]): одна запись на позицию; `CallArgument`
 /// разворачивается в значение (`ast::syntaxArgumentViewOf`), отсутствующий узел → INVALID
 /// (any-подобный). Тип — `exprType` с фолбэком на материализованный тип слота (единая проекция
@@ -95,19 +114,8 @@ inline TypeId singleCharLiteralElementOfArg(AnalysisContext& actx, const AstNode
     std::vector<CallArgSite> out;
     out.reserve(raw.size());
     for (const auto& a : raw) {
-        CallArgSite site;
         const ast::SyntaxArgumentView view = ast::syntaxArgumentViewOf(a);
-        site.node = view.value;
-        site.name = view.name;
-        if (site.node != nullptr) {
-            TypeId t = actx.facts().exprType(*site.node);
-            if (t == INVALID_TYPE_ID) {
-                t = ast::materializedValueType(*site.node).getTypeId();
-            }
-            site.type = nativeRefOperandValue(actx.registry(), t);
-            site.charLiteral = singleCharLiteralElementOfArg(actx, site.node);
-        }
-        out.push_back(site);
+        out.push_back(makeCallArgSite(actx, view.value, view.name));
     }
     return out;
 }
@@ -171,6 +179,103 @@ inline bool isLvalueArgumentNode(const AstNodeBase* node) {
     }
 }
 
+/// Объявленные аргументы ОПЕРАТОРНОЙ формы как значения-узлы в порядке параметров выбранной
+/// сигнатуры (получатель member-формы неявный — в список не входит; синтезированные маркеры, напр.
+/// postfix `int`, дают `nullptr`). ЕДИНЫЙ маппинг «форма оператора → слоты объявленных аргументов»
+/// для приведения типов и проверки привязки не-const нативной ссылки ([fact.single-derivation]).
+/// Не-операторный носитель (или форма без оператора) — пустой список.
+[[nodiscard]] inline std::vector<const AstNodeBase*> operatorDeclaredArgumentValues(const Binary& node) {
+    std::vector<const AstNodeBase*> out;
+    if (!isOperatorCall(ast::callSiteOf(node).axes())) {
+        return out;
+    }
+    const auto valueOf = [](const AstNodePtr& value) { return ast::callArgumentValueOf(value.get()); };
+    const bool member = ast::callSiteOf(node).methodOwner() != INVALID_TYPE_ID;
+    if (node.kind() == ParserToken::Kind::AssignOp && node.m_left && node.m_left->kind() == ParserToken::Kind::ArrayAccess) {
+        // `lhs[k] = v` с объявленным `_setitem_` (member-only): индексы, затем значение.
+        if (!member) {
+            return out;
+        }
+        const Binary& sub = static_cast<const Binary&>(*node.m_left);
+        if (sub.m_indices.empty()) {
+            if (sub.m_right) {
+                out.push_back(valueOf(sub.m_right));
+            }
+        } else {
+            for (const auto& idx : sub.m_indices) {
+                out.push_back(valueOf(idx));
+            }
+        }
+        out.push_back(valueOf(node.m_right));
+        return out;
+    }
+    switch (node.kind()) {
+    case ParserToken::Kind::ArrayAccess:
+        // `[]` (`_getitem_`, member-only): индексы — объявленные параметры.
+        if (node.m_indices.empty()) {
+            if (node.m_right) {
+                out.push_back(valueOf(node.m_right));
+            }
+        } else {
+            for (const auto& idx : node.m_indices) {
+                out.push_back(valueOf(idx));
+            }
+        }
+        return out;
+    case ParserToken::Kind::AppendStmt:
+        // `x []= v` (`_appenditem_`, member-only): единственный объявленный параметр — значение.
+        out.push_back(valueOf(node.m_right));
+        return out;
+    case ParserToken::Kind::MemberAccess:
+        // `_dot_` (member-only): имя члена — синтезированный строковый аргумент (узла нет).
+        return out;
+    default:
+        break;
+    }
+    if (isIncDecOp(node.m_op)) {
+        const AstNodeBase* operand = valueOf(node.m_left ? node.m_left : node.m_right);
+        const bool postfix = isPostfixIncDecOp(node.m_op);
+        if (member) {
+            if (postfix) {
+                out.push_back(nullptr); // синтезированный `int` маркер postfix-формы
+            }
+            return out;
+        }
+        out.push_back(operand);
+        if (postfix) {
+            out.push_back(nullptr);
+        }
+        return out;
+    }
+    const AstNodeBase* left = valueOf(node.m_left);
+    const AstNodeBase* right = valueOf(node.m_right);
+    if (node.m_left == nullptr) {
+        // Унарная форма: member — 0 объявленных параметров, free — один (операнд `m_right`).
+        if (!member) {
+            out.push_back(right);
+        }
+        return out;
+    }
+    if (member) {
+        out.push_back(right);
+    } else {
+        out.push_back(left);
+        out.push_back(right);
+    }
+    return out;
+}
+
+/// То же для `RefTakeExpr` (пользовательский `*`): member `_deref_` имеет 0 параметров,
+/// free `_deref_(x)` — один (операнд).
+[[nodiscard]] inline std::vector<const AstNodeBase*> operatorDeclaredArgumentValues(const RefTakeExpr& node) {
+    std::vector<const AstNodeBase*> out;
+    if (!isOperatorCall(ast::callSiteOf(node).axes()) || ast::callSiteOf(node).methodOwner() != INVALID_TYPE_ID) {
+        return out;
+    }
+    out.push_back(node.m_body.empty() ? nullptr : ast::callArgumentValueOf(node.m_body.front().get()));
+    return out;
+}
+
 /// Ядро проверки привязки не-const нативной ссылки (`@[reftype("ref")@] T`): временный/const
 /// аргумент запрещён семантически (C++-ошибка не должна всплывать только в целевом C++). Аргумент
 /// позиции i сопоставляется параметру `paramOffset + i`; `valueAt(i)` — значение позиции
@@ -210,8 +315,8 @@ inline void checkNonConstNativeRefArgumentsFrom(AnalysisContext& actx, TypeId si
 /// Проверка привязки не-const нативной ссылки на узле `CallExpr`: канонический порядок аргументов
 /// (`boundArguments` при применённом binding либо синтаксический `m_args`); параметры — с позиции 0.
 inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const CallExpr& call, TypeId signature) {
-    const std::size_t count = std::min(ast::argumentCount(call), call.callResolution.hasBoundArguments() ? call.callResolution.boundArgumentCount()
-                                                                                                         : (call.m_args ? call.m_args->size() : 0u));
+    const std::size_t count = std::min(ast::argumentCount(call), ast::callSiteOf(call).hasBoundArguments() ? ast::callSiteOf(call).boundArgumentCount()
+                                                                                                           : (call.m_args ? call.m_args->size() : 0u));
     checkNonConstNativeRefArgumentsFrom(actx, signature, 0, count, [&](std::size_t slot) -> const AstNodeBase* {
         if (const BoundArgument* bound = ast::boundArgumentAt(call, slot)) {
             return bound->defaultDecl.isValid() ? nullptr : bound->value;
@@ -223,11 +328,11 @@ inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const CallExp
 /// Проверка привязки не-const нативной ссылки на узле `DictLiteralNode` (`:T(args)`/`:f<:T>(args)`):
 /// значения элементов в каноническом порядке (binding либо `m_body`).
 inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const DictLiteralNode& dict, TypeId signature, std::size_t paramOffset = 0) {
-    const bool bound = dict.callResolution.hasBoundArguments();
-    const std::size_t count = bound ? dict.callResolution.boundArgumentCount() : dict.m_body.size();
+    const bool bound = ast::callSiteOf(dict).hasBoundArguments();
+    const std::size_t count = bound ? ast::callSiteOf(dict).boundArgumentCount() : dict.m_body.size();
     checkNonConstNativeRefArgumentsFrom(actx, signature, paramOffset, count, [&](std::size_t i) -> const AstNodeBase* {
         if (bound) {
-            const BoundArgument* entry = dict.callResolution.boundArgumentAt(i);
+            const BoundArgument* entry = ast::callSiteOf(dict).boundArgumentAt(i);
             return entry != nullptr && !entry->defaultDecl.isValid() ? entry->value : nullptr;
         }
         if (i < dict.m_body.size() && dict.m_body[i] && dict.m_body[i]->is<ElementMember>()) {
@@ -237,35 +342,33 @@ inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const DictLit
     });
 }
 
-/// Проверка привязки не-const нативной ссылки для оператора подписки `[]` (member-only, индексы —
-/// объявленные параметры с позиции 0). Прочие `Binary`-формы (бинарные/унарные операторы) не входят:
-/// их операнды — неявный получатель/выражения, а не список объявленных аргументов.
+/// Проверка привязки не-const нативной ссылки на узле-операторе `Binary` (`[]`/`[]=`/бинарные/
+/// унарные/`++`/`--`/`_dot_`): объявленные аргументы в порядке параметров — из ЕДИНОГО маппинга
+/// `operatorDeclaredArgumentValues` (получатель member-формы неявный, в слоты не входит).
 inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const Binary& node, TypeId signature) {
-    if (node.kind() != ParserToken::Kind::ArrayAccess) {
-        return;
+    std::vector<const AstNodeBase*> values = operatorDeclaredArgumentValues(node);
+    if (ast::callSiteOf(node).hasBoundArguments()) {
+        // Binding (named/default) уже применил порядок параметров: слоты — из bound-аргументов.
+        values.clear();
+        values.reserve(ast::callSiteOf(node).boundArgumentCount());
+        for (const BoundArgument& arg : ast::callSiteOf(node).boundArguments()) {
+            values.push_back(arg.isDefault() ? nullptr : arg.value);
+        }
     }
-    const bool bound = node.callResolution.hasBoundArguments();
-    const std::size_t count = bound ? node.callResolution.boundArgumentCount() : (!node.m_indices.empty() ? node.m_indices.size() : (node.m_right ? 1u : 0u));
-    checkNonConstNativeRefArgumentsFrom(actx, signature, 0, count, [&](std::size_t i) -> const AstNodeBase* {
-        if (bound) {
-            const BoundArgument* entry = node.callResolution.boundArgumentAt(i);
-            return entry != nullptr && !entry->defaultDecl.isValid() ? entry->value : nullptr;
+    checkNonConstNativeRefArgumentsFrom(actx, signature, 0, values.size(), [&](std::size_t i) { return values[i]; });
+}
+
+/// Проверка привязки не-const нативной ссылки на узле пользовательского `*` (`_deref_`).
+inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const RefTakeExpr& node, TypeId signature) {
+    std::vector<const AstNodeBase*> values = operatorDeclaredArgumentValues(node);
+    if (ast::callSiteOf(node).hasBoundArguments()) {
+        values.clear();
+        values.reserve(ast::callSiteOf(node).boundArgumentCount());
+        for (const BoundArgument& arg : ast::callSiteOf(node).boundArguments()) {
+            values.push_back(arg.isDefault() ? nullptr : arg.value);
         }
-        const AstNodePtr* slot = nullptr;
-        if (!node.m_indices.empty()) {
-            slot = i < node.m_indices.size() ? &node.m_indices[i] : nullptr;
-        } else if (i == 0) {
-            slot = &node.m_right;
-        }
-        if (slot == nullptr || !*slot) {
-            return nullptr;
-        }
-        const AstNodeBase* value = slot->get();
-        if (value->is<CallArgument>()) {
-            return static_cast<const CallArgument*>(value)->m_value.get();
-        }
-        return value;
-    });
+    }
+    checkNonConstNativeRefArgumentsFrom(actx, signature, 0, values.size(), [&](std::size_t i) { return values[i]; });
 }
 
 /// Типы аргументов для КОНКРЕТНОГО кандидата: литерал-массив, совместимый с целевым контейнерным
@@ -309,10 +412,12 @@ struct CharLiteralArgSite {
     bool hasValue = false; ///< false — аргумент не односимвольный строковый литерал
 };
 
-/// Разбор аргументов вызова в записи `CharLiteralArgSite` (по одной на аргумент; порядок = позиции).
-inline std::vector<CharLiteralArgSite> callArgCharLiteralSites(AnalysisContext& actx, const std::vector<AstNodePtr>& raw) {
+/// Разбор СОБРАННЫХ записей аргументов в записи `CharLiteralArgSite` (по одной на аргумент; порядок = позиции).
+/// ЕДИНЫЙ владелец проекции «аргумент сайта → char-сайт fix-it» ([fact.single-derivation]).
+[[nodiscard]] inline std::vector<CharLiteralArgSite> charLiteralSitesOfCallSites(std::span<const CallArgSite> sites) {
     std::vector<CharLiteralArgSite> out;
-    for (const CallArgSite& arg : collectCallArgSites(actx, raw)) {
+    out.reserve(sites.size());
+    for (const CallArgSite& arg : sites) {
         CharLiteralArgSite site;
         if (arg.charLiteral != INVALID_TYPE_ID && arg.node != nullptr) {
             site.element = arg.charLiteral;
@@ -326,15 +431,42 @@ inline std::vector<CharLiteralArgSite> callArgCharLiteralSites(AnalysisContext& 
 }
 
 /// Разбор аргументов вызова в записи `CharLiteralArgSite` (по одной на аргумент; порядок = позиции).
+inline std::vector<CharLiteralArgSite> callArgCharLiteralSites(AnalysisContext& actx, const std::vector<AstNodePtr>& raw) {
+    const std::vector<CallArgSite> sites = collectCallArgSites(actx, raw);
+    return charLiteralSitesOfCallSites(sites);
+}
+
+/// Аргументы member-формы как записи сайта: получатель первым (тип/узел получателя + аргументы вызова).
+[[nodiscard]] inline std::vector<CallArgSite> receiverFirstCallArgSites(TypeId receiverType, const AstNodeBase* receiverNode,
+                                                                        std::span<const CallArgSite> args) {
+    std::vector<CallArgSite> out;
+    out.reserve(1 + args.size());
+    out.push_back(CallArgSite{receiverType, receiverNode, INVALID_TYPE_ID});
+    out.insert(out.end(), args.begin(), args.end());
+    return out;
+}
+
+/// Bound-записи из записей сайта: значение `node` (без `CallArgument`-обёртки, она уже снята сборщиком).
+[[nodiscard]] inline std::vector<BoundArgument> boundArgumentsFromSites(std::span<const CallArgSite> sites) {
+    std::vector<BoundArgument> bound;
+    bound.reserve(sites.size());
+    for (const CallArgSite& arg : sites) {
+        if (arg.node != nullptr) {
+            bound.push_back(BoundArgument{arg.node, DeclId{}});
+        }
+    }
+    return bound;
+}
+
+/// ЕДИНЫЙ предикат «сигнатура входит в список неоднозначных» (по семантической идентичности типа).
+[[nodiscard]] inline bool isAmbiguousSignature(const TypeReadModel& reg, std::span<const TypeId> ambiguous, TypeId sig) {
+    return std::any_of(ambiguous.begin(), ambiguous.end(), [&](TypeId a) { return reg.identity().sameSemanticType(a, sig); });
+}
+
+/// Разбор аргументов вызова в записи `CharLiteralArgSite` (по одной на аргумент; порядок = позиции).
 inline std::vector<CharLiteralArgSite> callArgCharLiteralSites(AnalysisContext& actx, const CallExpr& call) {
     static const std::vector<AstNodePtr> kEmpty;
     return callArgCharLiteralSites(actx, call.m_args ? *call.m_args : kEmpty);
-}
-
-/// Единое правило достаточности арности вызова по сигнатуре ([fact.single-derivation]): variadic допускает хвост,
-/// фиксированная форма требует точного совпадения. Один предикат для всех проверок арности.
-[[nodiscard]] inline bool callAritySatisfied(const FunctionTypeData& fd, std::size_t nargs) {
-    return fd.variadicType != INVALID_TYPE_ID ? nargs >= fd.paramTypes.size() : nargs == fd.paramTypes.size();
 }
 
 /// Минимально требуемое число аргументов значения функционального типа ([fact.single-derivation]): у `std::function`
@@ -361,9 +493,6 @@ inline std::vector<CharLiteralArgSite> callArgCharLiteralSites(AnalysisContext& 
 inline void reportOverloadCandidates(AnalysisContext& actx, MapperRange range, std::span<const TypeId> sigs, std::string_view what,
                                      std::span<const TypeId> ambiguous = {}) {
     const TypeReadModel& reg = actx.registry().read();
-    const auto isAmbiguous = [&](TypeId sig) {
-        return std::any_of(ambiguous.begin(), ambiguous.end(), [&](TypeId a) { return reg.identity().sameSemanticType(a, sig); });
-    };
     for (const TypeId rawSig : sigs) {
         if (rawSig == INVALID_TYPE_ID) {
             continue;
@@ -391,7 +520,7 @@ inline void reportOverloadCandidates(AnalysisContext& actx, MapperRange range, s
             message += " -> " + reg.printer().typeNameOf(fd->returnType);
         }
         message += std::format(" accepts {} argument(s)", fd->paramTypes.size());
-        if (isAmbiguous(sig)) {
+        if (isAmbiguousSignature(reg, ambiguous, sig)) {
             message += " [ambiguous]";
         }
         actx.ctx().diag().reportNote(range, "{}", message);
@@ -407,9 +536,6 @@ inline void attachCharLiteralAmbiguityFixits(AnalysisContext& actx, DiagnosticEn
         return;
     }
     const TypeReadModel& reg = actx.registry().read();
-    const auto isAmbiguous = [&](TypeId sig) {
-        return std::any_of(ambiguous.begin(), ambiguous.end(), [&](TypeId a) { return reg.identity().sameSemanticType(a, sig); });
-    };
     for (std::size_t argIdx = 0; argIdx < sites.size(); ++argIdx) {
         const CharLiteralArgSite& site = sites[argIdx];
         if (!site.hasValue || site.element == INVALID_TYPE_ID || site.range.isInvalid()) {
@@ -422,7 +548,7 @@ inline void attachCharLiteralAmbiguityFixits(AnalysisContext& actx, DiagnosticEn
                 continue;
             }
             const TypeId sig = reg.store().desugaredTypeId(rawSig);
-            if (!isAmbiguous(sig)) {
+            if (!isAmbiguousSignature(reg, ambiguous, sig)) {
                 continue;
             }
             const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(sig);
@@ -466,6 +592,9 @@ enum class CallDiagnosticForm : std::uint8_t {
     kVariantAlternative,
     kGenericLambda,
     kGenericValue,
+    /// Вызов значения функционального типа (`:Function<...>`/closure) — единая форма диагностики
+    /// (вырожденный набор из call-operator'а значения, [call.single-resolver]).
+    kFunctionValue,
 };
 
 /// Стиль фразы владельца в операторном субъекте (`operator '[]' of 'T'` / `of type 'T'`).
@@ -505,6 +634,8 @@ struct CallSubject {
             return "generic lambda";
         case CallDiagnosticForm::kGenericValue:
             return "generic function value";
+        case CallDiagnosticForm::kFunctionValue:
+            return "function value";
         }
         return {};
     }

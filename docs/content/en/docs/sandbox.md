@@ -95,4 +95,4 @@ Key features:
    ```sh
    nohup ./trust-playground >> trust-playground-worker.log 2>&1 &
    ```
-   Stopping in the background: `pkill -x trust-playground`.
+   Stopping in the background: `pkill -f trust-playground`.

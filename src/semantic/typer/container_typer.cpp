@@ -26,6 +26,7 @@
 #include "ast/token.hpp"
 #include "ast/token_type.hpp"
 #include "ast/enum_variant_decl.hpp"
+#include "ast/value_slots.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
 #include "semantic/diag.hpp"
@@ -81,22 +82,6 @@ int64_t shapeProduct(const std::vector<uint64_t>& shape) {
         n *= static_cast<int64_t>(d);
     }
     return n;
-}
-
-/// Резолв явной аннотации типа с fail-closed диагностикой: `nullopt` от `resolveTypeRef`
-/// означает «не разрешено» (диагностики ещё нет) — выдаём ошибку и note об импортах;
-/// значение `INVALID_TYPE_ID` внутри optional означает, что причина уже диагностирована.
-bool resolveAnnotationWithDiagnostic(AnalysisContext& actx, const AstNodeBase& node, TypeId& out) {
-    const std::optional<TypeId> resolved = actx.types().resolveTypeRef(node);
-    if (!resolved.has_value()) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNot, node.range(), requiredText(node));
-        actx.ctx().diag().reportNote(node.range(),
-                                     "imports are not transitive: add the module that declares the type (for a standard type, e.g. '\\stdcpp\\string();')");
-        out = INVALID_TYPE_ID;
-        return false;
-    }
-    out = *resolved;
-    return out != INVALID_TYPE_ID;
 }
 
 } // namespace
@@ -175,7 +160,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         // её здесь, чтобы факт был материализован для кодогена (иначе тип узла не разрешён).
         if (a.m_type) {
             TypeId annotationType = INVALID_TYPE_ID;
-            (void)resolveAnnotationWithDiagnostic(m_actx, *a.m_type, annotationType);
+            (void)m_actx.types().resolveAnnotationWithDiagnostic(*a.m_type, annotationType);
         }
         if (!a.m_value) {
             continue;
@@ -218,9 +203,9 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         for (const auto& el : dl.m_body) {
             if (el && el->is<ElementMember>()) {
                 const auto& an = static_cast<const ElementMember&>(*el);
-                const AstNodeBase* node = an.m_value.get();
-                const TypeId argType = an.m_value ? m_actx.facts().exprType(*an.m_value) : INVALID_TYPE_ID;
-                callArgs.args.push_back(CallArgSite{argType, node, singleCharLiteralElementOfArg(m_actx, node)});
+                // Позиция аргумента — единый проектор (`makeCallArgSite`): тип/нативная ссылка/char-литерал
+                // считаются так же, как у обычного вызова ([fact.single-derivation]).
+                callArgs.args.push_back(makeCallArgSite(m_actx, an.m_value.get(), an.text()));
             }
         }
         // Явные шаблонные аргументы — единым разбором по биндерам (value-аргументы остаются в AST
@@ -239,6 +224,13 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
             for (const TypeId sig : overloadSignatures(m_actx.ctx().readTypes().callables(), *sym)) {
                 concrete.push_back(sig);
             }
+        }
+        if (std::find(concrete.begin(), concrete.end(), INVALID_TYPE_ID) != concrete.end()) {
+            // Инстанциация объявленной сигнатуры не удалась (type-pack в единичной позиции и т.п.):
+            // явная диагностика, а не молчаливый пропуск кандидата ([diag.fail-closed]).
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionTemplateArgUnresolved, dl.range(), fname);
+            m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+            return;
         }
         if (!concrete.empty()) {
             BoundExtensionScope explicitCallScope = BoundExtensionScope::forSymbol(m_actx, *sym);
@@ -263,7 +255,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     }
     TypeId target = INVALID_TYPE_ID;
     if (dl.m_type) {
-        if (!resolveAnnotationWithDiagnostic(m_actx, *dl.m_type, target)) {
+        if (!m_actx.types().resolveAnnotationWithDiagnostic(*dl.m_type, target)) {
             m_actx.facts().setExprType(&dict_node, INVALID_TYPE_ID);
             return;
         }
@@ -472,15 +464,30 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                 const auto& member = static_cast<const ElementMember&>(*el);
                 raw.emplace_back(std::string(member.text()), member.m_value.get());
             }
-            const AggregateFieldBinding binding = bindAggregateFields(m_actx, target, raw);
+            AggregateFieldBinding binding = bindAggregateFields(m_actx, target, raw);
             if (!binding.ok) {
                 const std::string what = std::format("aggregate initialization of '{}'", reg.read().printer().typeNameOf(target));
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverload, dl.range(), what, binding.error);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverload, dl.range(), what,
+                                                formatAggregateFieldBindingError(binding));
                 m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
                 return;
             }
-            dl.callResolution.setBoundArguments(binding.boundArguments);
-            applyAggregateSelection(dl);
+            applyAggregateInitialization(dl, std::move(binding.boundArguments));
+        } else {
+            // Позиционная агрегатная конструкция `:T(args)` без объявленного конструктора:
+            // лишние аргументы/несовместимые типы отвергаются семантикой ([diag.fail-closed]).
+            std::vector<const AstNodeBase*> positionalValues;
+            for (const auto& el : dl.m_body) {
+                if (el && el->is<ElementMember>() && static_cast<const ElementMember&>(*el).m_value) {
+                    positionalValues.push_back(static_cast<const ElementMember&>(*el).m_value.get());
+                }
+            }
+            const PositionalAggregateFailure failure = checkPositionalAggregate(m_actx, target, positionalValues);
+            if (failure.failed()) {
+                reportPositionalAggregateFailure(m_actx, dl.range(), target, failure);
+                m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+                return;
+            }
         }
     }
     // Тензорная value-конструкция `:Tensor[2,2](1,2,3,4)` / `:Tensor[3](1,2,3):Float32`:
@@ -518,7 +525,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                 if (srcKind != TensorSourceKind::Other) {
                     TypeId convElem = INVALID_TYPE_ID;
                     if (dl.arrayElementAnnotation) {
-                        if (!resolveAnnotationWithDiagnostic(m_actx, *dl.arrayElementAnnotation, convElem)) {
+                        if (!m_actx.types().resolveAnnotationWithDiagnostic(*dl.arrayElementAnnotation, convElem)) {
                             m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
                             return;
                         }
@@ -558,7 +565,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
             }
             TypeId elem = INVALID_TYPE_ID;
             if (dl.arrayElementAnnotation) {
-                if (!resolveAnnotationWithDiagnostic(m_actx, *dl.arrayElementAnnotation, elem)) {
+                if (!m_actx.types().resolveAnnotationWithDiagnostic(*dl.arrayElementAnnotation, elem)) {
                     m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
                     return;
                 }
@@ -642,7 +649,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         // приоритетнее; иначе join значений.
         TypeId elemType = INVALID_TYPE_ID;
         if (dl.arrayElementAnnotation) {
-            if (!resolveAnnotationWithDiagnostic(m_actx, *dl.arrayElementAnnotation, elemType)) {
+            if (!m_actx.types().resolveAnnotationWithDiagnostic(*dl.arrayElementAnnotation, elemType)) {
                 m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
                 return;
             }
@@ -758,7 +765,7 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
     {
         TypeSystem& reg0 = m_actx.registry();
         if (node.m_type) {
-            if (!resolveAnnotationWithDiagnostic(m_actx, *node.m_type, declaredType)) {
+            if (!m_actx.types().resolveAnnotationWithDiagnostic(*node.m_type, declaredType)) {
                 m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
                 return;
             }
@@ -805,7 +812,7 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
         // Явная аннотация элемента (`2:Int8`) имеет приоритет над выведенным типом.
         if (a.m_type) {
             TypeId annType = INVALID_TYPE_ID;
-            if (resolveAnnotationWithDiagnostic(m_actx, *a.m_type, annType)) {
+            if (m_actx.types().resolveAnnotationWithDiagnostic(*a.m_type, annType)) {
                 et = annType;
                 explicitTypes.push_back(et);
             }
@@ -911,7 +918,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
         }
         if (a.m_type) {
             TypeId annType = INVALID_TYPE_ID;
-            if (resolveAnnotationWithDiagnostic(m_actx, *a.m_type, annType)) {
+            if (m_actx.types().resolveAnnotationWithDiagnostic(*a.m_type, annType)) {
                 a.resultType = QualType::fromTypeId(annType);
             }
         }
@@ -922,7 +929,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
         elem = INVALID_TYPE_ID; // dtype выводится из инициализатора
     }
     if (elem == INVALID_TYPE_ID && node.arrayElementAnnotation) {
-        if (!resolveAnnotationWithDiagnostic(m_actx, *node.arrayElementAnnotation, elem)) {
+        if (!m_actx.types().resolveAnnotationWithDiagnostic(*node.arrayElementAnnotation, elem)) {
             m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
             return;
         }
@@ -931,7 +938,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
     // если это не тензорная аннотация.
     TypeId declaredElem = INVALID_TYPE_ID;
     if (elem == INVALID_TYPE_ID && node.m_type) {
-        if (!resolveAnnotationWithDiagnostic(m_actx, *node.m_type, declaredElem)) {
+        if (!m_actx.types().resolveAnnotationWithDiagnostic(*node.m_type, declaredElem)) {
             m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
             return;
         }
@@ -1144,8 +1151,8 @@ void ContainerTyper::materializeCallArrayLiterals(const CallExpr& call, TypeId f
         }
         coerceArrayInitToTarget(*const_cast<DictLiteralNode*>(static_cast<const DictLiteralNode*>(value)), target);
     };
-    if (call.callResolution.hasBoundArguments()) {
-        const std::span<const BoundArgument> boundArguments = call.callResolution.boundArguments();
+    if (ast::callSiteOf(call).hasBoundArguments()) {
+        const std::span<const BoundArgument> boundArguments = ast::callSiteOf(call).boundArguments();
         for (std::size_t i = 0; i < boundArguments.size(); ++i) {
             const BoundArgument& bound = boundArguments[i];
             if (!bound.isDefault()) {

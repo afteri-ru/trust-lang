@@ -29,7 +29,7 @@ appends a positional element whose value is a nested dictionary). For a mutable 
 A positional literal without specifying a type (`(1, 2, 3,)`) always creates a dictionary (`:Dictionary`). A dictionary is
 the only universal type: it can be cast to any other type, for which it is enough
 to pass it as an argument to the cast/constructor of the target type (see
-[Type conversion](type_system/)).
+[Type conversion](concept/)).
 
 ## Enumeration (:Enum) {#enum}
 
@@ -50,7 +50,7 @@ members is performed **by value**, not by position.
 
 Access to a member — through the type name: `Status.OK`. Classic methods (through the type name):
 `count()` (the number of members), `fromName(name)` (a member by name), `fromValue(value)` (a member by value).
-`fromName`/`fromValue` raise an **exception** (`trust::Error`) when no member matches — catchable
+`fromName()`/`fromValue()` raise an **exception** (`trust::Error`) when no member matches — catchable
 by a `{| ... |}` block; there is no default value on a miss (the value set of an enumeration is closed over
 its members).
 
@@ -58,7 +58,7 @@ Access to a member (`Status.OK`, `Data.i`) and the methods `count()`/`fromName()
 (example — [enumeration and variant](/en/playground/?file=enum_variant)).
 
 > An enumeration value can be **printed** with a format string (`@print("{}", c)`) — the **name of the
-> active member** is emitted (from the member table); a value with no matching member is printed as `<Type>`.
+> active member** is generated (from the member table); a value with no matching member is printed as `<Type>`.
 > Comparison of members (`==`, `!=`, `<`, `>`, `<=`, `>=` — always **by value**), `count()`,
 > `fromName()`, `fromValue()` and format-string printing are available.
 

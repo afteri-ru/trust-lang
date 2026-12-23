@@ -683,3 +683,100 @@ TEST_F(TrustLspTest, HandleDidOpen_DoesNotClearDiagnosticsOwnedByAnotherDocument
     EXPECT_NE(out.find("file://" + libPath), std::string::npos) << "owner must clear its stale module diagnostics\n" << out;
     EXPECT_NE(out.find("\"diagnostics\":[]"), std::string::npos) << out;
 }
+
+// LSP работает с in-memory source map: embedded-карта в генерируемом .cppt не нужна.
+TEST_F(TrustLspTest, HandleDidOpen_DoesNotEmbedSourceMapInCpp) {
+    openTrustFile();
+    const std::string cppPath = testCppDir + "/test.cppt";
+    ASSERT_TRUE(fs::exists(cppPath)) << cppPath;
+    std::ifstream ifs(cppPath);
+    const std::string cpp((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+    EXPECT_EQ(cpp.find("__debug_trust_source_map"), std::string::npos) << cpp;
+    EXPECT_EQ(cpp.find("section(\".debug_trust_map\")"), std::string::npos) << cpp;
+}
+
+// Navigation: клик по имени модуля открывает файл модуля (не .cppt и не пустоту).
+TEST_F(TrustLspTest, HandleDefinition_ModuleNameOpensModuleFile) {
+    std::ofstream(testSrcFile) << "\\\\stdcpp\\string();\nx := 1;\n";
+    openTrustFile();
+    const std::string fileUri = "file://" + testSrcFile;
+    json req = {{"jsonrpc", "2.0"},
+                {"id", 301},
+                {"method", "textDocument/definition"},
+                {"params", {{"textDocument", {{"uri", fileUri}}}, {"position", {{"line", 0}, {"character", 10}}}}}};
+    lsp->handleRequest(req);
+    json resp = transport.lastResponse();
+    ASSERT_FALSE(resp.is_discarded());
+    ASSERT_TRUE(resp.contains("result") && resp["result"].contains("uri")) << resp.dump();
+    EXPECT_NE(resp["result"]["uri"].get<std::string>().find("string.src"), std::string::npos) << resp.dump();
+}
+
+// Navigation: клик по extension-namespace `Str::` ведёт к определению класса `Str`
+// в области его определения (stdlib string.src).
+TEST_F(TrustLspTest, HandleDefinition_ExtensionNamespaceOpensClassDefinition) {
+    std::ofstream(testSrcFile) << "\\std();\nStr:: {\n    quoted(s: StrChar): StrChar := { return s; };\n};\n";
+    openTrustFile();
+    const std::string fileUri = "file://" + testSrcFile;
+    json req = {{"jsonrpc", "2.0"},
+                {"id", 302},
+                {"method", "textDocument/definition"},
+                {"params", {{"textDocument", {{"uri", fileUri}}}, {"position", {{"line", 1}, {"character", 1}}}}}};
+    lsp->handleRequest(req);
+    json resp = transport.lastResponse();
+    ASSERT_FALSE(resp.is_discarded());
+    ASSERT_TRUE(resp.contains("result") && resp["result"].contains("uri")) << resp.dump();
+    EXPECT_NE(resp["result"]["uri"].get<std::string>().find("builtin/string.src"), std::string::npos) << resp.dump();
+}
+
+// Navigation: клик по ключевым словам `return`/`if` ведёт на соответствующую строку .cppt.
+TEST_F(TrustLspTest, HandleDefinition_KeywordGoesToCppLine) {
+    std::ofstream(testSrcFile) << "\\std();\n@main(): Int32 := {\n    x := 1;\n    if (x > 0) {\n        return 0;\n    };\n    return 1;\n};\n";
+    openTrustFile();
+    const std::string fileUri = "file://" + testSrcFile;
+    const std::string cppPath = testCppDir + "/test.cppt";
+    ASSERT_TRUE(fs::exists(cppPath)) << cppPath;
+    std::ifstream ifs(cppPath);
+    const std::string cpp((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+    auto cppLineOf = [&](std::string_view needle) -> int {
+        std::size_t start = 0;
+        int line = 0;
+        while (start <= cpp.size()) {
+            const std::size_t nl = cpp.find('\n', start);
+            const std::string_view row = std::string_view(cpp).substr(start, nl == std::string::npos ? std::string_view::npos : nl - start);
+            if (row.find(needle) != std::string_view::npos) {
+                return line;
+            }
+            if (nl == std::string_view::npos) {
+                break;
+            }
+            start = nl + 1;
+            ++line;
+        }
+        return -1;
+    };
+    auto definitionAt = [&](int line, int character, int id) -> json {
+        json req = {{"jsonrpc", "2.0"},
+                    {"id", id},
+                    {"method", "textDocument/definition"},
+                    {"params", {{"textDocument", {{"uri", fileUri}}}, {"position", {{"line", line}, {"character", character}}}}}};
+        lsp->handleRequest(req);
+        return transport.lastResponse();
+    };
+    const int cppReturnLine = cppLineOf("return 0;");
+    const int cppIfLine = cppLineOf("if (x > 0)");
+    ASSERT_GE(cppReturnLine, 0);
+    ASSERT_GE(cppIfLine, 0);
+
+    {
+        json resp = definitionAt(4, 10, 303); // return 0;
+        ASSERT_TRUE(resp.contains("result") && resp["result"].contains("uri")) << resp.dump();
+        EXPECT_NE(resp["result"]["uri"].get<std::string>().find(".cppt"), std::string::npos) << resp.dump();
+        EXPECT_EQ(resp["result"]["range"]["start"]["line"].get<int>(), cppReturnLine) << resp.dump();
+    }
+    {
+        json resp = definitionAt(3, 6, 304); // if
+        ASSERT_TRUE(resp.contains("result") && resp["result"].contains("uri")) << resp.dump();
+        EXPECT_NE(resp["result"]["uri"].get<std::string>().find(".cppt"), std::string::npos) << resp.dump();
+        EXPECT_EQ(resp["result"]["range"]["start"]["line"].get<int>(), cppIfLine) << resp.dump();
+    }
+}

@@ -1,0 +1,22 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (issue 03): не-const метод на const `ref`-получателе (`@[reftype("ref")@] T^`)
+# — семантическая диагностика TrustLang с note про `@[const@]`, а не ошибка C++ на .cppt.
+\std();
+
+Box ::= :Class {
+  get(): Int32 := { return 1; };
+};
+
+useConst(b: @[reftype("ref")@] Box^): Int32 := {
+  return b.get();
+};
+
+@main(): Int32 := {
+  b := :Box();
+  return useConst(b);
+};
+# CHECK: error: mutating method 'get' cannot be called on a const receiver
+# CHECK: note: mark the method '@[const@]'
+# CHECK: fix-it: replace with '@[const@]
+# CHECK-NOT: internal compiler error

@@ -12,6 +12,7 @@
 #include "ast/declaration_ids.hpp"
 #include "ast/ident_name.hpp"
 #include "ast/ref_syntax.hpp"
+#include "ast/value_slots.hpp"
 #include "ast/value_state.hpp"
 #include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
@@ -340,7 +341,7 @@ namespace {
 [[nodiscard]] const AstNodeBase* unwrapElementValue(const AstNodeBase* node) {
     while (node != nullptr) {
         if (node->is<CallArgument>()) {
-            node = node->as<CallArgument>()->m_value.get();
+            node = ast::callArgumentValueOf(node);
             continue;
         }
         if (node->is<ElementMember>()) {
@@ -1033,10 +1034,7 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
         const auto& call = *node->as<CallExpr>();
         if (call.m_args) {
             for (const auto& arg : *call.m_args) {
-                const auto* value = arg.get();
-                if (value != nullptr && value->is<CallArgument>()) {
-                    value = value->as<CallArgument>()->m_value.get(); // named/default-bind argument
-                }
+                const AstNodeBase* value = ast::callArgumentValueOf(arg.get());
                 if (value != nullptr && value->is<FuncDecl>() && lambdaHasRefCapture(*value->as<FuncDecl>())) {
                     addLambdaEscape(fs, value);
                 } else if (value != nullptr) {

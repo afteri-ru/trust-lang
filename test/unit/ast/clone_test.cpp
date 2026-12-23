@@ -3,6 +3,7 @@
 // разделяемых поддеревьев и ремап ВСЕХ невладеющих ссылок (декларативный реестр в clone.cpp).
 #include "ast/ast_nodes.hpp"
 #include "ast/clone.hpp"
+#include "ast/value_slots.hpp"
 #include "ir/lowering.hpp"
 
 #include <gtest/gtest.h>
@@ -88,9 +89,9 @@ TEST(CloneTest, RemapsAllDeclaredNonOwningSlots) {
     EXPECT_EQ(retClone.m_funcDecl, &fnClone) << "JumpStmt::m_funcDecl";
 
     const auto& callClone = static_cast<const CallExpr&>(*out[4]);
-    ASSERT_TRUE(callClone.callResolution.hasBoundArguments());
-    ASSERT_EQ(callClone.callResolution.boundArgumentCount(), 1u);
-    EXPECT_EQ(callClone.callResolution.boundArguments()[0].value, identClone) << "CallExpr::boundArguments";
+    ASSERT_TRUE(ast::callSiteOf(callClone).hasBoundArguments());
+    ASSERT_EQ(ast::callSiteOf(callClone).boundArgumentCount(), 1u);
+    EXPECT_EQ(ast::callSiteOf(callClone).boundArguments()[0].value, identClone) << "CallExpr::boundArguments";
 
     const auto& argClone = static_cast<const Capture&>(*out[5]);
     EXPECT_EQ(argClone.resolvedDecl, declClone) << "Capture::resolvedDecl";

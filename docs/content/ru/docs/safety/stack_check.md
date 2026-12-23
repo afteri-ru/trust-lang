@@ -60,7 +60,6 @@ fib(n:BigInteger):Tuple(sum:BigInteger, fib:BigInteger) := {
 
 Защитный резерв задаётся `--stack-check-reserve=<байты>` (по умолчанию — рантайм-дефолт `8192`).
 Работающие примеры — [песочница fibonacci](/ru/playground/?file=fibonacci); готовые тесты контроля
-стека — `test/lit/.../e2e/stack/*`.
 
 ## Рантайм-функции контроля
 

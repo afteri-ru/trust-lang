@@ -4,6 +4,7 @@
 #include "semantic/verify/verify_typed_ast.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/binary_op.hpp"
+#include "ast/value_slots.hpp"
 #include "location/decl_id.hpp"
 #include "session/context.hpp"
 #include "types/type_system.hpp"
@@ -64,12 +65,10 @@ TEST_F(VerifyTypedAstTest, ValidMinimalTreePasses) {
 
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
     call->m_args = std::vector<AstNodePtr>{std::make_shared<IdentName>("x")};
-    call->selection.callee = syntheticDeclId(0x1234u, "test.function");
-    call->selection.effectiveSignature = sig;
-    call->selection.axes = CallAxes{};
+    call->selection = rawCallSelection(syntheticDeclId(0x1234u, "test.function"), sig, CallAxes{}, INVALID_TYPE_ID);
     {
         CallableOverload record;
-        record.decl = call->selection.callee;
+        record.decl = ast::callSiteOf(*call).callee();
         record.signature = sig;
         m_types->callables().add(std::move(record));
     }
@@ -98,10 +97,7 @@ TEST_F(VerifyTypedAstTest, ResolvedOperatorWithCalleePasses) {
     add->m_op = BinaryOp::Add;
     add->resultType = q(i32);
     add->m_overflowCheck = false;
-    add->selection.callee = syntheticDeclId(0x1234u, "test.operator");
-    add->selection.effectiveSignature = sig;
-    add->selection.methodOwner = i32;
-    add->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator};
+    add->selection = rawCallSelection(syntheticDeclId(0x1234u, "test.operator"), sig, CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator}, i32);
     add->callResolution.setArgumentCasts({i32});
     EXPECT_EQ(verify({add}), std::nullopt);
 }
@@ -113,8 +109,7 @@ TEST_F(VerifyTypedAstTest, ResolvedOperatorWithoutCalleeFails) {
     add->m_op = BinaryOp::Add;
     add->resultType = q(i32);
     add->m_overflowCheck = false;
-    add->selection.effectiveSignature = sig;
-    add->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator};
+    add->selection = rawCallSelection(DeclId{}, sig, CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator}, INVALID_TYPE_ID);
     add->callResolution.setArgumentCasts({i32});
     const auto failure = verify({add});
     ASSERT_TRUE(failure.has_value());
@@ -124,8 +119,8 @@ TEST_F(VerifyTypedAstTest, ResolvedOperatorWithoutCalleeFails) {
 TEST_F(VerifyTypedAstTest, OperatorCallWithoutCalleeFails) {
     const TypeId i32 = m_types->read().getType(type::Int32);
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("obj"));
-    call->selection.effectiveSignature = m_types->interner().getOrCreateFunctionType(i32, {});
-    call->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator};
+    call->selection = rawCallSelection(DeclId{}, m_types->interner().getOrCreateFunctionType(i32, {}), CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator},
+                                       INVALID_TYPE_ID);
     const auto failure = verify({call});
     ASSERT_TRUE(failure.has_value());
     EXPECT_NE(failure->find("CallExpr::selection.callee"), std::string::npos);
@@ -134,12 +129,11 @@ TEST_F(VerifyTypedAstTest, OperatorCallWithoutCalleeFails) {
 TEST_F(VerifyTypedAstTest, RuntimeDispatchAlternativeWithoutCalleeFails) {
     const TypeId i32 = m_types->read().getType(type::Int32);
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("obj"));
-    call->selection.callee = syntheticDeclId(0x1234u, "test.method");
-    call->selection.axes = CallAxes{};
+    call->selection = rawCallSelection(syntheticDeclId(0x1234u, "test.method"), INVALID_TYPE_ID, CallAxes{}, INVALID_TYPE_ID);
     call->runtimeDispatch.kind = RuntimeDispatchKind::kVariant;
     RuntimeDispatchAlternative alternative;
     alternative.alternative = i32;
-    alternative.signature = m_types->interner().getOrCreateFunctionType(i32, {});
+    alternative.selection = rawCallSelection(DeclId{}, m_types->interner().getOrCreateFunctionType(i32, {}), CallAxes{}, INVALID_TYPE_ID);
     call->runtimeDispatch.alternatives.push_back(alternative);
     const auto failure = verify({call});
     ASSERT_TRUE(failure.has_value());
@@ -218,8 +212,7 @@ TEST_F(VerifyTypedAstTest, OverflowWithoutClassificationFails) {
 TEST_F(VerifyTypedAstTest, CallArgCastsSizeMismatchFails) {
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
     call->m_args = std::vector<AstNodePtr>{std::make_shared<IdentName>("a"), std::make_shared<IdentName>("b")};
-    call->selection.callee = syntheticDeclId(0x1234u, "test.function");
-    call->selection.axes = CallAxes{};
+    call->selection = rawCallSelection(syntheticDeclId(0x1234u, "test.function"), INVALID_TYPE_ID, CallAxes{}, INVALID_TYPE_ID);
     call->callResolution.setArgumentCasts({m_types->read().getType(type::Int32)});
     const auto failure = verify({call});
     ASSERT_TRUE(failure.has_value());
@@ -229,9 +222,8 @@ TEST_F(VerifyTypedAstTest, CallArgCastsSizeMismatchFails) {
 TEST_F(VerifyTypedAstTest, UnregisteredCalleeFails) {
     const TypeId i32 = m_types->read().getType(type::Int32);
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
-    call->selection.callee = syntheticDeclId(0x1234u, "test.unregistered");
-    call->selection.effectiveSignature = m_types->interner().getOrCreateFunctionType(i32, {});
-    call->selection.axes = CallAxes{};
+    call->selection =
+        rawCallSelection(syntheticDeclId(0x1234u, "test.unregistered"), m_types->interner().getOrCreateFunctionType(i32, {}), CallAxes{}, INVALID_TYPE_ID);
     const auto failure = verify({call});
     ASSERT_TRUE(failure.has_value());
     EXPECT_NE(failure->find("not registered as Callable"), std::string::npos);
@@ -240,8 +232,7 @@ TEST_F(VerifyTypedAstTest, UnregisteredCalleeFails) {
 TEST_F(VerifyTypedAstTest, CallWithoutCalleeFails) {
     const TypeId i32 = m_types->read().getType(type::Int32);
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
-    call->selection.effectiveSignature = m_types->interner().getOrCreateFunctionType(i32, {});
-    call->selection.axes = CallAxes{};
+    call->selection = rawCallSelection(DeclId{}, m_types->interner().getOrCreateFunctionType(i32, {}), CallAxes{}, INVALID_TYPE_ID);
     const auto failure = verify({call});
     ASSERT_TRUE(failure.has_value());
     EXPECT_NE(failure->find("CallExpr::selection.callee"), std::string::npos);
@@ -250,7 +241,7 @@ TEST_F(VerifyTypedAstTest, CallWithoutCalleeFails) {
 TEST_F(VerifyTypedAstTest, DeclaredConversionWithoutCalleeFails) {
     auto neg = std::make_shared<Binary>(ParserToken::Kind::LogicalOp, nullptr, std::make_shared<IdentName>("x"));
     neg->m_op = BinaryOp::LogicalNot;
-    neg->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kConversion};
+    neg->selection = rawCallSelection(DeclId{}, INVALID_TYPE_ID, CallAxes{CallSyntax::kDirect, CallCalleeKind::kConversion}, INVALID_TYPE_ID);
     const auto failure = verify({neg});
     ASSERT_TRUE(failure.has_value());
     EXPECT_NE(failure->find("selection.callee"), std::string::npos);
@@ -258,7 +249,7 @@ TEST_F(VerifyTypedAstTest, DeclaredConversionWithoutCalleeFails) {
 
 TEST_F(VerifyTypedAstTest, CallSignatureMustBeFunctionType) {
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
-    call->selection.effectiveSignature = m_types->read().getType(type::Int32); // не функциональный тип
+    call->selection = rawCallSelection(DeclId{}, m_types->read().getType(type::Int32), CallAxes{}, INVALID_TYPE_ID); // не функциональный тип
     const auto failure = verify({call});
     ASSERT_TRUE(failure.has_value());
     EXPECT_NE(failure->find("selection.effectiveSignature"), std::string::npos);
@@ -266,7 +257,7 @@ TEST_F(VerifyTypedAstTest, CallSignatureMustBeFunctionType) {
 
 TEST_F(VerifyTypedAstTest, CallTemplateArgumentsInvalidFails) {
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
-    call->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kAggregate};
+    call->selection = rawCallSelection(DeclId{}, INVALID_TYPE_ID, CallAxes{CallSyntax::kDirect, CallCalleeKind::kAggregate}, INVALID_TYPE_ID);
     call->callResolution.setTemplateArguments({INVALID_TYPE_ID});
     const auto failure = verify({call});
     ASSERT_TRUE(failure.has_value());
@@ -275,8 +266,8 @@ TEST_F(VerifyTypedAstTest, CallTemplateArgumentsInvalidFails) {
 
 TEST_F(VerifyTypedAstTest, AggregateCallWithCalleeFails) {
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("T"));
-    call->selection.callee = syntheticDeclId(0x1234u, "test.aggregate");
-    call->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kAggregate};
+    call->selection = rawCallSelection(syntheticDeclId(0x1234u, "test.aggregate"), INVALID_TYPE_ID, CallAxes{CallSyntax::kDirect, CallCalleeKind::kAggregate},
+                                       INVALID_TYPE_ID);
     const auto failure = verify({call});
     ASSERT_TRUE(failure.has_value());
     EXPECT_NE(failure->find("kAggregate"), std::string::npos);
@@ -286,12 +277,11 @@ TEST_F(VerifyTypedAstTest, QualifiedStaticWithoutOwnerFails) {
     const TypeId i32 = m_types->read().getType(type::Int32);
     const TypeId sig = m_types->interner().getOrCreateFunctionType(i32, {});
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("C::make"));
-    call->selection.callee = syntheticDeclId(0x1234u, "test.static");
-    call->selection.effectiveSignature = sig;
-    call->selection.axes = CallAxes{CallSyntax::kQualifiedStatic, CallCalleeKind::kFunction};
+    call->selection =
+        rawCallSelection(syntheticDeclId(0x1234u, "test.static"), sig, CallAxes{CallSyntax::kQualifiedStatic, CallCalleeKind::kFunction}, INVALID_TYPE_ID);
     {
         CallableOverload record;
-        record.decl = call->selection.callee;
+        record.decl = ast::callSiteOf(*call).callee();
         record.signature = sig;
         m_types->callables().add(std::move(record));
     }
@@ -303,14 +293,14 @@ TEST_F(VerifyTypedAstTest, QualifiedStaticWithoutOwnerFails) {
 TEST_F(VerifyTypedAstTest, IndirectCallWithoutCalleeIsValid) {
     const TypeId i32 = m_types->read().getType(type::Int32);
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
-    call->selection.effectiveSignature = m_types->interner().getOrCreateFunctionType(i32, {});
-    call->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kIndirect};
+    call->selection = rawCallSelection(DeclId{}, m_types->interner().getOrCreateFunctionType(i32, {}), CallAxes{CallSyntax::kDirect, CallCalleeKind::kIndirect},
+                                       INVALID_TYPE_ID);
     EXPECT_EQ(verify({call}), std::nullopt);
 }
 
 TEST_F(VerifyTypedAstTest, CallExplicitTemplateArgsRequiredWithoutArgsFails) {
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
-    call->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kAggregate};
+    call->selection = rawCallSelection(DeclId{}, INVALID_TYPE_ID, CallAxes{CallSyntax::kDirect, CallCalleeKind::kAggregate}, INVALID_TYPE_ID);
     call->callResolution.setExplicitTemplateArgsRequired(true);
     const auto failure = verify({call});
     ASSERT_TRUE(failure.has_value());
@@ -319,7 +309,7 @@ TEST_F(VerifyTypedAstTest, CallExplicitTemplateArgsRequiredWithoutArgsFails) {
 
 TEST_F(VerifyTypedAstTest, CallNativeOverloadResolvedWithoutSignatureFails) {
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
-    call->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kAggregate};
+    call->selection = rawCallSelection(DeclId{}, INVALID_TYPE_ID, CallAxes{CallSyntax::kDirect, CallCalleeKind::kAggregate}, INVALID_TYPE_ID);
     call->callResolution.setNativeOverloadResolved(true);
     const auto failure = verify({call});
     ASSERT_TRUE(failure.has_value());
@@ -328,7 +318,7 @@ TEST_F(VerifyTypedAstTest, CallNativeOverloadResolvedWithoutSignatureFails) {
 
 TEST_F(VerifyTypedAstTest, CallBoundArgumentNullValueFails) {
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
-    call->selection.axes = CallAxes{};
+    call->selection = rawCallSelection(DeclId{}, INVALID_TYPE_ID, CallAxes{}, INVALID_TYPE_ID);
     call->callResolution.setBoundArguments(std::vector<BoundArgument>{BoundArgument{nullptr, DeclId{}}});
     const auto failure = verify({call});
     ASSERT_TRUE(failure.has_value());
@@ -337,7 +327,7 @@ TEST_F(VerifyTypedAstTest, CallBoundArgumentNullValueFails) {
 
 TEST_F(VerifyTypedAstTest, RefTakeArgumentCastsMismatchFails) {
     auto take = std::make_shared<RefTakeExpr>(ParserToken::Kind::RefTakeExpr);
-    take->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator};
+    take->selection = rawCallSelection(DeclId{}, INVALID_TYPE_ID, CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator}, INVALID_TYPE_ID);
     const auto failure = verify({take});
     ASSERT_TRUE(failure.has_value());
     EXPECT_NE(failure->find("argumentCasts"), std::string::npos);
@@ -346,8 +336,8 @@ TEST_F(VerifyTypedAstTest, RefTakeArgumentCastsMismatchFails) {
 TEST_F(VerifyTypedAstTest, DictLiteralArgumentCastsSizeMismatchFails) {
     const TypeId i32 = m_types->read().getType(type::Int32);
     auto dict = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral);
-    dict->selection.callee = syntheticDeclId(0x1234u, "test.ctor");
-    dict->selection.effectiveSignature = m_types->interner().getOrCreateFunctionType(i32, {i32});
+    dict->selection =
+        rawCallSelection(syntheticDeclId(0x1234u, "test.ctor"), m_types->interner().getOrCreateFunctionType(i32, {i32}), CallAxes{}, INVALID_TYPE_ID);
     dict->callResolution.setArgumentCasts({i32, i32});
     const auto failure = verify({dict});
     ASSERT_TRUE(failure.has_value());

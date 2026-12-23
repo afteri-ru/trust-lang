@@ -14,6 +14,7 @@
 #include "types/type_id.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 #include <vector>
 
@@ -108,6 +109,25 @@ enum class CallEllipsisRejection {
     }
     return CallEllipsisRejection::kNone;
 }
+
+/// Типизированная форма вызова для единой политики многоточия (тексты диагностик — в одном маппинге).
+enum class CallEllipsisForm : std::uint8_t {
+    kFunction,       ///< свободная/статическая функция (`name`)
+    kMethod,         ///< метод/type-scope расширение (`name`, `owner` — тип-владелец)
+    kOperatorMember, ///< `()`-оператор значения (`name` — тип-владелец)
+    kUnsupported,    ///< форма без разворота (`name` — метка формы)
+};
+
+/// ЕДИНАЯ политика многоточия вызова ([fact.single-derivation]): классификация `classifyCallEllipsis` +
+/// форменная диагностика отказа одним маппингом + очистка элементов (`discardCallEllipsisElements`).
+/// true — многоточие допустимо (kNone); false — диагностика выдана.
+[[nodiscard]] bool acceptCallEllipsis(AnalysisContext& actx, CallExpr& call, const EllipsisInfo& info, CallEllipsisForm form, bool namedOrDefaults,
+                                      bool generic, std::size_t signatureCount, std::string_view name, std::string_view owner = {});
+
+/// Тот же маппинг для формы без `CallExpr` (операторы `[]`/`[]=`): диапазон диагностики + список
+/// аргументов; элементы-многоточия вычищаются из `args` (единая диагностика форм).
+[[nodiscard]] bool acceptCallEllipsis(AnalysisContext& actx, MapperRange range, std::vector<AstNodePtr>& args, const EllipsisInfo& info, CallEllipsisForm form,
+                                      bool namedOrDefaults, bool generic, std::size_t signatureCount, std::string_view name, std::string_view owner = {});
 
 /// Единая очистка аргументов вызова от многоточия ([fact.single-derivation]): `call.m_args` (q отсутствует — no-op).
 void discardCallEllipsisElements(CallExpr& call);

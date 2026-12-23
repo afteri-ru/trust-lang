@@ -5,4 +5,4 @@
     f := [](x : Int32 = 1) : Int32 { return x; };
     y := f();
 }
-# CHECK: error: functional value expects at least 1 argument(s), got 0
+# CHECK: error: no matching overload for function value with 0 argument(s)

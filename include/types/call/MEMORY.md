@@ -2,7 +2,7 @@
 
 > scope: include/types/call (+ src/types)
 > role: persistent-memory
-> last_reviewed: 2026-12-23
+> last_reviewed: 2026-12-24
 > review_period: 30
 
 ## Architecture
@@ -15,10 +15,11 @@
 
 ## Facts and invariants
 
+- **⚠ Результат выбора — идентичность, а не позиция ([fact.no-ordinal-coupling]/[call.single-entity-and-axes]):** `OverloadCandidate::identity` (`DeclId`) → `OverloadResolution::chosenIdentity`; полей `chosenIndex`/`declIndex` нет — выбранный кандидат сопоставляется по идентичности (два объявления могут делить один `TypeId`). Конвейер семантики держит ОДИН контейнер кандидатов выбора (`std::vector<OverloadCandidate>`), привязки — по ключу `DeclId` (`std::map<DeclId, BoundCallArguments>`), восстановление `CallCandidate` (оси/владелец) — по `DeclId` из исходного набора.
 - **⚠ Уровень предпочтения ([call.single-resolver]):** `OverloadPreference { kNormal, kSupersede }`; `kSupersede` —
   член типа, помеченный `@[supersede@]` (`CallableOverload::isSupersede`), побеждает заменяемый член
-  (обычные члены и type-scope расширения ранжируются вместе как `kNormal`). `resolvedPreference`/
-  `suppressedLowerTier` — факты результата выбора.
+  (обычные члены и type-scope расширения ранжируются вместе как `kNormal`). Уровень предпочтения не
+  хранится в результате: он читается из записи выбранного кандидата (единственный владелец факта).
 
 - **⚠ Вывод из целевого типа (`expectedReturn`) и rank-хелперы:** `unifyTemplateSignature(...,
   expectedReturn)` делает фазу цели (`returnType ~ target`) до аргументной; привязки из цели помечены
@@ -64,8 +65,15 @@
 - **⚠ Template-aware MEMBER-кандидат — неявный объект:** у generic-оператора member-формы `arguments[0]` —
   получатель; унификация идёт по `arguments[1..]`, объект ранжируется отдельным компонентом, а в
   `instantiateCallSignature` передаётся срез без объекта (иначе сдвиг pack-позиции).
+- **⚠ Один владелец производного правила — `function_type_match.hpp`:** арность вызова по
+  сигнатуре — `signatureAcceptsArgCount(fd, provided[, minimumArgs])` (variadic/pack открывают
+  хвост; `minimumArgs` — минимум явных позиций при опущенных default-слотах), форма сигнатуры —
+  `signatureShapesEqual` + нормализация `normalizedShapeType` (оба написания void, `desugaredTypeId`).
+  Ими пользуются `selectCallCandidate`, `unifyTemplateSignature`, структурные границы (`~~`/`<~~`)
+  и семантика вызова (локальных дублей правила арности/сравнения формы нет).
 - **⚠ Селекция READ-ONLY:** `selectCallCandidate` — только `TypeReadModel&`; `effectiveSig` строит только
-  `resolveCall`.
+  `resolveCall`. Вырожденный набор (одна сигнатура) идёт ТЕМ ЖЕ `resolveCall` (`makeSoleOutcome`),
+  ручной сборки `OverloadResolution` нет ([call.single-resolver]).
 - **⚠ `:Any` — КОНКРЕТНЫЙ тип:** `Any→Any` exact, `Any→concrete` not viable; цель `:Any` принимает
   любой тип (кроме closure), включая ссылочные (`shared<T>→Any`), и НЕ проходит через `refConversionRule`
   (иначе ref-таблица отбрасывает ref→value-`Any`); `INVALID`-аргумент остаётся Any-like. Bound-путь — тот же
@@ -175,7 +183,7 @@
   namespace-блок (`std:: { … }`), получает имя `ns::_eq_` и НЕ находится потребителем. Поэтому операторы
   `std::string` объявлены в `stdcpp/string.src` на верхнем уровне модуля. Тела-less free-оператор над
   нативным типом помечается нативной привязкой (`FuncDecl::m_bindsNativeCpp`) → кодоген не эмитит ни
-  реализацию, ни делегатор; результат несёт `ResolvedUserOperator::native`, и вызов эмитится ИНФИКСОМ
+  реализацию, ни делегатор; нативность вызов читает из объявления выбранной идентичности (`CallSelection::callee`), и вызов эмитится ИНФИКСОМ
   (C++20 переписывает `!=`/`<`/… из `==`/`<=>`; явный `operator!=(…)` не существует).
 
 - **⚠ Нативный ссылочный параметр (`ref`/dependent, C++ `T&`) биндится в ранжировании по pointee**

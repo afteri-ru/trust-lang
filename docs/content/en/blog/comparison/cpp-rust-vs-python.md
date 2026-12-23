@@ -7,7 +7,7 @@ tags: [python, c++, rust, syntax, comparison, programming-languages, ai]
 
 Articles analyzing the phenomenon of Python periodically appear on Habr — how one of the slowest programming languages became the king of neural networks, and the answer is always the same: thanks to a simple syntax and a developed ecosystem. But the ecosystem of C++ is significantly larger and richer, so it is not the ecosystem, and only the syntax remains. And if the problem really is the syntax, then there should also be an answer to another question: why did C++ **not** become the basis for research in this (or any other) area?
 
-Earlier I already approached the question of an empirical assessment of the complexity of the syntax of programming languages, so to speak "head-on": to take the [source code of a compiler and look at how many lines in it are occupied by the syntax analyzer](/en/blog/programming/complex-prog/). After all, the more complex the syntax, the more code is needed to recognize it. And hundreds of thousands of lines of code just for analyzing the syntax of C++ are measurable evidence of what a monster C++ has turned into over forty years of development.
+Earlier I already approached the question of an empirical assessment of the complexity of the syntax of programming languages, so to speak "head-on": to take the [source code of a compiler and look at how many lines in it are occupied by the syntax compiler](/en/blog/programming/complex-prog/). After all, the more complex the syntax, the more code is needed to recognize it. And hundreds of thousands of lines of code just for analyzing the syntax of C++ are measurable evidence of what a monster C++ has turned into over forty years of development.
 
 But there is another way to assess the same thing — moreover, a much simpler and more accessible one, and without a single line of code base analysis. And this way gives an unexpectedly precise answer to the question of why it is Python that became the standard in machine learning, despite its reputation as a "slow" language.
 
@@ -87,7 +87,7 @@ for batch in dataloader:
     optimizer.step()
 ```
 
-Here every word is from his professional vocabulary. `for`, `loss`, `backward`, `step` — this is mathematics written as code. The system details (`event loop`, `GIL`, `reference counting`) have no keywords here, because Python deliberately removed them from the syntax.
+Here every word is from his professional vocabulary. `for`, `loss`, `backward()`, `step` — this is mathematics written as code. The system details (`event loop`, `GIL`, `reference counting`) have no keywords here, because Python deliberately removed them from the syntax.
 
 And here is how the analogous fragment would look in C++:
 
@@ -157,7 +157,7 @@ for batch in dataloader:
         raise
 ```
 
-And even in this case Python remains in the applied vocabulary: loss, backward, step, isfinite — all of this is mathematics and the domain area. The system details (RuntimeError, zero_grad) appear only in the `except` blocks — that is, in exceptional situations, and not in the main flow of the logic. Whereas in C++ the low-level system terms (`std::isfinite`, `std::lock_guard`, `dynamic_cast`, `static_cast`) stand right in the main flow, next to `loss` and `backward`.
+And even in this case Python remains in the applied vocabulary: loss, backward, step, isfinite — all of this is mathematics and the domain area. The system details (RuntimeError, zero_grad) appear only in the `except` blocks — that is, in exceptional situations, and not in the main flow of the logic. Whereas in C++ the low-level system terms (`std::isfinite`, `std::lock_guard`, `dynamic_cast`, `static_cast`) stand right in the main flow, next to `loss` and `backward()`.
 
 A slightly different situation is obtained with a program in Rust:
 
@@ -175,7 +175,7 @@ for batch in &dataloader {
 }
 ```
 
-This variant reads *almost* as easily as Python — `for`, `loss`, `backward`, `step` remain in place. But the system vocabulary still leaks through: the `&` before each argument is an explicit borrow, which the *borrow checker* requires to be always designated. The `?` after each call is an explicit handling of `Result<T, E>`, which cannot be silently ignored. And practically any specialist of the domain area (i.e. a non-professional programmer) will stumble precisely here: not on the logic of machine learning, but on why one cannot write simply `classifier.forward(batch.features)`.
+This variant reads *almost* as easily as Python — `for`, `loss`, `backward()`, `step` remain in place. But the system vocabulary still leaks through: the `&` before each argument is an explicit borrow, which the *borrow checker* requires to be always designated. The `?` after each call is an explicit handling of `Result<T, E>`, which cannot be silently ignored. And practically any specialist of the domain area (i.e. a non-professional programmer) will stumble precisely here: not on the logic of machine learning, but on why one cannot write simply `classifier.forward(batch.features)`.
 
 The very same Rust code with explicit management of ownership, synchronization and error handling:
 
@@ -272,5 +272,5 @@ In short, it looks something like this:
 
 Disputes of "Python vs C++" or "C++ vs Rust" are traditionally conducted in terms of performance, type safety or the size of the ecosystem. But there is one more dimension that is rarely named explicitly: **for whom is the syntax of the language designed?**
 
-When a non-programmer reads Python code and understands it without immersion in runtime details — this is not an accident, but the result of the language design. When a C++ programmer writes `[[nodiscard]] constexpr auto compute() noexcept` — every word is addressed to the compiler. This is not bad: it is an honest record of system guarantees, but it is not an applied, but a system vocabulary.
+When a non-programmer reads Python code and understands it without immersion in runtime details — this is not an accident, but the result of the language design. When a C++ programmer writes `[[nodiscard]] constexpr auto compute noexcept` — every word is addressed to the compiler. This is not bad: it is an honest record of system guarantees, but it is not an applied, but a system vocabulary.
 

@@ -23,7 +23,7 @@ trust_component(semantic
         typer/binary_typer.cpp typer/container_typer.cpp typer/var_typer.cpp typer/call_typer.cpp typer/call_resolver.cpp
         typer/method_call_typer.cpp typer/ellipsis.cpp typer/ref_typer.cpp typer/access_resolver.cpp
         typer/extension_lookup.cpp typer/variant_access.cpp typer/bound_extensions.cpp typer/closed_dispatch.cpp
-        typer/operator_check.cpp typer/operator_resolve.cpp typer/tensor_method_signature.cpp
+        typer/operator_check.cpp typer/operator_resolve.cpp typer/tensor_method_signature.cpp typer/format_call.cpp
         verify/verify_typed_ast.cpp verify/provider_check.cpp verify/trust_analyzer.cpp verify/lint.cpp verify/format_check.cpp
         verify/representation_checks.cpp verify/ast_checks.cpp
         verify/naming.cpp

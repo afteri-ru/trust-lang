@@ -145,7 +145,8 @@ function transpileSource(sourceFile, tempDir, compilerPath, workspaceFolder) {
     const args = [
         sourceFile,
         '--emit-cpp', cppFile,
-        '--temp-dir', tempDir
+        '--temp-dir', tempDir,
+        '-fsourcemap'
     ];
 
     try {

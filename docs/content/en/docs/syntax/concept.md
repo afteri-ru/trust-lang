@@ -62,7 +62,7 @@ is executed as a whole and is terminated by a semicolon `;`. A code block return
 of its last statement; the type of that value can be restricted explicitly: `{ ... }:Type`.
 
 > **Status:** returning a block value and the `{ ... }:Type` annotation are target behaviour; in the
-> current codegen a block is emitted as a statement (see `docs/status`).
+> current compiler a block is generated as a statement (see `docs/status`).
 
 Code blocks are used to limit the scope of variables (see
 [Code hierarchy](../syntax/hierarchy/)) and can be named — then they act as local

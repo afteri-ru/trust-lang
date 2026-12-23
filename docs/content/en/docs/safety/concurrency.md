@@ -76,8 +76,8 @@ Tasks can be started on the pool and awaited as one unit through `AsyncPool` met
 | `co_await pool.when_any(a, b)` | the first SUCCESSFULLY completed task wins, the rest get `requestStop()`, but awaiting completes after ALL finish (a running frame is never destroyed) |
 
 Arguments are task values (moved in): it is convenient to create them as temporaries at the call site
-(`pool.when_all(one(), two())`); a named task is passed with the move-expression `(a :=: _)` or `@move(a)`
-(emits `std::move(a)`). The pool must outlive every started task. If no `when_any` task completes
+(`pool.when_all(one, two)`); a named task is passed with the move-expression `(a :=: _)` or `@move(a)`
+(generates `std::move(a)`). The pool must outlive every started task. If no `when_any` task completes
 successfully, that is not a "silent success": the first error is thrown (or `OperationCancelled` if all were cancelled).
 
 ## POSIX threads (pthread) {#threads}
@@ -99,8 +99,8 @@ typed.
 | `ThreadJob` | `trust::ThreadJob` | job instance: body + error-delivery policy |
 | `ThreadJob::create(fn, args...)` | `trust::ThreadJob::create<F, Args...>` | assemble a job; the body must return `Void` |
 | `ThreadJob::createGuarded(fn, on_error, args...)` | `trust::ThreadJob::createGuarded<F, H, Args...>` | job with a body error handler |
-| `PThread` | `trust::PThread` | RAII handle: `join()`, `detach()`, `joinable^()`; `PThread::spawn(...)` |
-| `ThreadAttributes` | `trust::ThreadAttributes` | launch attributes: `stackSize`, `name`, `detached` |
+| `PThread` | `trust::PThread` | RAII handle: `join()`, `detach()`, `joinable^`; `PThread::spawn(...)` |
+| `ThreadAttributes()` | `trust::ThreadAttributes` | launch attributes: `stackSize`, `name`, `detached` |
 
 ```python
 \std();
@@ -178,8 +178,8 @@ language contract does not change.
 The coroutine marker is the `@[coroutine@]` attribute: on a **function** it makes the body coroutine,
 on a **type/template** it declares a frame type (its instances are the return of a coroutine function;
 an instance is a `co_await` operand only with the `awaitable` capability, and a value stream only with
-`yieldable`). The frame type is declared explicitly (`f(): AsyncTask<T>` /
-`AsyncGenerator<T>` / `SyncGenerator<T>`); `@[coroutine@] f(): Int32` is an error (no frame type).
+`yieldable`). The frame type is declared explicitly (`f: AsyncTask<T>` /
+`AsyncGenerator<T>` / `SyncGenerator<T>`); `@[coroutine@] f: Int32` is an error (no frame type).
 `|*| v |*|` is the `co_await` expression (the result is the element type of the frame type),
 `|^| v |^|` → `co_yield`, a return in an `@[coroutine@]` function → `co_return`; `await`/`yield`
 outside `@[coroutine@]` is an error. `when_all`/`when_any`, cancellation (`OperationCancelled`) and

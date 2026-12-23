@@ -1,0 +1,21 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# [ice.only-unreachable]: многоточие в индексах оператора `[]` диагностируется форменно
+# (`SemanticEllipsis`), а не доходит узлом `Ellipsis` до кодогенерации.
+\std();
+
+C ::= :Class{
+    v: Int32 := 0;
+    _getitem_(i: Int32): Int32 := { return i; };
+};
+
+@main(): Int32 := {
+    c := C();
+    a := c[...];
+    b := c[1, ...];
+    return a + b;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error: ellipsis in arguments is not supported for a member operator '[]'
+# CHECK: error: ellipsis in arguments is not supported for a member operator '[]'

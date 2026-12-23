@@ -7,6 +7,15 @@
 Сборка и запуск локального сайта и песочницы, а также публикация статического сайта
 на GitHub выполняются двумя скриптами из каталога `docs/`:
 
+**Требования к окружению** (без них сборка сайта не работает):
+
+- **Hugo extended** `>= 0.158.0` (SCSS + ключи конфигурации `label`/`Direction`);
+- **Go** — Docsy подключается как Hugo-модуль и загружается через бинарник `go`
+  (`hugo mod graph`); без `go` hugo падает с `binary with name "go" not found in PATH`;
+- **Node.js + `npm install`** в `docs/` — PostCSS (`postcss-cli`, `autoprefixer`) из
+  `package.json`, которым Docsy обрабатывает `scss/main.css`;
+- собранные `_build/trust-lsp` и `_build/trust-playground`.
+
 - **`site_playground_run.sh`** — локальная среда разработчика: запускает балансировщик
   и воркер `trust-playground`, поднимает `hugo server` для просмотра сайта. Контент сайта
   (фрагмент playground с локальным URL и статику) генерирует **единый `site_build.sh`**

@@ -12,6 +12,7 @@
 #include "ast/owned_walk.hpp"
 #include "ast/token.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "attrs/attr.hpp"
 #include "diag/options.hpp"
 #include "diag/registry.hpp"
@@ -48,16 +49,11 @@ struct LlvmgenDiagnosticsRegistrar {
 const LlvmgenDiagnosticsRegistrar kLlvmgenDiagnostics;
 
 const AstNodeBase* argumentValue(const AstNodePtr& node) {
-    if (!node) {
-        return nullptr;
+    const AstNodeBase* value = ast::callArgumentValueOf(node.get());
+    if (value != nullptr && value->is<ElementMember>()) {
+        return value->as<ElementMember>()->m_value.get();
     }
-    if (node->is<CallArgument>()) {
-        return node->as<CallArgument>()->m_value.get();
-    }
-    if (node->is<ElementMember>()) {
-        return node->as<ElementMember>()->m_value.get();
-    }
-    return node.get();
+    return value;
 }
 
 // Decode TrustLang string-literal escape sequences (raw literal text keeps `\n` as two chars).
@@ -396,13 +392,14 @@ class Lowerer {
         const std::string_view callee = call.m_callee->as<IdentName>()->text();
         // Категория callee (runtime-символ) — свойство записи `Callable` по `selection.callee` ([call.single-entity-and-axes]),
         // а не разбор текста вызова.
-        const BuiltinOp* builtin = call.selection.callee.isValid() ? m_services.readTypes().callables().builtinOpOf(call.selection.callee) : nullptr;
+        const BuiltinOp* builtin =
+            ast::callSiteOf(call).callee().isValid() ? m_services.readTypes().callables().builtinOpOf(ast::callSiteOf(call).callee()) : nullptr;
         const std::optional<RuntimeSymbolId> runtimeSymbol = builtin != nullptr ? builtin->runtime() : std::nullopt;
         if (!runtimeSymbol.has_value() || *runtimeSymbol != RuntimeSymbolId::kTrustPrint) {
             report(call, std::format("call to '{}'", callee));
             return false;
         }
-        if (call.callResolution.hasBoundArguments()) {
+        if (ast::callSiteOf(call).hasBoundArguments()) {
             report(call, "bound/default call arguments");
             return false;
         }

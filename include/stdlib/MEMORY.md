@@ -72,7 +72,9 @@
 - **⚠ `stdcpp/string` — интероп со строковыми семействами:** методы `append/find/rfind/compare/replace/insert/
   assign/starts_with/ends_with/contains` имеют перегрузки для `StrChar` (он ПРОИЗВОДЕН от `std::basic_string<char>`
   = `std::string`, поэтому C++-приёмник берёт его без срезки; анализатор требует ТОЧНЫЙ тип параметра); плюс
-  свободный `_add_` для `std::string` (встроенный примитив `+` покрывает только семейства StrChar).
+  свободные `_iadd_` и сравнения `_eq_/_ne_/_lt_/_gt_/_le_/_ge_` для `std::string` × `std::string`/
+  `StrChar` (встроенный примитив `+`/`+=` и сравнения покрывают только семейства StrChar; глобальной
+  неявной конверсии семейств строк нет; `+` с `StrChar` не перегружается — `append`/`:std::string`).
 - **⚠ `stdcpp` — заголовочные модули (нативные импорты), СВОБОДНЫЕ функции/алиасы без обёртки:**
   `cmath` (полная `<cmath>` + `lerp` C++20), `algorithm` (`min`/`max`/`clamp`), `utility`
   (`std::pair`/`make_pair`/`std::swap` — `swap` объявлен здесь, реальный заголовок `<utility>`;

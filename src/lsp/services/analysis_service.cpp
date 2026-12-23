@@ -35,6 +35,7 @@ trust::PipelineOpts lspOptsToPipelineOpts(const LspOptions& lspOpts) {
     // LSP: анализатор должен работать на частичном AST даже при ошибках лексера/парсера
     // (для сбора имён/типов и автодополнения). Транспиляция при ошибках не выполняется.
     opts.allow_semantic_on_errors = true;
+    opts.embed_source_map = false; // LSP работает с in-memory картой; embedded-карта нужна только внешним потребителям
     return opts;
 }
 
@@ -164,7 +165,7 @@ std::optional<std::string> AnalysisService::transpileSource(const std::string& t
     }
 
     if (saveToDisk) {
-        if (trust::saveCppAndEmbedSourceMap(ctx->runServices(), cppIdx, cpptPath, opts_.trace)) {
+        if (trust::saveCppAndEmbedSourceMap(ctx->runServices(), cppIdx, cpptPath, opts_.trace, /*program_record=*/{}, /*embed_source_map=*/false)) {
             log("  saved cpp to: " + cpptPath.string());
         } else {
             log("warning: could not write to " + cpptPath.string());

@@ -10,6 +10,7 @@
 #include "ast/ident_name.hpp"
 #include "ast/kind_dispatch.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
@@ -84,7 +85,7 @@ void ExprEmitter::emitCheckedDiv(const Binary& binary_node, bool compoundAssign)
 void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     // Запись по подписке `lhs[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_` (insert-on-write):
     // семантика выбрала оператор — эмитим member-вызов по привязке ([target.facts-owner]), как `[]` → `_getitem_`.
-    if (binary_node.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(binary_node.m_op) && isOperatorCall(binary_node.selection.axes) &&
+    if (binary_node.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(binary_node.m_op) && isOperatorCall(ast::callSiteOf(binary_node).axes()) &&
         binary_node.m_left && binary_node.m_right && binary_node.m_left->kind() == ParserToken::Kind::ArrayAccess) {
         emitDeclaredSetItem(binary_node);
         return;
@@ -96,7 +97,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     }
     // Объявленный пользовательский оператор (member/free): семантика выбрала форму — эмитим
     // explicit member/free вызов с приведением операндов (C++ не выбирает; свободный — в trust-namespace).
-    if (isOperatorCall(binary_node.selection.axes)) {
+    if (isOperatorCall(ast::callSiteOf(binary_node).axes())) {
         emitOperatorDispatch(binary_node);
         return;
     }
@@ -175,9 +176,10 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
                 return;
             }
             // [call.single-entity-and-axes]: объявленная конверсия `Bool()` — вызов члена по `DeclId` (`selection`), имя — проекция.
-            EXPECT(isMemberConversionCall(binary_node.selection.axes) && binary_node.selection.callee.isValid() &&
+            EXPECT(isMemberConversionCall(ast::callSiteOf(binary_node).axes()) && ast::callSiteOf(binary_node).callee().isValid() &&
                    "logical conversion: declared Bool() conversion is not selected ([call.single-entity-and-axes])");
-            const MethodTargetProjection target = projectMethodTarget(convCanon, binary_node.selection.callee, binary_node.selection.methodOwner);
+            const MethodTargetProjection target =
+                projectMethodTarget(convCanon, ast::callSiteOf(binary_node).callee(), ast::callSiteOf(binary_node).methodOwner());
             EXPECT(!target.freeForm && !target.callee.empty() && "logical conversion: member name is not projected");
             if (target.freeForm || target.callee.empty()) {
                 return;
@@ -414,24 +416,24 @@ void ExprEmitter::emitCastOperand(const AstNodeBase* operand, TypeId paramType) 
 }
 
 std::string_view ExprEmitter::operatorNamespacePath(const CallSelection& selection) const {
-    EXPECT(selection.callee.isValid() && "operatorNamespacePath: operator selection has no DeclId ([call.single-entity-and-axes])");
+    EXPECT(selection.callee().isValid() && "operatorNamespacePath: operator selection has no DeclId ([call.single-entity-and-axes])");
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
-    EXPECT(reg.callables().contains(selection.callee) && "operatorNamespacePath: chosen operator is not registered");
-    return reg.callables().contains(selection.callee) ? reg.callables().get(selection.callee).namespacePath : std::string_view{};
+    EXPECT(reg.callables().contains(selection.callee()) && "operatorNamespacePath: chosen operator is not registered");
+    return reg.callables().contains(selection.callee()) ? reg.callables().get(selection.callee()).namespacePath : std::string_view{};
 }
 
 bool ExprEmitter::operatorIsNativeImport(const CallSelection& selection) const {
-    if (!selection.callee.isValid()) {
+    if (!selection.callee().isValid()) {
         return false;
     }
-    const AstNodeBase* decl = m_ectx.m_services.declNodes().find(selection.callee);
+    const AstNodeBase* decl = m_ectx.m_services.declNodes().find(selection.callee());
     return decl != nullptr && decl->is<FuncDecl>() && decl->as<FuncDecl>()->isNativeImport();
 }
 
 void ExprEmitter::emitUserOperatorCall(std::string_view symbol, const CallSelection& selection, std::span<const OperatorCallOperand> args) {
     EXPECT(!args.empty() && args[0].node != nullptr && "emitUserOperatorCall: at least one operand is required");
-    EXPECT(selection.callee.isValid() && "emitUserOperatorCall: operator selection has no DeclId ([call.single-entity-and-axes])");
-    EXPECT(isOperatorCall(selection.axes) && "emitUserOperatorCall: selection is not an operator form");
+    EXPECT(selection.callee().isValid() && "emitUserOperatorCall: operator selection has no DeclId ([call.single-entity-and-axes])");
+    EXPECT(isOperatorCall(selection.axes()) && "emitUserOperatorCall: selection is not an operator form");
     const auto emitArg = [&](const OperatorCallOperand& arg) {
         if (arg.castTarget != INVALID_TYPE_ID) {
             emitCastOperand(arg.node, arg.castTarget);
@@ -478,9 +480,9 @@ void ExprEmitter::emitUserOperatorCall(std::string_view symbol, const CallSelect
 
 void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
     const std::string_view symbol = binaryOpSpelling(binary_node.m_op);
-    EXPECT(isOperatorCall(binary_node.selection.axes) && "emitOperatorDispatch: operator selection is missing ([call.single-entity-and-axes])");
-    EXPECT(binary_node.selection.callee.isValid() && "emitOperatorDispatch: operator selection has no DeclId ([call.single-entity-and-axes])");
-    const std::span<const TypeId> casts = binary_node.callResolution.argumentCasts();
+    EXPECT(isOperatorCall(ast::callSiteOf(binary_node).axes()) && "emitOperatorDispatch: operator selection is missing ([call.single-entity-and-axes])");
+    EXPECT(ast::callSiteOf(binary_node).callee().isValid() && "emitOperatorDispatch: operator selection has no DeclId ([call.single-entity-and-axes])");
+    const std::span<const TypeId> casts = ast::callSiteOf(binary_node).argumentCasts();
     // НАТИВНЫЙ получатель (класс/шаблон): C++-оператор типа может быть СВОБОДНЫМ (обычно для std),
     // поэтому member-форма `(a).operator<sym>(b)` невыразима. Инфиксная форма корректна И для
     // member-, И для free-оператора C++ — единый путь с нативными свободными операторами ([target.facts-owner]).
@@ -493,7 +495,7 @@ void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
     // НАТИВНЫЙ свободный оператор (C++-символ — сам оператор C++): эмитится ИНФИКСОМ. Явный вызов
     // `operator…(…)` невыразим для операторов, переписываемых C++20 (`!=`/`<`/… из `==`/`<=>`), и
     // лишён ADL-контекста. Приведение операндов — то же, что у free-формы.
-    if ((isFreeOperatorCall(binary_node.selection) && operatorIsNativeImport(binary_node.selection)) || nativeOperand) {
+    if ((isFreeOperatorCall(ast::callSiteOf(binary_node).selection()) && operatorIsNativeImport(ast::callSiteOf(binary_node).selection())) || nativeOperand) {
         const std::string_view glyph = m_ectx.operatorCppGlyph(symbol);
         if (glyph.empty()) {
             // Нативный оператор без C++-формы (`//`, `===`,…): реализация не выразима инфиксом —
@@ -527,23 +529,23 @@ void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
     if (binary_node.m_left == nullptr && binary_node.m_right != nullptr) {
         const TypeId cast = (casts.size() == 1) ? casts[0] : INVALID_TYPE_ID;
         const OperatorCallOperand args[] = {{binary_node.m_right.get(), cast}};
-        emitUserOperatorCall(symbol, binary_node.selection, args);
+        emitUserOperatorCall(symbol, ast::callSiteOf(binary_node).selection(), args);
         return;
     }
     // Бинарная форма. member — получатель m_left (без приведения), аргумент m_right с приведением
     // (семантика материализовала ровно одну цель); free — оба операнда с приведением, если
     // материализованы (единственный кандидат без кастов — приведения не требует).
-    if (isMemberOperatorCall(binary_node.selection)) {
+    if (isMemberOperatorCall(ast::callSiteOf(binary_node).selection())) {
         EXPECT(casts.size() == 1 && "member operator dispatch: expected one materialized operand cast");
         const OperatorCallOperand args[] = {{binary_node.m_left.get(), INVALID_TYPE_ID}, {binary_node.m_right.get(), casts[0]}};
-        emitUserOperatorCall(symbol, binary_node.selection, args);
+        emitUserOperatorCall(symbol, ast::callSiteOf(binary_node).selection(), args);
         return;
     }
     const bool twoCasts = casts.size() == 2;
     EXPECT((twoCasts || casts.empty()) && "free operator dispatch: expected 0 or 2 materialized operand casts");
     const OperatorCallOperand args[] = {{binary_node.m_left.get(), twoCasts ? casts[0] : INVALID_TYPE_ID},
                                         {binary_node.m_right.get(), twoCasts ? casts[1] : INVALID_TYPE_ID}};
-    emitUserOperatorCall(symbol, binary_node.selection, args);
+    emitUserOperatorCall(symbol, ast::callSiteOf(binary_node).selection(), args);
 }
 
 void ExprEmitter::emitBinaryStmtOrExpr(const Binary& binary_node) {
@@ -606,6 +608,9 @@ void ExprEmitter::emitCastOp(const Binary& n) {
         }
     }
     const std::optional<RefType> castOutcomeRef = typeRefOf(castTypes.store().desugaredTypeId(castOutcomeId));
+    const TypeId castLhsCanon = n.lhsType.getTypeId() != INVALID_TYPE_ID ? castTypes.store().desugaredTypeId(n.lhsType.getTypeId()) : INVALID_TYPE_ID;
+    const bool srcPointeeConst = castLhsCanon != INVALID_TYPE_ID && typeRefOf(castLhsCanon).has_value() && hasPointeeConstFlag(getTypeKind(castLhsCanon));
+    const std::string castTargetCpp = srcPointeeConst ? "const " + *cpp : *cpp;
     const RefOpLowering castLowering = refOperationRule(castOutcomeRef, RefOperation::kDowncast).lowering;
     // C++-имя владельца результата — из целевых фактов через единый рендер (не строкой кодогена).
     const auto castOutcomeOwnerCpp = [&]() -> std::string {
@@ -629,20 +634,22 @@ void ExprEmitter::emitCastOp(const Binary& n) {
             const std::string opt = "std::optional<" + sh + ">";
             emitSingleEval(n.m_left.get(), "__cv", opt, [&] {
                 if (exact) {
-                    m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(trust::shared_upcast<" + *cpp +
-                                  ">(__cv));");
+                    m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(trust::shared_upcast<" +
+                                  castTargetCpp + ">(__cv));");
                 } else {
-                    m_ectx.append("auto __r = trust::shared_downcast<" + *cpp + ">(__cv); if (!__r) return " + opt + "(); return " + opt + "(std::move(__r));");
+                    m_ectx.append("auto __r = trust::shared_downcast<" + castTargetCpp + ">(__cv); if (!__r) return " + opt + "(); return " + opt +
+                                  "(std::move(__r));");
                 }
             });
             return;
         }
         emitSingleEval(n.m_left.get(), "__cv", sh, [&] {
             if (exact) {
-                m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) throw trust::Error(\"exact cast failed\"); return trust::shared_upcast<" + *cpp +
-                              ">(__cv);");
+                m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) throw trust::Error(\"exact cast failed\"); return trust::shared_upcast<" +
+                              castTargetCpp + ">(__cv);");
             } else {
-                m_ectx.append("auto __r = trust::shared_downcast<" + *cpp + ">(__cv); if (!__r) throw trust::Error(\"dynamic cast failed\"); return __r;");
+                m_ectx.append("auto __r = trust::shared_downcast<" + castTargetCpp +
+                              ">(__cv); if (!__r) throw trust::Error(\"dynamic cast failed\"); return __r;");
             }
         });
         return;
@@ -662,9 +669,9 @@ void ExprEmitter::emitCastOp(const Binary& n) {
             emitSingleEval(n.m_left.get(), "__cv", opt, [&] {
                 if (exact) {
                     m_ectx.append("auto __s = (__cv).lock(); if (!__s || !(typeid(*__s) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(" +
-                                  wk + "(trust::shared_upcast<" + *cpp + ">(__s)));");
+                                  wk + "(trust::shared_upcast<" + castTargetCpp + ">(__s)));");
                 } else {
-                    m_ectx.append("auto __r = trust::weak_downcast<" + *cpp + ">(__cv); if (!__r) return " + opt + "(); return " + opt + "(" + wk +
+                    m_ectx.append("auto __r = trust::weak_downcast<" + castTargetCpp + ">(__cv); if (!__r) return " + opt + "(); return " + opt + "(" + wk +
                                   "(std::move(__r)));");
                 }
             });
@@ -673,10 +680,10 @@ void ExprEmitter::emitCastOp(const Binary& n) {
         emitSingleEval(n.m_left.get(), "__cv", wk, [&] {
             if (exact) {
                 m_ectx.append("auto __s = (__cv).lock(); if (!__s || !(typeid(*__s) == typeid(" + *cpp +
-                              "))) throw trust::Error(\"exact cast failed\"); return " + wk + "(trust::shared_upcast<" + *cpp + ">(__s));");
+                              "))) throw trust::Error(\"exact cast failed\"); return " + wk + "(trust::shared_upcast<" + castTargetCpp + ">(__s));");
             } else {
-                m_ectx.append("auto __r = trust::weak_downcast<" + *cpp + ">(__cv); if (!__r) throw trust::Error(\"dynamic cast failed\"); return " + wk +
-                              "(__r);");
+                m_ectx.append("auto __r = trust::weak_downcast<" + castTargetCpp + ">(__cv); if (!__r) throw trust::Error(\"dynamic cast failed\"); return " +
+                              wk + "(__r);");
             }
         });
         return;
@@ -689,7 +696,7 @@ void ExprEmitter::emitCastOp(const Binary& n) {
             m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
             m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
             if (castLowering == RefOpLowering::kDowncastPtr) {
-                const std::string ptr = *cpp + "*";
+                const std::string ptr = castTargetCpp + "*";
                 if (safe) {
                     m_driver.m_includes.recordRequiredInclude("#include <optional>");
                     const std::string opt = "std::optional<" + ptr + ">";
@@ -722,7 +729,7 @@ void ExprEmitter::emitCastOp(const Binary& n) {
         // значение-источника — ЗНАЧЕНИЕ `T` (`dynamic_cast<T&>`; провал → std::bad_cast).
         if (castLowering == RefOpLowering::kDowncastPtr) {
             m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
-            const std::string ptr = *cpp + "*";
+            const std::string ptr = castTargetCpp + "*";
             if (safe) {
                 m_driver.m_includes.recordRequiredInclude("#include <optional>");
                 emitSingleEval(n.m_left.get(), "__cv", "std::optional<" + ptr + ">",
@@ -737,7 +744,7 @@ void ExprEmitter::emitCastOp(const Binary& n) {
         m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
         // `dynamic_cast` на ссылке сохраняет константность источника (`const Base&` → `const Derived&`),
         // иначе получится снятие const (ошибка компиляции C++). Результат — значение `T` (копия).
-        const std::string ref = (isConstView(n.lhsType) ? std::string("const ") : std::string()) + *cpp + "&";
+        const std::string ref = (isConstView(n.lhsType) || srcPointeeConst ? std::string("const ") : std::string()) + *cpp + "&";
         if (safe) {
             m_driver.m_includes.recordRequiredInclude("#include <optional>");
             const std::string opt = "std::optional<" + *cpp + ">";

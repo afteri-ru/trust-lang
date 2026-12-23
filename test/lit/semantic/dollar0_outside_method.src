@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `$0` вне тела метода недопустим — ошибка компиляции.
+\std();
+@main(): Int32 := {
+    x := $0;
+    return 0;
+}
+# CHECK: error: '$0' (current object) is only valid inside a method

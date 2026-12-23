@@ -6,6 +6,9 @@
 
 #include "semantic/typer/typer_base.hpp"
 
+#include <string_view>
+#include <vector>
+
 namespace trust {
 
 class MethodRef;
@@ -35,11 +38,16 @@ class MethodCallTyper : public TyperBase {
   private:
     /// ЕДИНЫЙ путь `x.f(y)` ([call.single-resolver]/[fact.single-derivation]): члены типа (если `methodInfo != nullptr`) ∪ type-scope
     /// расширения — один набор кандидатов, одно ранжирование, один финиш. `methodInfo == nullptr`
-    /// обслуживает extension-only форму (ранее — отдельный `typeExtensionCall`); fallback `_dot_`
-    /// и рантайм-выбор остаются за вызывающим (`typeMethodCall`) при пустом наборе.
+    /// обслуживает extension-only форму; fallback `_dot_` и рантайм-выбор остаются за вызывающим
+    /// (`typeMethodCall`) при пустом наборе.
     TypeId resolveInstanceMethodFacts(CallExpr& call, const AstNodeBase* receiverNode, TypeId receiverType, const MethodRef* methodInfo, std::string_view mname,
                                       bool staticAccess, CallAxes callerAxes, TypeId expectedReturn, const AstNodePtr& receiverOwner = AstNodePtr{},
                                       const EllipsisInfo* precomputedEllipsis = nullptr, const ExtensionCandidateSet* precomputedExtensions = nullptr);
+
+    /// Конкретные сигнатуры shape-зависимых tensor-методов набора ([call.single-entity-and-axes]).
+    /// false — диагностика выдана либо идентичность не каталожная (EXPECT).
+    bool applyTensorMethodSignatures(CallExpr& call, TypeId receiverType, const MethodRef& methodInfo, const std::vector<AstNodePtr>& rawArgs,
+                                     std::vector<TypeId>& sigs);
 
     CallTyper& m_call;
 };

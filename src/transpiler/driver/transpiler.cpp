@@ -880,12 +880,12 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
             const CallExpr* ctorCall = nullptr;
             if (value->kind() == ParserToken::Kind::DictLiteral) {
                 const auto* dict = value->as<DictLiteralNode>();
-                if (dict != nullptr && dict->selection.effectiveSignature != INVALID_TYPE_ID) {
+                if (dict != nullptr && ast::callSiteOf(*dict).effectiveSignature() != INVALID_TYPE_ID) {
                     ctorDict = dict;
                 }
             } else if (value->kind() == ParserToken::Kind::CallExpr) {
                 const auto* call = value->as<CallExpr>();
-                if (call != nullptr && call->selection.effectiveSignature != INVALID_TYPE_ID && call->m_callee &&
+                if (call != nullptr && ast::callSiteOf(*call).effectiveSignature() != INVALID_TYPE_ID && call->m_callee &&
                     call->m_callee->kind() == ParserToken::Kind::Ident) {
                     const auto* ident = call->m_callee->as<IdentName>();
                     if (ident != nullptr && ident->resolvedDecl != nullptr && isTypeDeclKind(ident->resolvedDecl->kind())) {
@@ -929,7 +929,7 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
                 bool firstArg = true;
                 if (ctorCall != nullptr) {
                     const std::size_t argc = ast::argumentCount(*ctorCall);
-                    const std::span<const TypeId> ctorCasts = ctorCall->callResolution.argumentCasts();
+                    const std::span<const TypeId> ctorCasts = ast::callSiteOf(*ctorCall).argumentCasts();
                     for (std::size_t i = 0; i < argc; ++i) {
                         const AstNodeBase* arg = ast::argumentValueAt(*ctorCall, i);
                         if (!firstArg) {
@@ -940,7 +940,7 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
                     }
                 } else {
                     std::size_t valueIndex = 0;
-                    const std::span<const TypeId> ctorCasts = ctorDict->callResolution.argumentCasts();
+                    const std::span<const TypeId> ctorCasts = ast::callSiteOf(*ctorDict).argumentCasts();
                     for (const auto& el : ctorDict->m_body) {
                         if (!el || !el->is<ElementMember>()) {
                             continue;

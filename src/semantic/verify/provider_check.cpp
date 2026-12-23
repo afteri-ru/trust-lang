@@ -5,6 +5,7 @@
 
 #include "ast/ast_nodes.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "diag/diag.hpp"
 #include "session/context.hpp"
 #include "target/target.hpp"
@@ -33,18 +34,18 @@ void forEachNodeTypeField(const AstNodeBase& node, FState&& onState, FType&& onT
         onState(b->rhsType);
         onState(b->resultType);
         onState(b->commonType);
-        for (const TypeId t : b->callResolution.argumentCasts()) {
+        for (const TypeId t : ast::callSiteOf(*b).argumentCasts()) {
             onType(t);
         }
     }
     if (const auto* call = node.is<CallExpr>() ? node.as<CallExpr>() : nullptr) {
         onState(call->resultState);
         onType(call->resultType);
-        onType(call->selection.effectiveSignature);
-        for (const TypeId t : call->callResolution.argumentCasts()) {
+        onType(ast::callSiteOf(*call).effectiveSignature());
+        for (const TypeId t : ast::callSiteOf(*call).argumentCasts()) {
             onType(t);
         }
-        for (const TypeId t : call->callResolution.templateArguments()) {
+        for (const TypeId t : ast::callSiteOf(*call).templateArguments()) {
             onType(t);
         }
     }

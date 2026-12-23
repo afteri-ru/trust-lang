@@ -9,6 +9,7 @@
 #include "ast/ident_name.hpp"
 #include "ast/kind_dispatch.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
@@ -41,7 +42,7 @@ std::optional<std::string> ExprEmitter::stackCheckExpr(const CallExpr& n) {
     }
     // Защищаемые функции собраны при эмиссии их объявлений и сайтов импорта
     // (DeclEmitter -> m_declFacts.stackCheck); ключ — `DeclId` ОБЪЯВЛЕНИЯ callee (не адрес/текст).
-    const DeclId calleeDecl = n.selection.callee;
+    const DeclId calleeDecl = ast::callSiteOf(n).callee();
     const StackCheckGuard* guard = m_ectx.m_declFacts.findStackCheck(calleeDecl);
     if (guard == nullptr) {
         return std::nullopt;

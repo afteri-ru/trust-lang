@@ -320,6 +320,78 @@ void discardCallEllipsisElements(CallExpr& call) {
     }
 }
 
+namespace {
+
+/// ЕДИНЫЙ маппинг отказа многоточия в диагностику (форма + причина); очистку элементов выполняет
+/// вызывающий overload (носитель диагностики — `CallExpr` либо список аргументов оператора).
+void reportEllipsisRejection(AnalysisContext& actx, MapperRange range, CallEllipsisForm form, CallEllipsisRejection rejection, std::string_view name,
+                             std::string_view owner) {
+    switch (form) {
+    case CallEllipsisForm::kFunction:
+        switch (rejection) {
+        case CallEllipsisRejection::kNamedOrDefaults:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticNamedDefaultArgumentsAre, range, name);
+            break;
+        case CallEllipsisRejection::kGeneric:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticEllipsisIn, range, name);
+            break;
+        default:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticFunctionIs, range, name);
+            break;
+        }
+        break;
+    case CallEllipsisForm::kMethod:
+        if (rejection == CallEllipsisRejection::kNamedOrDefaults) {
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticNamedDefaultArgumentsAreNot, range, name);
+        } else {
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticMethodOfTypeIs, range, name, owner);
+        }
+        break;
+    case CallEllipsisForm::kOperatorMember:
+        switch (rejection) {
+        case CallEllipsisRejection::kNamedOrDefaults:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticNamedDefaultArgumentsAreNot, range, name);
+            break;
+        case CallEllipsisRejection::kGeneric:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticEllipsisInArguments, range, name);
+            break;
+        default:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticFunctionIs, range, name);
+            break;
+        }
+        break;
+    case CallEllipsisForm::kUnsupported:
+        actx.ctx().diag().reportError(semantic::ErrorId::SemanticEllipsis, range, name);
+        break;
+    }
+}
+
+} // namespace
+
+bool acceptCallEllipsis(AnalysisContext& actx, CallExpr& call, const EllipsisInfo& info, CallEllipsisForm form, bool namedOrDefaults, bool generic,
+                        std::size_t signatureCount, std::string_view name, std::string_view owner) {
+    const bool formSupports = form != CallEllipsisForm::kUnsupported;
+    const CallEllipsisRejection rejection = classifyCallEllipsis(info, formSupports, namedOrDefaults, generic, signatureCount);
+    if (rejection == CallEllipsisRejection::kNone) {
+        return true;
+    }
+    reportEllipsisRejection(actx, call.range(), form, rejection, name, owner);
+    discardCallEllipsisElements(call);
+    return false;
+}
+
+bool acceptCallEllipsis(AnalysisContext& actx, MapperRange range, std::vector<AstNodePtr>& args, const EllipsisInfo& info, CallEllipsisForm form,
+                        bool namedOrDefaults, bool generic, std::size_t signatureCount, std::string_view name, std::string_view owner) {
+    const bool formSupports = form != CallEllipsisForm::kUnsupported;
+    const CallEllipsisRejection rejection = classifyCallEllipsis(info, formSupports, namedOrDefaults, generic, signatureCount);
+    if (rejection == CallEllipsisRejection::kNone) {
+        return true;
+    }
+    reportEllipsisRejection(actx, range, form, rejection, name, owner);
+    discardEllipsisElements(args, false);
+    return false;
+}
+
 void discardCallEllipsisElements(std::vector<AstNodePtr>& args, CallExpr& call) {
     discardEllipsisElements(args, false);
     if (call.m_args && &*call.m_args != &args) {

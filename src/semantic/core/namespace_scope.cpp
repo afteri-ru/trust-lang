@@ -200,6 +200,17 @@ bool NamespaceScope::insideTypeBody() const {
     return result;
 }
 
+bool NamespaceScope::hasImplicitReceiver() const {
+    if (currentTypeBodyId() == INVALID_TYPE_ID) {
+        return false;
+    }
+    const FuncDecl* fn = currentFunc();
+    if (fn == nullptr || fn->isLambda()) {
+        return false;
+    }
+    return !utils::isStaticName(fn->text());
+}
+
 TypeId NamespaceScope::currentTypeBodyId() const {
     TypeId result = INVALID_TYPE_ID;
     // forEachScope идёт от внутреннего скоупа к глобальному: первый творец-тип и есть текущий.

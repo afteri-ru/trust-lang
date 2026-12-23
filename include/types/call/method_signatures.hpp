@@ -27,7 +27,7 @@ namespace trust {
 }
 
 /// Сигнатуры в порядке исходного набора (индексы выровнены с `MethodRef::entries` - на этом
-/// держится выбор C++-суффикса по `chosenIndex`).
+/// держится сборка кандидата: запись кандидата несёт сигнатуру и `DeclId` перегрузки вместе).
 /// `INVALID_TYPE_ID` в позиции - инстанциация невозможна (native-template с несколькими
 /// типовыми параметрами); диагностику выдаёт вызывающий (текст принадлежит форме вызова).
 [[nodiscard]] inline std::vector<TypeId> effectiveMethodSignatures(TypeSystem& reg, TypeId objectType, std::span<const TypeId> signatures) {
@@ -40,6 +40,9 @@ namespace trust {
     out.reserve(signatures.size());
     for (const TypeId raw : signatures) {
         TypeId ft = raw;
+        // Подстановки КОМПОНИРУЮТСЯ (порядок фиксирован): получатель может одновременно относиться к
+        // array-подобным (Vector) и быть нативным шаблоном, поэтому array-подстановка идёт ДО
+        // native-template (взаимоисключение не предполагается).
         if (arrayLike) {
             ft = reg.interner().instantiateArrayMethod(objectType, ft);
         }

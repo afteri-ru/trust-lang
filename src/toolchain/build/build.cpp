@@ -371,17 +371,14 @@ bool prepareBuildInputs(const BuildRequest& spec, BuildInputs& out, std::string&
             return false;
         }
         out.stdlibDir = buildDir / std::string(kStdlibSubdir);
-        std::string cacheError;
-        const std::optional<fs::path> cache = ensureStdlibCacheEntry(cacheError);
-        if (cache) {
-            if (!materializeStdlibHeaders(*cache, out.stdlibDir, out_error)) {
+        const StdlibCacheResult cache = ensureStdlibCacheEntry();
+        if (cache.status == StdlibCacheStatus::kHit) {
+            if (!materializeStdlibHeaders(cache.entry, out.stdlibDir, out_error)) {
                 return false;
             }
-        } else if (!cacheError.empty()) {
-            out_error = "cannot prepare standard library: " + cacheError;
-            return false;
         } else if (!ensureExtractedArchive(*archive, out.stdlibDir, out_error)) {
-            // Кэш недоступен (нет XDG/HOME): запасной путь — полная распаковка архива.
+            // Кэш недоступен (нет XDG/HOME, права): запасной путь — полная распаковка архива
+            // с проверкой целостности; ошибка распаковки уже в out_error.
             return false;
         }
     }

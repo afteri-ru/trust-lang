@@ -22,7 +22,7 @@ The compiler recognises them by a closed registry: an unknown `_name_` in call p
 (`-Wreflect-unknown`) with a hint for the closest name. System operator dunder names (`_eq_`,
 `_getitem_`, `_call_`, …) are a separate, also closed namespace: they may be **declared** as operator
 functions, but cannot be called as reflectors; an equivalent spelling is the symbol (`==`, `` `[]` ``,
-`` `()` ``) or a system-name literal.
+`` `` ``) or a system-name literal.
 
 ## Rules
 
@@ -37,7 +37,7 @@ functions, but cannot be called as reflectors; an equivalent spelling is the sym
   substituted (`-Wreflect-*`).
 - There is no dynamic reflection: all queries fold at compile time. The opt-in `-freflection` enables
   **only** a type name from a string variable for the check operators (`~`/`<~`/`<~~`); identity remains
-  `TypeId`, the name is only a lookup key. See [Operators](../operators/operators/).
+  `type`, the name is only a lookup key. See [Operators](../operators/operators/).
 
 > Reflectors returning `:Array`/`:Dict` require those types to be available: import `\std();`
 > (the language does not auto-load the standard library).

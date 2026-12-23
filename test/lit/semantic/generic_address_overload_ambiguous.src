@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Перегруженное имя адресуемой функции без целевого типа и без явных типовых аргументов —
+# неоднозначно (C++-модель: цель обязана выбрать перегрузку).
+<T> id(x: T): T := { return x; };
+id(x: Int32): Int32 := { return x + 1; };
+
+@main(): Int32 := {
+    f := &id;
+    return f(1);
+}
+# CHECK: error: cannot take the address of overloaded function 'id'; the target signature is ambiguous

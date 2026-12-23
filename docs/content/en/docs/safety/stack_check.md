@@ -60,7 +60,6 @@ A monotonic scale of modes (`trustc --help`):
 
 The protection reserve is set by `--stack-check-reserve=<bytes>` (by default — the runtime default `8192`).
 Working examples — [playground fibonacci](/en/playground/?file=fibonacci); ready-made stack control tests —
-`test/lit/.../e2e/stack/*`.
 
 ## Runtime control functions
 

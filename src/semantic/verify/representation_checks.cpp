@@ -8,6 +8,7 @@
 #include "ast/ast_nodes.hpp"
 #include "ast/token_base.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_pool.hpp"
 #include "analysis/builtin_class.hpp"
@@ -340,6 +341,17 @@ class RepresentationChecker {
 
     void visitScopeBlock(const ScopeBlock& sb) {
         const std::string_view text = sb.text();
+        if (sb.isModuleInterface()) {
+            // Блок интерфейса файла (`\mod { ... };`) — модульный контейнер, не код-блок/метка;
+            // его объявления живут на модульном уровне (как у главного модуля).
+            const bool savedExecutable = m_state.executable;
+            m_state.executable = false;
+            for (const AstNodePtr& child : sb.m_body) {
+                visitNode(child);
+            }
+            m_state.executable = savedExecutable;
+            return;
+        }
         const bool isCodeBlock = text.empty() || text == "{";
         const bool isGlobalNs = text == "::";
         const bool isLabel = !isCodeBlock && !sb.is_hidden() && !isGlobalNs && text.find("::") == std::string_view::npos;
@@ -670,7 +682,7 @@ class RepresentationChecker {
     }
 
     void checkIntrinsicAssert(const CallExpr& call) {
-        const std::optional<BuiltinCallableDescriptor> descriptor = builtinCallableOfDecl(call.selection.callee);
+        const std::optional<BuiltinCallableDescriptor> descriptor = builtinCallableOfDecl(ast::callSiteOf(call).callee());
         if (!descriptor.has_value() || descriptor->checker() != BuiltinCheckerKind::kIntrinsicAssert) {
             return;
         }
@@ -703,7 +715,7 @@ class RepresentationChecker {
     void visitCallExpr(const CallExpr& call) {
         checkIntrinsicAssert(call);
         if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
-            const BuiltinOp* printBuiltin = m_ctx.readTypes().callables().builtinOpOf(call.selection.callee);
+            const BuiltinOp* printBuiltin = m_ctx.readTypes().callables().builtinOpOf(ast::callSiteOf(call).callee());
             if (printBuiltin != nullptr && printBuiltin->runtime().has_value() &&
                 (*printBuiltin->runtime() == RuntimeSymbolId::kTrustPrint || *printBuiltin->runtime() == RuntimeSymbolId::kTrustPrintErr)) {
                 requireFeature(call.range(), CppFeature::StdFormat, "@print");
@@ -732,10 +744,10 @@ class RepresentationChecker {
         // (синтетическое объявление) и runtime-функции `trust::formatDynamic` (std::vformat);
         // printf-рантайм C++17-совместим. Категория callee — из записи `Callable` по `DeclId`
         // (не из синтаксиса callee-литерала).
-        if (const BuiltinOp* builtin = m_ctx.readTypes().callables().builtinOpOf(call.selection.callee);
+        if (const BuiltinOp* builtin = m_ctx.readTypes().callables().builtinOpOf(ast::callSiteOf(call).callee());
             builtin != nullptr && builtin->runtime() == RuntimeSymbolId::kFormatDynamic) {
             requireFeature(call.range(), CppFeature::StdFormat, "trust::formatDynamic");
-        } else if (call.selection.callee.isValid() && call.selection.callee == builtinStdFormatDeclId()) {
+        } else if (ast::callSiteOf(call).callee().isValid() && ast::callSiteOf(call).callee() == builtinStdFormatDeclId()) {
             requireFeature(call.range(), CppFeature::StdFormat, "std::format");
         }
         visitNode(call.m_callee);

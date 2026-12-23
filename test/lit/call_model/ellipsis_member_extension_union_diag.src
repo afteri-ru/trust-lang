@@ -1,0 +1,19 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# [call.single-resolver]/[ice.only-unreachable]: многоточие при наборе `member ∪ type-scope extension`
+# из двух кандидатов — форменная диагностика (перегрузку с многоточием не выбрать), а не молчаливый выбор члена.
+\std();
+C ::= :Class{
+    f(a: Int32, b: Int32): Int32 := { return a + b; };
+};
+C:: {
+    f(v: C, a: Int32): Int32 := { return a; };
+};
+@main(): Int32 := {
+    c := C();
+    r := c.f(1, ... 2 ...);
+    return r;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error: method 'f' of type 'C' is overloaded; ellipsis in arguments is not supported

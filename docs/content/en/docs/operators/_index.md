@@ -12,4 +12,4 @@ is enclosed in a code block `{ ... }`. The basic rules of blocks and expressions
 [Syntax](../syntax/).
 
 Handling of emergencies and guarantees of resource release are related to the
-[Memory](../safety/memory/) model, and typing operators — to the [Type system](../types/type_system/).
+[Memory](../safety/memory/) model, and typing operators — to the [Type system](../types/concept/).

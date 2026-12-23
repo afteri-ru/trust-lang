@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+#
+# Match-binding на `shared<const Base>` сохраняет pointee-const: биндинг — `shared<const Der>`,
+# даункаст — `shared_downcast<const Der>` (валидный C++; мутирующий метод на нём — ошибка языка).
+\std();
+Base ::= :Class { @[virtual@] @[const@] f(): Int32 := { return 1; }; };
+Der ::= :Base { @[const@] @[override@] f(): Int32 := { return 2; }; @[const@] d(): Int32 := { return 7; }; };
+shared_case(s: @[reftype("shared")@] Base^): Int32 := {
+  [ s ] ~ {
+    [ d :Der ] --> { return (*d).d(); };
+    [ ... ] --> { return 0; };
+  };
+  return 0;
+};
+@main(): Int32 := { return 0; };
+# GEN: std::shared_ptr<const Der> __trust_match0 = trust::shared_downcast<const Der>(
+# GEN: std::shared_ptr<const Der> d = __trust_match0;

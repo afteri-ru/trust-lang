@@ -473,7 +473,7 @@ std::vector<DriverOption> buildTrustTable() {
          CliCategory::CompileModel},
 
         {int(DriverOptId::SourceMap), "sourcemap", "", CliOpt::Flag, "",
-         "Embed source map in the generated C++ (default: on). The .mapt file is always "
+         "Embed source map in the generated C++ (default: off; for external consumers such as trust-dap). The .mapt file is always "
          "written; this flag only controls the embedded source-map byte array. Behavioral flag, not a "
          "diagnostic: -fsourcemap/-fno-sourcemap",
          CliCategory::CompileModel},

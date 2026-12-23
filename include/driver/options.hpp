@@ -196,8 +196,9 @@ struct PipelineOpts {
     /// не попадают; порядок нормализуется сортировкой.
     std::vector<std::string> codegen_args;
     /// `-fsourcemap`/`-fno-sourcemap`: управляет только встраиванием карты в `.cppt`
-    /// (сам `.mapt` пишется всегда).
-    bool embed_source_map = true;
+    /// (сам `.mapt` пишется всегда). По умолчанию выключено: embedded-карта нужна только
+    /// внешним потребителям (например trust-dap), а не trust-lsp (он работает с картой в памяти).
+    bool embed_source_map = false;
 
     /// `-ferror-limit=<N>`/`--error-limit=<N>`: предел ошибок (0 = без лимита). nullopt = не передана
     /// (DiagnosticEngine использует kDefaultErrorLimit).

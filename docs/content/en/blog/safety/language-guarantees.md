@@ -34,7 +34,7 @@ And these are only the most obvious problems, which concern only safe memory man
 
 Of course, in C++ the situation is gradually changing for the better, including through the introduction of various application security mechanisms at the level of code generation by the compiler ("hardening"), but the main problem is that for programming languages there is in principle no unified theory (or approach) to assessing secure development. A general theory that would make it possible to assess the possibility of implementing typical algorithms and compare programming languages with each other in terms of software code safety.
 
-Currently, many different tools are used to check for errors in source code, ranging from static analyzers to various kinds of testing. But several decades ago Edsger Dijkstra said in [Dahl, O.-J., Dijkstra, E.W., Hoare, C.A.R. Structured Programming](http://pascal.hansotten.com/uploads/dijkstra/Structured%20Programming.pdf): "Testing shows the presence, not the absence of bugs".
+Currently, many different tools are used to check for errors in source code, ranging from static compilers to various kinds of testing. But several decades ago Edsger Dijkstra said in [Dahl, O.-J., Dijkstra, E.W., Hoare, C.A.R. Structured Programming](http://pascal.hansotten.com/uploads/dijkstra/Structured%20Programming.pdf): "Testing shows the presence, not the absence of bugs".
 
 Moreover, each tool or approach checks only its own area, but it is often unclear what remains "outside the brackets". This situation is similar to a multicolored patchwork quilt, where each of its pieces is responsible for its own specific part of safety, but there is no understanding of its overall size.
 

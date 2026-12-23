@@ -73,7 +73,7 @@ void ExprEmitter::emitGuardedCall(const std::optional<std::string>& guard, std::
     StackGuardScope guardScope(m_ectx, guard);
     m_ectx.append(callee);
     m_ectx.append("(");
-    if (n.callResolution.argumentCasts().size() == ast::argumentCount(n)) {
+    if (ast::callSiteOf(n).argumentCasts().size() == ast::argumentCount(n)) {
         emitCastCallArgs(n, callee);
     } else {
         emitCallArgValues(n, callee);
@@ -85,7 +85,7 @@ void ExprEmitter::emitCastCallArgs(const CallExpr& call, std::string_view defaul
     const std::size_t n = ast::argumentCount(call);
     // Решение о приведении принято СЕМАНТИКОЙ и записано на узле: эмиттер не пересчитывает
     // его из FunctionTypeData (иначе C++ мог бы выбрать другую перегрузку, чем анализатор).
-    const std::span<const TypeId> casts = call.callResolution.argumentCasts();
+    const std::span<const TypeId> casts = ast::callSiteOf(call).argumentCasts();
     EXPECT(casts.size() == n && "operator dispatch: semantic must materialize argument casts");
     for (size_t i = startSlot; i < n; ++i) {
         if (i > startSlot) {
@@ -115,7 +115,8 @@ void ExprEmitter::emitCastCallArgs(const CallExpr& call, std::string_view defaul
             // проекция позиции — единая `ast::parameterAt`.
             const FuncDecl* callee = nullptr;
             if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
-                const AstNodeBase* decl = call.selection.callee.isValid() ? m_ectx.m_services.declNodes().find(call.selection.callee) : nullptr;
+                const AstNodeBase* decl =
+                    ast::callSiteOf(call).callee().isValid() ? m_ectx.m_services.declNodes().find(ast::callSiteOf(call).callee()) : nullptr;
                 if (decl != nullptr && decl->is<FuncDecl>()) {
                     callee = decl->as<FuncDecl>();
                 }
@@ -321,21 +322,21 @@ bool ExprEmitter::emitMaterializedBoundDeps(const std::vector<BoundArgument>& bo
 }
 
 bool ExprEmitter::emitCallWithMaterializedDeps(const CallExpr& n) {
-    const std::vector<BoundArgument>* bound = n.callResolution.boundArgumentList();
+    const std::vector<BoundArgument>* bound = ast::callSiteOf(n).boundArgumentList();
     if (bound == nullptr || m_wrapSkipNode == &n) {
         return false;
     }
     const std::string scope = callDefaultScope(n);
-    const BoundArgumentSite site{n.callResolution.boundArguments(), n.callResolution.argumentCasts(), n.callResolution.templateArguments(), scope};
+    const BoundArgumentSite site{ast::callSiteOf(n).boundArguments(), ast::callSiteOf(n).argumentCasts(), ast::callSiteOf(n).templateArguments(), scope};
     return emitMaterializedBoundDeps(*bound, n, [&]() { visit_CallExpr(n); }, [&](std::size_t slot) { emitBoundDefaultSlot(site, slot); });
 }
 
 bool ExprEmitter::emitMethodWithMaterializedDeps(const CallExpr& call, std::string_view defaultScope, const std::function<void()>& emitBody) {
-    const std::vector<BoundArgument>* bound = call.callResolution.boundArgumentList();
+    const std::vector<BoundArgument>* bound = ast::callSiteOf(call).boundArgumentList();
     if (bound == nullptr || m_wrapSkipNode == &call) {
         return false;
     }
-    const BoundArgumentSite site{call.callResolution.boundArguments(), call.callResolution.argumentCasts(), call.callResolution.templateArguments(),
+    const BoundArgumentSite site{ast::callSiteOf(call).boundArguments(), ast::callSiteOf(call).argumentCasts(), ast::callSiteOf(call).templateArguments(),
                                  defaultScope};
     return emitMaterializedBoundDeps(*bound, call, emitBody, [&](std::size_t slot) { emitBoundDefaultSlot(site, slot); });
 }
@@ -347,18 +348,18 @@ bool ExprEmitter::emitMethodWithMaterializedDeps(const CallExpr& call, std::stri
 //   - именуемая свободная функция/расширение — namespace объявления (`DeclFacts::functionScopeOf`).
 // Текст callee/получатель не переразрешаются.
 std::string ExprEmitter::callDefaultScope(const CallExpr& n) {
-    if (isOperatorCall(n.selection.axes)) {
+    if (isOperatorCall(ast::callSiteOf(n).axes())) {
         if (!n.m_callee) {
             return {};
         }
         m_driver.m_includes.recordRequiredInclude("#include <type_traits>");
         return "std::remove_reference_t<decltype((" + m_driver.renderExprToString(n.m_callee.get()) + "))>";
     }
-    if (isValueCalleeCall(n.selection.axes)) {
+    if (isValueCalleeCall(ast::callSiteOf(n).axes())) {
         // Вызов значения (call-operator типа значения/косвенный): именованной области нет.
         return {};
     }
-    const CallCalleeKind kind = n.selection.axes.calleeKind;
+    const CallCalleeKind kind = ast::callSiteOf(n).axes().calleeKind;
     if (kind == CallCalleeKind::kConstructor || kind == CallCalleeKind::kAggregate) {
         TypeId constructed = n.resultType;
         if (constructed == INVALID_TYPE_ID && n.m_callee != nullptr && n.m_callee->is<IdentName>()) {
@@ -370,14 +371,14 @@ std::string ExprEmitter::callDefaultScope(const CallExpr& n) {
         }
         return {};
     }
-    if (n.selection.methodOwner != INVALID_TYPE_ID) {
-        if (auto cpp = m_driver.m_names.emitTypeName(getUnqualifiedType(n.selection.methodOwner)); cpp.has_value() && !cpp->empty()) {
+    if (ast::callSiteOf(n).methodOwner() != INVALID_TYPE_ID) {
+        if (auto cpp = m_driver.m_names.emitTypeName(getUnqualifiedType(ast::callSiteOf(n).methodOwner())); cpp.has_value() && !cpp->empty()) {
             return *cpp;
         }
         return {};
     }
-    if (n.selection.callee.isValid()) {
-        return std::string(m_ectx.m_declFacts.functionScopeOf(n.selection.callee));
+    if (ast::callSiteOf(n).callee().isValid()) {
+        return std::string(m_ectx.m_declFacts.functionScopeOf(ast::callSiteOf(n).callee()));
     }
     return {};
 }
@@ -389,14 +390,14 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     // Явная функциональная форма instance-метода `X::m(x, args)` ([call.single-resolver]): кодоген печатает
     // обычный вызов метода `(x).m(args)` по факту семантики; `boundArguments` — полной арности
     // (слот 0 — получатель), аргументы метода — слоты 1...
-    if (isExplicitInstanceCall(n.selection.axes)) {
+    if (isExplicitInstanceCall(ast::callSiteOf(n).axes())) {
         const AstNodeBase* receiver = ast::explicitInstanceReceiver(n);
         EXPECT(receiver != nullptr && "explicit instance method call requires a receiver argument");
         // Идентичность метода — выбранная сущность `selection` ([call.single-entity-and-axes]), без разбора строки `callee`.
         const std::string defaultScope = callDefaultScope(n);
         const TypeId receiverType = ast::materializedValueType(*receiver).getTypeId();
         const TypeId receiverCanon = receiverType != INVALID_TYPE_ID ? m_ectx.m_services.readTypes().store().desugaredTypeId(receiverType) : INVALID_TYPE_ID;
-        const MethodTargetProjection target = projectMethodTarget(receiverCanon, n.selection.callee, n.selection.methodOwner);
+        const MethodTargetProjection target = projectMethodTarget(receiverCanon, ast::callSiteOf(n).callee(), ast::callSiteOf(n).methodOwner());
         if (target.freeForm) {
             m_ectx.append(target.callee + "(");
             m_ectx.append("(");
@@ -413,8 +414,8 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
         m_driver.emitExpr(receiver);
         m_ectx.append(").");
         m_ectx.append(target.callee);
-        if (!n.callResolution.templateArguments().empty()) {
-            emitTemplateTypeArgList(n.callResolution.templateArguments());
+        if (!ast::callSiteOf(n).templateArguments().empty()) {
+            emitTemplateTypeArgList(ast::callSiteOf(n).templateArguments());
         }
         m_ectx.append("(");
         emitCallArgsWithCasts(n, defaultScope);
@@ -423,7 +424,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     // Категория callee — запись `Callable` по `DeclId` ([call.single-entity-and-axes]), НЕ форма вызова:
     // интринсик — компиляторно-разворачиваемая builtin-операция; runtime-символ — обычный
     // именованный вызов (C++-имя проецирует `projectCallee`).
-    const BuiltinOp* builtin = m_ectx.m_services.readTypes().callables().builtinOpOf(n.selection.callee);
+    const BuiltinOp* builtin = m_ectx.m_services.readTypes().callables().builtinOpOf(ast::callSiteOf(n).callee());
     if (builtin != nullptr && builtin->intrinsic().has_value()) {
         emitIntrinsic(*builtin->intrinsic(), n);
         return;
@@ -443,8 +444,8 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     }
     // Перегруженный оператор `()` (member): `(obj)(static_cast<...>(args...))`. Выбор сделан
     // семантикой; C++ не должен разрешать набор повторно.
-    if (isOperatorCall(n.selection.axes)) {
-        EXPECT(n.selection.callee.isValid() && "call operator '()': operator selection has no DeclId ([call.single-entity-and-axes])");
+    if (isOperatorCall(ast::callSiteOf(n).axes())) {
+        EXPECT(ast::callSiteOf(n).callee().isValid() && "call operator '()': operator selection has no DeclId ([call.single-entity-and-axes])");
         StackGuardScope guardScope(m_ectx, guard);
         m_ectx.append("(");
         m_driver.emitExpr(n.m_callee.get());
@@ -488,8 +489,8 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
             const std::string_view cpp = m_ectx.cppFactsView().declaredCppName(calleeType);
             if (!cpp.empty()) {
                 m_driver.m_includes.recordUsedType(calleeType); // инклуд @[include@] on-use
-                if (isAggregateInitCall(n.selection.axes) && n.callResolution.boundArgumentList() != nullptr) {
-                    emitAggregateInit(cpp, *n.callResolution.boundArgumentList(), calleeType);
+                if (isAggregateInitCall(ast::callSiteOf(n).axes()) && ast::callSiteOf(n).boundArgumentList() != nullptr) {
+                    emitAggregateInit(cpp, *ast::callSiteOf(n).boundArgumentList(), calleeType);
                     return;
                 }
                 emitGuardedCall(guard, cpp, n);
@@ -503,8 +504,8 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     if (n.resultType != INVALID_TYPE_ID) {
         auto cpp = m_driver.m_names.emitTypeName(getUnqualifiedType(n.resultType));
         if (cpp && !cpp->empty()) {
-            if (isAggregateInitCall(n.selection.axes) && n.callResolution.boundArgumentList() != nullptr) {
-                emitAggregateInit(*cpp, *n.callResolution.boundArgumentList(), n.resultType);
+            if (isAggregateInitCall(ast::callSiteOf(n).axes()) && ast::callSiteOf(n).boundArgumentList() != nullptr) {
+                emitAggregateInit(*cpp, *ast::callSiteOf(n).boundArgumentList(), n.resultType);
                 return;
             }
             emitGuardedCall(guard, *cpp, n);
@@ -516,8 +517,8 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     if (n.resultType == INVALID_TYPE_ID && calleeType != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().fieldsOf(calleeType) != nullptr) {
         auto cpp = m_driver.m_names.emitTypeName(getUnqualifiedType(calleeType));
         if (cpp && !cpp->empty()) {
-            if (isAggregateInitCall(n.selection.axes) && n.callResolution.boundArgumentList() != nullptr) {
-                emitAggregateInit(*cpp, *n.callResolution.boundArgumentList(), calleeType);
+            if (isAggregateInitCall(ast::callSiteOf(n).axes()) && ast::callSiteOf(n).boundArgumentList() != nullptr) {
+                emitAggregateInit(*cpp, *ast::callSiteOf(n).boundArgumentList(), calleeType);
                 return;
             }
             emitGuardedCall(guard, *cpp, n);
@@ -530,14 +531,14 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     // как C++-оператор (`operator==(a,b)`), а не как несуществующая C++-функция `_eq_`
     // (идентификаторы с `__` зарезервированы).
     const bool calleeIsIdent = n.m_callee && n.m_callee->kind() == ParserToken::Kind::Ident;
-    if (calleeIsIdent && n.selection.callee.isValid()) {
+    if (calleeIsIdent && ast::callSiteOf(n).callee().isValid()) {
         // Прямой вызов свободного оператора по dunder-имени (`_add_(a,b)`): признак — типизированный
         // факт объявления `FuncDecl::m_isOperator` по `DeclId` ([call.single-entity-and-axes]), C++-имя глифа — единый
         // целевой кодек от канонического имени объявления.
-        const AstNodeBase* operatorDecl = m_ectx.m_services.declNodes().find(n.selection.callee);
+        const AstNodeBase* operatorDecl = m_ectx.m_services.declNodes().find(ast::callSiteOf(n).callee());
         const FuncDecl* operatorFn = (operatorDecl != nullptr && operatorDecl->is<FuncDecl>()) ? operatorDecl->as<FuncDecl>() : nullptr;
         if (operatorFn != nullptr && operatorFn->m_isOperator && operatorFn->as_text() != nullptr) {
-            EXPECT(n.selection.effectiveSignature != INVALID_TYPE_ID && "free operator call: semantic must resolve a signature");
+            EXPECT(ast::callSiteOf(n).effectiveSignature() != INVALID_TYPE_ID && "free operator call: semantic must resolve a signature");
             StackGuardScope guardScope(m_ectx, guard);
             m_ectx.append(m_ectx.cppName(requiredText(*operatorFn), CppEntityKind::kOperator) + "(");
             emitCastCallArgs(n);
@@ -552,21 +553,21 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     bool nativeCall = false;
     // C++-имя callee — единая проекция по выбору семантики (`selection.callee`, [call.single-entity-and-axes]): ни текст
     // callee, ни поиск по MethodTable в кодогене не участвуют.
-    if (n.selection.callee.isValid() && !isValueCalleeCall(n.selection.axes)) {
+    if (ast::callSiteOf(n).callee().isValid() && !isValueCalleeCall(ast::callSiteOf(n).axes())) {
         // Обязательные `#include` выбранной целевой функции (напр. `std::format` → `<format>`) —
         // целевые факты владельца `target`, читаются только через `DeclId`.
-        for (const std::string& include : m_ectx.m_services.declCppFacts().requiredIncludesOf(n.selection.callee)) {
+        for (const std::string& include : m_ectx.m_services.declCppFacts().requiredIncludesOf(ast::callSiteOf(n).callee())) {
             m_driver.m_includes.recordRequiredInclude(include);
         }
-        const CalleeProjection projection = projectCallee(n.selection);
+        const CalleeProjection projection = projectCallee(ast::callSiteOf(n).selection());
         if (projection.cppName.empty()) {
             return; // диагностика уже выдана единым принтером типа
         }
         nativeCall = projection.native;
-        const bool nativeAlias = n.selection.callee.isValid() && !m_ectx.m_services.declCppFacts().cppNameOf(n.selection.callee).empty();
+        const bool nativeAlias = ast::callSiteOf(n).callee().isValid() && !m_ectx.m_services.declCppFacts().cppNameOf(ast::callSiteOf(n).callee()).empty();
         m_ectx.append(projection.cppName);
-        const std::span<const TypeId> templateArguments = n.callResolution.templateArguments();
-        if (calleeIsIdent && (!nativeAlias || n.callResolution.isExplicitTemplateArgsRequired()) && !templateArguments.empty()) {
+        const std::span<const TypeId> templateArguments = ast::callSiteOf(n).templateArguments();
+        if (calleeIsIdent && (!nativeAlias || ast::callSiteOf(n).isExplicitTemplateArgsRequired()) && !templateArguments.empty()) {
             bool hasClosureTemplateArg = false;
             for (const TypeId tid : templateArguments) {
                 if (m_ectx.m_services.readTypes().store().isClosureType(tid)) {
@@ -602,7 +603,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     // преобразований целевому контракту, [fact.delegated]); выбор перегрузки при этом уже зафиксирован
     // семантикой (`CallSelection`/`effectiveSignature`). Остальные вызовы фиксируют выбор
     // перегрузки приведениями аргументов к объявленным типам (C++-имена не манглируются).
-    if (nativeCall && !(n.callResolution.isNativeOverloadResolved() && n.selection.effectiveSignature != INVALID_TYPE_ID)) {
+    if (nativeCall && !(ast::callSiteOf(n).isNativeOverloadResolved() && ast::callSiteOf(n).effectiveSignature() != INVALID_TYPE_ID)) {
         emitCallArgs(n, defaultScope);
     } else {
         emitCallArgsWithCasts(n, defaultScope);
@@ -858,9 +859,9 @@ void ExprEmitter::emitBoundDefaultSlot(const BoundArgumentSite& site, std::size_
 
 void ExprEmitter::emitDefaultAccessorArg(const BoundArgument& arg, const CallExpr& call, std::uint32_t parameterIndex, std::string_view defaultScope) {
     (void)arg;
-    const std::vector<BoundArgument>* bound = call.callResolution.boundArgumentList();
+    const std::vector<BoundArgument>* bound = ast::callSiteOf(call).boundArgumentList();
     EXPECT(bound != nullptr && "call without bound arguments cannot emit a default accessor");
-    const BoundArgumentSite site{call.callResolution.boundArguments(), call.callResolution.argumentCasts(), call.callResolution.templateArguments(),
+    const BoundArgumentSite site{ast::callSiteOf(call).boundArguments(), ast::callSiteOf(call).argumentCasts(), ast::callSiteOf(call).templateArguments(),
                                  defaultScope};
     emitBoundDefaultSlot(site, parameterIndex);
 }
@@ -871,7 +872,7 @@ void ExprEmitter::emitCallArgValues(const CallExpr& call, std::string_view defau
     // print-рендерит все аргументы, КРОМЕ аргумента 0 (контракт `format(fmt, args...)` — формат-строка
     // всегда первый аргумент); прочие операции — обычный `emitExpr`.
     const auto& callables = m_ectx.m_services.readTypes().callables();
-    const ArgumentLowering lowering = callables.argumentLoweringOf(call.selection.callee);
+    const ArgumentLowering lowering = callables.argumentLoweringOf(ast::callSiteOf(call).callee());
     bool first = true;
     for (std::size_t i = startSlot; i < n; ++i) {
         const BoundArgument* record = ast::boundArgumentAt(call, i);
@@ -906,11 +907,11 @@ void ExprEmitter::emitCallArgsWithCasts(const CallExpr& call, std::string_view d
     const std::size_t argc = ast::argumentCount(call);
     // Понижение аргументов выбранной операции (print/format/варargs-runtime): приведения из
     // `argumentCasts` не применяются — аргументы эмитит общий канал по факту `Callable::argumentLowering`.
-    if (m_ectx.m_services.readTypes().callables().argumentLoweringOf(call.selection.callee) != ArgumentLowering::kDeclared) {
+    if (m_ectx.m_services.readTypes().callables().argumentLoweringOf(ast::callSiteOf(call).callee()) != ArgumentLowering::kDeclared) {
         emitCallArgs(call, defaultScope, startSlot);
         return;
     }
-    if (call.callResolution.argumentCasts().size() == argc) {
+    if (ast::callSiteOf(call).argumentCasts().size() == argc) {
         emitCastCallArgs(call, defaultScope, startSlot);
         m_ectx.append(")");
     } else {
@@ -984,7 +985,7 @@ void ExprEmitter::emitIntrinsic(IntrinsicId id, const CallExpr& call) {
                 emitCastOperand(node, castTarget);
             }
         };
-        const std::span<const TypeId> casts = call.callResolution.argumentCasts();
+        const std::span<const TypeId> casts = ast::callSiteOf(call).argumentCasts();
         const TypeId castThen = casts.size() > 1 ? casts[1] : INVALID_TYPE_ID;
         const TypeId castElse = casts.size() > 2 ? casts[2] : INVALID_TYPE_ID;
         m_ectx.append("(");

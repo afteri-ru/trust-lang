@@ -4,7 +4,7 @@ weight: 11
 tags: [types, collections]
 ---
 
-Ranges, arrays and (in perspective) tensors are container (collection) types for working with
+Ranges, arrays and tensors are container (collection) types for working with
 sequences and multidimensional data.
 
 ## Ranges (:Range)
@@ -30,14 +30,14 @@ are not ranges (a total order is required) — that is an error.
 One-dimensional sequences are represented by TWO distinct built-in containers, and their C++ representation is
 unambiguous (the kind is part of the type, not of constness):
 
-- `:Vector<Elem>` — dynamic, C++ `std::vector<Elem>` (grows/shrinks: `push_back`, `pop_back`, `resize`,
-  `clear`, ...).
+- `:Vector<Elem>` — dynamic, C++ `std::vector<Elem>` (grows/shrinks: `push_back`, `pop_back()`, `resize`,
+  `clear()`, ...).
 - `:Array<Elem, [N]>` — fixed-size, C++ `std::array<Elem, N>`; it has access/size only (no growth).
 
 A literal `[1, 2, 3,]` with no explicit type (non-const) → `Vector`; a fixed annotation `:Elem[N]`
 (`v:Int32[10] := [...]`) and the const form `:Array^(...)` → `Array`. The constructor `:Array(...)` fixes the size
 (N = number of body elements), `:Vector(...)` creates a dynamic container. Index access `a[i]` and the common
-methods (`count`, `at`, `first`, `last`, ...) work for both; growth (`push_back`, `resize`) is `:Vector` only.
+methods (`count`, `at`, `first()`, `last()`, ...) work for both; growth (`push_back`, `resize`) is `:Vector` only.
 Variables with an array type can be created both by value and as reference variables.
 
 The remaining positions of the array can be filled in with the operator `... expr ...` (as the last element) —
@@ -82,16 +82,34 @@ a.insert(0, x);
 if (a.size() > 0) { a.erase(0); };
 ```
 
-Embedded dependent elements (`Vector<StrSpan>`) are tracked by the dependent analyzer; the
-`@[releases@]` method `clear()` releases the dependency while partial removal (`pop_back`/`erase`)
+Embedded dependent elements (`Vector<StrSpan>`) are tracked by the dependent compiler; the
+`@[releases@]` method `clear()` releases the dependency while partial removal (`pop_back()`/`erase`)
 keeps it.
+
+**A container as a `ref` parameter (C++ `std::vector<...>&`).** Out/mutating parameters use
+`@[reftype("ref")@]` — including containers (`Vector<T>`, `Dict<K,V>`) and generic aliases
+(`:Ints ::- :Vector<Int32>` is a second name of the same type):
+
+```trust
+:Ints ::- :Vector<Int32>;
+appendOne(out: @[reftype("ref")@] Ints, v: Int32) := { out.push_back(v); };
+
+xs : Ints := [1,];
+appendOne(xs, 2);        # the caller observes the mutation: xs.size() == 2
+```
+
+- mutating methods (`push_back`, `erase`, `insert`, element assignment) change the caller's object;
+- `*out` is neither needed nor allowed (the native reference addresses the object directly);
+- the call site requires an lvalue of the same type; a temporary container (`appendOne([1,], 2)`) is a
+  semantic error `non-const reference parameter ... cannot bind to a temporary` (not a C++ error);
+- for read-only access use the const form `@[reftype("ref")@] Ints^` (`const Ints&`).
 
 ### Compile-time data (`@[comptime@]`)
 
 The `@[comptime@]` attribute (the computation-time axis) together with `^`/`@[const@]` yields a typed
 **data table computed at compile time** — an X-macro analogue with no loss of typing. The schema is an
 ordinary record type; the table is a fixed array of records (`:Elem[N]` also works for user types); as a
-module variable `@[comptime@] ^` is emitted as C++ `constexpr std::array`, `@[comptime@]` (without `^`) as
+module variable `@[comptime@] ^` is generated as C++ `constexpr std::array`, `@[comptime@]` (without `^`) as
 `constinit`; an `@[comptime@]` function (accessor) as `consteval`:
 
 ```python
@@ -115,7 +133,7 @@ member-condition declares a CONDITION verified at instantiation); on a non-stati
 variable it is an error.
 
 Accessing a `@[comptime@]` table by a **constant** index is automatically marked `@[inbounds@]`: a direct
-`[]` is emitted (the index is static and in range, so the bounds check is redundant). An index computed
+`[]` is generated (the index is static and in range, so the bounds check is redundant). An index computed
 at runtime keeps the checked access (`trust::seq_at`).
 
 A `@[comptime@]` **table with keys** is a `Dictionary` literal (`(name=value, ...)`): its element names
@@ -212,7 +230,7 @@ pair is formed inside the constructor, so "an iterator from two different object
 element type is deduced automatically (CTAD from the container's element); no explicit annotation is needed.
 The interface is: `*it`, `++it`, `it++`, `--it`, `it--` (where the kind permits); completion is the cursor
 condition `while(it)` (C++ `explicit operator bool`; there is no `hasNext`). The forward and reverse
-directions and different kinds are **distinct types**: they cannot be mixed or assigned (an analyzer error).
+directions and different kinds are **distinct types**: they cannot be mixed or assigned (an compiler error).
 While the cursor is alive the source must not be changed — the diagnostic `-Wdependent` at the mutation point
 (see [Control of derived-view invalidation](../safety/dependent/)). The dependency is released by `it = _;` or
 by binding it to another source.
@@ -251,7 +269,7 @@ The sort is stable (`std::stable_sort`) — the order of equal elements is deter
 
 ## C++ Standard Library Containers
 
-Modules `\\stdcpp\*();` provide exact aliases of native C++ templates (NO wrapper class is generated; the
+Modules `\\stdcpp\*;` provide exact aliases of native C++ templates (NO wrapper class is generated; the
 required `<header>` is included on use): `vector`, `deque`, `list`, `forward_list`, `set`, `multiset`,
 `multimap`, `unordered_set`, `unordered_map`, `unordered_multiset`, `unordered_multimap`, `stack`, `queue`,
 `priority_queue`, plus `map`, `string`, `string_view`. A type is declared as `std::name<...>` (e.g.
@@ -285,7 +303,7 @@ dynamic storage) — `Array<Elem, [N]>` takes no allocator parameter.
 ### Key constraints and the hashing interface
 
 The key of an associative container is checked by type-parameter bounds at the instantiation site
-(analyzer error, fail-closed):
+(compiler error, fail-closed):
 
 - `map`/`multimap`/`set`/`multiset` — the key is **comparable** (`:IComparable`, C++ `std::less<K>`);
 - `unordered_map`/`unordered_set`/… — the key is **hashable and equality-comparable**: the conjunction
@@ -300,12 +318,12 @@ the bound is a delegated assertion on the ACTUAL functor at instantiation:
 `static_assert(trust::is_less_invocable<Compare, K>::value, ...)` / `is_eq_invocable<KeyEq, K>` /
 `is_hash_invocable<Hash, K>` (for built-in capabilities without a functor parameter — `is_less_comparable`/
 `is_equality_comparable`/`is_hashable`). For a trust class with a public const `hash(): UInt64` method the code
-generator emits a specialization of the imported `std::hash<T>` (in namespace `std`), so the default
+generator generates a specialization of the imported `std::hash<T>` (in namespace `std`), so the default
 `Hash = std::hash<K>` in `std::unordered_map`/`OrderedMap` works without manual C++ specialization.
 
 ## Links
 
 - [Numbers and tensors](numbers/)
 - [Dictionaries and sets](dicts/)
-- [Type conversion](type_system/)
-- [Type system](type_system/)
+- [Type conversion](concept/)
+- [Type system](concept/)

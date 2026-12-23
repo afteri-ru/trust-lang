@@ -199,6 +199,9 @@ class NameResolutionPass {
     bool handleUsingImport(const AstNodeBase& self);
     /// Резолв имени узла с диагностикой «undefined name» (единый источник для компонентов).
     const Symbol* lookupOrError(AstNodeBase& node);
+    /// Неявный доступ к члену текущего объекта: поле/метод без объекта внутри экземплярного
+    /// метода. true — узел обработан (заменён на `$0.member` или ErrorExpr с диагностикой).
+    bool tryImplicitMemberReference(AstNodePtr& self);
     /// `using`-резолв уже выдал диагностику неоднозначности для текущего узла: повторное
     /// «undefined name» не печатается (иначе одна ошибка даёт две строки).
     bool m_usingAmbiguityReported = false;

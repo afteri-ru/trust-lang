@@ -7,6 +7,7 @@
 #include "types/call/overload_resolve.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 namespace trust {
@@ -14,6 +15,9 @@ namespace trust {
 struct FunctionTypeData;
 struct ExtensionCandidateSet;
 struct CallOutcome;
+struct CallCandidateSet;
+struct CallSubject;
+struct BoundFreeExtensionProvider;
 class ContainerTyper;
 
 class CallTyper : public TyperBase {
@@ -31,13 +35,13 @@ class CallTyper : public TyperBase {
     /// ЕДИНЫЙ финишер разрешённого вызова именуемой/нативной/операторной формы: `finalizeResolvedCall`
     /// (`CallSelection`/`CallResolution`/тип результата) + материализация array-литералов +
     /// проверка привязки не-const нативной ссылки + `setExprType`. INVALID — вызов не разрешён.
-    TypeId finishCallForm(CallExpr& call, const CallOutcome& out, const AstNodeBase* declNodeHint = nullptr, std::vector<BoundArgument> boundNodes = {},
-                          bool checkNativeRefs = true);
+    TypeId finishCallForm(CallExpr& call, const CallOutcome& out, const AstNodeBase* declNodeHint = nullptr,
+                          std::optional<std::vector<BoundArgument>> boundBinding = std::nullopt, bool checkNativeRefs = true);
 
     /// Конструктор record-класса (`C(args)`): разрешается ЕДИНЫМ резолвером перегрузок, включая
     /// односимвольные литералы (`C("Z")` → ctor-`Char`) и ковариантность ссылок; выбранная
-    /// сигнатура задаёт приведение аргументов (`materializeArgCasts`). Нет подходящего
-    /// конструктора — решение остаётся за C++.
+    /// сигнатура задаёт приведение аргументов (`materializeArgCasts`). Нет объявленного
+    /// конструктора — позиционная агрегатная конструкция валидируется семантикой (fail-closed).
     void resolveConstructorCall(CallExpr& call, TypeId denotedCanonical, TypeId targetType = INVALID_TYPE_ID);
     /// Вызов значения функционального типа (`f(...)` где `f` — переменная/параметр/результат
     /// перегружаемого `.`): арность/типы/`...` проверяются анализатором по FunctionTypeData.
@@ -60,6 +64,10 @@ class CallTyper : public TyperBase {
     void typeOwnershipConversionCall(CallExpr& call, std::string_view name, bool toShared);
     /// Единый отказ вызова: тип результата INVALID (диагностика уже выдана вызывающим).
     void failCall(CallExpr& call) const;
+    /// Единый проход именуемой формы (free/static/native с выбором): `makeCallSite` из набора
+    /// кандидатов → `resolveCallSite` → при отказе `failCall`, иначе общий `finishCallForm`.
+    void resolveNamedCallSelection(CallExpr& call, const CallCandidateSet& candidateSet, CallSubject subject, TypeId expectedReturn, bool bindNamedOrDefaults,
+                                   const BoundFreeExtensionProvider& provider, const AstNodeBase* declNodeHint = nullptr);
     /// `_iif_`/`_sizeof_`/`_alignof_`/`shared_from_this`/`to_shared`/... — встроенные компиляторные
     /// операции (категория callee — запись `Callable`, [call.single-entity-and-axes]). true — вызов обработан.
     bool typeIntrinsicCall(CallExpr& call);
@@ -84,18 +92,6 @@ class CallTyper : public TyperBase {
     /// true — вызов обработан (или диагностирован); false — нет перегрузки, вызывающий
     /// продолжает общий путь типизации.
     bool typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* fdecl, TypeId expectedReturn = INVALID_TYPE_ID);
-    /// Проверка формат-вызова по @[format("<archetype>", [strIdx], [firstToCheck])@]:
-    /// архетип printf/format (явный контракт объявления; индексы 1-based, дефолты 1/2).
-    /// `sym` — уже разрешённый символ callee (однократный `resolveSimple`).
-    void checkFormatArgs(CallExpr& call, const Symbol* sym);
-    /// `@print` (runtime-символ _print_): форматная строка std::format — только StrChar/StrWChar;
-    /// аргументы проверяются статически (единый format_check).
-    void checkPrintFormatFamily(CallExpr& call);
-    /// Строковый литерал-вызов (`"..."(args)`): способ printf/format — явный атрибут на литерале
-    /// либо по содержимому; авто-атрибут на CallExpr; формат-строка материализуется аргументом 0
-    /// (`boundArguments`, named→позиционные индексы переписывают текст литерала), callee — выбранная
-    /// функция форматирования с валидной сигнатурой.
-    void checkFormatStringArgs(CallExpr& call);
     /// Вызов GENERIC-значения (generic-лямбда / значение generic-функционального типа): вывод
     /// типовых параметров унификацией, инстанцирование эффективной сигнатуры. Именованные/default/
     /// многоточие не поддержаны. true — вызов обработан (успех либо диагностика).

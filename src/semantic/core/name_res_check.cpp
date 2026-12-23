@@ -305,6 +305,7 @@ void NameResolutionPass::analyzeMatchTypeBranches(MatchStmt& match) {
     const TypeId rawScrutinee = m_actx.facts().exprType(*match.m_tempDecl);
     const std::optional<RefType> sourceRef = typeRefOf(rawScrutinee);
     const bool sourceGuarded = refAccessPolicyOf(reg.store(), rawScrutinee) != INVALID_TYPE_ID;
+    const bool sourcePointeeConst = rawScrutinee != INVALID_TYPE_ID && sourceRef.has_value() && hasPointeeConstFlag(getTypeKind(rawScrutinee));
     // Кандидат отношения — POINTEE ссылочного вида (ptr/shared/ref): тип-оператор проверяет
     // ЗНАЧЕНИЕ, на которое ссылается операнд (единое правило с выражениями). Вид ссылки
     // передаётся планировщику отдельно (ptr/shared → своя форма рантайм-проверки).
@@ -325,6 +326,7 @@ void NameResolutionPass::analyzeMatchTypeBranches(MatchStmt& match) {
             request.operatorSpelling = spelling;
             request.sourceRef = sourceRef;
             request.sourceGuarded = sourceGuarded;
+            request.sourcePointeeConst = sourcePointeeConst;
             std::optional<std::vector<MemberRequirementTag>> literalMembers;
             if (pattern.node->kind() == ParserToken::Kind::DictLiteral) {
                 const auto* dict = pattern.node->as<DictLiteralNode>();
@@ -542,8 +544,11 @@ void NameResolutionPass::analyzeMatchBindings(MatchStmt& match) {
                 continue; // тип биндинга не разрешился (уже диагностировано)
             }
             if (form == MatchNarrowForm::kStaticShared || form == MatchNarrowForm::kDynamicShared) {
-                // Биндинг сохраняет вид ссылки источника: shared<T> (control block, без среза).
-                vd.inferredType = m_actx.registry().interner().applyRefType(QualType::fromTypeId(pid), RefType::kShared).withoutInferred();
+                // Биндинг сохраняет вид ссылки источника и pointee-const: shared<const T> (control block, без среза).
+                const bool scrutineePointeeConst =
+                    typeRefOf(scrutineeType).has_value() && hasPointeeConstFlag(getTypeKind(reg.store().desugaredTypeId(scrutineeType)));
+                vd.inferredType =
+                    m_actx.registry().interner().applyRefType(QualType::fromTypeId(pid), RefType::kShared, scrutineePointeeConst).withoutInferred();
             } else {
                 const bool bindingConst = m_actx.facts().exprState(*match.m_tempDecl).isConst();
                 vd.inferredType = QualType::fromTypeId(pid).withoutInferred();

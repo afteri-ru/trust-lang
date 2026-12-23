@@ -38,19 +38,19 @@ std::optional<RuntimeDispatchAlternative> resolveAlternative(AnalysisContext& ac
     ExtensionCandidateSet extSet{};
     (void)collectExtensionCandidates(actx, memberName, alt, extSet);
 
-    std::vector<CallArgSite> fullArgs;
-    fullArgs.reserve(1 + argSites.size());
-    fullArgs.push_back(CallArgSite{alt, nullptr, INVALID_TYPE_ID});
-    fullArgs.insert(fullArgs.end(), argSites.begin(), argSites.end());
-
     CallArgs memberArgs;
     memberArgs.args.assign(argSites.begin(), argSites.end());
     std::vector<TypeId> methodSigs;
     if (haveMethod) {
         methodSigs = effectiveMethodSignatures(tsys, alt, *info);
+        if (std::find(methodSigs.begin(), methodSigs.end(), INVALID_TYPE_ID) != methodSigs.end()) {
+            // Неинстанцируемая сигнатура: альтернатива не покрыта — план не строится
+            // (планировщик выдаст SemanticRuntimeDispatchIncomplete).
+            return std::nullopt;
+        }
     }
     CallArgs fullCallArgs;
-    fullCallArgs.args = fullArgs;
+    fullCallArgs.args = receiverFirstCallArgSites(alt, nullptr, argSites);
     const CallSite site =
         makeCallSite(std::move(fullCallArgs), CallSiteSpec{MapperRange{}, {}, expectedReturn, nullptr, /*bindArguments=*/false, /*emitDiagnostics=*/false});
     const MethodRef* method = haveMethod ? &*info : nullptr;
@@ -75,20 +75,13 @@ std::optional<RuntimeDispatchAlternative> resolveAlternative(AnalysisContext& ac
                                         [&](std::size_t i) -> const AstNodeBase* { return i < argSites.size() ? argSites[i].node : nullptr; });
     RuntimeDispatchAlternative out;
     out.alternative = alt;
-    out.signature = chosen;
-    out.axes = outcome.axes;
-    if (outcome.methodOwner != INVALID_TYPE_ID) {
-        out.methodOwner = outcome.methodOwner;
-        out.decl = outcome.decl;
-        out.resolution.setArgumentCasts(buildArgumentCasts(reg, *fd, argSites.size(), /*paramOffset=*/0));
-    } else {
-        out.decl = outcome.decl;
-        out.resolution.setArgumentCasts(buildArgumentCasts(reg, *fd, argSites.size(), /*paramOffset=*/1));
-    }
-    EXPECT(out.decl.isValid() && "runtime dispatch alternative: declaration identity is missing");
-    if (!out.decl.isValid()) {
+    EXPECT(outcome.decl().isValid() && "runtime dispatch alternative: declaration identity is missing");
+    if (!outcome.decl().isValid()) {
         return std::nullopt;
     }
+    // Форма выбора альтернативы — тот же единый факт `CallSelection` ([call.single-entity-and-axes]).
+    out.selection = makeCallSelection(outcome.decl(), chosen, outcome.axes, outcome.methodOwner);
+    out.resolution.setArgumentCasts(buildArgumentCasts(reg, *fd, argSites.size(), outcome.methodOwner != INVALID_TYPE_ID ? 0u : 1u));
     writeCallResolutionFacts(out.resolution, outcome, callResolutionFactPolicy(reg, outcome));
     return out;
 }
@@ -190,7 +183,7 @@ ClosedDispatchOutcome planClosedDispatch(AnalysisContext& actx, CallExpr& call, 
                                           reg.printer().typeNameOf(alt));
             return {ClosedDispatchStatus::kFailed, INVALID_TYPE_ID};
         }
-        const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(chosen->signature));
+        const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(chosen->selection.effectiveSignature()));
         const TypeId altReturn = fd != nullptr ? fd->returnType : INVALID_TYPE_ID;
         if (resultAlt == INVALID_TYPE_ID) {
             resultAlt = alt;

@@ -589,6 +589,9 @@ TypeId StructuralInterner::materializeRecordInstanceMembers(TypeId id) {
     if (desc == nullptr) {
         return id;
     }
+    if (desc->specializationKind == TemplateSpecializationKind::kExplicitSpecialization) {
+        return id; // явная специализация владеет своим составом членов, шаблон не копируется
+    }
     if (!desc->methods.empty()) {
         return id; // memo: члены уже материализованы (повторный доступ не дублирует)
     }

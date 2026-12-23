@@ -50,21 +50,21 @@ Applying them to constants or non-numeric values is a compilation error.
 
 ### Logical operators {#logical}
 
-`&&` and `||` apply **only to `Bool`**; there is no implicit truthiness conversion. The result is `Bool`.
+`&&` and `||` apply **only to `Bool()`**; there is no implicit truthiness conversion. The result is `Bool()`.
 
 | Operator | Meaning | C++ |
 |---|---|---|
-| `!x` | logical negation (logical conversion to `Bool`, then inversion) | `!x` |
+| `!x` | logical negation (logical conversion to `Bool()`, then inversion) | `!x` |
 | `a && b` | logical AND (short-circuit) | `a && b` |
 | `a \|\| b` | logical OR (short-circuit) | `a \|\| b` |
 
-`!x` performs a **logical conversion to `Bool`**: the operand is converted to its logical value, then inverted.
-Forms: `Bool` — the value itself; number/char — "not zero" (`!0` is `true`, `!5` is `false`); string —
+`!x` performs a **logical conversion to `Bool()`**: the operand is converted to its logical value, then inverted.
+Forms: `Bool()` — the value itself; number/char — "not zero" (`!0` is `true`, `!5` is `false`); string —
 non-emptiness; `Optional` — presence of a value; `:Any` — a runtime check; a user type — a declared
-`Bool(): Bool` conversion (member, no parameters). Writing `!!x` yields the logical value itself (`Bool`).
+`Bool: Bool` conversion (member, no parameters). Writing `!!x` yields the logical value itself (`Bool()`).
 
-`1 && true` is a compile-time error: `&&`/`||` operands must be `Bool` (obtain one via `!!x`).
-There is no separate logical `XOR` operator: for `Bool` use `a != b`.
+`1 && true` is a compile-time error: `&&`/`||` operands must be `Bool()` (obtain one via `!!x`).
+There is no separate logical `XOR` operator: for `Bool()` use `a != b`.
 
 > **Comparison chains:** `a < b < c` unfolds into `a < b && b < c`; the middle operand is
 > evaluated **once**, left-to-right, with short-circuit preserved (as in Python). Only arithmetic
@@ -95,7 +95,7 @@ contracts the same operators are translated into the BV operators
 
 **C++ forms are not parsed.** The natural `&`/`|`/`^`/`<<`/`>>`/`~` and the compound `|=`/`&=`/`^=`
 are **not** bitwise operators in TrustLang: `~` is the nominal type check (`x ~ :T`), `&` takes a
-reference. When porting C++, the compiler emits a precise diagnostic and a fix-it: `a |= b` →
+reference. When porting C++, the compiler generates a precise diagnostic and a fix-it: `a |= b` →
 `a = a .|. b`, `a & b` → `a .&. b`, `~a` → `.~. a`. Syntax hints — `-Whelp-dsl`.
 
 ## Arithmetic comparison
@@ -108,7 +108,7 @@ also allow comparing composite values.
 
 - `==` and `!=` — comparison with automatic casting of compatible numeric types for any objects.
 - `===` and `!==` — **strict** comparison: both operands must have the **same canonical type**
-  (no implicit numeric conversions; `Int8 === Int32` is a compile error). The result is `Bool`.
+  (no implicit numeric conversions; `Int8 === Int32` is a compile error). The result is `Bool()`.
   For user-defined types `===`/`!==` are ordinary overloadable operators (system names
   `_eqexact_`/`_neexact_`, member or free form); for built-in scalars the built-in C++
   comparison is used under the "same type" precondition. In `match`, `===` checks a value pattern
@@ -116,7 +116,7 @@ also allow comparing composite values.
 
 ## Type comparison
 
-The check operators return `Bool`. The **family** determines the subject, the number of tildes — the
+The check operators return `Bool()`. The **family** determines the subject, the number of tildes — the
 strength; nominal inheritance is a separate operator:
 
 | Operator | Subject | Meaning |
@@ -159,7 +159,7 @@ non-empty literal on the right of `~`/`<~`/`<~~` is an error; the empty `(,)` is
 field check. `<~`/`<~~` are checked statically via `MethodTable`; the dynamic form (polymorphic/erased
 type) requires a runtime method table and is a compilation error without it.
 
-These operators have no negations — the `Bool` result is checked as usual: the `else` branch
+These operators have no negations — the `Bool()` result is checked as usual: the `else` branch
 in `if`/`match`, or a comparison with `false`.
 
 **Keyword forms (DSL, no `@`).** The same operations also have keywords: `is`(`~`), `has`(`~~`),
@@ -179,7 +179,7 @@ in `if`/`match`, or a comparison with `false`.
   `dynamic_pointer_cast`), while on an erased `Any` — by `typeid` for a builtin target without
   subtypes, or by the runtime descriptor of a nominal target (subtype). A native/class-like target in
   `Any ~` without a runtime descriptor is an **explicit error**, not `false`. The same check plan is
-  used in expressions and in `match`. The runtime form emits a disableable warning
+  used in expressions and in `match`. The runtime form generates a disableable warning
   `-Wdynamic-type-check` (`=ignore|warning|error`). `-fno-runtime-type-info` forbids dynamic `~`
   (and the dynamic interface check that uses `typeid`); `-fno-method-tables` forbids dynamic
   `<~`/`<~~`. A type name from a string **variable** is an opt-in `-freflection` feature (descriptor
@@ -189,21 +189,28 @@ in `if`/`match`, or a comparison with `false`.
 ## Dynamic cast `~>` {#cast}
 
 `x ~> :T` is a dynamic (nominal) cast: it converts a value to type `T` along the inheritance relation.
-Unlike the `~` checks, it returns not `Bool` but a value of type `T`.
+Unlike the `~` checks, it returns not `Bool()` but a value of type `T`.
 
 - If the relation is **statically provable** (upcast/identity: the static type of `x` is `T` or its subtype),
-  the check is elided and `static_cast` is emitted (zero cost). The result keeps the reference kind for
+  the check is elided and `static_cast` is generated (zero cost). The result keeps the reference kind for
   covariant kinds (`ptr`/`shared`/`weak` — unguarded form); for other sources (value / native reference)
   the result is the VALUE `T`.
-- **Downcast** (the static type of `x` is a base and `T` is its descendant): `dynamic_cast` is emitted — a
-  runtime check (`b: Base&; b ~> :Derived` yields a `Derived` value; `p: ptr Base; p ~> :Derived` — `Derived*`);
+- **Downcast** (the static type of `x` is a base and `T` is its descendant): `dynamic_cast` is generated — a
+  runtime check (`b: Base&; b ~> :Derived` yields a `Derived()` value; `p: ptr Base; p ~> :Derived` — `Derived*`);
   on failure — the `Error` outcome for `~>` and the empty `_` for `~>?`.
 - A source of `:Any`: a runtime subtype check against the trust tag (`anyTypeMatches`) followed by typed
   extraction (`getAs`); on failure — the `Error` outcome.
+- **`(*s) ~> :T` copies the value instead of casting the handle.** If `s: shared<Base>` (or
+  `weak`/`unique`), `(*s) ~> :T` dereferences and casts the pointee VALUE: mutations are lost and an
+  upcast of the copy slices its dynamic type. Such a pattern is reported with the warning
+  `-Wshared-value-cast` (`=ignore|warning|error`); the right recipe is to cast the handle itself:
+  `s ~> :Der` (the control block and dynamic type are preserved).
+- **The source pointee-const is preserved:** `shared<const Base> ~> :Der` yields `shared<const Der>`
+  (and `ptr<const Base> ~> :Der` yields `ptr<const Der>`); dropping const is forbidden (`reference pointee mismatch`).
 - A source unrelated to `T` by inheritance (neither upcast nor downcast) and not `:Any`. If the hierarchy
   is **closed** (both types are trust types declared in `.src`), it is a compile error. If the hierarchy is
   **not visible** to the compiler — a native `::-` import or a not-yet-resolved type parameter (`CRTP`) —
-  a runtime check (`dynamic_cast`) is emitted together with the suppressible warning
+  a runtime check (`dynamic_cast`) is generated together with the suppressible warning
   `-Wunproven-downcast` (`=ignore|warning|error`) recommending that the parents be declared/imported (for a
   native class — add its base classes to the `::-` import). With a known hierarchy there is no warning.
 
@@ -229,7 +236,7 @@ n := a ~> :Int32;                              # runtime check + getAs; failure 
 `~>` matches by subtype, `~~>` by equality (analogous to `typeid(x) == typeid(T)`, like `downcast`
 in Rust and `x.(T)` for a concrete `T` in Go).
 
-- **Identity** (static type of `x` is exactly `T`): resolved statically, emits `static_cast`.
+- **Identity** (static type of `x` is exactly `T`): resolved statically, generates `static_cast`.
 - **Downcast is possible** (`ptr`/reference to a base, `T` is a descendant): runtime `typeid`-identity
   check (`typeid(x) == typeid(T)`); the result is `T*` for a `ptr` source, otherwise the VALUE `T`
   (a copy).
@@ -238,7 +245,7 @@ in Rust and `x.(T)` for a concrete `T` in Go).
 - Upcast-only (target is a base of the source), unrelated types and a by-value source in a downcast
   are a **compile error** (an exact dynamic-type match is impossible).
 - It is **not** a `match` operator: a cast is an action (a value), whereas `match` operators are
-  `Bool` predicates. It is available as an ordinary expression inside a `case` body.
+  `Bool()` predicates. It is available as an ordinary expression inside a `case` body.
 
 ```trust
 d := Derived();
@@ -288,9 +295,9 @@ b := y ?? 7;      # 7 (y is empty -> default value)
 A non-`Optional` left operand is a compile error. Coalescing an `Optional` of a reference value
 (`Optional<shared<T>>`) is **not supported** in the current version — an explicit error.
 
-## Indexing `[]` and call `()`
+## Indexing `[]` and call ``
 
-`[]` and `()` are overloadable member operators of a type, declared with the system names `_getitem_`
+`[]` and `` are overloadable member operators of a type, declared with the system names `_getitem_`
 and `_call_` (like the other operators; the correspondence table is in
 [Classes and structs](../types/class/)).
 
@@ -307,15 +314,15 @@ and `_call_` (like the other operators; the correspondence table is in
   `_getitem_` returns a reference (`:Array`/`:Str`) write through it (their own form) and need no `_setitem_`.
 
 The form of the target C++ access is given by the implementation binding (`[]` → `obj[i]`,
-`()` → `obj(...)`, `[]=` → `obj.<member>(v)`, `[]:=` (write) → `obj.<member>(k, v)`).
+`` → `obj(...)`, `[]=` → `obj.<member>(v)`, `[]:=` (write) → `obj.<member>(k, v)`).
 
 ## Overloadable member access `.`
 
 `.` is an overloadable operator (the method `_dot_(name: StrChar): T`) that does not exist in C++.
 The semantics is a **fallback**: a declared field/method with the same name takes priority; `_dot_` is
 called only when the normal member lookup finds nothing. The member name is passed as a compile-time
-string literal, and all checking and selection are done by the analyzer (with no `_dot_` and no member
-— a compile-time error, never reaching codegen). See
+string literal, and all checking and selection are done by the compiler (with no `_dot_` and no member
+— a compile-time error, never reaching compiler). See
 [Classes and structs](../types/class/#dot-operator) for details.
 
 

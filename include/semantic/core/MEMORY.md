@@ -2,7 +2,7 @@
 
 > scope: include/semantic/core
 > role: persistent-memory
-> last_reviewed: 2026-12-23
+> last_reviewed: 2026-12-24
 > review_period: 30
 
 ## Architecture
@@ -37,6 +37,7 @@
   `MethodTable`). Потребители (`call_typer`, `verify`, `function_attrs`, `typer_base`) читают категорию/сигнатуру
   операции по `DeclId`/дескриптору, а не по тексту callee; имя владельца квалифицированного члена
   и builtin-идентичность потребителями не переразрешаются.
+- **⚠ Неявный приёмник `$0` — ЕДИНЫЙ предикат `NamespaceScope::hasImplicitReceiver()`:** тело экземплярного (не `@::`) метода типа, не лямбда. Им пользуются `$0`/`self`/`this`/`: $0` и неявный доступ к членам: своё поле идёт штатным символом класс-скоупа (Storage::Field — сохраняет вывод типа поля/потоковые проверки), унаследованное/dot-поле переписывается в `MemberAccess(SelfExpr, ident)` (штатный AccessResolver), вызов метода (`m(args)`/`.m()`) — `typeImplicitMemberCallIfAny` (у `m_left`-формы SelfExpr подставляется в `doAccess`); вне приёмника (static-метод/лямбда/вне типа) член — `SemanticInstanceMemberWithoutReceiver`, `$0` — `Semantic0Current`.
 - **⚠ `resolveTypeRef` разрешает и МАТЕРИАЛИЗУЕТ факт в узле аннотации:** identity пишется в
   `IdentName::resolvedTypeId`, полный тип с квалификаторами — в `IdentType::resolvedState` (ОДИН раз, кэш).
   Анализаторы не переприменяют attrs аннотации — только attrs узла объявления (`applyRefAttrs`). Кодоген

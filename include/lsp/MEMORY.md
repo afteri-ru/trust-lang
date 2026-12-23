@@ -2,7 +2,7 @@
 
 > scope: include/lsp
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-24
 > review_period: 30
 
 ## Architecture
@@ -21,6 +21,12 @@
 - **⚠ Нет текста — нет прогона:** если `didOpen` пришёл без буфера и файл не читается, транспиляция НЕ
   запускается; то же в auto-transpile на cache miss.
 - **⚠ Ошибка handler'а — LSP-ошибка, не пустой успех:** `completion`/`codeAction` при исключении отвечают
+- **⚠ Навигация по namespace/module/keyword — семантическая проекция (`ReferenceIndex`):** extension-namespace
+  (`Str::`) ведёт к определению класса в области его определения; импорт модуля — к файлу модуля; keyword-макросы
+  (`return`/`if`/`while`) получают mapping на соответствующую строку `.cppt` (range keyword-вызова сохраняется в AST).
+- **⚠ LSP работает с in-memory картой:** embedded `__debug_trust_source_map` в генерируемый `.cppt` не встраивается
+  (`embed_source_map=false`); embedded-карта нужна только внешним потребителям (например trust-dap).
+
   `sendLspError(kLspInternalErrorCode)`, а не пустым списком.
 - **⚠ TypeId резолвится ТОЛЬКО в реестре своего файла:** пользовательские типы пер-файловые, индексы
   могут численно совпадать у разных документов; TypeId в другую `CachedSource` не передаётся.

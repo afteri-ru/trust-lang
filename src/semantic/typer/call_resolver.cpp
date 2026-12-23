@@ -1,6 +1,7 @@
 #include "semantic/typer/call_resolver.hpp"
 
 #include "ast/ident_name.hpp"
+#include "ast/value_slots.hpp"
 #include "location/decl_node_index.hpp"
 #include "semantic/diag.hpp"
 #include "symbols/symbol_table.hpp"
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <format>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -30,7 +32,9 @@ void reportOperatorAmbiguous(AnalysisContext& actx, const OperatorFailureInfo& o
         if (!ambiguousSig(cand.signature)) {
             continue;
         }
-        (cand.implicitObject.present() ? memberAmbiguous : freeAmbiguous) = true;
+        // Member/free классифицируется по факту выбора владельца кандидата (`methodOwner`, [call.single-entity-and-axes]),
+        // а не по побочному полю ранжирования (`implicitObject`).
+        (cand.methodOwner != INVALID_TYPE_ID ? memberAmbiguous : freeAmbiguous) = true;
     }
     if (memberAmbiguous && freeAmbiguous) {
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIs, range, op.symbol, reg.printer().typeNameOf(op.receiver));
@@ -76,16 +80,9 @@ namespace call_resolver_detail {
 /// диагностика` для всех форм вызова ([call.single-resolver]/[fact.single-derivation]). `sigs` — сигнатуры кандидатов для notes;
 /// `candidates` — записи кандидатов (нужны операторной форме неоднозначности; пусто — форма
 /// без операторного сайта, напр. конструкторы).
-void reportCallFailureImpl(AnalysisContext& actx, const CallSite& site, const OverloadResolution& r, std::span<const CallCandidate> candidates,
-                           const ArgumentBindingFailure& bindingFailure) {
+void reportCallFailureImpl(AnalysisContext& actx, const CallSite& site, const OverloadResolution& r, std::span<const TypeId> sigs,
+                           std::span<const CallCandidate> candidates, const ArgumentBindingFailure& bindingFailure) {
     const TypeReadModel& reg = actx.registry().read();
-    std::vector<TypeId> sigs;
-    sigs.reserve(candidates.size());
-    for (const CallCandidate& c : candidates) {
-        if (c.signature != INVALID_TYPE_ID) {
-            sigs.push_back(c.signature);
-        }
-    }
     const OperatorFailureInfo* op = site.operatorInfo();
     const CallDiagnosticForm form = site.subject().form;
     // Строка субъекта строится ЛЕНИВО (только в диагностике). Формы явные ([fact.single-derivation]/[fact.owner]): `kOperator` —
@@ -200,12 +197,24 @@ void reportCallFailureImpl(AnalysisContext& actx, const CallSite& site, const Ov
 /// ЕДИНЫЙ маппинг `OverloadResolution::Failure → диагностика` для всех форм вызова ([call.single-resolver]/[fact.single-derivation]).
 void reportCallFailure(AnalysisContext& actx, const CallSite& site, const OverloadResolution& r, std::span<const CallCandidate> candidates,
                        const ArgumentBindingFailure& bindingFailure) {
-    call_resolver_detail::reportCallFailureImpl(actx, site, r, candidates, bindingFailure);
+    std::vector<TypeId> sigs;
+    sigs.reserve(candidates.size());
+    for (const CallCandidate& c : candidates) {
+        if (c.signature != INVALID_TYPE_ID) {
+            sigs.push_back(c.signature);
+        }
+    }
+    call_resolver_detail::reportCallFailureImpl(actx, site, r, sigs, candidates, bindingFailure);
+}
+
+void reportCallFailureForSignatures(AnalysisContext& actx, const CallSite& site, const OverloadResolution& r, std::span<const TypeId> sigs,
+                                    const ArgumentBindingFailure& bindingFailure) {
+    call_resolver_detail::reportCallFailureImpl(actx, site, r, sigs, {}, bindingFailure);
 }
 
 [[nodiscard]] CallResolutionFactsPolicy callResolutionFactPolicy(const TypeReadModel& reg, const CallOutcome& out) {
     CallResolutionFactsPolicy policy;
-    const CallableOverload* record = out.decl.isValid() ? reg.callables().find(out.decl) : nullptr;
+    const CallableOverload* record = out.decl().isValid() ? reg.callables().find(out.decl()) : nullptr;
     if (record == nullptr) {
         return policy;
     }
@@ -220,8 +229,8 @@ void reportCallFailure(AnalysisContext& actx, const CallSite& site, const Overlo
 
 /// ЕДИНЫЙ формирователь фактов `CallResolution` по результату конвейера ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]).
 void writeCallResolutionFacts(CallResolution& resolution, const CallOutcome& out, const CallResolutionFactsPolicy& policy) {
-    if (out.hasBoundArguments) {
-        resolution.setBoundArguments(out.boundArguments);
+    if (out.boundBinding.has_value()) {
+        resolution.setBoundArguments(*out.boundBinding);
     }
     if (policy.writeTemplateArguments) {
         resolution.setTemplateArguments(out.templateArguments);
@@ -250,23 +259,22 @@ void bindResolvedCalleeIdent(AnalysisContext& actx, CallExpr& call, DeclId decl,
 }
 
 /// ЕДИНЫЙ конвейер разрешения вызова: bind-стадия + один билдер + resolveCall + диагностика.
+/// Кандидат несёт идентичность (`DeclId`, [call.single-entity-and-axes]); результат выбора —
+/// идентичность, поэтому связь с исходным набором идёт по ключу, а не по позиции ([fact.no-ordinal-coupling]).
 CallOutcome resolveCallSite(AnalysisContext& actx, const CallSite& site, std::span<const CallCandidate> candidates,
                             const BoundFreeExtensionProvider& freeExtensions) {
     CallOutcome out;
     const TypeReadModel& reg = actx.registry().read();
-    // Одна запись на собранного участника ([fact.no-ordinal-coupling]): кандидат для выбора, индекс исходной записи
-    // вызывающего и результат binding'а живут вместе — без параллельных контейнеров и ordinal-связи.
-    struct BuiltRecord {
-        OverloadCandidate candidate;
-        std::size_t recordIndex = 0;
-        std::optional<BoundCallArguments> bound;
-    };
-    std::vector<BuiltRecord> built;
-    built.reserve(candidates.size());
-    for (std::size_t ri = 0; ri < candidates.size(); ++ri) {
-        const CallCandidate& rec = candidates[ri];
+    std::vector<OverloadCandidate> selectable;
+    selectable.reserve(candidates.size());
+    // Привязанные аргументы — по идентичности кандидата ([fact.no-ordinal-coupling]: ключ, а не позиция).
+    std::map<DeclId, BoundCallArguments> boundByIdentity;
+    for (const CallCandidate& rec : candidates) {
         const TypeId sigCanon = rec.signature == INVALID_TYPE_ID ? INVALID_TYPE_ID : reg.store().desugaredTypeId(rec.signature);
-        const auto* fd = sigCanon == INVALID_TYPE_ID ? nullptr : reg.store().getTypeDataAs<FunctionTypeData>(sigCanon);
+        // Инвариант кандидата — интернированный функциональный тип; та же политика, что в
+        // `selectCallCandidate` ([diag.fail-closed]): молчаливый пропуск кандидата запрещён
+        // (неинстанцируемая сигнатура обязана диагностироваться производителем набора).
+        const auto* fd = sigCanon == INVALID_TYPE_ID ? nullptr : candidateFunctionType(reg, sigCanon);
         if (fd == nullptr) {
             continue;
         }
@@ -291,7 +299,7 @@ CallOutcome resolveCallSite(AnalysisContext& actx, const CallSite& site, std::sp
                 // слотам без имён и default (единая реализация правил binding, [fact.single-derivation]).
                 bool namedRejected = false;
                 for (const auto& a : *raw) {
-                    if (a && a->is<CallArgument>() && !static_cast<const CallArgument&>(*a).text().empty()) {
+                    if (!ast::syntaxArgumentViewOf(a).name.empty()) {
                         if (!out.bindingFailure.failed()) {
                             out.bindingFailure.kind = ArgumentBindingFailureKind::kNamedWithoutMetadata;
                         }
@@ -320,6 +328,7 @@ CallOutcome resolveCallSite(AnalysisContext& actx, const CallSite& site, std::sp
             hasBound = true;
         }
         OverloadCandidate cand;
+        cand.identity = rec.decl;
         cand.declaredSig = rec.signature;
         cand.templateAware = rec.templateAware;
         cand.expectedReturn = site.expectedReturn();
@@ -339,51 +348,43 @@ CallOutcome resolveCallSite(AnalysisContext& actx, const CallSite& site, std::sp
                 }
                 cand.arguments.push_back(OverloadArgument{argType, target, !arg.defaultDecl.isValid(), singleCharLiteralElementOfArg(actx, arg.node)});
             }
+            boundByIdentity.emplace(rec.decl, BoundCallArguments{std::move(bound)});
         } else {
-            cand.allowDefaults = false;
-            cand.requiredCount = 0;
+            cand.allowDefaults = rec.allowDefaults;
+            cand.requiredCount = rec.requiredCount;
             const std::vector<TypeId> types = adaptedCandidateArgTypes(reg, rec.signature, ca.args);
             for (std::size_t i = 0; i < types.size(); ++i) {
                 const TypeId ch = i < ca.args.size() ? ca.args[i].charLiteral : INVALID_TYPE_ID;
                 cand.arguments.push_back(OverloadArgument{types[i], INVALID_TYPE_ID, true, ch});
             }
         }
-        BuiltRecord record;
-        record.candidate = std::move(cand);
-        record.recordIndex = ri;
-        if (hasBound) {
-            record.bound = BoundCallArguments{std::move(bound)};
-        }
-        built.push_back(std::move(record));
+        selectable.push_back(std::move(cand));
     }
-    std::vector<OverloadCandidate> selectable;
-    selectable.reserve(built.size());
-    for (const BuiltRecord& record : built) {
-        selectable.push_back(record.candidate);
-    }
-    out.anyCandidateBuilt = !built.empty();
-    out.candidateCount = candidates.size();
+    // Число фактически построенных кандидатов (участвующих в выборе): пропущенные (не функция /
+    // отказ binding) кандидатами выбора не являются.
+    out.candidateCount = selectable.size();
     out.resolution = resolveCall({actx.registry().read(), actx.registry().interner()}, selectable, freeExtensions);
     if (out.resolution.chosen != INVALID_TYPE_ID) {
-        EXPECT(out.resolution.chosenIndex < built.size() && "resolveCallSite: chosen index out of range");
-        if (out.resolution.chosenIndex < built.size()) {
-            const BuiltRecord& chosen = built[out.resolution.chosenIndex];
-            const std::size_t ri = chosen.recordIndex;
-            EXPECT(ri < candidates.size() && "resolveCallSite: record index out of range");
-            const CallCandidate& chosenRec = candidates[ri];
-            out.decl = chosenRec.decl;
-            out.axes = chosenRec.axes;
-            out.methodOwner = chosenRec.methodOwner;
-            if (chosen.bound.has_value()) {
-                out.boundArguments = boundArgumentNodes(*chosen.bound);
-                out.hasBoundArguments = true;
+        const CallCandidate* chosenRec = nullptr;
+        for (const CallCandidate& rec : candidates) {
+            if (rec.decl == out.resolution.chosenIdentity) {
+                chosenRec = &rec;
+                break;
             }
-            if (chosenRec.templateAware) {
-                out.templateArguments = resolvedTemplateArguments(actx, chosenRec.decl, out.resolution.chosen, out.resolution.bindings);
+        }
+        EXPECT(chosenRec != nullptr && "resolveCallSite: chosen identity must match an input candidate ([fact.no-ordinal-coupling])");
+        if (chosenRec != nullptr) {
+            out.axes = chosenRec->axes;
+            out.methodOwner = chosenRec->methodOwner;
+            if (const auto it = boundByIdentity.find(out.decl()); it != boundByIdentity.end()) {
+                out.boundBinding = boundArgumentNodes(it->second);
+            }
+            if (chosenRec->templateAware) {
+                out.templateArguments = resolvedTemplateArguments(actx, chosenRec->decl, out.resolution.chosen, out.resolution.bindings);
             }
         }
     }
-    const bool bindingFailed = site.bindArguments() && out.bindingFailure.failed() && !out.anyCandidateBuilt;
+    const bool bindingFailed = site.bindArguments() && out.bindingFailure.failed() && !out.anyCandidateBuilt();
     if (site.emitDiagnostics() && !out.resolved()) {
         const ArgumentBindingFailure reportedFailure = bindingFailed ? out.bindingFailure : ArgumentBindingFailure{};
         reportCallFailure(actx, site, out.resolution, candidates, reportedFailure);
@@ -399,31 +400,57 @@ CallOutcome resolveCallSite(AnalysisContext& actx, const CallSite& site, std::sp
     result.candidateSignatures = std::move(candidateSignatures);
     result.outcome = std::move(out);
     if (result.outcome.resolved()) {
-        EXPECT(result.outcome.decl.isValid() && "resolveConstructorBound: chosen constructor has no DeclId ([call.single-entity-and-axes])");
+        EXPECT(result.outcome.decl().isValid() && "resolveConstructorBound: chosen constructor has no DeclId ([call.single-entity-and-axes])");
     }
     return result;
 }
+
+namespace {
+
+/// Кандидат конструктора: сигнатура (уже инстанцированная по типу-цели, если запись — шаблон),
+/// выбранная запись `Callable` и оси конструктора; template-aware — ЕДИНЫЙ предикат кандидата.
+[[nodiscard]] CallCandidate makeConstructorCandidate(const TypeReadModel& reg, TypeId signature, CallableId decl, TypeId receiverView) {
+    CallCandidate candidate;
+    candidate.signature = signature;
+    candidate.decl = decl;
+    candidate.axes = constructorCallAxes();
+    candidate.templateAware = callableCandidateIsTemplateAware(reg, reg.callables(), signature, receiverView, decl);
+    return candidate;
+}
+
+/// ЕДИНЫЙ проход bound-конструктора record/native: набор кандидатов → definition-site scope из
+/// их объявлений → `CallSite` (bind-режим, тихая диагностика) → `resolveCallSite` → финиш.
+/// Различие record/native — только в источнике сигнатур кандидатов (до этой функции).
+[[nodiscard]] ResolvedBoundConstructor resolveConstructorCandidatePipeline(AnalysisContext& actx, const std::vector<AstNodePtr>& rawArgs,
+                                                                           CallCandidateSet candidateSet, std::vector<TypeId> candidateSignatures,
+                                                                           MapperRange range, std::string ownerLabel, TypeId expectedReturn) {
+    std::vector<const AstNodeBase*> declarationScopes;
+    for (const CallCandidate& candidate : candidateSet.entries) {
+        if (const AstNodeBase* declNode = actx.ctx().declNodes().find(candidate.decl)) {
+            declarationScopes.push_back(declNode);
+        }
+    }
+    const CallSubject whatSubject{CallDiagnosticForm::kConstructor, {}, ownerLabel};
+    BoundExtensionScope boundScope(actx, std::move(declarationScopes));
+    CallSite site = makeCallSite(actx, rawArgs, CallSiteSpec{range, whatSubject, expectedReturn, nullptr, /*bindArguments=*/true, /*emitDiagnostics=*/false});
+    CallOutcome out = resolveCallSite(actx, site, candidateSet.entries, boundScope.provider());
+    return finishConstructorResolution(std::move(out), site, std::move(candidateSignatures));
+}
+
+} // namespace
 
 /// Единая диагностика неуспеха bound-конструктора (`reportCallFailure`): без повторного разрешения ([fact.single-derivation]).
 void reportConstructorFailure(AnalysisContext& actx, const ResolvedBoundConstructor& resolved) {
     if (!resolved.hasFailureReason() && !resolved.ambiguous()) {
         return;
     }
-    const bool bindingFailed = !resolved.outcome.anyCandidateBuilt && resolved.outcome.bindingFailure.failed();
+    const bool bindingFailed = !resolved.outcome.anyCandidateBuilt() && resolved.outcome.bindingFailure.failed();
     // Число аргументов задаёт спецификация сайта (`diagnosticArgCount`) — его видит единый маппинг
     // `Failure → диагностика` (NoMatch печатает количество аргументов); привязка уже выполнена и
     // не повторяется ([fact.single-derivation]).
     const CallSite site = callSiteOfData(resolved.site);
-    std::vector<CallCandidate> candidates;
-    candidates.reserve(resolved.candidateSignatures.size());
-    for (const TypeId sig : resolved.candidateSignatures) {
-        CallCandidate c;
-        c.signature = sig;
-        c.axes = constructorCallAxes();
-        candidates.push_back(std::move(c));
-    }
     const ArgumentBindingFailure reportedFailure = bindingFailed ? resolved.outcome.bindingFailure : ArgumentBindingFailure{};
-    reportCallFailure(actx, site, resolved.outcome.resolution, candidates, reportedFailure);
+    reportCallFailureForSignatures(actx, site, resolved.outcome.resolution, resolved.candidateSignatures, reportedFailure);
 }
 
 /// ЕДИНЫЙ резолвер конструкторов record/class (через общий конвейер `resolveCallSite`).
@@ -449,7 +476,6 @@ void reportConstructorFailure(AnalysisContext& actx, const ResolvedBoundConstruc
             }
         }
     }
-    std::vector<const AstNodeBase*> constructorDecls;
     std::vector<TypeId> candidateSignatures;
     CallCandidateSet set;
     for (const CallableId ctorDecl : ctorDecls) {
@@ -464,25 +490,13 @@ void reportConstructorFailure(AnalysisContext& actx, const ResolvedBoundConstruc
                 continue;
             }
         }
-        CallCandidate c;
-        c.signature = sig;
-        c.decl = ctorDecl;
-        c.axes = constructorCallAxes();
-        c.templateAware = callableCandidateIsTemplateAware(reg.read(), reg.read().callables(), sig, INVALID_TYPE_ID, ctorDecl);
-        set.entries.push_back(c);
-        if (const AstNodeBase* declNode = actx.ctx().declNodes().find(ctorDecl)) {
-            constructorDecls.push_back(declNode);
-        }
+        set.entries.push_back(makeConstructorCandidate(reg.read(), sig, ctorDecl, INVALID_TYPE_ID));
         candidateSignatures.push_back(sig);
     }
     if (set.empty()) {
         return {};
     }
-    const CallSubject whatSubject{CallDiagnosticForm::kConstructor, {}, ownerName};
-    BoundExtensionScope boundScope(actx, constructorDecls);
-    CallSite site = makeCallSite(actx, rawArgs, CallSiteSpec{range, whatSubject, expectedReturn, nullptr, /*bindArguments=*/true, /*emitDiagnostics=*/false});
-    CallOutcome out = resolveCallSite(actx, site, set.entries, boundScope.provider());
-    return finishConstructorResolution(std::move(out), site, std::move(candidateSignatures));
+    return resolveConstructorCandidatePipeline(actx, rawArgs, std::move(set), std::move(candidateSignatures), range, ownerName, expectedReturn);
 }
 
 /// Bound-разрешение конструктора native-класса/шаблона: набор конструкторов — из индекса
@@ -526,21 +540,10 @@ void reportConstructorFailure(AnalysisContext& actx, const ResolvedBoundConstruc
         return finishConstructorResolution(std::move(failed), site, sigs);
     }
     CallCandidateSet set;
-    std::vector<const AstNodeBase*> scopeDecls;
     for (std::size_t i = 0; i < usedDecls.size(); ++i) {
-        CallCandidate c;
-        c.signature = sigs[i];
-        c.decl = usedDecls[i];
-        c.axes = constructorCallAxes();
-        c.templateAware = callableCandidateIsTemplateAware(reg, reg.callables(), sigs[i], target, usedDecls[i]);
-        set.entries.push_back(c);
-        if (const AstNodeBase* declNode = actx.ctx().declNodes().find(usedDecls[i])) {
-            scopeDecls.push_back(declNode);
-        }
+        set.entries.push_back(makeConstructorCandidate(reg, sigs[i], usedDecls[i], target));
     }
-    BoundExtensionScope boundScope(actx, std::move(scopeDecls));
-    CallOutcome out = resolveCallSite(actx, site, set.entries, boundScope.provider());
-    return finishConstructorResolution(std::move(out), site, sigs);
+    return resolveConstructorCandidatePipeline(actx, rawArgs, std::move(set), sigs, range, targetLabel, INVALID_TYPE_ID);
 }
 
 } // namespace trust

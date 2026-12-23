@@ -14,6 +14,10 @@
 # references for the duration of the block.
 
 \std();
+
+
+
+
 @main():Int32 := {
     &* s := 5:Int32;              # shared
     &? w := &? s;                  # weak (из shared через address-of `&? s`)
@@ -51,6 +55,14 @@
         @print("capture failed\n");
     };
     @print("after with: m={} n={}\n", *m, *n);
+
+
+    v : Int32 := 5;
+    r : &Int32 := & v;
+    print("r={}\n", r);
+
+    r = 20;
+    @print("v={}\n", v);
 
     return 0;
 }

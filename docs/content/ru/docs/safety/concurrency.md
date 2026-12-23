@@ -76,8 +76,8 @@ C++26 `std::execution` (референсная реализация NVIDIA/stdex
 | `co_await pool.when_any(a, b)` | первый УСПЕШНО завершившийся выбирается, проигравшим `requestStop()`, но ожидание — после завершения ВСЕХ (работающий кадр не разрушается) |
 
 Аргументы — задачи-значения (передаются перемещением): на месте вызова удобно создавать их временными
-(`pool.when_all(one(), two())`); именованную задачу передают move-выражением `(a :=: _)` или `@move(a)`
-(эмитится `std::move(a)`). Пул обязан пережить все запущенные задачи. Если ни одна задача `when_any` не
+(`pool.when_all(one, two)`); именованную задачу передают move-выражением `(a :=: _)` или `@move(a)`
+(генерируется `std::move(a)`). Пул обязан пережить все запущенные задачи. Если ни одна задача `when_any` не
 завершилась успешно, это не «тихий успех»: бросается первая ошибка (или `OperationCancelled`, если все отменены).
 
 ## Потоки POSIX (pthread) {#threads}
@@ -97,8 +97,8 @@ C++26 `std::execution` (референсная реализация NVIDIA/stdex
 | `ThreadJob` | `trust::ThreadJob` | экземпляр задачи: тело + политика доставки ошибки |
 | `ThreadJob::create(fn, args...)` | `trust::ThreadJob::create<F, Args...>` | собрать задачу; результат тела — `Void` |
 | `ThreadJob::createGuarded(fn, on_error, args...)` | `trust::ThreadJob::createGuarded<F, H, Args...>` | задача с обработчиком ошибки тела |
-| `PThread` | `trust::PThread` | RAII-хендл: `join()`, `detach()`, `joinable^()`; `PThread::spawn(...)` |
-| `ThreadAttributes` | `trust::ThreadAttributes` | параметры создания: `stackSize`, `name`, `detached` |
+| `PThread` | `trust::PThread` | RAII-хендл: `join()`, `detach()`, `joinable^`; `PThread::spawn(...)` |
+| `ThreadAttributes()` | `trust::ThreadAttributes` | параметры создания: `stackSize`, `name`, `detached` |
 
 ```python
 \std();
@@ -176,8 +176,8 @@ body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
 Маркер корутины — атрибут `@[coroutine@]`: на **функции** он делает тело корутинным, на
 **типе/шаблоне** объявляет frame-тип (его экземпляры — возврат корутинной функции; операндом
 `co_await` экземпляр становится только с возможностью `awaitable`, а поток значений — с `yieldable`).
-Frame-тип объявляется явно (`f(): AsyncTask<T>` / `AsyncGenerator<T>` /
-`SyncGenerator<T>`); `@[coroutine@] f(): Int32` — ошибка (нет frame-типа). `|*| v |*|` — выражение
+Frame-тип объявляется явно (`f: AsyncTask<T>` / `AsyncGenerator<T>` /
+`SyncGenerator<T>`); `@[coroutine@] f: Int32` — ошибка (нет frame-типа). `|*| v |*|` — выражение
 `co_await` (результат — тип элемента frame-типа), `|^| v |^|` → `co_yield`, возврат в
 `@[coroutine@]`-функции → `co_return`; `await`/`yield` вне `@[coroutine@]` — ошибка. Реализованы
 `when_all`/`when_any`, отмена (`OperationCancelled`), awaitable-метки типов (`@[awaitable@]`,

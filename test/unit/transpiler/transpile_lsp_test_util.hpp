@@ -95,7 +95,7 @@ inline void saveAndCheckDisk(Context& ctx, MapperFile cppIdx, const std::string&
     ASSERT_TRUE(fs::create_directories(dir));
 
     fs::path cpptPath = dir / (testName + ".cppt");
-    ASSERT_TRUE(trust::saveCppAndEmbedSourceMap(ctx.runServices(), cppIdx, cpptPath, /*verbose=*/false));
+    ASSERT_TRUE(trust::saveCppAndEmbedSourceMap(ctx.runServices(), cppIdx, cpptPath, /*verbose=*/false, /*program_record=*/{}, /*embed_source_map=*/true));
 
     ASSERT_TRUE(fs::exists(cpptPath)) << "missing .cppt: " << cpptPath;
     fs::path mapPath = cpptPath;

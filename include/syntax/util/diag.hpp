@@ -137,7 +137,8 @@ TRUST_DIAG_SET(trust::syntax, DiagId, SYNTAX_DIAG_LIST)
     M(ModuleExtraPath, 11096, "unexpected module path: a module path uses a single '\\' separator between group and name — write `\\\\group\\name()`")         \
     M(LineContinuationSpacing, 11097,                                                                                                                          \
       "Line continuation must be immediately followed by newline; whitespace between the backslash and the newline is not allowed")                            \
-    M(DslKeywordUsedAsIdentifier, 11098, "'{}' is a reserved DSL keyword and cannot be used as an identifier here; rename it{}")
+    M(DslKeywordUsedAsIdentifier, 11098, "'{}' is a reserved DSL keyword and cannot be used as an identifier here; rename it{}")                               \
+    M(CppLineComment, 11099, "'//' is the integer-division operator in TrustLang, not a comment; use '#' for a line comment or '/* ... */' for a block comment")
 
 TRUST_ERROR_SET(trust::syntax, ErrorId, SYNTAX_ERROR_LIST)
 

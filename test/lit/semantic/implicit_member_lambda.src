@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Лямбда внутри метода не наследует неявный приёмник (`$0` в лямбду не захватывается).
+\std();
+C ::= :Class {
+    x: Int32 := 1;
+    t(): Int32 := { f := [](): Int32 { return x; }; return f(); };
+    u(): Int32 := { f := [](): Int32 { return $0.x; }; return f(); };
+};
+@main(): Int32 := { c : C := C(); return c.t() + c.u(); }
+# CHECK: error: instance member 'x' of 'C' requires an object
+# CHECK: error: '$0' (current object) is only valid inside a method

@@ -7,12 +7,10 @@ tags: [overview, development, verification]
 ## Implemented in the current version (0.7.0)
 
 - [x] The [syntax concept](/en/docs/syntax/concept/) has been developed
-- [x] Call model: `x.f(y)` — only type members and extensions in the type's namespace area
-  (`Class:: { ... }`, including built-in types); explicit member replacement `@[supersede@]`; a single
-  "type member" entity (class body, native import, builtin `=`-definition, type-scope extension — one
-  registration path); ordinary free functions are not dot-callable (`f(x, y)`), no ADL; restricted
-  receiver conversions, explicit `X::m(x, y)` form, scope-aware generic bounds (definition-site),
-  runtime selection for `:Variant` and type-set values ([call model](call-model/))
+- [x] Methods and free functions: `x.f(y)` — only type members and extensions in the type's namespace
+  area (`Class:: { ... }`, including built-in types); explicit member replacement `@[supersede@]`;
+  free functions are not dot-callable (`f(x, y)`); explicit method form `X::m(x, y)`; closed runtime
+  selection for `:Variant` and type-set values — [Class extension](types/class/#class-extension)
 - [x] The [macro syntax](/en/docs/syntax/macros/) has been defined
 - [x] Documentation comments of declarations and record fields (`/** */`, `/**< ... */`, `##`, `##<`, `///`, `///<`) — [Comments](/en/docs/syntax/comments/)
 - [x] Logical operators `!`, `&&`, `||` with `Bool` operands
@@ -33,12 +31,12 @@ tags: [overview, development, verification]
 - [x] Generic METHODS: static (`@::name`) and instance (`.name`) — type-argument deduction is the same as for free generic functions; a static member's C++ name is not mangled (`Cls::name<T...>(...)`)
 - [x] Generic OPERATORS with their own type parameters (member and free; a free form requires a user-defined bound): template-aware resolution, C++ `requires` from the bound, type-argument deduction from the operands
 - [x] Generic LAMBDAS `<T> [](x:T):T {...}`: closure type (C++ `auto`, not `std::function`), `T` deduced at a call, immediate invocation `( <T> lambda )(args)`
-- [x] Generic function as a value/pointer: explicit instantiation `&:f<:T,...>` (including value arguments and type packs) and type-argument deduction from the target type (`:Function<...>` / the synonym `:Handler ::- :Function<...>`) — value `ptr<Function<...>>`, C++ `&name<args>`
+- [x] Generic function as a value/pointer: explicit instantiation `&:f<:T,...>` (including value arguments and type packs) and type-argument deduction from the target type (`:Function<...>` / the synonym `:Handler ::- :Function<...>`) — value `ptr<Function<...>>`, C++ `&name<args>`; the target type selects an overload, the argument target type is propagated in every call form, a static method is addressed as `&C::st`
 - [x] Pseudo-variable `$^` (the result of the last statement/block, including the tail of
   `if`/`match`/`try`/loop branches; `try` without explicit `catch` and lambda bodies) — [Object naming](/en/docs/syntax/naming/)
-- [x] System name `$0` (the current object inside a method body)
+- [x] System name `$0` (the current object inside a method body); implicit access to current object members without an explicit receiver (`field`, `method()`, `.field`, `.method`; C++ semantics, outside an instance method it is diagnosed)
 - [ ] System name `$$` (the parent object) — reserved, not implemented
-- [x] A second name of an existing type (`:A ::- T;`): a semantic synonym (one `TypeId`), unlike `::=` (a new nominal type)
+- [x] A second name of an existing type (`:A ::- T;`): a semantic synonym (one `type`), unlike `::=` (a new nominal type)
 - [x] Static reflection (compiler builtins `_name_`): a type name, record fields/bases/methods, enum members,
   template parameters, static data members, declaration and field attributes, member kind/visibility, function
   signatures (`_return_type_of_`/`_parameters_of_`), navigation to the owning type (`_parent_of_`) — [Compiler builtins](/en/docs/syntax/reflection/)
@@ -62,7 +60,7 @@ tags: [overview, development, verification]
   `set`, `deque`, …), utilities (`cmath` + `lerp` C++20, `algorithm`, `utility` — `pair`/`make_pair`/`swap`,
   `tuple`, `chrono`, `format` C++20, `filesystem` — `std::filesystem::path` operations and free
   `<filesystem>` functions, `fstream`, `stdexcept`); the `string` module carries `std::string::npos`,
-  `std::string::size_type` and all instance members of native classes in dot form (`.size()`, `.data^()`,
+  `std::string::size_type` and all instance members of native classes in dot form (`.size`, `.data^`,
   `.first` — name protection from the keyword macro; called as `a.size()`; operator members `_eq_`/`_getitem_`
   have no dot); EVERY header module and builtin implementation declares a minimum `@[cpp_std@]` (on the `std::`
   scope / on the type declaration); variability by target OS/standard via
@@ -96,8 +94,8 @@ tags: [overview, development, verification]
 
 ## Files, groups and packages
 
-- [x] Files, groups and packages: file import (`\path(...)`) and group import (`\\group()`, `\\group\dir()`),
-  first-level group import of a package (`\\\pkg()`), import masks (glob visibility filter)
+- [x] Files, groups and packages: file import (`\path(...)`) and group import (`\\group`, `\\group\dir`),
+  first-level group import of a package (`\\\pkg`), import masks (glob visibility filter)
 - [x] File header (`\path;`), matching against the logical path, project and package search roots
 - [x] Qualified name of an entity is a programmer namespace (`ns::name`, call/value/type); an import
   brings the owner's names into the current scope; a qualified name is not shadowed by a local one;
@@ -118,16 +116,16 @@ tags: [overview, development, verification]
   the header: a client instantiates/uses them from another module; `.cppt` does not repeat them;
   a reference to `__::` from such a body is a Trust diagnostic
 - [x] Standard C++ attributes and the GNU set: `@[nodiscard@]`/`@[deprecated@]`/`@[maybe_unused@]`/
-  `@[no_unique_address@]`/`@[likely@]`/`@[unlikely@]` are emitted as `[[...]]`; `@[always_inline@]`/`@[noinline@]`/
+  `@[no_unique_address@]`/`@[likely@]`/`@[unlikely@]` are generated as `[[...]]`; `@[always_inline@]`/`@[noinline@]`/
   `@[flatten@]`/`@[used@]`/`@[unused@]`/`@[visibility@]`/`@[aligned@]`/`@[packed@]`/`@[section@]`/`@[hot@]`/`@[cold@]` —
   as `[[gnu::...]]`; applicability and arguments are checked by semantics, see [Attributes](syntax/attributes/).
   `:Enum`/`:Variant` members accept `deprecated`/`maybe_unused`/`unused`/`used`/`visibility`/`aligned`/`section`
-  (emitted on the static member; `used` on the out-of-class definition).
+  (generated on the static member; `used` on the out-of-class definition).
 
 - [x] The export set determines the visible type: a forward in the interface → the client sees an
   incomplete type; a full definition in the interface → the client uses the type by value
 - [x] A type definition in the body behind an interface forward is the owner's implementation: it is
-  not published to the client and is emitted in the owner's TU (the file gets its own `.cppt`)
+  not published to the client and is generated in the owner's TU (the file gets its own `.cppt`)
 - [x] Scope visibility: `__::` — private (file only), `_::` — protected (files of the same group/package); public — file export.
 - [x] File interface (`\path { ... };`): declarations outside the block are **file-private**
   (module-qualified registration key, C++ anonymous namespace)
@@ -140,12 +138,12 @@ tags: [overview, development, verification]
   namespace — a collision diagnosed before the linker
 - [x] Name aliases (`f :- name;` / `f :- ns::name;`): functions and values/constants; the alias
   name joins the file's export set and binds the target's overload set/storage; no C++ entity is
-  emitted (calls/reads use the target's C++ name); the file header includes the owner's header
-- [x] Type aliases (`:A ::- T;` / `:A ::- ns::T;`): a second name of the same `TypeId`; the C++
+  generated (calls/reads use the target's C++ name); the file header includes the owner's header
+- [x] Type aliases (`:A ::- T;` / `:A ::- ns::T;`): a second name of the same `type`; the C++
   type name is the target's name
 - [x] Namespace aliases by area (`a :- ns::;`): the target is a visible namespace area (module
   qualification is not required); the binding is expanded during name lookup, creates no C++ entity,
-  and is not exported to importers (a warning is emitted inside an interface block; re-export of
+  and is not exported to importers (a warning is generated inside an interface block; re-export of
   namespace aliases is not planned — the consumer writes its own alias). An ambiguous
   area (the name exists in several modules) — deferred resolution: the name is resolved by the
   ordinary lookup

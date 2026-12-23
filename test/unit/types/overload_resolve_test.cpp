@@ -22,12 +22,14 @@ class OverloadResolveFixture : public ::testing::Test {
         m_ctx.setTypes(m_types.get());
     }
     TypeId sig(std::vector<TypeId> params, TypeId ret) { return m_types->interner().getOrCreateFunctionType(ret, std::move(params)); }
+    DeclId nextIdentity() { return DeclId::fromParts(1u, ++m_nextIdentity); }
     OverloadCandidate candidate(TypeId signature, std::vector<TypeId> args, bool templateAware = false, bool allowDefaults = false, std::size_t required = 0) {
-        return OverloadCandidate{signature, std::move(args), required, templateAware, allowDefaults};
+        return OverloadCandidate{signature, std::move(args), required, templateAware, allowDefaults, {}, nextIdentity()};
     }
     Context m_ctx;
     std::unique_ptr<TypeSystem> m_types;
     BoundFreeExtensionProvider m_provider{};
+    std::uint32_t m_nextIdentity = 0;
 };
 
 TEST_F(OverloadResolveFixture, VariadicExactBeatsNonVariadicConversion) {
@@ -270,8 +272,8 @@ TEST_F(OverloadResolveFixture, RankVectorsOfDifferentLengthAreRejected) {
     // а не «тихая несравнимость» (иначе будущие формы давали бы ложную ambiguous).
     const TypeId signature = m_types->read().getType(type::Int32);
     std::vector<OverloadRankedCandidate> candidates{
-        OverloadRankedCandidate{signature, {0}, 0, false, 0},
-        OverloadRankedCandidate{signature, {0, 0}, 0, false, 1},
+        OverloadRankedCandidate{signature, {0}, 0, false, DeclId::fromParts(1u, 1u)},
+        OverloadRankedCandidate{signature, {0, 0}, 0, false, DeclId::fromParts(1u, 2u)},
     };
     EXPECT_THROW(chooseBestOverload(std::move(candidates)), std::runtime_error);
 }
@@ -329,23 +331,25 @@ TEST_F(OverloadResolveFixture, MemberCandidateRanksImplicitObjectArgument) {
     const TypeId i64 = reg.read().getType(type::Int64);
     const TypeId memberSig = sig({i64}, i32);    // member: (o: Int64)
     const TypeId freeSig = sig({i32, i32}, i32); // free:   (a: Int32, b: Int32)
-    OverloadCandidate member{memberSig, {i32}, 0, false, false, ImplicitObject{i32, i32}};
-    OverloadCandidate freeCand{freeSig, {i32, i32}, 0, false, false};
+    const DeclId memberId = nextIdentity();
+    const DeclId freeId = nextIdentity();
+    OverloadCandidate member{memberSig, {i32}, 0, false, false, ImplicitObject{i32, i32}, memberId};
+    OverloadCandidate freeCand{freeSig, {i32, i32}, 0, false, false, {}, freeId};
     const std::vector<OverloadCandidate> candidates{member, freeCand};
     const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates, m_provider);
     ASSERT_NE(r.chosen, INVALID_TYPE_ID);
     EXPECT_EQ(r.chosen, freeSig); // exact/exact лучше exact/widening (C++ [over.match.best])
-    EXPECT_EQ(r.chosenIndex, 1u);
+    EXPECT_EQ(r.chosenIdentity, freeId);
 }
 
 TEST_F(OverloadResolveFixture, MemberCandidateArityExcludesImplicitObject) {
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
     const TypeId memberSig = sig({i32}, i32); // один объявленный параметр
-    const std::vector<OverloadCandidate> withObject{OverloadCandidate{memberSig, {i32}, 0, false, false, ImplicitObject{i32, i32}}};
+    const std::vector<OverloadCandidate> withObject{OverloadCandidate{memberSig, {i32}, 0, false, false, ImplicitObject{i32, i32}, nextIdentity()}};
     EXPECT_EQ(resolveCall({reg.read(), reg.interner()}, withObject, m_provider).chosen, memberSig); // receiver (implicit) + параметр
     // Без неявного объекта лишний аргумент -> арность не сходится.
-    const std::vector<OverloadCandidate> withoutObject{OverloadCandidate{memberSig, {i32, i32}, 0, false, false}};
+    const std::vector<OverloadCandidate> withoutObject{OverloadCandidate{memberSig, {i32, i32}, 0, false, false, {}, nextIdentity()}};
     const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, withoutObject, m_provider);
     EXPECT_EQ(r.chosen, INVALID_TYPE_ID);
     EXPECT_EQ(r.failure, OverloadResolution::Failure::NoMatch);
@@ -357,8 +361,8 @@ TEST_F(OverloadResolveFixture, MemberCandidatesWithEqualRanksAreAmbiguous) {
     const TypeId i32 = reg.read().getType(type::Int32);
     const TypeId i64 = reg.read().getType(type::Int64);
     const TypeId u64 = reg.read().getType(type::UInt64);
-    const std::vector<OverloadCandidate> candidates{OverloadCandidate{sig({i64}, i32), {i32}, 0, false, false, ImplicitObject{i32, i32}},
-                                                    OverloadCandidate{sig({u64}, i32), {i32}, 0, false, false, ImplicitObject{i32, i32}}};
+    const std::vector<OverloadCandidate> candidates{OverloadCandidate{sig({i64}, i32), {i32}, 0, false, false, ImplicitObject{i32, i32}, nextIdentity()},
+                                                    OverloadCandidate{sig({u64}, i32), {i32}, 0, false, false, ImplicitObject{i32, i32}, nextIdentity()}};
     const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates, m_provider);
     EXPECT_EQ(r.chosen, INVALID_TYPE_ID);
     EXPECT_EQ(r.ambiguous.size(), 2u);
@@ -385,7 +389,7 @@ TEST_F(OverloadResolveFixture, SelectCallCandidateIsConst) {
     // только resolveCall.
     const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates, m_provider);
     EXPECT_EQ(r.chosen, sel.chosen);
-    EXPECT_EQ(r.chosenIndex, sel.chosenIndex);
+    EXPECT_EQ(r.chosenIdentity, sel.chosenIdentity);
     EXPECT_NE(r.effectiveSig, INVALID_TYPE_ID);
 }
 
@@ -529,9 +533,8 @@ TEST_F(OverloadResolveFixture, SupersedeBeatsMemberEvenWithWorseConversion) {
     const std::vector<OverloadCandidate> candidates{member, ext};
     const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates, m_provider);
     ASSERT_NE(r.chosen, INVALID_TYPE_ID);
-    EXPECT_EQ(r.chosen, sigExt);
-    EXPECT_EQ(r.resolvedPreference, OverloadPreference::kSupersede);
-    EXPECT_TRUE(r.suppressedLowerTier);
+    EXPECT_EQ(r.chosen, sigExt); // явная замена члена побеждает даже при худшей конверсии
+    EXPECT_EQ(r.chosenIdentity, candidates[1].identity);
 }
 
 TEST_F(OverloadResolveFixture, MemberAndTypeExtensionRankTogether) {
@@ -546,8 +549,7 @@ TEST_F(OverloadResolveFixture, MemberAndTypeExtensionRankTogether) {
     const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates, m_provider);
     ASSERT_NE(r.chosen, INVALID_TYPE_ID);
     EXPECT_EQ(r.chosen, sigExt); // ordinary overload resolution across the unified member surface
-    EXPECT_EQ(r.resolvedPreference, OverloadPreference::kNormal);
-    EXPECT_FALSE(r.suppressedLowerTier);
+    EXPECT_EQ(r.chosenIdentity, candidates[1].identity);
 }
 
 TEST_F(OverloadResolveFixture, SupersedeFallsBackToMemberWhenNotViable) {
@@ -564,8 +566,7 @@ TEST_F(OverloadResolveFixture, SupersedeFallsBackToMemberWhenNotViable) {
     const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates, m_provider);
     ASSERT_NE(r.chosen, INVALID_TYPE_ID);
     EXPECT_EQ(r.chosen, sigMember);
-    EXPECT_EQ(r.resolvedPreference, OverloadPreference::kNormal);
-    EXPECT_FALSE(r.suppressedLowerTier);
+    EXPECT_EQ(r.chosenIdentity, candidates[0].identity);
 }
 } // namespace
 } // namespace trust

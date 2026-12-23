@@ -95,4 +95,4 @@ TrustLang прямо в браузере и сразу видеть сгенер
    ```sh
    nohup ./trust-playground >> trust-playground-worker.log 2>&1 &
    ```
-   Остановка в фоне: `pkill -x trust-playground`.
+   Остановка в фоне: `pkill -f trust-playground`.

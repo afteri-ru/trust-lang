@@ -38,7 +38,6 @@ trustc -I . -o program <файл>.src && ./program
 | Целевые value-макросы `@_TARGET_OS_`/`@_TARGET_CPP_STANDARD_` (проекции `--target`/`--cpp-standard`) | `stdcpp_filesystem.src` |
 | Нативные C++-исключения: `e.what()` (`\\stdcpp\stdexcept`) | `exc_what.src` |
 | rethrow (`throw;` → C++ `throw;`) нативного исключения из `{% %}` во внешний C++ `catch` | `rethrow_native.src` |
-
 | Обратная связь: handle-API weak/shared (`has_value`/`reset`), истёкшая weak | `weak_liveness_api_run.src`, `weak_field_reset_projection_run.src` |
 | Обратная связь: цепочка после разыменования (`(*r).field.method()`, `(*r).field[i]`) | `chain_member_after_deref_run.src` |
 | Обратная связь: имя метода совпадает с DSL-макросом — dot-сигил `.has(...)` | `has_member_dot_ok.src` |
@@ -55,4 +54,10 @@ trustc -I . -o program <файл>.src && ./program
 | Научная запись с целой мантиссой (`1e-12`, `2E+3`) | `float_sci_literal_run.src` |
 | Смешанная сборка: TrustLang-модуль → `--static-lib` → существующий C++ ([pipeline.declarative]; см. §7.6) | `mixed_build_add.src`, `mixed_build_main.cpp` |
 | Безопасные приёмы времени жизни представлений (view от параметра, возврат `shared`, перепривязка view) | `dependent_lifetime_recipe_run.src` |
+| Обратная связь: прямой C++-ABI экспорт с `std::string` (`\\stdcpp\string()` + `@[export("ns::f")@]`) | `std_string_abi_export.src` |
+| Обратная связь: `*p` для `ref<shared<T>>` (снятие одного уровня ссылки через `lock`, без копии хендла) | `ref_shared_deref_run.src` |
+| Обратная связь: многострочный `##` doc-комментарий в теле класса | `doc_comment_multiline_class.src` |
+| Обратная связь: метод на `const T&`-получателе помечен `@[const@]` | `const_ref_method_fixed.src` |
+| Контейнер как `ref`-параметр: generic-алиас (`:Ints ::- :Vector<Int32>`) и мутации из вызывающего | `ref_container_alias_run.src` |
+
 Безопасная альтернатива `union` в самом языке — tagged union `:Variant` (см. раздел «Словари и наборы»).

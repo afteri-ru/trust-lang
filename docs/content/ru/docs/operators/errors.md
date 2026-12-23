@@ -93,7 +93,7 @@ try { A } finally { C };
 исключением (`:Error`/`:std::exception` либо их наследник), иначе диагностика-ошибка.
 
 Базовый тип ошибки `Error` (встроенный, наследник `:Exception`/`:std::exception`, в C++ — `std::runtime_error`):
-методы `what()` (C-строка `@[reftype("ptr")@] Char^`, как C++ `const char* what() const noexcept`), `message()`
+методы `what()` (C-строка `@[reftype("ptr")@] Char^`, как C++ `const char* what const noexcept`), `message()`
 (текст `StrChar`) и `code()` (числовой код). Проверки безопасности рантайма
 (переполнение, границы, `nullptr`, истёкшая weak/пустой `shared`) бросают `trust::Error` и ловятся
 `catch(e:Error)` (а также `catch(:std::runtime_error)`/`catch(:Exception)`/`catch(_)`). База `:Exception` (`:std::exception`) имеет

@@ -210,6 +210,7 @@ TypeCheckDecision planTypeCheck(AnalysisContext& actx, const TypeCheckRequest& r
             plan = TypeCheckPlan::runtimeNominalPtr(pattern);
         } else if (sourceOwnership == RefOwnership::kShared) {
             plan = TypeCheckPlan::runtimeNominalShared(pattern);
+            plan.patternConst = request.sourcePointeeConst;
         }
         reportRuntimeWarning(actx, request);
         return TypeCheckDecision{plan, false};

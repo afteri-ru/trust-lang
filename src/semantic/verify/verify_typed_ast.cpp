@@ -5,6 +5,7 @@
 #include "ast/ident_name.hpp"
 #include "ast/binary_op.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/value_slots.hpp"
 #include "types/type_system.hpp"
 #include "types/type_data.hpp"
 
@@ -82,30 +83,30 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                 // (binary_typer: ссылочная identity обрабатывается как встроенная).
                 const bool refIdentity = b.kind() == ParserToken::Kind::CompareOp && isReferenceType(lt) && isReferenceType(rt);
                 const bool userOperand = !refIdentity && (semantic::isUserOperatorType(types, lt) || semantic::isUserOperatorType(types, rt));
-                if (userOperand && !isOperatorCall(b.selection.axes)) {
+                if (userOperand && !isOperatorCall(ast::callSiteOf(b).axes())) {
                     fail(kindFieldMessage(node, "selection") + " is not resolved for a user-defined operator");
                     return;
                 }
             }
-            if (isOperatorCall(b.selection.axes) || isMemberConversionCall(b.selection.axes)) {
-                if (!b.selection.callee.isValid()) {
+            if (isOperatorCall(ast::callSiteOf(b).axes()) || isMemberConversionCall(ast::callSiteOf(b).axes())) {
+                if (!ast::callSiteOf(b).callee().isValid()) {
                     fail(kindFieldMessage(node, "selection.callee") + " is missing for a resolved operator ([call.single-entity-and-axes])");
                     return;
                 }
-                if (b.selection.effectiveSignature == INVALID_TYPE_ID ||
-                    types.store().getTypeDataAs<FunctionTypeData>(b.selection.effectiveSignature) == nullptr) {
+                if (ast::callSiteOf(b).effectiveSignature() == INVALID_TYPE_ID ||
+                    types.store().getTypeDataAs<FunctionTypeData>(ast::callSiteOf(b).effectiveSignature()) == nullptr) {
                     fail(kindFieldMessage(node, "selection.effectiveSignature") + " is not an interned function type");
                     return;
                 }
                 // Форма приведения операндов (`argumentCasts`) материализуется семантикой ровно под
                 // explicit-dispatch; inc/dec, `[]` и объявленная конверсия имеют собственную форму — их пропускаем.
-                const std::span<const TypeId> argumentCasts = b.callResolution.argumentCasts();
-                if (!isIncDecOp(b.m_op) && b.kind() != ParserToken::Kind::ArrayAccess && !isMemberConversionCall(b.selection.axes)) {
+                const std::span<const TypeId> argumentCasts = ast::callSiteOf(b).argumentCasts();
+                if (!isIncDecOp(b.m_op) && b.kind() != ParserToken::Kind::ArrayAccess && !isMemberConversionCall(ast::callSiteOf(b).axes())) {
                     const bool unary = (b.m_left == nullptr);
-                    std::size_t expected = isMemberOperatorCall(b.selection) ? (unary ? 0u : 1u) : (unary ? 1u : 2u);
+                    std::size_t expected = isMemberOperatorCall(ast::callSiteOf(b).selection()) ? (unary ? 0u : 1u) : (unary ? 1u : 2u);
                     // Запись по подписке `lhs[k] = v` (`_setitem_`): параметры = N индексов + значение.
                     if (b.kind() == ParserToken::Kind::AssignOp && b.m_left && b.m_left->kind() == ParserToken::Kind::ArrayAccess) {
-                        const auto* wfd = types.store().getTypeDataAs<FunctionTypeData>(b.selection.effectiveSignature);
+                        const auto* wfd = types.store().getTypeDataAs<FunctionTypeData>(ast::callSiteOf(b).effectiveSignature());
                         expected = (wfd != nullptr) ? wfd->paramTypes.size() : 0u;
                     }
                     if (argumentCasts.size() != expected) {
@@ -114,14 +115,14 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                     }
                 }
             }
-            const std::span<const TypeId> templateArguments = b.callResolution.templateArguments();
+            const std::span<const TypeId> templateArguments = ast::callSiteOf(b).templateArguments();
             for (const TypeId id : templateArguments) {
                 if (id == INVALID_TYPE_ID) {
                     fail(kindFieldMessage(node, "templateArguments") + " contains an invalid type");
                     return;
                 }
             }
-            if (b.callResolution.isExplicitTemplateArgsRequired() && templateArguments.empty()) {
+            if (ast::callSiteOf(b).isExplicitTemplateArgsRequired() && templateArguments.empty()) {
                 fail(kindFieldMessage(node, "templateArguments") + " is empty for an explicit-template-arguments call");
                 return;
             }
@@ -175,42 +176,42 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
         //    приведений и типовые аргументы должны быть валидны и согласованы по арности.
         if (node.kind() == ParserToken::Kind::CallExpr) {
             const auto& call = static_cast<const CallExpr&>(node);
-            if (!isValidCallAxes(call.selection.axes)) {
+            if (!isValidCallAxes(ast::callSiteOf(call).axes())) {
                 fail("CallExpr::selection.axes is an invalid syntax/callee-kind combination ([call.single-entity-and-axes])");
                 return;
             }
-            if (call.selection.effectiveSignature != INVALID_TYPE_ID &&
-                types.store().getTypeDataAs<FunctionTypeData>(call.selection.effectiveSignature) == nullptr) {
+            if (ast::callSiteOf(call).effectiveSignature() != INVALID_TYPE_ID &&
+                types.store().getTypeDataAs<FunctionTypeData>(ast::callSiteOf(call).effectiveSignature()) == nullptr) {
                 fail("CallExpr::selection.effectiveSignature is not an interned function type");
                 return;
             }
-            if (isOperatorCall(call.selection.axes)) {
-                if (!call.selection.callee.isValid()) {
+            if (isOperatorCall(ast::callSiteOf(call).axes())) {
+                if (!ast::callSiteOf(call).callee().isValid()) {
                     fail("CallExpr::selection.callee is missing for a resolved operator ([call.single-entity-and-axes])");
                     return;
                 }
-                if (call.selection.effectiveSignature == INVALID_TYPE_ID) {
+                if (ast::callSiteOf(call).effectiveSignature() == INVALID_TYPE_ID) {
                     fail("CallExpr::selection.effectiveSignature is missing for a resolved operator");
                     return;
                 }
             }
-            if (call.selection.axes.calleeKind == CallCalleeKind::kAggregate && call.selection.callee.isValid()) {
+            if (ast::callSiteOf(call).axes().calleeKind == CallCalleeKind::kAggregate && ast::callSiteOf(call).callee().isValid()) {
                 fail("CallExpr::selection (kAggregate) must not carry a callable DeclId ([call.single-entity-and-axes])");
                 return;
             }
-            if (isQualifiedStaticCall(call.selection.axes) && call.selection.methodOwner == INVALID_TYPE_ID) {
+            if (isQualifiedStaticCall(ast::callSiteOf(call).axes()) && ast::callSiteOf(call).methodOwner() == INVALID_TYPE_ID) {
                 fail("CallExpr::selection.methodOwner is missing for a qualified static call ([call.single-entity-and-axes])");
                 return;
             }
-            const std::vector<BoundArgument>* boundArguments = call.callResolution.boundArgumentList();
-            const std::span<const TypeId> argumentCasts = call.callResolution.argumentCasts();
-            const std::span<const TypeId> templateArguments = call.callResolution.templateArguments();
+            const std::vector<BoundArgument>* boundArguments = ast::callSiteOf(call).boundArgumentList();
+            const std::span<const TypeId> argumentCasts = ast::callSiteOf(call).argumentCasts();
+            const std::span<const TypeId> templateArguments = ast::callSiteOf(call).templateArguments();
             // Понижение аргументов выбранной операции (print/format/варargs-runtime, [call.single-entity-and-axes]): эффективная
             // сигнатура действительна (интернирована), а приведения не материализуются — их эмитит
             // кодоген по факту записи `Callable` (`argumentLowering`).
-            const bool registeredCallee = call.selection.callee.isValid() && types.callables().contains(call.selection.callee);
-            if (registeredCallee && types.callables().argumentLoweringOf(call.selection.callee) != ArgumentLowering::kDeclared) {
-                if (call.selection.effectiveSignature == INVALID_TYPE_ID) {
+            const bool registeredCallee = ast::callSiteOf(call).callee().isValid() && types.callables().contains(ast::callSiteOf(call).callee());
+            if (registeredCallee && types.callables().argumentLoweringOf(ast::callSiteOf(call).callee()) != ArgumentLowering::kDeclared) {
+                if (ast::callSiteOf(call).effectiveSignature() == INVALID_TYPE_ID) {
                     fail("CallExpr::selection.effectiveSignature is missing for a lowered-argument callable ([call.single-entity-and-axes])");
                     return;
                 }
@@ -221,11 +222,12 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
             }
             if (call.runtimeDispatch.active()) {
                 for (const RuntimeDispatchAlternative& alternative : call.runtimeDispatch.alternatives) {
-                    if (!alternative.decl.isValid()) {
+                    if (!alternative.selection.callee().isValid()) {
                         fail("CallExpr::runtimeDispatch alternative has no callee DeclId ([call.single-entity-and-axes])");
                         return;
                     }
-                    if (alternative.signature == INVALID_TYPE_ID || types.store().getTypeDataAs<FunctionTypeData>(alternative.signature) == nullptr) {
+                    if (alternative.selection.effectiveSignature() == INVALID_TYPE_ID ||
+                        types.store().getTypeDataAs<FunctionTypeData>(alternative.selection.effectiveSignature()) == nullptr) {
                         fail("CallExpr::runtimeDispatch alternative signature is not an interned function type");
                         return;
                     }
@@ -249,7 +251,7 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                     return;
                 }
             }
-            if (boundArguments != nullptr && !isAggregateInitCall(call.selection.axes)) {
+            if (boundArguments != nullptr && !isAggregateInitCall(ast::callSiteOf(call).axes())) {
                 for (const BoundArgument& bound : *boundArguments) {
                     if (bound.value == nullptr) {
                         fail("CallExpr::boundArguments contains a null argument value");
@@ -263,11 +265,11 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                     return;
                 }
             }
-            if (call.callResolution.isExplicitTemplateArgsRequired() && templateArguments.empty()) {
+            if (ast::callSiteOf(call).isExplicitTemplateArgsRequired() && templateArguments.empty()) {
                 fail("CallExpr::templateArguments is empty for an explicit-template-arguments call");
                 return;
             }
-            if (call.callResolution.isNativeOverloadResolved() && call.selection.effectiveSignature == INVALID_TYPE_ID) {
+            if (ast::callSiteOf(call).isNativeOverloadResolved() && ast::callSiteOf(call).effectiveSignature() == INVALID_TYPE_ID) {
                 fail("CallExpr::nativeOverloadResolved requires a materialized effectiveSignature");
                 return;
             }
@@ -275,25 +277,25 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
             // конструкции и неразрешённого косвенного вызова) `selection.callee` зарегистрирован
             // в едином реестре `Callable`, а `effectiveSignature` — интернированный функциональный тип.
             // Исключение — intrinsic (компиляторная операция без функции-сигнатуры).
-            const CallCalleeKind kind = call.selection.axes.calleeKind;
-            const BuiltinOp* builtinOp = call.selection.callee.isValid() ? types.callables().builtinOpOf(call.selection.callee) : nullptr;
+            const CallCalleeKind kind = ast::callSiteOf(call).axes().calleeKind;
+            const BuiltinOp* builtinOp = ast::callSiteOf(call).callee().isValid() ? types.callables().builtinOpOf(ast::callSiteOf(call).callee()) : nullptr;
             const bool intrinsicOperation = builtinOp != nullptr && builtinOp->kind() == BuiltinOpKind::kIntrinsic;
-            const bool unresolvedCallable = !call.selection.callee.isValid() && call.selection.effectiveSignature == INVALID_TYPE_ID;
+            const bool unresolvedCallable = !ast::callSiteOf(call).callee().isValid() && ast::callSiteOf(call).effectiveSignature() == INVALID_TYPE_ID;
             if (kind != CallCalleeKind::kAggregate && !call.runtimeDispatch.active() && !unresolvedCallable) {
-                const bool unresolvedIndirect = kind == CallCalleeKind::kIndirect && !call.selection.callee.isValid();
+                const bool unresolvedIndirect = kind == CallCalleeKind::kIndirect && !ast::callSiteOf(call).callee().isValid();
                 if (!unresolvedIndirect) {
-                    if (!call.selection.callee.isValid()) {
+                    if (!ast::callSiteOf(call).callee().isValid()) {
                         const std::string calleeText = call.m_callee != nullptr ? std::string(requiredText(*call.m_callee)) : std::string("<none>");
                         fail("CallExpr::selection.callee is missing for a resolved call ([call.single-entity-and-axes]) [callee='" + calleeText +
                              "', calleeKind=" + std::to_string(static_cast<int>(kind)) + "]");
                         return;
                     }
-                    if (!types.callables().contains(call.selection.callee)) {
+                    if (!types.callables().contains(ast::callSiteOf(call).callee())) {
                         fail("CallExpr::selection.callee is not registered as Callable ([call.single-entity-and-axes])");
                         return;
                     }
                 }
-                if (!unresolvedIndirect && !intrinsicOperation && call.selection.effectiveSignature == INVALID_TYPE_ID) {
+                if (!unresolvedIndirect && !intrinsicOperation && ast::callSiteOf(call).effectiveSignature() == INVALID_TYPE_ID) {
                     fail("CallExpr::selection.effectiveSignature is missing for a resolved callable ([call.single-entity-and-axes])");
                     return;
                 }
@@ -304,19 +306,19 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
         //     конверсия идентифицируются `selection.callee` ([call.single-entity-and-axes]).
         if (node.is<DictLiteralNode>()) {
             const auto& dict = *node.as<DictLiteralNode>();
-            if (!isValidCallAxes(dict.selection.axes)) {
+            if (!isValidCallAxes(ast::callSiteOf(dict).axes())) {
                 fail("DictLiteralNode::selection.axes is an invalid syntax/callee-kind combination ([call.single-entity-and-axes])");
                 return;
             }
-            const bool chosen = isExplicitTemplateCall(dict.selection.axes) || isMemberConversionCall(dict.selection.axes) ||
-                                dict.selection.effectiveSignature != INVALID_TYPE_ID;
-            if (chosen && !dict.selection.callee.isValid()) {
+            const bool chosen = isExplicitTemplateCall(ast::callSiteOf(dict).axes()) || isMemberConversionCall(ast::callSiteOf(dict).axes()) ||
+                                ast::callSiteOf(dict).effectiveSignature() != INVALID_TYPE_ID;
+            if (chosen && !ast::callSiteOf(dict).callee().isValid()) {
                 fail("DictLiteralNode::selection.callee is missing for a resolved call ([call.single-entity-and-axes])");
                 return;
             }
-            const std::vector<BoundArgument>* boundArguments = dict.callResolution.boundArgumentList();
-            const std::span<const TypeId> argumentCasts = dict.callResolution.argumentCasts();
-            const std::span<const TypeId> templateArguments = dict.callResolution.templateArguments();
+            const std::vector<BoundArgument>* boundArguments = ast::callSiteOf(dict).boundArgumentList();
+            const std::span<const TypeId> argumentCasts = ast::callSiteOf(dict).argumentCasts();
+            const std::span<const TypeId> templateArguments = ast::callSiteOf(dict).templateArguments();
             if (!argumentCasts.empty()) {
                 const std::size_t expected = boundArguments != nullptr ? boundArguments->size() : dict.m_body.size();
                 if (argumentCasts.size() != expected) {
@@ -324,7 +326,7 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                     return;
                 }
             }
-            if (boundArguments != nullptr && !isAggregateInitCall(dict.selection.axes)) {
+            if (boundArguments != nullptr && !isAggregateInitCall(ast::callSiteOf(dict).axes())) {
                 for (const BoundArgument& bound : *boundArguments) {
                     if (bound.value == nullptr) {
                         fail("DictLiteralNode::boundArguments contains a null argument value");
@@ -338,7 +340,7 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                     return;
                 }
             }
-            if (dict.callResolution.isExplicitTemplateArgsRequired() && templateArguments.empty()) {
+            if (ast::callSiteOf(dict).isExplicitTemplateArgsRequired() && templateArguments.empty()) {
                 fail("DictLiteralNode::templateArguments is empty for an explicit-template-arguments call");
                 return;
             }
@@ -386,20 +388,20 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
         // 4c) RefTakeExpr: пользовательский operator* несёт приведения операнда по форме.
         if (node.is<RefTakeExpr>()) {
             const auto& take = *node.as<RefTakeExpr>();
-            const std::span<const TypeId> argumentCasts = take.callResolution.argumentCasts();
-            const std::span<const TypeId> templateArguments = take.callResolution.templateArguments();
+            const std::span<const TypeId> argumentCasts = ast::callSiteOf(take).argumentCasts();
+            const std::span<const TypeId> templateArguments = ast::callSiteOf(take).templateArguments();
             for (const TypeId id : templateArguments) {
                 if (id == INVALID_TYPE_ID) {
                     fail("RefTakeExpr::templateArguments contains an invalid type");
                     return;
                 }
             }
-            if (take.callResolution.isExplicitTemplateArgsRequired() && templateArguments.empty()) {
+            if (ast::callSiteOf(take).isExplicitTemplateArgsRequired() && templateArguments.empty()) {
                 fail("RefTakeExpr::templateArguments is empty for an explicit-template-arguments call");
                 return;
             }
-            if (isOperatorCall(take.selection.axes)) {
-                const std::size_t expected = isFreeOperatorCall(take.selection) ? 1u : 0u;
+            if (isOperatorCall(ast::callSiteOf(take).axes())) {
+                const std::size_t expected = isFreeOperatorCall(ast::callSiteOf(take).selection()) ? 1u : 0u;
                 if (argumentCasts.size() != expected) {
                     fail("RefTakeExpr::argumentCasts size does not match the resolved operator form");
                     return;

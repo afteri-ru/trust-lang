@@ -1,12 +1,12 @@
 ---
 title: Standard and GNU C++ attributes
-tags: [syntax, attributes, codegen]
+tags: [syntax, attributes, compiler]
 description: TrustLang @[...@] attributes for C++ declarations ([[nodiscard]], [[deprecated]], [[gnu::...]]) and their emission into generated code
 weight: 40
 ---
 
 TrustLang `@[...@]` attributes apply to declarations and statements and describe contracts for the
-analyzer and/or the code generator. The attributes listed here are **emitted into C++** in the
+compiler and/or the code generator. The attributes listed here are **generated into C++** in the
 standard syntax: ISO attributes as `[[...]]`, the GNU set as `[[gnu::...]]` (supported by clang and g++).
 
 ## Standard C++ attributes
@@ -27,7 +27,7 @@ standard syntax: ISO attributes as `[[...]]`, the GNU set as `[[gnu::...]]` (sup
 @[no_unique_address@] :Wrapper ::= :Struct{ tag:Empty := _; };
 ```
 
-Besides emitting `[[deprecated]]`, using a marked entity raises a **language warning** (`-Wdeprecated`):
+Besides generating `[[deprecated]]`, using a marked entity raises a **language warning** (`-Wdeprecated`):
 its message is the text of `@[deprecated("…")@]`, or a generic message when the text is absent.
 
 For `if`, the attribute goes before the `-->` marker:
@@ -41,12 +41,13 @@ branch — invert the condition instead. `nodiscard` requires a non-void return 
 applicable to a destructor (C++ accepts it but ignores it).
 
 `@[inline@]` is the C++ `inline` specifier (a keyword, not `[[…]]`): it allows multiple definitions and
-hints at inlining. Applicable to a function/method (emitted as `inline` in the declaration specifiers).
+hints at inlining. Applicable to a function/method (generated as `inline` in the declaration specifiers).
 
 `@[enable_shared_from_this@]` (on `:Class`) — the class derives from `std::enable_shared_from_this<C>`
 and its methods can call `shared_from_this(): shared<C>` and `weak_from_this(): weak<C>` (the control
 block is attached when the object is created through `shared`; a call outside a marked class method is
-an error).
+an error). In a `@[const@]` method the result is `shared<const C>`/`weak<const C>` (mirroring the C++
+const overloads).
 
 ## GNU attributes
 
@@ -76,7 +77,7 @@ Restrictions:
   so standard attributes on them are rejected.
   Destructuring declaration targets (`a, b := ...`) are local variables (same set); destructuring
   assignment targets (`a, b = ...`) are not declarations, so attributes on them are rejected.
-- `used` on an `:Enum`/`:Variant` member is emitted on its out-of-class definition (that is the only
+- `used` on an `:Enum`/`:Variant` member is generated on its out-of-class definition (that is the only
   place where C++ accepts the attribute without a warning).
 
 ```python
@@ -98,7 +99,7 @@ An attribute is written **before the operator token** — after the left operand
 The attribute belongs to the operator itself. `@[inbounds@]` applies **only to the index operator** `[]`:
 
 - **`@[inbounds@]`** — opt-in unchecked access: instead of the checked `trust::seq_at(obj, i)`
-  (range check, negative index counted from the end) it emits the direct `(obj)[i]`. It applies only to
+  (range check, negative index counted from the end) it generates the direct `(obj)[i]`. It applies only to
   indexing of a bounds-checked built-in container (`Array`/`Str`); on a slice `a[i..j]`, on a
   declaration/type, and on a binary/prefix operator it is an **error** (`-Winbounds-attr`, Error).
   Index correctness becomes the program's responsibility (e.g. when the index is statically proven).
@@ -128,11 +129,13 @@ Language-level attributes with a C++ effect (`@[const@]`, `@[thread_local@]`, `@
 `@[virtual@]`, `@[override@]`, `@[supersede@]`, `@[final@]`) are checked by the same applicability matrix: `@[const@]` is valid on a
 variable/field/parameter and on a type usage (`x : @[const@] Int32`) as well as on a native-class
 interface member (`^`); `@[const@]` on a method is the C++ `const` qualifier (not on a
-constructor/destructor); `@[thread_local@]` — on module/local variables; `@[comptime@]` — on a
+constructor/destructor); a method called on a const object / `const T&` receiver (`@[reftype("ref")@] T^`)
+must be marked `@[const@]`/`^` — otherwise a semantic error `mutating method ... cannot be called on a
+const receiver`; `@[thread_local@]` — on module/local variables; `@[comptime@]` — on a
 function/method, a module variable and a static class member (the C++ qualifier is derived from
 carrier × `comptime` × `const`: function → `consteval`; variable + `^` → `constexpr`, without
 `^` → `constinit`; static class member → `static constexpr`); `@[virtual@]` — on a method (including a virtual
-destructor `@[virtual@] ~Name()`), a base class and a native member; `@[override@]` — on methods only;
+destructor `@[virtual@] ~Name`), a base class and a native member; `@[override@]` — on methods only;
 `@[supersede@]` — only on a free function in the type's namespace area (`Type:: { ... }`): explicitly
 replaces an existing definition of a type member with the same signature (different from `@[override@]` for
 virtual methods); a collision without the attribute, the attribute without a target and the attribute
@@ -154,7 +157,7 @@ standard in which the functionality is **deprecated/removed**:
 ### Standard window on `@[include@]` and automatic `@[cpp_std@]`
 
 `@[include("header"[, "c++NN"[, "c++MM"]])@]` may carry a target-standard WINDOW `[c++NN, c++MM)`: the
-`#include` is emitted only under a standard inside that window (e.g. a header available only from C++17).
+`#include` is generated only under a standard inside that window (e.g. a header available only from C++17).
 If the declaration has NO explicit `@[cpp_std@]`, its usable window is DERIVED from the `@[include@]` window
 (an explicit `@[cpp_std@]` takes priority), so `@[include(...,"c++17")@]` and `@[cpp_std("c++17")@]` need not be
 duplicated. The `@[cpp_std@]` check runs ONLY on USE of the declaration, not on module load/re-export: a bare

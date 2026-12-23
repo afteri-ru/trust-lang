@@ -10,6 +10,7 @@
 #include "ast/ident_name.hpp"
 #include "ast/kind_dispatch.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
@@ -159,8 +160,8 @@ void ExprEmitter::emitIncDec(const Binary& b) {
     // Пользовательский operator++/operator--: факт «объявленный оператор» решён СЕМАНТИКОЙ
     // (`selection` на узле); кодоген его ТОЛЬКО читает и эмитит EXPLICIT-вызов выбранной
     // перегрузки (member/free) — C++ не переразрешает оператор повторно ([fact.owner]/[fact.single-derivation]/[backend.no-reanalysis]).
-    if (isOperatorCall(b.selection.axes)) {
-        EXPECT(b.selection.callee.isValid() && "user ++/-- emission: operator selection has no DeclId ([call.single-entity-and-axes])");
+    if (isOperatorCall(ast::callSiteOf(b).axes())) {
+        EXPECT(ast::callSiteOf(b).callee().isValid() && "user ++/-- emission: operator selection has no DeclId ([call.single-entity-and-axes])");
         EXPECT(target != nullptr && "user ++/-- emission: operand is missing");
         const std::string_view sym = binaryOpSpelling(b.m_op); // "++" | "--"
         // Нативный получатель (класс/шаблон): C++ `++`/`--` корректен и для member-, и для
@@ -183,10 +184,11 @@ void ExprEmitter::emitIncDec(const Binary& b) {
             }
             return;
         }
-        const std::string_view ns = isFreeOperatorCall(b.selection) ? operatorNamespacePath(b.selection) : std::string_view{};
+        const std::string_view ns =
+            isFreeOperatorCall(ast::callSiteOf(b).selection()) ? operatorNamespacePath(ast::callSiteOf(b).selection()) : std::string_view{};
         const std::string cppOp = m_ectx.operatorCppName(sym, ns);
         EXPECT(!cppOp.empty() && "user ++/-- emission: unknown operator symbol");
-        if (isMemberOperatorCall(b.selection)) {
+        if (isMemberOperatorCall(ast::callSiteOf(b).selection())) {
             // member-форма: получатель — сам операнд; postfix несёт dummy `int` (0).
             m_ectx.append("((");
             m_driver.emitExpr(target);
@@ -350,8 +352,8 @@ void ExprEmitter::visit_AppendStmt(const Binary& n) {
     // Прочие контейнеры (Vector/Str/…): объявленный оператор наращивания `_appenditem_` (`[]=`),
     // выбранный семантикой. Кодоген читает selection и эмитит member-вызов по привязке
     // объявления ([target.facts-owner]) — выбора «какой контейнер» по виду типа здесь НЕТ (единый владелец, [fact.owner]).
-    if (isOperatorCall(n.selection.axes)) {
-        EXPECT(n.selection.callee.isValid() && "append operator: operator selection has no DeclId ([call.single-entity-and-axes])");
+    if (isOperatorCall(ast::callSiteOf(n).axes())) {
+        EXPECT(ast::callSiteOf(n).callee().isValid() && "append operator: operator selection has no DeclId ([call.single-entity-and-axes])");
         emitDeclaredAppend(n);
         return;
     }

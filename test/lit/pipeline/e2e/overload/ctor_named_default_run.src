@@ -4,7 +4,8 @@
 # RUN: %run-if-full '$TD/prog > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Объявленный конструктор: named-аргументы (`C(...)` и `:C(...)`) и default со ссылкой на параметр.
+# Объявленный конструктор: named-аргументы (`C(...)` и `:C(...)`); зависимый default
+# покрыт отдельным тестом `dependent_default_ctor_op_once_run.src`.
 \std();
 :C ::= :Class{
     v:Int32 := 0;

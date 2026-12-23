@@ -28,9 +28,10 @@ class DeclNodeIndex;
 /// Числовые промоушены, завёртки и `:Any`-получатель запрещены.
 [[nodiscard]] bool extensionReceiverAllowed(const TypeReadModel& reg, TypeId receiver, TypeId param);
 
-/// Единый предикат «свободная функция-расширение затеняет метод» ([call.single-resolver]): допустимый получатель
-/// и совместимая сигнатура остальных параметров/возврата (тот же владелец, что и у call-site).
-[[nodiscard]] bool extensionSignatureShadowsMember(const TypeReadModel& reg, TypeId freeSig, TypeId memberSig, TypeId receiver);
+/// Единый предикат совпадения сигнатуры свободной функции-расширения с методом ([call.single-resolver],
+/// цель `@[supersede@]`): допустимый получатель и совместимая сигнатура остальных параметров/возврата
+/// (тот же владелец, что и у call-site).
+[[nodiscard]] bool extensionSignatureMatchesMember(const TypeReadModel& reg, TypeId freeSig, TypeId memberSig, TypeId receiver);
 
 /// Область имени типа (`Type::`), ассоциированная с canonical-владельцем типа: для шаблон-инстансов и
 /// нативных шаблонов — имя владельца. Пусто — у типа нет имени/области. ЕДИНЫЙ владелец правила

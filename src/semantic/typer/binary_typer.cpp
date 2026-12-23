@@ -27,6 +27,7 @@
 #include "semantic/typer/ref_op_diag.hpp"
 #include "utils/strings.hpp"
 #include "ast/ident_name.hpp"
+#include "ast/value_slots.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
 #include "types/typekind.hpp"
@@ -42,6 +43,12 @@
 namespace trust {
 
 namespace {
+
+/// Запись операнда оператора (тип как у операнда выражения + узел значения + элемент-тип
+/// односимвольного литерала по единому предикату `singleCharLiteralElementOfArg`).
+[[nodiscard]] CallArgSite operatorOperandSite(AnalysisContext& actx, TypeId type, const AstNodeBase* node) {
+    return CallArgSite{type, node, singleCharLiteralElementOfArg(actx, node)};
+}
 
 // @[pin@]: адрес объекта — часть его идентичности; запись/перемещение/перепривязка запрещены
 // (analysis-only контракт; см. REFType.md §14.1). Проверяется в точке ЗАПИСИ/swap.
@@ -253,18 +260,38 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
         const TypeId container = sub.lhsType.getTypeId();
         const TypeId containerCanon = container == INVALID_TYPE_ID ? INVALID_TYPE_ID : reg.store().desugaredTypeId(container);
         if (containerCanon != INVALID_TYPE_ID && reg.methods().findMethodInfo(containerCanon, op::setItemFunctionName()).has_value()) {
-            std::vector<TypeId> operands{container};
-            for (const auto& idx : sub.m_indices) {
+            std::vector<CallArgSite> sites;
+            sites.push_back(operatorOperandSite(m_actx, container, sub.m_left.get()));
+            std::vector<AstNodePtr> declaredRaw;
+            const auto addIndex = [&](const AstNodePtr& idx) {
                 if (idx) {
-                    operands.push_back(m_actx.facts().exprType(*idx));
+                    declaredRaw.push_back(idx);
+                    sites.push_back(makeCallArgSite(m_actx, idx.get()));
+                }
+            };
+            if (sub.m_indices.empty()) {
+                addIndex(sub.m_right);
+            } else {
+                for (const auto& idx : sub.m_indices) {
+                    addIndex(idx);
                 }
             }
-            if (sub.m_indices.empty() && sub.m_right) {
-                operands.push_back(m_actx.facts().exprType(*sub.m_right));
+            declaredRaw.push_back(b.m_right);
+            sites.push_back(makeCallArgSite(m_actx, b.m_right.get()));
+            if (semantic::rejectOperatorEllipsis(m_actx, b.range(), declaredRaw, spell::kSetItem)) {
+                b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
+                m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+                return INVALID_TYPE_ID;
             }
-            operands.push_back(rt);
-            if (auto resolved = semantic::resolveUserOperator(m_actx, spell::kSetItem, op::Arity::kIndexWrite, operands, /*postfix=*/false, b.range())) {
-                semantic::applyResolvedOperator(b, *resolved);
+            if (const auto out = semantic::resolveUserOperator(m_actx, spell::kSetItem, op::Arity::kIndexWrite, sites, &declaredRaw,
+                                                               /*postfix=*/false, b.range())) {
+                const FinalizedCall finalized = semantic::finishUserOperator(
+                    m_actx, b, *out, [this](DictLiteralNode& lit, TypeId target) { m_container.coerceArrayInitToTarget(lit, target); });
+                if (finalized.effectiveSignature == INVALID_TYPE_ID) {
+                    b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
+                    m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+                    return INVALID_TYPE_ID;
+                }
                 b.lhsType = QualType::fromTypeId(container);
                 b.rhsType = QualType::fromTypeId(rt);
                 b.resultType = b.commonType = QualType::fromTypeId(rt);
@@ -603,18 +630,30 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
 // (арность по размеру `operands`). Здесь только применение факта к узлу.
 TypeId BinaryTyper::typeUserOperator(Binary& b, std::span<const TypeId> operands, std::string_view symbol) {
     const op::Arity arity = operands.size() == 1 ? op::Arity::kUnary : op::Arity::kBinary;
-    const auto resolved = semantic::resolveUserOperator(m_actx, symbol, arity, operands, /*postfix=*/false, b.range());
-    if (!resolved.has_value()) {
+    std::vector<CallArgSite> sites;
+    sites.reserve(operands.size());
+    if (operands.size() == 2) {
+        sites.push_back(operatorOperandSite(m_actx, operands[0], b.m_left.get()));
+        sites.push_back(operatorOperandSite(m_actx, operands[1], b.m_right.get()));
+    } else {
+        sites.push_back(operatorOperandSite(m_actx, operands[0], b.m_right.get()));
+    }
+    const auto out = semantic::resolveUserOperator(m_actx, symbol, arity, sites, /*declaredRaw=*/nullptr, /*postfix=*/false, b.range());
+    if (!out.has_value()) {
         b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return INVALID_TYPE_ID;
     }
-    // ЕДИНЫЙ факт «семантика выбрала объявленный оператор» — на узел ([fact.owner]/[fact.single-derivation]): кодоген НЕ
-    // перепроверяет «пользовательский ли оператор» и НЕ даёт C++ выбирать заново; explicit-dispatch
-    // эмитит выбранную перегрузку с приведениями. Ставится ВСЕГДА (в т.ч. для единственной
-    // сигнатуры), иначе built-in путь (`//`/`%` → проверка делителя; C++-выбор `operator…`) был бы
-    // ошибочно применён к пользовательскому оператору.
-    semantic::applyResolvedOperator(b, *resolved);
+    // ЕДИНЫЙ финиш ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]): факт выбора + аргументные
+    // факты + проверка привязки не-const нативной ссылки + материализация array-литералов.
+    const FinalizedCall finalized =
+        semantic::finishUserOperator(m_actx, b, *out, [this](DictLiteralNode& lit, TypeId target) { m_container.coerceArrayInitToTarget(lit, target); });
+    if (finalized.effectiveSignature == INVALID_TYPE_ID) {
+        b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
+        m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+        return INVALID_TYPE_ID;
+    }
+    const TypeId resolvedReturn = finalized.returnType;
     // Нативный оператор (свободный C++-оператор либо операнд нативного класса/шаблона) эмитится
     // ИНФИКСОМ; без C++-глифа (`//`, `===`, …) он невыразим — требуется привязка `:= %fn`.
     {
@@ -624,23 +663,23 @@ TypeId BinaryTyper::typeUserOperator(Binary& b, std::span<const TypeId> operands
         const TypeId canonR = (operands.back() != INVALID_TYPE_ID) ? opStore.desugaredTypeId(operands.back()) : INVALID_TYPE_ID;
         const bool nativeOperand = (canonL != INVALID_TYPE_ID && (opStore.isNativeClassType(canonL) || opStore.isNativeTemplateType(canonL))) ||
                                    (canonR != INVALID_TYPE_ID && (opStore.isNativeClassType(canonR) || opStore.isNativeTemplateType(canonR)));
-        const AstNodeBase* opDeclNode = b.selection.callee.isValid() ? m_actx.ctx().declNodes().find(b.selection.callee) : nullptr;
-        const bool nativeFreeOperator = b.selection.axes.calleeKind == CallCalleeKind::kOperator && b.selection.methodOwner == INVALID_TYPE_ID &&
-                                        opDeclNode != nullptr && opDeclNode->is<FuncDecl>() && opDeclNode->as<FuncDecl>()->isNativeImport();
+        const AstNodeBase* opDeclNode = ast::callSiteOf(b).callee().isValid() ? m_actx.ctx().declNodes().find(ast::callSiteOf(b).callee()) : nullptr;
+        const bool nativeFreeOperator = isFreeOperatorCall(ast::callSiteOf(b).selection()) && opDeclNode != nullptr && opDeclNode->is<FuncDecl>() &&
+                                        opDeclNode->as<FuncDecl>()->isNativeImport();
         if ((nativeFreeOperator || nativeOperand) && m_actx.ctx().target().cppOperatorGlyph(symbol).empty()) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeOperatorNoInfix, b.range(), std::string(symbol));
         }
     }
     b.lhsType = QualType::fromTypeId(operands.front());
     b.rhsType = QualType::fromTypeId(operands.back());
-    b.resultType = b.commonType = QualType::fromTypeId(resolved->returnType);
+    b.resultType = b.commonType = QualType::fromTypeId(resolvedReturn);
     // Пользовательская арифметика/составное присваивание: детекция переполнения не применяется
     // (MathOp/CompoundAssign классифицируются, чтобы узел не остался неразмеченным - требует verifier).
     if (b.kind() == ParserToken::Kind::MathOp || isCompoundAssignOp(b.m_op)) {
         b.m_overflowCheck = false;
     }
-    m_actx.facts().setExprType(&b, resolved->returnType);
-    return resolved->returnType;
+    m_actx.facts().setExprType(&b, resolvedReturn);
+    return resolvedReturn;
 }
 
 // Тензорная арифметика/сравнение/логика/присваивание. Вызывается только при тензорном операнде.
@@ -812,6 +851,7 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     const AstNodeBase* rhs = b.m_right.get();
     const std::optional<RefType> lhsSourceRef = (lt != INVALID_TYPE_ID) ? typeRefOf(lt) : std::nullopt;
     const bool lhsSourceGuarded = lt != INVALID_TYPE_ID && refAccessPolicyOf(reg.store(), lt) != INVALID_TYPE_ID;
+    const bool lhsPointeeConst = lt != INVALID_TYPE_ID && lhsSourceRef.has_value() && hasPointeeConstFlag(getTypeKind(lt));
     // Тип ЛЕВОГО операнда: для типового операнда (`:T`) - обозначаемый тип, иначе - тип значения.
     TypeId lhsType = lt;
     if (b.m_left && b.m_left->kind() == ParserToken::Kind::TypeName) {
@@ -861,10 +901,17 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
             m_actx.facts().setExprType(&b, boolT);
             return boolT;
         }
-        const TypeCheckDecision decision = planTypeCheck(
-            m_actx,
-            TypeCheckRequest{
-                b.range(), b.range(), relation, lhsType, INVALID_TYPE_ID, TypeCheckPatternForm::kRuntimeName, {}, spelling, lhsSourceRef, lhsSourceGuarded});
+        const TypeCheckDecision decision = planTypeCheck(m_actx, TypeCheckRequest{b.range(),
+                                                                                  b.range(),
+                                                                                  relation,
+                                                                                  lhsType,
+                                                                                  INVALID_TYPE_ID,
+                                                                                  TypeCheckPatternForm::kRuntimeName,
+                                                                                  {},
+                                                                                  spelling,
+                                                                                  lhsSourceRef,
+                                                                                  lhsSourceGuarded,
+                                                                                  lhsPointeeConst});
         if (!decision.error) {
             b.m_typeCheck = decision.plan;
         }
@@ -879,7 +926,8 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     if (target != INVALID_TYPE_ID) {
         const TypeCheckDecision decision = planTypeCheck(
             m_actx,
-            TypeCheckRequest{b.range(), b.range(), relation, lhsType, target, TypeCheckPatternForm::kType, {}, spelling, lhsSourceRef, lhsSourceGuarded});
+            TypeCheckRequest{
+                b.range(), b.range(), relation, lhsType, target, TypeCheckPatternForm::kType, {}, spelling, lhsSourceRef, lhsSourceGuarded, lhsPointeeConst});
         if (!decision.error) {
             b.m_typeCheck = decision.plan;
         }
@@ -896,7 +944,7 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
         }
         const TypeCheckDecision decision =
             planTypeCheck(m_actx, TypeCheckRequest{b.range(), b.range(), relation, lhsType, INVALID_TYPE_ID, TypeCheckPatternForm::kLiteralMembers, *members,
-                                                   spelling, lhsSourceRef, lhsSourceGuarded});
+                                                   spelling, lhsSourceRef, lhsSourceGuarded, lhsPointeeConst});
         if (!decision.error) {
             b.m_typeCheck = decision.plan;
         }
@@ -1059,10 +1107,12 @@ TypeId BinaryTyper::typeCastBinaryResult(Binary& b, TypeId lt, TypeId rt) {
         }
     }
     // Итоговый тип результата: для ссылочного источника — цель с сохранением вида ссылки (`B*`),
-    // иначе — сам тип-цель (значение).
+    // иначе — сам тип-цель (значение). Pointee-const источника сохраняется (`shared<const Base> ~> :Der` →
+    // `shared<const Der>`): снятие const запрещено (та же ось, что `hasPointeeConstDrop`).
+    const bool srcPointeeConst = ltD != INVALID_TYPE_ID && typeRefOf(ltD).has_value() && hasPointeeConstFlag(getTypeKind(ltD));
     TypeId outcome = target;
     if (srcPointee != INVALID_TYPE_ID && srcRefKind.has_value()) {
-        outcome = m_actx.registry().interner().applyRefType(target, *srcRefKind);
+        outcome = m_actx.registry().interner().applyRefType(target, *srcRefKind, srcPointeeConst);
         if (outcome == INVALID_TYPE_ID) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnable, b.range());
             b.resultType = QualType{};
@@ -1081,6 +1131,26 @@ TypeId BinaryTyper::typeCastBinaryResult(Binary& b, TypeId lt, TypeId rt) {
             b.commonType = QualType{};
             m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
             return INVALID_TYPE_ID;
+        }
+    }
+    // `(*smart) ~> :T`: результат — ЗНАЧЕНИЕ pointee (копия), поэтому мутации теряются, а upcast/дальнейший
+    // downcast срезает динамический тип. Это не UB, а молчаливая семантическая ошибка — предупреждаем
+    // (владелец правила deref — ref_typer; здесь читаем уже решённый вид операнда `RefTakeExpr::m_opRefKind`).
+    if (b.m_left != nullptr) {
+        const auto* take = b.m_left->is<RefTakeExpr>() ? b.m_left->as<RefTakeExpr>() : nullptr;
+        const bool smartDeref = take != nullptr && take->m_opRefKind.has_value() &&
+                                (*take->m_opRefKind == RefType::kShared || *take->m_opRefKind == RefType::kWeak || *take->m_opRefKind == RefType::kUnique);
+        const bool outcomeIsValue = !typeRefOf(reg.store().desugaredTypeId(outcome)).has_value();
+        if (smartDeref && outcomeIsValue) {
+            const Severity sev = m_actx.ctx().opts().get(semantic::DiagId::SharedValueCast);
+            if (sev != Severity::Ignore) {
+                const std::string_view castSpell = isSafe ? "~>?" : (isExact ? "~~>" : "~>");
+                m_actx.ctx().diag().report(
+                    sev, b.range(), semantic::DiagId::SharedValueCast,
+                    "cast '{}' applied to `*` of a smart reference produces a VALUE copy of the pointee: mutations and the dynamic type are lost; "
+                    "cast the handle itself instead (e.g. 's ~> :T')",
+                    castSpell);
+            }
         }
     }
     b.m_castTarget = target;
@@ -1130,9 +1200,16 @@ void BinaryTyper::typeAppendStmt(Binary& b) {
         // (как `[]`→`_getitem_`); форма и C++-имя — из привязки объявления ([target.facts-owner]), не по виду
         // контейнера. Встроенные типы без объявленного оператора → nullopt без диагностики
         // (обрабатывает кодоген: Dict/spread). Второго места выбора «что есть append» нет.
-        const std::vector<TypeId> operands{lt, rt};
-        if (auto resolved = semantic::resolveUserOperator(m_actx, spell::kAppend, op::Arity::kBinary, operands, /*postfix=*/false, b.range())) {
-            semantic::applyResolvedOperator(b, *resolved);
+        const std::vector<CallArgSite> sites = {operatorOperandSite(m_actx, lt, b.m_left.get()), operatorOperandSite(m_actx, rt, b.m_right.get())};
+        std::vector<AstNodePtr> declaredRaw{b.m_right};
+        if (semantic::rejectOperatorEllipsis(m_actx, b.range(), declaredRaw, spell::kAppend)) {
+            b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
+            m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+            return;
+        }
+        if (const auto out = semantic::resolveUserOperator(m_actx, spell::kAppend, op::Arity::kBinary, sites, &declaredRaw, /*postfix=*/false, b.range())) {
+            (void)semantic::finishUserOperator(m_actx, b, *out,
+                                               [this](DictLiteralNode& lit, TypeId target) { m_container.coerceArrayInitToTarget(lit, target); });
         } else if (ltC != reg.getType(type::Dict) && !reg.methods().findMethodInfo(ltC, op::appendFunctionName()).has_value()) {
             // Контейнер без объявленного `_appenditem_` (и не Dict) — append невыразим.
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAppendUnsupported, b.range(), reg.printer().typeNameOf(ltC));
@@ -1485,22 +1562,27 @@ TypeId BinaryTyper::typeIncDec(Binary& b) {
     // возвращаемый тип объявленного оператора; numeric-проверки/overflow к нему не применяются.
     if (semantic::isUserOperatorType(reg, ot)) {
         const std::string_view sym = isIncrementOp(b.m_op) ? std::string_view("++") : std::string_view("--");
-        const std::array<TypeId, 1> operands{ot};
-        const auto resolved = semantic::resolveUserOperator(m_actx, sym, op::Arity::kIncDec, operands, isPostfixIncDecOp(b.m_op), b.range());
-        if (!resolved.has_value()) {
+        const std::array<CallArgSite, 1> sites{operatorOperandSite(m_actx, ot, opnd)};
+        const auto out = semantic::resolveUserOperator(m_actx, sym, op::Arity::kIncDec, sites, /*declaredRaw=*/nullptr, isPostfixIncDecOp(b.m_op), b.range());
+        if (!out.has_value()) {
             b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
             m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
             return INVALID_TYPE_ID;
         }
+        const FinalizedCall finalized =
+            semantic::finishUserOperator(m_actx, b, *out, [this](DictLiteralNode& lit, TypeId target) { m_container.coerceArrayInitToTarget(lit, target); });
+        if (finalized.effectiveSignature == INVALID_TYPE_ID) {
+            b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
+            m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+            return INVALID_TYPE_ID;
+        }
+        const TypeId resolvedReturn = finalized.returnType;
         b.lhsType = QualType::fromTypeId(ot);
         b.rhsType = QualType::fromTypeId(ot);
-        b.resultType = b.commonType = QualType::fromTypeId(resolved->returnType);
+        b.resultType = b.commonType = QualType::fromTypeId(resolvedReturn);
         b.m_overflowCheck = false;
-        // Единый факт «семантика выбрала объявленный оператор» ([fact.owner]/[fact.single-derivation]), как у бинарных форм:
-        // кодоген (`emitIncDec`) читает его, а не перепроверяет пользовательский тип.
-        semantic::applyResolvedOperator(b, *resolved);
-        m_actx.facts().setExprType(&b, resolved->returnType);
-        return resolved->returnType;
+        m_actx.facts().setExprType(&b, resolvedReturn);
+        return resolvedReturn;
     }
     // Bool в арифметике запрещён (как и у `+=`/`-=`): `++`/`--` над Bool - ошибка компиляции.
     const bool isBool = (reg.store().desugaredTypeId(ot) == reg.store().desugaredTypeId(reg.getType(type::Bool)));

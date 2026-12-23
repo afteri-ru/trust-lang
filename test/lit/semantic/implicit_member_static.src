@@ -1,0 +1,18 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# В статическом методе нет неявного приёмника: поля/методы без объекта, `$0` и `.member`
+# диагностируются (никакого невалидного C++).
+\std();
+C ::= :Class {
+    x: Int32 := 1;
+    m(): Int32 := { return 2; };
+    @::a(): Int32 := { return x; };
+    @::b(): Int32 := { return m(); };
+    @::c(): Int32 := { return $0.x; };
+    @::d(): Int32 := { return .x; };
+};
+@main(): Int32 := { return C::a() + C::b() + C::c() + C::d(); }
+# CHECK-DAG: error: instance member 'x' of 'C' requires an object
+# CHECK-DAG: error: instance member 'm' of 'C' requires an object
+# CHECK-DAG: error: '$0' (current object) is only valid inside a method
+# CHECK-DAG: error: instance member 'x' of 'C' requires an object

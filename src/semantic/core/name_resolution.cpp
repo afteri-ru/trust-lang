@@ -76,31 +76,173 @@ std::optional<TypeId> declaredFunctionReturnType(AnalysisContext& actx, const Fu
     return targetId;
 }
 
-/// Целевой тип аргументов вложенного свободного вызова (`g(f())`): у единственной сигнатуры с
-/// конкретным (без типовых параметров) типом позиционного параметра цель известна до типизации
-/// аргумента; именованные аргументы не раскладываются по позициям до binding.
-void propagateCallArgumentExpectedTypes(AnalysisContext& actx, const CallExpr& call, const Symbol& sym) {
-    const std::size_t count = ast::argumentCount(call);
-    if (count == 0 || ast::hasNamedArguments(call) || sym.declaredInvalid || sym.overloads.size() != 1) {
+/// Целевой тип аргументов вызова до их типизации: единственный владелец правила «позиция/`.name`
+/// аргумента → объявленный тип параметра» для свободных/статических функций, методов,
+/// конструкторов и call-операторов. Цель ставится только для конкретных (без типовых параметров)
+/// типов параметров; дедукция шаблонных параметров остаётся за разрешением вызова.
+void setExpectedFromCallParams(AnalysisContext& actx, const CallExpr& call, TypeId signature, const CallableParamInfo& info) {
+    if (!call.m_args || call.m_args->empty() || signature == INVALID_TYPE_ID) {
         return;
     }
-    const TypeId sig = overloadSignatures(actx.ctx().readTypes().callables(), sym).front();
-    const auto* fd = actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(sig);
+    const TypeReadModel& read = actx.ctx().readTypes();
+    const auto* fd = read.store().getTypeDataAs<FunctionTypeData>(read.store().desugaredTypeId(signature));
     if (fd == nullptr) {
         return;
     }
-    for (std::size_t pos = 0; pos < count && pos < fd->paramTypes.size(); ++pos) {
-        const TypeId paramType = fd->paramTypes[pos];
+    const std::size_t slotCount = info.slots.size();
+    std::size_t positional = 0;
+    for (const AstNodePtr& raw : *call.m_args) {
+        const ast::SyntaxArgumentView view = ast::syntaxArgumentViewOf(raw);
+        std::size_t slot = slotCount;
+        if (!view.name.empty()) {
+            for (std::size_t i = 0; i < slotCount; ++i) {
+                if (info.slots[i].name == view.name) {
+                    slot = i;
+                    break;
+                }
+            }
+        } else {
+            slot = positional++;
+        }
+        if (view.value == nullptr || slot >= fd->paramTypes.size()) {
+            continue;
+        }
+        const TypeId paramType = fd->paramTypes[slot];
         if (paramType == INVALID_TYPE_ID) {
             continue;
         }
-        std::vector<TypeId> paramTypeParams;
-        collectTemplateParams(actx.ctx().readTypes(), paramType, paramTypeParams);
-        if (paramTypeParams.empty()) {
-            if (const AstNodeBase* valueNode = ast::argumentValueAt(call, pos); valueNode != nullptr) {
-                actx.state().setExpectedType(valueNode, paramType);
+        std::vector<TypeId> templateParams;
+        collectTemplateParams(read, paramType, templateParams);
+        if (templateParams.empty()) {
+            actx.state().setExpectedType(view.value, paramType);
+        }
+    }
+}
+
+/// Тип получателя для `receiver.method(...)` без полной типизации выражения (только простой
+/// идентификатор локального/глобального значения или `$0`).
+[[nodiscard]] TypeId simpleReceiverType(AnalysisContext& actx, const AstNodeBase* receiver) {
+    if (receiver == nullptr) {
+        return INVALID_TYPE_ID;
+    }
+    if (receiver->kind() == ParserToken::Kind::SelfExpr) {
+        if (const Symbol* self = actx.symbols().resolve("$0"); self != nullptr) {
+            return self->type.getTypeId();
+        }
+        return INVALID_TYPE_ID;
+    }
+    if (receiver->kind() == ParserToken::Kind::ArgRefExpr && receiver->as<ArgRefExpr>()->argIndex == 0) {
+        if (const Symbol* self = actx.symbols().resolve("$0"); self != nullptr) {
+            return self->type.getTypeId();
+        }
+        return INVALID_TYPE_ID;
+    }
+    if (receiver->kind() != ParserToken::Kind::Ident) {
+        return INVALID_TYPE_ID;
+    }
+    const std::string name(requiredText(*receiver));
+    const Symbol* sym = actx.symbols().resolve("$" + name);
+    if (sym == nullptr) {
+        sym = actx.symbols().resolve(name);
+    }
+    return sym != nullptr ? sym->type.getTypeId() : INVALID_TYPE_ID;
+}
+
+/// Ищет единственную сигнатуру и метаданные параметров вызываемой сущности для
+/// предварительной передачи целевого типа аргументам: свободные/статические функции,
+/// методы `x.m(...)`, конструкторы `T(...)` и call-операторы значения.
+[[nodiscard]] bool callParamSource(AnalysisContext& actx, const CallExpr& call, const Symbol* sym, TypeId& signatureOut, CallableParamInfo& paramsOut) {
+    const TypeReadModel& read = actx.ctx().readTypes();
+    const auto fromRecord = [&](const CallableOverload& record) -> bool {
+        if (record.signature == INVALID_TYPE_ID) {
+            return false;
+        }
+        signatureOut = record.signature;
+        paramsOut = record.params;
+        return true;
+    };
+    if (sym != nullptr && sym->overloads.size() == 1) {
+        if (const CallableOverload* record = read.callables().find(sym->overloads.front()); record != nullptr && fromRecord(*record)) {
+            return true;
+        }
+    }
+    if (call.m_callee == nullptr) {
+        return false;
+    }
+    if (call.m_callee->kind() == ParserToken::Kind::MemberAccess) {
+        const auto* access = call.m_callee->as<Binary>();
+        if (access == nullptr || access->m_left == nullptr || access->m_right == nullptr || access->m_right->kind() != ParserToken::Kind::Ident) {
+            return false;
+        }
+        const TypeId receiverType = simpleReceiverType(actx, access->m_left.get());
+        if (receiverType == INVALID_TYPE_ID) {
+            return false;
+        }
+        const TypeId canonical = read.store().desugaredTypeId(receiverType);
+        if (const std::optional<MethodRef> info = read.methods().findMethodInfo(canonical, requiredText(*access->m_right));
+            info.has_value() && info->entries.size() == 1) {
+            return fromRecord(info->entries.front());
+        }
+        return false;
+    }
+    if (call.m_callee->kind() != ParserToken::Kind::Ident) {
+        return false;
+    }
+    const std::string name(requiredText(*call.m_callee));
+    // Конструктор по имени типа: `C(...)` / `C(.a=...)` — набор конструкторов владельца.
+    if (const auto typeId = actx.types().lookupTypeName(name); typeId.has_value() && *typeId != INVALID_TYPE_ID) {
+        const TypeId canonical = read.store().desugaredTypeId(*typeId);
+        const std::vector<CallableId> ctors = read.methods().constructorDecls(canonical);
+        if (ctors.size() == 1) {
+            if (const CallableOverload* record = read.callables().find(ctors.front()); record != nullptr) {
+                return fromRecord(*record);
             }
         }
+        return false;
+    }
+    // Вызов значения с call-оператором (`g(...)`): тип символа-значения — запись с `_call_`.
+    if (sym != nullptr && sym->type.isValid() && (sym->decl == nullptr || !sym->decl->is<FuncDecl>())) {
+        const TypeId canonical = read.store().desugaredTypeId(sym->type.getTypeId());
+        if (const std::optional<MethodRef> info = read.methods().findMethodInfo(canonical, op::callFunctionName());
+            info.has_value() && info->entries.size() == 1) {
+            return fromRecord(info->entries.front());
+        }
+    }
+    return false;
+}
+
+void propagateMethodArgumentExpectedTypes(AnalysisContext& actx, const Binary& access) {
+    if (access.m_left == nullptr || access.m_right == nullptr || !access.m_right->is<CallExpr>()) {
+        return;
+    }
+    const CallExpr& call = *access.m_right->as<CallExpr>();
+    if (call.m_callee == nullptr || call.m_callee->kind() != ParserToken::Kind::Ident) {
+        return;
+    }
+    TypeId receiverType = simpleReceiverType(actx, access.m_left.get());
+    if (receiverType == INVALID_TYPE_ID) {
+        receiverType = actx.facts().exprType(*access.m_left);
+    }
+    if (receiverType == INVALID_TYPE_ID) {
+        return;
+    }
+    const TypeReadModel& read = actx.ctx().readTypes();
+    const TypeId canon = read.store().desugaredTypeId(receiverType);
+    const std::optional<MethodRef> info = read.methods().findMethodInfo(canon, requiredText(*call.m_callee));
+    if (info.has_value() && info->entries.size() == 1) {
+        const CallableOverload entry = info->entries.front();
+        setExpectedFromCallParams(actx, call, entry.signature, entry.params);
+    }
+}
+
+void propagateCallArgumentExpectedTypes(AnalysisContext& actx, const CallExpr& call, const Symbol* sym) {
+    if (!call.m_args || call.m_args->empty()) {
+        return;
+    }
+    TypeId signature = INVALID_TYPE_ID;
+    CallableParamInfo params;
+    if (callParamSource(actx, call, sym, signature, params)) {
+        setExpectedFromCallParams(actx, call, signature, params);
     }
 }
 
@@ -522,7 +664,7 @@ void NameResolutionPass::doFuncDecl(AstNodePtr& self, bool) {
     const bool typeMemberDecl = m_actx.namespaces().insideTypeBody() && m_actx.namespaces().currentFunc() == nullptr;
     if (!typeMemberDecl && !name.empty() && name.front() == '.') {
         m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject,
-                            "field selector '{}' requires an object ('obj{}'); implicit-this access is not supported", name, name);
+                            "field selector '{}' requires an object ('obj{}'); implicit-this access is only available inside an instance method", name, name);
         return;
     }
     analyzeFuncDeclNode(self);
@@ -606,10 +748,12 @@ void NameResolutionPass::doCall(AstNodePtr& self, bool consumed) {
         // Целевой тип аргумента вложенного свободного вызова (`g(f())`): контекст вычисляет
         // именованный помощник; обход узла остаётся ответственностью прохода.
         auto& call = static_cast<CallExpr&>(*self);
-        if (!consumed && callee != nullptr && callee->kind() == ParserToken::Kind::Ident) {
-            if (const Symbol* sym = resolveSimple(callee, requiredText(*callee)); sym != nullptr) {
-                propagateCallArgumentExpectedTypes(m_actx, call, *sym);
+        if (!consumed) {
+            const Symbol* sym = nullptr;
+            if (callee != nullptr && callee->kind() == ParserToken::Kind::Ident) {
+                sym = resolveSimple(callee, requiredText(*callee));
             }
+            propagateCallArgumentExpectedTypes(m_actx, call, sym);
         }
     }
     finishTraverse(self);
@@ -643,14 +787,45 @@ void NameResolutionPass::doAccess(AstNodePtr& self, bool) {
     // Доступ к элементу словаря: объект анализируется, поле-имя не резолвится.
     auto& access = *self->as<Binary>();
     if (self->kind() == ParserToken::Kind::MemberAccess && !access.m_left) {
-        // Dot-сигил без объекта: имя защищено от макроса (лексический слой), но доступа к
-        // несуществующему «текущему объекту» язык не имеет. Явная ошибка вместо тихого
-        // `{}.at("name")` в кодогене.
-        m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject, "field selector '.{}' requires an object ('obj.{}')",
-                            requiredText(*access.m_right), requiredText(*access.m_right));
-        m_actx.facts().setExprType(self.get(), INVALID_TYPE_ID);
+        // Dot-сигил без объекта: имя защищено от макроса (лексический слой). В экземплярном
+        // методе это член текущего объекта `$0.member`; вне приёмника — явная ошибка.
+        std::string memberName;
+        if (access.m_right != nullptr) {
+            if (access.m_right->kind() == ParserToken::Kind::Ident) {
+                memberName = std::string(utils::stripMemberDotSigil(requiredText(*access.m_right)));
+            } else if (access.m_right->kind() == ParserToken::Kind::CallExpr && access.m_right->as<CallExpr>()->m_callee != nullptr) {
+                memberName = std::string(utils::stripMemberDotSigil(requiredText(*access.m_right->as<CallExpr>()->m_callee)));
+            }
+        }
+        if (!m_actx.namespaces().hasImplicitReceiver()) {
+            const TypeId current = m_actx.namespaces().currentTypeBodyId();
+            bool isInstanceMember = false;
+            if (current != INVALID_TYPE_ID && !memberName.empty()) {
+                const TypeReadModel& read = m_actx.ctx().readTypes();
+                const TypeId canon = read.store().desugaredTypeId(current);
+                const auto info = read.methods().findMethodInfo(canon, memberName);
+                isInstanceMember =
+                    read.store().findFieldAccess(canon, memberName).has_value() || (info.has_value() && !info->key.isStatic && !info->entries.empty());
+            }
+            if (isInstanceMember) {
+                const TypeReadModel& read = m_actx.ctx().readTypes();
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticInstanceMemberWithoutReceiver, self->range(), memberName,
+                                                std::string(read.printer().typeNameOf(current)));
+            } else {
+                m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject, "field selector '.{}' requires an object ('obj.{}')",
+                                    memberName, memberName);
+            }
+            self = std::make_shared<ErrorExpr>(std::move(self));
+            return;
+        }
+        auto selfExpr = std::make_shared<SelfExpr>(ParserToken::Kind::SelfExpr, "$0");
+        selfExpr->setRange(access.range());
+        access.m_left = std::move(selfExpr);
+        propagateMethodArgumentExpectedTypes(m_actx, access);
+        m_access.analyzeAccess(access);
         return;
     }
+    propagateMethodArgumentExpectedTypes(m_actx, access);
     m_access.analyzeAccess(access);
 }
 
@@ -816,7 +991,7 @@ void NameResolutionPass::doVarDecl(AstNodePtr& self, bool consumed) {
     if (!typeMemberDecl && !name.empty() && name.front() == '.') {
         // `.x := ...` вне тела класса: dot-сигил обозначает поле/метку, а не имя переменной.
         m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject,
-                            "field selector '{}' requires an object ('obj{}'); implicit-this access is not supported", name, name);
+                            "field selector '{}' requires an object ('obj{}'); implicit-this access is only available inside an instance method", name, name);
         return;
     }
     if (!consumed) {
@@ -861,6 +1036,9 @@ void NameResolutionPass::doIdentOrArg(AstNodePtr& self, bool consumed) {
         // переписан ПРЕ-семантически (captureLastResult); этот guard - страховка для листа,
         // который проход не покрыл (напр. `$^` в составе составного sink).
         if (self->is<IdentName>()) {
+            if (tryImplicitMemberReference(self)) {
+                return;
+            }
             handleIdent(self);
         }
     }
@@ -874,7 +1052,8 @@ void NameResolutionPass::doArgRef(AstNodePtr& self, bool consumed) {
         if (ref->argIndex == 0) {
             // `$0` в методе экземпляра — текущий объект. Роль определяет семантика, не парсер:
             // при доступном приёмнике узел понижается до семантического SelfExpr.
-            if (Symbol* selfSym = m_actx.symbols().resolveMutable("$0"); selfSym != nullptr) {
+            Symbol* selfSym = m_actx.namespaces().hasImplicitReceiver() ? m_actx.symbols().resolveMutable("$0") : nullptr;
+            if (selfSym != nullptr) {
                 auto selfExpr = std::make_shared<SelfExpr>(ParserToken::Kind::SelfExpr, "$0");
                 selfExpr->setRange(self->range());
                 m_actx.facts().setExprState(selfExpr.get(), selfSym->type);
@@ -905,7 +1084,8 @@ void NameResolutionPass::doSystemRef(AstNodePtr& self, bool consumed) {
 void NameResolutionPass::doSelfExpr(AstNodePtr& self, bool consumed) {
     if (!consumed) {
         // Текущий объект: тип - из символа `$0`, объявленного в класс-скоупе метода.
-        if (Symbol* selfSym = m_actx.symbols().resolveMutable("$0"); selfSym != nullptr) {
+        Symbol* selfSym = m_actx.namespaces().hasImplicitReceiver() ? m_actx.symbols().resolveMutable("$0") : nullptr;
+        if (selfSym != nullptr) {
             m_actx.facts().setExprState(self.get(), selfSym->type);
         } else {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::Semantic0Current, self->range());
@@ -918,7 +1098,7 @@ void NameResolutionPass::doContextTypeValue(AstNodePtr& self, bool consumed) {
     // `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`), тип — нативный
     // `:TypeInfo`. Текущий объект доступен только в теле метода (символ `$0` в класс-скоупе).
     if (!consumed) {
-        if (m_actx.symbols().resolveMutable("$0") != nullptr) {
+        if (m_actx.namespaces().hasImplicitReceiver() && m_actx.symbols().resolveMutable("$0") != nullptr) {
             const TypeId typeInfo = m_actx.ctx().readTypes().getType(type::TypeInfo);
             if (auto* arg = self->as<ContextTypeValue>(); arg != nullptr) {
                 arg->resultType = QualType::fromTypeId(typeInfo);
@@ -1174,6 +1354,57 @@ void NameResolutionPass::handleWhen(AstNodePtr& self) {
     }
 }
 
+bool NameResolutionPass::tryImplicitMemberReference(AstNodePtr& self) {
+    if (!self || !self->is<IdentName>()) {
+        return false;
+    }
+    const std::string name(requiredText(*self));
+    if (name.empty() || name.front() == '$' || name.front() == '@' || utils::isQualifiedName(name)) {
+        return false;
+    }
+    const TypeId current = m_actx.namespaces().currentTypeBodyId();
+    if (current == INVALID_TYPE_ID) {
+        return false;
+    }
+    // Локальная переменная/параметр/типовой параметр затеняет член (C++-модель).
+    if (const Symbol* local = resolveSimple(nullptr, name); local != nullptr && local->storage == Storage::Local) {
+        return false;
+    }
+    const TypeReadModel& read = m_actx.ctx().readTypes();
+    const TypeId canon = read.store().desugaredTypeId(current);
+    const bool hasField = read.store().findFieldAccess(canon, name).has_value();
+    bool hasInstanceMethod = false;
+    if (const std::optional<MethodRef> info = read.methods().findMethodInfo(canon, name); info.has_value() && !info->key.isStatic && !info->entries.empty()) {
+        hasInstanceMethod = true;
+    }
+    if (!hasField && !hasInstanceMethod) {
+        return false;
+    }
+    if (!m_actx.namespaces().hasImplicitReceiver()) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticInstanceMemberWithoutReceiver, self->range(), name,
+                                        std::string(read.printer().typeNameOf(canon)));
+        self = std::make_shared<ErrorExpr>(std::move(self));
+        return true;
+    }
+    if (!hasField) {
+        return false; // метод-вызов (`m(args)`) разрешается штатным implicit-member-путём
+    }
+    // Своё поле уже разрешено символом класс-скоупа (Storage::Field): сохраняем штатный путь
+    // (монотонный вывод типа поля, потоковые проверки), не подменяя его доступом через `$0`.
+    if (const Symbol* own = resolveSimple(nullptr, name); own != nullptr && own->storage == Storage::Field) {
+        return false;
+    }
+    auto selfExpr = std::make_shared<SelfExpr>(ParserToken::Kind::SelfExpr, "$0");
+    selfExpr->setRange(self->range());
+    auto member = std::make_shared<IdentName>(name);
+    member->setRange(self->range());
+    auto access = std::make_shared<Binary>(ParserToken::Kind::MemberAccess, selfExpr, member);
+    access->setRange(self->range());
+    m_access.analyzeAccess(*access);
+    self = access;
+    return true;
+}
+
 void NameResolutionPass::handleIdent(AstNodePtr& self) {
     // Квалификатор @:: foo уже раскрыт хук-ом ContextMacroExpander (в analyzeNode);
     // здесь только резолвим имя.
@@ -1376,22 +1607,16 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
             }
         }
         if (!m_usingAmbiguityReported) {
-            // Унаследованное поле в методе наследника: короткое имя не видно (нет неявного this);
-            // адресная диагностика с fix-it `self.<field>` (без positional-note).
+            // Член текущего типа без объекта: в экземплярном методе поле уже переписано на `$0.field`
+            // (`tryImplicitMemberReference`), а метод (`m(args)`) разрешается общим implicit-member
+            // путём типизации вызова — поэтому имя не диагностируется как undefined.
             const TypeId currentType = m_actx.namespaces().currentTypeBodyId();
-            if (currentType != INVALID_TYPE_ID && !name.empty() && name.front() != '@' && name.front() != '$' && name.find("::") == std::string_view::npos) {
+            if (currentType != INVALID_TYPE_ID && m_actx.namespaces().hasImplicitReceiver() && !name.empty() && name.front() != '@' && name.front() != '$' &&
+                name.find("::") == std::string_view::npos) {
                 const TypeReadModel& reg = m_actx.ctx().readTypes();
                 const TypeId curCanon = reg.store().desugaredTypeId(currentType);
-                if (const auto field = reg.store().findFieldAccess(curCanon, name);
-                    field.has_value() && reg.store().desugaredTypeId(field->owner) != curCanon) {
-                    auto* entry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUndefined, node.range(), name);
-                    const std::string receiver = "self." + std::string(name);
-                    m_actx.ctx().diag().fixit(entry, node.range(), receiver);
-                    m_actx.ctx().diag().reportNote(node.range(),
-                                                   "field '{}' is inherited from base '{}': use the explicit receiver '{}' (inherited fields require "
-                                                   "'self')",
-                                                   name, reg.printer().typeNameOf(field->owner), receiver);
-                    m_usingAmbiguityReported = false;
+                const std::optional<MethodRef> member = reg.methods().findMethodInfo(curCanon, name);
+                if ((member.has_value() && !member->key.isStatic && !member->entries.empty()) || reg.store().findFieldAccess(curCanon, name).has_value()) {
                     return sym;
                 }
             }

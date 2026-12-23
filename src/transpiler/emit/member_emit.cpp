@@ -84,10 +84,10 @@ ExprEmitter::MethodTargetProjection ExprEmitter::projectMethodTarget(TypeId objT
 }
 
 ExprEmitter::CalleeProjection ExprEmitter::projectCallee(const CallSelection& selection) {
-    EXPECT(selection.callee.isValid() && "projectCallee: call selection has no callee identity ([call.single-entity-and-axes])");
+    EXPECT(selection.callee().isValid() && "projectCallee: call selection has no callee identity ([call.single-entity-and-axes])");
     CalleeProjection out;
-    if (isQualifiedStaticCall(selection.axes)) {
-        const TypeId owner = selection.methodOwner;
+    if (isQualifiedStaticCall(selection.axes())) {
+        const TypeId owner = selection.methodOwner();
         EXPECT(owner != INVALID_TYPE_ID && "projectCallee: qualified static call requires selection.methodOwner ([call.single-entity-and-axes])");
         if (owner == INVALID_TYPE_ID) {
             return out;
@@ -96,7 +96,7 @@ ExprEmitter::CalleeProjection ExprEmitter::projectCallee(const CallSelection& se
         if (!ownerCpp.has_value()) {
             return out; // диагностика уже выдана единым принтером типа
         }
-        const MethodTargetProjection member = projectMethodTarget(owner, selection.callee, selection.methodOwner);
+        const MethodTargetProjection member = projectMethodTarget(owner, selection.callee(), selection.methodOwner());
         EXPECT(!member.freeForm && "projectCallee: qualified static call cannot delegate to a free function");
         const TypeReadModel& reg = m_ectx.m_services.readTypes();
         out.cppName = *ownerCpp + "::" + std::string(utils::shortNameOf(utils::bareName(member.callee)));
@@ -104,12 +104,12 @@ ExprEmitter::CalleeProjection ExprEmitter::projectCallee(const CallSelection& se
         return out;
     }
     if (isImplicitMemberCall(selection)) {
-        const MethodTargetProjection target = projectMethodTarget(selection.methodOwner, selection.callee, selection.methodOwner);
+        const MethodTargetProjection target = projectMethodTarget(selection.methodOwner(), selection.callee(), selection.methodOwner());
         EXPECT(!target.freeForm && "projectCallee: implicit member call cannot delegate to a free function");
         out.cppName = target.callee;
         return out;
     }
-    const FreeFunctionCalleeProjection freeProjection = projectFreeFunctionCallee(selection.callee);
+    const FreeFunctionCalleeProjection freeProjection = projectFreeFunctionCallee(selection.callee());
     out.cppName = freeProjection.cppName;
     out.native = freeProjection.native;
     return out;
@@ -237,8 +237,8 @@ ExprEmitter::FreeFunctionCalleeProjection ExprEmitter::projectFreeFunctionCallee
 void ExprEmitter::visit_MemberAccess(const Binary& n) {
     // Перегружаемый `.` (`_dot_`): семантика уже разрешила вызов; кодоген печатает готовый вызов
     // именованной реализации (в C++ `operator.` не существует): `(obj)._dot_("name")[ (args) ]`.
-    if (isOperatorCall(n.selection.axes)) {
-        EXPECT(n.selection.callee.isValid() && "dot operator: operator selection has no DeclId ([call.single-entity-and-axes])");
+    if (isOperatorCall(ast::callSiteOf(n).axes())) {
+        EXPECT(ast::callSiteOf(n).callee().isValid() && "dot operator: operator selection has no DeclId ([call.single-entity-and-axes])");
         const std::string cppOp = m_ectx.operatorCppName(spell::kMember, std::string_view{});
         EXPECT(!cppOp.empty() && "dot operator: missing C++ implementation name");
         const CallExpr* call = nullptr;
@@ -298,7 +298,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                 }
                 if (n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
                     const auto& call = static_cast<const CallExpr&>(*n.m_right);
-                    const CalleeProjection projection = projectCallee(call.selection);
+                    const CalleeProjection projection = projectCallee(ast::callSiteOf(call).selection());
                     if (projection.cppName.empty()) {
                         return;
                     }
@@ -328,7 +328,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                         return;
                     }
                     // Тип-уровневый метод (`Shape.count()`) → `<V>::count()` (проекция по selection).
-                    const CalleeProjection projection = projectCallee(call.selection);
+                    const CalleeProjection projection = projectCallee(ast::callSiteOf(call).selection());
                     if (projection.cppName.empty()) {
                         return;
                     }
@@ -365,10 +365,10 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             // отмечен семантикой (`resolvedStaticOwner`); иначе это квалификация поля именем базы
             // (`Base.field` из тела наследника) — её обрабатывает ветка поля ниже.
             const bool staticAccess = leftIdent != nullptr && leftIdent->resolvedStaticOwner != INVALID_TYPE_ID;
-            const bool staticCall = (call != nullptr) ? isQualifiedStaticCall(call->selection.axes) : staticAccess;
+            const bool staticCall = (call != nullptr) ? isQualifiedStaticCall(ast::callSiteOf(*call).axes()) : staticAccess;
             if (!mname.empty() && staticCall) {
-                if (call != nullptr && call->selection.callee.isValid()) {
-                    const CalleeProjection projection = projectCallee(call->selection);
+                if (call != nullptr && ast::callSiteOf(*call).callee().isValid()) {
+                    const CalleeProjection projection = projectCallee(ast::callSiteOf(*call).selection());
                     if (projection.cppName.empty()) {
                         return;
                     }
@@ -399,8 +399,8 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             } else if (n.m_right) {
                 mname = std::string(requiredText(*n.m_right));
             }
-            if (call != nullptr && call->selection.callee.isValid()) {
-                const CalleeProjection projection = projectCallee(call->selection);
+            if (call != nullptr && ast::callSiteOf(*call).callee().isValid()) {
+                const CalleeProjection projection = projectCallee(ast::callSiteOf(*call).selection());
                 if (projection.cppName.empty()) {
                     return;
                 }
@@ -445,15 +445,15 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
         // `x.f(y)` разрешён как вызов свободной функции/расширения ([call.single-resolver]): получатель — первый
         // bound-аргумент (общий путь печати аргументов и приведений), callee — квалифицированное
         // trust-имя выбранной функции. Класс/тип получателя не меняется.
-        if (isFreeExtensionCall(call.selection)) {
-            // Свободная функция/расширение ([call.single-resolver]): C++-имя проецируется по `selection.callee`
+        if (isFreeExtensionCall(ast::callSiteOf(call).selection())) {
+            // Свободная функция/расширение ([call.single-resolver]): C++-имя проецируется по `selection.callee()`
             // (`DeclId`) — native через target-факт объявления, trust через `DeclFacts`.
-            const FreeFunctionCalleeProjection projection = projectFreeFunctionCallee(call.selection.callee);
+            const FreeFunctionCalleeProjection projection = projectFreeFunctionCallee(ast::callSiteOf(call).callee());
             const bool nativeExtension = projection.native;
             std::string calleeCpp = projection.cppName;
             m_ectx.append(calleeCpp);
-            const std::span<const TypeId> templateArguments = call.callResolution.templateArguments();
-            if (!templateArguments.empty() && (!nativeExtension || call.callResolution.isExplicitTemplateArgsRequired())) {
+            const std::span<const TypeId> templateArguments = ast::callSiteOf(call).templateArguments();
+            if (!templateArguments.empty() && (!nativeExtension || ast::callSiteOf(call).isExplicitTemplateArgsRequired())) {
                 emitTemplateTypeArgList(templateArguments);
             }
             m_ectx.append("(");
@@ -462,7 +462,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
         }
         if (call.m_callee) {
             // Метод на объекте: (объект).<member>(args); имя/форма — из `projectMethodTarget`
-            // (`selection.callee` + владелец). const-вызов `obj.method^()` - attr::Const на ВЫЗОВЕ
+            // (`selection.callee()` + владелец). const-вызов `obj.method^()` - attr::Const на ВЫЗОВЕ
             // (convertAttrsToNode/CallExpr) → const_cast<const T&>(obj) (const-перегрузка).
             // const_cast-тип T - из TypeId объекта (`n.lhsType`), кодген не восстанавливает его локально.
             TypeId objType =
@@ -471,9 +471,9 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             // (`mi->key.name`): алиасы пользовательских типов наследуют реализацию цели; второе имя
             // builtin (`length`) — отдельная запись с собственной привязкой `.src`.
             // Форма и C++-имя метода — единая целевая проекция (member / свободный делегат,
-            // target-кодек имени), [target.facts-owner]/[call.single-entity-and-axes]. Идентичность выбранного метода — `selection.callee`
+            // target-кодек имени), [target.facts-owner]/[call.single-entity-and-axes]. Идентичность выбранного метода — `selection.callee()`
             // ([call.single-entity-and-axes]).
-            const MethodTargetProjection methodTarget = projectMethodTarget(objType, call.selection.callee, call.selection.methodOwner);
+            const MethodTargetProjection methodTarget = projectMethodTarget(objType, ast::callSiteOf(call).callee(), ast::callSiteOf(call).methodOwner());
             std::string native = methodTarget.callee;
             const bool freeForm = methodTarget.freeForm;
             // Свободная функция РАСШИРЕНИЯ: делегат `%trust::fn` — эмитим `<fn>((obj), args...)`
@@ -535,8 +535,8 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                 m_ectx.append(".");
                 // Зависимый объект (внутри шаблона, напр. `Box<U>`): для явного вызова члена-шаблона
                 // C++ требует disambiguator `template` перед именем (`b.template get<T>()`).
-                const std::span<const TypeId> templateArguments = call.callResolution.templateArguments();
-                const bool explicitTemplateArgs = call.callResolution.isExplicitTemplateArgsRequired();
+                const std::span<const TypeId> templateArguments = ast::callSiteOf(call).templateArguments();
+                const bool explicitTemplateArgs = ast::callSiteOf(call).isExplicitTemplateArgsRequired();
                 if (explicitTemplateArgs && !templateArguments.empty() && objType != INVALID_TYPE_ID) {
                     std::vector<TypeId> objTemplateParams;
                     collectTemplateParams(m_ectx.m_services.readTypes(), objType, objTemplateParams);
@@ -664,7 +664,7 @@ void ExprEmitter::emitRuntimeDispatch(const Binary& n, const CallExpr& call) {
 
     emitSingleEval(n.m_left.get(), "__td", retCpp, [&] {
         const auto emitFreeCallee = [&](const RuntimeDispatchAlternative& alt) {
-            const FreeFunctionCalleeProjection projection = projectFreeFunctionCallee(alt.decl);
+            const FreeFunctionCalleeProjection projection = projectFreeFunctionCallee(alt.selection.callee());
             m_ectx.append(projection.cppName);
             const std::span<const TypeId> templateArguments = alt.resolution.templateArguments();
             if (!templateArguments.empty() && (!projection.native || alt.resolution.isExplicitTemplateArgsRequired())) {
@@ -685,7 +685,7 @@ void ExprEmitter::emitRuntimeDispatch(const Binary& n, const CallExpr& call) {
         };
         const auto emitBranch = [&](const RuntimeDispatchAlternative& alt, auto&& emitReceiver) {
             m_ectx.append("return ");
-            if (isFreeExtensionCall(alt.axes, alt.methodOwner)) {
+            if (isFreeExtensionCall(alt.selection)) {
                 emitFreeCallee(alt);
                 m_ectx.append("(");
                 emitReceiver();
@@ -696,8 +696,8 @@ void ExprEmitter::emitRuntimeDispatch(const Binary& n, const CallExpr& call) {
                 m_ectx.append("); ");
             } else {
                 const TypeId altType = m_ectx.m_services.readTypes().store().desugaredTypeId(alt.alternative);
-                EXPECT(alt.decl.isValid() && "runtime dispatch method alternative requires a declaration identity");
-                const MethodTargetProjection target = projectMethodTarget(altType, alt.decl, alt.methodOwner);
+                EXPECT(alt.selection.callee().isValid() && "runtime dispatch method alternative requires a declaration identity");
+                const MethodTargetProjection target = projectMethodTarget(altType, alt.selection.callee(), alt.selection.methodOwner());
                 if (target.freeForm) {
                     m_ectx.append(target.callee);
                     m_ectx.append("(");

@@ -29,13 +29,13 @@ else {
 > **A condition must carry a logical value.** `if`/`while`/`do-while` accept `:Bool`, a value with its
 > own logic (number/char — "non-zero", string — non-empty, `:Any` — runtime,
 > containers/native types — their own C++ bool) or a trust class/record with a DECLARED `Bool()`
-> conversion. **`Optional` is not an implicit logical value:** a bare `if (opt)` is a compilation error,
+> conversion. **`Optional` is not an implicit logical value():** a bare `if (opt)` is a compilation error,
 > presence must be tested EXPLICITLY — `if (!!opt)`, `if (opt.has_value())` or `if (:Bool(opt))` (the
 > `Optional`→bool conversion itself is allowed and is performed by the `!` operator). There is no
-> mechanical conversion to a NONEXISTENT logical value: a trust class/record without `Bool` used as a
+> mechanical conversion to a NONEXISTENT logical value(): a trust class/record without `Bool()` used as a
 > condition is also an error. The flag is produced BY the operator/type itself (comparisons, `!`, the
 > checks `~`/`~~`/`<~`/`<~~` return `:Bool`), not by the place that uses its result: for example,
-> `x ~> :T` yields a value of type `T` without `Bool` and is not allowed as a condition.
+> `x ~> :T` yields a value of type `T` without `Bool()` and is not allowed as a condition.
 
 To write loops, the operator `<->` is used (in the base notation) or the macros `while`/`dowhile`
 (in DSL). The condition is written in square brackets; depending on the relative position of the condition and the
@@ -92,27 +92,27 @@ is diagnosed; use `$^` to obtain a block's value (see [Object naming](../syntax/
 ## Compile-time branch (`if constexpr`)
 
 The attribute `@[comptime@]` before the `-->` marker marks a branch evaluated at compile time: the
-condition must be a constant, and C++ emits `if constexpr (...)` (the untaken branch is discarded
+condition must be a constant, and C++ generates `if constexpr (...)` (the untaken branch is discarded
 there). The familiar spelling is the **`constexpr`** keyword, a macro alias of the same
 `@[comptime@]` attribute:
 
 <table>
 <tr><th>Keyword / base syntax</th><th>Attribute form</th></tr>
 <tr><td><pre><code>[ true ] constexpr --&gt; {
-    fast();
+    fast;
 }, [ ... ] --&gt; {
-    generic();
+    generic;
 };</code></pre></td><td><pre><code>[ true ] @[comptime@] --&gt; {
-    fast();
+    fast;
 }, [ ... ] --&gt; {
-    generic();
+    generic;
 };</code></pre></td></tr>
 </table>
 
 `comptime` is a single attribute on the computation-time axis: depending on context it projects to
 `consteval`/`constexpr`/`constinit`, and on an `if` branch to C++ `if constexpr`. `constexpr` renames
 nothing: it is just a new macro alias of the `comptime` attribute for familiar spelling. Constant-ness
-is checked by C++ at instantiation; the Trust analyzer conservatively analyzes both branches (stricter
+is checked by C++ at instantiation; the Trust compiler conservatively analyzes both branches (stricter
 than C++ discarding), so an invalid discarded branch is never accepted silently.
 
 ## Compile-time-context branch (`if consteval`)
@@ -148,7 +148,7 @@ between them (`[a := 1; b := 2; a < b]`) — this is a TrustLang extension over 
 init-statement is a single statement. The C++-style comma form (`a := 1, b := 2`) is not used: it
 conflicts with arguments/array elements, and a typed declarator `x : T := ...` conflicts with typed
 elements `[a:T, b:T]`. The `do-while` postcondition takes no declarations. **Status:** init-conditions
-are implemented (AST/semantic/codegen). `$^` in an init-condition or its condition is forbidden: store
+are implemented (AST/semantic/compiler). `$^` in an init-condition or its condition is forbidden: store
 the value in a separate variable and use that variable in the condition.
 
 ## Iterating over collections (foreach)
@@ -210,12 +210,12 @@ default, silenced with `-Wenum-match-not-exhaustive=ignore`); the message lists 
 If any branch is not a direct enum member (a computed value), completeness is not provable and the missing
 `default` is diagnosed as well (fail-closed).
 
-Type-check branches are matched by the TYPE of the value, not by its value:
+Type-check branches are matched by the TYPE of the value, not by its value():
 
 ```python
-d := :Dog();
+d := :Dog;
 match( d ) ~ {
-    case(:Animal) { ... };   # d: Dog -> Dog is a descendant of Animal
+    case(:Animal) { ... };   # d: Dog() -> Dog is a descendant of Animal
     default { ... };
 };
 match( d ) ~~ {
@@ -280,7 +280,7 @@ The attribute is placed between the value and the operator (in the "raw" form, s
 immediately after itself):
 
 ```python
-func matches_regex(value:StrChar, pattern:StrChar):Bool { ... };
+func matches_regex(value():StrChar, pattern:StrChar):Bool { ... };
 $s := "foobar";
 [ $s ] @[matcher("matches_regex")@] == {
     case("^foo") { ... };
@@ -298,5 +298,5 @@ The semantics verifies that `fn` is a declared predicate function with exactly t
 
 Keyword `switch(x) { ... }` is a deprecated keyword macro over `match(x) ==`: branches are written as
 `case(v) { ... }` and `default { ... }` (same semantics and no fallthrough as `match`).
-The C-style `case v:` form is not supported. Using it emits a warning (`-Wpragma-warning`);
+The C-style `case v:` form is not supported. Using it generates a warning (`-Wpragma-warning`);
 prefer writing `match` directly.

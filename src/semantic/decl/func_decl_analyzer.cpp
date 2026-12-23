@@ -368,6 +368,10 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
     }
     const TypeId func_type = m_actx.types().buildFuncType(func_node);
     EXPECT(func_type != INVALID_TYPE_ID && "buildFuncType must always produce a function type");
+    if (func_node.m_type) {
+        TypeId return_type = INVALID_TYPE_ID;
+        (void)m_actx.types().resolveAnnotationWithDiagnostic(*func_node.m_type, return_type);
+    }
     if (!semantic::validateTemplateParamsUsed(m_actx.types(), m_actx.registry(), m_actx.ctx(), func_node, func_type)) {
         markInvalidSignature();
         return;
@@ -452,7 +456,7 @@ void FuncDeclAnalyzer::checkTypeScopeExtension(const FuncDecl& func_node, TypeId
     const CallableOverload* matching = nullptr;
     if (mi.has_value() && !mi->entries.empty() && !mi->key.isStatic) {
         for (const CallableOverload& entry : mi->entries) {
-            if (extensionSignatureShadowsMember(reg, func_type, entry.signature, recv)) {
+            if (extensionSignatureMatchesMember(reg, func_type, entry.signature, recv)) {
                 matching = &entry;
                 break;
             }
@@ -626,11 +630,7 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
         ps.name = stableSymbolName(std::string(pd.text()));
         TypeId ptype = INVALID_TYPE_ID;
         if (pd.m_type) {
-            if (const auto resolved = m_actx.types().resolveTypeRef(*pd.m_type); resolved.has_value()) {
-                ptype = *resolved;
-            } else {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNot, pd.m_type->range(), requiredText(*pd.m_type));
-            }
+            (void)m_actx.types().resolveAnnotationWithDiagnostic(*pd.m_type, ptype);
         }
         // Квалификаторы аннотации (const/reftype/policy/impl) уже материализованы resolveTypeRef.
         QualType pstate = QualType::fromTypeId(ptype);

@@ -39,7 +39,7 @@ TrustLang uses several operators to create objects:
 - "**::-**" applied to a **type** — declares a **second name of an already existing type** (semantic
                         synonym): `:MyAlias ::- MyInt;` or `:MyAlias ::- :Int32;` (including the
                         cross-module form `:MyAlias ::- \lib::T;`). No new type is created: `MyAlias`
-                        and the target share one `TypeId` (interchangeable in overloads, `~` yields
+                        and the target share one `type` (interchangeable in overloads, `~` yields
                         `true`), while the C++ name and diagnostics use the target's name. Unlike `::=`,
                         which creates a NEW nominal type with the target as its base. The RHS must be a
                         type: a value/variable on the right is an error. The name on the left carries the
@@ -67,7 +67,7 @@ The principal difference between the operators is **whether they create an entit
 - **Implementation forwarding** (`… := target ...;`) — the implementation is provided by another
   trust entity; the declaration has its own identity and a foreign body.
 - **Native binding** — a trust entity additionally has a native name: import (the implementation
-  is an external C/C++ symbol, no own C++ code is emitted) or export (the trust implementation is
+  is an external C/C++ symbol, no own C++ code is generated) or export (the trust implementation is
   published to C++ under a given name). The native name is a **property of the entity**, not of
   its trust name.
 
@@ -79,10 +79,10 @@ The principal difference between the operators is **whether they create an entit
 | `f(...):T := { … };` | function | body | function definition | — |
 | `f(...):T := ...;` | function | no definition | prototype | forward declaration |
 | `f(...):T := target ...;` | function (own identity) | implementation is the trust target | body taken from the target | implementation forwarding |
-| `f(...):T := %cpp ...;` | trust name of a function | native binding (import) | external symbol, not emitted | native name import |
-| `f :- target;`, `alias … as f;` | **nothing** | second name of the target | **not emitted** | — (alias) |
+| `f(...):T := %cpp ...;` | trust name of a function | native binding (import) | external symbol, not generated | native name import |
+| `f :- target;`, `alias … as f;` | **nothing** | second name of the target | **not generated** | — (alias) |
 | `:A ::= …;` | new nominal type | — | new type (`Nominal` wrapper) | type forward = incomplete type |
-| `:A ::- T;` | second name of a type (one `TypeId`) | — | not emitted | — (type alias) |
+| `:A ::- T;` | second name of a type (one `type`) | — | not generated | — (type alias) |
 | `field := ...;` | — | — | — | **forbidden**: a data member cannot be forward-declared |
 
 Rule: **the `:=` operator never creates an alias**; aliases are declared only by `:-`/`alias`
@@ -206,7 +206,7 @@ Forms:
   position:
   ```python
       v:Int32[10] := [2, 3, ... 42 ...,];   # [2, 3, 42, 42, 42, 42, 42, 42, 42, 42]
-      b:Int32[8]  := [1, ... next() ...,];  # next() is called for each position
+      b:Int32[8]  := [1, ... next ...,];  # next is called for each position
 
       func sum(a:Int32, b:Int32, c:Int32):Int32 { return a + b + c; };
       sum(5, ... 7 ...);                    # sum(5, 7, 7) = 19

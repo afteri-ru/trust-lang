@@ -43,17 +43,17 @@ TEST_F(ArgCastsTest, CallCastsFollowResolvedSignatureAndTargetAny) {
     const TypeId sig = reg.interner().getOrCreateFunctionType(ret, {reg.read().getType(type::Int32), any});
 
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
-    call->selection.effectiveSignature = sig;
+    call->selection = rawCallSelection(DeclId{}, sig, CallAxes{}, INVALID_TYPE_ID);
     call->m_args = std::vector<AstNodePtr>{std::make_shared<IdentName>("a"), std::make_shared<IdentName>("b")};
 
     std::vector<AstNodePtr> roots{call};
     materializeArgCasts(roots, m_ctx);
 
-    ASSERT_EQ(call->callResolution.argumentCasts().size(), 2u);
-    EXPECT_EQ(call->callResolution.argumentCasts()[0], reg.read().getType(type::Int32));
+    ASSERT_EQ(ast::callSiteOf(*call).argumentCasts().size(), 2u);
+    EXPECT_EQ(ast::callSiteOf(*call).argumentCasts()[0], reg.read().getType(type::Int32));
     // Параметр `:Any` — цель `Any`: эмиттер конструирует НОСИТЕЛЬ с точным trust-тегом значения
     // (C++-приведение к носителю тег не выражает), поэтому INVALID здесь больше не ставится.
-    EXPECT_EQ(call->callResolution.argumentCasts()[1], any);
+    EXPECT_EQ(ast::callSiteOf(*call).argumentCasts()[1], any);
 }
 
 TEST_F(ArgCastsTest, FreeOperatorMaterializesBothOperands) {
@@ -64,15 +64,14 @@ TEST_F(ArgCastsTest, FreeOperatorMaterializesBothOperands) {
     const TypeId sig = reg.interner().getOrCreateFunctionType(ret, {i32, i64});
 
     auto bin = std::make_shared<Binary>(ParserToken::Kind::CompareOp, std::make_shared<IdentName>("a"), std::make_shared<IdentName>("b"));
-    bin->selection.effectiveSignature = sig;
-    bin->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator};
+    bin->selection = rawCallSelection(DeclId{}, sig, CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator}, INVALID_TYPE_ID);
 
     std::vector<AstNodePtr> roots{bin};
     materializeArgCasts(roots, m_ctx);
 
-    ASSERT_EQ(bin->callResolution.argumentCasts().size(), 2u);
-    EXPECT_EQ(bin->callResolution.argumentCasts()[0], i32);
-    EXPECT_EQ(bin->callResolution.argumentCasts()[1], i64);
+    ASSERT_EQ(ast::callSiteOf(*bin).argumentCasts().size(), 2u);
+    EXPECT_EQ(ast::callSiteOf(*bin).argumentCasts()[0], i32);
+    EXPECT_EQ(ast::callSiteOf(*bin).argumentCasts()[1], i64);
 }
 
 TEST_F(ArgCastsTest, MemberOperatorMaterializesRightOperandOnly) {
@@ -82,15 +81,13 @@ TEST_F(ArgCastsTest, MemberOperatorMaterializesRightOperandOnly) {
     const TypeId sig = reg.interner().getOrCreateFunctionType(ret, {i64});
 
     auto bin = std::make_shared<Binary>(ParserToken::Kind::CompareOp, std::make_shared<IdentName>("a"), std::make_shared<IdentName>("b"));
-    bin->selection.effectiveSignature = sig;
-    bin->selection.methodOwner = i64;
-    bin->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator};
+    bin->selection = rawCallSelection(DeclId{}, sig, CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator}, i64);
 
     std::vector<AstNodePtr> roots{bin};
     materializeArgCasts(roots, m_ctx);
 
-    ASSERT_EQ(bin->callResolution.argumentCasts().size(), 1u);
-    EXPECT_EQ(bin->callResolution.argumentCasts()[0], i64);
+    ASSERT_EQ(ast::callSiteOf(*bin).argumentCasts().size(), 1u);
+    EXPECT_EQ(ast::callSiteOf(*bin).argumentCasts()[0], i64);
 }
 
 TEST_F(ArgCastsTest, MemberIncDecIsNotMaterialized) {
@@ -102,13 +99,12 @@ TEST_F(ArgCastsTest, MemberIncDecIsNotMaterialized) {
 
     auto bin = std::make_shared<Binary>(ParserToken::Kind::IncDecOp, std::make_shared<IdentName>("x"), nullptr);
     bin->m_op = BinaryOp::PreIncrement;
-    bin->selection.effectiveSignature = sig;
-    bin->selection.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator};
+    bin->selection = rawCallSelection(DeclId{}, sig, CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator}, INVALID_TYPE_ID);
 
     std::vector<AstNodePtr> roots{bin};
     materializeArgCasts(roots, m_ctx);
 
-    EXPECT_TRUE(bin->callResolution.argumentCasts().empty());
+    EXPECT_TRUE(ast::callSiteOf(*bin).argumentCasts().empty());
 }
 
 TEST_F(ArgCastsTest, ExplicitInstanceReceiverIsSeparateFromBoundArguments) {
@@ -120,11 +116,11 @@ TEST_F(ArgCastsTest, ExplicitInstanceReceiverIsSeparateFromBoundArguments) {
     call->m_args->push_back(paramValue);
     // Получатель — синтаксический аргумент 0, в `boundArguments` его нет (там объявленные параметры).
     call->callResolution.setBoundArguments(std::vector<BoundArgument>{BoundArgument{paramValue.get(), DeclId{}}});
-    call->selection.axes = CallAxes{CallSyntax::kExplicitInstance, CallCalleeKind::kFunction};
+    call->selection = rawCallSelection(DeclId{}, INVALID_TYPE_ID, CallAxes{CallSyntax::kExplicitInstance, CallCalleeKind::kFunction}, INVALID_TYPE_ID);
     EXPECT_EQ(ast::explicitInstanceReceiver(*call), receiver.get());
     EXPECT_EQ(ast::argumentCount(*call), 1u);
     EXPECT_EQ(ast::argumentValueAt(*call, 0), paramValue.get());
-    call->selection.axes = CallAxes{};
+    call->selection = rawCallSelection(DeclId{}, INVALID_TYPE_ID, CallAxes{}, INVALID_TYPE_ID);
     EXPECT_EQ(ast::explicitInstanceReceiver(*call), nullptr);
 }
 

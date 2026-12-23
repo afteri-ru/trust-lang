@@ -15,7 +15,7 @@ The language is dynamically typed: the type of a variable can be specified expli
 The specified type is used for compatibility checks on assignment, for checking the type of
 a function's return value and for controlling the placement in memory of [native types](native/).
 Automatic casting is possible only between compatible types; otherwise an explicit
-[type conversion](type_system/) is required.
+[type conversion](#type-conversion) is required.
 
 ## Type categories
 

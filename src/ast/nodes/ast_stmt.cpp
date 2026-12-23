@@ -94,6 +94,26 @@ AstNodePtr buildBranchIf(const TermPtr& branch, ConvertServices& ctx, AstNodePtr
     return nested_node;
 }
 
+// Диапазон statement-конструкции: дети задают границы тела/условия, а term-диапазон
+// (keyword-макрос `if`/`while`/`do`) добавляет ведущее ключевое слово, иначе клик по нему
+// не находит source-map mapping.
+MapperRange withTermRange(MapperRange range, const TermPtr& term) {
+    if (!term || term->m_mapperRange.isInvalid()) {
+        return range;
+    }
+    if (range.isInvalid()) {
+        return term->m_mapperRange;
+    }
+    MapperRange out = range;
+    if (term->m_mapperRange.begin.fileIdx() == out.begin.fileIdx() && term->m_mapperRange.begin.offset() < out.begin.offset()) {
+        out.begin = term->m_mapperRange.begin;
+    }
+    if (term->m_mapperRange.end.fileIdx() == out.end.fileIdx() && term->m_mapperRange.end.offset() > out.end.offset()) {
+        out.end = term->m_mapperRange.end;
+    }
+    return out;
+}
+
 void dumpInitList(std::string& out, size_t indent, const std::vector<AstNodePtr>& init) {
     for (size_t i = 0; i < init.size(); ++i) {
         dumpLabeled(out, indent, "init" + std::to_string(i), init[i]);
@@ -172,8 +192,12 @@ IfStmt::IfStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
     }
     m_else = std::move(tail);
     // Диапазон оператора НЕ включает m_init: init-объявления маппятся своими диапазонами.
+    // Keyword-макрос `if(...)` даёт term-диапазон на вызове макроса — включаем его, чтобы
+    // клик по `if` имел mapping в C++.
     if (auto r = rangeOfNodes({m_cond, m_body, m_else})) {
-        setRange(*r);
+        setRange(withTermRange(*r, term));
+    } else if (!term->m_mapperRange.isInvalid()) {
+        setRange(term->m_mapperRange);
     }
 }
 
@@ -194,7 +218,9 @@ WhileStmt::WhileStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
         m_else = convertChild(*ctx, term->m_right);
     }
     if (auto r = rangeOfNodes({m_cond, m_body, m_else})) {
-        setRange(*r);
+        setRange(withTermRange(*r, term));
+    } else if (!term->m_mapperRange.isInvalid()) {
+        setRange(term->m_mapperRange);
     }
 }
 
@@ -212,7 +238,9 @@ DoWhileStmt::DoWhileStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx
         m_cond = convertChild(*ctx, term->m_left);
     }
     if (auto r = rangeOfNodes({m_cond, m_body})) {
-        setRange(*r);
+        setRange(withTermRange(*r, term));
+    } else if (!term->m_mapperRange.isInvalid()) {
+        setRange(term->m_mapperRange);
     }
 }
 

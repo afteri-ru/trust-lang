@@ -107,7 +107,7 @@ If we take the rules of written speech as a basis, then the main conventions and
     - ".", ";", "!", "?", "…" — end of sentence.
     - "=" — assignment of a value.
     - "" (quotes) — definition of a character string.
-    - "()" — passing parameters/arguments or grouping operators to define the priority of performing operations.
+    - "" — passing parameters/arguments or grouping operators to define the priority of performing operations.
     - "[]" — an array or access to an array element.
     - "{}" — inclusion in the source code text of a program in an ordinary programming language.
     - "$" — a system variable.

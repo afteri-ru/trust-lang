@@ -2,7 +2,7 @@
 
 > scope: . (root, project-level)
 > role: persistent-memory
-> last_reviewed: 2026-12-23
+> last_reviewed: 2026-12-24
 > review_period: 30
 
 ## Architecture
@@ -73,6 +73,7 @@ host `trustc` не имеет их в DT_NEEDED); `major` = версия ком�
   только `CallableParamInfo::defaultsDecl` (DeclId). Вызов подставляет default в правильный слот
   (`CallExpr::boundArgs` записи `BoundArgument`), кодоген эмитит вызов аксессора в области объявления
   (C++-default = `<accessor>()`); AST в `types` не хранится.
+- **⚠ Неявный приёмник `$0`:** в теле экземплярного метода доступ к членам текущего объекта — по короткому имени (`field`, `method()`) или через dot-сигил (`.field`, `.method()`); семантика C++: локальный/параметр затеняет член, член затеняет глобал; в статическом методе/лямбде/вне типа — диагностика. Владелец предиката — `NamespaceScope::hasImplicitReceiver()`.
 - **⚠ Роль/вид типа — внутренний факт `TypeId`, а не `.src` ([type.role-in-typeid]):** классификация по группе/виду
   (роль контейнера, 1D/ND, символьное семейство) кодируется в `TypeId` (`Group`/`Data`) и НЕ объявляется в
   `.src`. Сравнение с `TypeId` группы допустимо для жёстко привязанных сценариев (авто-каст односимвольной

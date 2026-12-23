@@ -723,6 +723,13 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             // range вызова; реальные пользовательские аргументы (in_call_range) СОХРАНЯЮТ свою
             // исходную позицию ([diag.expansion-provenance]: диагностика внутри аргумента несёт место использования);
             // остальные токены шаблона DSL-определения — invalid (не регистрируются в source-map).
+            // Диапазон transfer-оператора (`%| ... |%`) строится от TRANSFER_BEGIN: именно он
+            // становится range-носителем JumpStmt. Без call_range клик по `return`/`throw`
+            // остаётся без source-map mapping (keyword-макрос раскрывается в несколько токенов).
+            auto isTransferCarrier = [](const TermPtr& t) {
+                return t && (t->getTermID() == TermID::TRANSFER_BEGIN || t->getTermID() == TermID::TRANSFER_RETHROW ||
+                             t->getTermID() == TermID::TRANSFER_BREAK || t->getTermID() == TermID::TRANSFER_CONTINUE);
+            };
             auto assign_call_site_ranges = [&](SequenceType& block) {
                 const size_t n = block.size();
                 for (size_t i = 0; i < n; ++i) {
@@ -733,7 +740,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
                     if (in_call_range(t)) {
                         continue; // пользовательский аргумент — сохраняем точную позицию сайта вызова
                     }
-                    if (callRangeValid && (i == 0 || i == n - 1)) {
+                    if (callRangeValid && (i == 0 || i == n - 1 || isTransferCarrier(t))) {
                         t->m_mapperRange = call_range;
                     } else {
                         t->m_mapperRange = {};

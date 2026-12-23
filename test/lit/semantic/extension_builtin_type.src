@@ -16,5 +16,5 @@ Str:: {
 };
 
 # CHECK: warning: member 'size' of type 'StrChar' is superseded by the type-scope extension 'Str::size'; the extension replaces the member implementation
-# GEN: Str::size(
+# GEN: Str$::size(
 # OUT: 42

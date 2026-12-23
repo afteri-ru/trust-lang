@@ -147,7 +147,9 @@ void RefCycleHook::finalize() {
                             }
                         }
                     }
-                    std::string msg = "recursive strong (shared) reference cycle in class fields (ownership loop; break it with 'weak'): " + list;
+                    std::string msg = "recursive strong (shared) reference cycle in class fields (ownership loop; break it with 'weak'): " + list +
+                                      "; silence with -Wrecursive-shared=ignore or locally at module/block level (not inside the class body): "
+                                      "@_OPTION_PUSH_; @_OPTION_(\"recursive-shared\",\"ignore\"); ... @_OPTION_POP_ (risk: ownership leak)";
                     if (e.kind == EdgeKind::Intrusive) {
                         msg = "recursive strong (intrusive) reference cycle in class fields (ownership loop; use a non-owning reference or "
                               "break it explicitly): " +

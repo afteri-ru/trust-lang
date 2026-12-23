@@ -520,11 +520,7 @@ inline bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::sp
         return unifyTemplateType(reg, paramType, argType, ded);
     };
     if (!hasPack) {
-        if (argTypes.size() < fd->paramTypes.size()) {
-            ded.status = TemplateDeduction::Status::NotMatch;
-            return false;
-        }
-        if (argTypes.size() != fd->paramTypes.size() && fd->variadicType == INVALID_TYPE_ID) {
+        if (!signatureAcceptsArgCount(*fd, argTypes.size())) {
             ded.status = TemplateDeduction::Status::NotMatch;
             return false;
         }
@@ -541,7 +537,7 @@ inline bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::sp
     } else {
         // Поддерживается только trailing pack с простым pattern (TemplateParam).
         const size_t fixed = fd->paramTypes.size();
-        if (argTypes.size() < fixed) {
+        if (!signatureAcceptsArgCount(*fd, argTypes.size())) {
             ded.status = TemplateDeduction::Status::NotMatch;
             return false;
         }

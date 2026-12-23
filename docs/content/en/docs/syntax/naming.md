@@ -34,9 +34,10 @@ characters — qualifiers (or [sigils](https://en.wikipedia.org/wiki/Sigil_(comp
 - '**.**' — the *dot* sigil: the fused name `.name` denotes a field/method name or an argument label and
         **protects the identifier from macro substitution** (a macro cannot start with a sigil other than `@`).
         Allowed: in a `( … )` list as a named argument/element label (`.arg=value`, `.arg:Type`), in a class
-        body as an instance member name (`.name`, `.method()`), and in access after an object (`obj.name`).
-        Access to the "current object" field without an explicit object (a `this`-like form) is **not implemented**:
-        `.name` without an object is diagnosed.
+        body as an instance member name (`.name`, `.method`), and in access after an object (`obj.name`).
+        Inside an instance method `.name` without an object is an implicit access to the **current object** member `$0`
+        (C++ semantics): `.name` → `$0.name`, `.method` → `$0.method`; outside an instance method
+        (a free function, a static method, a lambda) `.name` without an object is diagnosed.
         The *dot* prefix can also be used when defining or calling a function to indicate the name of an argument
         that cannot be shadowed by a preprocessor macro. For example, an instance member whose name matches a
         macro name (`has`, `print`, `swap`, etc.) is declared and called with the dot sigil (`.has(...)` /
@@ -49,7 +50,7 @@ characters — qualifiers (or [sigils](https://en.wikipedia.org/wiki/Sigil_(comp
 
 ### Naming conventions (recommendations) {#conventions}
 
-Recommended name style. It is not syntactically required and is checked by the optional analyzer
+Recommended name style. It is not syntactically required and is checked by the optional compiler
 `-Wnaming` (off by default; when enabled, all categories are reported at `warning` level).
 
 - **Classes, structs, type declarations** — `PascalCase`: `TokenStream`, `Point`.
@@ -65,7 +66,7 @@ Recommended name style. It is not syntactically required and is checked by the o
 - **Predicates and boolean values** — `is`/`has` prefix: `isZero`, `hasField`.
 - **Macros** — `@` sigil, except keyword-macros from the `keywords` list, which are written without
   `@`; a macro name is `camelCase` (`@myMacro`), constant macros are `@ALL_CAPS` (`@BUFFER_SIZE`).
-- **Operators** are declared with a backtick literal — `` `==` ``, `` `[]` ``, `` `()` `` — and not
+- **Operators** are declared with a backtick literal — `` `==` ``, `` `[]` ``, `` `` `` — and not
   with a reserved dunder name (`_eq_`, `_getitem_`, `_call_`); dunder is only for forced forms
   (the second arity `_mul_`/`_neg_`, free forms).
 - **Algorithmic constructs** are written with DSL keywords (`if`, `while`, `match`, …), not with the
@@ -218,7 +219,7 @@ The immutable virtual compiler variable "**$^**" contains the result of the last
 > The type of the synthetic temporary for a composite source is inferred by the general `x := _`
 > rule — from the assignments in the branches; for a `try` without explicit `catch` a `catch (std::exception&)`
 > branch is synthesized and the shared temporary has type `Any` — the tail value of the body or the caught
-> exception (previously the outcome path silently had no value).
+> exception.
 
 
 ### Immutable objects {#immutable}

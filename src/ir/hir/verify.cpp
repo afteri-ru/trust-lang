@@ -5,6 +5,7 @@
 #include "ast/binary_op.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/trust_prop.hpp"
+#include "ast/value_slots.hpp"
 #include "ir/lowering.hpp"
 
 #include <algorithm>
@@ -171,12 +172,12 @@ void checkVarDecl(Walk& walk, const VarDecl& var) {
 
 void checkCall(Walk& walk, const CallExpr& call) {
     // Кодоген печатает приведения СТРОГО по `CallResolution::argumentCasts` в порядке аргументов вызова.
-    const std::span<const TypeId> argumentCasts = call.callResolution.argumentCasts();
+    const std::span<const TypeId> argumentCasts = ast::callSiteOf(call).argumentCasts();
     if (argumentCasts.empty()) {
         return;
     }
     const std::size_t count =
-        call.callResolution.hasBoundArguments() ? call.callResolution.boundArgumentCount() : (call.m_args.has_value() ? call.m_args->size() : 0);
+        ast::callSiteOf(call).hasBoundArguments() ? ast::callSiteOf(call).boundArgumentCount() : (call.m_args.has_value() ? call.m_args->size() : 0);
     if (argumentCasts.size() != count) {
         walk.violation =
             std::format("HIR verify: call argumentCasts has {} entries, but the call has {} argument slot(s){}", argumentCasts.size(), count, originNote(call));

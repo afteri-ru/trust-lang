@@ -21,8 +21,10 @@ are its specializations/family names (seed instances); the C++ class template is
 
 > **The C++ string type is `trust::StrXxx`** (a `trust::Str<element,N>` specialization derived from
 > `std::basic_string<element>`), not `std::string`: conversion both ways is possible, but the ABI symbols
-> of exported functions taking `StrChar` do not match `std::string const&` (for an exact C++ ABI use an
-> adapter `StrChar(data,size)` ↔ `std::string(data,size)`, or C-linkage with pointer+length).
+> of exported functions taking `StrChar` do not match `std::string const&`. For an exact C++ ABI:
+> an adapter `StrChar(data,size)` ↔ `std::string(data,size)`, C-linkage with pointer+length, **or** a
+> direct export with the imported `std::string` (`\\stdcpp\string();` + `@[export("ns::f")@]` —
+> `std::string` by value, `@[reftype("ref")@] std::string^` → `const std::string&`; see the native page).
 > **A single literal in a character position.** A string literal containing exactly **one** element of
 > its family, in a position where an element character is expected (`:Char`, `:Char8`, `:Char16`,
 > `:Char32`, `:WChar`, `:TChar`), is implicitly converted to that character (the C/C++ `'c'` analogue):
@@ -60,6 +62,11 @@ individual bytes care must be taken.
   `:StrChar` is `trust::TString<char>`, not `std::string`; there is no implicit conversion. The C++
   "no matching conversion" diagnostic from `trust::TString<char>` is accompanied by a note with this
   recipe.
+- **`std::string` comparisons/appending with a literal.** For an imported `std::string`
+  (`\\stdcpp\string();`), `==`/`!=`/`<`/`>`/`<=`/`>=` and `+=` with a string literal/`StrChar` are
+  supported by explicit overloads (`s == ""`, `s != ""`, `s += "x"`); `+` concatenation takes `std::string`
+  (`s + :std::string("x")`) or the `s.append("x")` method; there is no global implicit conversion between
+  string families — `StrChar` ↔ `std::string` still converts explicitly (`:std::string(s)`).
 - **`StrSpan`:** `sub(n)` is a **suffix** (drop-first, the `ptr + n` analogue), and
   `slice(start, stop)` is the half-open interval `[start, stop)`: for `"abcdef"`, `sub(1)` =
   `"bcdef"`, `slice(1, 3)` = `"bc"` (`sub(n)` is not `substr(0, n)`).
@@ -100,12 +107,12 @@ String literals support the full C++ escape set:
 (greedy — consumes the maximum number of hex digits), `\uHHHH`/`\UHHHHHHHH` (Unicode code point), and a
 line continuation `\` + newline. An invalid/unknown escape is a compilation error with a location. `\xNN`
 produces a raw byte without UTF-8 validation; NUL (`\0`/`\x00`) is **preserved** in `:StrChar` (the string
-carries its length): `"\x00".size() == 1`, `"x\x00y".size() == 3`.
+carries its length): `"\x00".size == 1`, `"x\x00y".size == 3`.
 
 ## String methods {#methods}
 
 Strings provide the methods of the underlying C++ class: element access
-(`at`, `front`, `back`), size and capacity (`size`, `length` (synonym of `size`), `empty`, `capacity`, `reserve`,
+(`at`, `front`, `back`), size and capacity (`size()`, `length` (synonym of `size()`), `empty`, `capacity`, `reserve`,
 `shrink_to_fit`, `resize`), modification (`clear`, `append`, `push_back`, `pop_back`, `insert`, `erase`,
 `replace`, `assign`) and operations (`find`, `rfind`, `substr`, `compare`, `starts_with`, `ends_with`,
 `contains`, `find_first_of`, `find_last_of`, `find_first_not_of`, `find_last_not_of`). `find*` return `UInt64`:
@@ -116,8 +123,8 @@ the substring is not found — matching C++. No signed position or `-1` is used;
 `find(s, pos)`, `rfind(s, pos)`, `find_first_of(s, pos)`, `find_last_of(s, pos)`,
 `find_first_not_of(s, pos)`, `find_last_not_of(s, pos)`, `append(s, pos)`/`append(s, pos, len)`.
 All strings provide `c_str()` and `data()` (result — a pointer to the family element,
-`ptr<const Element>`). The result of `c_str()/data()` is a dependent view (`@[dependent@]`):
-while the pointer is alive the string must not be mutated/moved. Access methods (`size`, `at`, `find`, …)
+`ptr<const Element>`). The result of `c_str/data` is a dependent view (`@[dependent@]`):
+while the pointer is alive the string must not be mutated/moved. Access methods (`size()`, `at`, `find`, …)
 are read-only and do not invalidate this view; mutating methods (`clear`, `append`, `insert`, …) do.
 
 Access to a single element by index is the built-in operation `s[i]` (as for `:Array`): the result is typed

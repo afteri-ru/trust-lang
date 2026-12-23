@@ -287,7 +287,11 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
     данные получаются вторым `*`: `**weak`); для unique/ptr - `trust::checked_deref(u.get())` /
     `trust::checked_deref(p)` (БЕЗ UB на nullptr: `trust::checked_deref` бросает `trust::Error` —
     наследник `std::runtime_error`
-    на нулевом указателе). `*` от value - ошибка.
+    на нулевом указателе). `*` от value - ошибка. **Цепочка ref-видов:** для
+    `ref<shared<T>>`/`ref<weak<T>>`/`ref<unique<T>>`/`ref<ptr<T>>` `*` снимает внешний `ref` и
+    разыменовывает ВНУТРЕННИЙ вид по его правилу (shared → lock/`trust::lock`, weak → upgrade,
+    unique/ptr → `checked_deref`), без копирования хендла; результат — pointee внутреннего вида
+    (const-цель умного вида сохраняется); `*` от `ref<T>` (pointee — не ссылочный вид) по-прежнему ошибка.
     Вид операнда (m_opRefKind) и lowering (TakeLowering) ставит семантика в `RefTakeExpr`, кодоген -
     `ExprEmitter::visit_RefTakeExpr`. Исключение: присваивание `weak` напрямую в `shared` (без `*w`) -
     ошибка (скрытый upgrade): нужен явный `*w`.

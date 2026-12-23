@@ -71,7 +71,7 @@ Not every construct can be verified. Native calls without a model, ownership ref
 (`shared`/`weak`/`unique`), `:Any`, generic parameters, strings/tensors and loops without an
 invariant **do not participate** in the proof; also outside the envelope: `match`/`with`/`try`,
 exceptions (`throw`), swap/reset (`a :=: b`, `x :=: _`), `append`, destructuring and writes through
-a field/index projection (`a[i] := x`, `p.f := x`). When such code is met, the compiler emits
+a field/index projection (`a[i] := x`, `p.f := x`). When such code is met, the compiler generates
 `-Wverify-envelope` (default `warning`) and does **not** treat the condition as checked: that
 verification is skipped and counted separately. Proof profile:
 `--solver-mode=calculate -Wverify-envelope=error` (any unverifiable construct makes the check

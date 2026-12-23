@@ -285,11 +285,8 @@ void materializeMemberSignatureTypes(AnalysisContext& actx, FuncDecl& f) {
         if (typeNode == nullptr) {
             return;
         }
-        // resolveTypeRef сам выдаёт диагностику для неоднозначных имён; здесь — только
-        // «имя типа не найдено» (та же реакция, что у свободной функции в `declareFuncParams`).
-        if (!actx.types().resolveTypeRef(*typeNode).has_value()) {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNot, typeNode->range(), requiredText(*typeNode));
-        }
+        TypeId resolved_type = INVALID_TYPE_ID;
+        (void)actx.types().resolveAnnotationWithDiagnostic(*typeNode, resolved_type);
     };
     if (f.m_params) {
         for (const auto& p : *f.m_params) {

@@ -87,7 +87,7 @@ title: TrustLang
             Static and dynamic typing.
             The type can be specified explicitly or inferred automatically from the context.
             Ability to use <nobr>C++</nobr> types and templates.
-            <a href="/en/docs/types/type_system/">Type system&nbsp;&rarr;</a>
+            <a href="/en/docs/types/concept/">Type system&nbsp;&rarr;</a>
         </p>
     </div>
     <div class="col-lg-4 mb-4">
@@ -138,10 +138,10 @@ title: TrustLang
 
     while( mult <= 40 ) {
         fact *= mult;   # factorial 40, no precision loss
-        {% $mult++ %};  # Increment as a C++ code fragment
+        $mult++;
     };
 
-    @print('{}', fact);
+    @print("{}\n", fact);
 </code></pre>
 
 <p>Output:</p>

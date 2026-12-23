@@ -72,7 +72,8 @@ void CppTranspiler::emitTypeCheckPlan(MapperRange range, const TypeCheckPlan& pl
             return;
         }
         m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-        append("(trust::shared_downcast<" + *cpp + ">(");
+        const std::string targetCpp = plan.patternConst ? "const " + *cpp : *cpp;
+        append("(trust::shared_downcast<" + targetCpp + ">(");
         emitScrutinee();
         append(") != nullptr)");
         return;
@@ -191,8 +192,9 @@ void CppTranspiler::emitTypeCheckPlanBinding(MapperRange range, const TypeCheckP
             return;
         }
         m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-        const std::string ownerCpp = m_names.refWrapperName(RefType::kShared, *cpp);
-        append(ownerCpp + " " + std::string(ptrName) + " = trust::shared_downcast<" + *cpp + ">(");
+        const std::string targetCpp = plan.patternConst ? "const " + *cpp : *cpp;
+        const std::string ownerCpp = m_names.refWrapperName(RefType::kShared, targetCpp);
+        append(ownerCpp + " " + std::string(ptrName) + " = trust::shared_downcast<" + targetCpp + ">(");
         emitScrutinee();
         append(")");
         return;

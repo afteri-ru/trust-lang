@@ -33,6 +33,7 @@ struct TypeCheckRequest {
     std::string_view operatorSpelling{};
     std::optional<RefType> sourceRef{}; ///< вид ссылки ИСХОДНОГО операнда (ptr/shared → своя форма проверки)
     bool sourceGuarded{false};          ///< исходный операнд — синхронизированная (guarded) ссылка (policy/impl)
+    bool sourcePointeeConst{false};     ///< исходный операнд — ссылка с pointee-const (шаблон даункаста `const T`)
 };
 
 struct TypeCheckDecision {

@@ -1,0 +1,17 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (issue 11): `shared_from_this()` в `@[const@]`-методе возвращает `shared<const Self>`
+# (зеркало C++ const-перегрузки `std::enable_shared_from_this`); возврат в `shared<Self>` —
+# семантическая ошибка в `.src`, а не ошибка C++ на сгенерированном `.cppt`.
+\std();
+@[enable_shared_from_this@]
+Node ::= :Class {
+  @[const@]
+  selfRef(): @[reftype("shared")@] Node := {
+    return shared_from_this();
+  };
+};
+@main(): Int32 := { return 0; };
+# CHECK: error: reference pointee mismatch
+# CHECK: shared<Node const>
+# CHECK-NOT: internal compiler error

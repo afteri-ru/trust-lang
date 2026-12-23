@@ -139,51 +139,97 @@ struct CallAxes {
 
 /// ЕДИНЫЙ результат выбора вызова ([call.single-resolver]/[call.single-entity-and-axes]) на узле вызова: выбранная сущность (`CallableId`=`DeclId`),
 /// эффективная сигнатура, владелец метода и ортогональные оси формы вызова.
-struct CallSelection {
-    DeclId callee{};
-    TypeId effectiveSignature{INVALID_TYPE_ID};
+/// Данные ЗАКРЫТЫ (как приватные члены `CallExpr` в Clang): чтение — только аксессоры, запись —
+/// писательский API (`makeCallSelection`/`applyCallSelection`, [fact.owner]).
+class CallSelection {
+  public:
+    CallSelection() = default;
+
+    [[nodiscard]] DeclId callee() const noexcept { return m_callee; }
+    [[nodiscard]] TypeId effectiveSignature() const noexcept { return m_effectiveSignature; }
     /// Тип-владелец объявления метода (`MethodRef::owner`); INVALID — не метод/владелец не определён.
-    TypeId methodOwner{INVALID_TYPE_ID};
-    CallAxes axes = directFunctionAxes();
+    [[nodiscard]] TypeId methodOwner() const noexcept { return m_methodOwner; }
+    [[nodiscard]] CallAxes axes() const noexcept { return m_axes; }
+
+  private:
+    friend CallSelection makeCallSelection(DeclId callee, TypeId effectiveSignature, CallAxes axes, TypeId methodOwner);
+    friend constexpr CallSelection rawCallSelection(DeclId callee, TypeId effectiveSignature, CallAxes axes, TypeId methodOwner) noexcept;
+    friend constexpr CallSelection aggregateCallSelection() noexcept;
+    friend constexpr CallSelection indirectCallSelection() noexcept;
+
+    constexpr CallSelection(DeclId callee, TypeId effectiveSignature, TypeId methodOwner, CallAxes axes) noexcept
+    : m_callee(callee)
+    , m_effectiveSignature(effectiveSignature)
+    , m_methodOwner(methodOwner)
+    , m_axes(axes) {}
+
+    DeclId m_callee{};
+    TypeId m_effectiveSignature{INVALID_TYPE_ID};
+    TypeId m_methodOwner{INVALID_TYPE_ID};
+    CallAxes m_axes = directFunctionAxes();
 };
 
 [[nodiscard]] inline bool isFreeExtensionCall(const CallSelection& selection) noexcept {
-    return isFreeExtensionCall(selection.axes, selection.methodOwner);
+    return isFreeExtensionCall(selection.axes(), selection.methodOwner());
 }
 
 /// Неявный вызов метода своего типа в теле типа (`m(args)`): синтаксис direct, получатель —
 /// член типа (`methodOwner` задан).
 [[nodiscard]] inline bool isImplicitMemberCall(const CallSelection& selection) noexcept {
-    return selection.axes.syntax == CallSyntax::kDirect && selection.methodOwner != INVALID_TYPE_ID;
+    return selection.axes().syntax == CallSyntax::kDirect && selection.methodOwner() != INVALID_TYPE_ID;
 }
 
 /// Оператор-член (получатель неявный: `methodOwner` задан) vs свободный оператор-функция.
 [[nodiscard]] inline bool isMemberOperatorCall(const CallSelection& selection) noexcept {
-    return isOperatorCall(selection.axes) && selection.methodOwner != INVALID_TYPE_ID;
+    return isOperatorCall(selection.axes()) && selection.methodOwner() != INVALID_TYPE_ID;
 }
 
 [[nodiscard]] inline bool isFreeOperatorCall(const CallSelection& selection) noexcept {
-    return isOperatorCall(selection.axes) && selection.methodOwner == INVALID_TYPE_ID;
+    return isOperatorCall(selection.axes()) && selection.methodOwner() == INVALID_TYPE_ID;
 }
 
-/// ЕДИНЫЙ писатель факта выбора вызова ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]): оси формы, идентичность, сигнатура и владелец
-/// метода пишутся вместе; валидность `DeclId` — инвариант писателя.
+/// ЕДИНЫЙ писатель факта выбора вызова (значение `CallSelection`, [fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]):
+/// оси формы, идентичность и сигнатура пишутся вместе; валидность `DeclId` — инвариант писателя.
+[[nodiscard]] inline CallSelection makeCallSelection(DeclId callee, TypeId effectiveSignature, CallAxes axes, TypeId methodOwner = INVALID_TYPE_ID) {
+    EXPECT(callee.isValid() && "makeCallSelection: chosen callable has no DeclId ([call.single-entity-and-axes])");
+    return CallSelection{callee, effectiveSignature, methodOwner, axes};
+}
+
+/// Низкоуровневый конструктор НАМЕРЕННО НЕВАЛИДНЫХ состояний выбора: нужен контрольным
+/// проверкам верификатора типизированной AST (они обязаны отвергать такие состояния).
+/// Вне контрольных проверок не используется: писательский API семантики — `makeCallSelection`/
+/// `applyCallSelection` (валидность `DeclId` — инвариант писателя, [call.single-entity-and-axes]).
+[[nodiscard]] constexpr CallSelection rawCallSelection(DeclId callee, TypeId effectiveSignature, CallAxes axes, TypeId methodOwner = INVALID_TYPE_ID) noexcept {
+    return CallSelection{callee, effectiveSignature, methodOwner, axes};
+}
+
+/// Агрегатная конструкция без callable ([call.single-entity-and-axes]: `kAggregate`, `callee` невалиден).
+[[nodiscard]] constexpr CallSelection aggregateCallSelection() noexcept {
+    return CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, aggregateCallAxes()};
+}
+
+/// Вызов через значение без объявленного call-operator'а ([call.single-entity-and-axes]: `kIndirect`, `callee` невалиден).
+[[nodiscard]] constexpr CallSelection indirectCallSelection() noexcept {
+    return CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, indirectCallAxes()};
+}
+
+/// ЕДИНЫЙ писатель факта выбора вызова на узле ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]): оси формы, идентичность, сигнатура и
+/// владелец метода пишутся вместе; валидность `DeclId` — инвариант писателя.
 template <typename Node>
 inline void applyCallSelection(Node& node, DeclId callee, TypeId effectiveSignature, CallAxes axes, TypeId methodOwner = INVALID_TYPE_ID) {
-    EXPECT(callee.isValid() && "applyCallSelection: chosen callable has no DeclId ([call.single-entity-and-axes])");
-    node.selection = CallSelection{callee, effectiveSignature, methodOwner, axes};
+    node.selection = makeCallSelection(callee, effectiveSignature, axes, methodOwner);
 }
 
 /// Агрегатная конструкция без callable ([call.single-entity-and-axes]: `kAggregate`, `callee` невалиден).
 template <typename Node>
 inline void applyAggregateSelection(Node& node) {
-    node.selection = CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, aggregateCallAxes()};
+    node.selection = aggregateCallSelection();
 }
 
 /// Вызов через значение без объявленного call-operator'а ([call.single-entity-and-axes]: `kIndirect`, `callee` невалиден).
 template <typename Node>
 inline void applyIndirectSelection(Node& node) {
-    node.selection = CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, indirectCallAxes()};
+    node.selection = indirectCallSelection();
 }
 
 /// Форма логического приведения операнда унарного `!` (семантика — единственный писатель, кодоген
@@ -356,6 +402,7 @@ struct TypeCheckPlan {
     bool strict{false};                                    ///< строгая интерфейсная форма (kRuntimeInterface/kRuntimeName)
     bool interface{false};                                 ///< `kRuntimeName`: интерфейсная семья (иначе номинал)
     TypeId pattern{INVALID_TYPE_ID};                       ///< канонический образец рантайм-проверки
+    bool patternConst{false};                              ///< образец с pointee-const (`shared<const T>`: шаблон даункаста `const T`)
     int64_t variantIndex{-1};                              ///< kVariantMemberIndex: индекс альтернативы значения-варианта
 
     [[nodiscard]] constexpr bool isClassified() const noexcept { return kind != TypeCheckKind::kUnclassified; }
@@ -726,15 +773,14 @@ enum class RuntimeDispatchKind : std::uint8_t {
 
 /// Одна альтернатива плана: динамический тип получателя и выбранная реализация (метод типа или
 /// свободная функция/расширение) с приведениями явных аргументов (без получателя).
+/// Форма выбора — тот же единый факт `CallSelection` ([call.single-entity-and-axes]/[fact.no-ordinal-coupling]):
+/// идентичность (`callee`), эффективная сигнатура, оси и владелец метода; отдельного представления нет.
 struct RuntimeDispatchAlternative {
     TypeId alternative{INVALID_TYPE_ID};
     /// Индекс альтернативы в носителе (позиция в `std::variant`: член `:Variant`/ветка набора).
     std::uint32_t alternativeIndex{0};
-    TypeId signature{INVALID_TYPE_ID};
-    /// Оси формы вызова альтернативы — тот же единый факт `CallAxes` ([call.single-resolver]/[call.runtime-dispatch]), не отдельный bool.
-    CallAxes axes = directFunctionAxes();
-    DeclId decl{};                       ///< объявление выбранной реализации (идентичность; C++-имя проецируется по DeclId)
-    TypeId methodOwner{INVALID_TYPE_ID}; ///< тип-владелец объявления метода (наследованный метод на базе)
+    /// Выбранная реализация альтернативы (та же `CallSelection`, что и у статического вызова).
+    CallSelection selection;
     /// Аргументные факты альтернативы (`argumentCasts`/`templateArguments`/`isExplicitTemplateArgsRequired`)
     /// — тот же единый носитель `CallResolution` ([fact.owner]/[call.single-entity-and-axes]).
     CallResolution resolution;
@@ -1075,6 +1121,9 @@ class RefMakeExpr : public Sequence {
         kWeak,            ///< `weak` из `shared` (`&?`): `std::weak_ptr<...>(операнд)`
         kFunctionPointer, ///< `& f`: `&<C++-имя объявления>`
     };
+    /// Адрес выбран из набора перегрузок: C++-имя нужно квалифицировать `static_cast` к типу
+    /// указателя, иначе `&name` в C++ неоднозначно.
+    bool m_overloadCast = false;
     MakeLowering m_lowering = MakeLowering::kUnset;
 };
 

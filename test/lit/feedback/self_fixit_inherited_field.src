@@ -1,11 +1,12 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# DEF-5: унаследованное поле в методе наследника по короткому имени — адресная диагностика
-# с fix-it `self.<field>` и note (без positional-подсказки о forward-объявлении).
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+#
+# DEF-5 (актуальный контракт): унаследованное поле в методе наследника доступно по короткому
+# имени через неявный приёмник `$0` (семантика C++), без диагностики и fix-it.
 \std();
 A ::= :Class { x: Int32 := 0; };
 B ::= :A { B(v: Int32) := { x = v; }; };
-@main(): Int32 := { b := B(5); return b.x; };
-# CHECK: error: undefined name 'x'
-# CHECK: note: fix-it: replace with 'self.x'
-# CHECK: note: field 'x' is inherited from base 'A': use the explicit receiver 'self.x'
-# CHECK-NOT: names are resolved positionally
+@main(): Int32 := { b := B(5); @print("{}\n", b.x); return 0; };
+# GEN: ((*this)).x = v;
+# CHECK: 5

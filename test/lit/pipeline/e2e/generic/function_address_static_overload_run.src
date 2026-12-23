@@ -1,0 +1,31 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+#
+# Адрес static-метода (non-generic/generic) и выбор перегрузки по целевому типу:
+# `&C::st` → `&C::st` (не extension-namespace `C$::st`), `&id` при наличии перегрузок
+# выбирает перегрузку по `expectedType` и эмитит `static_cast` (C++-однозначность).
+\std();
+
+C ::= :Class {
+    @::st(x: Int32): Int32 := { return x + 1; };
+    <U> @::gid(x: U): U := { return x; };
+};
+
+<T> id(x: T): T := { return x + 5; };
+id(x: Int32): Int32 := { return x + 10; };
+
+@main(): Int32 := {
+    f : Function<:Int32, :Int32> := &C::st;
+    g : Function<:Int32, :Int32> := &C::gid;
+    h : Function<:Int32, :Int32> := &id;
+    k := &:C::gid<:Int32>;
+    @print("{}\n", f(1) + g(2) + h(3) + k(4));
+    return 0;
+}
+
+# GEN: &C::st
+# GEN: &C::gid<int32_t>
+# GEN: static_cast<int32_t(*)(int32_t)>(&id)
+# GEN: &C::gid<int32_t>
+# CHECK: 21

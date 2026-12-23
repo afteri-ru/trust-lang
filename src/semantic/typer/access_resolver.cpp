@@ -23,6 +23,7 @@
 #include "ast/declaration_ids.hpp"
 #include "ast/ident_name.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/value_slots.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
 #include "diag/registry.hpp"
@@ -119,8 +120,16 @@ void AccessResolver::analyzeAccess(Binary& n) {
     // `b.field`/`b.method()` на shared/weak/unique/ptr не эмитится как `(b).field`.
     // Сначала `(*b).field` (или `x := *b; x.field`). `b[i]` для сырого указателя — отдельный путь ниже.
     if (n.kind() == ParserToken::Kind::MemberAccess && n.m_left) {
+        // Ошибочный операнд уже диагностирован (например, запрещённое `*` на `ref`): не даём
+        // каскадную вторую диагностику на том же выражении, результат остаётся невалидным.
+        const TypeId leftExprType = m_actx.facts().exprType(*n.m_left);
+        if (leftExprType == INVALID_TYPE_ID) {
+            n.resultType = n.commonType = QualType{};
+            m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+            return;
+        }
         const TypeReadModel& treg = m_actx.registry();
-        const TypeId memberLeft = treg.store().desugaredTypeId(m_actx.facts().exprType(*n.m_left));
+        const TypeId memberLeft = treg.store().desugaredTypeId(leftExprType);
         const std::optional<RefType> rk = typeRefOf(memberLeft);
         const bool memberDenied = memberLeft != INVALID_TYPE_ID && !refOperationRule(rk, RefOperation::kMemberAccess).allowed;
         if (memberDenied) {
@@ -215,10 +224,17 @@ bool AccessResolver::tryDotMemberAccess(Binary& n, TypeId objType, std::string_v
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return true;
     }
-    semantic::applyResolvedOperator(n, dot.resolved);
+    const FinalizedCall finalized = semantic::finishUserOperator(
+        m_actx, n, dot.outcome, [this](DictLiteralNode& lit, TypeId target) { m_core.typer().coerceArrayInitToTarget(lit, target); });
+    if (finalized.effectiveSignature == INVALID_TYPE_ID) {
+        n.resultType = n.commonType = QualType{};
+        m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+        return true;
+    }
     n.lhsType = QualType::fromTypeId(objType);
-    n.resultType = n.commonType = QualType::fromTypeId(dot.resolved.returnType);
-    m_actx.facts().setExprType(&n, dot.resolved.returnType);
+    const TypeId dotReturn = finalized.returnType;
+    n.resultType = n.commonType = QualType::fromTypeId(dotReturn);
+    m_actx.facts().setExprType(&n, dotReturn);
     return true;
 }
 
@@ -912,92 +928,45 @@ void AccessResolver::resolveSubscriptOperatorAccess(Binary& n, TypeId objType) {
         }
     }
     TypeSystem& reg = m_actx.registry();
-    const auto info = reg.read().methods().findMethodInfo(objType, op::indexFunctionName());
-    EXPECT(info.has_value() && "resolveSubscriptOperatorAccess: '_getitem_' must be declared on the type");
+    const std::string objName = std::string(reg.printer().typeNameOf(objType));
     std::vector<AstNodePtr> rawArgs;
     if (!n.m_indices.empty()) {
         rawArgs = n.m_indices;
     } else if (n.m_right) {
         rawArgs.push_back(n.m_right);
     }
-    bool hasNamed = false;
-    for (const auto& arg : rawArgs) {
-        if (arg && arg->is<CallArgument>() && !arg->as<CallArgument>()->text().empty()) {
-            hasNamed = true;
-            break;
-        }
+    // Многоточие в индексах `[]` не разворачивается: форменная диагностика до выбора и очистка
+    // узла (кодоген не видит `Ellipsis` — [ice.only-unreachable]).
+    if (semantic::rejectOperatorEllipsis(m_actx, n.range(), rawArgs, op::symbolOfFunction(op::indexFunctionName()))) {
+        n.m_indices.clear();
+        n.m_right.reset();
+        n.resultType = n.commonType = QualType{};
+        m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+        return;
     }
-    bool anyDefaults = false;
-    for (std::size_t i = 0; i < info->entries.size(); ++i) {
-        if (const CallableParamInfo* pi = methodParamInfoAt(*info, i); pi != nullptr && pi->hasAnyDefault()) {
-            anyDefaults = true;
-            break;
-        }
+    // ЕДИНЫЙ резолвер `[]` (`member only`): операнды — получатель первым, далее индексы как
+    // записи сайта (тип+узел); `rawArgs` — объявленные аргументы (binding named/default).
+    std::vector<CallArgSite> sites;
+    sites.reserve(1 + rawArgs.size());
+    sites.push_back(CallArgSite{objType, n.m_left.get(), INVALID_TYPE_ID});
+    for (const AstNodePtr& idx : rawArgs) {
+        sites.push_back(makeCallArgSite(m_actx, idx.get()));
     }
-    const std::string objName = std::string(reg.printer().typeNameOf(objType));
-    const CallSubject operatorSubject{CallDiagnosticForm::kOperatorMember, "[]", objName, CallOwnerStyle::kOf};
-    if (hasNamed || anyDefaults) {
-        const std::vector<TypeId> opSigs = effectiveMethodSignatures(reg, objType, *info);
-        if (std::find(opSigs.begin(), opSigs.end(), INVALID_TYPE_ID) == opSigs.end()) {
-            BoundExtensionScope subscriptScope = BoundExtensionScope::forMethod(m_actx, *info);
-            const BoundFreeExtensionProvider subscriptProvider = subscriptScope.provider();
-            const TypeReadModel& subRead = reg.read();
-            const TypeId receiverCanon = subRead.store().desugaredTypeId(boundViewOf(subRead, objType));
-            const CallCandidateSet candidateSet = methodCallCandidates(
-                *info, opSigs,
-                [&](TypeId sig, std::size_t i) {
-                    return i < info->entries.size() &&
-                           callableCandidateIsTemplateAware(subRead, subRead.callables(), sig, receiverCanon, info->entries[i].decl);
-                },
-                /*args=*/nullptr, methodImplicitObject(subRead, info->owner, receiverCanon), operatorCallAxes());
-            CallSite site = makeCallSite(m_actx, rawArgs, CallSiteSpec{n.range(), operatorSubject, INVALID_TYPE_ID, nullptr, /*bindArguments=*/true});
-            const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, subscriptProvider);
-            if (!out.resolved()) {
-                n.resultType = n.commonType = QualType{};
-                m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
-                return;
-            }
-            const FinalizedCall finalized = finalizeCallSite(m_actx, n, out);
-            if (finalized.effectiveSignature == INVALID_TYPE_ID) {
-                n.resultType = n.commonType = QualType{};
-                m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
-                return;
-            }
-            const TypeId ret = finalized.returnType;
-            if (ret == INVALID_TYPE_ID) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfMust, n.range(), objName);
-                n.resultType = n.commonType = QualType{};
-                m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
-                return;
-            }
-            n.lhsType = QualType::fromTypeId(objType);
-            n.resultType = n.commonType = QualType::fromTypeId(ret);
-            m_actx.facts().setExprType(&n, ret);
-            return;
-        }
-    }
-    // Единый оператор `[]`: разрешение — общий резолвер (символ+арность); тексты неуспеха
-    // принадлежат форме `[]`. Операнды: получатель (объект) первым, далее индексы (мульти-индекс
-    // `m_indices` либо одиночный `m_right`).
-    std::vector<TypeId> operands;
-    operands.push_back(objType);
-    for (auto& idx : n.m_indices) {
-        if (idx) {
-            operands.push_back(m_actx.facts().exprType(*idx));
-        }
-    }
-    if (operands.size() == 1u && n.m_right) {
-        operands.push_back(m_actx.facts().exprType(*n.m_right));
-    }
-    const auto resolved = semantic::resolveUserOperator(m_actx, op::symbolOfFunction(op::indexFunctionName()), op::Arity::kIndex, operands,
+    const auto resolved = semantic::resolveUserOperator(m_actx, op::symbolOfFunction(op::indexFunctionName()), op::Arity::kIndex, sites, &rawArgs,
                                                         /*postfix=*/false, n.range(), CallDiagnosticForm::kOperatorMember, objName, CallOwnerStyle::kOf);
     if (!resolved.has_value()) {
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
     }
-    const TypeId ret = resolved->returnType;
-    if (ret == INVALID_TYPE_ID) {
+    const FinalizedCall finalized = semantic::finishUserOperator(
+        m_actx, n, *resolved, [this](DictLiteralNode& lit, TypeId target) { m_core.typer().coerceArrayInitToTarget(lit, target); });
+    if (finalized.effectiveSignature == INVALID_TYPE_ID) {
+        n.resultType = n.commonType = QualType{};
+        m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+        return;
+    }
+    if (finalized.returnType == INVALID_TYPE_ID) {
         // void operator[] не даёт значения в выражении - явная ошибка (без тихого Any).
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfMust, n.range(), objName);
         n.resultType = n.commonType = QualType{};
@@ -1005,9 +974,8 @@ void AccessResolver::resolveSubscriptOperatorAccess(Binary& n, TypeId objType) {
         return;
     }
     n.lhsType = QualType::fromTypeId(objType); // транспилятор: (obj)[idx] - вызов C++ operator[]
-    semantic::applyResolvedOperator(n, *resolved);
-    n.resultType = n.commonType = QualType::fromTypeId(ret);
-    m_actx.facts().setExprType(&n, ret);
+    n.resultType = n.commonType = QualType::fromTypeId(finalized.returnType);
+    m_actx.facts().setExprType(&n, finalized.returnType);
 }
 
 // Raw-pointer element access p[i] (C semantics): direct (p)[i], NOT dict .at();

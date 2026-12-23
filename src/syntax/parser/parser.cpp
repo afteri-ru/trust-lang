@@ -798,7 +798,10 @@ void Parser::reportMacroNameAsIdentifier(const MapperRange& range, std::string_v
                                     "or rename the declaration",
                                     bare, bare);
         } else {
-            m_ctx.diag().reportNote(range, "macro '{}' belongs to the base DSL scope (@stdlib/dsl); rename the declaration (e.g. add a prefix/suffix)", bare);
+            m_ctx.diag().reportNote(range,
+                                    "macro '{}' belongs to the base DSL scope (@stdlib/dsl); rename the declaration (e.g. add a prefix/suffix; for a local "
+                                    "variable the '$' sigil such as '${}' is also available)",
+                                    bare, bare);
         }
     }
     if (entry != nullptr && !bare.empty() && classMember) {
@@ -864,6 +867,13 @@ bool Parser::reportTokenShapeSyntaxError(const trust::parser::context& yyctx, co
                                          const std::vector<trust::parser::symbol_kind_type>& expected) {
     using SymbolKind = trust::parser::symbol_kind;
     const trust::parser::symbol_kind_type tok = yyctx.token();
+    // C++-привычка `// comment`: в TrustLang `//` — целочисленное деление (не комментарий).
+    // Адресная диагностика вместо каскада «unexpected OPERATOR_DIV» на следующем токене.
+    if (tok == SymbolKind::S_OPERATOR_DIV) {
+        const MapperRange fixRange = !m_recent.cur.begin.isInvalid() ? m_recent.cur : r;
+        reportSyntaxErrorWithFixit(trust::syntax::ErrorId::CppLineComment, r, fixRange, "#");
+        return true;
+    }
     // Вложенный тип в теле класса объявляется с ведущим `:` (`:Type ::= ...;`).
     if (tok == SymbolKind::S_CREATE_TYPE && (expectedContains(expected, SymbolKind::S_TRUST_BEGIN) || expectedContains(expected, SymbolKind::S_CREATE_NAME) ||
                                              expectedContains(expected, SymbolKind::S_APPEND))) {

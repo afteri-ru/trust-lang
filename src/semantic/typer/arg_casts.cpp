@@ -34,24 +34,24 @@ namespace {
 
 void fillCall(CallExpr& call, Context& ctx) {
     const TypeReadModel& reg = ctx.readTypes();
-    const TypeId signature = call.selection.effectiveSignature;
+    const TypeId signature = ast::callSiteOf(call).effectiveSignature();
     if (signature == INVALID_TYPE_ID) {
         return; // вызов не разрешён (диагностика уже выдана) - материализовать нечего
     }
     // Вызов значения: приведения аргументов нужны только для generic-инстанциации (эффективная
     // сигнатура отличается от объявленной); не-generic value-call и зависимые синтетические
     // объявления (tensor-методы, `std::format`) приводят аргументы на стороне C++/семантики.
-    if (isValueCalleeCall(call.selection.axes)) {
-        const CallableOverload* record = reg.callables().find(call.selection.callee);
+    if (isValueCalleeCall(ast::callSiteOf(call).axes())) {
+        const CallableOverload* record = reg.callables().find(ast::callSiteOf(call).callee());
         if (record == nullptr || record->signature == signature) {
             return;
         }
-    } else if (const CallableOverload* record = reg.callables().find(call.selection.callee); record != nullptr && record->signatureDependent) {
+    } else if (const CallableOverload* record = reg.callables().find(ast::callSiteOf(call).callee()); record != nullptr && record->signatureDependent) {
         return;
     }
     // Понижение аргументов выбранной операции (print/format/варargs-runtime) — факт записи `Callable`,
     // а не обычные объявленные приведения: аргументы эмитит кодоген, `argumentCasts` не материализуются.
-    if (reg.callables().argumentLoweringOf(call.selection.callee) != ArgumentLowering::kDeclared) {
+    if (reg.callables().argumentLoweringOf(ast::callSiteOf(call).callee()) != ArgumentLowering::kDeclared) {
         return;
     }
     const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(signature);
@@ -61,19 +61,19 @@ void fillCall(CallExpr& call, Context& ctx) {
 }
 
 void fillDict(DictLiteralNode& dict, Context& ctx) {
-    if (dict.selection.effectiveSignature == INVALID_TYPE_ID) {
+    if (ast::callSiteOf(dict).effectiveSignature() == INVALID_TYPE_ID) {
         return;
     }
     const TypeReadModel& reg = ctx.readTypes();
-    const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(dict.selection.effectiveSignature);
+    const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(ast::callSiteOf(dict).effectiveSignature());
     EXPECT(fd != nullptr && "materializeArgCasts: constructor signature must be a function type");
-    const std::size_t count = dict.callResolution.hasBoundArguments() ? dict.callResolution.boundArgumentCount() : dict.m_body.size();
+    const std::size_t count = ast::callSiteOf(dict).hasBoundArguments() ? ast::callSiteOf(dict).boundArgumentCount() : dict.m_body.size();
     dict.callResolution.setArgumentCasts(buildArgumentCasts(reg, *fd, count));
     for (std::size_t i = 0; i < count; ++i) {
         const AstNodeBase* value = nullptr;
         bool fromDefault = false;
-        if (dict.callResolution.hasBoundArguments()) {
-            const BoundArgument* bound = dict.callResolution.boundArgumentAt(i);
+        if (ast::callSiteOf(dict).hasBoundArguments()) {
+            const BoundArgument* bound = ast::callSiteOf(dict).boundArgumentAt(i);
             value = bound != nullptr ? bound->value : nullptr;
             fromDefault = bound != nullptr && bound->isDefault();
         } else if (i < dict.m_body.size() && dict.m_body[i] && dict.m_body[i]->is<ElementMember>()) {
@@ -85,7 +85,7 @@ void fillDict(DictLiteralNode& dict, Context& ctx) {
 }
 
 void fillBinary(Binary& binary, const TypeReadModel& reg) {
-    if (!isOperatorCall(binary.selection.axes)) {
+    if (!isOperatorCall(ast::callSiteOf(binary).axes())) {
         return; // оператор не выбран - приводить нечего
     }
     // Приведения нужны только пути `emitBinaryOpRaw → emitOperatorDispatch`; inc/dec/type-check/
@@ -93,7 +93,7 @@ void fillBinary(Binary& binary, const TypeReadModel& reg) {
     if (isIncDecOp(binary.m_op) || isTypeCheckOp(binary.m_op) || isSwapOp(binary.m_op)) {
         return;
     }
-    const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(binary.selection.effectiveSignature);
+    const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(ast::callSiteOf(binary).effectiveSignature());
     EXPECT(fd != nullptr && "materializeArgCasts: operator signature must be a function type");
     // Запись по подписке `lhs[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_`: форма — member-вызов
     // с параметрами (индексы…, значение); цели приведения — РОВНО параметры выбранной перегрузки
@@ -106,8 +106,8 @@ void fillBinary(Binary& binary, const TypeReadModel& reg) {
     // Цель индекса i — i-й параметр выбранной перегрузки; хвостовые индексы вариадической формы
     // (тензор `t[i,j,…]`) не приводятся (INVALID = «без приведения»).
     if (binary.kind() == ParserToken::Kind::ArrayAccess) {
-        const std::size_t count = binary.callResolution.hasBoundArguments()
-                                      ? binary.callResolution.boundArgumentCount()
+        const std::size_t count = ast::callSiteOf(binary).hasBoundArguments()
+                                      ? ast::callSiteOf(binary).boundArgumentCount()
                                       : (!binary.m_indices.empty() ? binary.m_indices.size() : (binary.m_right ? 1u : 0u));
         std::vector<TypeId> casts = buildArgumentCasts(reg, *fd, std::min(count, fd->paramTypes.size()));
         casts.resize(count, INVALID_TYPE_ID);
@@ -118,7 +118,7 @@ void fillBinary(Binary& binary, const TypeReadModel& reg) {
     // параметров (получатель = операнд), free — 1; cast-цель — сам операнд.
     const bool unary = (binary.m_left == nullptr);
     std::size_t castCount = 0;
-    if (isMemberOperatorCall(binary.selection)) {
+    if (isMemberOperatorCall(ast::callSiteOf(binary).selection())) {
         if (unary) {
             EXPECT(fd->paramTypes.empty() && "materializeArgCasts: member unary operator takes no parameter");
         } else {
@@ -136,12 +136,12 @@ void fillBinary(Binary& binary, const TypeReadModel& reg) {
 }
 
 void fillRefTake(RefTakeExpr& ref, const TypeReadModel& reg) {
-    if (!isOperatorCall(ref.selection.axes)) {
+    if (!isOperatorCall(ast::callSiteOf(ref).axes())) {
         return; // пользовательский оператор '*' не выбран
     }
-    const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(ref.selection.effectiveSignature);
+    const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(ast::callSiteOf(ref).effectiveSignature());
     EXPECT(fd != nullptr && "materializeArgCasts: user operator '*' signature must be a function type");
-    const bool freeCall = isFreeOperatorCall(ref.selection);
+    const bool freeCall = isFreeOperatorCall(ast::callSiteOf(ref).selection());
     if (freeCall) {
         EXPECT(fd->paramTypes.size() == 1 && "materializeArgCasts: free operator '*' must have one parameter");
     }
@@ -231,6 +231,13 @@ void checkArgumentFamilyMismatchForValue(Context& ctx, const AstNodeBase* value,
     }
     const TypeId argCanon = reg.store().desugaredTypeId(argType);
     TypeId paramCanon = reg.store().desugaredTypeId(param);
+    // Снятие pointee-const (`shared<const T>`→`shared<T>`, `ptr<const T>`→`ptr<T>`) запрещено
+    // (C++-правило, безопасность): диагностика с ОБОИМИ квалифицированными типами.
+    if (hasPointeeConstDrop(reg, argCanon, paramCanon)) {
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticReferencePointee, value->range(), reg.printer().typeNameOf(argCanon),
+                               reg.printer().typeNameOf(paramCanon));
+        return;
+    }
     // Нативная ссылка `ref` в позиции аргумента читается как значение (единое правило
     // `overloadConversionRank` и `nativeRefOperandValue`): иначе `ref<StrChar>` ложно
     // считался бы чужим семейством относительно параметра `StrChar`.
@@ -312,8 +319,8 @@ void checkArgumentFamilyMismatch(Context& ctx, const CallExpr& call, const Funct
     for (std::size_t i = 0; i < count; ++i) {
         const AstNodeBase* value = nullptr;
         bool fromDefault = false;
-        if (call.callResolution.hasBoundArguments()) {
-            const BoundArgument* bound = call.callResolution.boundArgumentAt(i);
+        if (ast::callSiteOf(call).hasBoundArguments()) {
+            const BoundArgument* bound = ast::callSiteOf(call).boundArgumentAt(i);
             value = bound != nullptr ? bound->value : nullptr;
             fromDefault = bound != nullptr && bound->isDefault();
         } else if (call.m_args.has_value() && i < call.m_args->size()) {

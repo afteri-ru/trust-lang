@@ -8,8 +8,10 @@
 #
 \std();
 
-Shape ::= (Circle:Float64, Rect:Tuple(:Float64, :Float64), Empty,):Variant;
+Level ::= (LOW=1, MID=2, HIGH=3,):Enum;
+@print("level={} count={}\n", Level.MID, Level.count());
 
+Shape ::= (Circle:Float64, Rect:Tuple(:Float64, :Float64), Empty,):Variant;
 @print("count={}\n", Shape.count());
 
 c:Shape := Shape.Circle(1.5);          # payload alternative with a scalar payload

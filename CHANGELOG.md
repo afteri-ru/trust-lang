@@ -2,7 +2,14 @@
 
 ## [Release v0.7.0](https://github.com/afteri/trust-lang/releases/tag/v0.7.0)
 
-## Unreleased — унификация ABI модулей с C++
+Подробнее на сайте: https://trust-lang.net/ru/blog/releases/v0.7.0/
+English version:   https://trust-lang.net/en/blog/releases/v0.7.0/
+
+**Главное в релизе:** полноценная интеграция с C/C++ (нативные классы и шаблоны, `\\stdcpp\...`,
+точный ABI-экспорт для замены единицы трансляции), безопасная модель памяти
+(`shared`/`weak`/`unique`, `@[dependent@]`, защита стека), расширяемые классы без изменения
+исходного определения, выразительная система типов, семантические диагностики с fix-it и
+модульная структура с пакетами. Проверено портом LibSass (24 модуля, ~4,8 тыс. строк).
 
 ### Именованные и default-аргументы: единый binding-конвейер
 - **Единый владелец привязки аргументов:** `bindCallArguments`/`gatherBoundCandidates` используются для

@@ -6,6 +6,7 @@
 #include "pipeline/backend/stages.hpp"
 #include "pipeline/dsl/dsl.hpp"
 #include "pipeline/modules/artifacts.hpp"
+#include "pipeline/modules/diag.hpp"
 #include "pipeline/modules/symbols.hpp"
 #include "pipeline/paths/paths.hpp"
 #include "pipeline/run/phases.hpp"
@@ -93,23 +94,29 @@ StageOutcome Pipeline::runReadParsePhase(SemanticPassRunner&, MapperFile inputFi
     // адресуются без пакетного префикса (`\std();`, `\\builtin\string();`); `--no-stdlib` корень
     // убирает. Источник — верифицированный кэш; при его недоступности — распаковка в build-каталог.
     if (m_opts.use_stdlib) {
-        std::string cache_error;
-        if (const std::optional<std::filesystem::path> stdlib_root = ensureStdlibCacheEntry(cache_error)) {
-            modulePaths.push_back(*stdlib_root);
-            loader().setStdlibRoot(*stdlib_root);
-        } else if (!cache_error.empty()) {
-            FAULT("standard library package could not be extracted: {}", cache_error);
+        const StdlibCacheResult cache = ensureStdlibCacheEntry();
+        if (cache.status == StdlibCacheStatus::kHit) {
+            modulePaths.push_back(cache.entry);
+            loader().setStdlibRoot(cache.entry);
         } else {
             const std::optional<std::filesystem::path> archive = locateResourcePackage("stdlib");
             if (!archive) {
-                FAULT("standard library package 'stdlib.trust' is not available in the toolchain resource directory");
+                m_ctx.diag().reportError(pipeline::ErrorId::StdlibUnavailable, MapperRange{},
+                                         cache.error.empty() ? "standard library package 'stdlib.trust' is not available in the toolchain resource directory"
+                                                             : cache.error);
+                return StageOutcome::Error;
             }
             const std::filesystem::path fallback = computeBuildDir(m_opts) / "stdlib-modules";
             std::error_code clean_ec;
             std::filesystem::remove_all(fallback, clean_ec);
             std::string extract_error;
             if (!extractAndVerifyPackage(*archive, fallback, extract_error)) {
-                FAULT("standard library package could not be extracted: {}", extract_error);
+                std::string reason = extract_error;
+                if (!cache.error.empty()) {
+                    reason += " (cache: " + cache.error + ")";
+                }
+                m_ctx.diag().reportError(pipeline::ErrorId::StdlibUnavailable, MapperRange{}, reason);
+                return StageOutcome::Error;
             }
             modulePaths.push_back(fallback);
             loader().setStdlibRoot(fallback);
@@ -209,9 +216,38 @@ StageOutcome Pipeline::runSemanticPhase(SemanticPassRunner& runner, MapperFile i
     // Ссылки имя→объявление текущего файла (переход/hover по ссылке):
     // один обход AST по материализованным семантикой фактам.
     ReferenceIndex references;
+    const ModuleTargetRangeOf moduleTargetRangeOf = [this](ModuleIndex index) -> MapperRange {
+        const std::string_view modulePath = loader().modulePath(index);
+        const MapperFile file = m_ctx.source().findFileIdx(std::string(modulePath));
+        if (file.isInvalid()) {
+            return {};
+        }
+        const MapperLocation loc = m_ctx.source().makeLoc(file, 1);
+        return m_ctx.source().makeRange(loc, loc);
+    };
+    const NamespaceTypeTargetRangeOf namespaceTypeTargetRangeOf = [this](std::string_view parent, std::string_view name) -> MapperRange {
+        const std::string qualified = parent.empty() ? std::string(name) : std::string(parent) + "::" + std::string(name);
+        for (std::size_t i = 0; i < loader().moduleCount(); ++i) {
+            const ModuleIndex module{i};
+            if (!loader().isLoaded(module) || !loader().hasInterfaceFacts(module)) {
+                continue;
+            }
+            for (const ExportEntry& entry : loader().exportEntries(module)) {
+                if (entry.qualifiedName != qualified || !entry.node) {
+                    continue;
+                }
+                const ParserToken::Kind kind = entry.node->kind();
+                if (kind == ParserToken::Kind::TypeDecl || kind == ParserToken::Kind::ClassDecl || kind == ParserToken::Kind::StructDecl ||
+                    kind == ParserToken::Kind::EnumDecl) {
+                    return entry.node->range();
+                }
+            }
+        }
+        return {};
+    };
     for (const AstNodePtr& root : *run.result.astNodes) {
         if (root != nullptr) {
-            collectReferences(*root, inputFile, m_ctx.types(), m_ctx.source(), references);
+            collectReferences(*root, inputFile, m_ctx.types(), m_ctx.source(), references, moduleTargetRangeOf, namespaceTypeTargetRangeOf, &m_ctx.declNodes());
         }
     }
     run.result.semantics.emplace(runner.takeAnalysis(), m_ctx.stringsPool(), m_types, std::move(modules), std::move(references));

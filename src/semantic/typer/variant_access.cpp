@@ -69,11 +69,7 @@ bool resolveVariantConstruction(AnalysisContext& actx, NameResolutionPass& core,
         actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return true;
     }
-    if (scanCallEllipsis(call).form != EllipsisForm::None) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEllipsis, call.range(), "variant alternative constructor");
-        if (call.m_args) {
-            discardEllipsisElements(*call.m_args, false);
-        }
+    if (!acceptCallEllipsis(actx, call, scanCallEllipsis(call), CallEllipsisForm::kUnsupported, false, false, 1, "variant alternative constructor")) {
         n.resultType = n.commonType = QualType{};
         actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return true;
@@ -98,6 +94,12 @@ bool resolveVariantConstruction(AnalysisContext& actx, NameResolutionPass& core,
     // Синтетическое объявление конструктора альтернативы `:Variant` (идентичность
     // детерминирована структурным кодом типа и именем альтернативы); сигнатура — обычная функция.
     const DeclId altDecl = builtinVariantAlternativeDeclId(reg.identity(), vtype, mname);
+    // Запись `Callable` регистрируется ДО разрешения: кандидат — проекция записи владельца
+    // ([call.single-entity-and-axes]), политика фактов читает метаданные по `DeclId`.
+    CallableOverload altRecord;
+    altRecord.decl = altDecl;
+    altRecord.signature = sig;
+    typeReg.callables().ensureOverload(std::move(altRecord));
     CallCandidateSet candidates;
     CallCandidate candidate;
     candidate.signature = sig;
@@ -111,10 +113,7 @@ bool resolveVariantConstruction(AnalysisContext& actx, NameResolutionPass& core,
         actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return true;
     }
-    CallableOverload altRecord;
-    altRecord.decl = altDecl;
-    altRecord.signature = out.effectiveSignature();
-    typeReg.callables().ensureOverload(std::move(altRecord));
+    EXPECT(out.effectiveSignature() == sig && "variant alternative: non-template constructor keeps its declared signature");
     const FinalizedCall finalized = finalizeCallSite(actx, call, out);
     EXPECT(finalized.effectiveSignature != INVALID_TYPE_ID && "variant alternative: effective signature must be materialized");
     n.resultType = n.commonType = QualType::fromTypeId(vtype);

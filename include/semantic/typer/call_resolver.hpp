@@ -13,6 +13,7 @@
 #include "semantic/typer/template_param.hpp"
 #include "semantic/diag.hpp"
 #include "ast/ident_name.hpp"
+#include "ast/nodes/expr_nodes.hpp"
 #include "ast/value_slots.hpp"
 #include "symbols/symbol_table.hpp"
 #include "types/call.hpp"
@@ -22,6 +23,7 @@
 #include "utils/strings.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <optional>
 #include <span>
@@ -38,19 +40,6 @@ struct CallArgs {
     const std::vector<AstNodePtr>* raw = nullptr;
     std::vector<CallArgSite> args;
 };
-
-/// Позиционные аргументы из синтаксического списка (единая нормализация `collectCallArgSites`).
-[[nodiscard]] inline CallArgs positionalCallArgs(AnalysisContext& actx, const std::vector<AstNodePtr>& raw) {
-    CallArgs out;
-    out.raw = &raw;
-    out.args = collectCallArgSites(actx, raw);
-    return out;
-}
-
-[[nodiscard]] inline CallArgs positionalCallArgs(AnalysisContext& actx, const CallExpr& call) {
-    static const std::vector<AstNodePtr> kEmpty;
-    return positionalCallArgs(actx, call.m_args ? *call.m_args : kEmpty);
-}
 
 /// Позиционные аргументы по готовым типам (операторные/синтетические формы без узлов).
 [[nodiscard]] inline CallArgs positionalCallArgs(std::span<const TypeId> argTypes) {
@@ -88,6 +77,12 @@ struct CallCandidate {
     OverloadPreference preference = OverloadPreference::kNormal;
     ImplicitObject implicitObject; ///< неявный объект member-формы (ранжирование; НЕ bound-слот)
     bool templateAware = false;
+    /// Политика арности формы для кандидата БЕЗ binding-стадии: форма допускает меньше явных
+    /// аргументов, чем объявлено (`requiredCount` — минимум явных). Владелец — вызов значения
+    /// функционального типа с немедленной inline-лямбдой (её defaults доступны без binding).
+    /// По умолчанию — полная арность сигнатуры.
+    bool allowDefaults = false;
+    std::size_t requiredCount = 0;
     /// Невладеющий указатель на аргументы сайта; ОБЯЗАН переживать вызов `resolveCallSite` (набор
     /// кандидатов собирается и потребляется синхронно; nullptr — использовать `site.args()`).
     const CallArgs* args = nullptr;
@@ -169,39 +164,26 @@ class CallSite {
     return site;
 }
 
-/// Char-сайты из позиционных аргументов `CallArgs` (порядок = позиции; узел/литерал — из слота).
-[[nodiscard]] inline std::vector<CharLiteralArgSite> charLiteralSitesOfCallArgs(const CallArgs& args) {
-    std::vector<CharLiteralArgSite> out;
-    out.reserve(args.args.size());
-    for (const CallArgSite& arg : args.args) {
-        CharLiteralArgSite site;
-        if (arg.charLiteral != INVALID_TYPE_ID && arg.node != nullptr) {
-            site.element = arg.charLiteral;
-            site.range = arg.node->range();
-            site.literalText = std::string(requiredText(*arg.node));
-            site.hasValue = true;
-        }
-        out.push_back(std::move(site));
-    }
-    return out;
-}
-
 /// Builder для сайтов с готовыми `CallArgs` (операторы/типы/closed-dispatch): `charSites`
-/// выводятся из записей аргументов, поэтому fix-it не теряются независимо от формы вызова.
+/// выводятся из записей аргументов единым проектором, поэтому fix-it не теряются независимо от формы вызова.
 [[nodiscard]] inline CallSite makeCallSite(CallArgs args, CallSiteSpec spec) {
-    std::vector<CharLiteralArgSite> charSites = charLiteralSitesOfCallArgs(args);
+    std::vector<CharLiteralArgSite> charSites = charLiteralSitesOfCallSites(args.args);
     return makeCallSite(std::move(spec), std::move(args), std::move(charSites));
 }
 
 /// Builder для синтаксического списка аргументов: позиционные аргументы + `charSites` + binding-политика.
+/// Записи аргументов собираются ОДИН раз (`collectCallArgSites`); char-сайты — проекция этих же записей.
 [[nodiscard]] inline CallSite makeCallSite(AnalysisContext& actx, const std::vector<AstNodePtr>& raw, CallSiteSpec spec) {
     CallArgs args;
+    std::vector<CharLiteralArgSite> charSites;
     if (spec.bindArguments) {
         args.raw = &raw;
+        charSites = callArgCharLiteralSites(actx, raw);
     } else {
-        args = positionalCallArgs(actx, raw);
+        args.args = collectCallArgSites(actx, raw);
+        charSites = charLiteralSitesOfCallSites(args.args);
     }
-    return makeCallSite(std::move(spec), std::move(args), callArgCharLiteralSites(actx, raw));
+    return makeCallSite(std::move(spec), std::move(args), std::move(charSites));
 }
 
 /// Builder для узла вызова (синтаксический список аргументов `CallExpr::m_args`).
@@ -241,38 +223,66 @@ struct CallSiteData {
 
 struct CallOutcome {
     OverloadResolution resolution;
-    DeclId decl{};
     CallAxes axes = directFunctionAxes();
     TypeId methodOwner = INVALID_TYPE_ID;
-    std::vector<BoundArgument> boundArguments;
+    /// Привязанные аргументы (binding-стадия); `nullopt` — binding не применялся
+    /// (отсутствие binding отличается от пустого списка — одна запись, без флага).
+    std::optional<std::vector<BoundArgument>> boundBinding;
     std::vector<TypeId> templateArguments;
     /// Типизированная причина отказа binding-стадии ([call.single-entity-and-axes]: без готового текста в пути вызова).
     ArgumentBindingFailure bindingFailure;
-    bool hasBoundArguments = false;
-    bool anyCandidateBuilt = false;
     std::size_t candidateCount = 0;
 
     [[nodiscard]] bool chosen() const noexcept { return resolution.chosen != INVALID_TYPE_ID; }
     [[nodiscard]] bool resolved() const noexcept { return resolution.chosen != INVALID_TYPE_ID && resolution.effectiveSig != INVALID_TYPE_ID; }
     [[nodiscard]] TypeId effectiveSignature() const noexcept { return resolution.effectiveSig; }
+    /// Идентичность выбранной сущности — производная от единственного владельца
+    /// `resolution.chosenIdentity` ([fact.owner]): отдельного поля нет.
+    [[nodiscard]] DeclId decl() const noexcept { return resolution.chosenIdentity; }
+    [[nodiscard]] bool hasBoundArguments() const noexcept { return boundBinding.has_value(); }
+    [[nodiscard]] bool anyCandidateBuilt() const noexcept { return candidateCount > 0; }
 };
 
 /// Единый результат выбора единственного кандидата (вырожденный набор: ellipsis/одиночная
 /// сигнатура/native single/вызов значения): одна точка заполнения `CallOutcome` ([fact.owner]/[fact.single-derivation]) вместо
 /// ручной сборки в точках вызова (идентичность/сигнатура/форма/владелец задаются вместе).
-/// ⚠ `effectiveSignature` — объявленная/уже инстанцированная сигнатура; вызывающий гарантирует,
-/// что sole-кандидат не требует шаблонной унификации (`templateAware == false`), поэтому
-/// `resolution.chosen` и `resolution.effectiveSig` совпадают по контракту.
-[[nodiscard]] inline CallOutcome makeSoleOutcome(DeclId decl, TypeId effectiveSignature, CallAxes axes = directFunctionAxes(),
-                                                 TypeId methodOwner = INVALID_TYPE_ID, std::size_t candidateCount = 1) {
+/// ⚠ Выбор — единым алгоритмом `resolveCall` над набором из ОДНОГО кандидата ([call.single-resolver]:
+/// одна сигнатура — вырожденный случай того же алгоритма, а не отдельный путь): аргументы набора —
+/// объявленные параметры сигнатуры (exact-совпадение с собственным параметром), поэтому
+/// `OverloadResolution` — произведение алгоритма, а не второе хранилище результата. `effectiveSignature`
+/// уже объявленная/инстанцированная сигнатура: кандидат не требует шаблонной унификации (`templateAware == false`).
+[[nodiscard]] inline CallOutcome makeSoleOutcome(TypeSystem& reg, DeclId decl, TypeId effectiveSignature, CallAxes axes = directFunctionAxes(),
+                                                 TypeId methodOwner = INVALID_TYPE_ID) {
+    // Инварианты вырожденного набора: идентичность/оси заданы валидно ([call.single-entity-and-axes]),
+    // сигнатура — интернированный функциональный тип (иначе вырожденный кандидат нежизнеспособен).
+    EXPECT(decl.isValid() && "makeSoleOutcome: sole candidate must carry DeclId ([call.single-entity-and-axes])");
+    EXPECT(isValidCallAxes(axes) && "makeSoleOutcome: invalid call axes combination ([call.single-entity-and-axes])");
+    const TypeId sig = getUnqualifiedType(effectiveSignature);
+    EXPECT(sig != INVALID_TYPE_ID && "makeSoleOutcome: sole candidate must carry an effective signature");
+    const TypeReadModel& read = reg.read();
+    const auto* fd = candidateFunctionType(read, sig);
+    OverloadCandidate candidate;
+    candidate.declaredSig = sig;
+    candidate.identity = decl;
+    candidate.templateAware = false;
+    candidate.allowDefaults = false;
+    if (fd != nullptr) {
+        candidate.requiredCount = fd->paramTypes.size();
+        candidate.arguments.reserve(fd->paramTypes.size());
+        for (const TypeId parameter : fd->paramTypes) {
+            candidate.arguments.push_back(OverloadArgument{parameter, INVALID_TYPE_ID, true});
+        }
+    }
+    // Провайдер свободных расширений не участвует: вырожденный кандидат не template-aware
+    // (границы типовых параметров проверяются только шаблонной унификацией — её здесь нет).
+    const std::array<OverloadCandidate, 1> candidates{candidate};
     CallOutcome out;
-    out.resolution.chosen = effectiveSignature;
-    out.resolution.effectiveSig = effectiveSignature;
-    out.decl = decl;
+    out.resolution = resolveCall(TypeWriteContext{read, reg.interner()}, candidates, BoundFreeExtensionProvider{});
+    EXPECT(out.resolution.chosen != INVALID_TYPE_ID && out.resolution.effectiveSig != INVALID_TYPE_ID &&
+           "makeSoleOutcome: sole candidate must be viable by the unified selection algorithm ([call.single-resolver])");
     out.axes = axes;
     out.methodOwner = methodOwner;
-    out.candidateCount = candidateCount;
-    out.anyCandidateBuilt = true;
+    out.candidateCount = 1;
     return out;
 }
 
@@ -390,6 +400,19 @@ template <typename TemplateAwareOf>
     });
 }
 
+/// Кандидаты-методы из `MethodRef` с ЕДИНЫМ предикатом template-aware ([fact.single-derivation]):
+/// без повтора лямбды в точках вызова (симметрично `symbolCallCandidates(reg, callables, ...)`).
+[[nodiscard]] inline CallCandidateSet methodCallCandidates(const TypeReadModel& reg, const CallableRegistry& callables, const MethodRef& info,
+                                                           std::span<const TypeId> sigs, TypeId receiverType, const CallArgs* args = nullptr,
+                                                           ImplicitObject implicitObject = {}, CallAxes axes = directFunctionAxes()) {
+    return methodCallCandidates(
+        info, sigs,
+        [&](TypeId sig, std::size_t i) {
+            return i < info.entries.size() && callableCandidateIsTemplateAware(reg, callables, sig, receiverType, info.entries[i].decl);
+        },
+        args, implicitObject, axes);
+}
+
 /// Кандидаты free-extension ([call.single-resolver]): syntax=dot, calleeKind=function; `kSupersede` — из записи объявления.
 template <typename TemplateAwareOf>
 [[nodiscard]] inline CallCandidateSet extensionCallCandidates(const ExtensionCandidateSet& set, TemplateAwareOf&& templateAwareOf,
@@ -422,12 +445,8 @@ template <typename TemplateAwareOf>
                                                                      const CallArgs* memberArgs, const ExtensionCandidateSet& extSet, const CallArgs* extArgs) {
     CallCandidateSet out;
     if (methodInfo != nullptr && !methodSigs.empty() && !methodInfo->entries.empty()) {
-        CallCandidateSet memberCands = methodCallCandidates(
-            *methodInfo, methodSigs,
-            [&](TypeId sig, std::size_t i) {
-                return i < methodInfo->entries.size() && callableCandidateIsTemplateAware(reg, reg.callables(), sig, memberView, methodInfo->entries[i].decl);
-            },
-            memberArgs, memberIo, memberAxes);
+        CallCandidateSet memberCands = methodCallCandidates(reg, reg.callables(), *methodInfo, methodSigs, memberView,
+                                                            /*args=*/memberArgs, memberIo, memberAxes);
         out.entries.reserve(out.entries.size() + memberCands.entries.size());
         for (CallCandidate& c : memberCands.entries) {
             out.entries.push_back(std::move(c));
@@ -446,6 +465,11 @@ template <typename TemplateAwareOf>
 /// ЕДИНЫЙ маппинг `OverloadResolution::Failure → диагностика` для всех форм вызова ([call.single-resolver]/[fact.single-derivation]).
 void reportCallFailure(AnalysisContext& actx, const CallSite& site, const OverloadResolution& r, std::span<const CallCandidate> candidates,
                        const ArgumentBindingFailure& bindingFailure = {});
+
+/// Тот же маппинг по готовому списку сигнатур кандидатов (без CallCandidate-записей): форма хранит
+/// только сигнатуры своих кандидатов (конструкторы) — пересборка записей не требуется ([fact.single-derivation]).
+void reportCallFailureForSignatures(AnalysisContext& actx, const CallSite& site, const OverloadResolution& r, std::span<const TypeId> sigs,
+                                    const ArgumentBindingFailure& bindingFailure = {});
 
 /// Политика записи аргументных фактов `CallResolution`, выведенная из выбранной сущности
 /// (`Callable`) и результата конвейера ([call.single-entity-and-axes]): типовые аргументы пишутся для шаблонной
@@ -484,14 +508,15 @@ inline FinalizedCall finalizeResolvedCall(AnalysisContext& actx, Node& node, con
         return result;
     }
     const TypeId effective = out.effectiveSignature();
-    EXPECT(out.decl.isValid() && "finalizeResolvedCall: resolved call must carry a DeclId ([call.single-entity-and-axes])");
-    if (!out.decl.isValid()) {
+    const DeclId chosen = out.decl();
+    EXPECT(chosen.isValid() && "finalizeResolvedCall: resolved call must carry a DeclId ([call.single-entity-and-axes])");
+    if (!chosen.isValid()) {
         return result;
     }
-    applyCallSelection(node, out.decl, effective, out.axes, out.methodOwner);
+    applyCallSelection(node, chosen, effective, out.axes, out.methodOwner);
     if constexpr (std::is_same_v<Node, CallExpr>) {
         if (out.axes.calleeKind == CallCalleeKind::kFunction || out.axes.calleeKind == CallCalleeKind::kConstructor) {
-            bindResolvedCalleeIdent(actx, node, out.decl, declNodeHint);
+            bindResolvedCalleeIdent(actx, node, chosen, declNodeHint);
         }
     }
     const TypeReadModel& reg = actx.registry().read();
@@ -508,7 +533,9 @@ inline FinalizedCall finalizeResolvedCall(AnalysisContext& actx, Node& node, con
 /// привязки не-const нативной ссылки по выбранной сигнатуре.
 struct CallFinishingSpec {
     const AstNodeBase* declNodeHint = nullptr;
-    std::vector<BoundArgument> boundNodes;
+    /// Применённые bound-аргументы: `engaged` означает «binding применён» (в т.ч. пустой список —
+    /// для формы с явным получателем), `nullopt` — binding не выполнялся.
+    std::optional<std::vector<BoundArgument>> boundBinding;
     bool checkNativeRefs = true;
 };
 
@@ -521,8 +548,8 @@ inline FinalizedCall finalizeCallSite(AnalysisContext& actx, Node& node, const C
     if (finalized.effectiveSignature == INVALID_TYPE_ID) {
         return finalized;
     }
-    if (!out.hasBoundArguments && !spec.boundNodes.empty()) {
-        node.callResolution.setBoundArguments(std::move(spec.boundNodes));
+    if (!out.hasBoundArguments() && spec.boundBinding.has_value()) {
+        node.callResolution.setBoundArguments(std::move(*spec.boundBinding));
     }
     if (spec.checkNativeRefs) {
         checkNonConstNativeRefArguments(actx, node, finalized.effectiveSignature);
@@ -544,7 +571,7 @@ struct ResolvedBoundConstructor {
 
     [[nodiscard]] bool resolved() const noexcept { return outcome.resolved(); }
     [[nodiscard]] TypeId signature() const noexcept { return outcome.effectiveSignature(); }
-    [[nodiscard]] DeclId decl() const noexcept { return outcome.decl; }
+    [[nodiscard]] DeclId decl() const noexcept { return outcome.decl(); }
     [[nodiscard]] bool ambiguous() const noexcept { return !outcome.resolution.ambiguous.empty(); }
     /// Причина отказа (binding/применимость) — производное от `outcome`, не хранится текстом ([fact.owner]);
     /// false ⟺ разрешён или ambiguous.
@@ -552,7 +579,7 @@ struct ResolvedBoundConstructor {
         if (outcome.resolved() || ambiguous()) {
             return false;
         }
-        return !outcome.anyCandidateBuilt ? outcome.bindingFailure.failed() : true;
+        return !outcome.anyCandidateBuilt() ? outcome.bindingFailure.failed() : true;
     }
 };
 
@@ -587,6 +614,16 @@ inline void applyResolvedConstructor(AnalysisContext& actx, Node& node, const Re
     applyCallSelection(node, resolved.decl(), resolved.signature(), constructorCallAxes());
     const TypeReadModel& reg = actx.registry().read();
     writeCallResolutionFacts(node.callResolution, resolved.outcome, callResolutionFactPolicy(reg, resolved.outcome));
+}
+
+/// Агрегатная инициализация без объявленного конструктора (named-аргументы → поля): оси выбора
+/// `kAggregate` и привязанные аргументы пишутся ОДНИМ writer'ом ([fact.owner]/[call.single-entity-and-axes]).
+template <typename Node>
+inline void applyAggregateInitialization(Node& node, std::vector<BoundArgument> boundArguments) {
+    applyAggregateSelection(node);
+    if (!boundArguments.empty()) {
+        node.callResolution.setBoundArguments(std::move(boundArguments));
+    }
 }
 
 /// Единая диагностика неуспеха bound-конструктора (`reportCallFailure`): без повторного разрешения ([fact.single-derivation]).

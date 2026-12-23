@@ -63,7 +63,7 @@ class TypeReadModel {
     }
     [[nodiscard]] std::optional<TypeId> findType(const StorageKey& key) const noexcept { return m_names.find(key); }
     [[nodiscard]] std::optional<TypeId> findType(std::string_view name) const noexcept { return m_names.findExportByName(name); }
-    /// См. `TypeNameIndex::hasCppTypeInScope`: пользовательский C++-тип в области (scopePath, name).
+    /// См. `TypeNameIndex::hasCppTypeInScope`: имя типа в области (scopePath, name), включая builtin/native.
     [[nodiscard]] bool hasCppTypeInScope(std::string_view scopePath, std::string_view name) const noexcept {
         return m_names.hasCppTypeInScope(scopePath, name);
     }

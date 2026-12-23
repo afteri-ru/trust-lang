@@ -1,0 +1,36 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+#
+# Целевой тип generic-функции как значения передаётся во всех формах аргументов вызова:
+# свободная функция (позиционно/именованно), метод, конструктор, call-оператор.
+\std();
+
+<T> id(x: T): T := { return x; };
+
+applyF(f: Function<:Int32, :Int32>, x: Int32): Int32 := { return f(x); };
+
+:C ::= :Class {
+    v: Int32 := 0;
+    m(f: Function<:Int32, :Int32>, x: Int32): Int32 := { return f(x); };
+    C(f: Function<:Int32, :Int32>, x: Int32) := { self.v = f(x); };
+};
+
+:G ::= :Class {
+    _call_(f: Function<:Int32, :Int32>, x: Int32): Int32 := { return f(x); };
+};
+
+@main(): Int32 := {
+    c : C := C(&id, 1);
+    g : G := :G();
+    a : Int32 := applyF(.f = &id, .x = 2);
+    b : Int32 := applyF(&id, 3);
+    d : Int32 := c.m(&id, 4);
+    e : Int32 := c.m(.x = 5, .f = &id);
+    h : Int32 := g(&id, 6);
+    @print("{}\n", c.v + a + b + d + e + h);
+    return 0;
+}
+
+# GEN: static_cast<std::function<int32_t(int32_t)>>(&id<int32_t>)
+# CHECK: 21

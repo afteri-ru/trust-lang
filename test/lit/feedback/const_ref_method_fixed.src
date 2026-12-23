@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only '%trust -q -c %s -o %t.o > %t.c.log 2>&1'
+#
+# Обратная связь (issue 03): рабочий рецепт — метод на const `ref`-получателе помечен `@[const@]`.
+\std();
+
+Box ::= :Class {
+  @[const@]
+  get(): Int32 := { return 1; };
+};
+
+useConst(b: @[reftype("ref")@] Box^): Int32 := {
+  return b.get();
+};
+
+@main(): Int32 := {
+  b := :Box();
+  return useConst(b);
+};
+# GEN: int32_t get() const

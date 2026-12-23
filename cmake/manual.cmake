@@ -75,6 +75,12 @@ set(TRUST_MANUAL_EXAMPLE_RELPATHS
     test/lit/feedback/fixtures/mixed_build_add.src
     test/lit/feedback/fixtures/mixed_build_main.cpp
     test/lit/feedback/dependent_lifetime_recipe_run.src
+    # Обратная связь: прямой C++-ABI экспорт std::string, ref<shared<T>> deref, doc-блок в классе, const-метод на const ref.
+    test/lit/feedback/std_string_abi_export.src
+    test/lit/feedback/ref_shared_deref_run.src
+    test/lit/feedback/doc_comment_multiline_class.src
+    test/lit/feedback/const_ref_method_fixed.src
+    test/lit/feedback/ref_container_alias_run.src
 )
 
 # trust_copy_manual(<src_dir> <dest_dir>)

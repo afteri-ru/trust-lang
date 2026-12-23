@@ -380,6 +380,9 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
         std::string dstName(reg.printer().typeNameOf(dc));
         const RefOperationRule conv = refConversionRule(reg, sc, dc);
         if (conv.allowed) {
+            if (hasPointeeConstDrop(reg, sc, dc)) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferencePointee, valueNode->range(), srcName, dstName);
+            }
             return;
         }
         switch (conv.diagnostic) {

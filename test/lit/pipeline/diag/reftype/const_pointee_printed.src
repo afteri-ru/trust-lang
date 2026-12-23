@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
 # RUN: grep -q "ptr<Char const>" %t.out
-# RUN: grep -qF "as 'ptr<Char>'" %t.out
+# RUN: grep -qF "to 'ptr<Char>'" %t.out
 #
 # Передача `ptr<const Char>` (что возвращает `c_str()`) в параметр `ptr<Char>` — отбрасывание
 # const на pointee. Диагностика обязана печатать квалификатор с ОБЕИХ сторон (раньше печаталось

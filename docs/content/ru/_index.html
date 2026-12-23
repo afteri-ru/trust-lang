@@ -87,7 +87,7 @@ title: TrustLang
             Статическая и динамическая типизация.
             Тип можно указать явно или оставить автоматический вывод из контекста.
             Возможность использование типов и шаблонов <nobr>C++</nobr>.
-            <a href="/ru/docs/types/type_system/">Система типов&nbsp;&rarr;</a>
+            <a href="/ru/docs/types/concept/">Система типов&nbsp;&rarr;</a>
         </p>
     </div>
     <div class="col-lg-4 mb-4">
@@ -140,10 +140,10 @@ title: TrustLang
 
     while( mult <= 40 ) {
         fact *= mult;   # факториал 40, точность не теряется
-        {% $mult++ %};  # Инкремент как фрагмент C++ кода
+        $mult++;
     };
 
-    @print('{}', fact);
+    @print("{}\n", fact);
 </code></pre>
 
 <p>Вывод:</p>

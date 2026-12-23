@@ -53,6 +53,10 @@ std::optional<TypeId> TypeNameIndex::findExportByName(std::string_view name) con
 }
 
 bool TypeNameIndex::hasCppTypeInScope(std::string_view scopePath, std::string_view name) const noexcept {
+    // Любое объявленное в области имя типа (пользовательское, stdlib, builtin, native) делает
+    // одноимённую namespace-область extension-namespace: C++ namespace `Class$` не совпадает с
+    // классом и кодируется единым целевым кодеком. Builtin-ядро живёт в отдельном домене имён
+    // (глобальная область), поэтому для него проверяется `m_builtin`.
     for (const auto& [registered, id] : m_name_to_id) {
         if (registered.namespacePath != scopePath || registered.name != name) {
             continue;
@@ -60,18 +64,12 @@ bool TypeNameIndex::hasCppTypeInScope(std::string_view scopePath, std::string_vi
         if (registered.visibility != VisibilityClass::Exported && registered.visibility != VisibilityClass::ModuleExport) {
             continue;
         }
-        const TypeId canonical = m_store.desugaredTypeId(id);
-        if (m_store.isBuiltinType(canonical) || m_store.isFilePrivate(id) || m_store.isProtected(id)) {
-            continue;
-        }
-        // Нативные C++-классы/шаблоны проецируются внешним C++-именем (DeclCppFacts/TypeCppFacts),
-        // а не Trust-именем в этой области — конфликта с Trust-namespace не создают.
-        if (m_store.isNativeClassType(canonical) || m_store.isNativeTemplateType(canonical)) {
+        if (m_store.isFilePrivate(id) || m_store.isProtected(id)) {
             continue;
         }
         return true;
     }
-    return false;
+    return m_builtin != nullptr && scopePath.empty() && m_builtin->containsType(name);
 }
 
 bool TypeNameIndex::isBuiltinTypeName(std::string_view name) const noexcept {

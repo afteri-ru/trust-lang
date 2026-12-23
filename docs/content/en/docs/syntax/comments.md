@@ -35,8 +35,10 @@ trailing doc. The block documentation comment `/** */` is **not nestable**; the 
 comment `/* */` is nestable. There is no trailing block form `/**<` without the closing `*/`.
 
 In generated C++ the `##`/`##<` forms are **normalized** to `///`/`///<` because `#` starts a
-preprocessor directive in C++. Source `///`/`///<` already match that form and are emitted unchanged.
-A `//` (two slashes) sequence in TrustLang is integer division, not a comment.
+preprocessor directive in C++. Source `///`/`///<` already match that form and are generated unchanged.
+A `//` (two slashes) sequence in TrustLang is integer division, not a comment: the C++ habit
+`// text` yields a targeted diagnostic with a fix-it replacing it with `#` (no cascaded errors on
+the next line).
 
 ### Leading comment
 
@@ -74,6 +76,14 @@ before the next declaration, or move `##<` onto the line of the documented decla
   record/class**;
 - top-level statements and statements inside blocks (function bodies, `if`/`while`, `match`, etc.).
 
+```trust
+Box ::= :Class {
+  ## line one
+  ## line two
+  get(): Int32 := { return 0; };
+};
+```
+
 For a non-declaration statement (a function call, for example) a trailing comment stays a separate
 comment **after** the statement (there is no declaration to document).
 
@@ -81,7 +91,7 @@ comment **after** the statement (there is no declaration to document).
 
 - Leading comments are printed before the declaration, trailing ones after it (on the declaration
   line).
-- `-fcomments` (default) emits documentation comments, `-fno-comments` suppresses all of them
+- `-fcomments` (default) generates documentation comments, `-fno-comments` suppresses all of them
   (leading and trailing).
 - Documentation is stored in the AST (`documentation` of the declaration) and is used by the LSP for
   hover.

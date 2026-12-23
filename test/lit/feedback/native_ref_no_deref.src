@@ -6,3 +6,4 @@ A ::= :Class { v: Int32 := 7; };
 use(r: @[reftype("ref")@] A^): Int32 := { return (*r).v; };
 
 # CHECK: error: '*' is not applicable to a native reference 'ref'
+# CHECK-NOT: member access on reference

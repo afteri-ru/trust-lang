@@ -2,7 +2,7 @@
 
 > scope: include/types/names (+ src/types)
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-24
 > review_period: 30
 
 ## Architecture
@@ -19,8 +19,8 @@
   экспортируемого типа — `ModuleExport` (модуль в ключе); ПЛОСКИЙ ключ — привязка сайта импорта.
   Встроенные имена — ОТДЕЛЬНЫЙ процессный домен (`BuiltinTypeCore`): `findType(StorageKey)` ищет
   пользовательский реестр, затем — только для `Exported` без namespace — встроенные.
-  `hasCppTypeInScope(scopePath, name)` — scope-aware предикат extension-namespace (пользовательский
-  C++-тип в области; исключает builtin/native/private/protected).
+  `hasCppTypeInScope(scopePath, name)` — scope-aware предикат extension-namespace (имя типа в
+  области, включая builtin/native; исключает private/protected).
 - **⚠ `nominalCppName` квалифицирует имя ТОЛЬКО namespace-путём типа** (модуль в C++-имя НЕ входит —
   ABI прозрачен; изоляция типов — области имён программиста). `declareRecord` идемпотентен ТОЛЬКО в
   пределах одного файла (другой файл ⇒ другой `TypeId`, а не `duplicate type name`);

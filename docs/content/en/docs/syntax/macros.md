@@ -100,14 +100,14 @@ only the first term; the call-form — the whole call).
     @@ macro @@ term @@@@; # Macro without arguments
     @@ macro $value @@ term(@$value) @@@@; # Macro with an additional pattern term (different arity)
 
-    macro;        # OK -> term;          (the arity-1 form)
+    macro;        # OK -> term();          (the arity-1 form)
     macro 42;     # OK -> term(42);      (the arity-2 form, longest-match)
 
     # But 
-    @@ call() @@ term() @@@@; 
+    @@ call @@ term @@@@; 
 
     call(); # OK -> term();
-    call;   # OK -> term;  (the bracketless form `call`, if it is defined)
+    call();   # OK -> term();  (the bracketless form `call()`, if it is defined)
 ```
 
 If arguments are specified when defining a macro, the place for inserting them in the macro body
@@ -126,7 +126,7 @@ and to convert a lexeme into a text string, the operators **@#**, **@#"** or **@
 Examples of using macros:
 ```python
     # Macros with a term-sequence body
-    @@ macro @@        replace() @@@@;
+    @@ macro @@        replace @@@@;
     @@ macro2(arg) @@  { call(@$arg); call()} @@@@;
 
     # The macro body may be an incomplete expression
@@ -165,37 +165,37 @@ while( true ) {
 </code></pre></td></tr>
 </table>
 
-### Compiler debug output (`@_DEBUG_`, `@_DEBUG_SCOPE_`)
+### Compiler debug output (`@_DEBUG_()`, `@_DEBUG_SCOPE_()`)
 
 Built-in system macros for debugging **the compiler itself** (they work only in a debug build
 of the compiler; in a release build the call produces no output and is accompanied by a warning). Both macros
-do not generate code — the analyzer applies the effect and removes the marker.
+do not generate code — the compiler applies the effect and removes the marker.
 
 - `@_DEBUG_(<masks>)` — controls the **filter** of messages that the compiler creates through
   `TRUST_DEBUG`; `@_DEBUG_()` — disable. The application of the filter is **duplicated in the output itself** as an echo
   (`@_DEBUG_: debug messages ENABLED, filter='…'` / `DISABLED (empty filter)`) — so it is visible that the filtering
   parameters were applied/changed/disabled. The echo and the filter do not affect the state dump.
 - `@_DEBUG_SCOPE_([<name masks>...] [, key=value...])` — prints the **current state of the
-  analyzer** at this point (regardless of the `@_DEBUG_` filter). Positional arguments — only
+  compiler** at this point (regardless of the `@_DEBUG_()` filter). Positional arguments — only
   a **name filter** (masks comma-separated); an **empty call `@_DEBUG_SCOPE_()` prints the full dump**.
   Named options (values without quotes): `level=current|all`, `types=on|off`, `max=<N>`, `count=only`.
 
 **Prefixes of output lines** (each line): for `TRUST_DEBUG` messages — `.../file:line` of the **call
-site in the compiler**; for the output of `@_DEBUG_`/`@_DEBUG_SCOPE_` — `.../file:line` of **the
+site in the compiler**; for the output of `@_DEBUG_()`/`@_DEBUG_SCOPE_()` — `.../file:line` of **the
 macro itself** in the `.src`. Directories in the path are replaced with an ellipsis (`.../file.src:12: `).
 
 Named options are checked **when the macro is parsed**: for an unknown name/value, a
 diagnostic is issued with the full list of supported options and allowed values.
 
-Filtering of messages is mandatory: without a specified `@_DEBUG_` filter, `TRUST_DEBUG` messages are not
+Filtering of messages is mandatory: without a specified `@_DEBUG_()` filter, `TRUST_DEBUG` messages are not
 printed. You can filter by a keyword, by a component, by a file and by a compiler path.
 
 ```trust
 @_DEBUG_('scope,resolve');        # enable TRUST_DEBUG messages by these keywords
 x := 1;
-@_DEBUG_SCOPE_();                                        # full dump of the analyzer state
+@_DEBUG_SCOPE_;                                        # full dump of the compiler state
 @_DEBUG_SCOPE_('x*', level=all, types=on, max=10);       # with a name filter and options
-@_DEBUG_();                       # disable messages (does not affect the dump)
+@_DEBUG_;                       # disable messages (does not affect the dump)
 ```
 Output (a fragment): `prog.src:1: @_DEBUG_: debug messages ENABLED, filter='scope,resolve'`,
 `src/semantic/core/name_resolution.cpp:129: enter FuncDecl depth=3`,
@@ -323,6 +323,8 @@ Besides CLI flags, diagnostic severities and feature flags can be changed from s
   `@_OPTION_POP_;` without `@_OPTION_PUSH_;` is a compilation error.
 
 A pragma applies to diagnostics whose primary location falls into its region, **including late checks**
-(e.g. `-Wrecursive-shared` from the `RefCycleHook` analyzer); different files are independent. A diagnostic
+(e.g. `-Wrecursive-shared` from the `compiler` compiler); different files are independent. A diagnostic
 with an explicit per-site severity is not downgraded by an option — it can only be suppressed or escalated.
+A pragma is a **module/block statement**: it is not a class member and cannot be placed inside the member
+list (`@_OPTION_*` inside a class body is a syntax error; put it before the class declaration).
 

@@ -202,7 +202,10 @@
 - **⚠ Единая конверсия ссылок:** `isCovariantRefConversion` разрешает weak-ковариантность (`weak<D>`→`weak<B>`)
   наряду с shared/ptr; `refConversionRule` запрещает `shared→weak` без `&?` и смену эффективного замка
   (`kLockMismatch`); `Optional<shared<Base>>` принимает `shared<Derived>` через `optionalInnerCompatible`
-  (тот же `refConversionRule`). `x :=: _` (move-discard) — законный перенос unique.
+  (тот же `refConversionRule`). Снятие pointee-const (`shared<const T>`→`shared<T>`, `Optional<shared<const T>>`
+  → `Optional<shared<T>>`) запрещено: предикат `hasPointeeConstDrop` (`types/type/ref_conversion.hpp`)
+  проверяется в позициях конверсии (семантика печатает оба квалифицированных типа), а `~>` сохраняет
+  pointee-const источника. `x :=: _` (move-discard) — законный перенос unique.
 
 ## Relations
 

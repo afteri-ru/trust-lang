@@ -21,8 +21,10 @@ tags: [types]
 
 > **C++-тип строки — `trust::StrXxx`** (специализация `trust::Str<элемент,N>`, производная от
 > `std::basic_string<элемент>`), а не `std::string`: конверсия туда/обратно возможна, но ABI-символы
-> экспортных функций с `StrChar` не совпадают с `std::string const&` (для точной C++-ABI нужен адаптер
-> `StrChar(data,size)` ↔ `std::string(data,size)` либо C-linkage «указатель+длина»).
+> экспортных функций с `StrChar` не совпадают с `std::string const&`. Для точной C++-ABI: адаптер
+> `StrChar(data,size)` ↔ `std::string(data,size)`, C-linkage «указатель+длина» **или** прямой экспорт
+> с импортированным `std::string` (`\\stdcpp\string();` + `@[export("ns::f")@]` — `std::string` по
+> значению, `@[reftype("ref")@] std::string^` → `const std::string&`; см. раздел native).
 > **Одиночный литерал в позиции символа.** Строковый литерал, содержащий ровно **один** элемент
 > своей семьи, в месте использования, где ожидается элемент-символ (`:Char`, `:Char8`, `:Char16`,
 > `:Char32`, `:WChar`, `:TChar`), неявно конвертируется в этот символ (аналог `'c'` в C/C++):
@@ -59,6 +61,11 @@ tags: [types]
   ```
   `:StrChar` — это `trust::TString<char>`, не `std::string`; неявной конверсии нет. Диагностика C++
   «no matching conversion» от `trust::TString<char>` сопровождается note с этим рецептом.
+- **Сравнения и дополнение `std::string` литералом.** Для импортированного `std::string`
+  (`\\stdcpp\string();`) операции `==`/`!=`/`<`/`>`/`<=`/`>=` и `+=` со строковым литералом/`StrChar`
+  поддержаны явными overload'ами (`s == ""`, `s != ""`, `s += "x"`); конкатенация `+` — с `std::string`
+  (`s + :std::string("x")`) или методом `s.append("x")`; глобальной неявной конверсии семейств строк нет —
+  преобразование `StrChar` ↔ `std::string` по-прежнему явное (`:std::string(s)`).
 - **`StrSpan`:** `sub(n)` — **суффикс** (drop-first, аналог `ptr + n`), `slice(start, stop)` —
   полуинтервал `[start, stop)`: для `"abcdef"` `sub(1)` = `"bcdef"`, `slice(1, 3)` = `"bc"`
   (`sub(n)` не является `substr(0, n)`).
@@ -98,12 +105,12 @@ defined»; вторая реализация — `-Wbuiltin-override`. Внеш�
 (жадные — поглощают максимальное число hex-цифр), `\uHHHH`/`\UHHHHHHHH` (Unicode code point) и перенос
 строки `\` + newline. Некорректный/неизвестный escape — ошибка компиляции с локацией. `\xNN` задаёт
 сырой байт без UTF-8-валидации; NUL (`\0`/`\x00`) **сохраняется** в `:StrChar` (строка хранит длину):
-`"\x00".size() == 1`, `"x\x00y".size() == 3`.
+`"\x00".size == 1`, `"x\x00y".size == 3`.
 
 ## Методы строк {#methods}
 
 Строки предоставляют методы базового C++-класса: доступ к элементам
-(`at`, `front`, `back`), размер и ёмкость (`size`, `length` — синоним `size`, `empty`, `capacity`, `reserve`,
+(`at`, `front`, `back`), размер и ёмкость (`size()`, `length` — синоним `size()`, `empty`, `capacity`, `reserve`,
 `shrink_to_fit`, `resize`), изменение (`clear`, `append`, `push_back`, `pop_back`, `insert`, `erase`,
 `replace`, `assign`) и операции (`find`, `rfind`, `substr`, `compare`, `starts_with`, `ends_with`,
 `contains`, `find_first_of`, `find_last_of`, `find_first_not_of`, `find_last_not_of`). `find*` возвращают
@@ -114,8 +121,8 @@ defined»; вторая реализация — `-Wbuiltin-override`. Внеш�
 `find(s, pos)`, `rfind(s, pos)`, `find_first_of(s, pos)`, `find_last_of(s, pos)`,
 `find_first_not_of(s, pos)`, `find_last_not_of(s, pos)`, `append(s, pos)`/`append(s, pos, len)`.
 У всех строк — `c_str()` и `data()` (результат — указатель на элемент семейства,
-`ptr<const Element>`). Результат `c_str()/data()` — зависимое представление (`@[dependent@]`):
-пока указатель жив, строку нельзя мутировать/перемещать. Методы доступа (`size`, `at`, `find`, …) —
+`ptr<const Element>`). Результат `c_str/data` — зависимое представление (`@[dependent@]`):
+пока указатель жив, строку нельзя мутировать/перемещать. Методы доступа (`size()`, `at`, `find`, …) —
 read-only и не инвалидируют это представление; мутирующие методы (`clear`, `append`, `insert`, …) — инвалидируют.
 
 Доступ к отдельному элементу по индексу — встроенная операция `s[i]` (как у `:Array`): результат типизирован

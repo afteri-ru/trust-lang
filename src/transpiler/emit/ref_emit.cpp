@@ -10,6 +10,7 @@
 #include "ast/ident_name.hpp"
 #include "ast/kind_dispatch.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
@@ -69,12 +70,22 @@ void ExprEmitter::visit_RefMakeExpr(const RefMakeExpr& n) {
                "function address requires an identifier resolving to a function declaration");
         const AstNodeBase* fnDecl = ident->resolvedDecl;
         EXPECT(fnDecl != nullptr && fnDecl->is<FuncDecl>() && "function address requires an identifier resolving to a function declaration");
-        const CallSelection selection{declarationIdOf(*fnDecl), INVALID_TYPE_ID, INVALID_TYPE_ID, directFunctionAxes()};
+        const TypeId staticOwner = ident->resolvedStaticOwner;
+        const CallSelection selection = makeCallSelection(declarationIdOf(*fnDecl), INVALID_TYPE_ID,
+                                                          staticOwner != INVALID_TYPE_ID ? qualifiedStaticAxes() : directFunctionAxes(), staticOwner);
         const CalleeProjection projection = projectCallee(selection);
         if (projection.cppName.empty()) {
             return;
         }
-        m_ectx.append("&");
+        if (n.m_overloadCast) {
+            m_ectx.append("static_cast<");
+            const auto ptrType = m_driver.m_names.emitTypeName(n.m_resultType.getTypeId());
+            EXPECT(ptrType.has_value() && !ptrType->empty() && "overload address cast requires a renderable pointer result type");
+            m_ectx.append(*ptrType);
+            m_ectx.append(">(&");
+        } else {
+            m_ectx.append("&");
+        }
         m_ectx.append(projection.cppName);
         const auto* fn = fnDecl->as<FuncDecl>();
         if (n.m_explicitTemplateArgs.has_value()) {
@@ -83,6 +94,9 @@ void ExprEmitter::visit_RefMakeExpr(const RefMakeExpr& n) {
             }
         } else if (!n.callResolution.templateArguments().empty()) {
             emitTemplateTypeArgList(n.callResolution.templateArguments());
+        }
+        if (n.m_overloadCast) {
+            m_ectx.append(")");
         }
         return;
     }
@@ -173,22 +187,22 @@ void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
         // Пользовательский operator*: форма выбрана СЕМАНТИКОЙ (`selection`), кодоген эмитит
         // explicit вызов единой функцией `emitUserOperatorCall`; приведение операнда — из
         // материализованных `argumentCasts` ([fact.owner]/[fact.single-derivation], как у бинарных/`[]`/`()` форм).
-        EXPECT(isOperatorCall(n.selection.axes) && "user operator '*' requires a resolved form");
-        EXPECT(n.selection.callee.isValid() && "user operator '*' requires a callee DeclId ([call.single-entity-and-axes])");
-        EXPECT(n.selection.effectiveSignature != INVALID_TYPE_ID && "user operator '*' dispatch requires a resolved signature");
-        const auto* fd = m_ectx.m_services.readTypes().store().getTypeDataAs<FunctionTypeData>(n.selection.effectiveSignature);
+        EXPECT(isOperatorCall(ast::callSiteOf(n).axes()) && "user operator '*' requires a resolved form");
+        EXPECT(ast::callSiteOf(n).callee().isValid() && "user operator '*' requires a callee DeclId ([call.single-entity-and-axes])");
+        EXPECT(ast::callSiteOf(n).effectiveSignature() != INVALID_TYPE_ID && "user operator '*' dispatch requires a resolved signature");
+        const auto* fd = m_ectx.m_services.readTypes().store().getTypeDataAs<FunctionTypeData>(ast::callSiteOf(n).effectiveSignature());
         EXPECT(fd != nullptr && "user operator '*' dispatch: resolved signature must be a function type");
-        if (isMemberOperatorCall(n.selection)) {
+        if (isMemberOperatorCall(ast::callSiteOf(n).selection())) {
             EXPECT(fd->paramTypes.empty() && "member operator '*' takes no parameter");
             const OperatorCallOperand args[] = {{n.m_body[0].get(), INVALID_TYPE_ID}};
-            emitUserOperatorCall("*", n.selection, args);
+            emitUserOperatorCall("*", ast::callSiteOf(n).selection(), args);
             return;
         }
         EXPECT(fd->paramTypes.size() == 1 && "free operator '*' must take one parameter");
-        const std::span<const TypeId> casts = n.callResolution.argumentCasts();
+        const std::span<const TypeId> casts = ast::callSiteOf(n).argumentCasts();
         const TypeId cast = (casts.size() == 1) ? casts[0] : INVALID_TYPE_ID;
         const OperatorCallOperand args[] = {{n.m_body[0].get(), cast}};
-        emitUserOperatorCall("*", n.selection, args);
+        emitUserOperatorCall("*", ast::callSiteOf(n).selection(), args);
         return;
     }
     case TL::SharedLocked: {

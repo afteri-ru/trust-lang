@@ -14,12 +14,11 @@ This is type-level metaprogramming in *TrustLang*. [Macros](../syntax/macros/) a
 extension: they are expanded before the AST and the type system, do not see data types, and do not
 replace generic programming.
 
-In *TrustLang*, generics are implemented in the current version through **type parameters** and their substitution in
-declarations of native template types and methods of collections/ranges. The call model is implemented:
-`x.f(y)` as sugar for a free function/extension (including the namespace-narrowed `Class::f`), lexical
-lookup without ADL, member/free conflict diagnostics, restricted receiver conversions, scope-aware generic
-bounds (checked in the declaration scope), and runtime selection for `:Variant`/type-set values.
-Static generic functions (`<T> f(...)`) **are** implemented — see the "Generic functions" section.
+In *TrustLang*, generics are implemented through **type parameters** and their substitution in
+declarations of native template types and methods of collections/ranges: `x.f(y)` calls a member of
+the type (including class extensions `Class::f`), a free function is called as `f(x, y)`, name
+conflicts are diagnosed, and receiver conversions are restricted. Static generic functions
+(`<T> f(...)`) **are** implemented — see the "Generic functions" section.
 
 ## Generic functions {#generic-functions}
 
@@ -27,7 +26,7 @@ A function with type parameters (`<T>`, `<T,U>`) deduces them from the argument 
 and parameters that occur in the return type are also deduced from the **target type** of the call when
 it is known (a variable/field annotation, assignment to an explicitly typed target, an explicit cast
 `:T(expr)`, a call argument with a concrete parameter type, a declared function return type).
-In C++ it is emitted as `template <typename T>`, and the call is instantiated with explicit type arguments:
+In C++ it is generated as `template <typename T>`, and the call is instantiated with explicit type arguments:
 
 ```trust
 <T> id(x: T): T := { return x; };
@@ -39,8 +38,8 @@ v  : Any := id(v0);       # T := Any   -> c_id<trust::Any>(c_v0)  (:Any is a con
 ```
 
 A type parameter that occurs in the return type (including only there) is deduced from the target type:
-`r : Int32 := make()` for `<T> make(): T` gives `T := Int32`; `return make()` in a function with a
-declared `:Int32` return type does the same. Without a target (`r := make()`) the parameter is not
+`r : Int32 := make` for `<T> make: T` gives `T := Int32`; `return make` in a function with a
+declared `:Int32` return type does the same. Without a target (`r := make`) the parameter is not
 deduced — an explicit error (`cannot deduce template parameter ...`); an incompatible argument for a
 target-bound parameter is `no matching overload`, a constraint conflict is `conflicting deductions`,
 and a bound violation is `argument does not satisfy the bound ...`. The target type is matched with the return type structurally
@@ -53,9 +52,9 @@ the pack slot may be a type-constructor application over the pack (zip pattern, 
 
 Inside the **body**, a type parameter bounded by a class (`<T:Base>`) *sees* the members of its bound:
 fields, methods, `[]` and declared operators are looked up from the head type of the single-branch bound,
-while the static type of the value stays the parameter (in C++ — `x.v()`, no cast to the class).
+while the static type of the value stays the parameter (in C++ — `x.v`, no cast to the class).
 Explicit call template arguments use the form `:f<:T>(args)` (`:id<:Int32>(5)` → `id<int32_t>(5)`);
-named/default arguments are supported for free generic functions (including overloads), generic METHODS and generic `()`/`[]` OPERATORS. Generic METHODS, generic OPERATORS (member and free with its own
+named/default arguments are supported for free generic functions (including overloads), generic METHODS and generic ``/`[]` OPERATORS. Generic METHODS, generic OPERATORS (member and free with its own
 bound) and generic LAMBDAS (`<T> [](x:T):T`; the value is a nominal closure type, a named closure
 class in C++) **are supported**. See [Functions](funcs/#overload) for overload resolution details.
 
@@ -100,7 +99,7 @@ and an **explicit implementation** `%std::pair<T1,T2>` on the right:
 @include("utility")
 <T1,T2> Pair ::- %std::pair<T1,T2> {   # trust-template Pair ↔ std::pair
     first(): T1 := ...;                # Pair<A,B>.first
-    second(): T2 := ...;               # Pair<A,B>.second
+    second: T2 := ...;               # Pair<A,B>.second
 };
 
 p: Pair<Int32, StrChar> := ...;
@@ -113,7 +112,7 @@ Both the explicit form (`Pair ::- %std::pair<T1,T2> { ... };`) and the generaliz
 ## User template classes {#class-template}
 
 A user class can be made templated: the type parameters are specified to the left of the declaration
-(`<T>` or `<T,U>`) and are used in fields/methods as ordinary types. The code generator emits a C++
+(`<T>` or `<T,U>`) and are used in fields/methods as ordinary types. The code generator generates a C++
 `template <typename T> struct`, and the usage interns the concrete instantiation (`c_Box<int32_t>`):
 
 ```trust
@@ -123,19 +122,19 @@ A user class can be made templated: the type parameters are specified to the lef
     set(v: T): Void := { value = v; };
 };
 
-b : Box<Int32> := Box();     # → template <typename T> struct c_Box { T c_value; ... };
-b.set(42);                   # → c_Box<int32_t> c_b = c_Box<int32_t>();
+b : Box<Int32> := Box;     # → template <typename T> struct c_Box { T c_value; ... };
+b.set(42);                   # → c_Box<int32_t> c_b = c_Box<int32_t>;
 ```
 
 A template class can be inherited: `<T> :Derived ::= :Base<:T>{ ... }` → `struct Derived : public Base<T>`.
 Type arguments are mandatory (`:Box` without `<...>` is an error). Both type parameters and **value
-parameters** (`<N:Int32>` — a concrete built-in value type) are supported: for a record type this emits
+parameters** (`<N:Int32>` — a concrete built-in value type) are supported: for a record type this generates
 `template <int32_t N> struct Box`, and the value is part of the type identity (`Box<5>` ≠ `Box<6>`):
 
 ```trust
-<N:Int32> :Box ::= :Class{ get(): Int32 := { return N; }; };
-a : Box<5> := Box();     # → template <int32_t N> struct Box { ... };
-b : Box<6> := Box();     # a different instantiation (N=6)
+<N:Int32> :Box ::= :Class{ get: Int32 := { return N; }; };
+a : Box<5> := Box;     # → template <int32_t N> struct Box { ... };
+b : Box<6> := Box;     # a different instantiation (N=6)
 ```
 
 Bounds (constraints) on type parameters of a type declaration are supported (same path as generic functions).
@@ -143,8 +142,8 @@ Bounds (constraints) on type parameters of a type declaration are supported (sam
 ### Struct templates (POD)
 
 `:Struct` can also be templated (`<T> :Point ::= :Struct{ x: T := _; y: T := _; }`). The definition
-is emitted as `template <typename T> struct Point` **without** `static_assert`: a POD check over a template
-is inexpressible and depends on `T`. The check is emitted for a **concrete instantiation**:
+is generated as `template <typename T> struct Point` **without** `static_assert`: a POD check over a template
+is inexpressible and depends on `T`. The check is generated for a **concrete instantiation**:
 
 ```cpp
 template <typename T> struct Point { T x; T y; };
@@ -160,7 +159,7 @@ of the context (the annotation of the variable/the type of the LHS of the assign
 form `:Box<Int32>(args)` (similar to `:vector<Int32>(...)` for native templates):
 
 ```trust
-b : Box<Int32> := Box();          # → c_Box<int32_t> c_b = c_Box<int32_t>();
+b : Box<Int32> := Box;          # → c_Box<int32_t> c_b = c_Box<int32_t>;
 b  = Box(7);                      # → c_b = c_Box<int32_t>(7);
 c : Box<Int32> := :Box<Int32>(5); # → c_Box<int32_t> c_c = c_Box<int32_t>(5);
 
@@ -168,7 +167,7 @@ v := :vector<Int32>(1, 2, 3);     # → std::vector<int32_t> c_v = std::vector<i
 ```
 
 A type is always written with the `:` sigil, including a multi-parameter native template and its
-constructor: `std::map<:StrChar,:Int32>` in an annotation, `:std::map<:StrChar,:Int32>()` in a value
+constructor: `std::map<:StrChar,:Int32>` in an annotation, `:std::map<:StrChar,:Int32>` in a value
 position. The constructor form without a leading `:` is not supported by design (indistinguishable
 from a `<` comparison). Type arguments are written with the sigil (`:Int32`).
 
@@ -176,13 +175,13 @@ Explicit call template arguments: when a FUNCTION name follows the `:`, the form
 call with explicit type arguments (used instead of deduction): `:id<:Int32>(5)` → `id<int32_t>(5)`.
 
 **Non-type (value) template parameters.** A binder `<N:T>` whose annotation is a CONCRETE built-in value
-type (`Int32`/`Bool`/`Char`/…) is a function value-parameter: it is emitted as `template <int32_t N>`, and
+type (`Int32`/`Bool`/`Char`/…) is a function value-parameter: it is generated as `template <int32_t N>`, and
 inside the function body `N` is a compile-time **value** of that type. An explicit value argument in a call
-is written as `:f<5>()` → `f<5>()`:
+is written as `:f<5>` → `f<5>`:
 
 ```trust
-<N:Int32> getn(): Int32 := { return N; };
-# ... :getn<5>()  ->  getn<5>()
+<N:Int32> getn: Int32 := { return N; };
+# ... :getn<5>  ->  getn<5>
 ```
 
 The "value parameter vs bound" distinction is by annotation: a FUNDAMENTAL built-in scalar (numeric/
@@ -201,19 +200,19 @@ non-template is preferred over a template — so for an argument of an exact typ
 
 **Full specialization of a template CLASS.** For specific type arguments you can provide a custom form of the
 class: the declaration target is written with pattern arguments (`:Box<:Int32>`), with no type parameters on the
-left. Codegen emits a `template <>` specialization, and the instantiation `Box<Int32>` selects its form:
+left. Compiler generates a `template <>` specialization, and the instantiation `Box<Int32>` selects its form:
 
 ```trust
 <T> :Box ::= :Class{ value: T := _; };
 
-:Box<:Int32> ::= :Class{ value: Int32 := _; spec(): Int32 := { return 100; }; };
+:Box<:Int32> ::= :Class{ value: Int32 := _; spec: Int32 := { return 100; }; };
 # → template <> struct c_Box<int32_t> { int32_t c_value; ... };
 
-b : Box<Int32> := Box();     # selects the specialization c_Box<int32_t>
+b : Box<Int32> := Box;     # selects the specialization c_Box<int32_t>
 ```
 
 The identity of the specialization coincides with the instantiation `(template, arguments)` — there is a single
-class form ([fact.owner]). A specialization must match the primary template by name and by the arity of its pattern
+class form. A specialization must match the primary template by name and by the arity of its pattern
 arguments; otherwise it is an explicit error (`explicit specialization of '…': no matching primary template
 found`, or an arity diagnostic). Partial specialization (a pattern with a residual parameter, e.g. `Store<T>`)
 is not implemented yet.
@@ -221,7 +220,7 @@ is not implemented yet.
 ## Restrictions of the `::=` operator
 
 A non-type in the RHS of `::=` (`func(...) ::= { }`, `name ::= "123"`, `term ::= term2(arg)`) is an error: `::=`
-creates a type, it has no arithmetic/expressions. The "class-with-body" form (`func(arg) ::= Class(){...}`)
+creates a type, it has no arithmetic/expressions. The "class-with-body" form (`func(arg) ::= Class{...}`)
 is not implemented in the current version (planned).
 
 ## Sets of allowed types {#type-sets}
@@ -238,7 +237,7 @@ is not implemented in the current version (planned).
 ## What is not implemented
 
 Value template parameters of **functions** are supported (`<N:Int32>` → `template <int32_t N>`,
-call `:getn<5>()`; see the native-template section). value arguments of **native template types**
+call `:getn<5>`; see the native-template section). value arguments of **native template types**
 (`array<Int32, 4>`) and the model of a generalized "dispatcher function" are under
 development. The concept is described in the [blog article](/en/blog/comparison/generics/), the current
 implementation boundaries — in [Implementation status](../status/).
@@ -263,7 +262,7 @@ The bound **link** defines the kind of predicate:
   field requirements are expressed by a LITERAL pattern `~~ ( n: Int32, )` (see [Operators](../operators/operators/)),
   where the member kind is explicit (`name` — a field, `name: Type` — a field with a type). A pattern without
   public methods cannot be a bound — an explicit error (a vacuous bound would grant member access without a
-  requirement). In the body `T` *sees* the pattern's methods (`x.v()`), and C++ re-checks their presence at
+  requirement). In the body `T` *sees* the pattern's methods (`x.v`), and C++ re-checks their presence at
   instantiation.
 - `<T ~~ ( n: Int32, )>` — **structural over FIELDS**: the requirements are given by a LITERAL pattern
   (methods — by a class pattern). The required field is available in the body (`x.n`); C++ gets
@@ -290,7 +289,7 @@ marker comment `/* trust-conjunction */`.
 
 ```trust
 :IComparable2 ::= :Class{ _lt_(a: @[reftype("ref")@] $, b: @[reftype("ref")@] $): Bool := ...; };
-:IHashable   ::= :Class{ hash(): UInt64 := ...; };
+:IHashable   ::= :Class{ hash: UInt64 := ...; };
 
 <K <~ (:IComparable2, :IHashable)> pick(x: K): Int32 := { return 1; };  # K must support BOTH ordering AND hashing
 ```
@@ -298,7 +297,7 @@ marker comment `/* trust-conjunction */`.
 **Named (duck) interface.** A set with a SINGLE structural branch is an interface:
 
 ```trust
-:IView ::= :Class{ f(): Int32 := { return 7; }; };   # requirement pattern
+:IView ::= :Class{ f: Int32 := { return 7; }; };   # requirement pattern
 ICount ::= <~:IView;                                  # interface: “has the public member f”
 use(x: ICount): Int32 := { return x.f(); };            # ≡ <T <~ :IView> use(x: T): Int32
 ```
@@ -316,10 +315,10 @@ interface-typed value requires type erasure and a method table (a separate capab
 at the check site); in C++ each instantiation gets a `static_assert` naming the concrete argument (a
 delegated check, not the source of truth).
 
-**Second check in C++.** Wherever the constraint is **expressible**, codegen emits a C++20 constraint derived
+**Second check in C++.** Wherever the constraint is **expressible**, compiler generates a C++20 constraint derived
 from the SAME bound (a projection of the fact, not a second rule): a nominal class/record bound →
 `requires std::derived_from<T, Base>`; a structural bound → `requires(T p) { { p.x } -> std::convertible_to<...>;
-{ p.v() } -> std::convertible_to<...>; }`; a union of branches → a disjunction, exclusions → `&& !(...)`.
+{ p.v } -> std::convertible_to<...>; }`; a union of branches → a disjunction, exclusions → `&& !(...)`.
 Numeric chains are projected into a **wide** C++ concept chosen by the type group (`typeGroupOf` owns the
 grouping): `<T:Integer>` → `std::integral<T>`, `<T:Float…>` → `std::floating_point<T>`, `Bool`/`Char` →
 `std::same_as`. The exact subtype closure is NOT enumerated: some builtin types may lack an available C++

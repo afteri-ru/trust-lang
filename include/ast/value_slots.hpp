@@ -11,6 +11,7 @@
 #include "ast/nodes/expr_nodes.hpp"
 
 #include <cstddef>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -96,7 +97,7 @@ struct SyntaxArgumentView {
 /// НЕ входящий в `boundArguments` (те идут с позиции 0 по объявленным параметрам). nullptr — не
 /// эта форма либо получателя нет.
 [[nodiscard]] inline const AstNodeBase* explicitInstanceReceiver(const CallExpr& call) noexcept {
-    return call.selection.axes.syntax == CallSyntax::kExplicitInstance ? syntaxArgumentValueAt(call, 0) : nullptr;
+    return call.selection.axes().syntax == CallSyntax::kExplicitInstance ? syntaxArgumentValueAt(call, 0) : nullptr;
 }
 
 /// Значение аргумента в ПОЗИЦИИ параметра; nullptr — позиции нет либо значение не задано.
@@ -174,25 +175,91 @@ struct SyntaxArgumentView {
     return out;
 }
 
+/// Bound-записи из синтаксического списка аргументов: обёртка `CallArgument` разворачивается в значение,
+/// пустые значения пропускаются, `defaultDecl` пуст. ЕДИНЫЙ владелец проекции (формы не дублируют цикл).
+[[nodiscard]] inline std::vector<BoundArgument> syntaxBoundArguments(const std::vector<AstNodePtr>& rawArgs) {
+    std::vector<BoundArgument> bound;
+    bound.reserve(rawArgs.size());
+    for (const AstNodePtr& arg : rawArgs) {
+        const AstNodeBase* value = syntaxArgumentViewOf(arg).value;
+        if (value != nullptr) {
+            bound.push_back(BoundArgument{value, DeclId{}});
+        }
+    }
+    return bound;
+}
+
+/// Синтаксические аргументы member-формы: получатель первым (позиция 0 — объявленный параметр получателя).
+[[nodiscard]] inline std::vector<AstNodePtr> receiverFirstArguments(const AstNodePtr& receiver, const std::vector<AstNodePtr>& args) {
+    std::vector<AstNodePtr> out;
+    out.reserve((receiver != nullptr ? 1u : 0u) + args.size());
+    if (receiver != nullptr) {
+        out.push_back(receiver);
+    }
+    out.insert(out.end(), args.begin(), args.end());
+    return out;
+}
+
 /// ЕДИНЫЙ доступ к фактам вызова на узлах-носителях (`CallExpr`/`Binary`/`RefTakeExpr`/
-/// `DictLiteralNode`, [fact.owner]/[call.single-entity-and-axes]): общие потребители читают оси выбора и аргументные факты через одну
-/// проекцию, не дублируя `&node.selection`/`&node.callResolution` по узлам.
-struct CallSiteView {
-    const CallSelection* selection = nullptr;
-    const CallResolution* resolution = nullptr;
+/// `DictLiteralNode`, [fact.owner]/[call.single-entity-and-axes]): типизированный фасад (аналог
+/// общего доступа `CallExpr` в Clang — данные узла закрыты, читатели работают через именованные
+/// аксессоры). Фасад фактов НЕ хранит: это проекция на `CallSelection`/`CallResolution`/
+/// `RuntimeDispatchPlan` узла; чтение — только аксессоры владельца, запись — семантика.
+class CallSiteView {
+  public:
+    [[nodiscard]] const CallSelection& selection() const noexcept { return *m_selection; }
+    [[nodiscard]] const CallResolution& resolution() const noexcept { return *m_resolution; }
+    /// План рантайм-выбора ([call.runtime-dispatch]); у носителей без плана — неактивный.
+    [[nodiscard]] const RuntimeDispatchPlan& runtimeDispatch() const noexcept { return *m_dispatch; }
+
+    [[nodiscard]] DeclId callee() const noexcept { return m_selection->callee(); }
+    [[nodiscard]] TypeId effectiveSignature() const noexcept { return m_selection->effectiveSignature(); }
+    [[nodiscard]] TypeId methodOwner() const noexcept { return m_selection->methodOwner(); }
+    [[nodiscard]] CallAxes axes() const noexcept { return m_selection->axes(); }
+
+    [[nodiscard]] bool hasBoundArguments() const noexcept { return m_resolution->hasBoundArguments(); }
+    [[nodiscard]] std::size_t boundArgumentCount() const noexcept { return m_resolution->boundArgumentCount(); }
+    [[nodiscard]] std::span<const BoundArgument> boundArguments() const noexcept { return m_resolution->boundArguments(); }
+    [[nodiscard]] const BoundArgument* boundArgumentAt(std::size_t position) const noexcept { return m_resolution->boundArgumentAt(position); }
+    [[nodiscard]] const std::vector<BoundArgument>* boundArgumentList() const noexcept { return m_resolution->boundArgumentList(); }
+    [[nodiscard]] std::span<const TypeId> argumentCasts() const noexcept { return m_resolution->argumentCasts(); }
+    [[nodiscard]] std::span<const TypeId> templateArguments() const noexcept { return m_resolution->templateArguments(); }
+    [[nodiscard]] bool isExplicitTemplateArgsRequired() const noexcept { return m_resolution->isExplicitTemplateArgsRequired(); }
+    [[nodiscard]] bool isNativeOverloadResolved() const noexcept { return m_resolution->isNativeOverloadResolved(); }
+
+  private:
+    friend CallSiteView callSiteOf(const CallExpr& node) noexcept;
+    friend CallSiteView callSiteOf(const Binary& node) noexcept;
+    friend CallSiteView callSiteOf(const RefTakeExpr& node) noexcept;
+    friend CallSiteView callSiteOf(const DictLiteralNode& node) noexcept;
+
+    CallSiteView(const CallSelection& selection, const CallResolution& resolution, const RuntimeDispatchPlan& dispatch) noexcept
+    : m_selection(&selection)
+    , m_resolution(&resolution)
+    , m_dispatch(&dispatch) {}
+
+    const CallSelection* m_selection;
+    const CallResolution* m_resolution;
+    const RuntimeDispatchPlan* m_dispatch;
 };
 
+/// Неактивный план рантайм-выбора для носителей без `runtimeDispatch` (`kind == kNone`).
+[[nodiscard]] inline const RuntimeDispatchPlan& noRuntimeDispatch() noexcept {
+    static const RuntimeDispatchPlan kNoDispatch{};
+    return kNoDispatch;
+}
+
 [[nodiscard]] inline CallSiteView callSiteOf(const CallExpr& node) noexcept {
-    return CallSiteView{&node.selection, &node.callResolution};
+    return CallSiteView{node.selection, node.callResolution, node.runtimeDispatch};
 }
 [[nodiscard]] inline CallSiteView callSiteOf(const Binary& node) noexcept {
-    return CallSiteView{&node.selection, &node.callResolution};
+    return CallSiteView{node.selection, node.callResolution, noRuntimeDispatch()};
 }
 [[nodiscard]] inline CallSiteView callSiteOf(const RefTakeExpr& node) noexcept {
-    return CallSiteView{&node.selection, &node.callResolution};
+    return CallSiteView{node.selection, node.callResolution, noRuntimeDispatch()};
 }
 [[nodiscard]] inline CallSiteView callSiteOf(const DictLiteralNode& node) noexcept {
-    return CallSiteView{&node.selection, &node.callResolution};
+    return CallSiteView{node.selection, node.callResolution, noRuntimeDispatch()};
 }
 
 } // namespace trust::ast

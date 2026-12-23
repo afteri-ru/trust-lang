@@ -93,7 +93,7 @@ exception (C++ `throw;`). The value is thrown **as is** (native type): the opera
 exception (`:Error`/`:std::exception` or a subtype), otherwise it is an error.
 
 The base error type `Error` (built-in, derives from `:Exception`/`:std::exception`, in C++ — `std::runtime_error`):
-methods `what()` (C string `@[reftype("ptr")@] Char^`, like C++ `const char* what() const noexcept`), `message()`
+methods `what()` (C string `@[reftype("ptr")@] Char^`, like C++ `const char* what const noexcept`), `message()`
 (text `StrChar`) and `code()` (numeric code). Runtime safety checks (overflow,
 bounds, `nullptr`, expired weak/empty `shared`) throw `trust::Error` and are caught by `catch(e:Error)`
 (as well as `catch(:std::runtime_error)`/`catch(:Exception)`/`catch(_)`). The `:Exception` (`:std::exception`) base has

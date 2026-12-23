@@ -200,3 +200,40 @@ TEST(SrcMapCliReadback, CreatesMissingTempDir) {
     EXPECT_TRUE(fs::is_directory(dir)) << "missing --temp-dir must be created";
     EXPECT_TRUE(fs::exists(dir / "prog.cppt"));
 }
+
+// Embedded source map: по умолчанию НЕ встраивается (нужен только внешним потребителям,
+// например trust-dap). Явный -fsourcemap добавляет байтовый массив; .mapt пишется всегда.
+TEST(SrcMapCliReadback, EmbeddedSourceMapDefaultOffAndExplicitOn) {
+    fs::path dir = fs::path(TEST_DATA_DIR) / "src_map_cli_embed_default";
+    fs::remove_all(dir);
+    ASSERT_TRUE(fs::create_directories(dir));
+    fs::path srcPath = dir / "prog.src";
+    {
+        std::ofstream ofs(srcPath);
+        ofs << "x:Int32 := 1;\n";
+    }
+    const fs::path defaultOut = dir / "default";
+    const fs::path embedOut = dir / "embed";
+    fs::create_directories(defaultOut);
+    fs::create_directories(embedOut);
+
+    std::string defaultCmd =
+        std::string(TRUST_BINARY_PATH) + " --quiet --temp-dir \"" + defaultOut.string() + "\" --emit-cpp \"" + srcPath.string() + "\" >/dev/null";
+    ASSERT_EQ(std::system(defaultCmd.c_str()), 0);
+    std::string embedCmd =
+        std::string(TRUST_BINARY_PATH) + " --quiet --temp-dir \"" + embedOut.string() + "\" --emit-cpp -fsourcemap \"" + srcPath.string() + "\" >/dev/null";
+    ASSERT_EQ(std::system(embedCmd.c_str()), 0);
+
+    ASSERT_TRUE(fs::exists(defaultOut / "prog.mapt"));
+    ASSERT_TRUE(fs::exists(embedOut / "prog.mapt"));
+    auto readText = [](const fs::path& p) {
+        std::ifstream ifs(p);
+        return std::string((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+    };
+    const std::string defaultCpp = readText(defaultOut / "prog.cppt");
+    const std::string embedCpp = readText(embedOut / "prog.cppt");
+    EXPECT_EQ(defaultCpp.find("__debug_trust_source_map"), std::string::npos) << defaultCpp;
+    EXPECT_EQ(defaultCpp.find("section(\".debug_trust_map\")"), std::string::npos) << defaultCpp;
+    EXPECT_NE(embedCpp.find("__debug_trust_source_map"), std::string::npos) << embedCpp;
+    EXPECT_NE(embedCpp.find("section(\".debug_trust_map\")"), std::string::npos) << embedCpp;
+}

@@ -131,8 +131,8 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
             return;
         }
     }
-    if (isOperatorCall(n.selection.axes)) {
-        EXPECT(n.selection.callee.isValid() && "subscript operator: operator selection has no DeclId ([call.single-entity-and-axes])");
+    if (isOperatorCall(ast::callSiteOf(n).axes())) {
+        EXPECT(ast::callSiteOf(n).callee().isValid() && "subscript operator: operator selection has no DeclId ([call.single-entity-and-axes])");
         EXPECT(subscriptLhs != INVALID_TYPE_ID && "operator '[]' emission requires the object type");
         emitSubscriptAccess(n, subscriptLhs);
         return;
@@ -188,15 +188,15 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
     // Приведение индексов к типам параметров выбранной перегрузки: цели материализованы СЕМАНТИКОЙ
     // в `CallResolution::argumentCasts` (единый владелец, как у call/deref); INVALID в слоте = без приведения.
     std::string defaultScope;
-    if (n.callResolution.hasBoundArguments()) {
+    if (ast::callSiteOf(n).hasBoundArguments()) {
         const TypeId canonicalObj = reg.store().desugaredTypeId(objectType);
         if (auto cpp = m_driver.m_names.emitTypeName(canonicalObj)) {
             defaultScope = std::move(*cpp);
         }
     }
     const auto emitIndices = [&]() {
-        if (n.callResolution.hasBoundArguments()) {
-            const BoundArgumentSite site{n.callResolution.boundArguments(), n.callResolution.argumentCasts(), n.callResolution.templateArguments(),
+        if (ast::callSiteOf(n).hasBoundArguments()) {
+            const BoundArgumentSite site{ast::callSiteOf(n).boundArguments(), ast::callSiteOf(n).argumentCasts(), ast::callSiteOf(n).templateArguments(),
                                          defaultScope};
             for (std::size_t i = 0; i < site.bound.size(); ++i) {
                 if (i > 0) {
@@ -207,7 +207,7 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
                     emitBoundDefaultSlot(site, i);
                     continue;
                 }
-                const std::span<const TypeId> casts = n.callResolution.argumentCasts();
+                const std::span<const TypeId> casts = ast::callSiteOf(n).argumentCasts();
                 const TypeId castTarget = i < casts.size() ? casts[i] : INVALID_TYPE_ID;
                 emitCastBoundValue(rec.value, castTarget);
             }
@@ -217,7 +217,7 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
             if (i > 0) {
                 m_ectx.append(", ");
             }
-            const std::span<const TypeId> casts = n.callResolution.argumentCasts();
+            const std::span<const TypeId> casts = ast::callSiteOf(n).argumentCasts();
             if (i < casts.size() && casts[i] != INVALID_TYPE_ID) {
                 emitCastOperand(indices[i], casts[i]);
             } else {
@@ -288,8 +288,8 @@ void ExprEmitter::emitDeclaredSetItem(const Binary& n) {
     const auto& sub = static_cast<const Binary&>(*n.m_left);
     const TypeId canonical = m_ectx.m_services.readTypes().store().desugaredTypeId(sub.lhsType.getTypeId());
     EXPECT(canonical != INVALID_TYPE_ID && "assignment by subscript: object type must be materialized ([call.single-entity-and-axes])");
-    EXPECT(n.selection.callee.isValid() && "assignment by subscript: resolved operator '_setitem_' has no DeclId ([call.single-entity-and-axes])");
-    const MethodTargetProjection target = projectMethodTarget(canonical, n.selection.callee, n.selection.methodOwner);
+    EXPECT(ast::callSiteOf(n).callee().isValid() && "assignment by subscript: resolved operator '_setitem_' has no DeclId ([call.single-entity-and-axes])");
+    const MethodTargetProjection target = projectMethodTarget(canonical, ast::callSiteOf(n).callee(), ast::callSiteOf(n).methodOwner());
     EXPECT(!target.freeForm && "assignment by subscript: declared operator '_setitem_' must be a member call");
     const std::string& member = target.callee;
     std::vector<const AstNodeBase*> indices;
@@ -314,7 +314,7 @@ void ExprEmitter::emitDeclaredSetItem(const Binary& n) {
             m_ectx.append(", ");
         }
         first = false;
-        const std::span<const TypeId> casts = n.callResolution.argumentCasts();
+        const std::span<const TypeId> casts = ast::callSiteOf(n).argumentCasts();
         if (i < casts.size() && casts[i] != INVALID_TYPE_ID) {
             emitCastOperand(indices[i], casts[i]);
         } else {
@@ -325,7 +325,7 @@ void ExprEmitter::emitDeclaredSetItem(const Binary& n) {
         m_ectx.append(", ");
     }
     const size_t valueCastIndex = indices.size();
-    const std::span<const TypeId> casts = n.callResolution.argumentCasts();
+    const std::span<const TypeId> casts = ast::callSiteOf(n).argumentCasts();
     if (valueCastIndex < casts.size() && casts[valueCastIndex] != INVALID_TYPE_ID) {
         emitCastOperand(n.m_right.get(), casts[valueCastIndex]);
     } else {
@@ -450,7 +450,7 @@ void ExprEmitter::emitTensorLiteral(const DictLiteralNode& n, QualType tensorTyp
 // голый `(...)` → emitDictLiteralBody (trust::Dict). Контракт элементов - Binary(AssignOp)
 // (term_to_ast::visit_DICT); тип значения - единый источник Binary::resultType.
 bool ExprEmitter::emitSubscriptWithMaterializedDeps(const Binary& n, TypeId objectType) {
-    const std::vector<BoundArgument>* bound = n.callResolution.boundArgumentList();
+    const std::vector<BoundArgument>* bound = ast::callSiteOf(n).boundArgumentList();
     if (bound == nullptr || m_wrapSkipNode == &n) {
         return false;
     }
@@ -459,7 +459,7 @@ bool ExprEmitter::emitSubscriptWithMaterializedDeps(const Binary& n, TypeId obje
     if (auto cpp = m_driver.m_names.emitTypeName(reg.store().desugaredTypeId(objectType)); cpp.has_value()) {
         scope = std::move(*cpp);
     }
-    const BoundArgumentSite site{n.callResolution.boundArguments(), n.callResolution.argumentCasts(), n.callResolution.templateArguments(), scope};
+    const BoundArgumentSite site{ast::callSiteOf(n).boundArguments(), ast::callSiteOf(n).argumentCasts(), ast::callSiteOf(n).templateArguments(), scope};
     return emitMaterializedBoundDeps(*bound, n, [&]() { emitSubscriptAccess(n, objectType); }, [&](std::size_t slot) { emitBoundDefaultSlot(site, slot); });
 }
 
@@ -696,9 +696,9 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
     // (`selection`, `axes.syntax=kExplicitTemplate`, `callee` — выбранная перегрузка). Эмитим
     // `f<targs>(args)`; имя/список типовых параметров — из объявления выбранной перегрузки (`DeclId`).
     // ВАЖНО: до резолва m_type как ТИПА (ниже), иначе `id` рендерится как C++-тип и падает.
-    if (isExplicitTemplateCall(n.selection.axes)) {
+    if (isExplicitTemplateCall(ast::callSiteOf(n).axes())) {
         const auto* typeIdent2 = typeNode->as<IdentType>();
-        const AstNodeBase* calleeNode = m_ectx.m_services.declNodes().find(n.selection.callee);
+        const AstNodeBase* calleeNode = m_ectx.m_services.declNodes().find(ast::callSiteOf(n).callee());
         const FuncDecl* calleeDecl = (calleeNode != nullptr && calleeNode->is<FuncDecl>()) ? calleeNode->as<FuncDecl>() : nullptr;
         EXPECT(typeIdent2 != nullptr && typeIdent2->isTemplate() && calleeDecl != nullptr &&
                "explicit template call: template arguments and chosen function declaration are required");
@@ -729,14 +729,14 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
         }
         typeCpp = *resolved;
     }
-    if (isAggregateInitCall(n.selection.axes) && n.callResolution.boundArgumentList() != nullptr && annotationId != INVALID_TYPE_ID) {
-        emitAggregateInit(typeCpp, n.callResolution.boundArguments(), annotationId);
+    if (isAggregateInitCall(ast::callSiteOf(n).axes()) && ast::callSiteOf(n).boundArgumentList() != nullptr && annotationId != INVALID_TYPE_ID) {
+        emitAggregateInit(typeCpp, ast::callSiteOf(n).boundArguments(), annotationId);
         return;
     }
     // Явная конструкция record-шаблона `:Box<Int32>(...)` без разрешённого конструктора: эмитим
     // `typeCpp(args...)` напрямую (в т.ч. ПУСТОЙ список), а не каст/placeholder. С объявленным
     // конструктором (selection.effectiveSignature) идёт общий bound-путь ниже (приведения/default).
-    if (n.selection.effectiveSignature == INVALID_TYPE_ID && m_driver.m_names.isRecordTemplateAnnotation(typeNode)) {
+    if (ast::callSiteOf(n).effectiveSignature() == INVALID_TYPE_ID && m_driver.m_names.isRecordTemplateAnnotation(typeNode)) {
         m_ectx.append(typeCpp + "(");
         emitCommaSeparatedExprs(values);
         m_ectx.append(")");
@@ -745,13 +745,13 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
     // Типизированная конструкция record-класса с выбранным семантикой конструктором — вызов
     // конструктора (НЕ каст): аргументы приводятся по `argumentCasts` (как у CallExpr). Объявленная
     // конверсия `:T(x)` (`kConversion`) идёт своим путём ниже.
-    if (n.selection.effectiveSignature != INVALID_TYPE_ID && !isMemberConversionCall(n.selection.axes)) {
-        const std::span<const BoundArgument> boundSpan = n.callResolution.boundArguments();
-        const std::span<const TypeId> constructorCasts = n.callResolution.argumentCasts();
+    if (ast::callSiteOf(n).effectiveSignature() != INVALID_TYPE_ID && !isMemberConversionCall(ast::callSiteOf(n).axes())) {
+        const std::span<const BoundArgument> boundSpan = ast::callSiteOf(n).boundArguments();
+        const std::span<const TypeId> constructorCasts = ast::callSiteOf(n).argumentCasts();
         const BoundArgumentSite site{boundSpan, constructorCasts, std::span<const TypeId>{}, typeCpp};
         const auto emitBody = [&]() {
             m_ectx.append(typeCpp + "(");
-            if (n.callResolution.hasBoundArguments()) {
+            if (ast::callSiteOf(n).hasBoundArguments()) {
                 for (std::size_t i = 0; i < site.bound.size(); ++i) {
                     if (i > 0) {
                         m_ectx.append(", ");
@@ -778,7 +778,7 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
             }
             m_ectx.append(")");
         };
-        const std::vector<BoundArgument>* bound = n.callResolution.boundArgumentList();
+        const std::vector<BoundArgument>* bound = ast::callSiteOf(n).boundArgumentList();
         if (bound != nullptr && emitMaterializedBoundDeps(*bound, n, emitBody, [&](std::size_t slot) { emitBoundDefaultSlot(site, slot); })) {
             return;
         }
@@ -850,7 +850,7 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
             m_ectx.append(")");
             return;
         }
-        if (isMemberConversionCall(n.selection.axes) && operand != nullptr) {
+        if (isMemberConversionCall(ast::callSiteOf(n).axes()) && operand != nullptr) {
             const TypeReadModel& convReg = m_ectx.m_services.readTypes();
             const TypeId srcId =
                 n.castSourceType.getTypeId() != INVALID_TYPE_ID ? convReg.store().desugaredTypeId(n.castSourceType.getTypeId()) : INVALID_TYPE_ID;
@@ -862,8 +862,8 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
                 return;
             }
             // [call.single-entity-and-axes]: имя члена-конверсии проецируется по `DeclId` выбранного члена (без разбора имени типа).
-            EXPECT(n.selection.callee.isValid() && "declared conversion: selection has no DeclId ([call.single-entity-and-axes])");
-            const MethodTargetProjection target = projectMethodTarget(srcId, n.selection.callee, n.selection.methodOwner);
+            EXPECT(ast::callSiteOf(n).callee().isValid() && "declared conversion: selection has no DeclId ([call.single-entity-and-axes])");
+            const MethodTargetProjection target = projectMethodTarget(srcId, ast::callSiteOf(n).callee(), ast::callSiteOf(n).methodOwner());
             EXPECT(!target.freeForm && !target.callee.empty() && "declared conversion: member name is not projected");
             if (target.freeForm || target.callee.empty()) {
                 return;

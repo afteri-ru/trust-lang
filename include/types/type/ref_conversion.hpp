@@ -7,6 +7,7 @@
 
 #include "types/type/ref_operation.hpp"
 #include "types/type/reference_contract.hpp"
+#include "types/registry/type_predicates.hpp"
 #include "types/type_subtype.hpp"
 #include "types/type_id.hpp"
 #include "types/type_read.hpp"
@@ -46,6 +47,28 @@ namespace trust {
     }
     const TypeId tp = reg.store().getPointeeType(tc);
     return tp != INVALID_TYPE_ID && reg.store().desugaredTypeId(fc) == reg.store().desugaredTypeId(tp);
+}
+
+/// Константность pointee: источник — ссылочный вид с pointee-const (`shared<const T>`/`ptr<const T>`),
+/// цель — ссылочный вид БЕЗ pointee-const. Снятие const запрещено (C++-правило, безопасность);
+/// обратное (`T` → `const T`) допустимо. Позиции конверсии проверяют ЭТОТ предикат и печатают
+/// диагностику с ОБОИМИ квалифицированными типами (поэтому не входит в `refConversionRule`: иначе
+/// кандидат отбрасывается ранжированием и теряется адресная диагностика).
+[[nodiscard]] inline bool hasPointeeConstDrop(const TypeReadModel& reg, TypeId from, TypeId to) {
+    const TypeId fc = reg.store().desugaredTypeId(from);
+    const TypeId tc = reg.store().desugaredTypeId(to);
+    if (typeRefOf(fc).has_value() && typeRefOf(tc).has_value()) {
+        return hasPointeeConstFlag(getTypeKind(fc)) && !hasPointeeConstFlag(getTypeKind(tc));
+    }
+    // Optional<T> передаёт правило на вложенный тип (`Optional<shared<const T>>` → `Optional<shared<T>>`).
+    if (isOptionalInstanceType(fc, reg) && isOptionalInstanceType(tc, reg)) {
+        const auto* fromOpt = reg.store().getTypeDataAs<NativeTemplateTypeData>(fc);
+        const auto* toOpt = reg.store().getTypeDataAs<NativeTemplateTypeData>(tc);
+        if (fromOpt != nullptr && toOpt != nullptr && fromOpt->args.size() == 1 && toOpt->args.size() == 1) {
+            return hasPointeeConstDrop(reg, fromOpt->args[0], toOpt->args[0]);
+        }
+    }
+    return false;
 }
 
 /// Вердикт конверсии `from -> to` в позиции значения (ячейка таблицы `RefType × операция`).
@@ -103,6 +126,8 @@ namespace trust {
     if (effectiveLockOf(reg.store(), fc) != effectiveLockOf(reg.store(), tc)) {
         return {false, RefOpDiagnostic::kLockMismatch, RefOpLowering::kNone};
     }
+    // Константность pointee (снятие const) проверяется в позициях конверсии через `hasPointeeConstDrop`
+    // (семантика выдаёт адресную диагностику с квалифицированными типами; здесь правило не дублируется).
     const TypeId fp = reg.store().getPointeeType(fc);
     const TypeId tp = reg.store().getPointeeType(tc);
     if (fp != INVALID_TYPE_ID && tp != INVALID_TYPE_ID && reg.store().desugaredTypeId(fp) != reg.store().desugaredTypeId(tp) &&

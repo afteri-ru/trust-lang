@@ -7,4 +7,5 @@
 @main():Int32 := { return 0; };
 # CHECK: error: recursive strong (shared) reference cycle in class fields
 # CHECK: Node
+# CHECK: silence with -Wrecursive-shared=ignore or locally at module/block level
 # COUNT: 1

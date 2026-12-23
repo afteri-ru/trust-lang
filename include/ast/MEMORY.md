@@ -24,7 +24,7 @@ Term не хранится, текст — mixin `WithText`. **Две табли
 - **⚠ Проекция «значение аргумента / параметр по ПОЗИЦИИ» — `ast/value_slots.hpp` (`argumentValueAt`,
   `argumentCount`, `hasNamedArguments`, `parameterAt`, `templateBindersOf`):** единое разворачивание `boundArguments`→`m_args`/`CallArgument` и `FuncDecl::m_params`.
   `templateBindersOf` — ЕДИНЫЙ владелец соответствия «позиция явного шаблонного аргумента → биндер» (не-`TemplateParam` узлы пропускаются) для семантики и кодогена.
-  Потребители (`optimize`, кодоген) не разворачивают слоты сами ([fact.owner]/[layer.owner-transfer]). **⚠ `$N` — синтаксический `ArgRefExpr`:**
+  Потребители (`optimize`, кодоген) не разворачивают слоты сами ([fact.owner]/[layer.owner-transfer]). **⚠ Факты вызова — единый типизированный доступ `ast::callSiteOf(node)`** (`CallSiteView`, `value_slots.hpp`): фасад над `CallExpr`/`Binary`/`RefTakeExpr`/`DictLiteralNode` (аксессоры `callee()`/`effectiveSignature()`/`axes()`/`methodOwner()`/`boundArguments()`/… + `runtimeDispatch()`, у носителя без плана — неактивный); фасад фактов не хранит, данные принадлежат узлу; читатели (кодоген/верификатор/llvmgen) для этих носителей обращаются только через него (не-вызов `RefMakeExpr` и value-запись альтернативы плана в фасад не входят), писатель — семантика (писательский API). **⚠ `$N` — синтаксический `ArgRefExpr`:**
   все `$N` (включая `$0`) лексятся одним `ARGUMENT`; `TermToAst` строит `ArgRefExpr` с `argIndex`; роль
   (`$0` → приёмник метода и т.п.) определяет СЕМАНТИКА (`NameResolutionPass`), а не лексер/парсер.
   Семантический `SelfExpr` (лист, `resultType`, кодоген эмитит `(*this)`) синтезируется только после
