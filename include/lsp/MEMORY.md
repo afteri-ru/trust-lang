@@ -16,7 +16,7 @@
 
 - **⚠ Кэши документа — сервисное состояние LSP, не факты §4:** `CachedSource` и `cppToTrustCache_`
   принадлежат `DocumentManager`; запись — только через `putSource`/`putReverseMapping`/
-  `clearReverseMappingsFor`/`clearAll` (R1: одна зона записи). `didClose` кэш сохраняет (иначе ломается
+  `clearReverseMappingsFor`/`clearAll` ([fact.owner]: одна зона записи). `didClose` кэш сохраняет (иначе ломается
   навигация при смене вкладок); shutdown — `clearAll`.
 - **⚠ Нет текста — нет прогона:** если `didOpen` пришёл без буфера и файл не читается, транспиляция НЕ
   запускается; то же в auto-transpile на cache miss.

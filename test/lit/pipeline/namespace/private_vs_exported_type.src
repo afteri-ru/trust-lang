@@ -7,6 +7,6 @@ __:: {
     :T ::= :Struct{ x:Int32 := _; };
 };
 :T ::= :Struct{ y:Int32 := _; };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: error: duplicate declaration 'T'

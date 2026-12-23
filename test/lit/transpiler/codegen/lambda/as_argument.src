@@ -3,9 +3,9 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Лямбда как АРГУМЕНТ вызова: эмитится как C++-лямбда в списке аргументов.
-sink(v) := { @return 0; };
+sink(v) := { return 0; };
 @main() := {
-    sink([](x : Int32) : Int32 { @return x; });
+    sink([](x : Int32) : Int32 { return x; });
 }
 # CHECK: sink([](int32_t x) -> int32_t {
 # CHECK: return

@@ -16,7 +16,7 @@
     b : Bool := :Bool(a);
     c : Int32 := :Int32(a);
     @print("b={} c={}\n", b, c);
-    @return 0;
+    return 0;
 }
 
 # GEN: (a).Bool()

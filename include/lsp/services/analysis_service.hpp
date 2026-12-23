@@ -33,7 +33,7 @@ class AnalysisService {
 
     /// Транспиляция текста буфера (без чтения с диска). `std::nullopt` — прогон выполнен;
     /// значение — текст ошибки для лога (диагностики публикуются отдельно publishDiagnostics).
-    /// Пустая строка как признак успеха не используется (R9): ошибка и успех различимы по типу.
+    /// Пустая строка как признак успеха не используется ([diag.fail-closed]): ошибка и успех различимы по типу.
     std::optional<std::string> transpileSource(const std::string& trustFilePath, const std::string& trustCode);
     /// Публикация диагностик файла (textDocument/publishDiagnostics).
     void publishDiagnostics(const std::string& uri);

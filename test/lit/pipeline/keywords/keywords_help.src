@@ -1,0 +1,8 @@
+# RUN: %trust -Whelp-keywords > %t.out 2>&1 && %FileCheck %s < %t.out
+
+# Эффективный список keywords печатается командой-помощником `-Whelp-keywords`.
+# Ключевые слова используются в исходниках без ведущего '@'; `eprint` в список не входит.
+# CHECK: Keywords (effective list, used without '@'):
+# CHECK:   return
+# CHECK:   if
+# CHECK-NOT: eprint

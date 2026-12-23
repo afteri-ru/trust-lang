@@ -16,6 +16,6 @@ my:: {
 };
 
 @[export("ns::chain")@]
-chain(x: my::pp<:Int32,:Int8>::element::first_type): Int32 := { @return x; };
+chain(x: my::pp<:Int32,:Int8>::element::first_type): Int32 := { return x; };
 
 # CHECK: int32_t chain(int32_t x)

@@ -15,7 +15,7 @@
 \std();
 \na();
 \nb();
-@main():Int32 := { @print("{}\n", na::f(4.0) + nb::f(8.0)); @return 0; };
+@main():Int32 := { @print("{}\n", na::f(4.0) + nb::f(8.0)); return 0; };
 
 //--- na.src
 \na;

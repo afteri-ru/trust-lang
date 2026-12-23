@@ -9,7 +9,7 @@
     c := s[0];
     w: StrWChar := L"abc";
     cw := w[1];
-    @return 0;
+    return 0;
 };
 # CHECK: char c = trust::seq_at(s, static_cast<int64_t>(0));
 # CHECK: wchar_t cw = trust::seq_at(w, static_cast<int64_t>(1));

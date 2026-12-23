@@ -6,16 +6,16 @@
 # матчера с `Any`-scrutinee не соберётся.
 \std();
 
-eq(a, b):Bool := { @return true; };
+eq(a, b):Bool := { return true; };
 
 @main():Int32 := {
     v : Any := :Int8(1);
     @print("{} {}\n", eq(:Int8(1), :Int8(2)), eq(:Int8(3), :Int8(4)));
     [ v ] @[matcher("eq")@] == {
-        @case(:Int8(1)) { @print("m\n"); };
-        @default { @print("d\n"); };
+        case(:Int8(1)) { @print("m\n"); };
+        default { @print("d\n"); };
     };
-    @return 0;
+    return 0;
 };
 
 # GEN: bool eq(trust::Any a, trust::Any b)

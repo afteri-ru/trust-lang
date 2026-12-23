@@ -9,17 +9,17 @@
 # члены через границу доступны от образца (`boundViewOf`), C++ получает `requires(...)`.
 \std();
 
-:IView ::= :Class{ f(): Int32 := { @return 7; }; };
+:IView ::= :Class{ f(): Int32 := { return 7; }; };
 ICount ::= <~:IView;
 
-use(x: ICount): Int32 := { @return x.f(); };
+use(x: ICount): Int32 := { return x.f(); };
 
-:Impl ::= :Class { f(): Int32 := { @return 42; }; };
+:Impl ::= :Class { f(): Int32 := { return 42; }; };
 
 @main(): Int32 := {
   o := :Impl();
   @print("v={}\n", use(o));
-  @return 0;
+  return 0;
 }
 
 # GEN: iface_run_main_(

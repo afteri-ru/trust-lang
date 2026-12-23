@@ -23,7 +23,7 @@ namespace {
 
 /// Кандидат-получатель, к которому допустим upcast к базовому классу: trust-классы/структуры и
 /// нативные классы. Это НЕ полный `isClassLikeGroup` (тот включает async/sync/exceptions):
-/// здесь только типы, для которых применимо правило приведения получателя (R65).
+/// здесь только типы, для которых применимо правило приведения получателя ([call.single-resolver]).
 bool isExtensionReceiverClassLike(const TypeReadModel& reg, TypeId type) {
     const Group g = reg.groupOf(type);
     return belongsToCategory(g, ValueCategory::kClasses) || g == Group::kStructs || g == Group::kNativeClass || g == Group::kNative;
@@ -74,7 +74,7 @@ bool extensionReceiverAllowed(const TypeReadModel& reg, TypeId receiver, TypeId 
             if (reg.identity().sameSemanticType(pointeeId, receiverBase)) {
                 return true;
             }
-            // R65: привязка ссылки + upcast к базовому классу (Base& от Derived).
+            // [call.single-resolver]: привязка ссылки + upcast к базовому классу (Base& от Derived).
             return isExtensionReceiverClassLike(reg, pointeeId) && isSubtypeOf(reg, receiverBase, pointeeId);
         }
         return false;
@@ -164,7 +164,7 @@ bool collectExtensionCandidates(const TypeReadModel& reg, std::string_view name,
             continue;
         }
         // Область объявления типа-владельца: расширение ищется в лексической области самого
-        // объявления типа (R5), а не в произвольной активной области точки вызова.
+        // объявления типа ([fact.canonicalizer]), а не в произвольной активной области точки вызова.
         TypeId declType = reg.store().desugaredTypeId(owner);
         if (const auto inst = reg.store().instanceOf(declType); inst.has_value()) {
             declType = inst->templateOf;

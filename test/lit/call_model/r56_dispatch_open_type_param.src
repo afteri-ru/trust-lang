@@ -1,15 +1,15 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R56 (краш-регресс call-model): вызов на статически неопределённом типовом параметре —
-# явная диагностика R67 (используйте match/каст), а не ICE.
+# [ice.only-unreachable] (краш-регресс call-model): вызов на статически неопределённом типовом параметре —
+# явная диагностика [call.runtime-dispatch] (используйте match/каст), а не ICE.
 \std();
 f(x: Int32): Int32 := { return x; };
 <T> g(x: T): Int32 := {
-    @return x.f();
+    return x.f();
 };
 @main(): Int32 := {
     @print("{}\n", g(1));
-    @return 0;
+    return 0;
 };
 
 # CHECK-NOT: internal compiler error

@@ -24,7 +24,7 @@
     @print("old={} v3={}\n", old, a.load());
     @print("add={}\n", a.fetch_add(2));
     @print("v4={}\n", a.load());
-    @return 0;
+    return 0;
 }
 
 # GEN: std::atomic<int32_t>

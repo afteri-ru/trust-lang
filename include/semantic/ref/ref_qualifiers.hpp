@@ -75,7 +75,7 @@ namespace trust {
                 if (!did.has_value() || (!reg.read().store().isDeleterPolicyType(*did) && !reg.read().store().isNativeClassType(*did))) {
                     ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownDeleter, range, dargs->front());
                 } else {
-                    // Resolve — единственная точка: кодоген тип D не резолвит по тексту (R39/R53).
+                    // Resolve — единственная точка: кодоген тип D не резолвит по тексту ([backend.no-reanalysis]/[antipatterns.forbidden]).
                     // У `unique` D входит в identity типа (`RefTypeData`), поэтому отдельного факта
                     // объявления нет; иначе (shared) тип D хранится на объявлении (выход вызывающего).
                     if (*curKind == RefType::kUnique) {

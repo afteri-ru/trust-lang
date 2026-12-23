@@ -10,8 +10,8 @@
 \std();
 \a();
 \b();
-take(s: MyString): Int32 := { @return 0; };
-@main(): Int32 := { @return 0; };
+take(s: MyString): Int32 := { return 0; };
+@main(): Int32 := { return 0; };
 
 //--- a.src
 \a;

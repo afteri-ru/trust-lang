@@ -7,11 +7,11 @@
 \\stdcpp\cmath();
 
 Sass:: {
-    round(x: Float64): Float64 := { @return std::round(x); };
+    round(x: Float64): Float64 := { return std::round(x); };
 };
 
 @main(): Int32 := {
     @print("{}\n", Sass::round(1.5));
-    @return 0;
+    return 0;
 };
 # CHECK-NOT: error

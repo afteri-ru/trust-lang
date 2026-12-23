@@ -235,7 +235,7 @@ void StmtEmitter::generateMatchToFile(const MatchStmt& node, MapperFile output_i
     if (const auto matcher_id = m_ectx.m_services.attrs().lookup(attr::Matcher); matcher_id.has_value() && node.has_attr(*matcher_id)) {
         if (const std::vector<std::string>* args = node.attr_args(*matcher_id); args && !args->empty() && !(*args)[0].empty()) {
             const std::string mname = (*args)[0];
-            // Объявление предиката разрешено семантикой (`MatchStmt::m_matcherDecl`, R53): кодоген не
+            // Объявление предиката разрешено семантикой (`MatchStmt::m_matcherDecl`, [antipatterns.forbidden]): кодоген не
             // резолвит имя повторно. Нативную привязку печатает владелец (`target`), иначе — кодек.
             const std::string_view native = m_ectx.nativeCppNameOf(node.m_matcherDecl);
             matcherCpp = native.empty() ? m_ectx.cppName(mname, CppEntityKind::kFunction) : std::string(native);

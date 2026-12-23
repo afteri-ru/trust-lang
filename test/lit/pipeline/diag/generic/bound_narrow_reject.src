@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # `-` СУЖАЕТ множество: исключённый `:Int8` не принадлежит границе `:Integer - :Int8`.
-<T:(:Integer - :Int8)> reject8(x: T): T := { @return x; };
+<T:(:Integer - :Int8)> reject8(x: T): T := { return x; };
 
 r : Int8 := reject8(:Int8(1));
 

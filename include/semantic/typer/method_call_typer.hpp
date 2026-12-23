@@ -22,7 +22,7 @@ class MethodCallTyper : public TyperBase {
     void typeMethodCall(Binary& n, TypeId expectedReturn = INVALID_TYPE_ID);
 
     /// Implicit member call: неквалифицированный `m(args)` в теле типа, разрешённый в член своей
-    /// типа (R65: лексический поиск — член скрывает внешнее имя). Получатель — `this` (без узла);
+    /// типа ([call.single-resolver]: лексический поиск — член скрывает внешнее имя). Получатель — `this` (без узла);
     /// выбор кандидата и запись `CallSelection` — общий method-путь.
     void typeImplicitMemberCall(CallExpr& call, TypeId owner, const MethodRef& methodInfo, TypeId expectedReturn = INVALID_TYPE_ID);
 
@@ -33,7 +33,7 @@ class MethodCallTyper : public TyperBase {
                                   TypeId expectedReturn = INVALID_TYPE_ID);
 
   private:
-    /// ЕДИНЫЙ путь `x.f(y)` (R65/R2): члены типа (если `methodInfo != nullptr`) ∪ type-scope
+    /// ЕДИНЫЙ путь `x.f(y)` ([call.single-resolver]/[fact.single-derivation]): члены типа (если `methodInfo != nullptr`) ∪ type-scope
     /// расширения — один набор кандидатов, одно ранжирование, один финиш. `methodInfo == nullptr`
     /// обслуживает extension-only форму (ранее — отдельный `typeExtensionCall`); fallback `_dot_`
     /// и рантайм-выбор остаются за вызывающим (`typeMethodCall`) при пустом наборе.

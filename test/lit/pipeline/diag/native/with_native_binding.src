@@ -5,6 +5,6 @@
     x : @[reftype("shared")@] Int32 := 5;
     with(%lock = *x) {
     };
-    @return 0;
+    return 0;
 };
 # CHECK: error: 'with' binding '%lock' cannot declare a native name

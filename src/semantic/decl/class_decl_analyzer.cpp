@@ -173,7 +173,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     // on-use при использовании типа (как у нативного шаблона-типа). '@'-префикс (пакет
     // stdlib.trust) пробрасывается как есть - заголовок доступен через -Istdlib/include.
     // Объемлющие namespace-области с `@[include(...)@]` наследуются ВСЕ: единый факт области
-    // читается через NamespaceScope (R1/R2), тип материализует его в CppTypeFacts.
+    // читается через NamespaceScope ([fact.owner]/[fact.single-derivation]), тип материализует его в CppTypeFacts.
     std::vector<std::string> preprocIncludes;
     {
         const AttrPool& attrs = m_actx.ctx().attrs();
@@ -255,7 +255,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
         }
     }
     // `@[ref_contract(<ownership>)@]` — единый контракт ссылки для импортируемого шаблона/класса
-    // (`::-`): потребители получают capability тем же аксессором, что и встроенные виды (R1).
+    // (`::-`): потребители получают capability тем же аксессором, что и встроенные виды ([fact.owner]).
     if (ncd.has_attr(m_actx.ctx().attrs(), attr::RefContract)) {
         const AttrPool& attrs = m_actx.ctx().attrs();
         const auto refContractId = attrs.lookup(attr::RefContract);
@@ -299,7 +299,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
         }
     }
     // Целевые C++-факты типа (C++-имя/шаблон/include/libs) — в контракт цели (`target`), НЕ в
-    // языковую модель (R1/R37). Ключ — канонический (`TypeStore::cppFactsKeyOf`).
+    // языковую модель ([fact.owner]/[target.facts-owner]). Ключ — канонический (`TypeStore::cppFactsKeyOf`).
     {
         CppTypeFacts facts;
         if (ncd.m_templateParams.has_value()) {
@@ -404,7 +404,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
             // ДЕФОЛТ (`<T, Alloc = allocator<T>>`): `m_type` несёт тип-паттерн дефолта (не границу) —
             // резолвим его в типе владельца (объявленные выше параметры уже в скоупе) и регистрируем как
             // дефолт; параметр интернируется БЕЗ границы. ЕДИНЫЙ путь с `=`-декларациями builtin
-            // (`type_decl_analyzer`): арность/дефолты native-шаблона — факт `.src`-объявления (R1/R57).
+            // (`type_decl_analyzer`): арность/дефолты native-шаблона — факт `.src`-объявления ([fact.owner]/[naming.generic-vs-concrete]).
             if (p->is<TemplateParam>()) {
                 const auto& binder = *p->as<TemplateParam>();
                 if (binder.isTemplateDefault) {
@@ -433,7 +433,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
             declaredDefaults.push_back(INVALID_TYPE_ID);
             ++paramIndex;
         }
-        // Арность/дефолты native-шаблона — факт из объявления (единый источник, R1); общий путь
+        // Арность/дефолты native-шаблона — факт из объявления (единый источник, [fact.owner]); общий путь
         // резолвера валидирует аргументы по нему без хардкода имён/арности в компиляторе. Пакетные
         // шаблоны фиксированную арность не объявляют (переменная арность) — валидация для них пропускается.
         if (!hasPackParam) {
@@ -467,7 +467,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
             continue;
         }
         // `member = value` в теле нативного класса — ПРИСВАИВАНИЕ существующему члену, а не
-        // объявление: явная ошибка (R9), иначе дальнейший `requiredText(*member)` увидел бы текст '='.
+        // объявление: явная ошибка ([diag.fail-closed]), иначе дальнейший `requiredText(*member)` увидел бы текст '='.
         if (member->kind() == ParserToken::Kind::AssignOp) {
             const auto* assign = member->as<Binary>();
             const AstNodeBase* target = (assign != nullptr) ? assign->m_left.get() : nullptr;
@@ -641,11 +641,11 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                 if (!ftype) {
                     continue;
                 }
-                // Тип статического члена материализуется в узел (факт семантики R6): кодоген печатает
-                // определение `<owner>::<member> = init;` по `inferredType`, не резолвя имя (R39).
+                // Тип статического члена материализуется в узел (факт семантики [layer.syntax-semantics-boundary]): кодоген печатает
+                // определение `<owner>::<member> = init;` по `inferredType`, не резолвя имя ([backend.no-reanalysis]).
                 // Квалификаторы аннотации типа (`@[reftype(ptr)@] Char^`) живут в `IdentType::resolvedState`
                 // (их применил `resolveTypeRef`); attrs узла объявления применяет `applyRefAttrs`.
-                // Без этого нативный указатель-статик терял вид ссылки (R1/R2).
+                // Без этого нативный указатель-статик терял вид ссылки ([fact.owner]/[fact.single-derivation]).
                 QualType fieldState = QualType::fromTypeId(*ftype);
                 if (vd.m_type && vd.m_type->kind() == ParserToken::Kind::TypeName) {
                     const auto& annotation = static_cast<const IdentType&>(*vd.m_type);
@@ -707,7 +707,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                     continue;
                 }
                 if (bare == ctorName) {
-                    // Индекс конструкторов владельца (R4): native ctor регистрируется по TypeId.
+                    // Индекс конструкторов владельца ([fact.delegated]): native ctor регистрируется по TypeId.
                     m_actx.registry().methods().addConstructor(cls, f.declId());
                 }
             }
@@ -716,7 +716,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                 analyzeCallableDefaults(f);
             }
             if (f.bindsNativeCpp()) {
-                // Нативная привязка члена — делегат целевого C++-вызова (R37): `%seq_at` (проверяемая
+                // Нативная привязка члена — делегат целевого C++-вызова ([target.facts-owner]): `%seq_at` (проверяемая
                 // индексация) ИЛИ расширение `%fn`/`%trust::fn` (free-функция/шаблон для данного типа).
                 // Spelling сохраняется ЦЕЛИКОМ — форму (member vs free) выводит кодоген (`::` ⇒ free).
                 const std::string_view native = m_actx.ctx().declCppFacts().cppNameOf(f.declId());

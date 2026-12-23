@@ -67,7 +67,7 @@ void DiagnosticEngine::pushContext(MapperRange range, std::string label) {
 }
 
 void DiagnosticEngine::popContext() {
-    // Стек снимается только парным ContextScope; пустой стек — нарушение инварианта владельца (R30).
+    // Стек снимается только парным ContextScope; пустой стек — нарушение инварианта владельца ([diag.context-stack-owner]).
     EXPECT(!m_contextStack.empty() && "DiagnosticEngine::popContext: no matching ContextScope");
     m_contextStack.pop_back();
 }
@@ -108,7 +108,7 @@ DiagnosticEntry* DiagnosticEngine::emitUser(Severity sev, MapperRange range, std
         return nullptr;
     }
     // Идентичность диагностики — ОДНА: либо числовой код (errors), либо cli-имя (warnings);
-    // note/fatal не имеют ни того, ни другого (R1).
+    // note/fatal не имеют ни того, ни другого ([fact.owner]).
     EXPECT(!(code.has_value() && !optName.empty()) && "diagnostic carries both numeric and cli identity");
 
     // Счётчики отражают ВЫВЕДЕННЫЕ диагностики: фильтрация выше.
@@ -126,7 +126,7 @@ DiagnosticEntry* DiagnosticEngine::emitUser(Severity sev, MapperRange range, std
     // Рендеринг — проекция той же записи `DiagnosticEntry` (второй модели данных нет).
     m_formatter->write(*entry, m_source);
 
-    // Цепочка контекста (R30/R50): динамические кадры (inner→outer), затем макро-кадры
+    // Цепочка контекста ([diag.context-stack-owner]/[diag.expansion-provenance]): динамические кадры (inner→outer), затем макро-кадры
     // `use → definition` владельца карты; `m_emittingChain` — защита от рекурсии.
     if (!m_emittingChain && sev != Severity::Note) {
         m_emittingChain = true;

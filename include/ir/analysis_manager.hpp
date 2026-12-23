@@ -54,7 +54,7 @@ class AnalysisManager {
 
     [[nodiscard]] std::vector<std::size_t> topologicalOrder() const {
         // Имя анализа — ПУБЛИЧНЫЙ контракт плагина (ключ зависимостей), а не identity факта
-        // компилятора: дубли/циклы отвергаются ниже, порядок независимых — регистрация (R42).
+        // компилятора: дубли/циклы отвергаются ниже, порядок независимых — регистрация ([determinism.reproducibility]).
         std::unordered_map<std::string_view, std::size_t> byName;
         byName.reserve(m_analyses.size());
         for (std::size_t i = 0; i < m_analyses.size(); ++i) {

@@ -34,7 +34,7 @@ class SourceTextProvider {
     [[nodiscard]] virtual LineColumn lineColumn(MapperLocation loc) const = 0;
 
     /// Цепочка раскрытий, содержащих диапазон (внутренний кадр → внешний). Владелец факта —
-    /// отображения; реализация делегирует аксессору владельца (R2/R34). Пустой вектор — раскрытия нет.
+    /// отображения; реализация делегирует аксессору владельца ([fact.single-derivation]/[component.acyclic-graph]). Пустой вектор — раскрытия нет.
     [[nodiscard]] virtual std::vector<ExpansionFrame> expansionChain(MapperRange range) const = 0;
 };
 

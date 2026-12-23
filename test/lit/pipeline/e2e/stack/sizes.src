@@ -18,12 +18,12 @@
 # проверяет O0 limit > O3 limit (оптимизация уменьшает размер стека функции).
 
 \std();
-@func big_frame() : Int32 {
+func big_frame() : Int32 {
     {% char buf[1024] = {0}; (void)buf; %};
     return 0;
 };
 
-@func small_frame() : Int32 { return 0; };
+func small_frame() : Int32 { return 0; };
 
 @main() := {
     big_frame();

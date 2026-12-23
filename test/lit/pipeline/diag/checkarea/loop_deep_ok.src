@@ -3,9 +3,9 @@
 # RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Loop-область находится внешним поиском из ВЛОЖЕННОГО блока внутри цикла (тот же принцип,
-# что и поиск области match из тела ветки): маркер loop внутри `{}` в теле @while проходит.
+# что и поиск области match из тела ветки): маркер loop внутри `{}` в теле while проходит.
 i:Int32 := 0;
-@while(i < 3) {
+while(i < 3) {
     { @_CHECK_AREA_(loop, error); @_CHECK_AREA_(block, error); j := i; };
     i := i + 1;
 };

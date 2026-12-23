@@ -7,9 +7,9 @@ A ::= (X:Float64,):Variant;
 B ::= (X:Float64,):Variant;
 main() := {
     a:A := A.X(1.0);
-    @match(a) ~ {
-        @case(B.X) { @print("b\n"); };
-        @default   { @print("d\n"); };
+    match(a) ~ {
+        case(B.X) { @print("b\n"); };
+        default   { @print("d\n"); };
     };
 };
 # CHECK: error: type-matching operator '~': alternative pattern belongs to a different variant type

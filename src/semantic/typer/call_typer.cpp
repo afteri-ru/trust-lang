@@ -66,7 +66,7 @@ bool isStaticMemberSymbol(const Symbol& sym) {
     return sym.storage == Storage::Static && sym.decl != nullptr && sym.decl->is<FuncDecl>() && utils::isStaticName(sym.name);
 }
 
-/// Единая классификация callee идентификаторной формы (R2/D10): все факты выбора формы callee
+/// Единая классификация callee идентификаторной формы ([fact.single-derivation]/D10): все факты выбора формы callee
 /// (символ, объявление, вид нативной/шаблонной сущности, владелец статического члена, описание
 /// встроенной операции, обозначенный тип) вычисляются ОДИН раз на сайте вызова.
 struct CalleeFacts {
@@ -122,7 +122,7 @@ struct FormatArgInfo {
 };
 
 /// Аргументы формат-вызова: значение (развёрнутый CallArgument), тип и имя (пусто — позиционный).
-/// Проекция ЕДИНОГО сборщика `collectCallArgSites` (R2: без второго разворота аргументов).
+/// Проекция ЕДИНОГО сборщика `collectCallArgSites` ([fact.single-derivation]: без второго разворота аргументов).
 std::vector<FormatArgInfo> collectFormatArgs(AnalysisContext& actx, const CallExpr& call) {
     std::vector<FormatArgInfo> out;
     if (!call.m_args) {
@@ -301,7 +301,7 @@ void checkStdFormatArgs(AnalysisContext& actx, const std::string& fmt, const Ast
     }
 }
 
-/// Материализует формат-вызов как обычный вызов (R68): формат-строка — аргумент 0 (`boundArguments`,
+/// Материализует формат-вызов как обычный вызов ([call.single-entity-and-axes]): формат-строка — аргумент 0 (`boundArguments`,
 /// узел callee), затем фактические аргументы в синтаксическом порядке (обёртка `CallArgument`
 /// разворачивается). Отдельного формат-специфического аргумента/поля выбора нет.
 void bindFormatArguments(CallExpr& call, const AstNodeBase* formatArg) {
@@ -320,7 +320,7 @@ void bindFormatArguments(CallExpr& call, const AstNodeBase* formatArg) {
     call.callResolution.setBoundArguments(std::move(bound));
 }
 
-/// Сигнатура встроенной вызываемой операции по виду дескриптора (единый владелец, R68):
+/// Сигнатура встроенной вызываемой операции по виду дескриптора (единый владелец, [call.single-entity-and-axes]):
 /// сигнатуры print/format-семейства не строятся в точках вызова ad-hoc.
 TypeId builtinSignatureOf(AnalysisContext& actx, BuiltinSignatureKind kind, TypeId fmtType) {
     if (kind == BuiltinSignatureKind::kNone) {
@@ -349,7 +349,7 @@ TypeId builtinSignatureOf(AnalysisContext& actx, BuiltinSignatureKind kind, Type
 }
 
 /// Единый писатель выбора рантайм-операции: `DeclId` и вид сигнатуры — из дескриптора каталога
-/// (R68: категория/сигнатура не задаются в точках вызова ad-hoc).
+/// ([call.single-entity-and-axes]: категория/сигнатура не задаются в точках вызова ad-hoc).
 void applyRuntimeBuiltinSelection(AnalysisContext& actx, CallExpr& call, RuntimeSymbolId id, TypeId fmtType) {
     const std::optional<BuiltinCallableDescriptor> descriptor = builtinCallableOfDecl(runtimeSymbolDeclId(id));
     EXPECT(descriptor.has_value() && "runtime builtin operation must have a catalog descriptor");
@@ -480,7 +480,7 @@ void CallTyper::typeFunctionValueCall(CallExpr& call, const FunctionTypeData& fd
     const bool variadic = fd.variadicType != INVALID_TYPE_ID;
     // Значение-лямбда может объявлять default-аргументы, но `std::function` их стирает:
     // через переменную/параметр требуется полная арность. Только немедленный inline-вызов
-    // (directLambda) использует default-значения самого объявления лямбды (единый расчёт — R2).
+    // (directLambda) использует default-значения самого объявления лямбды (единый расчёт — [fact.single-derivation]).
     const std::size_t minArgs = functionValueRequiredArgs(fd, directLambda);
     if (!variadic && provided < minArgs) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionalValue, call.range(), minArgs, provided);
@@ -498,7 +498,7 @@ void CallTyper::typeFunctionValueCall(CallExpr& call, const FunctionTypeData& fd
         return;
     }
     const TypeReadModel& reg = m_actx.ctx().readTypes();
-    // Типы аргументов — из ЕДИНОЙ проекции сайта (R2/R12: без собственного разворота `CallArgument`).
+    // Типы аргументов — из ЕДИНОЙ проекции сайта ([fact.single-derivation]/[layer.owner-transfer]: без собственного разворота `CallArgument`).
     const std::vector<CallArgSite> argSites = call.m_args ? collectCallArgSites(m_actx, *call.m_args) : std::vector<CallArgSite>{};
     for (std::size_t i = 0; i < argSites.size(); ++i) {
         const AstNodeBase* argNode = argSites[i].node;
@@ -518,8 +518,8 @@ void CallTyper::typeFunctionValueCall(CallExpr& call, const FunctionTypeData& fd
             return;
         }
     }
-    EXPECT(callOperator.isValid() && "function value call: call-operator identity (DeclId) is required (R68)");
-    EXPECT(callOperatorSignature != INVALID_TYPE_ID && "function value call: call-operator signature is required (R68)");
+    EXPECT(callOperator.isValid() && "function value call: call-operator identity (DeclId) is required ([call.single-entity-and-axes])");
+    EXPECT(callOperatorSignature != INVALID_TYPE_ID && "function value call: call-operator signature is required ([call.single-entity-and-axes])");
     CallableOverload opRecord;
     opRecord.decl = callOperator;
     opRecord.signature = callOperatorSignature;
@@ -558,8 +558,8 @@ bool CallTyper::typeGenericCallable(CallExpr& call, TypeId signature, const Func
     BoundExtensionScope genericCallScope(m_actx, std::move(genericCallDecls));
     const BoundFreeExtensionProvider genericCallProvider = genericCallScope.provider();
     // Запись `Callable` регистрируется ДО разрешения: кандидат ссылается на
-    // зарегистрированную идентичность (R68), метаданные доступны конвейеру.
-    EXPECT(callOperator.isValid() && "generic callable: call-operator identity (DeclId) is required (R68)");
+    // зарегистрированную идентичность ([call.single-entity-and-axes]), метаданные доступны конвейеру.
+    EXPECT(callOperator.isValid() && "generic callable: call-operator identity (DeclId) is required ([call.single-entity-and-axes])");
     CallableOverload opRecord;
     opRecord.decl = callOperator;
     opRecord.signature = signature;
@@ -666,7 +666,7 @@ bool CallTyper::typeIntrinsicCall(CallExpr& call) {
         return false;
     }
     // Категория встроенной операции — из дескриптора по идентичности, материализованной
-    // поиском имени (`IdentName::resolvedBuiltin`), а не из текста callee (R68).
+    // поиском имени (`IdentName::resolvedBuiltin`), а не из текста callee ([call.single-entity-and-axes]).
     const auto* ident = call.m_callee->as<IdentName>();
     const std::optional<BuiltinCallableDescriptor> descriptor = ident != nullptr ? builtinCallableOfDecl(ident->resolvedBuiltin) : std::nullopt;
     if (!descriptor.has_value() || !descriptor->intrinsic().has_value()) {
@@ -674,7 +674,7 @@ bool CallTyper::typeIntrinsicCall(CallExpr& call) {
     }
     const IntrinsicId intrinsic = *descriptor->intrinsic();
     const std::string opName(descriptor->sourceName());
-    // R68: вызов интринсика идентифицируется детерминированным `DeclId` из каталога;
+    // [call.single-entity-and-axes]: вызов интринсика идентифицируется детерминированным `DeclId` из каталога;
     // категория callee (intrinsic) — в записи `Callable`, форма — обычный именованный вызов.
     applyCallSelection(call, descriptor->decl, INVALID_TYPE_ID, directFunctionAxes());
     switch (intrinsic) {
@@ -778,7 +778,7 @@ void CallTyper::typeCallNode(CallExpr& call, TypeId expectedReturn) {
     const bool identCallee = call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident;
     const Symbol* calleeSymbol = identCallee ? m_core.resolveSimple(call.m_callee.get(), requiredText(*call.m_callee)) : nullptr;
     const CalleeFacts callee = inspectCallee(m_actx, call, calleeSymbol);
-    // Проверочный хук встроенной операции выбирается по дескриптору (R68), не по тексту callee.
+    // Проверочный хук встроенной операции выбирается по дескриптору ([call.single-entity-and-axes]), не по тексту callee.
     if (callee.builtin.has_value() && callee.builtin->checker() == BuiltinCheckerKind::kPrintFormat) {
         checkPrintFormatFamily(call);
     }
@@ -950,7 +950,7 @@ void CallTyper::typeCallNode(CallExpr& call, TypeId expectedReturn) {
                     m_actx.facts().setExprType(&call, instance);
                 } else {
                     // Не выводится объявленным протоколом (value_type источника / позиционная арность) —
-                    // ошибка АНАЛИЗАТОРА (fail-closed, R9/R55): не отдаём невалидный вход целевому C++.
+                    // ошибка АНАЛИЗАТОРА (fail-closed, [diag.fail-closed]/[diag.layer-matches-check]): не отдаём невалидный вход целевому C++.
                     std::string argList;
                     for (const TypeId t : argTypes) {
                         if (!argList.empty()) {
@@ -977,7 +977,7 @@ void CallTyper::typeCallNode(CallExpr& call, TypeId expectedReturn) {
             std::vector<TypeId> templateParams;
             collectTemplateParams(m_actx.ctx().readTypes(), signature, templateParams);
             const DeclId lambdaDecl = declarationIdOf(lambda);
-            EXPECT(lambdaDecl.isValid() && "lambda literal call: lambda declaration has no DeclId (R68)");
+            EXPECT(lambdaDecl.isValid() && "lambda literal call: lambda declaration has no DeclId ([call.single-entity-and-axes])");
             if (!templateParams.empty()) {
                 typeGenericCallable(call, signature, &lambda, expectedReturn, lambdaDecl);
             } else if (const auto* fd = store.getTypeDataAs<FunctionTypeData>(signature)) {
@@ -986,7 +986,7 @@ void CallTyper::typeCallNode(CallExpr& call, TypeId expectedReturn) {
         } else if (const auto* fd = store.getTypeDataAs<FunctionTypeData>(ct)) {
             // Обычная лямбда — мономорфный функциональный тип (IIFE `( lambda )(args)`).
             const DeclId lambdaDecl = declarationIdOf(lambda);
-            EXPECT(lambdaDecl.isValid() && "lambda literal call: lambda declaration has no DeclId (R68)");
+            EXPECT(lambdaDecl.isValid() && "lambda literal call: lambda declaration has no DeclId ([call.single-entity-and-axes])");
             typeFunctionValueCall(call, *fd, &lambda, lambdaDecl, ct);
         }
     }
@@ -1040,7 +1040,7 @@ void CallTyper::typeCallNode(CallExpr& call, TypeId expectedReturn) {
     return;
 }
 
-// Явная функциональная форма instance-метода `X::m(x, args)` (R65): получатель — первый аргумент;
+// Явная функциональная форма instance-метода `X::m(x, args)` ([call.single-resolver]): получатель — первый аргумент;
 // разрешение единым ядром instance-метода на узлах вызова и получателя; `boundArguments` полной
 // арности (слот 0 — получатель). true — форма распознана и обработана (успех или диагностика).
 bool CallTyper::typeQualifiedInstanceCall(CallExpr& call, TypeId expectedReturn) {
@@ -1049,7 +1049,7 @@ bool CallTyper::typeQualifiedInstanceCall(CallExpr& call, TypeId expectedReturn)
     }
     const std::string_view calleeText = requiredText(*call.m_callee);
     const auto* calleeIdent = call.m_callee->as<IdentName>();
-    // Владелец-тип квалифицированной формы материализован name resolution (R68).
+    // Владелец-тип квалифицированной формы материализован name resolution ([call.single-entity-and-axes]).
     if (calleeIdent == nullptr || calleeIdent->resolvedStaticOwner == INVALID_TYPE_ID) {
         return false;
     }
@@ -1079,12 +1079,12 @@ bool CallTyper::typeQualifiedInstanceCall(CallExpr& call, TypeId expectedReturn)
         return true;
     }
     const TypeId receiverType = treg.store().desugaredTypeId(m_actx.facts().exprType(*receiverNode));
-    // R2: уже разрешённый `MethodRef` передаётся ядру instance-метода (без повторного поиска).
+    // [fact.single-derivation]: уже разрешённый `MethodRef` передаётся ядру instance-метода (без повторного поиска).
     m_core.typer().typeExplicitInstanceCall(call, receiverNode, receiverType, *inst, expectedReturn);
     return true;
 }
 
-// R65: лексический поиск в теле типа — член скрывает внешнее имя (C++-модель): неквалифицированный
+// [call.single-resolver]: лексический поиск в теле типа — член скрывает внешнее имя (C++-модель): неквалифицированный
 // `m(args)` в теле типа, если у типа-тела объявлен instance-метод `m`, разрешается ОБЩИМ
 // method-путём (`resolveCall`), а не свободной функцией. true — вызов обработан.
 bool CallTyper::typeImplicitMemberCallIfAny(CallExpr& call, TypeId expectedReturn) {
@@ -1193,7 +1193,7 @@ void CallTyper::resolveConstructorCall(CallExpr& call, TypeId denotedCanonical, 
         }
         if (!call.selection.callee.isValid()) {
             // Объявленного конструктора нет (агрегатная инициализация/позиционная конструкция):
-            // вызова объявления нет — callee-ось фиксирует агрегатную конструкцию без callable (R68).
+            // вызова объявления нет — callee-ось фиксирует агрегатную конструкцию без callable ([call.single-entity-and-axes]).
             applyAggregateSelection(call);
         }
         return;
@@ -1211,7 +1211,7 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, TypeId ex
     // сигнатуре) - выбор сигнатуры, тип результата и допустимость аргументов определяет
     // компилятор, а не C++-слой. Набор из одной сигнатуры - вырожденный случай.
     std::vector<TypeId> sigs = overloadSignatures(m_actx.ctx().readTypes().callables(), s);
-    // R66: кандидаты свободных функций для границ типовых параметров — из лексической области
+    // [call.scope-aware-bounds]: кандидаты свободных функций для границ типовых параметров — из лексической области
     // объявления ограниченной сущности (definition-site), без ADL.
     BoundExtensionScope boundScope = BoundExtensionScope::forSymbol(m_actx, s);
     const BoundFreeExtensionProvider boundFreeExtensions = boundScope.provider();
@@ -1372,7 +1372,7 @@ bool CallTyper::typeCallOperator(CallExpr& call, const Symbol* calleeSymbol) {
             const bool opNamed = ast::hasNamedArguments(call);
             if (hasEllipsisOp && (opNamed || opAnyDefaults)) {
                 // Единая политика форм вызова: именованные/default-аргументы с многоточием
-                // не разворачиваются — форменная диагностика до выбора (fail-closed, R9/R56).
+                // не разворачиваются — форменная диагностика до выбора (fail-closed, [diag.fail-closed]/[ice.only-unreachable]).
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefaultArgumentsAreNot, call.range(), opTypeName);
                 discardCallEllipsisElements(call);
                 failCall(call);
@@ -1445,7 +1445,7 @@ bool CallTyper::typeCallOperator(CallExpr& call, const Symbol* calleeSymbol) {
                     opFuncType = resolvedOp->signature;
                     opChosenDecl = resolvedOp->decl;
                 }
-                EXPECT(opChosenDecl.isValid() && "call operator '()': chosen declaration has no DeclId (R68)");
+                EXPECT(opChosenDecl.isValid() && "call operator '()': chosen declaration has no DeclId ([call.single-entity-and-axes])");
             }
             const TypeId opSig = opFuncType == INVALID_TYPE_ID ? INVALID_TYPE_ID : getUnqualifiedType(opFuncType);
             const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(opSig);
@@ -1486,7 +1486,7 @@ void CallTyper::typeStaticMemberCall(CallExpr& call, const Symbol& s, TypeId exp
     const std::vector<TypeId> sigs = overloadSignatures(m_actx.ctx().readTypes().callables(), s);
     const FuncDecl* fdecl = (s.decl != nullptr && s.decl->is<FuncDecl>()) ? s.decl->as<FuncDecl>() : nullptr;
     // Владелец статического члена — факт выбора (`selection.methodOwner`): кодоген проецирует
-    // `<Owner>::<member>` по нему и не выводит владельца из текста callee (R68).
+    // `<Owner>::<member>` по нему и не выводит владельца из текста callee ([call.single-entity-and-axes]).
     TypeId staticOwner = INVALID_TYPE_ID;
     if (const auto* calleeIdent = (call.m_callee != nullptr) ? call.m_callee->as<IdentName>() : nullptr; calleeIdent != nullptr) {
         staticOwner = calleeIdent->resolvedStaticOwner;
@@ -1494,7 +1494,7 @@ void CallTyper::typeStaticMemberCall(CallExpr& call, const Symbol& s, TypeId exp
     if (staticOwner == INVALID_TYPE_ID && fdecl != nullptr) {
         staticOwner = fdecl->m_nativeOwner;
     }
-    // R66: scope-aware границы типовых параметров статического члена — область ОБЪЯВЛЕНИЯ члена.
+    // [call.scope-aware-bounds]: scope-aware границы типовых параметров статического члена — область ОБЪЯВЛЕНИЯ члена.
     BoundExtensionScope memberBoundScope = BoundExtensionScope::forSymbol(m_actx, s);
     const BoundFreeExtensionProvider memberFreeExtensions = memberBoundScope.provider();
     const bool named = ast::hasNamedArguments(call);
@@ -1578,7 +1578,7 @@ bool CallTyper::typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* 
     // Единственная сигнатура нативной функции: вырожденный набор кандидатов проходит через
     // единый финишер (CallSelection + CallResolution): эффективная сигнатура и идентичность
     // выбранного объявления материализуются всегда. Целевые C++-преобразования аргументов
-    // остаются делегированными целевому контракту (R4), но не отменяют факт выбора; арность
+    // остаются делегированными целевому контракту ([fact.delegated]), но не отменяют факт выбора; арность
     // проверяется единым предикатом (variadic допускает хвост).
     if (const TypeId singleRaw = s.type.getTypeId(); singleRaw != INVALID_TYPE_ID && s.overloads.size() == 1) {
         const TypeId singleSig = getUnqualifiedType(singleRaw);
@@ -1710,7 +1710,7 @@ void CallTyper::checkFormatArgs(CallExpr& call, const Symbol* sym) {
 // callee - строковый литерал (StrWChar/StrChar): вызов-формат. Способ форматирования определяется
 // явным префиксным атрибутом `@[format@]` (std::format) или `@[format("printf")@]` либо автоматически по содержимому
 // литерала (printf-конверсии vs `{...}`/`{$name}`); неоднозначность — диагностика с требованием
-// явного атрибута. Формат-вызов — обычный вызов выбранного callee (R68): формат-строка
+// явного атрибута. Формат-вызов — обычный вызов выбранного callee ([call.single-entity-and-axes]): формат-строка
 // материализуется АРГУМЕНТОМ 0 (`boundArguments`, для named-пересчёта текст литерала переписывается
 // `{$name}` → `{N}`), callee — синтетическое объявление `std::format` либо runtime-функция
 // `trust::formatPrintf` с валидной вариативной сигнатурой.

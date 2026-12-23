@@ -11,7 +11,7 @@
 :Base ::= :Class{
     @[virtual@]
     kind():TypeInfo := {
-        @return :$0;
+        return :$0;
     };
 };
 
@@ -25,7 +25,7 @@
     @print("derived_same={}\n", d1.kind() == d2.kind());
     @print("base_vs_derived_ne={}\n", b.kind() != d1.kind());
     @print("derived_diff_ne={}\n", d1.kind() != d2.kind());
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

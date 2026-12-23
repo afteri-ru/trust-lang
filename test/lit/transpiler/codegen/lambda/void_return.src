@@ -4,7 +4,7 @@
 # неаннотированный — C++ выводит void сам.
 @main() := {
     f := []() { };
-    g := []() : Void { @return; };
+    g := []() : Void { return; };
 }
 # CHECK: std::function<void()> f = []() {
 # CHECK: std::function<void()> g = []() -> void {

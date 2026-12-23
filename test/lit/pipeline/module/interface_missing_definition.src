@@ -7,7 +7,7 @@
 
 //--- main.src
 \lib();
-@main():Int32 := { @return f(); };
+@main():Int32 := { return f(); };
 
 //--- lib.src
 \lib {

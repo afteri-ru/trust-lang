@@ -1,5 +1,5 @@
 // test/unit/types/ref_conversion_test.cpp
-// R64: единый вход конверсии в позиции (`refConversionRule`) — полная матрица `RefType x RefType`
+// [reference.operation-contract]: единый вход конверсии в позиции (`refConversionRule`) — полная матрица `RefType x RefType`
 // согласована с таблицей `RefType x операция` и владельцем оси/ковариантности.
 
 #include "types/type/ref_conversion.hpp"

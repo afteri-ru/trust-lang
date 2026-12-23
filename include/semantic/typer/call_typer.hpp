@@ -24,7 +24,7 @@ class CallTyper : public TyperBase {
 
     void typeCallNode(CallExpr& call, TypeId expectedReturn = INVALID_TYPE_ID);
 
-    /// Заполнить факт выбора свободного расширения (R65/R68): выбор уже сделан (identity/effective
+    /// Заполнить факт выбора свободного расширения ([call.single-resolver]/[call.single-entity-and-axes]): выбор уже сделан (identity/effective
     /// сигнатура/bindings). Единая точка заполнения для extension-only пути и единого резолва
     /// `x.f(y)` (member ∪ extension). Возвращает тип результата (INVALID — не материализован).
     TypeId finishCall(CallExpr& call, const CallOutcome& out, std::vector<BoundArgument> boundNodes);
@@ -61,11 +61,11 @@ class CallTyper : public TyperBase {
     /// Единый отказ вызова: тип результата INVALID (диагностика уже выдана вызывающим).
     void failCall(CallExpr& call) const;
     /// `_iif_`/`_sizeof_`/`_alignof_`/`shared_from_this`/`to_shared`/... — встроенные компиляторные
-    /// операции (категория callee — запись `Callable`, R68). true — вызов обработан.
+    /// операции (категория callee — запись `Callable`, [call.single-entity-and-axes]). true — вызов обработан.
     bool typeIntrinsicCall(CallExpr& call);
-    /// Явная функциональная форма instance-метода `X::m(x, args)` (R65). true — обработан.
+    /// Явная функциональная форма instance-метода `X::m(x, args)` ([call.single-resolver]). true — обработан.
     bool typeQualifiedInstanceCall(CallExpr& call, TypeId expectedReturn);
-    /// Неявный вызов метода своего типа из тела (`m(args)`) — член скрывает внешнее имя (R65).
+    /// Неявный вызов метода своего типа из тела (`m(args)`) — член скрывает внешнее имя ([call.single-resolver]).
     /// true — вызов обработан.
     bool typeImplicitMemberCallIfAny(CallExpr& call, TypeId expectedReturn);
     /// Вызов TrustLang-функции по имени: набор перегрузок, named/default binding, многоточие,

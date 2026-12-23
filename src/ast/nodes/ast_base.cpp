@@ -368,7 +368,7 @@ std::string AstNodeAttr::dump(size_t indent) const {
     return AstNodeBase::dump(indent);
 }
 
-// AstNodeBase::trustContracts / hasTrustProperty - типизированный доступ к m_trust (R1).
+// AstNodeBase::trustContracts / hasTrustProperty - типизированный доступ к m_trust ([fact.owner]).
 // Фильтрация только TrustContract-узлов (без RTTI) - единый источник для потребителей.
 
 std::vector<const TrustContract*> AstNodeBase::trustContracts() const {

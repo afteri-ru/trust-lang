@@ -3,6 +3,6 @@
 # Подсказки горячести взаимоисключающи на одном объявлении (cost-model `Optimize`).
 @[hot@]
 @[cold@]
-f(x):Int32 := { @return 1; };
-@main():Int32 := { @return 0; };
+f(x):Int32 := { return 1; };
+@main():Int32 := { return 0; };
 # CHECK: error: attributes '@[hot@]' and '@[cold@]' are mutually exclusive on the same declaration

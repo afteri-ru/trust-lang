@@ -16,9 +16,9 @@ AccessSingleThread = %trust::AccessSingleThread { };
 AccessShared = %trust::AccessShared { };
 
 # Handle-API ссылочных видов (`shared`/`weak`): объявляется декларативно в `.src`
-# (R15/E19), регистрируется в builtin-overlay маркера вида (SharedHandle/WeakHandle).
+# ([builtin.contract-not-implementation]/[stdlib.package.builtin-implementation]), регистрируется в builtin-overlay маркера вида (SharedHandle/WeakHandle).
 # C++-типы (`std::shared_ptr<T>`/`std::weak_ptr<T>`/`AccessShared<T,Policy>`/`Weak<...>`) — целевые
-# факты `target` (R37); здесь — только сигнатуры.
+# факты `target` ([target.facts-owner]); здесь — только сигнатуры.
 # Единый предикат наличия/жизни — `has_value` (для `weak` — `!expired()`); кодоген сводит его к
 # `trust::has_value(x)` (см. `trusted-cpp.hpp`), без ветвления по виду ссылки.
 @[include("@stdlib/trusted-cpp.hpp")@]

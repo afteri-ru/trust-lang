@@ -6,10 +6,10 @@ S^ : StrChar := "abcdef";
 M : StrChar := "abcdef";
 @[thread_local@]
 T : StrChar := "abcdef";
-from_const(): StrSpan := { @return strSpanOf(S); };
-from_mutable(): StrSpan := { @return strSpanOf(M); };
-from_thread(): StrSpan := { @return strSpanOf(T); };
-@main(): Int32 := { @return 0; };
+from_const(): StrSpan := { return strSpanOf(S); };
+from_mutable(): StrSpan := { return strSpanOf(M); };
+from_thread(): StrSpan := { return strSpanOf(T); };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: derived view escapes its scope (returned); source 'M' is a mutable global
 # CHECK: error: derived view escapes its scope (returned); source 'T' is a mutable global

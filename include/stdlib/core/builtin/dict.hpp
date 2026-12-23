@@ -38,7 +38,7 @@
 #include <string_view>
 #endif
 
-// Носитель универсального значения (`trust::Any`) — ЕДИНЫЙ владелец (R1) в рантайме;
+// Носитель универсального значения (`trust::Any`) — ЕДИНЫЙ владелец ([fact.owner]) в рантайме;
 // доставляется пакетом как include/trust/any.hpp. Приносит Rational/BigInteger (быстрая ветка
 // variant) и единое определение контракта представления TypeId/QualType.
 #include "trust/any.hpp"

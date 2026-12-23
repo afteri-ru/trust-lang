@@ -70,7 +70,7 @@ grep -qE '^(struct|class) demo::Widget' module.cppt && fail "native class must n
 cat > client.src <<'CLIENT'
 \client;
 \trust_multistd();
-@main():Int32 := { $w: demo::Widget := 0; $n: Int32 := $w.always(); @return $n; }
+@main():Int32 := { $w: demo::Widget := 0; $n: Int32 := $w.always(); return $n; }
 CLIENT
 "$TRUSTC" -q --cpp-standard c++20 --emit-cpp -I. client.src -o client.cppt || fail "importing module is unusable by a client"
 grep -q 'demo::Widget w' client.cppt || fail "client must use the native C++ type directly"
@@ -81,7 +81,7 @@ grep -q 'demo::Widget w' client.cppt || fail "client must use the native C++ typ
 cat > client20.src <<'CLIENT20'
 \client20;
 \trust_multistd();
-@main():Int32 := { $w: demo::Widget := 0; $n: Int32 := $w.since20(); @return $n; }
+@main():Int32 := { $w: demo::Widget := 0; $n: Int32 := $w.since20(); return $n; }
 CLIENT20
 set +e
 "$TRUSTC" -q --cpp-standard c++17 --emit-cpp -I. client20.src -o client20.cppt 2> client20.err
@@ -124,9 +124,9 @@ cat > attrs_client.src <<'CLIENT'
 \attrs_client;
 \trust_attrs();
 :Derived ::= :attrs::Service {
-    @[override@] run(value:Int32):Int32 := { @return value + 1; };
+    @[override@] run(value:Int32):Int32 := { return value + 1; };
 };
-@main():Int32 := { $d: Derived := 0; @return $d.run(2); }
+@main():Int32 := { $d: Derived := 0; return $d.run(2); }
 CLIENT
 "$TRUSTC" -q --cpp-standard c++20 --emit-cpp -I. attrs_client.src -o attrs_client.cppt || fail "client must override a native virtual method"
 
@@ -149,7 +149,7 @@ grep -q '@\[include("std_window.hpp", "c++17")@\]' trust_windowed.src || fail "h
 cat > window_client.src <<'CLIENT'
 \window_client;
 \trust_windowed();
-@main():Int32 := { $v: windowed::Value := 0; $n: Int32 := $v.get(); @return $n; }
+@main():Int32 := { $v: windowed::Value := 0; $n: Int32 := $v.get(); return $n; }
 CLIENT
 set +e
 "$TRUSTC" -q --cpp-standard c++11 --emit-cpp -I. window_client.src -o window11.cppt 2> window11.err
@@ -179,7 +179,7 @@ grep -q '\.peek(): @\[reftype("ptr")@\] T := \.\.\.;' trust_tpl.src || fail "tem
 cat > template_client.src <<'CLIENT'
 \template_client;
 \trust_tpl();
-@main():Int32 := { $b: tmpl::Box<Int32> := 0; $v: Int32 := $b.get(); @return $v; }
+@main():Int32 := { $b: tmpl::Box<Int32> := 0; $v: Int32 := $b.get(); return $v; }
 CLIENT
 "$TRUSTC" -q --cpp-standard c++20 --emit-cpp -I. template_client.src -o template_client.cppt || fail "template client"
 grep -q 'tmpl::Box<int32_t> b' template_client.cppt || fail "template client must instantiate the native template"

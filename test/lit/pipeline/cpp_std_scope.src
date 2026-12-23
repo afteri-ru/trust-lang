@@ -5,14 +5,14 @@
 
 ns:: {
     @[cpp_std("c++20")@]
-    uses_scope(x:Int32):Int32 := { @return x; };
+    uses_scope(x:Int32):Int32 := { return x; };
 
     @[cpp_std("c++11")@]
-    local_ok(x:Int32):Int32 := { @return x; };
+    local_ok(x:Int32):Int32 := { return x; };
 };
 
 g():Int32 := {
-    @return ns::uses_scope(3) + ns::local_ok(4);
+    return ns::uses_scope(3) + ns::local_ok(4);
 };
 # CHECK: uses_scope requires c++20 or newer, but the target C++ standard is c++17
 # CHECK-NOT: local_ok requires

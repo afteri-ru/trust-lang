@@ -80,7 +80,7 @@ TypeId StructuralInterner::instantiateTensorMethod(TypeId objType, TypeId templa
         elem = m_read.getType(type_generic::Auto);
     }
     // `:Tensor`/`:SparseTensor` объявлены в `.src` как нативные шаблоны с именованным `Elem`
-    // (единый template-путь, R57): подстановка — по именованному параметру владельца, без
+    // (единый template-путь, [naming.generic-vs-concrete]): подстановка — по именованному параметру владельца, без
     // абстрактного sentinel `TemplateParam`.
     return substituteNativeTemplateArgs(m_read.store().desugaredTypeId(objType), {elem}, templateFuncType);
 }
@@ -100,7 +100,7 @@ TypeId StructuralInterner::getOrCreateNativeTemplateType(TypeId templateOf, std:
     // Репрезентация ИНСТАНСА — производная от ОБЪЯВЛЕННОГО kind маркера (внутренний факт реализации,
     // единая точка): группа инстанса = группа маркера; `Data` и канонизация ЭЛЕМЕНТА — по объявленному
     // контракту кодирования группы (`isCharStringFamilyGroup`: Data = код семейства, элемент
-    // канонизируется; иначе Data = 1, алиас элемента номинален — R21).
+    // канонизируется; иначе Data = 1, алиас элемента номинален — [identity.two-domains]).
     const Group markerGroup = typeGroupOf(canonicalTpl);
     const bool familyInstance = isCharStringFamilyGroup(markerGroup);
     for (const TypeId c : args) {
@@ -110,7 +110,7 @@ TypeId StructuralInterner::getOrCreateNativeTemplateType(TypeId templateOf, std:
         args[0] = getUnqualifiedType(m_read.store().desugaredTypeId(args.front()));
     }
     // Хвостовые ОПУЩЕННЫЕ типовые аргументы заполняются ОБЪЯВЛЕННЫМИ дефолтами (`.src`-декларация,
-    // напр. `<Elem, Alloc = allocator<Elem>>` в `string.src`): ЕДИНАЯ точка заполнения (R1/R2);
+    // напр. `<Elem, Alloc = allocator<Elem>>` в `string.src`): ЕДИНАЯ точка заполнения ([fact.owner]/[fact.single-derivation]);
     // дефолт — тип-паттерн, зависящий от более ранних параметров, поэтому подставляем выбранные.
     {
         const std::vector<TypeId>& params = m_read.store().nativeTemplateParamsOf(canonicalTpl);
@@ -184,7 +184,7 @@ TypeId StructuralInterner::substituteNativeTemplateArgs(TypeId canonical, const 
     if (params.empty()) {
         return target;
     }
-    // Абстрактный МАРКЕР обобщённого шаблона (`:Vector`/`:Array`/…, args пусты, R57): типовые
+    // Абстрактный МАРКЕР обобщённого шаблона (`:Vector`/`:Array`/…, args пусты, [naming.generic-vs-concrete]): типовые
     // аргументы не выведены — подставляем ВСЕ типовые параметры sentinel'ом `Auto` (методы
     // обобщённого типа резолвятся без специализации; элемент неизвестен). Иначе инстанциация
     // метода на голом маркере возвращала бы INVALID («cannot be instantiated»).
@@ -275,7 +275,7 @@ TypeId StructuralInterner::getOrCreateTypeSetType(std::string_view name, const s
     EXPECT(!branches.empty() && "getOrCreateTypeSetType: a type set must have at least one branch");
     // Образец СТРУКТУРНОЙ проверки (root ветки ИЛИ конъюнкт группы) обязан быть записью-КЛАССОМ
     // (методы как требования), литеральным требованием (`RequirementTypeData`) либо системным
-    // интерфейсом-core. ЕДИНЫЙ предикат для root и конъюнктов (R1).
+    // интерфейсом-core. ЕДИНЫЙ предикат для root и конъюнктов ([fact.owner]).
     const auto structuralPatternOk = [&](TypeId type) {
         const TypeId canon = m_read.store().desugaredTypeId(type);
         if (m_read.store().getTypeDataAs<RequirementTypeData>(canon) != nullptr) {
@@ -437,7 +437,7 @@ TypeId StructuralInterner::getOrCreateRecordSpecialization(TypeId templateId, st
         children.push_back(TypeKeyChild{arg});
     }
     // Идентичность совпадает с неявной инстанциацией `(template, args)`: интернирование даёт ОДИН
-    // TypeId на обе формы (R1 — специализация не второй владелец факта, а его явное определение).
+    // TypeId на обе формы ([fact.owner] — специализация не второй владелец факта, а его явное определение).
     const TypeKind kind = makeTypeKind(typeGroupOf(tmpl), 1);
     const TypeId id = getOrCreateStructuralType("", kind, std::move(children), RecordTypeData{{}, {}, tmpl, args});
     if (TypeDescriptor* desc = m_store.writableDescriptor(id); desc != nullptr) {
@@ -454,7 +454,7 @@ TypeId StructuralInterner::getOrCreateRecordTemplateInstance(TypeId templateId, 
     for (const TypeId a : args) {
         EXPECT(isUnqualifiedType(a) && "getOrCreateRecordTemplateInstance: template arg must not carry type-state flags");
     }
-    // R26: защита от циклов и лимит глубины. Инстанциация регистрируется в таблице ДО
+    // [instantiation.first-class]: защита от циклов и лимит глубины. Инстанциация регистрируется в таблице ДО
     // подстановки полей (placeholder): невладеющие/ссылочные поля (`weak`/`ptr`/`ref`/`shared`)
     // легально ссылаются на собственную инстанциацию и должны резолвиться в тот же TypeId;
     // цикл ПО ЗНАЧЕНИЮ (поле с identity самой инстанциации) диагностируется ниже явно.
@@ -490,7 +490,7 @@ TypeId StructuralInterner::getOrCreateRecordTemplateInstance(TypeId templateId, 
     }
 
     // Placeholder-инстанциация: регистрируется до подстановки полей, чтобы рекурсивные
-    // ссылки на неё (weak/shared/ptr/ref) попадали в тот же TypeId (R26/R1).
+    // ссылки на неё (weak/shared/ptr/ref) попадали в тот же TypeId ([instantiation.first-class]/[fact.owner]).
     TypeKind instanceKind = makeTypeKind(typeGroupOf(tmpl), 1);
     const TypeId placeholderId = getOrCreateStructuralType("", instanceKind, children, RecordTypeData{{}, {}, tmpl, args});
     if (placeholderId == INVALID_TYPE_ID) {
@@ -503,7 +503,7 @@ TypeId StructuralInterner::getOrCreateRecordTemplateInstance(TypeId templateId, 
         }
         if (pdesc->specializationKind == TemplateSpecializationKind::kExplicitSpecialization ||
             pdesc->specializationKind == TemplateSpecializationKind::kImplicitInstantiation) {
-            return placeholderId; // уже объявленная специализация/готовая инстанциация (R1)
+            return placeholderId; // уже объявленная специализация/готовая инстанциация ([fact.owner])
         }
     }
 
@@ -517,10 +517,10 @@ TypeId StructuralInterner::getOrCreateRecordTemplateInstance(TypeId templateId, 
     fields.reserve(rawFields.size());
     for (const auto& f : rawFields) {
         // Тип поля - QualType: подставляем identity, квалификаторы (const) сохраняем. Доступ и ключ
-        // объявления поля (DeclId) — проекция того же объявления шаблона (R14).
+        // объявления поля (DeclId) — проекция того же объявления шаблона ([fact.no-ordinal-coupling]).
         const TypeId substituted = trust::substituteTypeParams(TypeWriteContext{m_read, *this}, mapping, f.type.getTypeId());
         if (substituted == INVALID_TYPE_ID) {
-            return INVALID_TYPE_ID; // диагностику выдал вложенный запрос инстанциации (R9/R16)
+            return INVALID_TYPE_ID; // диагностику выдал вложенный запрос инстанциации ([diag.fail-closed]/[representation.single-entry])
         }
         // Цикл ПО ЗНАЧЕНИЮ (поле — сама инстанциация без ссылочной обёртки) невыразим в C++;
         // ссылочные виды (weak/ptr/ref/shared) допустимы (циклы shared проверяет ref_cycle).
@@ -546,7 +546,7 @@ TypeId StructuralInterner::getOrCreateRecordTemplateInstance(TypeId templateId, 
     for (const BaseClass& b : tmplBases) {
         const TypeId baseType = trust::substituteTypeParams(TypeWriteContext{m_read, *this}, mapping, b.type);
         if (baseType == INVALID_TYPE_ID) {
-            return INVALID_TYPE_ID; // диагностику выдал вложенный запрос инстанциации (R9/R16)
+            return INVALID_TYPE_ID; // диагностику выдал вложенный запрос инстанциации ([diag.fail-closed]/[representation.single-entry])
         }
         if (getUnqualifiedType(baseType) == placeholderId) {
             m_failedInstantiationCycles.insert(instanceKey);
@@ -593,7 +593,7 @@ TypeId StructuralInterner::materializeRecordInstanceMembers(TypeId id) {
         return id; // memo: члены уже материализованы (повторный доступ не дублирует)
     }
     // Методы специализации — ТЕ ЖЕ объявления шаблона: `MethodInfo` хранит только ИНДЕКСЫ
-    // (`CallableId`) в едином реестре (R68/D-C2); эффективная сигнатура для инстанса получается
+    // (`CallableId`) в едином реестре ([call.single-entity-and-axes]/D-C2); эффективная сигнатура для инстанса получается
     // подстановкой при проекции `MethodRef` (`substituteRecordInstanceSignature`), а не копией
     // записей в дескриптор.
     desc->methods = tdesc->methods;

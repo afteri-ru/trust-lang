@@ -11,8 +11,8 @@
 //--- main.src
 \lib_a();
 \lib_b();
-take(a: a::Point, b: b::Point):Int32 := { @return 0; };
-@main():Int32 := { @return 0; };
+take(a: a::Point, b: b::Point):Int32 := { return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib_a.src
 \lib_a;

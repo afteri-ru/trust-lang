@@ -10,13 +10,13 @@
     s: StrChar := "abc";
     it : IterRandomAccess<Char> := s.chars();
     n := 0;
-    @while( it ) {
+    while( it ) {
         ch := *it;
         n += 1;
         ++it;
     };
     @print("n={}\n", n);
-    @return 0;
+    return 0;
 }
 
 # GEN: from_string_main_(

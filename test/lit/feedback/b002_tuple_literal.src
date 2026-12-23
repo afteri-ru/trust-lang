@@ -4,6 +4,6 @@
 # как кортеж (генерируется `trust::makeTuple(...)`), а не как `trust::Dict`.
 \std();
 @[export("legacy::pair")@]
-pair(): Tuple(:Int32, :Int32) := { @return (1, 2,); };
-@main(): Int32 := { @return 0; };
+pair(): Tuple(:Int32, :Int32) := { return (1, 2,); };
+@main(): Int32 := { return 0; };
 # CHECK: makeTuple(1, 2)

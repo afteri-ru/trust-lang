@@ -9,7 +9,7 @@
 \ns_lib_fb();
 Sass:: {
     User ::= :Box { y: Int32 := 2; };
-    run(): Int32 := { @return helper(); };
+    run(): Int32 := { return helper(); };
 };
 
 # CHECK: error: unknown base type 'Box'

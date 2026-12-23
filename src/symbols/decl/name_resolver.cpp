@@ -32,7 +32,8 @@ bool isEntryOfModule(const StorageKey& key, ModuleIndex module) noexcept {
 void ensureOverloadView(Symbol& symbol, std::string_view namespacePath, CallableRegistry& callables) {
     if (symbol.overloads.empty() && symbol.decl != nullptr && symbol.decl->is<FuncDecl>()) {
         const DeclId id = declarationIdOf(*symbol.decl);
-        EXPECT(id.isValid() && "ensureOverloadView: function symbol declaration has no DeclId (R23/R68)");
+        EXPECT(id.isValid() &&
+               "ensureOverloadView: function symbol declaration has no DeclId ([identity.declaration-determinism]/[call.single-entity-and-axes])");
         if (!callables.contains(id)) {
             callables.add(callableOverloadOfDecl(symbol.decl, symbol.type.getTypeId(), CallableParamInfo{}, internText(namespacePath)));
         }

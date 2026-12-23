@@ -49,7 +49,7 @@ void checkFunctionalAttributeCarrier(Context& ctx, const AstNodeBase& node);
 
 /// Метод объявляет виртуальность: `@[virtual@]`/`@[override@]`/`@[final@]` (любой из них делает
 /// метод виртуальным). ЕДИНЫЙ предикат для регистрации в MethodTable, проверок полиморфизма и
-/// проходов эффектов — перечень атрибутов не дублируется у потребителей (R1/R2).
+/// проходов эффектов — перечень атрибутов не дублируется у потребителей ([fact.owner]/[fact.single-derivation]).
 [[nodiscard]] bool methodDeclaresVirtual(const AttrPool& attrs, const AstNodeAttr& node);
 
 } // namespace semantic

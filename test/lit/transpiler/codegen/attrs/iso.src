@@ -1,13 +1,13 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # ISO-атрибуты: [[nodiscard]]/[[deprecated]]/[[maybe_unused]]/[[no_unique_address]]/[[likely]].
-@[nodiscard("use it")@] f(x:Int32):Int32 := { @return x; };
+@[nodiscard("use it")@] f(x:Int32):Int32 := { return x; };
 # CHECK: {{\[\[}}nodiscard("use it"){{\]\]}} {{.*}} int32_t f(int32_t x)
 
-@[deprecated@] old():Int32 := { @return 1; };
+@[deprecated@] old():Int32 := { return 1; };
 # CHECK: {{\[\[}}deprecated{{\]\]}} {{.*}} int32_t old()
 
-@[maybe_unused@] g(x:Int32):Int32 := { @return x; };
+@[maybe_unused@] g(x:Int32):Int32 := { return x; };
 # CHECK: {{\[\[}}maybe_unused{{\]\]}} {{.*}} int32_t g(int32_t x)
 
 :Empty ::= :Struct{ v:Int32 := _; };
@@ -32,14 +32,14 @@
 @[maybe_unused@] mv:Int32 := 0;
 # CHECK: {{\[\[}}maybe_unused{{\]\]}} int32_t mv = 0;
 
-iface():Int32 := { y := 1; [y > 0] @[likely@] --> { y = 2; }; @return y; };
+iface():Int32 := { y := 1; [y > 0] @[likely@] --> { y = 2; }; return y; };
 # CHECK: if (y > 0) {{\[\[}}likely{{\]\]}} {
 
-iface2():Int32 := { z := 1; [z > 0] @[unlikely@] --> { z = 2; }; @return z; };
+iface2():Int32 := { z := 1; [z > 0] @[unlikely@] --> { z = 2; }; return z; };
 # CHECK: if (z > 0) {{\[\[}}unlikely{{\]\]}} {
 
 iface3(a:Int32, b:Int32):Int32 := {
-    [a > 0] @[likely@] --> { @return 1; } , [b > 0] @[unlikely@] --> { @return 2; } , [...] --> { @return 3; };
+    [a > 0] @[likely@] --> { return 1; } , [b > 0] @[unlikely@] --> { return 2; } , [...] --> { return 3; };
 };
 # CHECK: if (a > 0) {{\[\[}}likely{{\]\]}} {
 # CHECK: } else if (b > 0) {{\[\[}}unlikely{{\]\]}} {

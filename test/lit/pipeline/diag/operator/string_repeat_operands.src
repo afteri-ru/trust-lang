@@ -8,7 +8,7 @@
     c := a * b;
     n := 2;
     n *= a;
-    @return 0;
+    return 0;
 };
 # CHECK: error: string repetition '*' requires a string and an integer count
 # CHECK: error: string repetition '*=' requires a string and an integer count

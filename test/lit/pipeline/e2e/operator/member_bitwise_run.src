@@ -21,7 +21,7 @@
     a : V := :V(6);
     b : V := :V(3);
     @print("and={} or={} xor={} shl={} shr={}\n", a .&. b, a .|. b, a .^. b, a .<. b, a .>>. b);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

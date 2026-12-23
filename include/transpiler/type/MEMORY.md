@@ -10,7 +10,7 @@
 `TypeNameResolver` — рендеринг C++-имени и проекция контракта; `TypeIncludeCollector` —
 include/link/POD-проверки (два соседних владельца без промежуточного фасада). `resolveCppTypeId` диспетчеризует по единственному дискриминатору — альтернативе
 `TypeData` (`std::visit`, необработанный вариант не компилируется). `CppTypeRenderer` — номинальный
-C++-рендерер (`transpiler/type`, R37): `render(TypeId/QualType)` строит
+C++-рендерер (`transpiler/type`, [target.facts-owner]): `render(TypeId/QualType)` строит
 C++-представление из публичных аксессоров `TypeReadModel` (форма — `types`) и порта целевых фактов
 `TypeCppFactsView` (карта фактов из `target` + языковые предикаты адресации `types`).
 
@@ -34,12 +34,12 @@ C++-представление из публичных аксессоров `Typ
   const by-value параметра из типа функции ([dcl.fct]/5), поэтому эмиссия единообразна и безвредна. Проверка:
   `transpiler/codegen/type/const_target_refkinds.src`.
 - **⚠ Тип из аннотации — `std::optional`:** `emitTypeNameForNode` возвращает `nullopt`, только когда
-  типа-аннотации нет; невыразимый тип — нарушение контракта семантики (ICE, R62), не диагностика кодогена.
+  типа-аннотации нет; невыразимый тип — нарушение контракта семантики (ICE, [codegen.not-validator]), не диагностика кодогена.
 - **⚠ Квалификаторы аннотации/переменной материализованы семантикой:** `IdentType::resolvedState` и
   `VarDecl::inferredType`; кодоген НЕ применяет reftype повторно.
 - **C++-имя типа — два слоя (оба в кодогене):** `CppTypeRenderer::render` — НОМИНАЛЬНОЕ имя
   (`types`-данные + факты); `resolveCppTypeId` — понижение КОНСТРУКЦИЙ (`std::tuple`/`vector`/`array`,
-  `std::variant`, `trust::Tensor`/`Range`, native-template) + include on-use; отказ рендера — ICE (R62). Для типа с
+  `std::variant`, `trust::Tensor`/`Range`, native-template) + include on-use; отказ рендера — ICE ([codegen.not-validator]). Для типа с
   номинальным фактом резолвер ДЕЛЕГИРУЕТ имя рендереру (simple/function/ref/record/enum/variant/template-param/
   string/native-class). Диспетчеризация — исчерпывающий `std::visit`: новый вариант не компилируется без
   renderer'а. `CppTypeRenderer::render` — всегда qualified; резолвер НЕ манглит вручную. Контракт слоёв —
@@ -48,7 +48,7 @@ C++-представление из публичных аксессоров `Typ
   уже готовый C++-путь через единый целевой кодек `target/cpp_name_codec.hpp` (scope-aware
   extension-namespace-сегмент получает `$`; маркеры `::`/пустые сегменты отбрасывает сам кодек).
   `OutputState::qualifiedCppName` только конкатенирует стек с коротким именем;
-  отдельного «нормализатора» пути нет (R5: один кодек, одно применение).
+  отдельного «нормализатора» пути нет ([fact.canonicalizer]: один кодек, одно применение).
   Роли сегментов типа (class-scope vs namespace) — `TypeStore::scopeRoles`; extension-предикат —
   `TypeReadModel::hasCppTypeInScope(prefix, name)` (scope-aware, не плоский поиск по имени).
 - **Граница контракта `trust::Any` — `toRuntimeType`:** элемент несёт `QualType` целиком, identity встроенных
@@ -57,7 +57,7 @@ C++-представление из публичных аксессоров `Typ
 - **⚠ Абстрактные builtin-маркеры без конкретики** (параметр/поле/возврат без инициализатора): пользовательские
   позиции диагностирует семантика (`representation_checks`); кодоген-слой рендерит маркеры нативных шаблонов
   (`:Vector`/`:Array`/`:Range`/`:Str`/`:Optional` → `renderNativeTemplate`), `:Tensor`/`:SparseTensor` — отдельная
-  ветка (LibTorch), прочие — ICE при нарушении контракта (R62). С инициализатором тип конкретизируется семантикой.
+  ветка (LibTorch), прочие — ICE при нарушении контракта ([codegen.not-validator]). С инициализатором тип конкретизируется семантикой.
 - **Нативные шаблоны-типы:** `TemplateFlag` (TypeKind бит 27) + группа значения → `cppTemplate<argsCpp>` + инклуд on-use; тип-конструктор НЕ
   эмитится как C++-функцию. `nativeTemplateCppName` требует альтернативу `NativeTemplateTypeData`
   (`EXPECT`): иной `TypeData` — нарушение дискриминатора, пустое имя молча попало бы в артефакт.
@@ -79,7 +79,7 @@ C++-представление из публичных аксессоров `Typ
   шаблона и include вида — целевые факты `target` (`TypeCppFacts::refCppTemplateOf`/`refIncludesOf`), sync
   композируется по РЕАЛЬНЫМ типам реестра, строки имён не передаются.
 - **Include значения-функции — целевой факт `target`:** `preprocIncludesOf` берёт его
-  через `TargetContract::functionValueIncludes()` (R37).
+  через `TargetContract::functionValueIncludes()` ([target.facts-owner]).
 - **⚠ include/link namespace-области — не факт типа:** для эмитируемых объявлений их несёт активный
   стек `EmissionAccumulators` (ставит `ScopeIntegrationGuard` в `visit_ScopeBlock`), который
   `collectInclude`/`collectLinkLib` складывает с атрибутами объявления. Для on-use типа (импорт)

@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R68/R65: диагностика неоднозначности вызова в member-форме идёт единым маппингом
+# [call.single-entity-and-axes]/[call.single-resolver]: диагностика неоднозначности вызова в member-форме идёт единым маппингом
 # `OverloadResolution::Failure → диагностика` (без ICE и без молчаливого выбора перегрузки).
 \std();
 :M ::= :Class{
@@ -12,7 +12,7 @@
     x : Int8 := 3;
     y : Int8 := 4;
     @print("{}\n", m.f(x, y));
-    @return 0;
+    return 0;
 };
 
 # CHECK-NOT: internal compiler error

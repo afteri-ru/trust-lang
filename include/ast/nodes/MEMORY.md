@@ -17,8 +17,8 @@
   `Decl::declId()`. У `TypeDecl` с телом приоритет всегда у объявления-ребёнка (одна идентичность на
   объявление). Вычисление идентичности по адресу запрещено; синтетика получает `DeclId` только через
   `location::syntheticDeclId` (детерминированный ключ, зарезервированный диапазон).
-- **⚠ Выбор вызова, аргументные факты и план рантайм-выбора — единственные факты на узле вызова:** `CallResolution callResolution` (аргументные факты: `boundArguments`, `argumentCasts`, `templateArguments`, `isExplicitTemplateArgsRequired`, `isNativeOverloadResolved`; поля приватны, чтение только через аксессоры, запись — писательский API семантики; писатель — семантика; на `CallExpr`/`Binary`/`RefTakeExpr`/`RefMakeExpr`/`DictLiteralNode`) и `CallSelection selection` на `CallExpr`/`Binary` (вкл. `MemberAccess`)/`RefTakeExpr`/`DictLiteralNode` (`callee` — `CallableId`=`DeclId` выбранной сущности, зарегистрированной в `CallableRegistry` (`CallableOverload` либо `BuiltinOp`), `effectiveSignature` — эффективная сигнатура, `axes` — ортогональные оси формы вызова (`CallAxes`: `CallSyntax` — direct/dot/explicit-instance/qualified-static/explicit-template; `CallCalleeKind` — function/operator/conversion/constructor/aggregate/indirect; метод — `function` с `methodOwner`; ctor включает альтернативу `:Variant`; `aggregate` — без callable; `indirect` — callee-выражение), `methodOwner` — владелец объявления метода (для qualified-static — тип-владелец статического члена); писатель — семантика через единый writer-API (`applyCallSelection` для именуемой формы, `applyAggregateSelection`/`applyIndirectSelection` — без `callee`, `finalizeResolvedCall` — из `CallOutcome`), прямые присваивания полей `selection` запрещены, кодоген читает); `RuntimeDispatchPlan runtimeDispatch` (R67: `kind` `kVariant`/`kTypeSet`, альтернативы с `alternativeIndex` в носителе, `axes` — те же оси, `decl` — `CallableId` реализации, `methodOwner`, `argumentCasts`, `templateArguments`; строкового `callee` нет; писатель — `semantic::planClosedDispatch`, читатель — `transpiler`). Второго представления формы нет. Оси описывают ТОЛЬКО форму выражения/проекции вызова (имя по `DeclId` или callee-выражение для `isValueCalleeCall`); категория callee (объявленная перегрузка либо builtin-операция: intrinsic/runtime-символ) читается из записи `Callable` по `DeclId` (`builtinOpOf`), а не из осей (R68); tensor-методы, call-operator и variant-конструктор — синтетические `CallableOverload`-объявления, `std::format` — синтетическое объявление с `signatureDependent`; понижение аргументов (print/format/варargs-runtime) — факт записи `Callable` (`argumentLowering`). `IdentName::resolvedDecl` — узел объявления для value-ссылок/имени; `resolvedBuiltin` — идентичность встроенной вызываемой операции (`DeclId` дескриптора каталога); `resolvedStaticOwner` — тип-владелец квалифицированного члена `Type::member` (статическая ссылка/вызов и явная instance-форма).
-- **⚠ `CallResolution::boundArguments` — записи `BoundArgument{value, defaultDecl}` (R14):** узел значения
+- **⚠ Выбор вызова, аргументные факты и план рантайм-выбора — единственные факты на узле вызова:** `CallResolution callResolution` (аргументные факты: `boundArguments`, `argumentCasts`, `templateArguments`, `isExplicitTemplateArgsRequired`, `isNativeOverloadResolved`; поля приватны, чтение только через аксессоры, запись — писательский API семантики; писатель — семантика; на `CallExpr`/`Binary`/`RefTakeExpr`/`RefMakeExpr`/`DictLiteralNode`) и `CallSelection selection` на `CallExpr`/`Binary` (вкл. `MemberAccess`)/`RefTakeExpr`/`DictLiteralNode` (`callee` — `CallableId`=`DeclId` выбранной сущности, зарегистрированной в `CallableRegistry` (`CallableOverload` либо `BuiltinOp`), `effectiveSignature` — эффективная сигнатура, `axes` — ортогональные оси формы вызова (`CallAxes`: `CallSyntax` — direct/dot/explicit-instance/qualified-static/explicit-template; `CallCalleeKind` — function/operator/conversion/constructor/aggregate/indirect; метод — `function` с `methodOwner`; ctor включает альтернативу `:Variant`; `aggregate` — без callable; `indirect` — callee-выражение), `methodOwner` — владелец объявления метода (для qualified-static — тип-владелец статического члена); писатель — семантика через единый writer-API (`applyCallSelection` для именуемой формы, `applyAggregateSelection`/`applyIndirectSelection` — без `callee`, `finalizeResolvedCall` — из `CallOutcome`), прямые присваивания полей `selection` запрещены, кодоген читает); `RuntimeDispatchPlan runtimeDispatch` ([call.runtime-dispatch]: `kind` `kVariant`/`kTypeSet`, альтернативы с `alternativeIndex` в носителе, `axes` — те же оси, `decl` — `CallableId` реализации, `methodOwner`, `argumentCasts`, `templateArguments`; строкового `callee` нет; писатель — `semantic::planClosedDispatch`, читатель — `transpiler`). Второго представления формы нет. Оси описывают ТОЛЬКО форму выражения/проекции вызова (имя по `DeclId` или callee-выражение для `isValueCalleeCall`); категория callee (объявленная перегрузка либо builtin-операция: intrinsic/runtime-символ) читается из записи `Callable` по `DeclId` (`builtinOpOf`), а не из осей ([call.single-entity-and-axes]); tensor-методы, call-operator и variant-конструктор — синтетические `CallableOverload`-объявления, `std::format` — синтетическое объявление с `signatureDependent`; понижение аргументов (print/format/варargs-runtime) — факт записи `Callable` (`argumentLowering`). `IdentName::resolvedDecl` — узел объявления для value-ссылок/имени; `resolvedBuiltin` — идентичность встроенной вызываемой операции (`DeclId` дескриптора каталога); `resolvedStaticOwner` — тип-владелец квалифицированного члена `Type::member` (статическая ссылка/вызов и явная instance-форма).
+- **⚠ `CallResolution::boundArguments` — записи `BoundArgument{value, defaultDecl}` ([fact.no-ordinal-coupling]):** узел значения
   невладеющий; `defaultDecl` валиден ⇔ аргумент подставлен из default-выражения объявления. Кодоген
   эмитит для такого слота вызов аксессора (не выражение). Единая проекция — `ast/value_slots.hpp`.
   Материализованный формат-вызов хранит формат-строку как `boundArguments[0]` (ссылка на узел callee:
@@ -66,26 +66,26 @@
   `kRuntimeInterface` — method-таблица `<~`/`<~~`; `kRuntimeName` — строковое имя; `kUnclassified` — ошибка.
   `pattern` — КАНОНИЧЕСКИЙ TypeId образца.
 - **⚠ Type-ветви `match` — тот же план на КАЖДЫЙ паттерн:** `MatchCase::patterns` — один контейнер
-  записей `MatchCasePattern{node, check}` (R14); семантика пишет `check`, кодоген только читает. `~~`/`~~~`
+  записей `MatchCasePattern{node, check}` ([fact.no-ordinal-coupling]); семантика пишет `check`, кодоген только читает. `~~`/`~~~`
   динамической формы не имеют; `<~`/`<~~` динамически требуют method-таблицы.
 - **⚠ Биндинг `case(x:T)` — запись паттерна `MatchCasePattern::binding` (`VarDecl`, слот `Internal`) +
-  `MatchNarrowForm`:** связь «паттерн ↔ биндинг ↔ план» — одна запись (R14). Форму извлечения
+  `MatchNarrowForm`:** связь «паттерн ↔ биндинг ↔ план» — одна запись ([fact.no-ordinal-coupling]). Форму извлечения
   (`dynamic_cast`/`std::get_if`/`ptr`/`shared`) пишет ТОЛЬКО семантика (`analyzeMatchBindings`), кодоген
-  читает (R1/R2); биндинг допустим лишь в одиночном номинальном `~`-паттерне, источник — значение/ссылка/
+  читает ([fact.owner]/[fact.single-derivation]); биндинг допустим лишь в одиночном номинальном `~`-паттерне, источник — значение/ссылка/
   `ptr`/`shared` (не `:Any`). `VarDecl::m_isMatchBinding` → `initKind()==Bound` (значение даёт конструкция).
 - **Переполнение — `Binary::m_overflowCheck`:** классифицирует семантика, кодоген читает; `nullopt` — вне
   класса, `true` — знаковая машинная.
 - **⚠ `CallExpr::selection.effectiveSignature` — ЭФФЕКТИВНАЯ сигнатура вызова** (подставленные типы, пак развёрнут):
   авторитетна для арности/типизации и — через `argumentCasts` — для приведения аргументов. Ставится и для
   МЕТОДОВ; `boundArguments` — элементы `CallArgument::m_value` в порядке параметров (кодоген читает `boundArguments`).
-- **⚠ Оси формы вызова `CallAxes` — валидность комбинации (R68):** `isValidCallAxes(axes)` — не-именуемые формы
+- **⚠ Оси формы вызова `CallAxes` — валидность комбинации ([call.single-entity-and-axes]):** `isValidCallAxes(axes)` — не-именуемые формы
   (operator/conversion/constructor/aggregate/indirect) существуют ТОЛЬКО с `CallSyntax::kDirect`; `kFunction`
   допускает все syntax. Оси строятся ТОЛЬКО именованными фабриками (`directFunctionAxes`/`dotFunctionAxes`/
   `operatorCallAxes`/…); `verifyTypedAst` проверяет валидность.
 - **⚠ `CallResolution::argumentCasts` (CallExpr/Binary/DictLiteralNode/RefTakeExpr/RuntimeDispatchAlternative) — материализованные цели неявных конверсий** (`materializeArgCasts`); эмиттеры печатают строго по слотам.
 - **⚠ Оператор-объявление — `FuncDecl` с `m_isOperator`;** отдельных kind/классов нет, идентичность —
   системное имя. `_..._` зарезервировано. Факт «выбранный оператор» — единый факт выбора `CallSelection`
-  (R1/R2/R68): `callee` (`DeclId`), `effectiveSignature`, оси `axes.calleeKind=kOperator` (member vs free —
+  ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]): `callee` (`DeclId`), `effectiveSignature`, оси `axes.calleeKind=kOperator` (member vs free —
   по `methodOwner`);
   ставится ВСЕГДА (в т.ч. для единственной сигнатуры) — единый explicit-диспетч. `native`/`namespacePath`
   в узел не копируются: кодоген читает их по `callee` из объявления/реестра (`DeclCppFacts`/`CallableOverload`).
@@ -95,12 +95,12 @@
   объект: анализировать нужно ОБА, иначе `m_right` остаётся неразобранным (тип не выведен).
 - **⚠ `isRangeIndexAccess(Binary)` — ЕДИНЫЙ предикат СРЕЗА `a[i..j]`:** единственный индекс —
   `RangeExpr`; срез Array/Str (view) и тензора (Tensor-срез). Читают семантика (`AccessResolver`) и
-  кодоген для маршрутизации спецпутей (R1: одно решение — один предикат). Мульти-индекс `a[i,j]`
+  кодоген для маршрутизации спецпутей ([fact.owner]: одно решение — один предикат). Мульти-индекс `a[i,j]`
   спецпутём НЕ маршрутизируется — идёт единым оператором `_getitem_`.
 - **⚠ Расширенный тензорный индекс (`...`/`:None`) — ЕДИНЫЙ разбор `expandTensorIndex` + предикат
   `isExtendedTensorIndex`:** `...` раскрывается в «остальные оси» (`Keep`), `_` (`:None`) вставляет новую ось
   (`NewAxis`), прочие — `Select`. Общий для семантики (тип под-тензора) и кодогена (цепочка `select`/`unsqueeze`;
-  R1/R2). `:None` распознаётся каноническим `isNoneMarker` (не текстовым сравнением `"_"`).
+  [fact.owner]/[fact.single-derivation]). `:None` распознаётся каноническим `isNoneMarker` (не текстовым сравнением `"_"`).
 - **⚠ Вариант наследования баз — ПОЛЕ рядом с базой:** `RecordDecl`/`ClassDecl` хранят базы как
   `TypeBase{type, access}` / `NativeBase{cppName, access}` (`access` — `trust::Visibility`). Маркер в
   синтаксисе — standalone-элемент списка (`::`/`_::`/`__::`), действует на все последующие базы до нового;

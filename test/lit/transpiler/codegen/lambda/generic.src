@@ -3,7 +3,7 @@
 # Generic-лямбда-значение: closure-тип (не std::function) => C++ `auto` + template-лямбда.
 # Вызовы с разными типами выводят T независимо.
 @main() := {
-    f := <T> [](x: T): T { @return x; };
+    f := <T> [](x: T): T { return x; };
     y := f(5);
     z := f(2:Int64);
 }

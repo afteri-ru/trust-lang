@@ -5,8 +5,8 @@
 
 # e2e: сгенерированный C++ со стандартными и GNU-атрибутами обязан компилироваться и работать.
 \std();
-@[nodiscard@] calc(x:Int32):Int32 := { @return x + 1; };
-@[maybe_unused@] helper(x:Int32):Int32 := { @return x; };
+@[nodiscard@] calc(x:Int32):Int32 := { return x + 1; };
+@[maybe_unused@] helper(x:Int32):Int32 := { return x; };
 :Empty ::= :Struct{ v:Int32 := _; };
 : @[packed@] Packed ::= :Struct{ a:Int32 := _; b:Int32 := _; };
 : @[deprecated@] Legacy ::= :Struct{ v:Int32 := _; };
@@ -18,12 +18,12 @@
 @[used@] g_used:Int32 := 10;
 @[unused@] g_unused:Int32 := 11;
 
-@[always_inline@] @[hot@] @[visibility("hidden")@] fast(x:Int32):Int32 := { @return x + 1; };
-@[noinline@] @[cold@] slow(x:Int32):Int32 := { @return x + 2; };
-@[flatten@] flat(x:Int32):Int32 := { @return x + 3; };
-@[used@] keep():Int32 := { @return 4; };
-@[unused@] dropit():Int32 := { @return 5; };
-pm(@[maybe_unused@] a:Int32, @[unused@] b:Int32):Int32 := { @return a; };
+@[always_inline@] @[hot@] @[visibility("hidden")@] fast(x:Int32):Int32 := { return x + 1; };
+@[noinline@] @[cold@] slow(x:Int32):Int32 := { return x + 2; };
+@[flatten@] flat(x:Int32):Int32 := { return x + 3; };
+@[used@] keep():Int32 := { return 4; };
+@[unused@] dropit():Int32 := { return 5; };
+pm(@[maybe_unused@] a:Int32, @[unused@] b:Int32):Int32 := { return a; };
 
 : @[aligned(16)@] AlignedType ::= :Struct{ a:Int32 := _; };
 : @[maybe_unused@] Holder ::= :Struct{
@@ -38,8 +38,8 @@ pm(@[maybe_unused@] a:Int32, @[unused@] b:Int32):Int32 := { @return a; };
 V ::= (@[deprecated@] A = 1, @[maybe_unused@] B = 2,):Variant;
 
 # Атрибуты методов: лидирующая позиция перед virtual/override/типом возврата.
-:Base ::= :Class{ @[virtual@] hook():Int32 := { @return 1; }; };
-:Derived ::= :Base{ @[override@] @[nodiscard@] @[always_inline@] hook():Int32 := { @return 2; }; };
+:Base ::= :Class{ @[virtual@] hook():Int32 := { return 1; }; };
+:Derived ::= :Base{ @[override@] @[nodiscard@] @[always_inline@] hook():Int32 := { return 2; }; };
 
 main() := {
     y := calc(41);

@@ -99,7 +99,7 @@ struct BackendAbi {
     std::uint32_t abiRevision = kBackendAbiRevision;
     std::uint64_t abiFingerprint = kBackendAbiFingerprint;
     BackendId id = BackendId::Cpp;
-    /// Единый вход тела стадии плагина (R60); диспетчеризация по `StageId` — в плагине.
+    /// Единый вход тела стадии плагина ([backend.boundary-by-tool]); диспетчеризация по `StageId` — в плагине.
     /// nullptr — плагин не владеет ни одной инструментальной стадией.
     StageRunner runStage = nullptr;
     BackendRoleOps roleOps{};
@@ -115,7 +115,7 @@ BACKEND_OPS_KIND_LIST(BACKEND_OPS_ACCESSOR)
 
 using BackendAbiGetter = const BackendAbi* (*)();
 
-/// Вход плагина: фиксированный C-символ (дескриптор различается полем `id`; R60).
+/// Вход плагина: фиксированный C-символ (дескриптор различается полем `id`; [backend.boundary-by-tool]).
 #define TRUST_BACKEND_PLUGIN_ENTRY(Id, fill)                                             \
     extern "C" const ::trust::backend::BackendAbi* TRUST_BACKEND_PLUGIN_ENTRY_SYMBOL() { \
         static const ::trust::backend::BackendAbi abi = [] {                             \

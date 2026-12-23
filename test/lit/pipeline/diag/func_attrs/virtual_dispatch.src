@@ -6,17 +6,17 @@ counter : Int32 := 0;
 
 :B ::= :Class{
     @[virtual@]
-    m(): Int32 := { @return 0; };
+    m(): Int32 := { return 0; };
 
-    run(): Int32 := { @return $0.m(); };
+    run(): Int32 := { return $0.m(); };
 };
 
 :D ::= :B{
     @[override@]
-    m(): Int32 := { counter = 1; @return 0; };
+    m(): Int32 := { counter = 1; return 0; };
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK-NOT: __attribute__((const)) int32_t run()
 # CHECK-NOT: __attribute__((pure)) int32_t run()

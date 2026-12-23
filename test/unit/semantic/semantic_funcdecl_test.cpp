@@ -117,7 +117,7 @@ TEST_F(FuncDeclTest, DuplicateFuncName) {
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(f1));
     seq.push_back(std::move(f2));
-    // R68: идентичность объявлений (`DeclId`) назначает владелец представления до семантики.
+    // [call.single-entity-and-axes]: идентичность объявлений (`DeclId`) назначает владелец представления до семантики.
     assignDeclarationIds(seq, "\\semantic_funcdecl_duplicate");
 
     SemanticPassRunner runner(m_ctx, *m_types);

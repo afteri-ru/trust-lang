@@ -11,21 +11,21 @@
 //--- main.src
 \a(a_f);
 \b(b_f);
-@main():Int32 := { @return a_f() + b_f() - 2; };
+@main():Int32 := { return a_f() + b_f() - 2; };
 
 //--- a.src
 \a;
 \c(c_f);
-a_f():Int32 := { @return c_f(); };
+a_f():Int32 := { return c_f(); };
 
 //--- b.src
 \b;
 \c(c_f);
-b_f():Int32 := { @return c_f(); };
+b_f():Int32 := { return c_f(); };
 
 //--- c.src
 \c;
-c_f():Int32 := { @return 1; };
+c_f():Int32 := { return 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

@@ -1,6 +1,6 @@
 #pragma once
 
-// semantic/typer/tensor_source_check.hpp - ЕДИНСТВЕННЫЙ владелец (R2) правил:
+// semantic/typer/tensor_source_check.hpp - ЕДИНСТВЕННЫЙ владелец ([fact.single-derivation]) правил:
 //   1) «статическая форма tensor-литерала из вложенности» (inferTensorShapeFromNesting);
 //   2) «источник-литерал (строка/словарь/диапазон) совместим со статической формой тензора-цели».
 // Общий для ОБЕИХ поверхностей объявленной конверсии источник→тензор:

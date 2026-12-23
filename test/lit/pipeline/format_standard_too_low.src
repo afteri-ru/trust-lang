@@ -5,6 +5,6 @@
 
 \std();
 p(x:Int32):StrChar := {
-    @return "v={}"(x);
+    return "v={}"(x);
 };
 # CHECK: error: std::format requires c++20 or newer, but the target C++ standard is c++17

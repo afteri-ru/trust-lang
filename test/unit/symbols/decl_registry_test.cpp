@@ -57,7 +57,7 @@ class DeclRegistryTest : public ::testing::Test {
         if (definition) {
             f->m_definition = Definition::fromBody({});
         }
-        // Тестовый узел-объявление: идентичность назначает владелец (`assignDeclarationIds`, R23).
+        // Тестовый узел-объявление: идентичность назначает владелец (`assignDeclarationIds`, [identity.declaration-determinism]).
         const std::string module = "\\decl_registry_test_" + std::to_string(m_nextModule++);
         assignDeclarationIds({f}, module);
         return f;

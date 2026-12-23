@@ -40,7 +40,7 @@ struct TemplateDeduction {
     /// Человекочитаемая ПРИЧИНА отказа (сейчас — нарушение границы: какого члена не хватает).
     /// Пустая строка — причина не детализирована. Сам предикат остаётся в types/call/template_bound.
     std::string failureDetail;
-    /// R66: провайдер свободных функций из области объявления ограниченной сущности
+    /// [call.scope-aware-bounds]: провайдер свободных функций из области объявления ограниченной сущности
     /// (передаётся из semantic через `resolveCall`; nullptr — только type-keyed проверка).
     const BoundFreeExtensionProvider* freeExtensions = nullptr;
 
@@ -260,7 +260,7 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
         // Конкретный (не-шаблонный) ref-параметр: форму и конверсию (в т.ч. value→ref wrap,
         // ковариантный upcast, запрет смены оси/замка) проверяет единое ранжирование
         // `overloadConversionRank` → `refConversionRule`; унификация не должна отвергать
-        // совместимые по единому правилу типы (R1/R2).
+        // совместимые по единому правилу типы ([fact.owner]/[fact.single-derivation]).
         {
             std::vector<TypeId> pparams;
             collectTemplateParams(reg, p, pparams);
@@ -312,7 +312,7 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
         return unifyTemplateType(reg, reg.store().packExpansionPattern(p), reg.store().packExpansionPattern(a), ded);
     }
     // Нативные шаблоны (`AsyncTask<Int32>`): ЯЗЫКОВАЯ идентичность (абстрактный шаблон `templateOf`,
-    // R37) + арность + рекурсия по аргументам.
+    // [target.facts-owner]) + арность + рекурсия по аргументам.
     if (reg.store().isNativeTemplateType(p) && reg.store().isNativeTemplateType(a)) {
         if (reg.store().nativeTemplateOwner(p) != reg.store().nativeTemplateOwner(a)) {
             ded.status = TemplateDeduction::Status::NotMatch;

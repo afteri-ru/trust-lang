@@ -9,7 +9,7 @@
 :A_B ::= :Class{ :C ::= (Y=1,):Enum; };
 @main():Int32 := {
   @print("{} {}\n", A::B_C.X, A_B::C.Y);
-  @return 0;
+  return 0;
 }
 
 # GEN: nested_type_mangling_main_(

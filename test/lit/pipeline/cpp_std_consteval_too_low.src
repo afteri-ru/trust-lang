@@ -4,9 +4,9 @@
 # Под целевым стандартом ниже C++20 — ошибка (fail-closed).
 
 @[comptime@]
-f(i: Int32): Int32 := { @return i; };
+f(i: Int32): Int32 := { return i; };
 
 mainFn(): Int32 := {
-    @return f(1);
+    return f(1);
 };
 # CHECK: error: consteval requires c++20 or newer, but the target C++ standard is c++17

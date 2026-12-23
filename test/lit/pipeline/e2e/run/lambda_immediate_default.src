@@ -4,7 +4,7 @@
 # Немедленный inline-вызов использует default-значение лямбды.
 \std();
 @main() := {
-    y := ( [](x : Int32 = 7) : Int32 { @return x; } )();
+    y := ( [](x : Int32 = 7) : Int32 { return x; } )();
     @print("{}\n", y);
 }
 

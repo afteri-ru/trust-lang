@@ -40,7 +40,7 @@ TEST_F(MethodSignaturesTest, PreservesOrderAndSubstitutesElement) {
 }
 
 TEST_F(MethodSignaturesTest, MethodRefProjectionIsIndexAlignedWithEntries) {
-    // R14: единственный владелец набора — `MethodRef::entries`. `effectiveMethodSignatures(..., *method)`
+    // [fact.no-ordinal-coupling]: единственный владелец набора — `MethodRef::entries`. `effectiveMethodSignatures(..., *method)`
     // возвращает ПРОЕКЦИЮ, выровненную по индексу с владельцем (на этом держится выбор C++-суффикса
     // и метаданных параметров). Дублирующего хранилища сигнатур нет — только производный вектор.
     TypeSystem& reg = types();

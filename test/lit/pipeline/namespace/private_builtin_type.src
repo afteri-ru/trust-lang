@@ -5,6 +5,6 @@
 __:: {
     :Int32 ::= :Struct{ x:Int32 := _; };
 };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: error: built-in type 'Int32' is pre-declared

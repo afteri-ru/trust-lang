@@ -3,7 +3,7 @@
 // ЕДИНЫЙ владелец правила потери точности/диапазона при числовой конверсии (TYPE.md:
 // «Narrowing (с потерей точности): запрещён, только явный каст»). Используется семантикой
 // в позициях присваивания/инициализации/возврата, элементов литералов и аргументов вызова;
-// second-site перечни «float→int», «Float64→Float32» запрещены (R1/R2).
+// second-site перечни «float→int», «Float64→Float32» запрещены ([fact.owner]/[fact.single-derivation]).
 
 #include "types/group.hpp"
 #include "types/type_id.hpp"

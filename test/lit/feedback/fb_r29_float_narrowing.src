@@ -9,7 +9,7 @@
     $z : Int32 := y;
     $w : Int8 := y;
     $f : Float32 := y;
-    @return 0;
+    return 0;
 };
 
 # CHECK: error: value of type 'Float64' cannot be narrowed to 'Int32' (use cast :Int32(expr))

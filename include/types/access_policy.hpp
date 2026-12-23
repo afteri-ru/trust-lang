@@ -37,7 +37,7 @@ struct AccessPolicyCapability {
 [[nodiscard]] bool isSingleThreadAccessPolicy(const TypeStore& store, TypeId policy);
 
 /// Эффективный механизм замка ссылки: класс реализации (`refImplOf`), иначе политика доступа.
-/// Для plain-ссылок — INVALID_TYPE_ID. ЕДИНЫЙ владелец факта (R1/R2): на его совпадении основана
+/// Для plain-ссылок — INVALID_TYPE_ID. ЕДИНЫЙ владелец факта ([fact.owner]/[fact.single-derivation]): на его совпадении основана
 /// ковариантность синхронизированных ссылок.
 [[nodiscard]] TypeId effectiveLockOf(const TypeStore& store, TypeId refType);
 

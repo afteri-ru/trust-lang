@@ -10,7 +10,7 @@
 @main():Int32 := {
     u : &!Node := Node();
     @print("{}\n", (*u).name);
-    @return 0;
+    return 0;
 };
 
 # GEN: std::unique_ptr<Node> u = trust::ref_from_value<std::unique_ptr<Node>>(Node());

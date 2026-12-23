@@ -10,7 +10,7 @@
 
 @main(): Int32 := {
     b : Box<Int32> := Box(1, 2, "x");
-    @return 0;
+    return 0;
 };
 
 # CHECK-NOT: internal compiler error

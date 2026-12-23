@@ -6,11 +6,11 @@
 :A ::= :Class{
     v : Int32 := 1;
     hash : Int32 := 0;
-    h^() : Int32 := { hash = v; @return hash; };
+    h^() : Int32 := { hash = v; return hash; };
 };
 
 @main():Int32 := {
     a : A := A();
-    @return a.h^();
+    return a.h^();
 }
 # CHECK: error: const method 'h' writes field 'hash', which is not marked '@[mutable@]'

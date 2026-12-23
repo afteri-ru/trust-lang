@@ -21,7 +21,7 @@ onError(): Void := { };
     a.name("trust-gen");
     t2 : PThread := PThread::spawn(ThreadJob::createGuarded(&body, &onError, d), a);
     t2.join();
-    @return 0;
+    return 0;
 };
 
 # CHECK: void body(trust::AccessShared<int32_t, trust::AccessMutex> p)

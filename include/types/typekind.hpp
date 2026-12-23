@@ -73,7 +73,7 @@ constexpr TypeKind clearPointeeConstFlag(TypeKind k) noexcept {
 
 // X-macro: единый источник мнемонических имён вида ссылки (RefType): `(kind, имя, значение)`.
 // Значения enum — в контракте представления (`trust/type_state.hpp`); C++-имена обёрток —
-// целевые факты (`target::builtinRefCppSeed`, `TypeCppFacts`), в языковой модели их нет (R37).
+// целевые факты (`target::builtinRefCppSeed`, `TypeCppFacts`), в языковой модели их нет ([target.facts-owner]).
 #define TRUST_REF_TYPE_TYPES(X) \
     X(kShared, "shared", 1)     \
     X(kWeak, "weak", 2)         \

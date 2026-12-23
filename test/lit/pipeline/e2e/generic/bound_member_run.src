@@ -8,18 +8,18 @@
 
 :P ::= :Class{
     x : Int32 := 5;
-    v():Int32 := { @return 3; };
-    _getitem_(i:Int32):Int32 := { @return 10 + i; };
+    v():Int32 := { return 3; };
+    _getitem_(i:Int32):Int32 := { return 10 + i; };
 };
-_eq_(a:P, b:P):Bool := { @return a.x == b.x; };
+_eq_(a:P, b:P):Bool := { return a.x == b.x; };
 
-<T:P> sum(x:T):Int32 := { @return x.x + x.v() + x[2]; };
-<T:P> same(x:T, y:T):Bool := { @return x == y; };
+<T:P> sum(x:T):Int32 := { return x.x + x.v() + x[2]; };
+<T:P> same(x:T, y:T):Bool := { return x == y; };
 
 @main() := {
     p := :P();
     @print("sum={} same={}\n", sum(p), same(p, p));
-    @return 0;
+    return 0;
 }
 
 # GEN: bound_member_run_main_(

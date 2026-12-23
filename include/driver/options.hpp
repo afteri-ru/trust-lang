@@ -104,16 +104,16 @@ struct PipelineOpts {
     std::string compiler;
     std::string compiler_options;
     /// `--target-device=<cpu|gpu>`: целевое устройство исполнения сгенерированного кода. Значение —
-    /// нейтральная опция драйвера; ЦЕЛЕВОЙ факт живёт в `TargetInfo` (R37). Пусто = default `cpu`.
+    /// нейтральная опция драйвера; ЦЕЛЕВОЙ факт живёт в `TargetInfo` ([target.facts-owner]). Пусто = default `cpu`.
     std::string target_device;
     /// `--target=<triple>`: целевая платформа. Нейтральная опция драйвера; ЦЕЛЕВОЙ факт живёт
-    /// в `TargetInfo::triple` (R37/E20). Пусто = хост.
+    /// в `TargetInfo::triple` ([target.facts-owner]/[toolchain.outside-pipeline]). Пусто = хост.
     std::string target_triple;
     /// `--backend=cpp|llvm`: выбор бэкенда кодогенерации (нейтральная опция драйвера).
     /// Пусто/`cpp` — C++-бэкенд (default); `llvm` — нативный LLVM-бэкенд.
     std::string backend = "cpp";
     /// `--cpp-standard=<c++NN>`: стандарт целевого C++. Нейтральная опция драйвера; ЦЕЛЕВОЙ факт
-    /// живёт в `TargetInfo::cpp_standard` (R37/E20). Пусто = default (`kDefaultCppStandard`).
+    /// живёт в `TargetInfo::cpp_standard` ([target.facts-owner]/[toolchain.outside-pipeline]). Пусто = default (`kDefaultCppStandard`).
     std::string cpp_standard;
     CompileMode compile_mode = CompileMode::Executable;
     RuntimeLink runtime_link = RuntimeLink::Static;
@@ -132,13 +132,13 @@ struct PipelineOpts {
     std::string stack_check_functions;
     /// `--verify=<mode>` (сейчас: all); пусто = не передана.
     std::string verify;
-    /// `--noop-backend`: внутренний триггер стаб-стадии бэкенда (R37) — доказательство
+    /// `--noop-backend`: внутренний триггер стаб-стадии бэкенда ([target.facts-owner]) — доказательство
     /// подключаемости бэкенда данными (строкой `BACKEND_STAGE_LIST`) без правок языковой модели.
     /// Не пользовательская опция.
     bool noop_backend = false;
     /// `-farg-type-derive` / `-fno-arg-type-derive`: выводить C++-тип неявно нетипизированного
     /// параметра из фактических типов аргументов на сайтах вызова (T1/T2/hot). `-fno-...` оставляет
-    /// обобщённую форму `trust::Any` во всех параметрах — A/B-вариант cross-check (R52).
+    /// обобщённую форму `trust::Any` во всех параметрах — A/B-вариант cross-check ([safety.observability]).
     /// Поведенческий флаг, не диагностика; внутренний (как `--noop-backend`).
     bool arg_type_derive = true;
     /// `-farg-type-limit=<any|variant|concrete>` — политика «не шире X» для вывода типа

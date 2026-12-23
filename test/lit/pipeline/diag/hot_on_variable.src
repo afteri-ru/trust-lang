@@ -3,5 +3,5 @@
 # Подсказки горячести применимы только к объявлению функции, не к переменной/полю.
 @[hot@]
 x : Int32 := 1;
-@main():Int32 := { @return x; };
+@main():Int32 := { return x; };
 # CHECK: error: attribute '@[hot@]' does not apply to a variable declaration

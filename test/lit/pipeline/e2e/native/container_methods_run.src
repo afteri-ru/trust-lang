@@ -26,7 +26,7 @@
     u : std::unordered_map<:Int32,:Int32> := :std::unordered_map<:Int32,:Int32>();
     u.try_emplace(2, 20);
     @print("u={} b={}\n", u.at(2), u.bucket_count() > 0);
-    @return 0;
+    return 0;
 }
 
 # GEN: (v).emplace_back(

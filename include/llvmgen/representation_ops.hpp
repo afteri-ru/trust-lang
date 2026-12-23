@@ -1,8 +1,8 @@
 #pragma once
 
-// LLVM-столбец capability-таблицы операций представления (R63): поддерживаемое подмножество
+// LLVM-столбец capability-таблицы операций представления ([representation.operation-catalog]): поддерживаемое подмножество
 // нативного LLVM-бэкенда (скалярный subset). Ключ — `RepresentationOperation` из нейтрального
-// каталога (`analysis/representation_operations.hpp`): второго перечня операций нет (R1).
+// каталога (`analysis/representation_operations.hpp`): второго перечня операций нет ([fact.owner]).
 // Отсутствие записи — FAULT (fail-closed); неподдерживаемая операция — диагностика `Unsupported`.
 
 #include "analysis/representation_operations.hpp"

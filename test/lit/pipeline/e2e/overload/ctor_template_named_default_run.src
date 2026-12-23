@@ -16,7 +16,7 @@
     b2 : Box<Int32> := Box(.b = 4, .a = 2);
     b3 : Box<Int32> := :Box<Int32>(5);
     @print("{} {} {}\n", b1.v, b2.v, b3.v);
-    @return 0;
+    return 0;
 }
 # GEN: Box<int32_t>(static_cast<int32_t>(1), static_cast<int32_t>(3))
 # CHECK: 3 4 7

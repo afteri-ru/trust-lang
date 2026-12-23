@@ -24,7 +24,7 @@
 
 - **⚠ Поле RefType (биты 16–19) — только виды ссылки (коды 1–7: shared/weak/unique/ptr/mptr/ref/rref);**
   `0` — вида ссылки нет (тип-значение), коды 8–15 недопустимы (компилятор: `typeRefOf` → `FAULT`).
-  Часть контракта представления (R48): снятие кодов — изменение раскладки.
+  Часть контракта представления ([representation.versioned-with-compiler]): снятие кодов — изменение раскладки.
 
 - **⚠ `variant.hpp`: `trust::Variant<Self, Alts...>` — носитель значения-варианта `:Variant`** (CRTP как
   `trust::Enum`): `Storage value` (std::variant), `make<I>(args...)` — единственный путь создания
@@ -44,7 +44,7 @@
   **⚠ `string_support.hpp` даёт `std::hash<trust::TString<Elem, Alloc>>`** (FNV-подобный, только чтение) —
   именно это делает `std::unordered_map`/`std::unordered_set` со строчным ключом (`StrChar` и прочие
   семейства) компилируемыми; `std::equal_to` работает через унаследованный `operator==` `basic_string`.
-- **⚠ Целевой C++ floor рантайм-заголовков — C++11 там, где это возможно (R47):** `compat.hpp` даёт
+- **⚠ Целевой C++ floor рантайм-заголовков — C++11 там, где это возможно ([target.executability]):** `compat.hpp` даёт
   C++11-совместимые метапрограммные алиасы (`trust::enable_if_t`/`conditional_t`/`decay_t`/`remove_*_t`/
   `void_t` через `typename ...::type`); пользоваться ими вместо `std::*_t` (C++14). Двойной путь
   `#if __cplusplus` — для мест, где старшая форма даёт более простой код (concepts/SFINAE); старшие
@@ -58,7 +58,7 @@
   `tensor.hpp`/`thread.hpp`/`trusted-cpp*.hpp` — C++17+. Требование стандарта объявляется ПО-ТИПУ в `.src`
   (`@[cpp_std@]`), а не глобально драйвером.
 
-- **⚠ Носитель `Any` — двойное представление по стандарту (R1/R47):** под c++17 `Any::storage` —
+- **⚠ Носитель `Any` — двойное представление по стандарту ([fact.owner]/[target.executability]):** под c++17 `Any::storage` —
   `std::variant<...,std::any>` (быстрая ветка + стёртая); под c++11 — `std::unique_ptr<detail::AnyCell>`
   (type-erased ячейка `detail::AnyCellOf<T>` с виртуальными clone()/type(); копия `Any` — глубокая).
   Единый доступ — `Any::getIf<T>()` (c++17 std::get_if, c++11 typeid) и `Any::isUnset()`; `store()`
@@ -67,7 +67,7 @@
   дают ИДЕНТИЧНЫЙ наблюдаемый контракт (проверено: c++11 и c++17 Dict-программа печатает одинаково;
   lit-тесты `e2e/minimal_cpp11.src`, `e2e/dict_cpp11.src`).
 
-- **⚠ `runtime_help.hpp` вынесен из `args.hpp` (R47):** `printRuntimeHelp()` (справка `--trust:`) НЕ
+- **⚠ `runtime_help.hpp` вынесен из `args.hpp` ([target.executability]):** `printRuntimeHelp()` (справка `--trust:`) НЕ
   зависит от Dict/Any/string_view, поэтому живёт в лёгком заголовке; main-обёртка БЕЗ аргументов включает
   его и НЕ тянет `args.hpp`→`dict.hpp`→`any.hpp` (std::any/std::variant, C++17). Программа без разбора
   аргументов компилируется под c++11 (тест `test/lit/pipeline/e2e/minimal_cpp11.src`). `args.hpp` включает
@@ -84,7 +84,7 @@
 - **⚠ `type_state.hpp` — ЕДИНСТВЕННОЕ определение `TypeId`/`QualType`/`TypeKind`** (общий контракт
   представления: компилятор и сгенерированный код обязаны видеть одну раскладку); `types/typekind.hpp`
   только включает его.
-- **⚠ Контракт представления версионируется вместе с компилятором (R48/E14):** отдельного номера версии нет;
+- **⚠ Контракт представления версионируется вместе с компилятором ([representation.versioned-with-compiler]/[runtime.single-type-identity]):** отдельного номера версии нет;
   ресурсные пакеты тулчейна несут `[build].toolchain`, и его несовпадение с текущим компилятором —
   ошибка `package` (смешанная установка). Сгенерированные артефакты/кеши действительны только для
   создавшего их компилятора; межверсионной совместимости нет.

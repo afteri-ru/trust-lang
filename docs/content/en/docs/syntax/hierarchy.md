@@ -41,7 +41,7 @@ candidate.
 \lib();                  # lib exports Sass:: { Box ::= :Class{...}; helper(): Int32 := ...; };
 Sass:: {
     User ::= :Sass::Box { y: Int32 := 2; };
-    run(): Int32 := { @return Sass::helper(); };
+    run(): Int32 := { return Sass::helper(); };
 };
 ```
 
@@ -129,7 +129,7 @@ Rules:
 - **cross-module forward is deliberately absent:** a type's forward declaration and its definition
   live in ONE module (interface ↔ body of the same file); "declare in module A, define in B" is not
   supported (a declaration in the interface must be defined in that same file). Rationale —
-  safety: a single definition owner (R1), no ODR/C++-symbol divergence (R21), fail-closed
+  safety: a single definition owner ([fact.owner]), no ODR/C++-symbol divergence ([identity.two-domains]), fail-closed
   completeness check. Mutual recursion / interface-vs-implementation are realised within one
   module/package (one TU per package); a reference to a foreign type uses a non-owning reference
   (`ptr`/`ref`/`weak`/`shared`);

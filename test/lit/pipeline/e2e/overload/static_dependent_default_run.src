@@ -11,7 +11,7 @@
 };
 @main():Int32 := {
     @print("{}\n", C::make(4));
-    @return 0;
+    return 0;
 }
 # GEN: C::trust_default_
 # CHECK: 9

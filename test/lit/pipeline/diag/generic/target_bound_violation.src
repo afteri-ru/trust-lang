@@ -6,7 +6,7 @@
 
 @main(): Int32 := {
     r : Int32 := make();
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: argument does not satisfy the bound of function 'make'

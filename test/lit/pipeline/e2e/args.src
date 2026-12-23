@@ -21,13 +21,13 @@
     @print("flag={}\n", args["flag"]);
 a0: Any := argv[0];
     n0: Any := args["name"];
-    @if( a0 ~ :StrChar ) {
+    if( a0 ~ :StrChar ) {
         @print("argv-tag=StrChar\n");
     };
-    @if( n0 ~ :StrChar ) {
+    if( n0 ~ :StrChar ) {
         @print("args-tag=StrChar\n");
     };
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

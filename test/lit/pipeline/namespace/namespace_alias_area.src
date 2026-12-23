@@ -6,10 +6,10 @@
 # `namespace a = b;` в C++). `a::g()` разворачивается в `b::g()`; модуль в C++-имя не входит.
 
 b:: {
-    g():Int32 := { @return 7; };
+    g():Int32 := { return 7; };
 };
 a :- b::;
-@main():Int32 := { @return a::g() - 7; };
+@main():Int32 := { return a::g() - 7; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

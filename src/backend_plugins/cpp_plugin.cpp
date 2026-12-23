@@ -1,5 +1,5 @@
 // Runtime backend plugin: C++ code generator (libtrust-cpp.so).
-// Плагин владеет всем C++-выводом (R60): стадия `Cpp` (главный TU), проекция заголовка и
+// Плагин владеет всем C++-выводом ([backend.boundary-by-tool]): стадия `Cpp` (главный TU), проекция заголовка и
 // пакетная эмиссия (`.hppt`/`.cppt`). Host передаёт данные и оркестрирует (пути/запись/порядок).
 #include "pipeline/backend/backend_abi.hpp"
 
@@ -29,10 +29,10 @@ namespace trust::backend {
 
 namespace {
 
-/// Публикация объявления заголовком: ключ — `DeclId` (R23), не адрес узла.
+/// Публикация объявления заголовком: ключ — `DeclId` ([identity.declaration-determinism]), не адрес узла.
 void publishDeclId(std::set<DeclId>& published, const AstNodeBase& node) {
     const DeclId id = declarationIdOf(node);
-    EXPECT(id.isValid() && "published declaration must carry DeclId (R23)");
+    EXPECT(id.isValid() && "published declaration must carry DeclId ([identity.declaration-determinism])");
     published.insert(id);
 }
 
@@ -62,7 +62,7 @@ void propagateForwardNames(BackendServices& services, const CppHeaderInput& inpu
     }
 }
 
-/// C++-проекция интерфейса модуля (R60): что публикует заголовок и что тело обязано быть в нём.
+/// C++-проекция интерфейса модуля ([backend.boundary-by-tool]): что публикует заголовок и что тело обязано быть в нём.
 ModuleHeaderProjection projectHeader(BackendServices& services, ModuleIndex moduleIdx, const CppHeaderInput& input,
                                      const PackageHeaderResolver& packageHeaderOf) {
     DeclCppFacts& facts = services.mutableTargetFacts;
@@ -199,15 +199,13 @@ StageOutcome runCppPluginStage(StageId kind, BackendServices& services, const Ba
     const CppTarget& cppTarget = req.requireSlot<&BackendRequest::cpp>("cpp stage requested without CppTarget");
     HeaderArtifact mainHeaderArtifact;
     const HeaderArtifact* moduleHeader = nullptr;
-    if (cppTarget.mainHeaderInput != nullptr) {
+    if (!cppTarget.selfContained && cppTarget.mainHeaderInput != nullptr) {
         propagateForwardNames(services, *cppTarget.mainHeaderInput);
-        if (cppTarget.mainModuleIsMultiModule) {
-            EXPECT(cppTarget.packageHeaderOf != nullptr && "C++ multi-module stage requires the package header resolver");
-            const ModuleIndex module = cppTarget.mainHeaderInput->module;
-            mainHeaderArtifact.path = std::filesystem::path((*cppTarget.packageHeaderOf)(module));
-            mainHeaderArtifact.projection = projectHeader(services, module, *cppTarget.mainHeaderInput, *cppTarget.packageHeaderOf);
-            moduleHeader = &mainHeaderArtifact;
-        }
+        EXPECT(cppTarget.packageHeaderOf != nullptr && "C++ module stage requires the package header resolver");
+        const ModuleIndex module = cppTarget.mainHeaderInput->module;
+        mainHeaderArtifact.path = std::filesystem::path((*cppTarget.packageHeaderOf)(module));
+        mainHeaderArtifact.projection = projectHeader(services, module, *cppTarget.mainHeaderInput, *cppTarget.packageHeaderOf);
+        moduleHeader = &mainHeaderArtifact;
     }
     out.cpp = emitCppUnit(services, req.ctx, cppTarget, moduleHeader, /*prependSelfInclude=*/true);
     const bool write_failed = !cppTarget.deferSave && !cppTarget.path.empty() && !out.cpp->saved;
@@ -226,6 +224,22 @@ CppPackageResult generatePackageImpl(BackendServices& services, const CppPackage
     };
     bool headerStarted = false;
     bool cpptStarted = false;
+    if (request.standalone) {
+        EXPECT(request.units != nullptr && !request.units->empty());
+        const CppPackageUnit& unit = request.units->front();
+        EXPECT(unit.hir != nullptr && "standalone cpp emit requires HIR");
+        const StageContext unitStage{.hir = unit.hir, .mir = nullptr, .modes = stage.modes, .mainModuleIndex = stage.mainModuleIndex};
+        const CppTarget unitTarget{.index = request.cpptIdx,
+                                   .path = {},
+                                   .deferSave = true,
+                                   .representations = request.representations,
+                                   .packageHeaderOf = request.packageHeaderOf,
+                                   .selfContained = true,
+                                   .entryFunctionName = request.entryFunctionName};
+        CppArtifact codegen = emitCppUnit(services, unitStage, unitTarget, /*moduleHeader=*/nullptr, /*prependSelfInclude=*/false);
+        mergeDeps(codegen.deps);
+        return result;
+    }
     for (const CppPackageUnit& unit : *request.units) {
         EXPECT(unit.hir != nullptr && "cpp package unit requires HIR");
         propagateForwardNames(services, unit.headerInput);
@@ -235,16 +249,10 @@ CppPackageResult generatePackageImpl(BackendServices& services, const CppPackage
             return result;
         }
         if (!request.headerIdx.isInvalid()) {
-            if (unit.suppressHeaderMapping) {
-                services.services.source().suppressMapping();
-            }
             CodegenServices codegen = services.services;
             CppTranspiler transpiler(codegen, codegenModes(stage.modes, services.services.opts()), request.representations);
             transpiler.generateHeaderToFile(*unit.hir, request.headerIdx, unit.module, projection.headerNodes, projection.packageIncludes,
                                             projection.headerDeclIds, request.headerName, !headerStarted);
-            if (unit.suppressHeaderMapping) {
-                services.services.source().resumeMapping();
-            }
             headerStarted = true;
             PackageDeps deps;
             deps.packageHeaders.assign(transpiler.packageHeaders().begin(), transpiler.packageHeaders().end());

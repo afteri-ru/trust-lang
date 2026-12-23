@@ -2,7 +2,7 @@
 
 # Generic-лямбда: типовые параметры объявления отображаются в AST-dump; параметр `x` типизирован `:T`.
 @main() := {
-    f := <T> [](x: T): T { @return x; };
+    f := <T> [](x: T): T { return x; };
 }
 # CHECK: FuncDecl '_lambda_
 # CHECK: <T>

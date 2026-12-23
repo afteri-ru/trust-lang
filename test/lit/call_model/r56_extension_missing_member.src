@@ -1,13 +1,13 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R56 (краш-регресс call-model): вызов отсутствующего члена/расширения — семантическая
+# [ice.only-unreachable] (краш-регресс call-model): вызов отсутствующего члена/расширения — семантическая
 # диагностика, а не ICE.
 \std();
 C ::= :Class{ };
 @main(): Int32 := {
     c := C();
     @print("{}\n", c.missing());
-    @return 0;
+    return 0;
 };
 
 # CHECK-NOT: internal compiler error

@@ -51,7 +51,7 @@ TypeId TypeStore::declaredMemberTypeOf(TypeId owner, std::string_view name) cons
         }
     }
     // Член-типы ВСТРОЕННЫХ типов живут в overlay (дескриптор ядра иммутабелен) — читаются тем же
-    // аксессором, что и член-типы пользовательских типов (единый путь, R1/R2).
+    // аксессором, что и член-типы пользовательских типов (единый путь, [fact.owner]/[fact.single-derivation]).
     const auto overlayLookup = [this, name](TypeId ownerId) -> TypeId {
         const auto overlay = m_builtinMemberTypes.find(ownerId);
         if (overlay == m_builtinMemberTypes.end()) {

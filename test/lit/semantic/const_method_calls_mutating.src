@@ -4,12 +4,12 @@
 # Голый внутриклассовый вызов не-`^`-метода — ошибка.
 :A ::= :Class{
     v : Int32 := 1;
-    inc() : Int32 := { v = v + 1; @return v; };
-    show^() : Int32 := { @return inc(); };
+    inc() : Int32 := { v = v + 1; return v; };
+    show^() : Int32 := { return inc(); };
 };
 
 @main():Int32 := {
     a : A := A();
-    @return a.show^();
+    return a.show^();
 }
 # CHECK: error: mutating method 'inc' cannot be called on a const receiver

@@ -113,7 +113,7 @@ void TyperBase::widenInferredTarget(const AstNodeBase* lhs, TypeId result) {
                 members.push_back(nc);
                 // Представление ЗНАЧЕНИЯ by-value не уже объединения наблюдаемых типов: сведение только
                 // арифметики; иерархия записей НЕ сводится к базе (копия в базу срезала бы значение —
-                // copy/dtor наблюдаемы, R52). Иначе тип переменной не выводится — нужна аннотация.
+                // copy/dtor наблюдаемы, [safety.observability]). Иначе тип переменной не выводится — нужна аннотация.
                 const UnionClosure widened = closedUnionOf(m_actx.registry(), members, UnionReduction::kRepresentableTypes);
                 if (!widened.type.has_value()) {
                     if (widened.rejection == UnionRejection::kOpenMember) {
@@ -147,7 +147,7 @@ void TyperBase::widenInferredTarget(const AstNodeBase* lhs, TypeId result) {
     if (wasConst) {
         s->type = s->type.withConst();
     }
-    // Отложенная материализация (R47): все ранее типизированные записи цели получают ФИНАЛЬНЫЙ
+    // Отложенная материализация ([target.executability]): все ранее типизированные записи цели получают ФИНАЛЬНЫЙ
     // тип. Без этого кодоген видел бы у ранних присваиваний до-widening тип и не выбирал
     // альтернативу variant (артефакт не собирался).
     if (const auto sites = m_inferredWriteSites.find(s->decl); sites != m_inferredWriteSites.end()) {
@@ -155,9 +155,9 @@ void TyperBase::widenInferredTarget(const AstNodeBase* lhs, TypeId result) {
             site->lhsType = QualType::fromTypeId(stored);
         }
     }
-    // Поле record — ТОТ ЖЕ путь, что переменная (R1): финальный тип материализуется во
+    // Поле record — ТОТ ЖЕ путь, что переменная ([fact.owner]): финальный тип материализуется во
     // ВЛАДЕЛЬЦА-форму. Если цель — поле текущего тела типа, обновляем запись формы по `DeclId`
-    // (R14); для локальной переменной формы нет — вызов вернёт false (не ошибка).
+    // ([fact.no-ordinal-coupling]); для локальной переменной формы нет — вызов вернёт false (не ошибка).
     if (vd != nullptr) {
         const TypeId body = m_actx.namespaces().currentTypeBodyId();
         if (body != INVALID_TYPE_ID) {
@@ -370,7 +370,7 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
     if (coerceStringLiteralToChar(valueNode, sourceType, targetType)) {
         return;
     }
-    // Контракт value-vs-reference (R64): единственное правило конверсии в позиции — таблица
+    // Контракт value-vs-reference ([reference.operation-contract]): единственное правило конверсии в позиции — таблица
     // `RefType × операция` + владелец подтипа/ковариантности (`types/type/ref_conversion.hpp`).
     // Позиции (аргумент/init/assign/return/поле/элемент) не переписывают правила заново.
     const std::optional<RefType> srt = typeRefOf(sKind);
@@ -417,14 +417,14 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
     // (`std::vector = std::list`, `IterForward = IterReverseBidirectional`), а C++-код расходился бы
     // с языковой моделью. Ссылочные цели обработаны блоком выше; здесь — value-копии.
     if (reg.store().isNativeTemplateType(sc) && reg.store().isNativeTemplateType(dc) && sc != dc) {
-        // ИСКЛЮЧЕНИЕ (R57-контекст views): невладеющий срез `SeqView<Elem>` присваивается владеющему
+        // ИСКЛЮЧЕНИЕ ([naming.generic-vs-concrete]-контекст views): невладеющий срез `SeqView<Elem>` присваивается владеющему
         // последовательному контейнеру (`Vector<Elem>`/`Array<Elem,N>`) с ТЕМ ЖЕ элементом — копирование
         // (Rust/Go-семантика среза). Это не «смешение шаблонов», а материализация view в контейнер.
         const std::optional<TypeId> seqView = reg.findType(type::TSeqView);
         const auto& srcArgs = reg.store().nativeTemplateArgs(sc);
         const bool srcIsSeqView = seqView.has_value() && reg.store().nativeTemplateOwner(sc) == reg.store().desugaredTypeId(*seqView);
         const bool viewToContainer = srcIsSeqView && reg.store().isArrayType(dc) && srcArgs.size() == 1 && reg.store().arrayElementType(dc) == srcArgs.front();
-        // Цель — ОБОБЩЁННЫЙ builtin-маркер контейнера (`:Array`/`:Vector` без аргументов, R57): он
+        // Цель — ОБОБЩЁННЫЙ builtin-маркер контейнера (`:Array`/`:Vector` без аргументов, [naming.generic-vs-concrete]): он
         // авто-специализируется по источнику (var_typer фиксирует inferredType), поэтому «смешение
         // шаблонов» здесь не диагностируется.
         const bool dstGeneralizedMarker = reg.store().isBuiltinType(reg.store().desugaredTypeId(dc)) && reg.store().nativeTemplateArgs(dc).empty();

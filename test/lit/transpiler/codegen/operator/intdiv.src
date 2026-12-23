@@ -14,7 +14,7 @@
     r := p // q;
     p //= q;
     @print("{} {}\n", r, p.x);
-    @return 0;
+    return 0;
 }
 # CHECK: int32_t _floordiv_(P o)
 # CHECK: void _ifloordiv_(P o)

@@ -4,6 +4,6 @@
 # согласованное переименование -> forward завершается определением (без диагностики).
 # Реальное несовпадение контракта (return type) проверяется в forward_return_mismatch.src.
 <T> f(x:T):Int32 := ...;
-<U> f(x:U):Int32 := { @return 1; };
-@main() := { @return 0; }
+<U> f(x:U):Int32 := { return 1; };
+@main() := { return 0; }
 # CHECK: template <typename T> int32_t f(T x);

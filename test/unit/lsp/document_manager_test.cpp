@@ -46,7 +46,7 @@ struct IgnorePath {
 
 } // namespace
 
-// R42: порядок отложенных пере-транспиляций не зависит от обхода unordered-контейнера —
+// [determinism.reproducibility]: порядок отложенных пере-транспиляций не зависит от обхода unordered-контейнера —
 // пути обрабатываются детерминированно (по возрастанию), повторный цикл даёт тот же порядок.
 TEST(DocumentManagerTest, FlushPendingTranspileOrdersDocumentsDeterministically) {
     trust::lsp::DocumentManager documents;

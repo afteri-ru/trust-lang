@@ -243,7 +243,7 @@ std::string buildEntryMainSource(const PipelineOpts& opts, bool usesStackCheck, 
         // вызова программы (выставляют TRUST_TENSOR_DEVICE / TRUST_TENSOR_PROVIDER для рантайма); в
         // саму программу не попадают. Entry без параметров прочие аргументы не читает.
         // Справка `--trust:help` живёт в лёгком `trust/runtime_help.hpp` (без Dict/Any) — ветвь без
-        // аргументов НЕ тянет `args.hpp` -> `dict.hpp` -> `any.hpp` (C++17), сохраняя низкий floor (R47).
+        // аргументов НЕ тянет `args.hpp` -> `dict.hpp` -> `any.hpp` (C++17), сохраняя низкий floor ([target.executability]).
         s += "#include \"trust/runtime_help.hpp\"\n";
         s += "#include <cstdlib>\n";
         s += "#include <cstring>\n";
@@ -453,7 +453,7 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
     conf += "# via environment variables (e.g., CXX=clang++ make ...).\n";
     conf += "# NOTE: No leading whitespace - Makefile's include requires it.\n\n";
     conf += "# Build metadata\n";
-    // Дата, а не секунды (R42): повторная сборка неизменного кода даёт байт-идентичный build.conf,
+    // Дата, а не секунды ([determinism.reproducibility]): повторная сборка неизменного кода даёт байт-идентичный build.conf,
     // иначе ccache/детерминизм артефактов ломаются.
     conf += "# Date:       " + utils::currentDate() + "\n";
     conf += "# Version:    " + std::string(TRUST_VERSION) + "\n";
@@ -487,11 +487,11 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
     // Единый переносимый build.conf: без абсолютных путей. Рантайм-заголовки извлекаются в
     // каталог сборки, поэтому `-I.` достаточно для `#include "trust/..."`.
     conf += "CXXFLAGS += -I.\n";
-    // Стандарт целевого C++ — из TargetContract (единственный источник значения, R37).
+    // Стандарт целевого C++ — из TargetContract (единственный источник значения, [target.facts-owner]).
     conf += "CXXFLAGS += -std=" + spec.cppStandard + "\n";
-    // Целевое устройство (R37): не-default отражается в generated C++ макросом, который читает
+    // Целевое устройство ([target.facts-owner]): не-default отражается в generated C++ макросом, который читает
     // реализация типа/провайдера (напр. tensor). `cpu` — default, define не эмитится, чтобы
-    // существующие артефакты оставались байт-идентичными (R42).
+    // существующие артефакты оставались байт-идентичными ([determinism.reproducibility]).
     if (!spec.targetDevice.empty() && spec.targetDevice != "cpu") {
         conf += "CXXFLAGS += -DTRUST_TARGET_DEVICE_" + upperAscii(spec.targetDevice) + "\n";
     }
@@ -663,7 +663,7 @@ std::string composePkgConfig(std::string_view name, const BuildRequest& spec, co
     }
     pc += "\n";
     pc += "Cflags:";
-    // Целевой стандарт C++ — потребитель обязан собираться под него (R37/R47): рантайм-заголовки
+    // Целевой стандарт C++ — потребитель обязан собираться под него ([target.facts-owner]/[target.executability]): рантайм-заголовки
     // TrustLang невыразимы ниже (`BuildRequest::cppStandard` из целевого контракта).
     if (!spec.cppStandard.empty()) {
         pc += " -std=" + spec.cppStandard;
@@ -697,7 +697,7 @@ std::string composeCmakeExport(std::string_view name, const BuildRequest& spec, 
     }
     cm += ")\n";
     // Требование целевого стандарта C++ (c++NN -> cxx_std_NN): рантайм-заголовки TrustLang
-    // невыразимы ниже (R37/R47). Пустое значение стандарта -> строка не эмитится.
+    // невыразимы ниже ([target.facts-owner]/[target.executability]). Пустое значение стандарта -> строка не эмитится.
     if (spec.cppStandard.rfind("c++", 0) == 0) {
         cm += "target_compile_features(" + n + " INTERFACE cxx_std_" + spec.cppStandard.substr(3) + ")\n";
     }
@@ -723,7 +723,7 @@ std::string composeMesonExport(std::string_view name, const BuildRequest& spec, 
     const std::string n(name);
     const std::optional<fs::path> archive = manifestArchive(spec);
     std::string ms;
-    // Требование целевого стандарта C++ (R37/R47): рантайм-заголовки TrustLang невыразимы ниже.
+    // Требование целевого стандарта C++ ([target.facts-owner]/[target.executability]): рантайм-заголовки TrustLang невыразимы ниже.
     if (!spec.cppStandard.empty()) {
         ms += "project('" + n + "', 'cpp', default_options: ['cpp_std=" + spec.cppStandard + "'])\n";
     } else {

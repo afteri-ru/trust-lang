@@ -9,7 +9,7 @@
 \std();
 @main() := {
     dictionary := (1,2,3,4,5,);
-    @while( dictionary ) {
+    while( dictionary ) {
         item, dictionary... := ... dictionary;
     };
 };

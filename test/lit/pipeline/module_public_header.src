@@ -10,7 +10,7 @@
 
 @[export("pub_fn")@]
 pub_fn(): Int32 := {
-    @return 7;
+    return 7;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -7,7 +7,7 @@
 fsqrt(x: Float64): Float64 := %sqrt...;
 @main(): Int32 := {
     d := fsqrt(2.0);
-    @return 0;
+    return 0;
 };
 # CHECK: add_library(fb_r24_cmake_manifest STATIC IMPORTED)
 # CHECK: IMPORTED_LOCATION

@@ -2,7 +2,7 @@
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 #
-# R68: оператор-метод имеет реальную идентичность `DeclId` (`CallableOverload::decl`), поэтому
+# [call.single-entity-and-axes]: оператор-метод имеет реальную идентичность `DeclId` (`CallableOverload::decl`), поэтому
 # явная instance-форма `V::_eq_(p, q)` проецируется кодогеном по `CallSelection` (без `::`-разбора
 # и повторного поиска в MethodTable).
 \std();
@@ -17,7 +17,7 @@
     q: V := :V(3);
     b := V::_eq_(p, q);
     @print("{}\n", b);
-    @return 0;
+    return 0;
 }
 
 # GEN: operator==

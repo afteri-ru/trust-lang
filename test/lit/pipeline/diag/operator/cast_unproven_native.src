@@ -17,20 +17,20 @@ CppOther ::- %demo::CppOther { };
 };
 
 @conv(p: @[reftype("ptr")@] CppBase): @[reftype("ptr")@] CppOther := {
-    @return p ~> :CppOther;
+    return p ~> :CppOther;
 };
 
 # Keyword-форма `as` (`~>`) даёт то же предупреждение.
 @convAs(p: @[reftype("ptr")@] CppBase): @[reftype("ptr")@] CppOther := {
-    @return p as :CppOther;
+    return p as :CppOther;
 };
 
 # Нативный ШАБЛОН с любой стороны также даёт предупреждение.
 @convBox(p: @[reftype("ptr")@] CppBox<Int32>): @[reftype("ptr")@] CppOther := {
-    @return p ~> :CppOther;
+    return p ~> :CppOther;
 };
 
-@main(): Int32 := { @return 0; }
+@main(): Int32 := { return 0; }
 
 # CHECK: warning: dynamic cast '~>' from 'CppBase' to 'CppOther' cannot be proven at compile time{{.*}}add its base classes to the import{{.*}}silence with -Wunproven-downcast=ignore
 # CHECK: warning: dynamic cast '~>' from 'CppBase' to 'CppOther' cannot be proven at compile time

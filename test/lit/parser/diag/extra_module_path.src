@@ -4,6 +4,6 @@
 # END/SEMICOLON, а встречен MODULE — точная диагностика вместо сырого «unexpected MODULE,
 # expecting END or DOCUMENT_INLINE or SEMICOLON».
 \\stdcpp\\vector();
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: unexpected module path: a module path uses a single
 # CHECK-NOT: unexpected MODULE, expecting END

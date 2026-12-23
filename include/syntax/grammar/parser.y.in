@@ -1626,7 +1626,7 @@ member_name:  name
  * "." (bare пуст → молча пропускался), а ведущая '.' в тексте - признак экземплярного члена
  * для анализатора (-Wclass-member-dot). Нативного члена через точку нет (`. %name` невалиден). */
 /* dot-имя члена с необязательным ВЕДУЩИМ атрибутом: `.name` / `@[dependent@] .name`.
- * Атрибут привязывается так же, как к обычному имени (`name_attr: attr name_no_attr`, R15):
+ * Атрибут привязывается так же, как к обычному имени (`name_attr: attr name_no_attr`, [builtin.contract-not-implementation]):
  * без этого член-носитель `@[dependent]` на dot-имени не выводим. */
 dot_name:  DOTNAME
         |  attr  DOTNAME
@@ -3078,7 +3078,7 @@ exit_part:  transfer
         }
     |  TRANSFER_BEGIN   ptr  logical   TRANSFER_END
         {
-            // Возврат/передача ссылочного выражения (`@return & n`): `&` — оператор выражения.
+            // Возврат/передача ссылочного выражения (`return & n`): `&` — оператор выражения.
             $$ = $1;
             TERM($$)->m_id = TermID::TRANSFER;
             TERM($$)->mutableText().clear();

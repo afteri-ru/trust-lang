@@ -1,7 +1,7 @@
 # include/module_api/CMakeLists.txt
 # module_api - НИЗКОУРОВНЕВЫЙ интерфейс загрузки модулей (аналог Clang `ExternalASTSource`).
 # Интерфейс объявлен ниже реализации (`module_loader`): благодаря этому `ast`/`syntax` зависят
-# от интерфейса, а не от фасада `session`/`module_loader` (R34). Header-only (INTERFACE).
+# от интерфейса, а не от фасада `session`/`module_loader` ([component.acyclic-graph]). Header-only (INTERFACE).
 
 trust_component(module_api
     INTERFACE

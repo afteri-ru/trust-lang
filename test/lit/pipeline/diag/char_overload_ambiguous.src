@@ -8,5 +8,5 @@
 f(c: Char): Int32 := { return 1; };
 f(s: StrChar): Int32 := { return 2; };
 
-@main(): Int32 := { @print("{}\n", f("Z")); @return 0; };
+@main(): Int32 := { @print("{}\n", f("Z")); return 0; };
 # CHECK: error: call to overloaded function 'f' is ambiguous

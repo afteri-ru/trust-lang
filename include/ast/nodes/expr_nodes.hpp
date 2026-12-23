@@ -31,12 +31,12 @@ struct ConvertServices;
 class DeclCppFacts;
 class DeclNodeIndex;
 
-/// Ортогональные оси формы вызова (единственный факт формы на узле, R1/R65/R68):
+/// Ортогональные оси формы вызова (единственный факт формы на узле, [fact.owner]/[call.single-resolver]/[call.single-entity-and-axes]):
 ///   - `CallSyntax` — синтаксис ссылки на callee;
 ///   - `CallCalleeKind` — вид вызываемой сущности (именуемая функция/метод/статистический член,
 ///     оператор, конверсия, конструктор, агрегатная конструкция, callee-выражение).
 /// Категория builtin-операции (intrinsic/runtime-символ) остаётся свойством записи `Callable`
-/// (`builtinOpOf`), а не осью вызова (R68).
+/// (`builtinOpOf`), а не осью вызова ([call.single-entity-and-axes]).
 enum class CallSyntax : std::uint8_t {
     kDirect,           ///< `f(...)`, `T(...)`, `V.A(...)`, неявный вызов метода в теле типа
     kDot,              ///< `x.f(...)`
@@ -54,7 +54,7 @@ enum class CallCalleeKind : std::uint8_t {
     kIndirect,    ///< callee-выражение: call-operator (callee валиден) либо косвенный (callee невалиден)
 };
 
-/// Две ортогональные оси формы вызова — единая запись на кандидате/альтернативе/выборе (R14).
+/// Две ортогональные оси формы вызова — единая запись на кандидате/альтернативе/выборе ([fact.no-ordinal-coupling]).
 struct CallAxes {
     CallSyntax syntax{CallSyntax::kDirect};
     CallCalleeKind calleeKind{CallCalleeKind::kFunction};
@@ -62,7 +62,7 @@ struct CallAxes {
     [[nodiscard]] bool operator==(const CallAxes&) const noexcept = default;
 };
 
-/// Фабрики ортогональных осей формы вызова (R68): именованные комбинации вместо ручных литералов.
+/// Фабрики ортогональных осей формы вызова ([call.single-entity-and-axes]): именованные комбинации вместо ручных литералов.
 [[nodiscard]] constexpr CallAxes directFunctionAxes() noexcept {
     return {CallSyntax::kDirect, CallCalleeKind::kFunction};
 }
@@ -94,7 +94,7 @@ struct CallAxes {
     return {CallSyntax::kDirect, CallCalleeKind::kIndirect};
 }
 
-/// Допустимая комбинация осей (R68): не-именуемые формы (оператор/конверсия/конструктор/агрегат/
+/// Допустимая комбинация осей ([call.single-entity-and-axes]): не-именуемые формы (оператор/конверсия/конструктор/агрегат/
 /// значение) существуют только в прямой синтаксической форме; `kFunction` допускает все syntax.
 [[nodiscard]] constexpr bool isValidCallAxes(const CallAxes& axes) noexcept {
     return axes.calleeKind == CallCalleeKind::kFunction || axes.syntax == CallSyntax::kDirect;
@@ -137,7 +137,7 @@ struct CallAxes {
     return axes.syntax == CallSyntax::kDot && axes.calleeKind == CallCalleeKind::kFunction && methodOwner == INVALID_TYPE_ID;
 }
 
-/// ЕДИНЫЙ результат выбора вызова (R65/R68) на узле вызова: выбранная сущность (`CallableId`=`DeclId`),
+/// ЕДИНЫЙ результат выбора вызова ([call.single-resolver]/[call.single-entity-and-axes]) на узле вызова: выбранная сущность (`CallableId`=`DeclId`),
 /// эффективная сигнатура, владелец метода и ортогональные оси формы вызова.
 struct CallSelection {
     DeclId callee{};
@@ -166,21 +166,21 @@ struct CallSelection {
     return isOperatorCall(selection.axes) && selection.methodOwner == INVALID_TYPE_ID;
 }
 
-/// ЕДИНЫЙ писатель факта выбора вызова (R1/R2/R68): оси формы, идентичность, сигнатура и владелец
+/// ЕДИНЫЙ писатель факта выбора вызова ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]): оси формы, идентичность, сигнатура и владелец
 /// метода пишутся вместе; валидность `DeclId` — инвариант писателя.
 template <typename Node>
 inline void applyCallSelection(Node& node, DeclId callee, TypeId effectiveSignature, CallAxes axes, TypeId methodOwner = INVALID_TYPE_ID) {
-    EXPECT(callee.isValid() && "applyCallSelection: chosen callable has no DeclId (R68)");
+    EXPECT(callee.isValid() && "applyCallSelection: chosen callable has no DeclId ([call.single-entity-and-axes])");
     node.selection = CallSelection{callee, effectiveSignature, methodOwner, axes};
 }
 
-/// Агрегатная конструкция без callable (R68: `kAggregate`, `callee` невалиден).
+/// Агрегатная конструкция без callable ([call.single-entity-and-axes]: `kAggregate`, `callee` невалиден).
 template <typename Node>
 inline void applyAggregateSelection(Node& node) {
     node.selection = CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, aggregateCallAxes()};
 }
 
-/// Вызов через значение без объявленного call-operator'а (R68: `kIndirect`, `callee` невалиден).
+/// Вызов через значение без объявленного call-operator'а ([call.single-entity-and-axes]: `kIndirect`, `callee` невалиден).
 template <typename Node>
 inline void applyIndirectSelection(Node& node) {
     node.selection = CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, indirectCallAxes()};
@@ -469,10 +469,10 @@ class Binary : public AstNodeAttr {
 
     bool m_isTypeAlias = false; ///< cached TermID::ALIAS_TYPE (Term освобождается)
 
-    /// Идентичность объявления-обёртки `TypeDecl` (R23): `TypeDecl` без объявления-ребёнка
+    /// Идентичность объявления-обёртки `TypeDecl` ([identity.declaration-determinism]): `TypeDecl` без объявления-ребёнка
     /// (alias/`::= <RHS без тела>`) — это само объявление, id живёт на обёртке. Для типа с телом
     /// (`:Class{...}`) id остаётся у `ClassDecl`/`RecordDecl` (одна идентичность на объявление).
-    /// Назначает и пишет только `assignDeclarationIds` (владелец, R23); читается через `declId()`.
+    /// Назначает и пишет только `assignDeclarationIds` (владелец, [identity.declaration-determinism]); читается через `declId()`.
     [[nodiscard]] DeclId declId() const noexcept { return m_declId; }
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
@@ -532,13 +532,13 @@ class Binary : public AstNodeAttr {
     /// семантика (`typeLogicalNot`); кодоген (`emitBinaryOpRaw`) читает и печатает РОВНО эту форму.
     LogicalConversion m_logicalConversion{LogicalConversion::None};
 
-    /// Выбранный СЕМАНТИКОЙ пользовательский оператор — единый факт выбора (R1/R2/R68):
+    /// Выбранный СЕМАНТИКОЙ пользовательский оператор — единый факт выбора ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]):
     /// callee (`DeclId`), эффективная сигнатура и оси (`axes.calleeKind=kOperator`; member/free — по `methodOwner`).
     /// Форма не оператора (`kNormal`/пустой callee) — оператор на узле не выбирался.
     CallSelection selection;
 
     /// Аргументные факты разрешения оператора/индексации (`argumentCasts`, `boundArguments`, `templateArguments`)
-    /// — единое хранилище (R1/R68); чтение — только через аксессоры `CallResolution`.
+    /// — единое хранилище ([fact.owner]/[call.single-entity-and-axes]); чтение — только через аксессоры `CallResolution`.
     CallResolution callResolution;
 
   private:
@@ -549,7 +549,7 @@ class Binary : public AstNodeAttr {
 };
 
 /// ЕДИНЫЙ предикат «единственный индекс — диапазон» (`a[i..j]`): срез Array/Str (view) / тензора.
-/// Читают семантика и кодоген (R1: одно решение — один предикат).
+/// Читают семантика и кодоген ([fact.owner]: одно решение — один предикат).
 [[nodiscard]] inline bool isRangeIndexAccess(const Binary& n) {
     if (n.m_indices.size() > 1u) {
         return false;
@@ -582,7 +582,7 @@ struct TensorIndexSpec {
 }
 
 /// ЕДИНЫЙ разбор расширенного тензорного индекса (`...`/`:None`/целые) в плоский список осей для
-/// известного ранга (общий для семантики и кодогена; R1/R2). Возвращает true, если индекс
+/// известного ранга (общий для семантики и кодогена; [fact.owner]/[fact.single-derivation]). Возвращает true, если индекс
 /// РАСШИРЕННЫЙ (содержит `...` или `_`). `...` раскрывается в `rank - <select>` осей Keep; `_`
 /// (`:None`) вставляет новую ось; `nullptr`-узел пропускается. Не более одного `...`; при ошибке
 /// заполняется `error` (текст причины). Не расширенный индекс → false (разбор не заполняется).
@@ -716,7 +716,7 @@ struct TensorIndexSpec {
     return k == ParserToken::Kind::DictLiteral || k == ParserToken::Kind::Tuple || k == ParserToken::Kind::ArrayInit;
 }
 
-/// Вид рантайм-выбора по типу получателя (R67): закрытое множество альтернатив. Диспетчер не
+/// Вид рантайм-выбора по типу получателя ([call.runtime-dispatch]): закрытое множество альтернатив. Диспетчер не
 /// является сущностью языка — это факт плана на узле вызова (писатель — семантика, кодоген читает).
 enum class RuntimeDispatchKind : std::uint8_t {
     kNone,
@@ -731,16 +731,16 @@ struct RuntimeDispatchAlternative {
     /// Индекс альтернативы в носителе (позиция в `std::variant`: член `:Variant`/ветка набора).
     std::uint32_t alternativeIndex{0};
     TypeId signature{INVALID_TYPE_ID};
-    /// Оси формы вызова альтернативы — тот же единый факт `CallAxes` (R65/R67), не отдельный bool.
+    /// Оси формы вызова альтернативы — тот же единый факт `CallAxes` ([call.single-resolver]/[call.runtime-dispatch]), не отдельный bool.
     CallAxes axes = directFunctionAxes();
     DeclId decl{};                       ///< объявление выбранной реализации (идентичность; C++-имя проецируется по DeclId)
     TypeId methodOwner{INVALID_TYPE_ID}; ///< тип-владелец объявления метода (наследованный метод на базе)
     /// Аргументные факты альтернативы (`argumentCasts`/`templateArguments`/`isExplicitTemplateArgsRequired`)
-    /// — тот же единый носитель `CallResolution` (R1/R68).
+    /// — тот же единый носитель `CallResolution` ([fact.owner]/[call.single-entity-and-axes]).
     CallResolution resolution;
 };
 
-/// План рантайм-выбора вызова `x.f(args)` при статической неопределённости типа получателя (R67).
+/// План рантайм-выбора вызова `x.f(args)` при статической неопределённости типа получателя ([call.runtime-dispatch]).
 struct RuntimeDispatchPlan {
     RuntimeDispatchKind kind{RuntimeDispatchKind::kNone};
     std::vector<RuntimeDispatchAlternative> alternatives;
@@ -781,16 +781,16 @@ class CallExpr : public AstNodeAttr {
     /// авторитет для `exprState`. Не путать с `resultType` (тип-цель конструктора шаблона).
     QualType resultState{};
 
-    /// ЕДИНЫЙ результат выбора вызова (R65/R68): выбранная сущность (`CallableId`), эффективная
+    /// ЕДИНЫЙ результат выбора вызова ([call.single-resolver]/[call.single-entity-and-axes]): выбранная сущность (`CallableId`), эффективная
     /// сигнатура, форма вызова и владелец метода. Писатель — семантика, кодоген только читает.
     CallSelection selection;
 
     /// Аргументные факты разрешения вызова (`boundArguments`, `argumentCasts`, `templateArguments`,
-    /// `isExplicitTemplateArgsRequired`, `isNativeOverloadResolved`) — единое хранилище (R1/R68);
+    /// `isExplicitTemplateArgsRequired`, `isNativeOverloadResolved`) — единое хранилище ([fact.owner]/[call.single-entity-and-axes]);
     /// чтение — только через аксессоры `CallResolution`.
     CallResolution callResolution;
 
-    /// План рантайм-выбора по типу получателя (R67): закрытое множество (Variant/набор/закрытая
+    /// План рантайм-выбора по типу получателя ([call.runtime-dispatch]): закрытое множество (Variant/набор/закрытая
     /// иерархия). Пустой kind — обычный вызов (статическое разрешение). Писатель — семантика;
     /// альтернатива ссылается на ту же `CallableId` (`RuntimeDispatchAlternative::decl`), что и `selection`.
     RuntimeDispatchPlan runtimeDispatch;
@@ -1016,13 +1016,13 @@ class RefTakeExpr : public Sequence {
     };
     TakeLowering m_lowering = TakeLowering::Direct;
 
-    /// Выбранный пользовательский `operator*` — единый факт выбора (R1/R2/R68): callee (`DeclId`),
+    /// Выбранный пользовательский `operator*` — единый факт выбора ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]): callee (`DeclId`),
     /// эффективная сигнатура и оси (`axes.calleeKind=kOperator`; member/free — по `methodOwner`). Форма не оператора —
     /// обычный вывод `(*op)`.
     CallSelection selection;
 
     /// Аргументные факты разрешения `operator*` (цели приведения операнда и пр.) — единое
-    /// хранилище `CallResolution` (R1/R68).
+    /// хранилище `CallResolution` ([fact.owner]/[call.single-entity-and-axes]).
     CallResolution callResolution;
 
     /// Type-state результата `*ref` (тип pointee); материализует семантика.
@@ -1171,7 +1171,7 @@ class DictLiteralNode : public Sequence {
     CallSelection selection;
 
     /// Аргументные факты конструкции (`boundArguments`, `argumentCasts`) — единое хранилище
-    /// `CallResolution` (R1/R68); чтение только через аксессоры.
+    /// `CallResolution` ([fact.owner]/[call.single-entity-and-axes]); чтение только через аксессоры.
     CallResolution callResolution;
 
     /// Type-state ВСЕГО выражения литерала/конструкции (identity + const/inferred).

@@ -9,12 +9,12 @@ Base ::- %legacy_base::Base {
 };
 MyBase ::= :Base {
     y: Int32 := 5;
-    @[override@] value(): Int32 := { @return self.x + self.y; };
+    @[override@] value(): Int32 := { return self.x + self.y; };
 };
 @main(): Int32 := {
     m : MyBase := MyBase();
     @print("{}\n", m.value());
-    @return 0;
+    return 0;
 };
 # GEN: struct MyBase : public legacy_base::Base
 # GEN: ((*this)).x

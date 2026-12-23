@@ -3,8 +3,8 @@
 # Диагностики биндинга `case(x:T)` в match (fail-closed, без ICE).
 \std();
 
-:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
-:Derived ::= :Base{ f():Int32 := { @return 2; }; };
+:Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
+:Derived ::= :Base{ f():Int32 := { return 2; }; };
 :Point ::= :Struct{ x:Int32 := 0; };
 :Other ::= :Struct{ y:Int32 := 0; };
 
@@ -37,7 +37,7 @@
         [ ... ] --> { @print("{}\n", 0); };
     };
 
-    @return 0;
+    return 0;
 }
 # CHECK: error: match binding requires the type-matching operator '~'
 # CHECK: error: match binding requires a single pattern in the case branch

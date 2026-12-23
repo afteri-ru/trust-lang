@@ -5,7 +5,7 @@
 # Фаза 2.5: mixed-width BV - операнды расширяются (sign_extend) до сорта результата (Int32).
 # z3 решает без sort-ошибок; свойство f == (y+x) доказуемо (unsat).
 
-f(x:Int8, y:Int32):Int32 trust_post( f == (y + x) ) := { z := x + y; @return z; };
+f(x:Int8, y:Int32):Int32 trust_post( f == (y + x) ) := { z := x + y; return z; };
 
 # SM2: (set-logic UFBV)
 # SM2: (declare-fun f_x () (_ BitVec 8))

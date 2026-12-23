@@ -100,7 +100,11 @@ std::optional<std::string> AnalysisService::transpileSource(const std::string& t
         trust::Pipeline pipeline(*ctx, pipelineOpts);
         trust::PipelineResult result;
         try {
-            result = pipeline.run(trust::RunRequest::withCpp(cppIdx), trustIdx);
+            trust::RunRequest cppReq = trust::RunRequest::withCpp(cppIdx);
+            // Без записи на диск пакетный заголовок не эмитится — TU самодостаточна
+            // (объявления и mappings остаются в `.cppt`, как и раньше для in-memory LSP).
+            cppReq.cpp->selfContained = !saveToDisk;
+            result = pipeline.run(cppReq, trustIdx);
         } catch (const std::exception& e) {
             log("pipeline exception: " + std::string(e.what()));
             ctx->diag().reportError(trust::lsp::ErrorId::InternalAnalysis, ctx->source().makeLoc(trustIdx, 1), e.what());
@@ -112,7 +116,7 @@ std::optional<std::string> AnalysisService::transpileSource(const std::string& t
             const trust::Pipeline::ModuleOutputs outputs =
                 pipeline.generateModuleOutputs(result.mainModuleIndex, *result.semantics, result.representations ? &*result.representations : nullptr,
                                                result.hirNodes ? &*result.hirNodes : nullptr);
-            // Заголовок модуля — артефакт карты (R40): регистрируем его для навигации из `<enc>.hppt`
+            // Заголовок модуля — артефакт карты ([artifacts.source-map]): регистрируем его для навигации из `<enc>.hppt`
             // в `.src`. Значение — документ прогона: его `Context` держит карту всей компиляции.
             if (outputs.ok) {
                 for (const std::filesystem::path& headerPath : outputs.headerPaths) {

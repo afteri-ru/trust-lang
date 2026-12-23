@@ -2,7 +2,7 @@
 // Внутренний доступ зоны `types` к хранилищу формы record.
 //
 // Снаружи компонента форма читается ТОЛЬКО аксессорами владельца — `TypeStore::fieldsOf`/
-// `basesOf`/`templateParamsOf`/`instanceOf` (E1/R1). Этот заголовок лежит в internal-подкаталоге
+// `basesOf`/`templateParamsOf`/`instanceOf` ([types.owner-of-form]/[fact.owner]). Этот заголовок лежит в internal-подкаталоге
 // `types/type`, поэтому внешним потребителям недоступен (физическая видимость include).
 
 #include "types/type/data_payload.hpp"

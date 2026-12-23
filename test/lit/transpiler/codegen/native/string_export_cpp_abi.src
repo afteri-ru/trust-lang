@@ -11,9 +11,9 @@
 
 \std();
 @[export("ns::take_str")@]
-take_str(s: StrChar): Int64 := { @return 0; };
+take_str(s: StrChar): Int64 := { return 0; };
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: namespace ns
 # CHECK-SAME: int64_t take_str(trust::TString<char, std::allocator<char>> s)

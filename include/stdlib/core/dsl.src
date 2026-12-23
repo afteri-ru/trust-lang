@@ -105,8 +105,8 @@
 ## Mnemonic function definition without the `:=` operator.
 @@ func $... { @@ @$... := { @@@@;
 
-## Functions with a predefined built-in attribute: wrappers over @attr(...) + the @func pattern.
-## The attribute is set by the @attr(...) helper (→ @[ ... @]); the function uses the @func body shape
+## Functions with a predefined built-in attribute: wrappers over @attr(...) + the func pattern.
+## The attribute is set by the @attr(...) helper (→ @[ ... @]); the function uses the func body shape
 ## (`@$... := {`); `func` is NOT expanded after an attribute (the attribute precedes a `:=` declaration),
 ## so the body is assembled as @attr(<attr>) + the head `$...` + `:= {`.
 ##   func_const foo(x:Int32):Int32 { body }  ->  @[func_const@] foo(x:Int32):Int32 := { body }
@@ -125,8 +125,8 @@
 @@ func_thread $... { @@ @attr(thread) @$... := { @@@@;
 
 ## Forward declaration:
-##   @forward open(path:StrChar, flags:Int32):Int32  →  open(path:StrChar, flags:Int32):Int32 := ...
-##   @forward x :Int32                               →  x :Int32 := ...
+##   forward open(path:StrChar, flags:Int32):Int32  →  open(path:StrChar, flags:Int32):Int32 := ...
+##   forward x :Int32                               →  x :Int32 := ...
 ## The name comes FIRST, the type/signature after it; the body is an ellipsis.
 @macro forward $name $... @macro_body @$name @$... := ... @macro_end;
 ## Dependent C++ header (attribute @[include(...)@]) for the NEXT declaration:
@@ -301,7 +301,7 @@
 ## Output to stdout (trust::outs) in std::format style: `print(fmt, args...)`.
 ## The format string must be a string literal (compile-time std::format check).
 @@ print( ... ) @@ ( _print_( @$... ) ) @@@@;
-## Output to stderr (trust::errs) in std::format style: `eprint(fmt, args...)` (symmetric to `print`).
+## Output to stderr (trust::errs) in std::format style: `@eprint(fmt, args...)` (symmetric to `@print`).
 @@ eprint( ... ) @@ ( _eprint_( @$... ) ) @@@@;
 
 
@@ -310,4 +310,4 @@
 ## Default list of macros allowed without the '@' sigil (keywords). Placed AFTER @_OPTION_POP_ so the value
 ## survives PUSH/POP (otherwise it would be reset). Overridden by .trust-format `Keywords:` and CLI
 ## `--keywords=` (priority: CLI > .trust-format > this default).
-@_OPTION_("keywords", "func,extern,forward,if,elif,else,while,dowhile,loop,module,return,throw,break,continue,match,switch,case,default,sizeof,alignof,iif,try,catch,namespace,with,func_const,func_pure,func_comptime,func_sync,func_thread,constexpr,consteval,using,alias,static,this,self,super,latter,public,protected,private,true,false,finally,eprint,is,as,has,has_only,implements,implements_only,as_exact,bit_and,bit_or,bit_xor,bit_not,bit_shl,bit_shr,bit_ushr");
+@_OPTION_("keywords", "func,extern,forward,if,elif,else,while,dowhile,loop,module,return,throw,break,continue,match,switch,case,default,sizeof,alignof,iif,try,catch,namespace,with,func_const,func_pure,func_comptime,func_sync,func_thread,constexpr,consteval,using,alias,static,this,self,super,latter,public,protected,private,true,false,finally,is,as,has,has_only,implements,implements_only,as_exact,bit_and,bit_or,bit_xor,bit_not,bit_shl,bit_shr,bit_ushr");

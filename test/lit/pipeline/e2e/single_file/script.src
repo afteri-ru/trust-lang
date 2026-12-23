@@ -13,7 +13,7 @@
 
 
 \std();
-@func triple(x:Int32):Int32 {
+func triple(x:Int32):Int32 {
     return x * 3;
 };
 

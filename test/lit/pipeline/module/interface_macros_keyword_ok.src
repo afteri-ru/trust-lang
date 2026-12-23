@@ -9,7 +9,7 @@
 
 //--- main.src
 \lib(flag);
-@main():Int32 := { if(flag) { @return 0; }; @return 1; };
+@main():Int32 := { if(flag) { return 0; }; return 1; };
 
 //--- lib.src
 \lib {

@@ -19,7 +19,7 @@ namespace trust::optimize {
 
 /// Тип аргумента сайта в ПОЗИЦИИ параметра — проекция материализованного семантикой типа значения
 /// (`ast::materializedValueType`); `INVALID_TYPE_ID` — аргумента/наблюдения нет. Тип НЕ хранится:
-/// владелец факта — узел (R1/R39).
+/// владелец факта — узел ([fact.owner]/[backend.no-reanalysis]).
 [[nodiscard]] TypeId argumentTypeAt(const CallExpr& call, std::size_t position);
 
 /// В теле функции есть C++-вставка (`{% ... %}`): имена внутри неё кодоген преобразует в C++-текст

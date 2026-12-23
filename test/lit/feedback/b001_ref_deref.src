@@ -5,9 +5,9 @@
 \std();
 @[export("legacy::probe")@]
 probe(x: @[reftype(ref)@] Int32): Int32 := {
-    if (x == 0) { @return 0; };
-    @return 1;
+    if (x == 0) { return 0; };
+    return 1;
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: int32_t& x
 # CHECK: (x == 0)

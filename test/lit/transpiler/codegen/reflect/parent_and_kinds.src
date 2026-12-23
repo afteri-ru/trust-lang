@@ -5,7 +5,7 @@
 \std();
 :Widget ::= :Class{
   id:Int32 := _;
-  tag():Int32 := { @return 0; };
+  tag():Int32 := { return 0; };
 };
 Status ::= (OK=0, BAD=1,):Enum;
 CStatus ::= (COK:Int32=0,):CEnum;

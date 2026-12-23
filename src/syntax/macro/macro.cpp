@@ -241,7 +241,7 @@ TermPtr Macro::EvalOpMacros(TermPtr& term) {
         } catch (const ice::InternalCompilerError&) {
             throw; // ICE уже опубликован каналом: best-effort метаданные не должны его глотать
         } catch (const FatalError&) {
-            throw; // Fatal опубликован единой моделью (R31)
+            throw; // Fatal опубликован единой моделью ([diag.single-model])
         } catch (const std::exception& e) {
             // Метаданные для LSP (имя/класс/коллбек) — best-effort, но ошибка не теряется.
             m_ctx.diag().report(Severity::Warning, macro->m_mapperRange, syntax::DiagId::MacroMetadataError, "macro registration metadata error: {}", e.what());
@@ -721,7 +721,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
 
             // Диапазоны токенов раскрытого тела: первый и последний вставляемые токены получают
             // range вызова; реальные пользовательские аргументы (in_call_range) СОХРАНЯЮТ свою
-            // исходную позицию (R50: диагностика внутри аргумента несёт место использования);
+            // исходную позицию ([diag.expansion-provenance]: диагностика внутри аргумента несёт место использования);
             // остальные токены шаблона DSL-определения — invalid (не регистрируются в source-map).
             auto assign_call_site_ranges = [&](SequenceType& block) {
                 const size_t n = block.size();
@@ -745,7 +745,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
                 parser.m_ctx.source().addMacroMapping(call_range, {def_range.begin, def_range.end});
             }
 
-            // Сохраняем m_docs токена-вызова (напр. `@func`) ДО erase: после раскрытия вложенного
+            // Сохраняем m_docs токена-вызова (напр. `func`) ДО erase: после раскрытия вложенного
             // макроса перенесём их на первый термин раскрытия, чтобы документирующий комментарий
             // макроса (`## expanded macro ...`) дошёл до итогового терма-объявления.
             std::vector<TermPtr> callDocs;
@@ -758,7 +758,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
 
             parser.m_macro_analisys_buff.erase(parser.m_macro_analisys_buff.begin(), parser.m_macro_analisys_buff.begin() + size_remove);
 
-            // Цепочка раскрытия (R50) — не RAII-стек: диагностики тела выдаются после раскрытия, а пара
+            // Цепочка раскрытия ([diag.expansion-provenance]) — не RAII-стек: диагностики тела выдаются после раскрытия, а пара
             // `use → definition` (`addMacroMapping`) читается в DiagnosticEngine::emitUser().
 
             SequenceType macro_block;
@@ -771,7 +771,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             }
 
             // Переносим m_docs токена-вызова на первый термин раскрытия (цепочка вложенных
-            // макросов: @primeFn -> @func -> терм-объявление). Если в раскрытии есть оператор
+            // макросов: @primeFn -> func -> терм-объявление). Если в раскрытии есть оператор
             // присваивания `:=` (CREATE_NAME) или `=` (ASSIGN), m_docs кладём на него: в правиле
             // assign_seq результат = сам оператор (`:=`), поэтому док дойдёт до терма-объявления;
             // иначе - на первый термин.
@@ -817,7 +817,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             // term_to_ast превратит m_docs объявляющего термина в AstNodeBase::documentation.
             // Текст: описание макроса (если есть) + `## expanded macro '<имя>' defined at <файл>:<строка>`
             // (локация определения макроса - def_range). Перенос m_docs через вложенные макросы
-            // (@func) реализован в expandMacros/parser (см. макрос `func` в dsl).
+            // (func) реализован в expandMacros/parser (см. макрос `func` в dsl).
             if (multiline && !macro_block.empty()) {
                 std::string desc;
                 if (!macro_done->m_sequence.empty() && !macro_done->m_sequence.front()->m_docs.empty()) {

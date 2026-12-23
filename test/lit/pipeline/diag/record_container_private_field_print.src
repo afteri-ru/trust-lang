@@ -7,6 +7,6 @@
 @main():Int32 := {
   xs := :Vector(Secret());
   @print("xs={}\n", xs);
-  @return 0;
+  return 0;
 }
 # CHECK: warning: record 'Secret' has private fields; printing public fields only ('_' for private).

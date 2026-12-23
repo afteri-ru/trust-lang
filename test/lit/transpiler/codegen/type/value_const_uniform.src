@@ -6,8 +6,8 @@
 # во всех случаях безвредна и единообразна (не путать с pointee-const, бит 26 — он в типе/мангале).
 \\stdcpp\vector();
 
-take_i(i: Int32^): UInt64 := { @return 0; };
-take_v(v: std::vector<Int32>^): UInt64 := { @return 0; };
+take_i(i: Int32^): UInt64 := { return 0; };
+take_v(v: std::vector<Int32>^): UInt64 := { return 0; };
 
 # CHECK: take_i(const int32_t i)
 # CHECK: take_v(const std::vector<int32_t, std::allocator<int32_t>> v)

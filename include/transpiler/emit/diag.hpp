@@ -3,13 +3,13 @@
 // Feature-флаги компонента transpiler (единый источник данных для них).
 // TRUST_FLAG_SET генерирует trust::transpiler::FlagKind + ADL-доступы flagName/flagHelp/flagCategory.
 // Severity-диагностики компонента объявляются ниже (TRANSPILER_DIAG_LIST): ошибка кодогенерации —
-// диагностика владельца (R31: id отражает причину).
+// диагностика владельца ([diag.single-model]: id отражает причину).
 
 #include "diag/diag_set.hpp"
 #include "diag/flag_ids.hpp"
 
 // Severity-диагностики transpiler. `Codegen`: нарушение представимости собственного
-// C++-представления (не валидность языка — пользовательские условия диагностирует semantic, R62).
+// C++-представления (не валидность языка — пользовательские условия диагностирует semantic, [codegen.not-validator]).
 #define TRANSPILER_DIAG_LIST(M)                                                                                                                                \
     M(Codegen, "transpiler-codegen", Error, "C++ code generation cannot represent a construct that passed frontend analysis", WG_None)                         \
     M(RecordPrivateFields, "record-private-fields", Warning,                                                                                                   \

@@ -20,7 +20,7 @@ struct DeclarationLookup {
     const AstNodeBase* decl = nullptr;
 
     const Symbol* operator()(const AstNodeBase* ownerDecl, std::string_view typeScopeNamespace, std::string_view name) const {
-        (void)ownerDecl; // область — объявление ограниченной сущности (R66), не владельца типа
+        (void)ownerDecl; // область — объявление ограниченной сущности ([call.scope-aware-bounds]), не владельца типа
         return symbols->resolveTypeScopeMember(decl, typeScopeNamespace, name);
     }
 };

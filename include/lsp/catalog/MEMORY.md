@@ -23,7 +23,7 @@
   синтетическим `\std();`, держит `SemanticModel`; `membersOf` — `MethodTable::memberKeysOf` (единственный
   путь перечисления; `.src`-API является источником). `typeNames`/`isBuiltinTypeName` — проекции ядра `types`
   (имена). Отсутствие модели после прогона — `EXPECT` (недоступность stdlib), без «пустого» fallback-каталога.
-- **⚠ `BuiltinCatalog` строится один раз на процесс и неизменяем (E9):** держит `Context`+`SemanticModel`
+- **⚠ `BuiltinCatalog` строится один раз на процесс и неизменяем ([pipeline.process-owner]):** держит `Context`+`SemanticModel`
   прогона; новых фактов, кроме `dslMacros()`, каталог не хранит. Зависимость от CWD ограничена чтением
   `.trust-format` (влияет на `keywords`, не на имена).
 - **⚠ `lspReportHandlerError` — только лог:** причина внутреннего сбоя обработчика пишется в stderr

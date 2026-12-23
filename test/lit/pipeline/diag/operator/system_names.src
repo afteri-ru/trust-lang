@@ -8,7 +8,7 @@ _x_ := 1;
 _T_ ::= :Int32;
 # CHECK: error: system name '_T_' is reserved for compiler-generated entities
 
-f(_y_: Int32): Int32 := { @return _y_; };
+f(_y_: Int32): Int32 := { return _y_; };
 # CHECK: error: system name '_y_' is reserved for compiler-generated entities
 
-@main() := { @return 0; }
+@main() := { return 0; }

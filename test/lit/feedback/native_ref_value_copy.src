@@ -8,8 +8,8 @@
 @[export("legacy::copy_via_ref")@]
 copyViaRef(name: @[reftype("ref")@] StrChar^): StrChar := {
     r : StrChar := name;
-    @return r;
+    return r;
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # GEN: r = name;

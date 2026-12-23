@@ -8,6 +8,6 @@ std:: {
 };
 
 
-# R57: `TTuple` (конкретный) и `tuple` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::tuple`.
+# [naming.generic-vs-concrete]: `TTuple` (конкретный) и `tuple` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::tuple`.
 :TTuple ::- :std::tuple;
 :tuple ::- :std::tuple;

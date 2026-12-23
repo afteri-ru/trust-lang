@@ -1,13 +1,13 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R56 (краш-регресс call-model): запрещённая конверсия получателя свободного расширения
+# [ice.only-unreachable] (краш-регресс call-model): запрещённая конверсия получателя свободного расширения
 # через `.` — семантическая диагностика, а не ICE.
 \std();
 g(v: Int64): Int64 := { return v + 1; };
 @main(): Int32 := {
     x : Int32 := 3;
     @print("{}\n", x.g());
-    @return 0;
+    return 0;
 };
 
 # CHECK-NOT: internal compiler error

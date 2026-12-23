@@ -291,12 +291,13 @@ std::span<char*> Options::parseArgv(std::span<char*> argv) {
         // «лист» и не знает про DSL, поэтому здесь фиксируется только тема; печать выполняет приложение
         // (trustc.cpp) по helpTopic().
         if (name == "help" || name == "help-dsl" || name == "help-dsl-full" || name == "help-predef-macros" || name == "help-check-areas" ||
-            name == "help-reflect") {
+            name == "help-reflect" || name == "help-keywords") {
             help_topic_ = (name == "help-dsl")             ? HelpTopic::DslMacros
                           : (name == "help-dsl-full")      ? HelpTopic::DslMacrosFull
                           : (name == "help-predef-macros") ? HelpTopic::PredefMacros
                           : (name == "help-check-areas")   ? HelpTopic::CheckAreas
                           : (name == "help-reflect")       ? HelpTopic::ReflectBuiltins
+                          : (name == "help-keywords")      ? HelpTopic::Keywords
                                                            : HelpTopic::Diagnostics;
             ++it;
             continue;
@@ -473,6 +474,7 @@ void Options::printHelp(std::ostream& os) const {
     os << "  -Whelp-predef-macros  list predefined macros (@_..._) with their descriptions\n";
     os << "  -Whelp-check-areas    list syntactic areas checkable via @_CHECK_AREA_\n";
     os << "  -Whelp-reflect        list compiler builtins (static reflection, name form _<имя>_) with their descriptions\n";
+    os << "  -Whelp-keywords       list effective keywords (macros usable without '@' sigil)\n";
 }
 
 std::vector<std::string> Options::allWNames() const {

@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 #
-# R65/R37: тип, объявленный внутри extension-namespace, ассоциированного с типом (`I::`), и имя
+# [call.single-resolver]/[target.facts-owner]: тип, объявленный внутри extension-namespace, ассоциированного с типом (`I::`), и имя
 # этой namespace-области в C++ расходятся через единый целевой кодек: extension-namespace-сегмент
 # получает `$` (C++ класс и одноимённое пространство имён несовместимы): объявление и тип-рендерер
 # дают `I$::T`.
@@ -16,7 +16,7 @@ I:: {
 @main(): Int32 := {
     t : I::T := I::T();
     @print("{}\n", t.x);
-    @return 0;
+    return 0;
 }
 
 # GEN: namespace I$ {

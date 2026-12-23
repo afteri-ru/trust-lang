@@ -14,7 +14,7 @@
 \std();
 \a();
 \b();
-@main(): Int32 := { @print("{}\n", a_val() + b_val()); @return 0; };
+@main(): Int32 := { @print("{}\n", a_val() + b_val()); return 0; };
 
 //--- a.src
 \a;
@@ -24,7 +24,7 @@ MyString ::- %std::string { size(): UInt64 := ...; };
 NsA:: {
     NsString ::- %std::string { size(): UInt64 := ...; };
 };
-a_val(): Int32 := { @return 1; };
+a_val(): Int32 := { return 1; };
 
 //--- b.src
 \b;
@@ -34,7 +34,7 @@ MyString ::- %std::string { size(): UInt64 := ...; };
 NsB:: {
     NsString ::- %std::string { size(): UInt64 := ...; };
 };
-b_val(): Int32 := { @return 2; };
+b_val(): Int32 := { return 2; };
 
 # CHECK: 3
 # CHECK: PASS

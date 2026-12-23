@@ -39,7 +39,7 @@ v  : Any := id(v0);       # T := Any   -> c_id<trust::Any>(c_v0)  (:Any is a con
 ```
 
 A type parameter that occurs in the return type (including only there) is deduced from the target type:
-`r : Int32 := make()` for `<T> make(): T` gives `T := Int32`; `@return make()` in a function with a
+`r : Int32 := make()` for `<T> make(): T` gives `T := Int32`; `return make()` in a function with a
 declared `:Int32` return type does the same. Without a target (`r := make()`) the parameter is not
 deduced — an explicit error (`cannot deduce template parameter ...`); an incompatible argument for a
 target-bound parameter is `no matching overload`, a constraint conflict is `conflicting deductions`,
@@ -213,7 +213,7 @@ b : Box<Int32> := Box();     # selects the specialization c_Box<int32_t>
 ```
 
 The identity of the specialization coincides with the instantiation `(template, arguments)` — there is a single
-class form (R1). A specialization must match the primary template by name and by the arity of its pattern
+class form ([fact.owner]). A specialization must match the primary template by name and by the arity of its pattern
 arguments; otherwise it is an explicit error (`explicit specialization of '…': no matching primary template
 found`, or an arity diagnostic). Partial specialization (a pattern with a residual parameter, e.g. `Store<T>`)
 is not implemented yet.

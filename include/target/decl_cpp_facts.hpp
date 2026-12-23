@@ -1,11 +1,11 @@
 // Целевые C++-факты ОБЪЯВЛЕНИЙ: C/C++-имя нативной привязки (импорт `x := %cpp ...;`, экспорт
-// `@[export("...")@]`). ЕДИНСТВЕННЫЙ владелец факта (R1); принадлежит контракту цели
+// `@[export("...")@]`). ЕДИНСТВЕННЫЙ владелец факта ([fact.owner]); принадлежит контракту цели
 // (`TargetContract`, `target/`), а НЕ языковой модели.
 //
-// Фазы (одно хранилище, один владелец — R1):
+// Фазы (одно хранилище, один владелец — [fact.owner]):
 //   * на фазе конвертации Term→AST (до появления `DeclId`) имя живёт во ВРЕМЕННОМ носителе узла
 //     (`Decl::m_pendingNativeCppName`, деталь конвертера);
-//   * `assignDeclarationIds` переносит его сюда под ключ `DeclId` (R23) и очищает узел: после
+//   * `assignDeclarationIds` переносит его сюда под ключ `DeclId` ([identity.declaration-determinism]) и очищает узел: после
 //     назначения id языковая модель целевое C++-имя НЕ хранит.
 //
 // Целевые факты ТИПА (C++-имя/include/libs/шаблон) — `CppTypeFacts` (см. `type_cpp_facts.hpp`).
@@ -26,7 +26,7 @@ namespace trust {
 
 class DeclCppFacts {
   public:
-    /// C/C++-имя нативной привязки объявления — целевой факт (единственное хранилище, R1).
+    /// C/C++-имя нативной привязки объявления — целевой факт (единственное хранилище, [fact.owner]).
     void setCppName(DeclId id, std::string cppName);
     /// C/C++-имя нативной привязки; пусто — привязки нет.
     [[nodiscard]] std::string_view cppNameOf(DeclId id) const noexcept;
@@ -43,7 +43,7 @@ class DeclCppFacts {
 
     /// Целевой факт «тело FREE-функции обязано быть в ЗАГОЛОВКЕ модуля» (C++-шаблон/`@[comptime@]`).
     /// Вычисляется ОДИН раз C++-бэкендом (правило `bodyMustBeInModuleHeader`) при построении проекции
-    /// заголовка и сохраняется здесь; эмиссия заголовка читает факт, НЕ пересчитывая (R2/R39).
+    /// заголовка и сохраняется здесь; эмиссия заголовка читает факт, НЕ пересчитывая ([fact.single-derivation]/[backend.no-reanalysis]).
     void setBodyInHeader(DeclId id, bool value);
     /// Тело обязано быть в заголовке модуля (по умолчанию false).
     [[nodiscard]] bool bodyInHeaderOf(DeclId id) const noexcept;

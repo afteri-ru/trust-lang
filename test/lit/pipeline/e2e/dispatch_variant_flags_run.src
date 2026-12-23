@@ -4,13 +4,13 @@
 # RUN: %run-if-full 'cd $TD && %trust -q -fno-runtime-type-info -fno-method-tables --temp-dir $TD -o $TD/app %s'
 # RUN: %run-if-full '$TD/app > %t.run.out && %FileCheck %s <%t.run.out'
 #
-# R67: индексный рантайм-выбор `:Variant` не требует метаданных динамической идентичности —
+# [call.runtime-dispatch]: индексный рантайм-выбор `:Variant` не требует метаданных динамической идентичности —
 # работает и при отключённых `-fno-runtime-type-info`/`-fno-method-tables` (детерминированный
 # switch по индексу альтернативы, без хранимой таблицы).
 \std();
 
-:IA ::= :Class{ v(): Int32 := { @return 1; }; };
-:IB ::= :Class{ v(): Int32 := { @return 2; }; };
+:IA ::= :Class{ v(): Int32 := { return 1; }; };
+:IB ::= :Class{ v(): Int32 := { return 2; }; };
 Shape ::= (A:IA, B:IB,):Variant;
 
 @main(): Int32 := {
@@ -18,7 +18,7 @@ Shape ::= (A:IA, B:IB,):Variant;
     @print("{} ", s.v());
     s = Shape.B(IB());
     @print("{}\n", s.v());
-    @return 0;
+    return 0;
 }
 
 # GEN: switch (__td.value.index())

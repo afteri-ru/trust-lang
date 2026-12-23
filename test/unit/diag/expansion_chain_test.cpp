@@ -1,7 +1,7 @@
 #include "test_diag_ids.hpp"
 
 // test/unit/diag/expansion_chain_test.cpp
-// R50: макро-кадры — Note-записи единой модели из пары `use → definition` (порт), имя — слово буфера.
+// [diag.expansion-provenance]: макро-кадры — Note-записи единой модели из пары `use → definition` (порт), имя — слово буфера.
 #include "diag/diag.hpp"
 #include "session/context.hpp"
 
@@ -65,7 +65,7 @@ TEST(DiagExpansionChain, NestedExpansionsInnerToOuter) {
 // Самоссылочная пара (определение внутри точки использования) не зацикливает обход.
 TEST(DiagExpansionChain, CycleDoesNotHang) {
     Context ctx;
-    const MapperFile file = ctx.source().addSource("t.src", "@self;\n");
+    const MapperFile file = ctx.source().addSource("t.src", "self;\n");
     const MapperRange use = span(file, ctx, 1, 6);
     const MapperRange definition = span(file, ctx, 3, 4);
     ctx.source().addMacroMapping(use, definition);
@@ -74,7 +74,7 @@ TEST(DiagExpansionChain, CycleDoesNotHang) {
 
     const std::vector<std::string> msgs = messagesOf(ctx.diag());
     ASSERT_EQ(msgs.size(), 2u);
-    EXPECT_EQ(msgs[1], "note: in expansion of macro '@self'");
+    EXPECT_EQ(msgs[1], "note: in expansion of macro 'self'");
 }
 
 // Без раскрытия цепочки нет: диагностика остаётся единственной записью.

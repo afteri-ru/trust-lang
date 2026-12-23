@@ -10,7 +10,7 @@
 
 \std();
 :Secret ::= :Class{
-  _data_(): Dict := { @return (hidden=hidden,); };
+  _data_(): Dict := { return (hidden=hidden,); };
   __::;
   hidden:Int32 := 7;
 };
@@ -21,7 +21,7 @@
   p:Point := Point(1, 2);
   @print("s={}\n", s);
   @print("p={}\n", p);
-  @return 0;
+  return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

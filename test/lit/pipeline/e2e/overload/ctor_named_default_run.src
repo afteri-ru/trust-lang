@@ -15,7 +15,7 @@
     c2 : C := :C(.b = 3, .a = 4);
     c3 : C := C(5);
     @print("{} {} {}\n", c1.v, c2.v, c3.v);
-    @return 0;
+    return 0;
 }
 # GEN: C c1 = C(static_cast<int32_t>(1), static_cast<int32_t>(2));
 # GEN: C c2 = C(static_cast<int32_t>(4), static_cast<int32_t>(3));

@@ -3,7 +3,7 @@
 # L2: функциональный тип в аннотации переменной; порядок аргументов return-first:
 # :Function<:Ret, :P1, ...>. Лямбда с совпадающей сигнатурой — валидное значение.
 @main() := {
-    f :Function<:Int32, :Int32> := [](x : Int32) : Int32 { @return x * x; };
+    f :Function<:Int32, :Int32> := [](x : Int32) : Int32 { return x * x; };
     y := f(5);
 }
 # CHECK: #include <functional>

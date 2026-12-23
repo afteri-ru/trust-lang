@@ -59,7 +59,7 @@ struct SlotLayoutTag {
 
 /// Language key of a native-template instantiation: the abstract template it instantiates
 /// (`std::pair<T>` != `std::tuple<T>` by their abstract template, NOT by a C++ name — the C++ name
-/// is a target fact, not part of language identity: R37, §4 ARCHITECTURE.md).
+/// is a target fact, not part of language identity: [target.facts-owner], §4 ARCHITECTURE.md).
 struct NativeTemplateTag {
     TypeId templateOf{INVALID_TYPE_ID};
 
@@ -83,7 +83,7 @@ struct TypeSetShapeTag {
     std::vector<uint32_t> branchSizes;          // число членов ветки (root + conjuncts + exclusions)
     std::vector<BoundRelation> branchRelations; // предикат каждой ветки
     /// Число КОНЪЮНКТОВ ветки (группа `op (X, Y, …)` после root); 0 — обычная ветка. В identity
-    /// обязательно: иначе `<~(:A,:B)>` и `<~(:A)>` совпали бы (R1/R3).
+    /// обязательно: иначе `<~(:A,:B)>` и `<~(:A)>` совпали бы ([fact.owner]/[fact.identity]).
     std::vector<uint32_t> branchConjunctCounts;
 
     friend bool operator==(const TypeSetShapeTag&, const TypeSetShapeTag&) = default;

@@ -14,7 +14,7 @@
     @print("{}|{}\n", s, 1);
     myp("n=%d\n", 5);
     myp2("p=%d\n", 6);
-    @return 0;
+    return 0;
 };
 # GEN: trust::formatPrintf("%d %s", 42, "hi")
 # GEN: printf("n=%d\n", 5)

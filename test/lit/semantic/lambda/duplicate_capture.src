@@ -3,6 +3,6 @@
 # Дубликат имени в списке захватов - ошибка.
 @main() := {
     z := 1;
-    g := [z, z](x : Int32) : Int32 { @return x; };
+    g := [z, z](x : Int32) : Int32 { return x; };
 }
 # CHECK: error: duplicate lambda capture 'z'

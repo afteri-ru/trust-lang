@@ -26,7 +26,7 @@ type-объявления разделены по зонам ответстве�
   Применимость проверяет единая `applyMethodAnalyticAttrs` (`type_declaration`): `@[container@]` — только
   на шаблоне (диагностика на типе/методе/поле/функции); `@[releases@]` — метод любого типа (класс или
   контейнер), безусловно сбрасывающий зависимое состояние получателя. Метки ставятся ПОСЛЕ успешной
-  регистрации сигнатуры. Оператор-метод получает реальный `DeclId` (`f.declId()`, R68); `@[dependent@]`/`@[releases@]` на
+  регистрации сигнатуры. Оператор-метод получает реальный `DeclId` (`f.declId()`, [call.single-entity-and-axes]); `@[dependent@]`/`@[releases@]` на
   операторе диагностируются по `f.m_isOperator` (`SemanticAttributeIsNotSupported`), а не принимаются молча.
 
 - **⚠ Базовые инициализаторы конструктора:** ведущие операторы `:Base(args);` в теле конструктора до его анализа — это `FuncDecl::m_baseInits` (DictLiteralNode prefix, `resultState` = базовый TypeId); валидируются как прямые базы и эмитятся в C++ mem-initializer-list (`sig.trail += " : Base(args)"`), не как выражения тела.
@@ -42,7 +42,7 @@ type-объявления разделены по зонам ответстве�
   `Duplicate`/`AlreadyRegistered`, hooks только на `Inserted`) и `completeForwardTypeName` (record:
   тот же TypeId завершает forward, чужое объявление того же spelling — не дубль, другой TypeId — ошибка;
   hooks при завершении НЕ уведомляются). Конструкторы типов дают только своё payload; второго пути
-  регистрации имени/хуков нет (R1/R2).
+  регистрации имени/хуков нет ([fact.owner]/[fact.single-derivation]).
 - **⚠ Метод/оператор и база — единые точки:** `registerMethodSignature` (дубль по параметрам → диагностика, иначе
   `addMethod`, вид — параметром `what`) + `registerMemberOperator` (валидация формы `validateOperatorDecl` +
   запись оператора под системным именем; operator не адресуем значением — символ в таблицу символов не попадает) и
@@ -80,9 +80,9 @@ type-объявления разделены по зонам ответстве�
   потока: слоты `@[virtual@] run`/`on_error` вызываются нативной базой по стабильному C++-имени).
   **Базы record/class хранятся отдельным полем дескриптора, НЕ `baseType`** (см.
   `types/registry/MEMORY.md`): иначе `getDesugaredTypeId()` схлопнул бы производный в базовый. Struct не наследует — ошибка. Forward `:= ...` для поля — ошибка; Struct default
-  ЗАПРЕЩЁН (NSDMI), только `:= _`. **⚠ POD-предикат поля — ЧАСТИЧНЫЙ (`decl/pod_predicate.hpp`, R4/R13):**
+  ЗАПРЕЩЁН (NSDMI), только `:= _`. **⚠ POD-предикат поля — ЧАСТИЧНЫЙ (`decl/pod_predicate.hpp`, [fact.delegated]/[write-point-check]):**
   семантика отвергает только ЗАВЕДОМО не-POD поля (класс-инстанс, ссылки-обёртки/ссылки, строки, `Any`,
-  изменяемый массив); неизвестные/нативные типы остаются вердикту C++ `static_assert` (R4 — layout не
+  изменяемый массив); неизвестные/нативные типы остаются вердикту C++ `static_assert` ([fact.delegated] — layout не
   моделируется). Шаблон-классы: класс-скоуп до резолва баз; конструктор `Box(...)` — по
   типу-цели. `@[virtual@]`/`@[override@]` — реализованы: `virtual`-метод (тело опционально; без тела →
   C++ `= 0`), `override` проверяется против виртуального метода базы (`CallableOverload::isVirtual`).
@@ -94,7 +94,7 @@ type-объявления разделены по зонам ответстве�
 - **⚠ `member = value` в теле класса — ПРИСВАИВАНИЕ существующему члену, НЕ объявление** (концепция языка:
   `:=` объявляет, `=` присваивает). Конвертер кладёт такой член узлом `AssignOp`. Присваивание/override
   существующего (наследованное поле / static-член) НЕ реализовано, поэтому `record_decl_analyzer` и
-  `class_decl_analyzer` выдают явную ошибку `SemanticMemberEquals` (R9: без диагностики член молча терялся).
+  `class_decl_analyzer` выдают явную ошибку `SemanticMemberEquals` ([diag.fail-closed]: без диагностики член молча терялся).
   Объявление нового члена — только `:=`. Парсер `member_name EQ assign_expr` оставлен (разбор + `AssignOp`).
 - **⚠ Нативный класс импортируется `::-` (`X ::- %std::...{...};`); `::=` создаёт НОВЫЙ номинальный**
   **класс и предупреждает `-Wnative-import-alias`.** Оба варианта — узел `ClassDecl`, обработка —
@@ -138,7 +138,7 @@ type-объявления разделены по зонам ответстве�
   (напр. GMP + OpenSSL длинных чисел) — переопределение встроенного ТИПА (НЕ модуля). Первая реализация
   сохраняется, повторная игнорируется; `-Wbuiltin-override=ignore` гасит диагностику.
 - **⚠ `=`-тело builtin: строгое ПОКРЫТИЕ по ФОРМЕ метода:** ключ покрытия — `(bare-имя, константность)`
-  (`std::map`, детерминированный порядок диагностик R42): `name()` и `name() const` — разные формы и
+  (`std::map`, детерминированный порядок диагностик [determinism.reproducibility]): `name()` и `name() const` — разные формы и
   покрываются раздельно (`seenSignatures`), дубль формы — ошибка. Каждая форма интерфейса обязана иметь член
   `=`-тела (`%name`/`name`) — иначе error «interface method … has no implementation»; лишние члены (не из
   интерфейса) допустимы (объявляют доп. C++-члены, интерфейс Trust не расширяют). `@[override@]` без цели — ошибка.
@@ -166,7 +166,7 @@ type-объявления разделены по зонам ответстве�
   `IfStatement`/`Statement`); таблица «атрибут × носитель», аргументы (`reason`/`visibility`/`aligned`/
   `section`) и взаимоисключения (`likely`×`unlikely`, `always_inline`×`noinline`, `inline`×`noinline`,
   `packed`×`aligned`, `hot`×`cold`) — только там. Матрица покрывает и языковые C++-квалификаторы (`const`/`thread_local`/
-  `comptime`/`virtual`/`override`), поэтому второй таблицы применимости в анализаторах быть не должно (R1).
+  `comptime`/`virtual`/`override`), поэтому второй таблицы применимости в анализаторах быть не должно ([fact.owner]).
   **⚠ `checkAttrApplicability` — единая точка валидации АРГУМЕНТА `@[include@]`** (для всех носителей):
   незакрытый разделитель (`<vector`/`"foo`, `includeArgumentIsMalformed`) — `ErrorId::SemanticInclude`.
   `TypeSynonym` (`::-` с ТИП-целью / именованный набор), `FunctionAlias`, `NativeImport` и `NativeMember` не имеют
@@ -233,7 +233,7 @@ type-объявления разделены по зонам ответстве�
   нативные и шаблонные — Unknown). Наследник прямой `NotConstructible`-базы диагностируется семантически
   (`SemanticBaseNoDefaultConstructor`) до C++; `Base.field = v` в конструкторе — Warning `-Wbase-field-init`.
 
-- **⚠ Z18 `FuncDeclAnalyzer::checkTypeScopeExtension` (R65):** свободная функция в области имени типа-получателя (`Type:: { ... }`) — член типа: контракт `@[supersede@]` (коллизия сигнатуры с членом без атрибута → `SemanticSupersedeAttributeRequired`; атрибут без члена → `SemanticSupersedeNoTarget`; атрибут вне type-scope → `SemanticSupersedeNotMember`; успешная замена → Warning `MemberSuperseded`); в `analyzeFuncDecl` после `registerFuncSymbol`; члены классов (`insideTypeBody`) и операторы не проверяются. Обычная свободная функция вне области имени типа — не член и через точку не вызывается.
+- **⚠ Z18 `FuncDeclAnalyzer::checkTypeScopeExtension` ([call.single-resolver]):** свободная функция в области имени типа-получателя (`Type:: { ... }`) — член типа: контракт `@[supersede@]` (коллизия сигнатуры с членом без атрибута → `SemanticSupersedeAttributeRequired`; атрибут без члена → `SemanticSupersedeNoTarget`; атрибут вне type-scope → `SemanticSupersedeNotMember`; успешная замена → Warning `MemberSuperseded`); в `analyzeFuncDecl` после `registerFuncSymbol`; члены классов (`insideTypeBody`) и операторы не проверяются. Обычная свободная функция вне области имени типа — не член и через точку не вызывается.
 
 ## Relations
 

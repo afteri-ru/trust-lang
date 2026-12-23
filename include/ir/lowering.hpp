@@ -33,7 +33,7 @@ struct LowerCtx {
     /// Контекст анализа (AttrPool для пометки синтезированных временных const/const).
     /// Устанавливает `Pipeline::buildLoweredHir` (через `hir::buildHir`). nullptr - нет контекста.
     Context* ctx = nullptr;
-    /// WRITER-ссылка реестра типов (E1): lowering интернирует реф-типы временных. Передаётся явно
+    /// WRITER-ссылка реестра типов ([types.owner-of-form]): lowering интернирует реф-типы временных. Передаётся явно
     /// владельцем (`Pipeline`), а не берётся из `Context` (мутабельный реестр фасад не отдаёт).
     TypeSystem* types = nullptr;
     /// Счётчики синтезируемых временных (уникальные имена): while-else / деструктуризация.

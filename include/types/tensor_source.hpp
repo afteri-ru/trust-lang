@@ -2,7 +2,7 @@
 // инициализации тензора» (объявленные языковые конверсии Str/Dict/Range -> Tensor и Tensor -> Tensor).
 // Используется и семантикой (проверка совместимости в checkAssignmentNarrowing), и кодогеном
 // (выбор именованной фабрики провайдера в emitValueForTarget) — второго пути вычисления этого
-// факта нет (R1/R2). Живёт в `types`, потому что это чистая функция над типами, а `semantic`
+// факта нет ([fact.owner]/[fact.single-derivation]). Живёт в `types`, потому что это чистая функция над типами, а `semantic`
 // и `transpiler` — независимые компоненты, оба зависящие от `types`.
 #pragma once
 
@@ -68,7 +68,7 @@ enum class TensorReverseKind {
 };
 
 /// Классификация обратной конверсии по типу источника-тензора и группе ЦЕЛИ. ЕДИНЫЙ владелец
-/// решения «тензор → строка/словарь» (общий для семантики и кодогена, R1/R2).
+/// решения «тензор → строка/словарь» (общий для семантики и кодогена, [fact.owner]/[fact.single-derivation]).
 [[nodiscard]] inline TensorReverseKind tensorReverseKindOf(const TypeReadModel& reg, TypeId sourceType, TypeId targetType) {
     if (sourceType == INVALID_TYPE_ID || targetType == INVALID_TYPE_ID) {
         return TensorReverseKind::None;

@@ -60,7 +60,7 @@ class SemanticModel {
     [[nodiscard]] const ModuleProjection& modules() const { return m_modules; }
     /// Типовая система (владелец identity `TypeId`); read-view — `typeSystem().read()`.
     /// Снимок действителен, пока реестр не сброшен (`reset()` инкрементирует поколение);
-    /// обращение к устаревшему снимку — `EXPECT` (R7), а не молчаливые данные.
+    /// обращение к устаревшему снимку — `EXPECT` ([fact.lazy-projection]), а не молчаливые данные.
     [[nodiscard]] const TypeSystem& typeSystem() const;
     /// Пул строк компиляции, удерживаемый моделью (тексты валидны после разрушения `Context`).
     [[nodiscard]] const std::shared_ptr<StringInterner>& strings() const { return m_strings; }
@@ -80,12 +80,13 @@ class SemanticModel {
 
     /// Канонический `DeclId` объявления (id определения для forward-узла, собственный id — иначе).
     /// Факт принадлежит таблице символов (запись в момент завершения forward), модель только
-    /// проецирует его по `DeclId` — поэтому ответ валиден и для узла HIR-клона (R1).
+    /// проецирует его по `DeclId` — поэтому ответ валиден и для узла HIR-клона ([fact.owner]).
     [[nodiscard]] DeclId canonicalDeclOf(const AstNodeBase& decl) const;
+
   private:
     std::unique_ptr<AnalysisContext> m_analysis;
     std::shared_ptr<const TypeSystem> m_types; ///< TypeId модели переживают Context/Pipeline
-    /// Поколение реестра на момент построения модели: сверяется в `typeSystem()` (R7).
+    /// Поколение реестра на момент построения модели: сверяется в `typeSystem()` ([fact.lazy-projection]).
     std::uint64_t m_generation = 0;
     std::shared_ptr<StringInterner> m_strings; ///< тексты модели переживают Context
     ModuleProjection m_modules;

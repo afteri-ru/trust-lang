@@ -10,7 +10,7 @@
     p := s.c_str();
     n : UInt64 := s.size();
     s = "changed";
-    @return :Int32(n) - 6;
+    return :Int32(n) - 6;
 };
 
 # CHECK: fb_r30_native_view_const_location.src:12:5: error: cannot change the owner 's' while dependent variable(s) 'p' are alive

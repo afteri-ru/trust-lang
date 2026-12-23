@@ -17,7 +17,7 @@ sass_kind_code(k: Kind): Int32 := %sass_kind_code ...;
 
 @main(): Int32 := {
     @print("{}\n", sass_kind_code(Kind.Number));
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

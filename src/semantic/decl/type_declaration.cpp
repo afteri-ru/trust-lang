@@ -328,7 +328,7 @@ void checkSumMemberAttributes(AnalysisContext& actx, const AstNodePtr& member) {
 }
 
 void addSumTypeCountMethod(AnalysisContext& actx, TypeId typeId, std::uint32_t ownerHash) {
-    // R68: синтетический метод получает синтетическое объявление с валидным DeclId.
+    // [call.single-entity-and-axes]: синтетический метод получает синтетическое объявление с валидным DeclId.
     const DeclId syntheticDecl = syntheticDeclId(ownerHash, "sum.count:" + std::to_string(typeId.raw()));
     actx.ctx().declCppFacts().setCppName(syntheticDecl, "count");
     actx.registry().methods().addMethod(typeId, "count", actx.registry().interner().getOrCreateFunctionType(actx.registry().read().getType(type::Int64), {}),

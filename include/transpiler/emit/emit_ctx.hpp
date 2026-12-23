@@ -132,7 +132,7 @@ struct OutputState {
     /// Препендить `selfHeaderInclude` первой директивой `generateToFile`. `false` — модуль
     /// дописывается в TU, чей пакетный заголовок уже включён (один TU на пакет); при этом
     /// `selfHeaderInclude` СОХРАНЯЕТСЯ как сигнал «диапазоны объявлений принадлежат заголовку»
-    /// (R40: `recordRange=false` в карте).
+    /// ([artifacts.source-map]: `recordRange=false` в карте).
     bool prependSelfInclude = true;
     /// Директива `#include "<own>.hppt"` собственного заголовка модуля: при генерации
     /// заголовка/`.cppt` include типа из ТОГО ЖЕ модуля не эмитится (self-include бессмыслен).
@@ -145,7 +145,7 @@ struct OutputState {
     [[nodiscard]] std::string indentPrefix() const { return std::string(static_cast<std::size_t>(indentLevel()) * 4, ' '); }
     /// C++-имя сущности внутри текущих namespace-областей: `<ns>::...::<name>`.
     /// `namespaceStack` хранит уже закодированные C++-пути (целевой кодек), поэтому здесь
-    /// только конкатенация — кодек применяется один раз, на входе стека (R5).
+    /// только конкатенация — кодек применяется один раз, на входе стека ([fact.canonicalizer]).
     [[nodiscard]] std::string qualifiedCppName(std::string_view name) const;
 };
 
@@ -160,12 +160,12 @@ struct EmitModeState {
     bool forwardDeclOnly = false;
     /// Идёт эмиссия ИНТЕРФЕЙСА модуля (header-проход, `generateHeaderToFile`) — «публикация/загрузка»,
     /// а НЕ использование потребителем. Отличается от `forwardDeclOnly` тем, что НЕ снимается
-    /// `BodyEmitInHeaderGuard` при эмиссии тела в заголовке. Гейт `@[cpp_std@]` типа (R37) на этот
+    /// `BodyEmitInHeaderGuard` при эмиссии тела в заголовке. Гейт `@[cpp_std@]` типа ([target.facts-owner]) на этот
     /// проход НЕ срабатывает: ре-экспорт c++20-типа (`\std();`) не должен отвергать программу.
     bool interfaceEmit = false;
 };
 
-/// Факты объявлений: identity объявления (`DeclId`, R23) → значение/индекс по тексту.
+/// Факты объявлений: identity объявления (`DeclId`, [identity.declaration-determinism]) → значение/индекс по тексту.
 /// Адресная идентичность узлов не используется: `DeclId` переживает клонирование AST→HIR.
 struct DeclFacts {
     /// Объявления, чьи ОПРЕДЕЛЕНИЯ заголовок модуля уже опубликовал: `.cppt` их не повторяет
@@ -181,12 +181,12 @@ struct DeclFacts {
     std::map<DeclId, std::string> functionNames;
     /// C++-область default-аксессора функции по `DeclId` (namespace-префикс, где аксессор
     /// определяется; пусто — глобальная область). Записывается при эмиссии объявления тем же
-    /// владельцем, что и C++-имя (R1): кодоген не разбирает `::` на сайте вызова.
+    /// владельцем, что и C++-имя ([fact.owner]): кодоген не разбирает `::` на сайте вызова.
     std::map<DeclId, std::string> functionScopes;
     /// Поиск по spelling, введённому пользователем (`--stack-check-functions`), — не identity
     /// объявления: второй кандидат с тем же текстом делает запись неоднозначной.
     /// Запись существует ТОЛЬКО ради раннего предупреждения; эмиссия печатает строку дословно
-    /// (определение функции может быть в другой единице трансляции, R53).
+    /// (определение функции может быть в другой единице трансляции, [antipatterns.forbidden]).
     std::unordered_map<std::string, TextDeclarationIndex> userNamesByText;
     std::set<std::string> forwardFunctionDefaults;
 
@@ -238,7 +238,7 @@ struct ResultBinding {
     std::string cpp;
 };
 
-/// Кодоген получает ЕДИНЫЙ read-model порт прогона (`RunServices`, R12/E4) — тот же, что стадии
+/// Кодоген получает ЕДИНЫЙ read-model порт прогона (`RunServices`, [layer.owner-transfer]/[session.facade-not-owner]) — тот же, что стадии
 /// бэкенда; мутабельного `Context` кодоген НЕ видит. Псевдоним документирует назначение порта
 /// у кодогена; определение — `session/run_services.hpp` (единственный источник, AGENTS §4).
 using CodegenServices = RunServices;
@@ -249,7 +249,7 @@ class CppEmitContext {
     explicit CppEmitContext(CodegenServices services, analysis::BehavioralModes behavioral = {},
                             const representation::RepresentationTable* representations = nullptr);
 
-    /// Единственный sink вывода кодогена (R1 по имени): append в текущий артефакт прогона.
+    /// Единственный sink вывода кодогена ([fact.owner] по имени): append в текущий артефакт прогона.
     void append(std::string_view text) { routeAppend(m_output.out, text); }
     /// Append в явно названный артефакт (заголовок/исходник модуля).
     void appendTo(MapperFile file, std::string_view text) { routeAppend(file, text); }
@@ -299,21 +299,21 @@ class CppEmitContext {
     [[nodiscard]] std::string operatorCppName(std::string_view symbol, std::string_view trustNamespacePath) const;
 
     /// C++-имя именованной реализации оператора — его dunder-идентичность (`_add_`→`_add_`;
-    /// изоляция — `namespace trust`). Единственный источник этого факта — целевой кодек (`target`, R37/R1).
+    /// изоляция — `namespace trust`). Единственный источник этого факта — целевой кодек (`target`, [target.facts-owner]/[fact.owner]).
     [[nodiscard]] std::string operatorImplName(std::string_view functionName) const;
 
     /// C++-глиф оператора для инфиксной эмиссии (целевой кодек; `//`/`//=` → пусто). Второй
-    /// таблицы trust-глиф→C++-глиф в кодогене нет (R1/R37).
+    /// таблицы trust-глиф→C++-глиф в кодогене нет ([fact.owner]/[target.facts-owner]).
     [[nodiscard]] std::string_view operatorCppGlyph(std::string_view symbol) const;
 
     /// Порт целевых C++-фактов типа: карта фактов (`target`) + языковые предикаты адресации `types`.
     [[nodiscard]] TypeCppFactsView cppFactsView() const;
 
-    /// C/C++-имя нативной привязки объявления — ЧТЕНИЕ у владельца (`target::DeclCppFacts`, R1/R12),
+    /// C/C++-имя нативной привязки объявления — ЧТЕНИЕ у владельца (`target::DeclCppFacts`, [fact.owner]/[layer.owner-transfer]),
     /// без локальной копии. Пусто — привязки нет (объявление не нативное/не экспортное).
     [[nodiscard]] std::string_view nativeCppNameOf(const AstNodeBase* decl) const noexcept;
 
-    /// Представление слота значения (владелец факта — стадия `Optimize`, R39). `nullopt` — факта нет,
+    /// Представление слота значения (владелец факта — стадия `Optimize`, [backend.no-reanalysis]). `nullopt` — факта нет,
     /// кодоген выводит C++-тип из языкового типа слота. Специализированный слот базовой записи не
     /// имеет: его представление читается из активной единицы по ПОЗИЦИИ (`representationOfParameter`).
     [[nodiscard]] std::optional<TypeId> representationOf(const AstNodeBase* slot) const {
@@ -331,14 +331,14 @@ class CppEmitContext {
         return representation != nullptr ? std::optional<TypeId>(*representation) : std::nullopt;
     }
 
-    /// Единица специализации, выбранная САЙТОМ вызова (вхождение, R14): из неё читается представление
+    /// Единица специализации, выбранная САЙТОМ вызова (вхождение, [fact.no-ordinal-coupling]): из неё читается представление
     /// параметра для аргумента этой позиции. `nullptr` — сайт не специализируется (T1/T2: базовые
     /// записи) либо функция не специализирована.
     [[nodiscard]] const representation::SpecializationUnit* specializationUnitOf(const CallExpr& call) const noexcept {
         return m_representations != nullptr ? m_representations->specializationUnitOf(call) : nullptr;
     }
 
-    /// Единицы специализации объявления (порядок вставки — порядок эмиссии, R42).
+    /// Единицы специализации объявления (порядок вставки — порядок эмиссии, [determinism.reproducibility]).
     [[nodiscard]] const std::vector<representation::SpecializationUnit>* specializationsOf(const AstNodeBase* decl) const noexcept {
         return m_representations != nullptr ? m_representations->specializationsOf(decl) : nullptr;
     }
@@ -350,7 +350,7 @@ class CppEmitContext {
     /// Пусто — не задан (unit-кодоген без импортов); сайт импорта тогда FAULT (нет второго режима).
     std::function<std::string(ModuleIndex)> packageHeaderOf;
 
-    /// Факт представления значений (владелец — стадия `Optimize`, R39): `nullptr` — кодоген
+    /// Факт представления значений (владелец — стадия `Optimize`, [backend.no-reanalysis]): `nullptr` — кодоген
     /// использует языковой тип слота. Читается через `representationOf`, не пересчитывается.
     const representation::RepresentationTable* m_representations = nullptr;
 
@@ -362,7 +362,7 @@ class CppEmitContext {
     std::unordered_set<uint64_t> emittedGenericLambdas;
 
     /// Поведенческие режимы кодогена — ДАННЫЕ, разрешённые владельцем флагов (`transpiler`,
-    /// `codegenModes`) один раз за прогон. Кодоген НЕ читает `diag::Options`/`FlagKind` (R39).
+    /// `codegenModes`) один раз за прогон. Кодоген НЕ читает `diag::Options`/`FlagKind` ([backend.no-reanalysis]).
     analysis::BehavioralModes m_behavioral;
 
     OutputState m_output;

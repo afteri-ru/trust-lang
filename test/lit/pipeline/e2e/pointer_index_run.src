@@ -12,15 +12,15 @@ ptr_sum(s: StrChar): Int64 := {
         $n += :Int64($p[$i]);
         $i += 1;
     };
-    @return $n;
+    return $n;
 };
 
 @main(): Int32 := {
-    if (ptr_sum("") != 0) { @return 1; };
-    if (ptr_sum("A") != 65) { @return 2; };
-    if (ptr_sum("abc") != 294) { @return 3; };
+    if (ptr_sum("") != 0) { return 1; };
+    if (ptr_sum("A") != 65) { return 2; };
+    if (ptr_sum("abc") != 294) { return 3; };
     @print("PASS\n");
-    @return 0;
+    return 0;
 };
 
 # GEN: pointer_index_run_main_(

@@ -17,7 +17,7 @@ Node ::= :Class {
     (*b).parent = _;
     (*b).has_parent = false;
     @print("ok\n");
-    @return 0;
+    return 0;
 };
 # GEN: .parent.reset();
 # CHECK: ok

@@ -12,7 +12,7 @@
     @print("{} {}\n", s.has_value(), w.has_value());
     w.reset();
     @print("alive={}\n", w.has_value());
-    @return 0;
+    return 0;
 };
 # GEN: trust::has_value(s)
 # GEN: trust::has_value(w)

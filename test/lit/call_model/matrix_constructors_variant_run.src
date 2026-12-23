@@ -4,7 +4,7 @@
 # RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
 # RUN: %run-if-full '$TD/app > %t.out && %FileCheck %s <%t.out'
 #
-# R68: матрица конструкций — объявленный конструктор, агрегатная позиционная и designated
+# [call.single-entity-and-axes]: матрица конструкций — объявленный конструктор, агрегатная позиционная и designated
 # инициализация, синтетический конструктор альтернативы `:Variant`.
 \std();
 :Res ::= :Class{
@@ -23,7 +23,7 @@ Shape ::= (None, Some:Int32,):Variant;
     q : Pair := Pair(4, 5);
     s : Shape := Shape.Some(9);
     @print("{} {} {} {} {}\n", r.value(), p.a + p.b, q.a + q.b, s, Shape.None);
-    @return 0;
+    return 0;
 };
 
 # GEN: Res(static_cast<int32_t>(7))

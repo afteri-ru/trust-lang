@@ -8,13 +8,13 @@
 \mem();
 A ::= :Class{ v: Int32 := 1; };
 
-mk(): @[reftype("shared")@] A := { @return :A(); };
-copy(a: @[reftype("shared")@] A): @[reftype("shared")@] A := { @return a; };
+mk(): @[reftype("shared")@] A := { return :A(); };
+copy(a: @[reftype("shared")@] A): @[reftype("shared")@] A := { return a; };
 
 @main():Int32 := {
   &* x := :A();
   y := copy(x);
-  @return 0;
+  return 0;
 };
 
 # возврат shared-функции из значения — named-фабрика:

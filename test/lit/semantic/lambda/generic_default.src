@@ -2,6 +2,6 @@
 
 # Default-аргументы generic-лямбды не поддержаны (operator() closure-класса их не несёт).
 @main() := {
-    f := <T> [](x: T = 0): T { @return x; };
+    f := <T> [](x: T = 0): T { return x; };
 }
 # CHECK: error: default arguments are not supported in a generic lambda

@@ -120,7 +120,7 @@ inline bool isTypeSetType(TypeId id, const TypeReadModel& reg) noexcept {
 // Истина, если тип не даёт by-value представления (открытый член набора представления):
 // INVALID (нет наблюдения), `Any` (стертый) и `Auto` (не тип). ЕДИНЫЙ предикат правила «открытости»
 // для канонизатора набора (`closedUnionOf`) и классификатора уровня (`optimize`); второе
-// определение этого правила запрещено (R1/R2).
+// определение этого правила запрещено ([fact.owner]/[fact.single-derivation]).
 inline bool isOpenRepresentationMember(TypeId id, const TypeReadModel& reg) noexcept {
     return id == INVALID_TYPE_ID || isAnyType(id, reg) || isAutoType(id, reg);
 }

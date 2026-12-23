@@ -6,6 +6,6 @@
 @[include("<cstdlib>")@]
 raw(): @[reftype("ptr")@] Int32 := %test_raw ...;
 h : @[reftype("shared", AccessMutex)@] @[deleter(FreeDeleter)@] Int32 := raw();
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: attribute 'deleter' is not supported on a synchronized reference

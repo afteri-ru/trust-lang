@@ -12,7 +12,7 @@ writeIt(p: @[reftype("ref")@] Int32): Void := %trust_test_write...;
 @[func_pure@]
 g(p: @[reftype("ref")@] Int32): Int32 := {
     writeIt(p);
-    @return 0;
+    return 0;
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

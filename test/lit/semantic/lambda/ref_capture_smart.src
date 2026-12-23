@@ -3,6 +3,6 @@
 # L3: источник — умный handle; ссылочный захват handle запрещён (захват по значению).
 @main() := {
     &* s := 10:Int32;
-    g := [&s](x : Int32) : Int32 { @return x; };
+    g := [&s](x : Int32) : Int32 { return x; };
 }
 # CHECK: error: cannot capture smart reference 's' by reference

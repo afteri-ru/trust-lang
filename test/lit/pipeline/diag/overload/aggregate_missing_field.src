@@ -4,6 +4,6 @@
 :C ::= :Class{ a:Int32 := _; b:Int32 := _; };
 @main() := {
     c : C := :C(.b = 2);
-    @return 0;
+    return 0;
 }
 # CHECK: missing field '.a' in aggregate initialization (no default value)

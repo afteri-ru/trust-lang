@@ -7,11 +7,11 @@
 \std();
 Base ::= :Class { x: Int32 := 0; };
 Derived ::= :Base { y: Int32 := 1; };
-take(b: @[reftype("shared")@] Base): Int32 := { @return 1; };
+take(b: @[reftype("shared")@] Base): Int32 := { return 1; };
 @main(): Int32 := {
     &* d := :Derived();
     @print("{} {}\n", take(d), take(:Derived()));
-    @return 0;
+    return 0;
 };
 
 # CHECK: 1 1

@@ -25,7 +25,7 @@ struct Walk {
     std::unordered_set<const FuncDecl*> verifiedFunctions;
 };
 
-/// Диагностическая привязка синтетического узла к исходной конструкции (E1: `origin`).
+/// Диагностическая привязка синтетического узла к исходной конструкции ([types.owner-of-form]: `origin`).
 [[nodiscard]] std::string originNote(const AstNodeBase& node) {
     if (node.origin == nullptr) {
         return {};

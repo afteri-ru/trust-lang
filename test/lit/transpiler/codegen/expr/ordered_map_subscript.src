@@ -9,7 +9,7 @@
   m.put("px", 1);
   m["py"] = 2;
   x : Int32 := m["px"];
-  @return 0;
+  return 0;
 };
 # CHECK: (m).put(
 # CHECK: (m).put(

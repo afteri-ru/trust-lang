@@ -32,7 +32,7 @@ class AnalysisState {
     void markModuleBodyAnalyzed(ModuleIndex module) { m_analyzedModuleBodies.insert(module); }
 
     /// Единственный владелец факта «ожидаемый (целевой) тип выражения в конкретной позиции»
-    /// (например, `x : T := <expr>` или `@return <expr>` в функции с объявленным `:T`).
+    /// (например, `x : T := <expr>` или `return <expr>` в функции с объявленным `:T`).
     /// Ставится объявлением-родителем ДО обхода дочернего выражения, потребляется типизатором
     /// этого же узла один раз (ожидаемый тип не течёт через произвольные выражения).
     void setExpectedType(const AstNodeBase* expr, TypeId type) {

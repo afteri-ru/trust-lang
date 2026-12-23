@@ -26,7 +26,7 @@ namespace {
 /// Док макроса для конкретного файла — из хранилища прогона (Context файла): predef/DSL-сидинг,
 /// `##`-доки и прагма-переопределения. `nullopt` — прогона для файла нет (документ ещё не
 /// транспилировался); пустой view — прогон есть, но дока по ключу нет. Состояния различимы:
-/// «кэша нет» не выдаётся за «документации нет» (R9).
+/// «кэша нет» не выдаётся за «документации нет» ([diag.fail-closed]).
 std::optional<std::string_view> fileMacroDoc(const DocumentManager& documents, const std::string& trustFilePath, std::string_view key) {
     const auto cacheIt = documents.sourceCache().find(trustFilePath);
     if (cacheIt == documents.sourceCache().end() || !cacheIt->second.sourceMap) {
@@ -143,7 +143,7 @@ bool appendDeclarationDocumentation(DocumentManager& documents, const trust::Sou
     bool docFound = false;
     for (const trust::SymbolInfo* si : documented) {
         // Имя для отображения: DSL-макросы хранятся в индексе с голым именем ('func'), а в коде
-        // записываются с сиглом ('@func'). Если пользователь написал имя с сиглом (@/%/$),
+        // записываются с сиглом ('func'). Если пользователь написал имя с сиглом (@/%/$),
         // а имя символа хранится без него - восстанавливаем сигл для отображения.
         const std::string_view wv = *word;
         const char sigil = (!wv.empty() && (wv[0] == '@' || wv[0] == '%' || wv[0] == '$')) ? wv[0] : '\0';
@@ -161,7 +161,7 @@ bool appendDeclarationDocumentation(DocumentManager& documents, const trust::Sou
         hoverContents.insert(hoverContents.begin(), "⚠ name `" + std::string(*word) + "` has " + std::to_string(documented.size()) +
                                                         " visible declarations; qualify the reference to pick one");
     }
-    // Макросы без source map (напр. @func, @_..._) - док у владельца прогона (Context файла).
+    // Макросы без source map (напр. func, @_..._) - док у владельца прогона (Context файла).
     if (!refTarget.has_value() && !docFound) {
         const std::optional<std::string_view> doc = fileMacroDoc(documents, trustFilePath, key);
         if (doc && !doc->empty()) {
@@ -215,7 +215,7 @@ void handleHover(trust::transport::Transport& transport, DocumentManager& docume
                 return;
             }
         }
-        // Макрос (напр. `@func`) или предопределённый @_..._ не имеет source map, но его док есть
+        // Макрос (напр. `func`) или предопределённый @_..._ не имеет source map, но его док есть
         // у владельца прогона (Context файла).
         // Для позиции ССЫЛКИ док берётся только из объявления (макрос с тем же именем не подменяет).
         bool referenceUnderCursor = false;

@@ -6,7 +6,7 @@
 K:Int32 := 5;
 using namespace K;
 
-f():Int32 := { @return 1; };
+f():Int32 := { return 1; };
 using namespace f;
 
 @include("<string>")
@@ -15,7 +15,7 @@ MyStr ::- %std::string {
 };
 using namespace MyStr;
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: error: target 'K' is a value, not a namespace
 # CHECK: error: target 'f' is a function, not a namespace

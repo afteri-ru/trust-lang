@@ -3,6 +3,6 @@
 # Захват с типом `[z:Type]` НЕ поддерживается (только имя, только по значению).
 @main() := {
     z := 1;
-    g := [z : Int32](x : Int32) : Int32 { @return x; };
+    g := [z : Int32](x : Int32) : Int32 { return x; };
 }
 # CHECK: error: typed lambda capture '[name:Type]' is not supported

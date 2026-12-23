@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R56 (краш-регресс call-model): неоднозначный `_setitem_` (две несравнимые перегрузки, операндов
+# [ice.only-unreachable] (краш-регресс call-model): неоднозначный `_setitem_` (две несравнимые перегрузки, операндов
 # > 2: получатель + индекс + значение) — семантическая диагностика неоднозначности, а не ICE.
 \std();
 Base ::= :Class{ x: Int32 := 0; };
@@ -14,7 +14,7 @@ M ::= :Class{
     m := M();
     d : Der := :Der();
     m[d] = d;
-    @return 0;
+    return 0;
 };
 
 # CHECK-NOT: internal compiler error

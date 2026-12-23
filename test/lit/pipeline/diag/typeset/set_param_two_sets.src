@@ -4,7 +4,7 @@
 # а совместная диспетчеризация потребовала бы перебора комбинаций членов — явная ошибка.
 a ::= :Int8 + :Float32;
 b ::= :Int16 + :Float64;
-f(x:a, y:b):Int32 := { @return 0; };
-@main() := { @return 0; }
+f(x:a, y:b):Int32 := { return 0; };
+@main() := { return 0; }
 
 # CHECK: error: function signature may use at most one distinct type set; two different sets would need combined dispatch

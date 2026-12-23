@@ -5,12 +5,12 @@
 \std();
 <T> :Box ::= :Class{
     v:T := _;
-    f(a:Int32, b:Int32 = 2):Int32 := { @return a + b; };
+    f(a:Int32, b:Int32 = 2):Int32 := { return a + b; };
 };
 @main() := {
     b : Box<Int32> := Box();
     @print("{} {}\n", b.f(1), b.f(.a = 5));
-    @return 0;
+    return 0;
 }
 # CHECK: int32_t b = trust_default_
 # CHECK: (b).f(static_cast<int32_t>(1), Box<int32_t>::trust_default_

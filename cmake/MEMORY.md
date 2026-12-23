@@ -143,7 +143,7 @@
   параметр `HOST` добавляет зависимость хоста (сборка плагина рядом с `trustc`), `trust_disable_backend_plugin()`
   убирает артефакт выключенного бэкенда. Физическая видимость include плагина — своё дерево компонента
   (`COMPONENT`) + публичные виды `TRUST_BACKEND_VIEW_COMPONENTS`/`VIEW_COMPONENTS` через `trust_component_view`
-  (не общий корень `include`; R62). Загрузка —
+  (не общий корень `include`; [component.physical-boundary]). Загрузка —
   `pipeline/backend_loader.hpp::loadBackendPlugins()` до первого `Context`. `TRUST_BUILD_LLVM_BACKEND` /
   `TRUST_BUILD_SMT_BACKEND` (default OFF) гейтят сборку плагина и его тестов; `WITH_SOLVER` добавляет Z3 в
   SMT-плагин (иначе stub). Сирота при OFF/смене серии убирается целью `prune_plugin_artifacts`

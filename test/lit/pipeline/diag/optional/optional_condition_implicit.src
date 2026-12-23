@@ -8,9 +8,9 @@
 @main(): Int32 := {
     o : Optional<Int32> := 5;
     if (o) {
-        @return 1;
+        return 1;
     };
-    @return 0;
+    return 0;
 };
 
 # CHECK: must not use 'Optional' implicitly

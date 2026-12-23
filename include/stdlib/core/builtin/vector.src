@@ -5,7 +5,7 @@
 # DISTINCT built-in type from fixed-size `:Array` (std::array, builtin/array.src). Объявлен как ЕДИНЫЙ
 # native-шаблон (`<Elem, Alloc = :allocator<:Elem>> Vector = %std::vector<Elem, Alloc>`), СИММЕТРИЧНО
 # `string.src` (`<Elem,Alloc> Str = %trust::TString<...>`) — единый template-путь: C++-имя шаблона
-# (cppTemplate `std::vector`), арность/дефолт аллокатора и include задаёт `.src` (R37/R57).
+# (cppTemplate `std::vector`), арность/дефолт аллокатора и include задаёт `.src` ([target.facts-owner]/[naming.generic-vs-concrete]).
 
 @[container@]
 @[include("@trust/vector_support.hpp")@]
@@ -21,7 +21,7 @@
     .empty^(): Bool := %empty ...;
     .at^(i: UInt64): Elem := %at ...;
     # Единый оператор индексации `v[i]` → проверяемый доступ с отрицательным отсчётом от конца
-    # (`trust::seq_at`; форма задаётся native-привязкой, R37).
+    # (`trust::seq_at`; форма задаётся native-привязкой, [target.facts-owner]).
     _getitem_(i: Int64): Elem := %seq_at ...;
     # `[]=` — НАРАЩИВАНИЕ (append, §10): объявляемый оператор `_appenditem_` → `push_back`.
     _appenditem_(v: Elem) := %push_back ...;
@@ -55,7 +55,7 @@
     .shrink_to_fit() := %shrink_to_fit ...;
 };
 
-# R57: `TVector` — КОНКРЕТНЫЙ нативный шаблон (ведущая `T`), ВТОРОЕ ИМЯ абстрактного маркера
+# [naming.generic-vs-concrete]: `TVector` — КОНКРЕТНЫЙ нативный шаблон (ведущая `T`), ВТОРОЕ ИМЯ абстрактного маркера
 # `Vector` (тот же TypeId; реализация/C++-имя — у `Vector` = `%std::vector<Elem>`). Объявляется
 # на TrustLang, НЕ в компиляторе.
 :TVector ::- :Vector;

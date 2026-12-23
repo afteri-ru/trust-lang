@@ -60,7 +60,7 @@ bool sameUnit(const FunctionIdentity& identity, const std::vector<std::pair<std:
     FAULT("rejectionReason: kNone is not a rejection");
 }
 
-/// Имя типа аргумента для диагностики. Для уровня — текст `kReprLevels` (R1: второго текста про тот
+/// Имя типа аргумента для диагностики. Для уровня — текст `kReprLevels` ([fact.owner]: второго текста про тот
 /// же уровень нет), для конкретного типа — имя реестра владельца.
 [[nodiscard]] std::string describeArgumentType(TypeId argType, const TypeReadModel& reg) {
     const ReprLevel level = valueLevelOf(argType, reg);
@@ -109,7 +109,7 @@ FunctionDecision decideRepresentation(UnionClosurePort port, const FunctionGroup
         return repr.range();
     };
     // Причина отсутствия представления — в точке решения (T2/T3). Причины, установленные другими
-    // зонами (наблюдение/ABI/binding/value-use), сообщает своя зона. Причины НЕ храним (R13).
+    // зонами (наблюдение/ABI/binding/value-use), сообщает своя зона. Причины НЕ храним ([write-point-check]).
     const auto reportErased = [&](std::size_t slotIndex, std::string_view why) {
         const bool exceeded = reportRepresentation(diag, options, paramRange(slotIndex), limit, ReprLevel::Any, why);
         if (!exceeded) {
@@ -140,7 +140,7 @@ FunctionDecision decideRepresentation(UnionClosurePort port, const FunctionGroup
     }
 
     bool anySpecialized = false;
-    // Замкнутость набора — ОДИН вызов канонизатора владельца с политикой представления (R2):
+    // Замкнутость набора — ОДИН вызов канонизатора владельца с политикой представления ([fact.single-derivation]):
     // дедуп + сведение ТОЛЬКО арифметики; иерархия записей не сводится (срезка), не-by-value
     // члены отвергаются. Открытая позиция не отменяет решения остальных.
     for (std::size_t k = 0; k < decision.slots.size(); ++k) {

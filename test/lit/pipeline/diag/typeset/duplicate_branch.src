@@ -2,6 +2,6 @@
 
 # Дубль начального типа ветки - ошибка.
 x ::= :Int8 + :Float64 + :Int8;
-@main() := { @return 0; }
+@main() := { return 0; }
 
 # CHECK: error: duplicate type set branch start 'Int8'

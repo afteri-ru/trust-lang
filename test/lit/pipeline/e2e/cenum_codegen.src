@@ -8,6 +8,6 @@
 @[export("SassValueKind")@]
 Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: enum SassValueKind : int32_t {Null = 0, Bool = 1, Number = 2};

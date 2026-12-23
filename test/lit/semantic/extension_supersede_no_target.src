@@ -1,11 +1,11 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R65: `@[supersede@]` без совпадающего члена типа — ошибка контракта.
+# [call.single-resolver]: `@[supersede@]` без совпадающего члена типа — ошибка контракта.
 \std();
-C ::= :Class { f(n: Int32): Int32 := { @return n + 10; }; };
+C ::= :Class { f(n: Int32): Int32 := { return n + 10; }; };
 C:: {
-    @[supersede@] g(v: C, n: Int32): Int32 := { @return n + 1; };
+    @[supersede@] g(v: C, n: Int32): Int32 := { return n + 1; };
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: '@[supersede@]' on 'C::g' has no matching member 'g' of type 'C' to supersede

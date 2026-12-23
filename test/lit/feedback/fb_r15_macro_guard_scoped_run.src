@@ -14,14 +14,14 @@ LegacyThing ::- %legacy::Thing { };
 @[include("macro_guard_fb.hpp")@]
 get_value(): Int32 := %legacy::get_value ...;
 MY_CONST^ : Int32 := 7;
-count(): Int32 := { @return 1; };
+count(): Int32 := { return 1; };
 count_ok(): Int32 := {
     $x := count();
-    @return {% (count) %} + $x;
+    return {% (count) %} + $x;
 };
 @main(): Int32 := {
     @print("{}\n", get_value() + MY_CONST + count_ok());
-    @return 0;
+    return 0;
 };
 
 # GEN: #pragma push_macro("MY_CONST")

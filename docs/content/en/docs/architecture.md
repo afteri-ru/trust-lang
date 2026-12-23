@@ -59,7 +59,7 @@ chooses the **C++ representation of a value** — along two independent axes:
   micro-optimization of the carrier, not a level change.
 
 The representation is chosen from the **static** type (not the runtime value): the "erasure level ↔ C++ type"
-mapping is part of code generation, not a second type model (R1/R39).
+mapping is part of code generation, not a second type model ([fact.owner]/[backend.no-reanalysis]).
 
 ### Sequence of processing stages of the program source text
 

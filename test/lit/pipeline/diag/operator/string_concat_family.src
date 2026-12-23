@@ -6,6 +6,6 @@
     a :StrChar := "a";
     b :StrChar16 := u"b";
     c := a + b;
-    @return 0;
+    return 0;
 };
 # CHECK: error: string concatenation '+' requires operands of the same string family

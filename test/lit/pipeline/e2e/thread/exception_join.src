@@ -21,7 +21,7 @@ body(): Void := {
     } catch(:Error) {
         print("caught\n");
     };
-    @return 0;
+    return 0;
 };
 
 # GEN: exception_join_main_(

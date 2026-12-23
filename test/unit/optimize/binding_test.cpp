@@ -27,7 +27,7 @@ class BindingFixture : public ::testing::Test {
 
 TEST_F(BindingFixture, ForwardAndDefinitionFormOneGroup) {
     const AnalyzedHir analyzed("f(x):Int32 := ...;\n"
-                               "f(x):Int32 := { @return x; };\n");
+                               "f(x):Int32 := { return x; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     ASSERT_EQ(analyzed.functions("f").size(), 2u) << "fixture must keep both declaration nodes in HIR";
 
@@ -43,8 +43,8 @@ TEST_F(BindingFixture, ForwardAndDefinitionFormOneGroup) {
 }
 
 TEST_F(BindingFixture, OverloadsBySignatureAreDifferentGroups) {
-    const AnalyzedHir analyzed("f(x:Int32):Int32 := { @return x; };\n"
-                               "f(x:Int64):Int64 := { @return x; };\n");
+    const AnalyzedHir analyzed("f(x:Int32):Int32 := { return x; };\n"
+                               "f(x:Int64):Int64 := { return x; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
 
     const FunctionBinding binding = bind(analyzed);
@@ -57,8 +57,8 @@ TEST_F(BindingFixture, OverloadsBySignatureAreDifferentGroups) {
 }
 
 TEST_F(BindingFixture, SameNameInDifferentNamespacesAreDifferentGroups) {
-    const AnalyzedHir analyzed("ns1:: { f():Int32 := { @return 1; }; };\n"
-                               "ns2:: { f():Int32 := { @return 2; }; };\n");
+    const AnalyzedHir analyzed("ns1:: { f():Int32 := { return 1; }; };\n"
+                               "ns2:: { f():Int32 := { return 2; }; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
 
     const FunctionBinding binding = bind(analyzed);
@@ -69,8 +69,8 @@ TEST_F(BindingFixture, SameNameInDifferentNamespacesAreDifferentGroups) {
 }
 
 TEST_F(BindingFixture, SameSignatureUnderDifferentNamesIsNotOneGroup) {
-    const AnalyzedHir analyzed("f(x:Int32):Int32 := { @return x; };\n"
-                               "g(x:Int32):Int32 := { @return x; };\n");
+    const AnalyzedHir analyzed("f(x:Int32):Int32 := { return x; };\n"
+                               "g(x:Int32):Int32 := { return x; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
 
     const FunctionBinding binding = bind(analyzed);
@@ -79,13 +79,13 @@ TEST_F(BindingFixture, SameSignatureUnderDifferentNamesIsNotOneGroup) {
 }
 
 TEST_F(BindingFixture, AliasesLambdasAndMethodsAreNotGroups) {
-    const AnalyzedHir analyzed("f(x:Int32):Int32 := { @return x; };\n"
+    const AnalyzedHir analyzed("f(x:Int32):Int32 := { return x; };\n"
                                "g :- f;\n"
-                               ":Point ::= :Struct{ x:Int32 := _; get():Int32 := { @return x; }; };\n"
+                               ":Point ::= :Struct{ x:Int32 := _; get():Int32 := { return x; }; };\n"
                                "use():Int32 := {\n"
-                               "    h := [](v:Int32):Int32 { @return v; };\n"
+                               "    h := [](v:Int32):Int32 { return v; };\n"
                                "    q : Point := Point(1);\n"
-                               "    @return h(1) + q.get();\n"
+                               "    return h(1) + q.get();\n"
                                "};\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
 

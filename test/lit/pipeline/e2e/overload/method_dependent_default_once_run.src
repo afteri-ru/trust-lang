@@ -6,14 +6,14 @@
 
 # Вызов метода с зависимым default: явный аргумент-зависимость вычисляется один раз (lambda-IIFE).
 \std();
-next():Int32 := { @print("N"); @return 1; };
+next():Int32 := { @print("N"); return 1; };
 :C ::= :Class{
-    m(a:Int32, b:Int32 = a + 1):Int32 := { @return a + b; };
+    m(a:Int32, b:Int32 = a + 1):Int32 := { return a + b; };
 };
 @main():Int32 := {
     c : C := :C();
     @print(":{}\n", c.m(next()));
-    @return 0;
+    return 0;
 }
 # GEN: ([&](auto&& __dep0_0) { return (c).m(
 # CHECK: N:3

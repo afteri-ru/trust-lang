@@ -280,7 +280,7 @@ void StmtEmitter::visit_ThrowStmt(const JumpStmt& n) {
     // Неименованная передача `%| err |%` — возбуждение нативного исключения; операнд бросается КАК
     // ЕСТЬ (тип сохраняется: ловится `catch(e:Error)`/`catch(:std::exception)` по иерархии C++).
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
-    // `%|%` (DSL `@throw;`) — RE-THROW: повторный бросок ТЕКУЩЕГО исключения (C++ `throw;`).
+    // `%|%` (DSL `throw;`) — RE-THROW: повторный бросок ТЕКУЩЕГО исключения (C++ `throw;`).
     // Допустим только внутри ветви `catch` (иначе в C++ нет активного исключения) — fail-closed.
     if (n.m_rethrow) {
         if (m_catchDepth == 0) {
@@ -350,7 +350,7 @@ void StmtEmitter::visit_ContinueStmt(const JumpStmt& n) {
 // (блок/цикл) уже смапплен реальными узлами (иначе коллизия trustKey в mapStop).
 void StmtEmitter::visit_GotoStmt(const LabelRef& n) {
     // Имя метки — C++-идентификатор из trust-имени блока: единый кодек (`utils::cppIdent`),
-    // иначе не-ASCII имя блока дало бы невалидную C++-метку (R5: одно имя — один кодек).
+    // иначе не-ASCII имя блока дало бы невалидную C++-метку ([fact.canonicalizer]: одно имя — один кодек).
     m_ectx.append("goto " + utils::cppIdent(n.text()) + ";");
 }
 

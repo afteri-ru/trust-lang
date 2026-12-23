@@ -13,7 +13,7 @@ namespace trust {
 namespace {
 
 // Единственный аксессор знака целого: signed/unsigned — значение, не-целый — nullopt,
-// невалидный TypeId — ICE (R9/AGENTS §5: без тихого fallback).
+// невалидный TypeId — ICE ([diag.fail-closed]/AGENTS §5: без тихого fallback).
 class SortMapperTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -25,8 +25,8 @@ class SortMapperTest : public ::testing::Test {
     }
 
     [[nodiscard]] RunServices services() {
-        return RunServices{m_ctx.readTypes(), m_ctx.diag(),         m_ctx.source(), m_ctx.attrs(),
-                           m_ctx.opts(),      m_ctx.declCppFacts(), m_ctx.target(), m_ctx.moduleResolver(), &m_ctx.declNodes()};
+        return RunServices{m_ctx.readTypes(),    m_ctx.diag(),   m_ctx.source(),         m_ctx.attrs(),     m_ctx.opts(),
+                           m_ctx.declCppFacts(), m_ctx.target(), m_ctx.moduleResolver(), &m_ctx.declNodes()};
     }
 
     Context m_ctx;

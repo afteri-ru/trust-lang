@@ -20,7 +20,7 @@ my:: {
 };
 
 @[export("ns::notempty")@]
-notempty(s: MyStr): Bool := { @return !!s; };
+notempty(s: MyStr): Bool := { return !!s; };
 
 @[export("ns::use")@]
 use(x: @[reftype("ref")@] my::p<:Int32,:Int8>): Void := { a := x.raw_first(); };

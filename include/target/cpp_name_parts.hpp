@@ -2,7 +2,7 @@
 
 // Разбор C++-имени (namespace-сегменты + собственное имя) — общий контракт целевых имён:
 // используется и семантикой (проверка достижимости export-имени), и кодогеном (эмиссия/ABI).
-// Единственное место разбора `ns::sub::name` (R1/R37).
+// Единственное место разбора `ns::sub::name` ([fact.owner]/[target.facts-owner]).
 
 #include <optional>
 #include <string>
@@ -45,7 +45,7 @@ inline CppQualifiedParts splitCppName(std::string_view cppName) {
 }
 
 /// namespace-сегменты, которые ещё нужно открыть, чтобы полное C++-имя `target` было достижимо из
-/// уже открытых `openStack` (символ в `@[export(\"a::b::c\")@]` — ПОЛНОЕ C++-имя, R53): совпавший
+/// уже открытых `openStack` (символ в `@[export(\"a::b::c\")@]` — ПОЛНОЕ C++-имя, [antipatterns.forbidden]): совпавший
 /// префикс уже открыт областью (`ns:: { ... }`) и повторно не открывается. `nullopt` — `openStack`
 /// не является префиксом `target`: символ недостижим из текущей области (не «глубже», а вне неё).
 [[nodiscard]] inline std::optional<std::vector<std::string>> namespacesToOpenForFullName(const std::vector<std::string>& target,

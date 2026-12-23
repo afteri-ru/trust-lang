@@ -11,11 +11,11 @@
 //--- main.src
 @@ BASE @@ 41 @@@@;
 \lib(f);
-@main():Int32 := { @return f() - 42; };
+@main():Int32 := { return f() - 42; };
 
 //--- lib.src
 \lib;
-f():Int32 := { @return BASE + 1; };
+f():Int32 := { return BASE + 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

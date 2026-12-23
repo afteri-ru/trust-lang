@@ -193,7 +193,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
             var_state = marker.m_resultType;
         }
     }
-    // Квалификаторы УЗЛА переменной применяются с материализацией факта deleter'а (R39: кодоген
+    // Квалификаторы УЗЛА переменной применяются с материализацией факта deleter'а ([backend.no-reanalysis]: кодоген
     // читает `VarDecl::deleterType`, а не резолвит имя по тексту).
     var_state = m_core.applyRefAttrs(var_state, var_node, var_range, &var_node.m_deleterType);
     // Optional-маркер объявления (`x?`): итоговый тип — Optional<внутренний тип>.
@@ -296,7 +296,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // отдельный CFG/dataflow-проход (semantic/definite_assignment) после обхода.
 
     // Статический состав словаря из инициализатора-литерала (размер для `d.1`, типы для `d.two`/`d[0]`):
-    // один контейнер записей `DictSlot` (R14).
+    // один контейнер записей `DictSlot` ([fact.no-ordinal-coupling]).
     if (init_node && init_node->kind() == ParserToken::Kind::DictLiteral) {
         if (Symbol* s = m_actx.symbols().resolveMutable(var_name)) {
             const auto& dl = static_cast<const Sequence&>(*init_node);

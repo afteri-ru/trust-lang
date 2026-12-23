@@ -8,14 +8,14 @@ N:: {
 C ::= :Class {
     v : Int32 := 0;
     C(x: Int32) := { v = x; };
-    f(o: C): Int32 := { @return o.v; };
+    f(o: C): Int32 := { return o.v; };
 };
 };
 @main(): Int32 := {
     c := N::C(1);
     d := N::C(2);
     @print("{}\n", c.f(d));
-    @return 0;
+    return 0;
 };
 # GEN: namespace N {
 # CHECK: 2

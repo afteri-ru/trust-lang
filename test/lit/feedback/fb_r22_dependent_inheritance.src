@@ -6,22 +6,22 @@
 @[dependent@]
 Base ::= :Class {
     v : StrChar := "abcdef";
-    view(): StrSpan := { @return strSpanOf(self.v); };
+    view(): StrSpan := { return strSpanOf(self.v); };
 };
 Derived ::= :Base { };
 copy_derived(): Int32 := {
     d : Derived := Derived();
     o := d;
     d.v = "changed";
-    @return 0;
+    return 0;
 };
 method_derived(): Int32 := {
     d : Derived := Derived();
     sp := d.view();
     d.v = "changed";
-    @return 0;
+    return 0;
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: cannot change the owner 'd' while dependent variable(s) 'o' are alive
 # CHECK: error: cannot change the owner 'd' while dependent variable(s) 'sp' are alive

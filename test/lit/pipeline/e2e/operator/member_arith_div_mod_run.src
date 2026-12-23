@@ -16,7 +16,7 @@
     a : V := :V(7);
     b : V := :V(2);
     @print("div={} mod={}\n", a / b, a % b);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

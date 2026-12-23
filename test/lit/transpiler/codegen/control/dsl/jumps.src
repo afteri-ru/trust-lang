@@ -4,14 +4,14 @@
 # return = break по имени функции (@_FUNCTION_); label блока - один идентификатор без '::'.
 
 f(x:Int32):Int32 := {
-    @return x;
+    return x;
 };
 # CHECK: int32_t f(int32_t x){{( noexcept)?}} {
 # CHECK-NEXT:     return x;
 # CHECK-NEXT: }
 
 g():Void := {
-    @return;
+    return;
 };
 # CHECK: void g(){{( noexcept)?}} {
 # CHECK-NEXT:     return;
@@ -21,10 +21,10 @@ h():Void := {
     outer {
         z:Int32 := 0;
         [z < 3] <-> {
-            @break outer;
-            @continue outer;
-            @break;
-            @continue;
+            break outer;
+            continue outer;
+            break;
+            continue;
         };
     };
 };

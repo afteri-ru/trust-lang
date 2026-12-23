@@ -4,14 +4,14 @@
 # единообразно для всех видов ссылок: `const T&`/`const T*`/`Shared<const T>` (const ВНУТРИ обёртки).
 \std();
 
-rf(x: @[reftype("ref")@] Int32^): UInt64 := { @return 0; };
-pt(x: @[reftype("ptr")@] Int32^): UInt64 := { @return 0; };
-sh(x: @[reftype("shared")@] Int32^): UInt64 := { @return 0; };
-un(x: @[reftype("unique")@] Int32^): UInt64 := { @return 0; };
-wk(x: @[reftype("weak")@] Int32^): UInt64 := { @return 0; };
+rf(x: @[reftype("ref")@] Int32^): UInt64 := { return 0; };
+pt(x: @[reftype("ptr")@] Int32^): UInt64 := { return 0; };
+sh(x: @[reftype("shared")@] Int32^): UInt64 := { return 0; };
+un(x: @[reftype("unique")@] Int32^): UInt64 := { return 0; };
+wk(x: @[reftype("weak")@] Int32^): UInt64 := { return 0; };
 
 @main(): Int32 := {
-    @return 0;
+    return 0;
 }
 # CHECK: const int32_t& x
 # CHECK: const int32_t* x

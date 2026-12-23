@@ -5,5 +5,5 @@
 MyStr ::- %std::string {
     data: @[reftype(ptr)@] Char^ := "x";
 };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: error: native class field 'data' must be a forward declaration

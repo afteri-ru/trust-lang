@@ -151,8 +151,8 @@ StageOutcome Pipeline::runReadParsePhase(SemanticPassRunner&, MapperFile inputFi
     run.result.mainModuleIndex = idx; // главный модуль — всегда модуль входного файла
     m_current_module = idx;           // ICE-контекст: модуль, который компилируется
 
-    // Идентичность объявлений (R23) для ВСЕХ загруженных модулей (главный + импорты) ДО семантики:
-    // форма record хранит `DeclId` поля как ключ связи «член AST ↔ поле формы» (R14). Идемпотентно.
+    // Идентичность объявлений ([identity.declaration-determinism]) для ВСЕХ загруженных модулей (главный + импорты) ДО семантики:
+    // форма record хранит `DeclId` поля как ключ связи «член AST ↔ поле формы» ([fact.no-ordinal-coupling]). Идемпотентно.
     for (std::size_t i = 0; i < loader().moduleCount(); ++i) {
         const ModuleIndex midx{i};
         if (loader().isLoaded(midx)) {
@@ -249,7 +249,7 @@ StageOutcome Pipeline::runLowerHirPhase(SemanticPassRunner& runner, MapperFile, 
 }
 
 StageOutcome Pipeline::runOptimizePhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
-    // A/B cross-check (ARCHITECTURE §6, R52): без стадии артефакт строится на языковых типах
+    // A/B cross-check (ARCHITECTURE §6, [safety.observability]): без стадии артефакт строится на языковых типах
     // (`trust::Any` для untyped-параметров) — тот же путь, что уже используется модульными
     // артефактами и заголовками. Стадия не строит факт, бэкенды получают `nullptr`.
     if (!m_opts.arg_type_derive) {
@@ -264,7 +264,7 @@ StageOutcome Pipeline::runOptimizePhase(SemanticPassRunner&, MapperFile, PhaseRu
         return StageOutcome::NoWork;
     }
     // Валидный прогон обязан иметь hotness: FlowAnalyses идёт до Optimize и не пропускается при
-    // достоверном MIR. Отсутствие — нарушение порядка фаз (R19), а не «нечего делать».
+    // достоверном MIR. Отсутствие — нарушение порядка фаз ([pipeline.declarative]), а не «нечего делать».
     EXPECT(run.hotness.has_value() && "Optimize requires hotness: FlowAnalyses must precede it on a valid run");
     // Публикуемые заголовком объявления: главный юнит этой сборки — ПРОГРАММА; заголовок для него
     // не эмитится, а импортируемые модули компилируются отдельными (fact-free) юнитами. Поэтому
@@ -272,10 +272,10 @@ StageOutcome Pipeline::runOptimizePhase(SemanticPassRunner&, MapperFile, PhaseRu
     // передаётся только программному юниту. Точка расширения (будущая header-only-сборка главного
     // модуля) — заполнить set из `loader().interfaceFacts(mainModuleIndex)`.
     const std::set<DeclId>* publishedDecls = nullptr;
-    // Фаза только ВЫЗЫВАЕТ стадию (R19): логика анализа принадлежит компоненту `optimize`
+    // Фаза только ВЫЗЫВАЕТ стадию ([pipeline.declarative]): логика анализа принадлежит компоненту `optimize`
     // (`optimize::buildRepresentations`), а не оркестратору. Сигнатура функции читается у владельца
     // (`semantic`), реестр типов — единственная точка интернирования набора (T2). Факт представления —
-    // данные стадии, публикует `Finalize`; бэкенды читают его через аксессор `representationOf` (R39).
+    // данные стадии, публикует `Finalize`; бэкенды читают его через аксессор `representationOf` ([backend.no-reanalysis]).
     run.representations = optimize::buildRepresentations(optimize::OptimizeInputs{.hir = *run.hir,
                                                                                   .semantics = *run.result.semantics,
                                                                                   .closures = *m_types,
@@ -383,7 +383,7 @@ StageOutcome Pipeline::runBackendsPhase(SemanticPassRunner&, MapperFile, PhaseRu
     if (!backend::runBackendStages(backend::kBackendStages, m_registry, services, back_req, outputs, &prepare)) {
         return StageOutcome::Error; // ошибка стадии уже диагностирована
     }
-    // Артефакты стадий публикует оркестратор: стадии не знают про агрегат прогона (R12/R39).
+    // Артефакты стадий публикует оркестратор: стадии не знают про агрегат прогона ([layer.owner-transfer]/[backend.no-reanalysis]).
     run.result.artifacts = std::move(outputs);
     return StageOutcome::Done;
 }

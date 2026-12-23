@@ -14,12 +14,12 @@
 
 //--- main.src
 \gen(id);
-@main():Int32 := { @return id(1) - 1; };
+@main():Int32 := { return id(1) - 1; };
 
 //--- gen.src
 \gen;
 <T> id(x:T):T := ...;
-<T> id(x:T):T := { @return x; };
+<T> id(x:T):T := { return x; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

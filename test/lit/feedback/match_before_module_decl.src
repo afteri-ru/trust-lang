@@ -14,19 +14,19 @@
 \\util\t;
 f1(c: Char): Char := {
     match (c) == {
-        case (:Char(41)) { @return :Char(40); };
-        default { @return :Char(0); };
+        case (:Char(41)) { return :Char(40); };
+        default { return :Char(0); };
     };
 };
 @[export("N::f2")@]
-f2(c: Char): Char := { @return c; };
+f2(c: Char): Char := { return c; };
 @[export("N::f3")@]
-f3(c: Char): Char := { @return c; };
+f3(c: Char): Char := { return c; };
 
 //--- main.src
 \std();
 \\util\t();
-@main(): Int32 := { @return :Int32(f1(:Char(41))) - 40; };
+@main(): Int32 := { return :Int32(f1(:Char(41))) - 40; };
 
 # GEN: char f1(char c) {
 # GEN: namespace N {{.*}}char f2(char c) {

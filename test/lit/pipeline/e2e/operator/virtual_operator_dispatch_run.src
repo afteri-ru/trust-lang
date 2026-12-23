@@ -7,13 +7,13 @@
 \std();
 
 Base ::= :Class {
-    @[virtual@] `==`(other: @[reftype("ref")@] Base^): Bool := { @return false; };
-    @[virtual@] @[const@] kind^(): Int32 := { @return 1; };
+    @[virtual@] `==`(other: @[reftype("ref")@] Base^): Bool := { return false; };
+    @[virtual@] @[const@] kind^(): Int32 := { return 1; };
 };
 
 Derived ::= :Base {
-    @[override@] `==`(other: @[reftype("ref")@] Base^): Bool := { @return true; };
-    @[override@] @[const@] kind^(): Int32 := { @return 2; };
+    @[override@] `==`(other: @[reftype("ref")@] Base^): Bool := { return true; };
+    @[override@] @[const@] kind^(): Int32 := { return 2; };
 };
 
 @main(): Int32 := {
@@ -24,7 +24,7 @@ Derived ::= :Base {
     } else {
         @print("ne {}\n", (*b).kind());
     };
-    @return 0;
+    return 0;
 };
 
 # GEN: virtual bool _eq_(const Base&

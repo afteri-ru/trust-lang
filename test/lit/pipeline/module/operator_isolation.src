@@ -20,14 +20,14 @@
     a : P := mk(5);
     b : P := mk(5);
     @print("eq={}\n", a == b);
-    @return 0;
+    return 0;
 };
 
 //--- ma.src
 \ma;
 :P ::= :Class{ x:Int32 := _; };
-mk(v:Int32):P := { @return :P(v); };
-_eq_(a: P, b: P): Bool := { @return a.x == b.x; };
+mk(v:Int32):P := { return :P(v); };
+_eq_(a: P, b: P): Bool := { return a.x == b.x; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

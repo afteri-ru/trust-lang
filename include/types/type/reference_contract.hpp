@@ -1,6 +1,6 @@
 #pragma once
 
-// Единый контракт ссылочного вида (R1/R2/R64): оси ownership / access(режим) / guard / capability.
+// Единый контракт ссылочного вида ([fact.owner]/[fact.single-derivation]/[reference.operation-contract]): оси ownership / access(режим) / guard / capability.
 // Встроенные RefType проецируются в контракт (`referenceContractOf`); импортируемые шаблоны/классы
 // объявляют оси атрибутом `@[ref_contract(...)]` в `.src`; разрешение — `reference_contract_of.hpp`.
 
@@ -62,7 +62,7 @@ struct ReferenceContract {
 namespace detail {
 
 /// Проекция правил операций в capability-биты контракта: единственный путь вывода capability
-/// (R1/R2); `ruleOf` — ячейка таблицы `операция → правило` (вид ссылки либо тип-значение).
+/// ([fact.owner]/[fact.single-derivation]); `ruleOf` — ячейка таблицы `операция → правило` (вид ссылки либо тип-значение).
 template <typename RuleOf>
 [[nodiscard]] inline std::uint32_t referenceCapabilities(RuleOf&& ruleOf, RefOwnership ownership, bool reference, bool view) noexcept {
     std::uint32_t caps = kCapNone;
@@ -112,7 +112,7 @@ template <typename RuleOf>
 } // namespace detail
 
 /// Проекция встроенного вида `RefType` в контракт. Capability выводятся из единой таблицы
-/// `RefType × RefOperation` (R64): второй перечень свойств не хранится.
+/// `RefType × RefOperation` ([reference.operation-contract]): второй перечень свойств не хранится.
 [[nodiscard]] inline ReferenceContract referenceContractOf(RefType kind) noexcept {
     ReferenceContract contract;
     contract.ownership = refOwnershipOf(kind);
@@ -154,7 +154,7 @@ template <typename RuleOf>
 }
 
 /// Контракт по осям — для импортируемых шаблонов/классов, объявивших контракт в `.src`.
-/// Capability встроенных видов берутся из `referenceContractOf` (единая таблица операций, R64).
+/// Capability встроенных видов берутся из `referenceContractOf` (единая таблица операций, [reference.operation-contract]).
 [[nodiscard]] inline ReferenceContract referenceContractForAxes(RefOwnership ownership, RefAccessMode access, RefGuardKind guard) noexcept {
     ReferenceContract contract;
     switch (ownership) {

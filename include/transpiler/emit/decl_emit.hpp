@@ -42,7 +42,7 @@ struct CppClassSpec {
     std::string_view ownerTrustName; ///< trust-имя record-типа (диагностики методов)
     std::vector<AstNodePtr> members; ///< члены тела в порядке объявления (поле VarDecl/метод FuncDecl)
     /// Поля record из РЕЕСТРА (форма): ОДИН контейнер записей, ключ — `DeclId` объявления поля
-    /// (R14: связь «член AST ↔ поле формы» по ключу, не по индексу). Пусто у обёртки.
+    /// ([fact.no-ordinal-coupling]: связь «член AST ↔ поле формы» по ключу, не по индексу). Пусто у обёртки.
     struct CppFieldSpec {
         DeclId declId;         ///< ключ: id члена AST (поле формы)
         std::string cppType;   ///< C++-тип поля
@@ -249,7 +249,7 @@ class DeclEmitter {
     void emitFunctionSignature(const FuncDecl& func_node, const Signature& sig, MapperFile output_idx);
     void emitFunctionBody(const FuncDecl& func_node, const Signature& sig, MapperFile output_idx);
     /// Делегатор C++-оператора (`operator…`) над именованной реализацией (dunder-имя):
-    /// генерируется только при наличии C++-аналога; тело — вызов реализации (R37).
+    /// генерируется только при наличии C++-аналога; тело — вызов реализации ([target.facts-owner]).
     void emitOperatorDelegator(const FuncDecl& func_node, const Signature& implSig, bool isMember, std::string_view memberOwner, MapperFile output_idx);
     /// ЕДИНЫЙ рендер C++-типа параметра (функции и лямбды): аннотация → Void/None/Any/const/pack.
     /// false — тип невыразим (диагностика уже выдана TypeNameResolver).

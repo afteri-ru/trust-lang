@@ -110,7 +110,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     // Enum/Variant-объявление (ПОСТФИКС `(...):Enum`/`(...):Variant`): это правая часть `::=`,
     // обрабатывается analyzeTypeDecl (analyzeEnumDecl/analyzeVariantDecl); как обычный словарь НЕ
     // анализируется (иначе голые члены `B` резолвились бы как переменные). Форму различает единый
-    // предикат `enumVariantDeclKindOf` (R2): префикс `:Enum(...)` — type-call, не объявление.
+    // предикат `enumVariantDeclKindOf` ([fact.single-derivation]): префикс `:Enum(...)` — type-call, не объявление.
     if (enumVariantDeclKindOf(static_cast<const DictLiteralNode&>(dict_node)) != EnumVariantDeclKind::None) {
         return;
     }
@@ -310,7 +310,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         const bool sourceIsClass = treg.store().isRecordType(srcD) || treg.store().isNativeClassType(srcD) || treg.store().isNativeTemplateType(srcD);
         if (sourceIsClass && srcD != tgtD) {
             // Имя члена-конверсии — типизированное свойство целевого типа (descriptor name), а не
-            // разбор напечатанной формы с `<...>`/`::` (R53: stringly-typed identity запрещена).
+            // разбор напечатанной формы с `<...>`/`::` ([antipatterns.forbidden]: stringly-typed identity запрещена).
             const std::string_view methodName = treg.store().nameOf(tgtD);
             if (!methodName.empty()) {
                 const std::optional<::trust::MethodRef> member = treg.methods().findMethodInfo(srcD, methodName);
@@ -319,9 +319,9 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                     if (sigs.size() == 1) {
                         const auto* fd = treg.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(sigs.front()));
                         if (fd != nullptr && fd->paramTypes.empty() && treg.store().desugaredTypeId(fd->returnType) == tgtD) {
-                            // R68: идентичность конверсии — `DeclId` члена-конверсии (без bool-флага и повторного имени).
+                            // [call.single-entity-and-axes]: идентичность конверсии — `DeclId` члена-конверсии (без bool-флага и повторного имени).
                             EXPECT(member->entries.size() == 1 && member->entries.front().decl.isValid() &&
-                                   "declared conversion: chosen member has no DeclId (R68)");
+                                   "declared conversion: chosen member has no DeclId ([call.single-entity-and-axes])");
                             if (member->entries.size() == 1 && member->entries.front().decl.isValid()) {
                                 applyCallSelection(dl, member->entries.front().decl, getUnqualifiedType(sigs.front()), conversionCallAxes(), member->owner);
                             }
@@ -625,7 +625,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     //   `:Array(...)` / `:Array^(...)` → ФИКСИРОВАННЫЙ Array<Elem,[N]> (C++ std::array);
     //   `:Vector(...)`                 → ДИНАМИЧЕСКИЙ Vector<Elem>     (C++ std::vector).
     // Элементный тип выводится из значений (join) либо хвостовой аннотации `):Elem`.
-    // Вид задаёт trust-тип-цель, НЕ константность (R1): константность — только QualType-квалификатор.
+    // Вид задаёт trust-тип-цель, НЕ константность ([fact.owner]): константность — только QualType-квалификатор.
     const TypeId arrayId = reg.read().getType(type::Array);
     const TypeId vectorId = reg.read().getType(type::Vector);
     const TypeId targetCanon = (target != INVALID_TYPE_ID) ? reg.read().store().desugaredTypeId(target) : INVALID_TYPE_ID;
@@ -1166,7 +1166,7 @@ void ContainerTyper::materializeCallArrayLiterals(const CallExpr& call, TypeId f
     }
 }
 
-// ЕДИНСТВЕННЫЙ владелец сведения множества элементов к общему типу (R2). Политика `policy`
+// ЕДИНСТВЕННЫЙ владелец сведения множества элементов к общему типу ([fact.single-derivation]). Политика `policy`
 // задаёт ширину результата: `kDeclared` сохраняет узкую разрядность (`[1,2,3,]` → Int8,
 // `[100,300,]` → Int16, `[1.5,2.5,]` → Float64), `kRuntime` берёт ширину хранилища Dict
 // (целые → Int64, unsigned → UInt64, float → Double). Строки не смешиваются с числами/прочим;

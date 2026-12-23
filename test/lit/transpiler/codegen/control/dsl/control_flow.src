@@ -4,11 +4,11 @@
 
 # DSL-макросы: if / elif / else
 x:Int32 := 5;
-@if(x > 0) {
+if(x > 0) {
     a := 1;
-} @elif(x < 0) {
+} elif(x < 0) {
     b := -1;
-} @else {
+} else {
     c := 0;
 };
 # CHECK: if (x > 0) {
@@ -21,19 +21,19 @@ x:Int32 := 5;
 
 # DSL while
 z:Int32 := 0;
-@while(z < 5) {
+while(z < 5) {
     z := z + 1;
 };
 # CHECK: while (z < 5) {
 # CHECK-NEXT:     trust::Any z = (z + 1);
 # CHECK-NEXT: }
 
-# DSL while-else (@while ... @else) - в C++ нет while...else; else эмулируется флагом,
+# DSL while-else (while ... else) - в C++ нет while...else; else эмулируется флагом,
 # который создаёт LOWERING (временные — уровень анализатора), не транспилятор.
 w:Int32 := 0;
-@while(w < 3) {
+while(w < 3) {
     w := w + 1;
-} @else {
+} else {
     w := -1;
 };
 # CHECK: bool _we1 = 0;
@@ -46,13 +46,13 @@ w:Int32 := 0;
 # CHECK-NEXT: }
 
 # DSL dowhile (тело перед макросом)
-{ z := z + 1; } @dowhile(z < 8);
+{ z := z + 1; } dowhile(z < 8);
 # CHECK: do {
 # CHECK-NEXT:     trust::Any z = (z + 1);
 # CHECK-NEXT: } while (z < 8);
 
 # DSL loop (бесконечный цикл)
-@loop {
+loop {
     |>|;
 };
 # CHECK: while (1) {
@@ -60,10 +60,10 @@ w:Int32 := 0;
 # CHECK-NEXT: }
 
 # DSL match / case / default
-@match(x) == {
-    @case(1) { y := 1; };
-    @case(2, 3) { y := 2; };
-    @default { y := 0; };
+match(x) == {
+    case(1) { y := 1; };
+    case(2, 3) { y := 2; };
+    default { y := 0; };
 };
 # CHECK: const int32_t _match1 = x;
 # CHECK-NEXT: switch (_match1) {

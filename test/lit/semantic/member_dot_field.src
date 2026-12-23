@@ -8,7 +8,7 @@ O ::= :Class{ .a: Int32 := 0; };
   x := :O();
   x.a = 5;
   @print("{}\n", x.a);
-  @return 0;
+  return 0;
 };
 # CHECK: struct O {
 # CHECK: int32_t a{0};

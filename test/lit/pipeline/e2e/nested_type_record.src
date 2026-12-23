@@ -8,18 +8,18 @@
 :Outer ::= :Class{
   :Inner ::= :Class{
     x:Int32 := 0;
-    get():Int32 := { @return x; };
+    get():Int32 := { return x; };
   };
   mk():Inner := {
     i := Inner();
     i.x = 7;
-    @return i;
+    return i;
   };
 };
 @main():Int32 := {
   o := Outer();
   @print("{}\n", o.mk().get());
-  @return 0;
+  return 0;
 }
 
 # GEN: nested_type_record_main_(

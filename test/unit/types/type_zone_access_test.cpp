@@ -86,7 +86,7 @@ static_assert(!HasPublicRegisterType<TypeSystem>, "TypeSystem must not re-expose
 static_assert(!HasPublicAddMethod<TypeSystem>, "TypeSystem must not re-expose addMethod (MethodTable owns it)");
 static_assert(!HasPublicAliasKeyOnRoot<TypeSystem>, "TypeSystem must not re-expose aliasTypeKey (TypeNameIndex owns it)");
 
-// --- Compile-time guard: хранилище формы record не адресуется напрямую (R1/E1) ---------
+// --- Compile-time guard: хранилище формы record не адресуется напрямую ([fact.owner]/[types.owner-of-form]) ---------
 // Снаружи `types` форма читается ТОЛЬКО аксессорами TypeStore (fieldsOf/basesOf/templateParamsOf/
 // instanceOf); поля payload'а приватны, поэтому попытка прямой адресации — ошибка компиляции.
 template <class T>

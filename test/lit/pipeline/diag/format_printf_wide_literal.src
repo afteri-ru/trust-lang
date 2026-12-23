@@ -7,6 +7,6 @@
 
 @main(): Int32 := {
     s := @[format("printf")@] L"%d"(1);
-    @return 0;
+    return 0;
 };
 # CHECK: error: printf-style formatting of a wide string literal is not supported; use a narrow literal or std::format style

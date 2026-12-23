@@ -4,6 +4,6 @@
 # молча в номинал — явная ошибка с перечнем допустимых связок.
 :Bad ::= :Int32 + === :StrChar;
 
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 
 # CHECK: error: invalid connective '===' in a type set

@@ -67,10 +67,9 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                 fail(kindFieldMessage(node, "m_overflowCheck") + " is not classified");
                 return;
             }
-            // Инвариант «единственный владелец факта» (R1/R2, R13/R68): узел перегружаемого оператора
-            // с пользовательским операндом ОБЯЗАН нести выбранный оператор (`selection.callee` +
-            // оси kOperator (member vs free — по methodOwner)); эффективная сигнатура — интернированный
-            // функциональный тип.
+            // Инвариант «единственный владелец факта» ([fact.owner]/[fact.single-derivation], [write-point-check]/[call.single-entity-and-axes]): узел
+            // перегружаемого оператора с пользовательским операндом ОБЯЗАН нести выбранный оператор (`selection.callee` + оси kOperator (member vs free — по
+            // methodOwner)); эффективная сигнатура — интернированный функциональный тип.
             const bool overloadable = (b.kind() == ParserToken::Kind::CompareOp && !isTypeCheckOp(b.m_op)) || b.kind() == ParserToken::Kind::MathOp ||
                                       b.kind() == ParserToken::Kind::BitwiseOp || (b.kind() == ParserToken::Kind::AssignOp && isCompoundAssignOp(b.m_op)) ||
                                       isIncDecOp(b.m_op) || b.kind() == ParserToken::Kind::ArrayAccess;
@@ -90,7 +89,7 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
             }
             if (isOperatorCall(b.selection.axes) || isMemberConversionCall(b.selection.axes)) {
                 if (!b.selection.callee.isValid()) {
-                    fail(kindFieldMessage(node, "selection.callee") + " is missing for a resolved operator (R68)");
+                    fail(kindFieldMessage(node, "selection.callee") + " is missing for a resolved operator ([call.single-entity-and-axes])");
                     return;
                 }
                 if (b.selection.effectiveSignature == INVALID_TYPE_ID ||
@@ -177,7 +176,7 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
         if (node.kind() == ParserToken::Kind::CallExpr) {
             const auto& call = static_cast<const CallExpr&>(node);
             if (!isValidCallAxes(call.selection.axes)) {
-                fail("CallExpr::selection.axes is an invalid syntax/callee-kind combination (R68)");
+                fail("CallExpr::selection.axes is an invalid syntax/callee-kind combination ([call.single-entity-and-axes])");
                 return;
             }
             if (call.selection.effectiveSignature != INVALID_TYPE_ID &&
@@ -187,7 +186,7 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
             }
             if (isOperatorCall(call.selection.axes)) {
                 if (!call.selection.callee.isValid()) {
-                    fail("CallExpr::selection.callee is missing for a resolved operator (R68)");
+                    fail("CallExpr::selection.callee is missing for a resolved operator ([call.single-entity-and-axes])");
                     return;
                 }
                 if (call.selection.effectiveSignature == INVALID_TYPE_ID) {
@@ -196,34 +195,34 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                 }
             }
             if (call.selection.axes.calleeKind == CallCalleeKind::kAggregate && call.selection.callee.isValid()) {
-                fail("CallExpr::selection (kAggregate) must not carry a callable DeclId (R68)");
+                fail("CallExpr::selection (kAggregate) must not carry a callable DeclId ([call.single-entity-and-axes])");
                 return;
             }
             if (isQualifiedStaticCall(call.selection.axes) && call.selection.methodOwner == INVALID_TYPE_ID) {
-                fail("CallExpr::selection.methodOwner is missing for a qualified static call (R68)");
+                fail("CallExpr::selection.methodOwner is missing for a qualified static call ([call.single-entity-and-axes])");
                 return;
             }
             const std::vector<BoundArgument>* boundArguments = call.callResolution.boundArgumentList();
             const std::span<const TypeId> argumentCasts = call.callResolution.argumentCasts();
             const std::span<const TypeId> templateArguments = call.callResolution.templateArguments();
-            // Понижение аргументов выбранной операции (print/format/варargs-runtime, R68): эффективная
+            // Понижение аргументов выбранной операции (print/format/варargs-runtime, [call.single-entity-and-axes]): эффективная
             // сигнатура действительна (интернирована), а приведения не материализуются — их эмитит
             // кодоген по факту записи `Callable` (`argumentLowering`).
             const bool registeredCallee = call.selection.callee.isValid() && types.callables().contains(call.selection.callee);
             if (registeredCallee && types.callables().argumentLoweringOf(call.selection.callee) != ArgumentLowering::kDeclared) {
                 if (call.selection.effectiveSignature == INVALID_TYPE_ID) {
-                    fail("CallExpr::selection.effectiveSignature is missing for a lowered-argument callable (R68)");
+                    fail("CallExpr::selection.effectiveSignature is missing for a lowered-argument callable ([call.single-entity-and-axes])");
                     return;
                 }
                 if (!argumentCasts.empty()) {
-                    fail("CallExpr::argumentCasts must be empty for a lowered-argument callable (R68)");
+                    fail("CallExpr::argumentCasts must be empty for a lowered-argument callable ([call.single-entity-and-axes])");
                     return;
                 }
             }
             if (call.runtimeDispatch.active()) {
                 for (const RuntimeDispatchAlternative& alternative : call.runtimeDispatch.alternatives) {
                     if (!alternative.decl.isValid()) {
-                        fail("CallExpr::runtimeDispatch alternative has no callee DeclId (R68)");
+                        fail("CallExpr::runtimeDispatch alternative has no callee DeclId ([call.single-entity-and-axes])");
                         return;
                     }
                     if (alternative.signature == INVALID_TYPE_ID || types.store().getTypeDataAs<FunctionTypeData>(alternative.signature) == nullptr) {
@@ -272,7 +271,7 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                 fail("CallExpr::nativeOverloadResolved requires a materialized effectiveSignature");
                 return;
             }
-            // Единый инвариант выбора вызова (R68): у любого разрешённого вызова (кроме агрегатной
+            // Единый инвариант выбора вызова ([call.single-entity-and-axes]): у любого разрешённого вызова (кроме агрегатной
             // конструкции и неразрешённого косвенного вызова) `selection.callee` зарегистрирован
             // в едином реестре `Callable`, а `effectiveSignature` — интернированный функциональный тип.
             // Исключение — intrinsic (компиляторная операция без функции-сигнатуры).
@@ -285,34 +284,34 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                 if (!unresolvedIndirect) {
                     if (!call.selection.callee.isValid()) {
                         const std::string calleeText = call.m_callee != nullptr ? std::string(requiredText(*call.m_callee)) : std::string("<none>");
-                        fail("CallExpr::selection.callee is missing for a resolved call (R68) [callee='" + calleeText +
+                        fail("CallExpr::selection.callee is missing for a resolved call ([call.single-entity-and-axes]) [callee='" + calleeText +
                              "', calleeKind=" + std::to_string(static_cast<int>(kind)) + "]");
                         return;
                     }
                     if (!types.callables().contains(call.selection.callee)) {
-                        fail("CallExpr::selection.callee is not registered as Callable (R68)");
+                        fail("CallExpr::selection.callee is not registered as Callable ([call.single-entity-and-axes])");
                         return;
                     }
                 }
                 if (!unresolvedIndirect && !intrinsicOperation && call.selection.effectiveSignature == INVALID_TYPE_ID) {
-                    fail("CallExpr::selection.effectiveSignature is missing for a resolved callable (R68)");
+                    fail("CallExpr::selection.effectiveSignature is missing for a resolved callable ([call.single-entity-and-axes])");
                     return;
                 }
             }
         }
 
         // 4a) DictLiteralNode: вызов функции с явными типовыми аргументами, конструктор и объявленная
-        //     конверсия идентифицируются `selection.callee` (R68).
+        //     конверсия идентифицируются `selection.callee` ([call.single-entity-and-axes]).
         if (node.is<DictLiteralNode>()) {
             const auto& dict = *node.as<DictLiteralNode>();
             if (!isValidCallAxes(dict.selection.axes)) {
-                fail("DictLiteralNode::selection.axes is an invalid syntax/callee-kind combination (R68)");
+                fail("DictLiteralNode::selection.axes is an invalid syntax/callee-kind combination ([call.single-entity-and-axes])");
                 return;
             }
             const bool chosen = isExplicitTemplateCall(dict.selection.axes) || isMemberConversionCall(dict.selection.axes) ||
                                 dict.selection.effectiveSignature != INVALID_TYPE_ID;
             if (chosen && !dict.selection.callee.isValid()) {
-                fail("DictLiteralNode::selection.callee is missing for a resolved call (R68)");
+                fail("DictLiteralNode::selection.callee is missing for a resolved call ([call.single-entity-and-axes])");
                 return;
             }
             const std::vector<BoundArgument>* boundArguments = dict.callResolution.boundArgumentList();

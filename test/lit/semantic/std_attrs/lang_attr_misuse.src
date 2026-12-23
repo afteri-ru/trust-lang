@@ -8,7 +8,7 @@
 :Cf ::= :Class{ @[comptime@] cf:Int32 := _; };
 # CHECK: error: attribute '@[comptime@]' does not apply to a non-static data member
 
-@[const@] rf():Int32 := { @return 1; };
+@[const@] rf():Int32 := { return 1; };
 # CHECK: error: attribute '@[const@]' does not apply to a function declaration
 
 : @[const@] RT ::= :Struct{ v:Int32 := _; };
@@ -26,4 +26,4 @@ BadCx ::= (@[comptime@] CA = 1,):Enum;
 d := (@[const@] k = 1,);
 # CHECK: error: attribute '@[const@]' does not apply to a dictionary/array literal element
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

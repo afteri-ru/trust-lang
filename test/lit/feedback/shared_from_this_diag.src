@@ -14,12 +14,12 @@ Fwd ::= :Class;
 Good ::= :Class {
     v: Int32 := 0;
     Good(x: Int32) := { self.v = x; };
-    with_arg(): @[reftype("shared")@] Good := { @return shared_from_this(1); };
+    with_arg(): @[reftype("shared")@] Good := { return shared_from_this(1); };
 };
 
 @main(): Int32 := {
     $x := shared_from_this();
-    @return 0;
+    return 0;
 };
 # CHECK: error: '@[enable_shared_from_this@]' applies only to a complete ':Class' definition
 # CHECK: error: attribute '@[enable_shared_from_this@]' does not apply to a type alias declaration

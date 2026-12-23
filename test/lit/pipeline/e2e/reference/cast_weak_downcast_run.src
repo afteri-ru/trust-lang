@@ -8,15 +8,15 @@
 # статический upcast `weak<Derived> ~> weak<Base>` — через ковариантный конструктор;
 # `~>?` даёт `Optional<weak<Derived>>` (истёкшая weak — пусто).
 \std();
-:Base ::= :Class{ @[virtual@] id():Int32 := { @return 1; }; };
-:Derived ::= :Base{ @[override@] id():Int32 := { @return 2; }; };
+:Base ::= :Class{ @[virtual@] id():Int32 := { return 1; }; };
+:Derived ::= :Base{ @[override@] id():Int32 := { return 2; }; };
 
 expired_case(): Bool := {
     s : @[reftype("shared")@] Base := Derived();
     w : @[reftype("weak")@] Base := &? s;
     s = _;
     o := w ~>? :Derived;
-    @return o.has_value();
+    return o.has_value();
 };
 
 @main():Int32 := {

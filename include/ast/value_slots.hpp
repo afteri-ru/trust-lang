@@ -1,7 +1,7 @@
 #pragma once
 
 // ЕДИНАЯ проекция AST «значение аргумента вызова / параметр объявления по ПОЗИЦИИ». Потребители
-// (стадия `optimize`, кодоген) не разворачивают `boundArguments`/`m_args`/`CallArgument::m_value` сами (R1/R12):
+// (стадия `optimize`, кодоген) не разворачивают `boundArguments`/`m_args`/`CallArgument::m_value` сами ([fact.owner]/[layer.owner-transfer]):
 // канонический порядок и разворот обёртки `CallArgument` определены здесь один раз.
 //
 // ⚠ `CallResolution::boundArguments` — канонический аргумент в порядке ПАРАМЕТРОВ (материализует семантика);
@@ -37,7 +37,7 @@ namespace trust::ast {
 }
 
 /// Проекция синтаксического аргумента: значение + имя (`.name=` → имя, иначе пусто). ЕДИНЫЙ
-/// разворот обёртки `CallArgument` для сбора аргументов (R1/R12).
+/// разворот обёртки `CallArgument` для сбора аргументов ([fact.owner]/[layer.owner-transfer]).
 struct SyntaxArgumentView {
     const AstNodeBase* value = nullptr;
     std::string_view name;
@@ -175,7 +175,7 @@ struct SyntaxArgumentView {
 }
 
 /// ЕДИНЫЙ доступ к фактам вызова на узлах-носителях (`CallExpr`/`Binary`/`RefTakeExpr`/
-/// `DictLiteralNode`, R1/R68): общие потребители читают оси выбора и аргументные факты через одну
+/// `DictLiteralNode`, [fact.owner]/[call.single-entity-and-axes]): общие потребители читают оси выбора и аргументные факты через одну
 /// проекцию, не дублируя `&node.selection`/`&node.callResolution` по узлам.
 struct CallSiteView {
     const CallSelection* selection = nullptr;

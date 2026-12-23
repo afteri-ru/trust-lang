@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # `& u` у `unique` допустим (языковая ссылка `T&` на хендл, C++ `std::unique_ptr<T>&`).
-# Зависимое представление (`@[dependent@]`) инвалидируется перемещением источника (R4/R6).
+# Зависимое представление (`@[dependent@]`) инвалидируется перемещением источника ([fact.delegated]/[layer.syntax-semantics-boundary]).
 @main() := {
     &! u := 5:Int32;
     @[dependent@] b := & u;

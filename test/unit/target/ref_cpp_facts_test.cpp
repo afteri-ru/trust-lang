@@ -1,6 +1,6 @@
 // test/unit/target/ref_cpp_facts_test.cpp
 // Целевые C++-факты вида ссылки (target/type_cpp_facts.hpp): C++-имя шаблона-обёртки и include
-// (в языковой модели строк C++-имён нет — R37).
+// (в языковой модели строк C++-имён нет — [target.facts-owner]).
 
 #include "target/type_cpp_facts.hpp"
 #include "types/typekind.hpp"

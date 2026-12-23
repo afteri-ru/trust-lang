@@ -3,5 +3,5 @@
 # Логическая конверсия `Bool` объявляется member-методом БЕЗ параметров с типом возврата `:Bool`.
 \std();
 :T ::= :Class{ v: Int32 := _; Bool(x: Int32): Bool := { return v != 0; }; };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: error: boolean conversion 'Bool' takes no parameters, got 1

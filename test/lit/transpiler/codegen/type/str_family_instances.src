@@ -6,6 +6,6 @@
 a : Str<:Char8> := u8"hi";
 c : Str<:Char> := "hi";
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: trust::TString<char8_t,
 # CHECK: trust::TString<char,

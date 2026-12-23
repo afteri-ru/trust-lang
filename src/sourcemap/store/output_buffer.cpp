@@ -11,7 +11,7 @@ void OutputBuffer::prepend(std::string_view text, std::string_view ns) {
 }
 
 void OutputBuffer::prependLeading(std::string_view text) {
-    m_leading.append(text);
+    m_leading.insert(0, text);
 }
 
 std::string OutputBuffer::build(unsigned indentSize) const {

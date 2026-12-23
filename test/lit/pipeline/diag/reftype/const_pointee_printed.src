@@ -6,10 +6,10 @@
 # const на pointee. Диагностика обязана печатать квалификатор с ОБЕИХ сторон (раньше печаталось
 # `cannot pass 'ptr<Char>' as 'ptr<Char>'` — как будто типы одинаковы).
 \std();
-take(p: @[reftype("ptr")@] Char, n: UInt64): UInt64 := { @return n; };
+take(p: @[reftype("ptr")@] Char, n: UInt64): UInt64 := { return n; };
 
 @main(): Int32 := {
     s : StrChar := "abc";
     @print("{}\n", take(s.c_str(), s.size()));
-    @return 0;
+    return 0;
 };

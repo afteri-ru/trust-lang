@@ -8,7 +8,7 @@
 // the SINGLE-OWNER variant table (`describe_provider` + tensor_provider_variants.def), then calls
 // through the table.
 //
-// Fact ownership (R1): the plugin file name carries the toolchain release series
+// Fact ownership ([fact.owner]): the plugin file name carries the toolchain release series
 // (TRUST_VERSION_MAJOR, unified numbering — see cmake/version.cmake). The interface LAYOUT is
 // validated at load time by the struct layout fingerprint (ProviderAbi::struct_size): a plugin built
 // against a different table layout is rejected regardless of the file name. The plugin VARIANT is the

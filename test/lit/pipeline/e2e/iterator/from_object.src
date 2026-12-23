@@ -8,7 +8,7 @@
     a.push_back(2);
     a.push_back(3);
     it := IterRandomAccess(a);
-    @return 0;
+    return 0;
 }
 # CHECK: #include "stdlib/iterator.hpp"
 # CHECK: trust::TIterator<int32_t> it = trust::TIterator<int32_t>(a);

@@ -347,6 +347,16 @@ TEST(Options, HelpTopicPredefMacros) {
     EXPECT_EQ(opts.helpTopic(), Options::HelpTopic::PredefMacros);
 }
 
+TEST(Options, HelpTopicKeywords) {
+    DiagnosticEngine diag;
+    Options opts(diag);
+    // -Whelp-keywords — эффективный список ключевых слов (без '@').
+    char* argv[] = {const_cast<char*>("-Whelp-keywords")};
+    opts.parseArgv(argv);
+    EXPECT_TRUE(opts.helpRequested());
+    EXPECT_EQ(opts.helpTopic(), Options::HelpTopic::Keywords);
+}
+
 TEST(Options, PrintHelpContainsDiagnostics) {
     DiagnosticEngine diag;
     Options opts(diag);

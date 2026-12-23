@@ -8,7 +8,7 @@
 \std();
 fib(n:Rational):Tuple(sum:Rational, fib:Rational) := {
     p := fib(n-1);
-    @return (p.0 + p.1, p.sum,):Tuple;
+    return (p.0 + p.1, p.sum,):Tuple;
 };
 
 calc(n:Rational):Void := {

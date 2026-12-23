@@ -43,16 +43,6 @@ std::vector<ModuleArtifact> moduleArtifactSet(ModuleLoader& loader, const Pipeli
     return artifacts;
 }
 
-bool programPackageIsMultiModule(ModuleLoader& loader, const PipelineOpts& opts, ModuleIndex mainModuleIndex) {
-    std::size_t programModules = 0;
-    for (const ModuleArtifact& artifact : moduleArtifactSet(loader, opts, mainModuleIndex)) {
-        if (!artifact.isStdlib && ++programModules > 1) {
-            return true;
-        }
-    }
-    return false;
-}
-
 PackageHeaders packageHeaders(const ModuleLoader& loader, const PipelineOpts& opts, ModuleIndex mainModuleIndex) {
     PackageHeaders headers;
     headers.programPath = rootModuleHeaderPath(computeBuildDir(opts), loader.moduleLogicalName(mainModuleIndex));
@@ -69,8 +59,21 @@ std::string packageHeaderNameOf(const void* ctx, ModuleIndex owner) {
     return context.loader->isStdlibModule(owner) ? context.headers->stdlibName : context.headers->programName;
 }
 
+bool moduleHasEntryFunction(ModuleLoader& loader, ModuleIndex moduleIdx) {
+    for (const AstNodePtr& node : loader.bodyAst(moduleIdx)) {
+        if (!node || !node->is<FuncDecl>()) {
+            continue;
+        }
+        const HasText* text = node->as_text();
+        if (text != nullptr && std::string_view(text->text()).ends_with(moduleEntrySuffix())) {
+            return true;
+        }
+    }
+    return false;
+}
+
 backend::CppHeaderInput buildCppHeaderInput(ModuleLoader& loader, const SemanticModel& semantics, ModuleIndex moduleIdx,
-                                            const std::set<DeclId>& suppressedDecls) {
+                                            const std::set<DeclId>& suppressedDecls, bool excludeModuleVars) {
     backend::CppHeaderInput input;
     input.module = moduleIdx;
     input.suppressedDecls = suppressedDecls;
@@ -79,6 +82,9 @@ backend::CppHeaderInput buildCppHeaderInput(ModuleLoader& loader, const Semantic
     for (const ExportEntry* entryPtr : interfaceFacts.headerDeclarations(sameOverload)) {
         const ExportEntry& entry = *entryPtr;
         if (!entry.node) {
+            continue;
+        }
+        if (excludeModuleVars && entry.node->is<VarDecl>()) {
             continue;
         }
         backend::CppHeaderExport item;

@@ -8,8 +8,8 @@ bump(x: @[reftype("ref")@] Int8): Int8 := %stub::bump...;
 
 C ::= :Class{
     v: Int32 := 0;
-    _call_(x: @[reftype("ref")@] Int8): Int8 := { @return x; };
-    @::take(x: @[reftype("ref")@] Int8): Int8 := { @return x; };
+    _call_(x: @[reftype("ref")@] Int8): Int8 := { return x; };
+    @::take(x: @[reftype("ref")@] Int8): Int8 := { return x; };
 };
 
 @main(): Int32 := {
@@ -18,7 +18,7 @@ C ::= :Class{
     b := C::take(5);
     d := bump(5);
     @print("{} {} {}\n", a, b, d);
-    @return 0;
+    return 0;
 };
 
 # CHECK-NOT: internal compiler error

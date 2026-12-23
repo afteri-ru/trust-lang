@@ -4,6 +4,6 @@
 # (адрес `Owner::Type` совпадает). Номинал (`::=`) — `trust::Nominal`.
 \std();
 :A ::= :Class{ :K ::= :Int32; };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: struct A {
 # CHECK-NEXT: using K = trust::Nominal<struct K_tag, int32_t>;

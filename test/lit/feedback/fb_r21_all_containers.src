@@ -6,24 +6,24 @@
 opt_escape(): Optional<StrSpan> := {
     s : StrChar := "abcdef";
     o : Optional<StrSpan> := strSpanOf(s);
-    @return o;
+    return o;
 };
 tuple_escape(): Tuple := {
     s : StrChar := "abcdef";
     t : Tuple := (1, strSpanOf(s),);
-    @return t;
+    return t;
 };
 nested_escape(): Vector<Vector<StrSpan>> := {
     s : StrChar := "abcdef";
     v : Vector<Vector<StrSpan>> := [[strSpanOf(s),],];
-    @return v;
+    return v;
 };
 dict_escape(): Dictionary := {
     s : StrChar := "abcdef";
     d : Dictionary := (a = strSpanOf(s),);
-    @return d;
+    return d;
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: derived view 'o' escapes its scope (returned); source 's'
 # CHECK: error: derived view 't' escapes its scope (returned); source 's'

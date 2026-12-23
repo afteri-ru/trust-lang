@@ -16,7 +16,7 @@
 @main():Int32 := {
     d := D();
     @print("{}\n", d.v);
-    @return 0;
+    return 0;
 };
 
 # GEN: virtual_base_run_main_(

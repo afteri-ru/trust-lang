@@ -30,7 +30,7 @@ inline void installBuiltinSrcMethods(TypeSystem& reg, Context* ctx = nullptr) {
     const TypeId autoId = reg.read().getType(type_generic::Auto);
     const TypeId dict = reg.read().getType(type::Dict);
     const TypeId strChar = reg.read().getType(type::StrChar);
-    // Тестовое зеркало: каждый метод получает синтетическую идентичность (R68) и целевой
+    // Тестовое зеркало: каждый метод получает синтетическую идентичность ([call.single-entity-and-axes]) и целевой
     // C++-факт имени (кодоген проецирует имя по DeclId, без повторного поиска в MethodTable).
     const auto add = [&](TypeId owner, std::string_view spelling, TypeId sig) {
         const MethodKey key = methodKeyFromSpelling(spelling);

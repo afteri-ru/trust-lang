@@ -4,14 +4,14 @@
 # явных элементов нет (заполняются все позиции), вызов - все/нулевое число позиций.
 
 \std();
-@func f(a:Int32, b:Int32, c:Int32):Void { @print("{}\n", a); };
+func f(a:Int32, b:Int32, c:Int32):Void { @print("{}\n", a); };
 
 @main() := {
     z:Int32[2] := [1, 2, ... 9 ...,];
     e:Int32[3] := [... 7 ...,];
     f(... 7 ...);
     f(1, 2, 3, ... 9 ...);
-    @return 0;
+    return 0;
 }
 # CHECK: std::array<int32_t, 2> z = std::array<int32_t, 2>{1, 2};
 # CHECK: std::array<int32_t, 3> e = std::array<int32_t, 3>{7, 7, 7};

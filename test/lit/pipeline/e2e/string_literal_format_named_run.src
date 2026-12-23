@@ -11,7 +11,7 @@
     a := "ab{}{}"(1, "x");
     b := "ab{$name}{}"(7, name = "N");
     @print("{}|{}\n", a, b);
-    @return 0;
+    return 0;
 };
 # GEN: std::format("ab{}{}", trust::printArg(1), trust::printArg("x"))
 # GEN: std::format("ab{1}{0}", trust::printArg(7), trust::printArg("N"))

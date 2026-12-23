@@ -7,6 +7,6 @@
 \std();
 @main():Int32 := {
     @print("hi\n");
-    @return 0;
+    return 0;
 };
 # CHECK: error: @print requires c++20 or newer, but the target C++ standard is c++17

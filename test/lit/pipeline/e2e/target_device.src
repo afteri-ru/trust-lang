@@ -6,7 +6,7 @@
 #
 # --target-device=gpu reflects into the generated C++ build options: a non-default device emits
 # -DTRUST_TARGET_DEVICE_<DEVICE> into build.conf (consumed by the type/provider implementation).
-# The cpu default emits no such define, so existing artifacts stay byte-identical (R42).
+# The cpu default emits no such define, so existing artifacts stay byte-identical ([determinism.reproducibility]).
 
 {% int target_device_main_() {
     return 0;

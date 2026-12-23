@@ -19,7 +19,7 @@ namespace trust {
 class AnalysisContext;
 class NameResolutionPass;
 
-/// Политика ширины при сведении множества скалярных типов к общему (единый владелец R2 —
+/// Политика ширины при сведении множества скалярных типов к общему (единый владелец [fact.single-derivation] —
 /// `resolveUnionType`): `kDeclared` сохраняет узкую разрядность (литерал массива `[1,2,3]` →
 /// Int8), `kRuntime` берёт ширину хранилища (Dict: целые → Int64, float → Double).
 enum class ScalarWidthPolicy : std::uint8_t {
@@ -65,7 +65,7 @@ class TyperBase {
     bool rejectStatementInValuePosition(const AstNodeBase* valueNode);
 
     /// Запомнить сайт ПРОСТОГО присваивания выводимой цели (узел `Binary` «=»). Нужен для
-    /// отложенной материализации (R47): тип выводимой переменной расширяется МОНОТОННО по ходу
+    /// отложенной материализации ([target.executability]): тип выводимой переменной расширяется МОНОТОННО по ходу
     /// типизации, поэтому ранее типизированные записи получают финальный тип лишь когда он
     /// окончательно известен. Ключ — узел объявления цели (`Symbol::decl`, VarDecl).
     void recordInferredWriteSite(const AstNodeBase* decl, Binary* assign);

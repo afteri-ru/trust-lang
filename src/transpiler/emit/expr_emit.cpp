@@ -83,7 +83,7 @@ void ExprEmitter::emitCheckedDiv(const Binary& binary_node, bool compoundAssign)
 
 void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     // Запись по подписке `lhs[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_` (insert-on-write):
-    // семантика выбрала оператор — эмитим member-вызов по привязке (R37), как `[]` → `_getitem_`.
+    // семантика выбрала оператор — эмитим member-вызов по привязке ([target.facts-owner]), как `[]` → `_getitem_`.
     if (binary_node.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(binary_node.m_op) && isOperatorCall(binary_node.selection.axes) &&
         binary_node.m_left && binary_node.m_right && binary_node.m_left->kind() == ParserToken::Kind::ArrayAccess) {
         emitDeclaredSetItem(binary_node);
@@ -174,9 +174,9 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
                 m_ectx.append(")");
                 return;
             }
-            // R68: объявленная конверсия `Bool()` — вызов члена по `DeclId` (`selection`), имя — проекция.
+            // [call.single-entity-and-axes]: объявленная конверсия `Bool()` — вызов члена по `DeclId` (`selection`), имя — проекция.
             EXPECT(isMemberConversionCall(binary_node.selection.axes) && binary_node.selection.callee.isValid() &&
-                   "logical conversion: declared Bool() conversion is not selected (R68)");
+                   "logical conversion: declared Bool() conversion is not selected ([call.single-entity-and-axes])");
             const MethodTargetProjection target = projectMethodTarget(convCanon, binary_node.selection.callee, binary_node.selection.methodOwner);
             EXPECT(!target.freeForm && !target.callee.empty() && "logical conversion: member name is not projected");
             if (target.freeForm || target.callee.empty()) {
@@ -247,7 +247,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
                 }
                 if (m_driver.needsRefValueWrap(inner, binary_node.rhsType.getTypeId())) {
                     // Значение → владеющая ссылка `shared`: эмиссию named-фабрики `..::from_value(..)`
-                    // владеет ЕДИНЫЙ `CppTranspiler::emitValueForTarget` (A2/R1).
+                    // владеет ЕДИНЫЙ `CppTranspiler::emitValueForTarget` (A2/[fact.owner]).
                     m_driver.emitValueForTarget(binary_node.m_right.get(), inner);
                 } else {
                     m_ectx.append(*innerCpp + "(");
@@ -345,7 +345,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     } else {
         // LHS: для простого присвоения "=" - это адрес хранения (any_cast неприменим);
         // иначе (арифметика/составные) - значение, может требовать извлечения значения из носителя.
-        // C++-глиф — целевой кодек (R37/R1): единственный владелец trust-глиф → C++-глиф.
+        // C++-глиф — целевой кодек ([target.facts-owner]/[fact.owner]): единственный владелец trust-глиф → C++-глиф.
         const std::string_view op = m_ectx.operatorCppGlyph(binaryOpSpelling(binary_node.m_op));
         EXPECT(!op.empty() && "binary emission: operator has no C++ infix glyph (semantic must dispatch explicitly)");
         const bool plainAssign = isPlainAssignOp(binary_node.m_op);
@@ -414,7 +414,7 @@ void ExprEmitter::emitCastOperand(const AstNodeBase* operand, TypeId paramType) 
 }
 
 std::string_view ExprEmitter::operatorNamespacePath(const CallSelection& selection) const {
-    EXPECT(selection.callee.isValid() && "operatorNamespacePath: operator selection has no DeclId (R68)");
+    EXPECT(selection.callee.isValid() && "operatorNamespacePath: operator selection has no DeclId ([call.single-entity-and-axes])");
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
     EXPECT(reg.callables().contains(selection.callee) && "operatorNamespacePath: chosen operator is not registered");
     return reg.callables().contains(selection.callee) ? reg.callables().get(selection.callee).namespacePath : std::string_view{};
@@ -430,7 +430,7 @@ bool ExprEmitter::operatorIsNativeImport(const CallSelection& selection) const {
 
 void ExprEmitter::emitUserOperatorCall(std::string_view symbol, const CallSelection& selection, std::span<const OperatorCallOperand> args) {
     EXPECT(!args.empty() && args[0].node != nullptr && "emitUserOperatorCall: at least one operand is required");
-    EXPECT(selection.callee.isValid() && "emitUserOperatorCall: operator selection has no DeclId (R68)");
+    EXPECT(selection.callee.isValid() && "emitUserOperatorCall: operator selection has no DeclId ([call.single-entity-and-axes])");
     EXPECT(isOperatorCall(selection.axes) && "emitUserOperatorCall: selection is not an operator form");
     const auto emitArg = [&](const OperatorCallOperand& arg) {
         if (arg.castTarget != INVALID_TYPE_ID) {
@@ -478,12 +478,12 @@ void ExprEmitter::emitUserOperatorCall(std::string_view symbol, const CallSelect
 
 void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
     const std::string_view symbol = binaryOpSpelling(binary_node.m_op);
-    EXPECT(isOperatorCall(binary_node.selection.axes) && "emitOperatorDispatch: operator selection is missing (R68)");
-    EXPECT(binary_node.selection.callee.isValid() && "emitOperatorDispatch: operator selection has no DeclId (R68)");
+    EXPECT(isOperatorCall(binary_node.selection.axes) && "emitOperatorDispatch: operator selection is missing ([call.single-entity-and-axes])");
+    EXPECT(binary_node.selection.callee.isValid() && "emitOperatorDispatch: operator selection has no DeclId ([call.single-entity-and-axes])");
     const std::span<const TypeId> casts = binary_node.callResolution.argumentCasts();
     // НАТИВНЫЙ получатель (класс/шаблон): C++-оператор типа может быть СВОБОДНЫМ (обычно для std),
     // поэтому member-форма `(a).operator<sym>(b)` невыразима. Инфиксная форма корректна И для
-    // member-, И для free-оператора C++ — единый путь с нативными свободными операторами (R37).
+    // member-, И для free-оператора C++ — единый путь с нативными свободными операторами ([target.facts-owner]).
     const TypeReadModel& opReg = m_ectx.m_services.readTypes();
     const auto isNativeOperand = [&](TypeId t) {
         const TypeId c = (t != INVALID_TYPE_ID) ? opReg.store().desugaredTypeId(t) : INVALID_TYPE_ID;

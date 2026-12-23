@@ -14,7 +14,7 @@ namespace backend {
 
 StageOutcome runInstrumentStage(StageId kind, BackendServices& services, const BackendAbi* plugin, const BackendRequest& req, StageOutputs& out) {
     EXPECT(plugin != nullptr && "an instrument stage requires a loaded backend plugin");
-    EXPECT(plugin->runStage != nullptr && "a backend plugin must provide a stage runner (R60)");
+    EXPECT(plugin->runStage != nullptr && "a backend plugin must provide a stage runner ([backend.boundary-by-tool])");
     return plugin->runStage(kind, services, req, out);
 }
 
@@ -34,8 +34,8 @@ bool runBackendStages(std::span<const BackendStage> stages, const BackendRegistr
             reportInternalError(services.services.diag(), services.opts.allow_semantic_on_errors, std::format("backend stage '{}' requires MIR", stage_name));
             return false;
         }
-        // Связь «стадия → исполнитель/capability» — данными таблицы (R1/R19/R60): запрошенная стадия
-        // требует загруженного плагина-поставщика; отсутствие — ЕДИНЫЙ fail-closed (R9), а не ICE.
+        // Связь «стадия → исполнитель/capability» — данными таблицы ([fact.owner]/[pipeline.declarative]/[backend.boundary-by-tool]): запрошенная стадия
+        // требует загруженного плагина-поставщика; отсутствие — ЕДИНЫЙ fail-closed ([diag.fail-closed]), а не ICE.
         std::optional<BackendId> provider = stage.executor;
         if (!provider.has_value() && stage.capability != BackendCapability::None) {
             provider = backendCapabilityProvider(stage.capability);

@@ -6,12 +6,12 @@
 :C ::= :Class{
     v: Int32 := 0;
 
-    inc(): Int32 := { v = 1; @return v; };
+    inc(): Int32 := { v = 1; return v; };
 
-    f(): Int32 := { @return $0.inc(); };
+    f(): Int32 := { return $0.inc(); };
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK-NOT: __attribute__((pure)) int32_t f
 # CHECK-NOT: __attribute__((const)) int32_t f

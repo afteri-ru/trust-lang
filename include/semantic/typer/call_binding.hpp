@@ -76,7 +76,7 @@ struct BoundCallArguments {
     return index < method.entries.size() ? &method.entries[index].params : nullptr;
 }
 
-/// Единый предикат «у набора перегрузок есть default-параметр» (R2): ввод в binding-стадию
+/// Единый предикат «у набора перегрузок есть default-параметр» ([fact.single-derivation]): ввод в binding-стадию
 /// (named/default) решается одним местом, а не повтором циклов в точках вызова.
 [[nodiscard]] inline bool symbolHasAnyDefault(const CallableRegistry& callables, const Symbol& symbol) {
     for (const CallableId id : symbol.overloads) {
@@ -91,7 +91,7 @@ struct BoundCallArguments {
     return std::any_of(method.entries.begin(), method.entries.end(), [](const CallableOverload& entry) { return entry.params.hasAnyDefault(); });
 }
 
-/// Причина отказа binding-стадии (R68): типизированное значение вместо готового текста;
+/// Причина отказа binding-стадии ([call.single-entity-and-axes]): типизированное значение вместо готового текста;
 /// текст формируется ЕДИНЫМ маппингом `formatArgumentBindingFailure` в диагностическом слое.
 enum class ArgumentBindingFailureKind : std::uint8_t {
     kNone,
@@ -113,7 +113,7 @@ struct ArgumentBindingFailure {
     [[nodiscard]] bool failed() const noexcept { return kind != ArgumentBindingFailureKind::kNone; }
 };
 
-/// ЕДИНЫЙ текст причины binding-отказа (`Failure → диагностика`, R68).
+/// ЕДИНЫЙ текст причины binding-отказа (`Failure → диагностика`, [call.single-entity-and-axes]).
 [[nodiscard]] inline std::string formatArgumentBindingFailure(const ArgumentBindingFailure& failure, std::string_view what) {
     const std::string subject(what);
     switch (failure.kind) {
@@ -166,7 +166,7 @@ struct ArgumentBindingFailure {
     std::vector<const AstNodeBase*> extras;
 
     // Default-выражения принадлежат объявлению-владельцу (`defaultsDecl`): адрес — через индекс
-    // `DeclId → узел` (R1). Список узлов параметров строится ТЕМ ЖЕ фильтром, что и `slots`.
+    // `DeclId → узел` ([fact.owner]). Список узлов параметров строится ТЕМ ЖЕ фильтром, что и `slots`.
     std::vector<const Parameter*> defaultParams;
     if (info.defaultsDecl.isValid()) {
         const AstNodeBase* owner = actx.ctx().declNodes().find(info.defaultsDecl);

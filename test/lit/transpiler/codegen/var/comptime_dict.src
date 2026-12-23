@@ -6,5 +6,5 @@
 @[comptime@]
 codes^: Dictionary := (red=1, green=2, blue=3,);
 
-@main():Int32 := { @return codes.green; };
+@main():Int32 := { return codes.green; };
 # CHECK: constexpr

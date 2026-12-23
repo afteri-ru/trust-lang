@@ -1,8 +1,8 @@
 #pragma once
 
 // Отображение материализованных семантикой lowering-фактов на нейтральный каталог операций
-// представления (R63). Это ЕДИНСТВЕННОЕ место сопоставления фактов AST → `RepresentationOperation`;
-// бэкенды не строят собственных перечней операций (R1).
+// представления ([representation.operation-catalog]). Это ЕДИНСТВЕННОЕ место сопоставления фактов AST → `RepresentationOperation`;
+// бэкенды не строят собственных перечней операций ([fact.owner]).
 
 #include "analysis/representation_operations.hpp"
 #include "analysis/runtime_checks.hpp"

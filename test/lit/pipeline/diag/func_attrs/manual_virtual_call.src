@@ -5,15 +5,15 @@
 # определяется динамическим типом, C++-атрибут const/pure не может быть гарантирован.
 :B ::= :Class{
     @[virtual@]
-    m(): Int32 := { @return 0; };
+    m(): Int32 := { return 0; };
 
     @[func_const@]
-    bad(): Int32 := { @return $0.m(); };
+    bad(): Int32 := { return $0.m(); };
 };
 
 :D ::= :B{
     @[override@]
-    m(): Int32 := { @return 1; };
+    m(): Int32 := { return 1; };
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

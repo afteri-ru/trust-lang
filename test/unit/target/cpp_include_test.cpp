@@ -1,5 +1,5 @@
 // Разбор `@[include(...)@]` и эффективное окно стандарта объявления (`target/cpp_include.hpp`) —
-// единый владелец окна заголовка и авто-вывода `@[cpp_std@]` из `@[include@]` (R1/R37).
+// единый владелец окна заголовка и авто-вывода `@[cpp_std@]` из `@[include@]` ([fact.owner]/[target.facts-owner]).
 #include <gtest/gtest.h>
 
 #include "target/cpp_include.hpp"

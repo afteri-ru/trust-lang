@@ -4,6 +4,6 @@
 \std();
 \atomic();
 :S ::- :@[reftype("shared")@] Int32;
-f(a: atomic<S>): Int32 := { @return 0; }
+f(a: atomic<S>): Int32 := { return 0; }
 
 # CHECK: requires c++20

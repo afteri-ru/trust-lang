@@ -64,14 +64,7 @@ bool saveCppAndEmbedSourceMap(const RunServices& services, MapperFile cpp_idx, c
         // и повторные сборки неизменного кода не давали бы ccache-хитов тулчейна.
         // Текст LICENSE в выходной файл НЕ встраивается - лицензия просто копируется
         // в каталог сборки (ниже), рядом с Makefile/build.conf.
-        std::string prefix;
-        prefix += utils::generatedFileBanner(TRUST_VERSION_FULL);
-        // Строка фактически заданных codegen-опций (трассируемость) - только при непустых опциях,
-        // чтобы дефолтные сборки оставались неизменными. Входит в prefix (учитывается source-map).
-        if (!trust_options.empty()) {
-            prefix += "// trust-options: " + trust_options + "\n";
-        }
-        prefix += "\n";
+        const std::string prefix = utils::generatedCppPreamble(TRUST_VERSION_FULL, trust_options);
         services.source().outputPrependLeading(cpp_idx, prefix);
 
         std::string cpp_content = services.source().outputResult(cpp_idx);
@@ -106,7 +99,7 @@ bool saveCppAndEmbedSourceMap(const RunServices& services, MapperFile cpp_idx, c
     fs::path map_path = cppt_path;
     map_path.replace_extension(kSourceMapExtension);
     // Байты карты остаются в памяти: тот же буфер, что записан в .mapt, уходит и в артефакт,
-    // поэтому встроенная карта не зависит от успеха записи отдельного файла (R40).
+    // поэтому встроенная карта не зависит от успеха записи отдельного файла ([artifacts.source-map]).
     std::vector<unsigned char> map_bytes;
     {
         auto* reader = services.source().toReader();
@@ -133,7 +126,7 @@ bool saveCppAndEmbedSourceMap(const RunServices& services, MapperFile cpp_idx, c
         if (!ofs) {
             return false;
         }
-        // Байтовый литерал — стандартный C++: артефакт собирается clang и gcc (R47).
+        // Байтовый литерал — стандартный C++: артефакт собирается clang и gcc ([target.executability]).
         // Единственное расширение — GNU-атрибут секции (носитель ELF).
         ofs << "\n// Embedded source map (trust → cpp mapping)\n"
             << "static const unsigned char __debug_trust_source_map[]\n"

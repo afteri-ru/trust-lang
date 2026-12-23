@@ -2,5 +2,5 @@
 \std();
 Sass:: {
     Box ::= :Class { x: Int32 := 1; };
-    helper(): Int32 := { @return 7; };
+    helper(): Int32 := { return 7; };
 };

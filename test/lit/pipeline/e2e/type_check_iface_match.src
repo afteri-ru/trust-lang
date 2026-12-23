@@ -5,10 +5,10 @@
 # предикат/проектор, что выражения (статический тип известен -> compile-time).
 \std();
 
-:ReqS ::= :Class{ f(x:Int16):Int32 := { @return 1; }; };
-:Wide ::= :Class{ f(x:Int32):Int32 := { @return 2; }; };
-:IV ::= :Class{ v():Int32 := { @return 3; }; };
-:Extra ::= :Class{ v():Int32 := { @return 4; }; w():Int32 := { @return 5; }; };
+:ReqS ::= :Class{ f(x:Int16):Int32 := { return 1; }; };
+:Wide ::= :Class{ f(x:Int32):Int32 := { return 2; }; };
+:IV ::= :Class{ v():Int32 := { return 3; }; };
+:Extra ::= :Class{ v():Int32 := { return 4; }; w():Int32 := { return 5; }; };
 :Dog ::= :Class{ age:Int32 := 1; };
 
 @main():Int32 := {
@@ -44,7 +44,7 @@
       [ (,) ] --> { @print("empty_strict={}\n", 1); };
       [ ... ] --> { @print("empty_strict={}\n", 0); };
   };
-  @return 0;
+  return 0;
 }
 
 # GEN: type_check_iface_match_main_(

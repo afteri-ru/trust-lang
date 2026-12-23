@@ -7,9 +7,9 @@
 #   g: автономное @{ check --> y >= x @}; при y=x всегда выполняется -> UNSAT.
 #   h: переменное z trust_assert(z==x):=x всегда выполняется -> UNSAT.
 
-f(x:Int32):Int32 trust_post( f >= x ) := { @if(x >= 0){ @return x; } @else { @return 0; }; };
-g(x:Int32):Int32 := { y := x; @{ check --> y >= x @}; @return y; };
-h(x:Int32):Int32 := { z trust_assert( z == x ) := x; @return z; };
+f(x:Int32):Int32 trust_post( f >= x ) := { if(x >= 0){ return x; } else { return 0; }; };
+g(x:Int32):Int32 := { y := x; @{ check --> y >= x @}; return y; };
+h(x:Int32):Int32 := { z trust_assert( z == x ) := x; return z; };
 
 # SM2: (set-logic UFBV)
 # SM2: (declare-fun f_x () (_ BitVec 32))

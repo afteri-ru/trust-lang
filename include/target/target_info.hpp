@@ -1,6 +1,6 @@
-// Целевой контракт прогона: форма значений целевой платформы (R37/E20).
+// Целевой контракт прогона: форма значений целевой платформы ([target.facts-owner]/[toolchain.outside-pipeline]).
 // Владелец сохранённого значения — `TargetContract` (компонент `target`); стадии бэкенда читают
-// контракт, а не `PipelineOpts`. Layout/ABI/mangling здесь НЕ моделируются (R4): они принадлежат
+// контракт, а не `PipelineOpts`. Layout/ABI/mangling здесь НЕ моделируются ([fact.delegated]): они принадлежат
 // инструментарию целевого бэкенда.
 #pragma once
 
@@ -24,7 +24,7 @@ struct TargetInfo {
     std::string cpp_standard = std::string(kDefaultCppStandard); ///< стандарт целевого C++
     std::vector<std::string> features;                           ///< включённые целевые возможности
     std::string provider;                                        ///< идентичность провайдера сборки (компилятор)
-    std::string device = "cpu";                                  ///< целевое устройство исполнения (cpu|gpu, R37)
+    std::string device = "cpu";                                  ///< целевое устройство исполнения (cpu|gpu, [target.facts-owner])
 };
 
 } // namespace trust

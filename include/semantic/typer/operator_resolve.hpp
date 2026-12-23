@@ -29,7 +29,7 @@ namespace trust::semantic {
 /// Тип может объявлять оператор (record/native class/native template, канонически).
 [[nodiscard]] bool isUserOperatorType(const TypeReadModel& reg, TypeId type);
 
-/// Выбранная перегрузка оператора. Идентичность — `decl` (`DeclId`, R68); форма member/free
+/// Выбранная перегрузка оператора. Идентичность — `decl` (`DeclId`, [call.single-entity-and-axes]); форма member/free
 /// переносится в `CallSelection`; `methodOwner` — владелец member-объявления (делегат на базе).
 struct ResolvedUserOperator {
     TypeId returnType{INVALID_TYPE_ID};
@@ -39,11 +39,11 @@ struct ResolvedUserOperator {
     bool member{false};
 };
 
-/// ЕДИНЫЙ писатель факта «выбранный оператор» на узел (R1/R2/R68): `selection` узла получает
+/// ЕДИНЫЙ писатель факта «выбранный оператор» на узел ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]): `selection` узла получает
 /// `callee` (`DeclId`), эффективную сигнатуру и форму (member/free); второй записи нет.
 template <typename Node>
 inline void applyResolvedOperator(Node& node, const ResolvedUserOperator& resolved) {
-    EXPECT(resolved.decl.isValid() && "applyResolvedOperator: chosen operator has no DeclId (R68)");
+    EXPECT(resolved.decl.isValid() && "applyResolvedOperator: chosen operator has no DeclId ([call.single-entity-and-axes])");
     applyCallSelection(node, resolved.decl, resolved.signature, operatorCallAxes(), resolved.member ? resolved.methodOwner : INVALID_TYPE_ID);
 }
 

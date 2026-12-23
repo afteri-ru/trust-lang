@@ -3,6 +3,6 @@
 # Inline-набор в ПОЗИЦИИ ВОЗВРАТА — замкнутый набор-значение (`std::variant`); разворот в скрытый
 # типовой параметр не нужен (он только для параметров).
 \std();
-f(x:Int64):(:Int8 + :Float64) := { @return :Float64(x); };
-@main() := { @return 0; }
+f(x:Int64):(:Int8 + :Float64) := { return :Float64(x); };
+@main() := { return 0; }
 # CHECK: std::variant<int8_t, double> f(

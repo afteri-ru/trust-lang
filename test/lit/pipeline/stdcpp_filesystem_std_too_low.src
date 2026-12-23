@@ -7,10 +7,10 @@
 \\stdcpp\filesystem();
 
 usePath(p: std::filesystem::path): Bool := {
-    @return p.empty();
+    return p.empty();
 };
 
 mainFn(): Int32 := {
-    @return 0;
+    return 0;
 };
 # CHECK: error: path requires c++17 or newer, but the target C++ standard is c++14

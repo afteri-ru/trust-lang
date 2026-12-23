@@ -3,16 +3,16 @@
 # Биндинг-сужение `case(d:Der)` по синхронизированной (guarded) `shared` запрещён fail-closed:
 # биндинг имеет handle-форму `std::shared_ptr`, которой у `AccessShared` нет.
 \mem();
-:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
-:Derived ::= :Base{ f():Int32 := { @return 2; }; };
+:Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
+:Derived ::= :Base{ f():Int32 := { return 2; }; };
 
 guarded_case(s: @[reftype("shared", "AccessMutex")@] Base): Int32 := {
     [ s ] ~ {
-        [ b:Base ] --> { @return 0; };
-        [ ... ] --> { @return 0; };
+        [ b:Base ] --> { return 0; };
+        [ ... ] --> { return 0; };
     };
-    @return 0;
+    return 0;
 };
 
-@main(): Int32 := { @return 0; }
+@main(): Int32 := { return 0; }
 # CHECK: error: match binding is not supported here: a synchronized (guarded) shared scrutinee is not supported for a match binding

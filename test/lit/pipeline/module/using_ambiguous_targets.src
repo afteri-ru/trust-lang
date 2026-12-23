@@ -7,13 +7,13 @@
 
 //--- main.src
 nsA:: {
-    f(x:Int32):Int32 := { @return 1; };
+    f(x:Int32):Int32 := { return 1; };
 };
 nsB:: {
-    f(x:Int32):Int32 := { @return 2; };
+    f(x:Int32):Int32 := { return 2; };
 };
 ... = nsA;
 ... = nsB;
-@main():Int32 := { @return f(1); };
+@main():Int32 := { return f(1); };
 
 # CHECK: error: call to overloaded function 'f' is ambiguous

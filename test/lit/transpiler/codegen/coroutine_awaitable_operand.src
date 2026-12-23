@@ -6,7 +6,7 @@
 @[coroutine@]  f(m: AsyncMutex):AsyncTask<Int32> := {
     |*| m.lock() |*|;
     m.unlock();
-    @return 0;
+    return 0;
 };
 
 @main(): Int32 := { return 0; }

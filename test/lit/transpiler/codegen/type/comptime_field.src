@@ -10,7 +10,7 @@
     name:String := _;
 };
 
-@main():Int32 := { @return Config::kVersion; };
+@main():Int32 := { return Config::kVersion; };
 
 # CHECK: static constexpr int32_t kVersion = 7;
 # CHECK: static constexpr bool kFlag = true;

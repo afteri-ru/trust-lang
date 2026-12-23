@@ -7,8 +7,8 @@
 \std();
 \\stdcpp\stdexcept();
 MyErr ::= :std::runtime_error {
-    @[override@] @[noexcept@] what^(): @[reftype("ptr")@] Char^ := { @return "MyErr"; };
+    @[override@] @[noexcept@] what^(): @[reftype("ptr")@] Char^ := { return "MyErr"; };
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: what() const noexcept override

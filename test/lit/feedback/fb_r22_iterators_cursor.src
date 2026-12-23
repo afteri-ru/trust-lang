@@ -5,18 +5,18 @@
 \std();
 mkiter(): IterRandomAccess<Char> := {
     s : StrChar := "abcdef";
-    @return s.chars();
+    return s.chars();
 };
 mkcursor(): StrCursor := {
     s : StrChar := "abcdef";
-    @return cursorOf(strSpanOf(s));
+    return cursorOf(strSpanOf(s));
 };
 mutate_cursor(s: StrChar): Int32 := {
     c := cursorOf(strSpanOf(s));
     s = "changed";
-    @return 0;
+    return 0;
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: derived view escapes its scope (returned); source 's'
 # CHECK: error: derived view escapes its scope (returned); source 's'

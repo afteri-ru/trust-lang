@@ -6,11 +6,11 @@
 \std();
 
 @[cold@]
-one(x):Int32 := { @return 1; };
+one(x):Int32 := { return 1; };
 
 @main():Int32 := {
    @print("{}\n", one(:Int8(1)));
-   @return 0;
+   return 0;
 };
 # GEN: int32_t one(int8_t x)
 # CHECK: 1

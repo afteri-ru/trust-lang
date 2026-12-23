@@ -39,7 +39,7 @@
   атрибуты) и `@[cpp_std@]` объявлений (`effectiveDeclStdWindow`, авто-вывод из `@[include@]`)
   проверяет `semantic/verify/representation_checks` на точке использования; сообщения — `SemanticCppStandardTooLow`/
   `SemanticCppStandardRemoved`. Кодоген лишь НЕ эмитит объявление метода, чьё `@[cpp_std@]` выше
-  целевого (`CppEmitContext::declaredCppStdOf`), и не строит таблицу «заголовок/библиотека → стандарт» (R1/R37).
+  целевого (`CppEmitContext::declaredCppStdOf`), и не строит таблицу «заголовок/библиотека → стандарт» ([fact.owner]/[target.facts-owner]).
 - **⚠ Кодоген — не валидатор:** пользовательски-выразимые условия (область/скоуп, типы/позиции,
   атрибуты/экспорт, операции/вызовы, представимость) диагностирует `semantic` ДО HIR/кодогена
   (`semantic/verify/representation_checks`); внутренние контракты в кодогене — ICE (`FAULT`/`EXPECT`).
@@ -71,7 +71,7 @@
   библиотечный `@stdlib/async/when.hpp` — точка замены реализации планировщиком.
 - **⚠ Поведенческие флаги кодогена приходят ДАННЫМИ:** `-foverflow-check`/`-fcomments`/`-Wbacktrace`
   разрешает `transpiler::codegenModes` (единственная функция) в точке сборки прогона; `CppEmitContext`
-  читает только `m_behavioral` и НЕ обращается к `diag::Options`/`FlagKind` (R39).
+  читает только `m_behavioral` и НЕ обращается к `diag::Options`/`FlagKind` ([backend.no-reanalysis]).
 - **⚠ Значение в слот контейнера — единая точка решения тега:** элемент контейнерного литерала с ОТКРЫТЫМ
   элементным типом (`Elem = Any`) проходит через `CppTranspiler::emitValueForTarget` (как var-init/assign/arg/
   return/элемент `Dict`/`d [@]= v`); конкретный элемент получает точный trust-тег, элемент-носитель
@@ -80,14 +80,14 @@
 - **⚠ Цель-набор (variant) — значение эмитится подходящей АЛЬТЕРНАТИВОЙ:** `emitValueForTarget` при
   целе `Group::kTypeSets` направляет в `emitVariantAlternativeValue` — значение оборачивается в
   альтернативу набора (точное совпадение identity, иначе арифметическая ветка: `Int8` → `variant<double,…>`
-  даёт `double(v)`). Тип значения — из проектора слотов (R39, без повторного вывода). Это делает
+  даёт `double(v)`). Тип значения — из проектора слотов ([backend.no-reanalysis], без повторного вывода). Это делает
   инициализатор авто-widened переменной корректным (`std::variant<…> x = int8_t(1)`); записи — `emplace<…>`
   (см. `expr_emit`). **⚠ То же в ПОЗИЦИИ АРГУМЕНТА вызова:** представление параметра (владелец — `optimize`)
   может быть набором (T2); аргумент эмитится через `emitValueForTarget`, а не `static_cast` к `std::variant`
   (такое приведение невалидно в C++) — см. `emitCastCallArgs`.
 - **⚠ Порядок POD-проверок — порядок первого использования типа** (обход HIR = порядок объявлений):
-  производные артефакты байт-стабильны и не зависят от индексной identity `TypeId` (R42).
-- **⚠ Идентичность объявлений в `DeclFacts` — `DeclId` (R23), не адрес узла:** синтетические узлы без id
+  производные артефакты байт-стабильны и не зависят от индексной identity `TypeId` ([determinism.reproducibility]).
+- **⚠ Идентичность объявлений в `DeclFacts` — `DeclId` ([identity.declaration-determinism]), не адрес узла:** синтетические узлы без id
   факт не регистрируют (для объявления реального модуля отсутствие id — `EXPECT`). Публикация заголовка —
   множество `DeclId` (alias-`TypeDecl` несёт собственный id, у типа с телом id принадлежит
   `ClassDecl`/`RecordDecl`). Вместе с C++-именем функции (`functionNames`) хранится её default-scope
@@ -159,7 +159,7 @@
   comma-выражение `(check(), call)`; `trust_stack_check*` перехватывает `handleStackCheckNative`.
   `@[stack_check(N)@]` семантика проверяет лишь на «цифры» — величину за пределами `long` кодоген НАСЫЩАЕТ.
 - **⚠ trap (имя-зависимые таблицы кодогена — только по идентичности объявления):**
-  `m_declFacts.stackCheck`/`functionNames`/`publishedByHeader` ключуются `DeclId` (R23; HIR-клон сохраняет id),
+  `m_declFacts.stackCheck`/`functionNames`/`publishedByHeader` ключуются `DeclId` ([identity.declaration-determinism]; HIR-клон сохраняет id),
   а не trust-текстом: одноимённые объявления разных модулей и разных `ns::`
   одного модуля не коллизируют. Факты импортируемых модулей регистрирует САЙТ ИМПОРТА из экспорт-набора
   КАЖДОЙ части (без эмиссии). Текст `@[matcher("fn")@]`/`--stack-check-functions` — отдельный текстовый
@@ -181,7 +181,7 @@
   **⚠ Цель приведения аргумента выводится из владельца.** Кодоген читает
   `specializationUnitOf(call)` → представление позиции в ВЫБРАННОЙ единице, иначе базовое
   `representationOf(параметр каллера)` (узел параметра — по `resolvedDecl` вызова), иначе
-  материализованную семантикой цель `argumentCasts`. Ключ адресации сайта — вхождение вызова (R14).
+  материализованную семантикой цель `argumentCasts`. Ключ адресации сайта — вхождение вызова ([fact.no-ordinal-coupling]).
 - **⚠ Документация членов record/класса эмитится в `emitCppClass`:** поля (`VarDecl`) — в буфер
   класса (`    /// …` перед полем, ` ///< …` после, на строке поля), методы — через
   `m_driver.emitLeadingDocumentation/emitTrailingDocumentation` вокруг `generateFuncDeclToFile`.
@@ -195,7 +195,7 @@
   дважды: повторная эмиссия даёт mapStop-коллизию одного trustKey (ICE).
 - **⚠ Накопители эмиссии пишутся только non-const путём:** `EmissionAccumulators` (`requiredIncludes`,
   `packageHeaders`, `usedTypes`, `structPodAsserts`) не `mutable`; регистрация — через
-  неконстантные методы коллекторов (R1: запись видна в типе, а не прячется за `const`).
+  неконстантные методы коллекторов ([fact.owner]: запись видна в типе, а не прячется за `const`).
 - **⚠ trap (типы на кодогенерации — ТОЛЬКО из полей узла):** скоуп-стек сброшен; `findRegisteredType` — только
   для имён из атрибутов. Тип обязан доставлять семантика на узле (тип match-scrutinee — через
   `MatchStmt::m_tempDecl`).
@@ -217,8 +217,8 @@
   ⚠ C++-имя поля-типа — из РЕЕСТРА, не из текста; инстанциация шаблона — на типе БЕЗ ref-битов
   (`wrapRefKind` добавляет вид ссылки, иначе `std::shared_ptr<std::shared_ptr<...>>`).
   ⚠ Порядок/`MapperRange`/инициализатор/`visibility` — из AST-членов; типы и C++-имена полей — через
-  аксессор формы реестра; связь «член AST ↔ поле формы» — по КЛЮЧУ `DeclId` (R14); параллельные
-  векторы/склейка по индексу запрещены (R1/R14).
+  аксессор формы реестра; связь «член AST ↔ поле формы» — по КЛЮЧУ `DeclId` ([fact.no-ordinal-coupling]); параллельные
+  векторы/склейка по индексу запрещены ([fact.owner]/[fact.no-ordinal-coupling]).
 - **⚠ ОДИН генератор C++-класса — `emitCppClass(CppClassSpec)`:** Record, обёртка нативного типа и
   генерируемый builtin-класс различаются ТОЛЬКО данными спеки (keyword/namespaces/bases/preamble/
   поля-из-реестра/members/trailer). Члены эмитятся ЕДИНЫМ обходом в ПОРЯДКЕ ОБЪЯВЛЕНИЯ (метод может
@@ -271,14 +271,14 @@
   единственная сигнатура тоже)**: `callee` (`DeclId`), `effectiveSignature`, форма
   `axes.calleeKind=kOperator` (member/free — по `methodOwner`) → `emitBinaryOpRaw`/`emitIncDec`/call/index/deref выбирают форму по
   `isOperatorCall(selection.axes)` (единый explicit-dispatch); инфиксный C++-глиф для встроенной арифметики — `CppEmitContext::operatorCppGlyph`
-  (целевой кодек `target`, R1/R37): второй таблицы trust-глиф→C++-глиф в кодогене нет. Для операторов без
+  (целевой кодек `target`, [fact.owner]/[target.facts-owner]): второй таблицы trust-глиф→C++-глиф в кодогене нет. Для операторов без
   C++-аналога (`//`/`//=`) глиф пуст, а `operatorCppName` даёт dunder-имя (`trust::_floordiv_`); встроенные
   ветки `.~.`/`.>.` применяются только при `!isOperatorCall(selection.axes)`.
   **⚠ Нативный оператор — ИНФИКС:** ЛЮБОЙ операнд-нативный класс/шаблон (`isNativeClassType`/
   `isNativeTemplateType`) ЛИБО нативный свободный оператор (по `selection.callee` — `FuncDecl::isNativeImport()`) эмитится инфиксом
   (`operatorCppGlyph`) — C++-операторы std-типов СВОБОДНЫЕ, `(a).operator==(b)` невыразим. Нет C++-глифа
   (`//`, …) → диагностика (привязка `:= %fn`). `++`/`--` на нативном получателе — `++(x)`/`(x)++`.
-  **⚠ `[]` — ЕДИНАЯ эмиссия `emitSubscriptAccess` по форме привязки (R37):** форма берётся из
+  **⚠ `[]` — ЕДИНАЯ эмиссия `emitSubscriptAccess` по форме привязки ([target.facts-owner]):** форма берётся из
   `MethodDelegates::subscriptFormOf` (member-method → `(obj).at(args)`, subscript → `(obj)[args]`,
   call → `(obj)(args)`); веток по виду контейнера нет. Пользовательский `operator[]` (без привязки)
   → подписочная форма по умолчанию. Встроенные Array/Str привязаны к `at` (bounds-check).
@@ -313,7 +313,7 @@
   объявлений (forward и определение), у которых нет общего узла.
 - **⚠ Тип аннотации — `std::optional`:** `emitTypeNameForNode` возвращает `nullopt`, когда имени нет
   (нет аннотации) либо аннотация невыразима; во втором случае диагностика выдана, и «нет имени» от ошибки
-  отличает именно она — пустая строка имени не означает (R9).
+  отличает именно она — пустая строка имени не означает ([diag.fail-closed]).
 - **⚠ Невалидный параметр/оператор доступа — ICE, не подстановка:** параметр функции, не являющийся
   `ElementMember`, и доступ к элементу словаря без ключа/индекса — `FAULT` (молчаливые `Any`/`.at(0)` запрещены).
 - **⚠ Одна единица на транспилятор:** транзиентные `DeclFacts`/аккумуляторы живут до конца эмиссии, поэтому
@@ -327,18 +327,18 @@
 - **⚠ Mem-initializer-list принадлежит ОПРЕДЕЛЕНИЮ конструктора:** `sig.trail` получает
   `: Base(args)` только при `func_node.hasBody() && !m_mode.forwardDeclOnly` (в `BodyEmitInHeaderGuard`
   `forwardDeclOnly=false`). В `.hppt`-объявлении (forwardDeclOnly) инициализатор базы не эмитится:
-  `B(int32_t v) : A(v);` — невалидный C++ (R27).
+  `B(int32_t v) : A(v);` — невалидный C++.
 - **⚠ Члены Enum/Variant:** единый `enumVariantElements` (имя члена — проекцией `enumVariantMemberName`
   из `ast/nodes/expr_nodes.hpp`: у БЕЗНАРНОГО члена `HIGH` имя лежит в значении-Ident, и значение
   обнуляется — `dictElements` для Enum/Variant непригоден), сверяется с реестром через `EXPECT`; связь
   «член реестра ↔ элемент AST» — единая сверка `enumVariantRegistryOrder` (порядок членов реестра, поиск
-  элемента по ИМЕНИ через `dictElementByName`), НЕ по индексу двух контейнеров (R14); декларация члена —
+  элемента по ИМЕНИ через `dictElementByName`), НЕ по индексу двух контейнеров ([fact.no-ordinal-coupling]); декларация члена —
   единый `emitStaticConstMember`, out-of-class определение — единый `appendStaticConstDefinition`, разбор
   значения-узла (литеральность/диагностика) — единый `resolveEnumVariantMemberValue`.
   Значения Enum — из реестра (автоинкремент — семантика), Variant — из
   AST-литерала (реестр хранит только тип); имя — ВСЕГДА из реестра. POD-assert — `podAssertText` (общий с
   инстанциациями Struct-шаблонов); отказ рендера C++-имени инстанциации — ДИАГНОСТИКА (не тихий пропуск
-  проверки, R47).
+  проверки, [target.executability]).
 - **⚠ Печать языковых типов — ADL-точка `printData`, БЕЗ per-type `std::formatter`:**
   аргументы печати (`@print`/`eprint` → `trust::_print_`, формат-вызов `"{…}"(…)` → вызов выбранной функции
   форматирования, контракты) понижаются на САЙТЕ вызова: кодоген оборачивает каждый ЗНАЧЕНИЕ-аргумент
@@ -367,7 +367,7 @@
   Область default-аксессора выводится единой формулой из фактов выбора (`callDefaultScope`): оператор —
   `decltype` операнда; конструкция — тип-владелец (`resultType` либо материализованный тип-имя callee);
   member-форма — `methodOwner`; свободная/расширение — `DeclFacts::functionScopeOf(selection.callee)`.
-  Fallback-деривация владельца/области из текста callee и `resolvedStaticOwner` запрещена (R68).
+  Fallback-деривация владельца/области из текста callee и `resolvedStaticOwner` запрещена ([call.single-entity-and-axes]).
   Native-объявления C++-defaults не получают, но их default-аксессоры эмитятся (глобальные inline для членов
   native-интерфейса). Именованная агрегатная конструкция (агрегатная ось `isAggregateInitCall(selection.axes)` + `boundArguments`) эмитится
   designated initializer'ами `Type{.field = value}` в порядке полей.
@@ -392,7 +392,7 @@
   определение `<Owner>::<member> = init;` — `emitNativeStaticDataMembers` в `.cppt` (record: через
   `emitRecordDecl` либо `emitPublishedRecordMembers`; нативный алиас: `emitNativeClassWrapper` либо
   `emitPublishedRecordMembers`). Тип — `VarDecl::inferredType` (материализован семантикой; отсутствие — ICE);
-  имя — проекция владельца (R37/R53). Шаблонный статик — определение-шаблон (`template<...>` +
+  имя — проекция владельца ([target.facts-owner]/[antipatterns.forbidden]). Шаблонный статик — определение-шаблон (`template<...>` +
   владелец `<T>`, под `ActiveTemplateParamsGuard`); ссылочный — отвергает семантика.
   Тип-уровневый доступ `Type.MEMBER` к статическому члену (семантика помечает `LeftIdent::resolvedStaticOwner`)
   эмитит `<Cpp>::<member>`; квалификация поля именем базы (`Base.field` из тела наследника, без
@@ -406,17 +406,17 @@
   (типы полей `emitCppClass` берёт из реестра, у обёртки их нет).
 
 - **Диагностика кодогена объявляется здесь:** `TRANSPILER_DIAG_LIST` задаёт `trust::transpiler::DiagId::Codegen`
-  (опция `-Wtranspiler-codegen`), id принадлежит владельцу (R31). Нарушения контракта lowering
+  (опция `-Wtranspiler-codegen`), id принадлежит владельцу ([diag.single-model]). Нарушения контракта lowering
   (нет временной, нет типа арифметики) — ICE (`FAULT_ID("transpiler.*")`), не диагностика.
 
 - **⚠ `stackCheckExpr` — `std::optional<std::string>`:** `nullopt` = нет защиты (не защищённая функция
-  либо режим off); пустая строка сентинелом не является (R9). Форма обёртки `(check(), call)` — ОДНА на
+  либо режим off); пустая строка сентинелом не является ([diag.fail-closed]). Форма обёртки `(check(), call)` — ОДНА на
   все пути вызова: `StackGuardScope` (RAII, `expr_call_emit.cpp`); вызовы конструкторов — член
   `ExprEmitter::emitGuardedCall`. Ручных пар скобок guard в ветках нет (ранний `return` не рвёт обёртку).
 - **⚠ `DeclFacts::functionNames` — ТРАНЗИЕНТНАЯ проекция прогона эмиссии** (объявлено §4): потребитель —
   только предупреждение `-Wstack-check-fn-symbol`; вторым владельцем C++-имени не является (владельцы —
   `target::DeclCppFacts` для нативных привязок, кодек `cppName` для языковых имён). Живёт одну единицу
-  эмиссии; повторный `generate*` — ICE (E6).
+  эмиссии; повторный `generate*` — ICE ([transpiler.read-only-accessors]).
 
 - **⚠ Предикат «алиас/обёртка» нативного класа — проекция факта типа, НЕ пересчисление:** въ ходя
   `emitNativeClassWrapper` сравнивает нативное C++-имя (`cppNameOf` объявления) с C++-имянем
@@ -493,7 +493,7 @@
 - **Виртуальная база** — `CppBase::isVirtual` (источник — `BaseClass::isVirtual`/`TypeBase::isVirtual`):
   `cppClassFrame` печатает `virtual public Base` (перед спецификатором доступа).
 
-- **R63: C++-столбец операций представления — `target/representation_ops.hpp`:** ключ —
+- **[representation.operation-catalog]: C++-столбец операций представления — `target/representation_ops.hpp`:** ключ —
   `RepresentationOperation` нейтрального каталога `analysis/representation_operations.hpp` (второго перечня
   операций нет), per-operation запись; значения — целевые факты `CppFeature`/`RuntimeSymbolId`. Недостающая
   запись столбца — `FAULT`; `ref_emit` проверяет поддержку операции deref через `EXPECT`.

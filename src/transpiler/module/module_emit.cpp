@@ -117,11 +117,24 @@ bool varTypeNeedsCompleteRecord(const TypeReadModel& reg, TypeId id) {
     if (reg.store().isArrayType(canon)) {
         return varTypeNeedsCompleteRecord(reg, reg.store().arrayElementType(canon));
     }
-    return reg.store().isRecordType(canon) && !reg.store().isBuiltinType(canon);
+    if (reg.store().isUserDefinedType(id) || reg.store().isUserDefinedType(canon)) {
+        return true;
+    }
+    if (reg.store().isRecordType(canon) && !reg.store().isBuiltinType(canon)) {
+        return true;
+    }
+    const Group group = reg.groupOf(canon);
+    return group == Group::kEnums || group == Group::kVariants;
 }
 
 bool varNeedsLocalType(const VarDecl& var, const TypeReadModel& reg) {
-    return varTypeNeedsCompleteRecord(reg, var.inferredType.getTypeId());
+    // У типизированной переменной `inferredType` может быть INVALID — тип берётся из аннотации.
+    TypeId id = var.inferredType.getTypeId();
+    if (id == INVALID_TYPE_ID && var.m_type != nullptr && var.m_type->kind() == ParserToken::Kind::TypeName) {
+        const auto& it = static_cast<const IdentType&>(*var.m_type);
+        id = it.resolvedState.isValid() ? it.resolvedState.getTypeId() : it.resolvedTypeId;
+    }
+    return varTypeNeedsCompleteRecord(reg, id);
 }
 
 } // namespace
@@ -255,7 +268,7 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             continue;
         }
 
-        // Только отобранные экспорты. Идентичность узла — `DeclId` (R23): HIR-клон сохраняет id исходного
+        // Только отобранные экспорты. Идентичность узла — `DeclId` ([identity.declaration-determinism]): HIR-клон сохраняет id исходного
         // объявления, поэтому повторного сопоставления по адресу (`origin`) не требуется.
         const DeclId exportKey = declarationIdOf(*node);
         if (!exportKey.isValid() || !terms.contains(exportKey)) {

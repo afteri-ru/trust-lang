@@ -2,7 +2,7 @@
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 #
-# R37/R65: инъективность кодекa — extension-namespace `I` (`I$`) и обычный namespace `I_ns`
+# [target.facts-owner]/[call.single-resolver]: инъективность кодекa — extension-namespace `I` (`I$`) и обычный namespace `I_ns`
 # не сталкиваются; extension-сегмент `X$` внутри namespace `outer` распознаётся scope-aware
 # предикатом (тип `X` в области `outer`), а не плоским поиском по имени.
 \std();
@@ -19,7 +19,7 @@ I_ns:: {
 outer:: {
     X ::= :Class{ n: Int32 := 3; };
     X:: {
-        get(x: X): Int32 := { @return x.n; };
+        get(x: X): Int32 := { return x.n; };
     };
 };
 
@@ -28,7 +28,7 @@ outer:: {
     b : I_ns::T := I_ns::T();
     c : outer::X := outer::X();
     @print("{} {} {}\n", a.x, b.x, c.get());
-    @return 0;
+    return 0;
 }
 
 # GEN: namespace I$ {

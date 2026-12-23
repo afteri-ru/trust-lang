@@ -18,7 +18,7 @@
     a : Int32 := p.first();
     b : Int32 := p.second();
     c : Int32 := p.noparam();
-    @return 0;
+    return 0;
 }
 # CHECK: std::pair<int32_t, int32_t> p = std::pair<int32_t, int32_t>{};
 # CHECK: int32_t a = (p).first();

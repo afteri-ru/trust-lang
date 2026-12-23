@@ -34,9 +34,9 @@ void prepareCppStage(StagePrepareContext& ctx, BackendRequest& req) {
     ctx.packageHeaderNames = PackageHeaderNameContext{&ctx.packageHeaders, ctx.loader};
     ctx.packageHeaderOf = PackageHeaderResolver{&ctx.packageHeaderNames, &packageHeaderNameOf};
     target.packageHeaderOf = &ctx.packageHeaderOf;
-    ctx.mainHeaderInput = buildCppHeaderInput(*ctx.loader, *ctx.semantics, ctx.mainModuleIndex);
+    ctx.mainHeaderInput = buildCppHeaderInput(*ctx.loader, *ctx.semantics, ctx.mainModuleIndex, {},
+                                              ctx.opts->single_file && !moduleHasEntryFunction(*ctx.loader, ctx.mainModuleIndex));
     target.mainHeaderInput = &ctx.mainHeaderInput;
-    target.mainModuleIsMultiModule = programPackageIsMultiModule(*ctx.loader, *ctx.opts, ctx.mainModuleIndex);
     if (ctx.opts->single_file) {
         target.entryFunctionName = moduleEntryFor(*ctx.loader, ctx.mainModuleIndex);
     }

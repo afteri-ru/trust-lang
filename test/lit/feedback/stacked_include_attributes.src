@@ -5,7 +5,7 @@
 @[include("stacked_alpha.hpp")@]
 @[include("stacked_beta.hpp")@]
 @[cpp_std("c++17")@]
-probe(): Int32 := { @return 1; };
+probe(): Int32 := { return 1; };
 
 # GEN: #include "stacked_alpha.hpp"
 # GEN: #include "stacked_beta.hpp"

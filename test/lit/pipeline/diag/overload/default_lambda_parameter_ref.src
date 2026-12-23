@@ -4,7 +4,7 @@
 # (в т.ч. лямбды) запрещает ссылку на параметр.
 \std();
 @main():Int32 := {
-    f := [](a:Int32, b:Int32 = a + 1):Int32 { @return a + b; };
-    @return 0;
+    f := [](a:Int32, b:Int32 = a + 1):Int32 { return a + b; };
+    return 0;
 }
 # CHECK: default value for lambda parameter 'b' must not reference other parameters

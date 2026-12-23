@@ -1,6 +1,6 @@
 #include "lsp/catalog/builtin_catalog.h"
 
-#include "pipeline/pipeline.hpp" // единая точка semantic-прогона (R33)
+#include "pipeline/pipeline.hpp" // единая точка semantic-прогона ([component.boundary])
 #include "semantic/semantic_model.hpp"
 #include "session/context.hpp"
 #include "syntax/macro.h"

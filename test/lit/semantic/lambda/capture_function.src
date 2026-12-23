@@ -1,8 +1,8 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Функция — не переменная: её нельзя захватить; адрес берётся оператором '&'.
-f(x : Int32) : Int32 := { @return x; };
+f(x : Int32) : Int32 := { return x; };
 @main() := {
-    g := [f](x : Int32) : Int32 { @return x; };
+    g := [f](x : Int32) : Int32 { return x; };
 }
 # CHECK: error: cannot capture function 'f' in a lambda

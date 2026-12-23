@@ -1,8 +1,8 @@
 #pragma once
 
 // Публичный контракт ЗАМЫКАНИЯ НАБОРА ТИПОВ (владелец — `types`): дедуп + сведение по ПОЛИТИКЕ.
-// Потребители (semantic, optimize) не пересчитывают замкнутость сами (R2): политика выбирает,
-// какое сведение допустимо, а причина отказа возвращается данными (R13).
+// Потребители (semantic, optimize) не пересчитывают замкнутость сами ([fact.single-derivation]): политика выбирает,
+// какое сведение допустимо, а причина отказа возвращается данными ([write-point-check]).
 
 #include "types/group.hpp"
 #include "types/registry/type_predicates.hpp"
@@ -98,7 +98,7 @@ class UnionClosurePort {
 ///    арифметических (value-preserving), записи-иерархии НЕ сводятся (срезка), не-by-value члены
 ///    отвергаются;
 ///  * 1 элемент → он (общий тип); ≥2 несравнимых → интернированный набор-тип (variant);
-///  * `nullopt` + `rejection` — открыт/невыразим (причина локальна у вызывающего, R13).
+///  * `nullopt` + `rejection` — открыт/невыразим (причина локальна у вызывающего, [write-point-check]).
 [[nodiscard]] inline UnionClosure closedUnionOf(UnionClosurePort port, const std::vector<TypeId>& types, UnionReduction reduction) {
     if (types.empty()) {
         return {std::nullopt, UnionRejection::kEmpty};

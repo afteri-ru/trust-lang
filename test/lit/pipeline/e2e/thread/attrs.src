@@ -20,7 +20,7 @@ body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
     t : PThread := PThread::spawn(ThreadJob::create(&body, d), a);
     t.join();
     print("{}\n", *d);
-    @return 0;
+    return 0;
 };
 
 # GEN: attrs_main_(

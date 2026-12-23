@@ -201,6 +201,16 @@ x := 1;
 `src/semantic/core/name_resolution.cpp:129: enter FuncDecl depth=3`,
 `prog.src:3: scope: depth=2 names=1`, `prog.src:3:   [1] ModuleDecl \`prog.src\`: x`.
 
+### Ключевые слова {#keywords}
+
+Ключевые слова — макросы из эффективного списка `keywords` (дефолт — `stdlib/core/dsl.src`,
+переопределяется `--keywords` и `.trust-format` `Keywords:`); они записываются **без** ведущего
+`@`. Полный эффективный список выводит команда:
+
+```sh
+trustc -Whelp-keywords
+```
+
 ### Keyword syntax (DSL): привычный синтаксис на ключевых словах
 
 Синтаксис языка *TrustLang* основан на строгих правилах без использования ключевых слов,

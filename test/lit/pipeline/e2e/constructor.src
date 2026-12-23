@@ -18,7 +18,7 @@
 @main():Int32 := {
     r:Res := Res(7);
     @print("{}\n", r.value());
-    @return 0;
+    return 0;
 };
 
 # GEN: constructor_main_(

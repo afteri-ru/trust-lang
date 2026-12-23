@@ -91,7 +91,7 @@ static_assert(sizeof(kBackendOpsKinds) / sizeof(kBackendOpsKinds[0]) == kBackend
     return kBackendSelectable[static_cast<std::size_t>(id)];
 }
 
-/// Разбор строкового значения опции `--backend` (кодек, R5). Неизвестное — nullopt (без тихого fallback).
+/// Разбор строкового значения опции `--backend` (кодек, [fact.canonicalizer]). Неизвестное — nullopt (без тихого fallback).
 [[nodiscard]] inline std::optional<BackendId> parseBackendId(std::string_view v) noexcept {
     for (std::size_t i = 0; i < kBackendCount; ++i) {
         if (kBackendLabels[i] == v) {
@@ -102,7 +102,7 @@ static_assert(sizeof(kBackendOpsKinds) / sizeof(kBackendOpsKinds[0]) == kBackend
 }
 
 /// Capability бэкенда — контракт, который запрашивает стадия/слой; поставщик разрешается реестром
-/// (R60/R37: конкретный плагин в строке стадии не зашивается).
+/// ([backend.boundary-by-tool]/[target.facts-owner]: конкретный плагин в строке стадии не зашивается).
 #define BACKEND_CAPABILITY_LIST(M) M(SmtSolver, BackendId::Smt)
 enum class BackendCapability {
     None,
@@ -123,7 +123,7 @@ enum class BackendCapability {
     return std::nullopt;
 }
 
-/// Единый владелец имени файла плагина (R1/R5): загрузчик и текст отказа используют одну формулу.
+/// Единый владелец имени файла плагина ([fact.owner]/[fact.canonicalizer]): загрузчик и текст отказа используют одну формулу.
 inline constexpr std::string_view kBackendPluginFilePrefix = "libtrust-";
 inline constexpr std::string_view kBackendPluginFileSuffix = ".so";
 inline constexpr std::string_view kBackendPluginDirName = "backends";
@@ -131,7 +131,7 @@ inline constexpr std::string_view kBackendPluginDirName = "backends";
     return std::string(kBackendPluginFilePrefix) + std::string(backendLabel(id)) + std::string(kBackendPluginFileSuffix);
 }
 
-/// Единый символ входа любого плагина (дескриптор различается полем `id`; R60).
+/// Единый символ входа любого плагина (дескриптор различается полем `id`; [backend.boundary-by-tool]).
 #define TRUST_BACKEND_PLUGIN_ENTRY_SYMBOL trust_backend_plugin_info
 inline constexpr std::string_view kBackendPluginEntrySymbol = "trust_backend_plugin_info";
 
@@ -149,13 +149,13 @@ inline constexpr std::string_view kBackendPluginEntrySymbol = "trust_backend_plu
     return out;
 }
 
-/// ЕДИНЫЙ текст fail-closed «бэкенд недоступен» (R9).
+/// ЕДИНЫЙ текст fail-closed «бэкенд недоступен» ([diag.fail-closed]).
 [[nodiscard]] inline std::string backendUnavailableMessage(BackendId id) {
     return std::string("the ") + std::string(backendDisplayName(id)) + " backend is not available (" + backendPluginFileName(id) + " was not loaded)";
 }
 
 /// Окружение стадии (невладеющие ссылки на владельцев прогона). `mutableTargetFacts` — write-сервис
-/// владельца `TargetContract` (единственная запись целевых C++-фактов из плагина; R1/R40).
+/// владельца `TargetContract` (единственная запись целевых C++-фактов из плагина; [fact.owner]/[artifacts.source-map]).
 struct BackendServices {
     RunServices services;
     const PipelineOpts& opts;

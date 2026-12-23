@@ -12,18 +12,18 @@ Node ::= :Class { v: Int32 := 7; };
 @[dependent@]
 leak_owner(): @[reftype("ref")@] Node := {
     &* n := :Node();
-    @return *n;
+    return *n;
 };
 
 @[dependent@]
 leak_value(): @[reftype("ref")@] Int32 := {
     x : Int32 := 5;
-    @return & x;
+    return & x;
 };
 
 bad_span(): StrSpan := {
     s : StrChar := "abcdef";
-    @return strSpanOf(s);
+    return strSpanOf(s);
 };
 
 Holder ::= :Class { s: StrSpan := _; };
@@ -32,24 +32,24 @@ bad_field(): Holder := {
     t : StrChar := "abcdef";
     $v := Holder();
     v.s = strSpanOf(t);
-    @return v;
+    return v;
 };
 
 mutate_source(): Int32 := {
     s : StrChar := "abcdef";
     $v := strSpanOf(s);
     s = "changed";
-    @return :Int32(v.size());
+    return :Int32(v.size());
 };
 
 move_source(): Int32 := {
     s : StrChar := "abcdef";
     $v := strSpanOf(s);
     s :=: _;
-    @return :Int32(v.size());
+    return :Int32(v.size());
 };
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: derived view escapes its scope (returned); source 'n'
 # CHECK: error: derived view escapes its scope (returned); source 'x'

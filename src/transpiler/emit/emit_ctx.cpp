@@ -132,7 +132,7 @@ CppEmitContext::CppEmitContext(CodegenServices services, analysis::BehavioralMod
 
 std::string CppEmitContext::cppName(std::string_view trustName, CppEntityKind kind) const {
     if (kind == CppEntityKind::kOperator) {
-        // Идентичность оператора — системное имя (языковая модель), C++-написание — контракт цели (R37).
+        // Идентичность оператора — системное имя (языковая модель), C++-написание — контракт цели ([target.facts-owner]).
         const std::string_view symbol = op::symbolOfFunction(trustName);
         EXPECT(!symbol.empty() && "cppName: operator kind requires a registered system operator name");
         return operatorCppName(symbol, {});
@@ -145,7 +145,7 @@ bool DeclFacts::isPublishedByHeader(const AstNodeBase* node) const {
         return false;
     }
     const DeclId id = declarationIdOf(*node);
-    EXPECT(id.isValid() && "published-header check requires declaration identity (R23)");
+    EXPECT(id.isValid() && "published-header check requires declaration identity ([identity.declaration-determinism])");
     return publishedByHeader.count(id) != 0;
 }
 
@@ -186,8 +186,8 @@ void DeclFacts::registerStackCheck(const AstNodeBase& decl, StackCheckGuard guar
     const DeclId id = declarationIdOf(decl);
     if (!id.isValid()) {
         // Синтетический узел (lowering/анализатор/тест) id не несёт — факт неадресуем и не хранится.
-        // Для объявления РЕАЛЬНОГО модуля отсутствие id — дефект назначения идентичности (R23).
-        EXPECT(!decl.module.isValid() && "module declaration must carry DeclId (R23)");
+        // Для объявления РЕАЛЬНОГО модуля отсутствие id — дефект назначения идентичности ([identity.declaration-determinism]).
+        EXPECT(!decl.module.isValid() && "module declaration must carry DeclId ([identity.declaration-determinism])");
         return;
     }
     stackCheck[id] = guard;
@@ -196,7 +196,7 @@ void DeclFacts::registerStackCheck(const AstNodeBase& decl, StackCheckGuard guar
 void DeclFacts::registerFunctionName(const AstNodeBase& decl, std::string cppName, std::string_view trustText, std::string defaultScope) {
     const DeclId id = declarationIdOf(decl);
     if (!id.isValid()) {
-        EXPECT(!decl.module.isValid() && "module declaration must carry DeclId (R23)");
+        EXPECT(!decl.module.isValid() && "module declaration must carry DeclId ([identity.declaration-determinism])");
         return;
     }
     functionNames[id] = std::move(cppName);
@@ -285,7 +285,7 @@ std::string CppEmitContext::internalProtectedNameSuffix(ModuleIndex module) cons
 std::vector<std::string> CppEmitContext::resolveStackCheckAddresses(const std::vector<std::string>& names) {
     std::vector<std::string> out;
     for (const auto& nm : names) {
-        // Имя функции — ДАННЫЕ ДЛЯ ЛИНКЕРА (R53): определение может находиться в ДРУГОЙ единице
+        // Имя функции — ДАННЫЕ ДЛЯ ЛИНКЕРА ([antipatterns.forbidden]): определение может находиться в ДРУГОЙ единице
         // трансляции, поэтому строка печатается ДОСЛОВНО и не перекодируется/не манглируется.
         // Резолв здесь — только ранняя диагностика (не найдено/неоднозначно => warning), эмиссия
         // от него не зависит. Проверяется ФОРМА (квалифицированный идентификатор-путь): валидатор

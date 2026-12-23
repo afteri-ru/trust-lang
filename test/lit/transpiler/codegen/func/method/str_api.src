@@ -9,7 +9,7 @@
     s.chars();
     w: StrWChar := s.toWide();
     w.toNarrow();
-    @return 0;
+    return 0;
 }
 # CHECK: #include "stdlib.hppt"
 # CHECK: trust::TString<char, std::allocator<char>> sub = (s).substr(static_cast<uint64_t>(0), static_cast<uint64_t>(2));

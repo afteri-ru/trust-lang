@@ -1,6 +1,6 @@
 #pragma once
 
-// Единый аксессор контракта ссылки (R1): встроенный RefType -> referenceContractOf; импортируемый
+// Единый аксессор контракта ссылки ([fact.owner]): встроенный RefType -> referenceContractOf; импортируемый
 // тип с @[ref_contract] (.src, наследование templateOf/базы) -> сохранённый ReferenceContract;
 // иначе nullopt (тип не ссылочный).
 

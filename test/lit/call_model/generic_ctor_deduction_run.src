@@ -16,7 +16,7 @@
 @main(): Int32 := {
     b : Box<Int32> := Box(7, "x");
     @print("{}\n", b.v);
-    @return 0;
+    return 0;
 };
 
 # GEN: Box<int32_t>(static_cast<int32_t>(7), static_cast<trust::TString<char, std::allocator<char>>>("x"))

@@ -14,7 +14,7 @@
     a := p?.x ?? 0;
     b := q?.x ?? 7;
     @print("a={} b={}", a, b);
-    @return 0;
+    return 0;
 }
 
 # GEN: safe_field_run_main_(

@@ -9,19 +9,19 @@
 #  - value-параметр шаблона в явной форме (`&:getn<5>`).
 \std();
 
-<T> id(x: T): T := { @return x; };
+<T> id(x: T): T := { return x; };
 
-<T> make(a: Int32): T := { @return a; };
+<T> make(a: Int32): T := { return a; };
 
-<N:Int32> getn(): Int32 := { @return N; };
+<N:Int32> getn(): Int32 := { return N; };
 
-<T...> count(xs: T...): Int32 := { @return 0; };
+<T...> count(xs: T...): Int32 := { return 0; };
 
 :Handler ::- :Function<:Int32, :Int32>;
 
-apply(f: Function<:Int32, :Int32>): Int32 := { @return f(20); };
+apply(f: Function<:Int32, :Int32>): Int32 := { return f(20); };
 
-makeHandler(): Function<:Int32, :Int32> := { @return &id; };
+makeHandler(): Function<:Int32, :Int32> := { return &id; };
 
 @main(): Int32 := {
     f1 := &:id<:Int32>;
@@ -36,7 +36,7 @@ makeHandler(): Function<:Int32, :Int32> := { @return &id; };
     b : Int32 := apply(&id) + pk(1:Int32, 2:Int64);
     c : Int32 := mh(1);
     @print("{}\n", a + b + c);
-    @return 0;
+    return 0;
 }
 
 # GEN: return &id<int32_t>;

@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp -Wdependent-owner-mutated=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out --implicit-check-not='while a derived view is alive'
 
 # Мутация `shared`-источника при живом `weak`-наблюдателе - ШТАТНОЕ поведение (разделяемый
-# указатель на одни данные), НЕ инвалидация. R6 (`-Wdependent-owner-mutated`) относится
+# указатель на одни данные), НЕ инвалидация. [layer.syntax-semantics-boundary] (`-Wdependent-owner-mutated`) относится
 # только к эксклюзивному владельцу (`unique`; представлений/alias у него нет).
 \std();
 @main() := {

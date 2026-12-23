@@ -1,6 +1,6 @@
 #pragma once
 
-// Единственный контейнер записей вызываемых сущностей (R68/D-C2): ключ — `CallableId` (=`DeclId`).
+// Единственный контейнер записей вызываемых сущностей ([call.single-entity-and-axes]/D-C2): ключ — `CallableId` (=`DeclId`).
 // Запись тегирования: `CallableOverload` (объявленная перегрузка) либо `BuiltinOp` (встроенная
 // компиляторная операция). `Symbol::overloads` и `MethodInfo::overloads` хранят только `CallableId`
 // (индексы поиска); `MethodRef` — value-проекция записей для одного запроса (не хранилище).
@@ -21,8 +21,8 @@ namespace trust {
 
 class CallableRegistry {
   public:
-    /// Одна запись реестра (R68): объявленная перегрузка ЛИБО builtin-операция — иных состояний
-    /// тип не допускает (тегированный sum-type, R68).
+    /// Одна запись реестра ([call.single-entity-and-axes]): объявленная перегрузка ЛИБО builtin-операция — иных состояний
+    /// тип не допускает (тегированный sum-type, [call.single-entity-and-axes]).
     using Record = std::variant<CallableOverload, BuiltinOp>;
 
     /// Регистрация объявленной перегрузки по её идентичности `record.decl` (upsert запрещён -
@@ -51,9 +51,9 @@ class CallableRegistry {
     /// Запись ВСТРОЕННОЙ операции; nullptr — не builtin/не зарегистрирована.
     [[nodiscard]] const BuiltinOp* builtinOpOf(CallableId id) const noexcept;
     /// Понижение аргументов вызова выбранной сущности (запись `Callable`).
-    /// ЕДИНЫЙ аксессор для семантики и кодогена (R1). `kDeclared` допустим только для формы без
+    /// ЕДИНЫЙ аксессор для семантики и кодогена ([fact.owner]). `kDeclared` допустим только для формы без
     /// callable (`kAggregate`/неразрешённый `kIndirect`, т.е. невалидный `id`); для валидного
-    /// `DeclId` отсутствие записи — контрактное нарушение (`EXPECT`), а не тихий fallback (R9).
+    /// `DeclId` отсутствие записи — контрактное нарушение (`EXPECT`), а не тихий fallback ([diag.fail-closed]).
     [[nodiscard]] ArgumentLowering argumentLoweringOf(CallableId id) const;
     /// Полная запись по идентичности; nullptr — не зарегистрирована.
     [[nodiscard]] const Record* recordOf(CallableId id) const noexcept;

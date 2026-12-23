@@ -24,7 +24,7 @@ namespace {
 
 /// ЕДИНЫЙ синтез имени инстанса шаблона: `Owner<arg0, arg1, …>` из владельца и типовых
 /// аргументов. Используется и для строк (`Str<Elem[, Alloc]>`), и для нативных шаблонов
-/// (`std::map<…>`): второго механизма построения имени инстанса нет (R1/R2).
+/// (`std::map<…>`): второго механизма построения имени инстанса нет ([fact.owner]/[fact.single-derivation]).
 std::expected<std::string, std::string> printTemplateInstanceName(const TypePrinter& reg, TypeId ownerId, const std::vector<TypeId>& args,
                                                                   TypePrintScope scope) {
     auto owner = printTrustName(reg, ownerId, scope);

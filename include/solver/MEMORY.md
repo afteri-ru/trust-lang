@@ -19,7 +19,7 @@ SMT-LIB 2 + опциональный Z3 (`WITH_SOLVER`, иначе stub). Сло
 
 ## Facts and invariants
 
-- **⚠ Capability-столбец операций представления — `solver/representation_ops.hpp` (R63):** ключ —
+- **⚠ Capability-столбец операций представления — `solver/representation_ops.hpp` ([representation.operation-catalog]):** ключ —
   `RepresentationOperation` нейтрального каталога (per-operation запись); операции представления HIR вне VC-подмножества
   (`kEnvelope`), т.е. VC пропускается с диагностикой envelope (не ошибка кодирования) и с именем операции
   каталога; расхождение столбца и фактического кодирования — `EXPECT`.
@@ -49,7 +49,7 @@ SMT-LIB 2 + опциональный Z3 (`WITH_SOLVER`, иначе stub). Сло
 - **Отчёт:** проверяются ВСЕ цели (первый SAT не останавливает), `kUnsupported` (stub) ≠ unsat.
 - **⚠ Верификатор/сортировка читают read-model порт `RunServices` (`session/run_services.hpp`), а НЕ `Context`:**
   `TrustToSmt`/`SortMapper`/`SmtPrinter::buildSmt2Map` получают порт (доступны `readTypes()`/`diag()`/`opts()`/`source()`);
-  мутабельный реестр `types` верификатору недостижим (R12/E16).
+  мутабельный реестр `types` верификатору недостижим ([layer.owner-transfer]/[verify.solver.proof-owner]).
 
 ## Decisions
 

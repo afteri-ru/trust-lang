@@ -11,7 +11,7 @@
   @print("c={}\n", :Int8 ~ :Integer);
   @print("d={}\n", :Int32 ~ :Int8);
   @print("e={}\n", :Integer ~ :Int8);
-  @return 0;
+  return 0;
 }
 
 # GEN: type_check_numeric_main_(

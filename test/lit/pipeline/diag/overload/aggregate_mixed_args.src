@@ -4,6 +4,6 @@
 :C ::= :Class{ a:Int32 := _; b:Int32 := _; };
 @main() := {
     c : C := :C(1, .b = 2);
-    @return 0;
+    return 0;
 }
 # CHECK: cannot mix positional and named arguments in aggregate initialization

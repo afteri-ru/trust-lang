@@ -4,8 +4,8 @@
 # цепочки за вычетом исключений). Int64 не входит ни в :Int32, ни в :Float64 — отказ, а не тихая
 # подстановка ближайшей цепочки.
 combi ::= :Int32 + :Float64;
-pick(x:combi):Float64 := { @return :Float64(x); };
+pick(x:combi):Float64 := { return :Float64(x); };
 bad : Float64 := pick(:Int64(3));
-@main() := { @return 0; }
+@main() := { return 0; }
 
 # CHECK: error: argument does not satisfy the bound of function 'pick': type 'Int64' is not a member of the type set bound

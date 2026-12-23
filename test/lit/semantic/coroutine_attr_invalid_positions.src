@@ -10,7 +10,7 @@
 @[awaitable@] y:Int32 := 1;
 
 f(p: @[coroutine@] AsyncTask<Int32>): @[awaitable@] Int32 := {
-    @return 1;
+    return 1;
 };
 
 @main():Int32 := { 0 }

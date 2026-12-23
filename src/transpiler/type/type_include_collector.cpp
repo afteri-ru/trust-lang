@@ -53,7 +53,7 @@ void TypeIncludeCollector::collectLinkLib(const AstNodeAttr& node) {
 // пакетный '@'-заголовок доходит до recordRequiredInclude в исходной форме (он сам срезает '@').
 void TypeIncludeCollector::collectInclude(const AstNodeAttr& node) {
     // Собственные аргументы `@[include@]` объявления (если атрибут есть). Запись с окном стандарта,
-    // не покрывающим ЦЕЛЕВОЙ стандарт, не эмитится (R37: заголовок, недоступный под --cpp-standard).
+    // не покрывающим ЦЕЛЕВОЙ стандарт, не эмитится ([target.facts-owner]: заголовок, недоступный под --cpp-standard).
     const auto inc_id = m_ectx.m_services.attrs().lookup(attr::Include);
     if (inc_id.has_value() && node.has_attr(*inc_id)) {
         const std::vector<std::string>* args = node.attr_args(*inc_id);
@@ -113,14 +113,14 @@ void TypeIncludeCollector::recordRequiredInclude(std::string_view include, bool 
 void TypeIncludeCollector::recordUsedType(TypeId type_id) {
     const TypeId canonical = m_ectx.m_services.readTypes().store().desugaredTypeId(type_id);
     // Порядок первого использования — порядок обхода HIR (порядок объявлений), поэтому
-    // производные POD-проверки байт-стабильны и не зависят от индексной identity `TypeId` (R42).
+    // производные POD-проверки байт-стабильны и не зависят от индексной identity `TypeId` ([determinism.reproducibility]).
     if (m_ectx.m_accumulators.usedTypes.insert(canonical).second) {
         recordStructPodAssert(canonical);
         recordNativeInterfaceAsserts(canonical);
     }
     // Нативный класс/шаблон может нести @[link(...)@] на объявлении, реализация builtin —
     // `@[link@]` в `.src`. Применяется ON-USE: импорт модуля сам по себе не добавляет link-опции.
-    // `linkLibsOf` — единый аккумулятор целевых библиотек (R1).
+    // `linkLibsOf` — единый аккумулятор целевых библиотек ([fact.owner]).
     for (const std::string& lib : m_ectx.cppFactsView().linkLibsOf(canonical)) {
         if (!lib.empty()) {
             m_ectx.m_accumulators.linkLibs.insert("-l" + lib);
@@ -165,7 +165,7 @@ void TypeIncludeCollector::collectTypeIncludes() {
 
 // POD-проверка для КОНКРЕТНОЙ инстанциации Struct-шаблона (сам шаблон assert НЕ получает:
 // static_assert над шаблоном зависит от T). Регистрируется при ПЕРВОМ использовании типа, поэтому
-// порядок проверок = порядок объявлений (R42).
+// порядок проверок = порядок объявлений ([determinism.reproducibility]).
 
 void TypeIncludeCollector::recordStructPodAssert(TypeId id) {
     if (!m_ectx.m_services.readTypes().store().isStructType(id)) {
@@ -178,7 +178,7 @@ void TypeIncludeCollector::recordStructPodAssert(TypeId id) {
     auto cpp = CppTypeRenderer(m_ectx.m_services.readTypes(), m_ectx.cppFactsView()).render(id);
     const std::string tmplName(m_ectx.m_services.readTypes().printer().typeNameOf(instance->templateOf));
     if (!cpp) {
-        // POD-гарантия инстанциации — часть контракта артефакта (R47): её молчаливый пропуск
+        // POD-гарантия инстанциации — часть контракта артефакта ([target.executability]): её молчаливый пропуск
         // оставил бы Struct-шаблон без проверки тривиальности.
         FAULT("unable to emit the POD guarantee of Struct instantiation '{}': {}", tmplName, cpp.error());
         return;
@@ -195,8 +195,8 @@ void TypeIncludeCollector::emitStructPodAsserts(MapperFile output_idx) const {
 }
 
 // static_assert ИНТЕРФЕЙСНОЙ ГРАНИЦЫ native-шаблона на КОНКРЕТНОМ инстанцировании (`<K <~ :IComparable>`):
-// делегированная C++-проверка контракта (R4), чтобы источник проблемы (тип-аргумент) был виден на
-// месте инстанцирования, а не внутри `<map>`. Регистрируется при ПЕРВОМ использовании (порядок = R42).
+// делегированная C++-проверка контракта ([fact.delegated]), чтобы источник проблемы (тип-аргумент) был виден на
+// месте инстанцирования, а не внутри `<map>`. Регистрируется при ПЕРВОМ использовании (порядок = [determinism.reproducibility]).
 
 void TypeIncludeCollector::recordNativeInterfaceAsserts(TypeId id) {
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
@@ -207,7 +207,7 @@ void TypeIncludeCollector::recordNativeInterfaceAsserts(TypeId id) {
     }
     // C++-трейт ТРЕБУЕМОГО capability-члена образца-интерфейса — ЕДИНЫЙ владелец правила
     // (работает и для системных интерфейсов-core `:IComparable`/`:IEquatable`, и для `.src`-интерфейсов
-    // вроде `:IHashable`): требование члена → делегированная C++-проверка (R4).
+    // вроде `:IHashable`): требование члена → делегированная C++-проверка ([fact.delegated]).
     const auto traitForCapabilityMember = [](std::string_view name) -> const char* {
         if (name == "_lt_" || name == "_le_" || name == "_gt_" || name == "_ge_") {
             return "is_less_comparable";
@@ -330,9 +330,16 @@ void TypeIncludeCollector::emitCollectedIncludes(MapperFile output_idx) {
     // Порядок: compiler/system/package-инклюды, затем внешние заголовки пользователя (их макросы
     // не должны ломать заголовки stdlib/стандартной библиотеки), затем тело с macro-guard.
     std::string block;
+    const std::string cppSelfInclude = (m_ectx.m_output.prependSelfInclude && !m_ectx.m_output.selfHeaderInclude.empty())
+                                           ? "#include \"" + m_ectx.m_output.selfHeaderInclude + "\"\n"
+                                           : std::string();
     for (const auto& inc : m_ectx.m_accumulators.requiredIncludes) {
         block += inc + "\n";
     }
+    // Свой пакетный заголовок — между системными/пакетными и внешними (пользовательскими)
+    // заголовками: заголовок сам изолирует свои объявления macro-guard'ом и восстанавливает
+    // макросы к концу, поэтому внешние макросы не попадают в системные include'ы.
+    block += cppSelfInclude;
     for (const auto& inc : m_ectx.m_accumulators.userIncludes) {
         block += inc + "\n";
     }

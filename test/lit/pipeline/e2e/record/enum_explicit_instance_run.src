@@ -2,7 +2,7 @@
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 #
-# R68: синтетический sum-метод (`count`) имеет синтетическую идентичность DeclId (без AST-узла)
+# [call.single-entity-and-axes]: синтетический sum-метод (`count`) имеет синтетическую идентичность DeclId (без AST-узла)
 # и проецируется кодогеном по `CallSelection`/`DeclCppFacts` — включая явную instance-форму
 # `Color::count(c)` (без разбора строки callee и без поиска в MethodTable).
 \std();
@@ -12,7 +12,7 @@ Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 @main(): Int32 := {
     c: Color := Color.BLUE;
     @print("{}\n", Color::count(c));
-    @return 0;
+    return 0;
 }
 
 # GEN: count()

@@ -8,16 +8,16 @@
 \std();
 
 @[hot@]
-one(x):Int32 := { @return 1; };            # (Any) + два типа вызова → две конкретные перегрузки
-pair(x, y:Int8):Int32 := { @return y; };   # (Any, Int8) → x де-эрэйзнут в Int8 (перегрузка разрешена)
+one(x):Int32 := { return 1; };            # (Any) + два типа вызова → две конкретные перегрузки
+pair(x, y:Int8):Int32 := { return y; };   # (Any, Int8) → x де-эрэйзнут в Int8 (перегрузка разрешена)
 
 tri(x):Int32 := ...;                      # прототип и определение — ОДНА функция: решение общее
-tri(x):Int32 := { @return 3; };
+tri(x):Int32 := { return 3; };
 
 @main() := {
    @print("{} {}\n", one(:Int8(1)), one(:Float64(1.5)));
    @print("{} {}\n", pair(:Int8(2), :Int8(3)), tri(:Int8(4)));
-   @return 0;
+   return 0;
 }
 
 # GEN: int32_t one(int8_t x)

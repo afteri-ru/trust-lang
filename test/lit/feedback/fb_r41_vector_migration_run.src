@@ -20,7 +20,7 @@
     r.insert(0, 0);
     if (r.size() > 0) { r.erase(0); };
     @print("n={} first={} last={}\n", r.size(), r.first(), r.last());
-    @return 0;
+    return 0;
 };
 
 # GEN: std::vector<int64_t,

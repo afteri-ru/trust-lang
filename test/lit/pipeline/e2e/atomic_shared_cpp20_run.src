@@ -17,7 +17,7 @@
     s2 : S := 7;
     old := a.exchange(s2);
     @print("old={}\n", *old);
-    @return 0;
+    return 0;
 }
 
 # GEN: std::atomic<std::shared_ptr<int32_t>>

@@ -14,7 +14,7 @@ namespace trust {
 
 namespace {
 std::mutex g_registry_mutex;
-/// Реестр заморожен после первого применения (E9: процессный глобал допустим только как
+/// Реестр заморожен после первого применения ([pipeline.process-owner]: процессный глобал допустим только как
 /// неизменяемый). Регистрация — исключительно static-init компиляционных единиц.
 bool g_registry_frozen = false;
 std::vector<std::function<void(Options&)>>& callbacks() {

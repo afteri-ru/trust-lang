@@ -64,7 +64,7 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
     if (from == INVALID_TYPE_ID || to == INVALID_TYPE_ID || isAutoType(from, reg) || isAutoType(to, reg)) {
         return conversion_rank::rank(conversion_rank::Tier::kAnyLike);
     }
-    // Ref-involved конверсия корня: разрешение/запрет — ЕДИНЫЙ вход `refConversionRule` (R64);
+    // Ref-involved конверсия корня: разрешение/запрет — ЕДИНЫЙ вход `refConversionRule` ([reference.operation-contract]);
     // ранг ниже учитывает точные правила связывания (lvalue-привязка, pointee).
     bool refWrapFromValue = false;
     {
@@ -94,7 +94,7 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
     // Нативный ссылочный параметр (`@[reftype("ref")@]`/dependent, C++ `T&`): аргумент связывается
     // с lvalue-ссылкой на pointee (C++-binding lvalue→T&). Ранг — по pointee; прочие виды ссылок
     // (`ptr`/`rref`/`shared`/…) сохраняют собственную классификацию. Позволяет свободному
-    // мутирующему оператору (`+=`) получать изменяемую ссылку-получателя (R1: единая точка
+    // мутирующему оператору (`+=`) получать изменяемую ссылку-получателя ([fact.owner]: единая точка
     // ранжирования).
     {
         const std::optional<RefType> refKind = typeRefOf(reg.store().desugaredTypeId(to));

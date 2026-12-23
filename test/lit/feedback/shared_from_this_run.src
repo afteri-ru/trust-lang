@@ -10,8 +10,8 @@
 Node ::= :Class {
     v: Int32 := 0;
     Node(x: Int32) := { self.v = x; };
-    get_self(): @[reftype("shared")@] Node := { @return shared_from_this(); };
-    get_weak(): @[reftype("weak")@] Node := { @return weak_from_this(); };
+    get_self(): @[reftype("shared")@] Node := { return shared_from_this(); };
+    get_weak(): @[reftype("weak")@] Node := { return weak_from_this(); };
 };
 
 @main(): Int32 := {
@@ -19,7 +19,7 @@ Node ::= :Class {
     &* s := (*n).get_self();
     $w : @[reftype("weak")@] Node := (*n).get_weak();
     @print("{} {}\n", (*s).v, w.has_value());
-    @return 0;
+    return 0;
 };
 # GEN: struct Node : public std::enable_shared_from_this<Node>
 # GEN: this->shared_from_this()

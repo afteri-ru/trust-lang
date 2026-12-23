@@ -7,6 +7,6 @@ increment(x: @[reftype(ref)@] Int32): Void := { x += 1; };
 @main(): Int32 := {
     value := 0;
     increment(value);
-    @return 0;
+    return 0;
 };
 # CHECK: error: no matching overload for function 'increment'

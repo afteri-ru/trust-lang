@@ -124,7 +124,7 @@ template <typename V>
 }
 
 /// Фабрика владельца-ссылки по ПОЛНОМУ C++-типу владельца (`std::shared_ptr<T>`, `std::unique_ptr<T[,D]>`,
-/// `trust::AccessShared<T,Policy[,Impl]>`): единый словарь операций для всех видов владения (R1/R64) —
+/// `trust::AccessShared<T,Policy[,Impl]>`): единый словарь операций для всех видов владения ([fact.owner]/[reference.operation-contract]) —
 /// кодоген не ветвится по виду ссылки. Специализации регистрируют сами владельцы.
 template <typename Owner>
 struct OwnerFactory;

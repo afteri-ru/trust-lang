@@ -16,11 +16,11 @@
 `runBackendStages(stages, registry, services, req, out, prepare)`), host-подготовка `backend_prepare.{hpp,cpp}`
 (`StagePrepareContext`, `prepareCppStage`/`prepareVerifyStage`), реализации host-стадий (`Verify`,
 `Noop`), трамплин `runInstrumentStage` и запись текстовых артефактов (`artifact_writer`). Вывод
-инструментов и C++-проекция заголовка живут в плагинах (R60). Общий исход шага конвейера
+инструментов и C++-проекция заголовка живут в плагинах ([backend.boundary-by-tool]). Общий исход шага конвейера
 `StageOutcome` — `pipeline/run/outcome.hpp` (один для фаз и стадий).
 
 **Бэкенды — runtime-плагины:** `libtrust-cpp.so`, `libtrust-llvm.so`, `libtrust-smt.so` (dlopen).
-Идентичность — `BackendId` (`BACKEND_PLUGIN_LIST`: label/display/selectable/`BackendOpsKind`, R53);
+Идентичность — `BackendId` (`BACKEND_PLUGIN_LIST`: label/display/selectable/`BackendOpsKind`, [antipatterns.forbidden]);
 capability — `BACKEND_CAPABILITY_LIST(M)` (`BackendCapability`, поставщик разрешается реестром:
 `SmtSolver → Smt`). Единый символ входа плагина — `trust_backend_plugin_info()`
 (`TRUST_BACKEND_PLUGIN_ENTRY(Id, fill)`; дескриптор различается полем `id`).
@@ -46,7 +46,7 @@ fingerprint строится из списка `BACKEND_ABI_PAYLOAD_TYPES` (то
 - **⚠ Классификация стадии — данные строки:** `StageBodyKind` (`Instrument`/`HostDomain`/`HostStub`),
   `executor` (плагин-исполнитель тела), `capability` (контракт, требуемый host-стадии). Никакой
   дискриминации по адресу функции.
-- **⚠ Единый вход тела стадии (R60):** `BackendAbi::runStage(StageId, …)`; инструментальные строки
+- **⚠ Единый вход тела стадии ([backend.boundary-by-tool]):** `BackendAbi::runStage(StageId, …)`; инструментальные строки
   вызывают `runInstrumentStage` → `plugin->runStage(kind, …)`, `Verify` — `runVerifyStage` (capability
   `SmtSolver` → `SmtOps`), стаб `Noop` — `runNoopStage` (без плагина). Compile-time инварианты —
   `validBackendStageTable`.
@@ -60,17 +60,17 @@ fingerprint строится из списка `BACKEND_ABI_PAYLOAD_TYPES` (то
 - **⚠ `Verify` потребляет план `Solver`:** `Solver` запрашивается по `smt || verify`, всегда
   заполняет `StageOutputs::smt` (включая `NoWork`); `Verify` не пересоздаёт план; имя инструмента в
   отчёте берётся из плагина-поставщика (`backendLabel(plugin->id)`), не из зашитого `BackendId`.
-- **⚠ Хост-подготовка стадии — prepare-хук строки (R19/R39/R40):** `runBackendStages` до тела вызывает
+- **⚠ Хост-подготовка стадии — prepare-хук строки ([pipeline.declarative]/[backend.no-reanalysis]/[artifacts.source-map]):** `runBackendStages` до тела вызывает
   `stage.prepare(StagePrepareContext&, BackendRequest&)`; C++-подготовка (заголовки пакетов, резолвер,
   `mainHeaderInput`, `entryFunctionName`, `programRecord`, `codegenArgsRecord`, публикация
   `m_program_cppt_idx`) и Verify-подготовка (путь/хеш сертификата) живут в `prepareCppStage`/`prepareVerifyStage`,
   не в `runBackendsPhase`. Хранилище подготовленных данных — `StagePrepareContext` (время жизни — фаза `Backends`).
-- **⚠ Граница R39/R60 (C++-вывод):** семантику (экспортные записи + определения, forward→definition)
+- **⚠ Граница [backend.no-reanalysis]/[backend.boundary-by-tool] (C++-вывод):** семантику (экспортные записи + определения, forward→definition)
   разрешает host (`buildCppHeaderInput` — свободная функция `modules/artifacts`) и передаёт данными
   (`CppHeaderInput`); C++-политику (проекция заголовка, body-in-header, пакетная эмиссия) применяет плагин
   (`generatePackage`; стадия `Cpp` — главный TU). Host владеет путями, output-записями и данными
-  политики записи (`CppTarget::programRecord`/`codegenArgsRecord`/`entryFunctionName`, R40); плагин их не вычисляет.
-- **⚠ Запись артефактов — host-сервисы (R40/R60):** `saveCppAndEmbedSourceMap` (mapped C++/заголовки)
+  политики записи (`CppTarget::programRecord`/`codegenArgsRecord`/`entryFunctionName`, [artifacts.source-map]); плагин их не вычисляет.
+- **⚠ Запись артефактов — host-сервисы ([artifacts.source-map]/[backend.boundary-by-tool]):** `saveCppAndEmbedSourceMap` (mapped C++/заголовки)
   и `writeTextArtifact(path, text, label)` (`.smt2`/`.smt2.map`/сертификат); плагины файлов сами не пишут.
 - **⚠ Целевые C++-факты** (`DeclCppFacts`) — владелец `TargetContract`; плагин пишет их через
   write-сервис `BackendServices::mutableTargetFacts` (нужен проекции заголовка); чтение — `RunServices::declCppFacts()`.
@@ -85,18 +85,18 @@ fingerprint строится из списка `BACKEND_ABI_PAYLOAD_TYPES` (то
   (идентичность стадий/раннер — включают плагины), `backend_abi.hpp` (ABI плагинов), `stages.hpp` +
   `backend_prepare.hpp` (host-таблица/prepare — плагины не включают), `backend_loader.hpp` — публичная точка
   bootstrap хоста. Включения плагинов физически ограничены view своего компонента + публичных видов деп
-  (`cmake/backend_targets.cmake`: `COMPONENT`/`VIEW_COMPONENTS`, R62).
+  (`cmake/backend_targets.cmake`: `COMPONENT`/`VIEW_COMPONENTS`, [component.physical-boundary]).
 - **⚠ Закрытые явные слоты** `BackendRequest`/`StageOutputs` — осознанное решение (type-safety;
   открытая форма — отдельный проект при реальном 4-м бэкенде). `RunRequest` (пользовательский запрос)
   и `BackendRequest` (разрешённые запросы стадий) — разные слои.
-- **⚠ ABI плагинов — внутренний C++ ABI одной сборки/версии компилятора (R48):** STL-типы и символы
+- **⚠ ABI плагинов — внутренний C++ ABI одной сборки/версии компилятора ([representation.versioned-with-compiler]):** STL-типы и символы
   host пересекают `dlopen`-границу; `PackageHeaderResolver` — плоский callback (`ctx + fn`), без
   `std::function`. Любое изменение состава/семантики payload-типов поднимает `kBackendAbiRevision`.
 - **⚠ Чек-лист нового бэкенда:** `BACKEND_PLUGIN_LIST`, строка `BACKEND_STAGE_LIST` (c `StageBodyKind`/
   `executor`/`capability`/prepare), слоты `BackendRequest`/`StageOutputs`, `fill*Abi` (`abi.runStage`) +
   `TRUST_BACKEND_PLUGIN_ENTRY`, `trust_add_backend_plugin` (`COMPONENT`/`VIEW_COMPONENTS`), lit `REQUIRES`,
   тесты валидатора/стадий, MEMORY/README.
-- **⚠ Нет обязательного бэкенда:** отсутствие запрошенного плагина — fail-closed диагностика (R9),
+- **⚠ Нет обязательного бэкенда:** отсутствие запрошенного плагина — fail-closed диагностика ([diag.fail-closed]),
   не ICE. `abiMajor` = релизная серия; раскладка ловится `structSize` + `abiRevision` + `abiFingerprint`.
 
 ## Relations

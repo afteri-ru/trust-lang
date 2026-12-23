@@ -17,7 +17,7 @@ _and_(a: Point, b: Point): Int32 := { return a.x .&. b.x; };
     p : Point := :Point(3);
     q : Point := :Point(4);
     @print("add={} neg={} and={} mul={}\n", p + q, -p, p .&. q, p * q);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

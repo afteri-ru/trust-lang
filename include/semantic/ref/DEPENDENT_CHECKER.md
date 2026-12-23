@@ -33,7 +33,7 @@
 | `weak` (`std::weak_ptr`) | **runtime**-наблюдатель: истечение проверяется в рантайме (`expired()`/`lock()`); к статическому анализу не относится | `stdlib/core/trusted-cpp.hpp` |
 
 `unique` — монопольное владение: alias/заёма/наблюдателя у него НЕТ (`& u` — ошибка,
-`types/type/REFType.md` §15.2), поэтому правила R4/R6 к `unique`-представлениям неприменимы.
+`types/type/REFType.md` §15.2), поэтому правила [fact.delegated]/[layer.syntax-semantics-boundary] к `unique`-представлениям неприменимы.
 
 ## 3. Какие представления отслеживаются
 
@@ -78,16 +78,16 @@
   и по умолчанию остаются Warning (истечение weak безопасно — refcount, доступ бросает
   `trust::Error`). `-q` подавляет только Warning (ошибки — никогда); явный `-Wdependent-*=ignore` —
   осознанное отключение гарантии.
-- **R1 (lifetime, `dependent-region-mismatch`)** — `region(view) ≤ region(source)`; представление
+- **[fact.owner] (lifetime, `dependent-region-mismatch`)** — `region(view) ≤ region(source)`; представление
   не должно переживать источник. Нарушение: `@[thread_local@]`-view от локального источника.
   Для refcount-наблюдателя (`weak`) выход за регион источника **не UB** (истечение
   безопасно, доступ бросает) — проверка контракта регионов, а не гарантия памяти.
   Нативные ссылки ограничены правилами NR1–NR4 (`NativeRefHook`).
-- **R4 (source moved/reset, `dependent-owner-moved`)** — move/swap/reset источника при живом
+- **[fact.delegated] (source moved/reset, `dependent-owner-moved`)** — move/swap/reset источника при живом
   представлении (`x :=: _`, `@swap`, `x :=: y`). Диагностика этого ID — для `&?`-наблюдателей
   (`weak`, Warning по умолчанию); невладеющий `@[dependent@]`-view при мутации/перемещении источника
   даёт `-Wdependent` (Error).
-- **R6 (source mutated, `dependent-owner-mutated`)** — запись в источник (`=`, compound, `++/--`,
+- **[layer.syntax-semantics-boundary] (source mutated, `dependent-owner-mutated`)** — запись в источник (`=`, compound, `++/--`,
   запись в поле/элемент, не-const метод) при живом представлении. Для `shared`-источника
   мутация разрешена (разделяемые данные, refcount-семантика) — см. `shared_mutation_ok.src`.
 - **Escape (return/store)** — `-Wdependent-escape` (**Error** по умолчанию) для `@[dependent@]`-view
@@ -106,7 +106,7 @@
   ещё не видят создаваемый view. Биндинг `with(...)` живёт только в пределах своего блока
   (собственный scope/`ScopeExit`).
 - **Const-ность нативных методов** — часть `.src`-контракта: `std::string::size^()`/`c_str^()`/`data^()`
-  объявляются с `^`; только не-const метод считается мутацией получателя (R6).
+  объявляются с `^`; только не-const метод считается мутацией получателя ([layer.syntax-semantics-boundary]).
 
 ## 5. Что нарушением НЕ является
 
@@ -136,10 +136,10 @@
   не представление.
 - **Захват лямбды:** по значению виден как чтение в точке создания (копия). Захват по ссылке
   `[&x]` — **живое представление** источника на всё время жизни значения-лямбды (`VarDecl`/цель
-  присваивания): мутация/перемещение источника при живой лямбде — R4/R6; возврат/передача значением/
+  присваивания): мутация/перемещение источника при живой лямбде — [fact.delegated]/[layer.syntax-semantics-boundary]; возврат/передача значением/
   сохранение в проекцию — `dependent-escape`. Тело лямбды по-прежнему отдельный CFG: межпроцедурные
   эффекты (мутации через вызов лямбды, копии через произвольный callee) не моделируются.
-- `dependent-static-unproven` (R5) не реализован и в диагностиках отсутствует.
+- `dependent-static-unproven` ([fact.canonicalizer]) не реализован и в диагностиках отсутствует.
 
 ## 7. Реализация и интеграция
 
@@ -162,6 +162,6 @@
 ## 9. Тесты
 
 - `test/lit/pipeline/diag/dependent/*.src` — контракт `@[dependent@]` и `-Wdependent-*`;
-- `test/lit/pipeline/diag/dependent-flow/*.src` — R1/R4/R6, `shared`-мутация, `unique` без заёма,
+- `test/lit/pipeline/diag/dependent-flow/*.src` — [fact.owner]/[fact.delegated]/[layer.syntax-semantics-boundary], `shared`-мутация, `unique` без заёма,
   глушение severity; flow: ветвление, скоуп, цикл, последнее использование.
 

@@ -3,17 +3,17 @@
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/r11 %s && $TD/r11 > %t.out && %FileCheck %s <%t.out'
 #
-# Обратная связь (R11): возврат ссылки `@return &? n` из функции с weak-результатом.
+# Обратная связь (R11): возврат ссылки `return &? n` из функции с weak-результатом.
 \std();
 Node ::= :Class { v: Int32 := 1; };
 make_weak(): @[reftype("weak")@] Node := {
     &* n := :Node();
-    @return &? n;
+    return &? n;
 };
 @main(): Int32 := {
     $w : @[reftype("weak")@] Node := make_weak();
     @print("alive={}\n", w.has_value());
-    @return 0;
+    return 0;
 };
 # GEN: std::weak_ptr<Node>
 # GEN: trust::has_value(w)

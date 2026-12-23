@@ -41,7 +41,7 @@ if os.path.exists(_pch_file):
     _torch_cxx_flags += f' -include-pch {_pch_file}'
 config.substitutions.append(('%cxx_torch_pch', '@CMAKE_CXX_COMPILER@ ' + _torch_cxx_flags))
 
-# -- Второй компилятор целевой матрицы (R47) --
+# -- Второй компилятор целевой матрицы ([target.executability]) --
 # Основной компилятор — @CMAKE_CXX_COMPILER@; второй выбирается на configure
 # (TRUST_SECOND_CXX). Отсутствие компилятора — ошибка конфигурации, а не пропуск теста;
 # `-DTRUST_SECOND_CXX=none` — единственный явный способ отключить ось.

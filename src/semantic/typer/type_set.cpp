@@ -19,7 +19,7 @@ namespace trust::semantic {
 
 bool isTypeSetSubtype(const TypeReadModel& reg, TypeId sub, TypeId root) {
     // Единый владелец отношения подтипа — types (`types/type_subtype.hpp`): проверка наборов и
-    // проверка границы `T:Bound` обязаны использовать ОДНО правило (R1).
+    // проверка границы `T:Bound` обязаны использовать ОДНО правило ([fact.owner]).
     return isSubtypeOf(reg, sub, root);
 }
 
@@ -137,7 +137,7 @@ std::optional<TypeId> requirementTypeOfPattern(const TypeResolution& types, Diag
 
 namespace {
 /// Проверка ГРУППЫ-КОНЪЮНКЦИИ `op (X, Y, …)` (AND): члены — КОНЪЮНКТЫ одной ветки (кандидат обязан
-/// удовлетворить ВСЕ). ЕДИНЫЙ предпросмотр образца (R1) — через `memberRequirementsOfPattern`.
+/// удовлетворить ВСЕ). ЕДИНЫЙ предпросмотр образца ([fact.owner]) — через `memberRequirementsOfPattern`.
 /// Одноэлементная группа нормализуется к обычной одиночной ветке (нет conjuncts) — единая identity.
 std::optional<TypeSetModel> validateConjunctGroup(const TypeResolution& types, TypeSystem& reg, DiagnosticEngine& diag,
                                                   const std::vector<TypeSetMemberSpec>& members, bool allowStructural) {

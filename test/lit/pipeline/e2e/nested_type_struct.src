@@ -8,7 +8,7 @@
 :S ::= :Struct{ :K ::= (A=0, B=1,):Enum; };
 @main():Int32 := {
   @print("{}\n", S::K.B);
-  @return 0;
+  return 0;
 }
 
 # GEN: nested_type_struct_main_(

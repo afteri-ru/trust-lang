@@ -7,7 +7,7 @@ foo(a:Int32, b:Int32 = 5):Int32 := %foo...;
 @main():Int32 := {
     y : Int32 := foo(.b = 2, .a = 1);
     z : Int32 := foo(3);
-    @return 0;
+    return 0;
 }
 # GEN: trust_default_
 # GEN: return 5;

@@ -6,5 +6,5 @@ Point ::= :Class {
     @[export("Point::ORIGIN")@]
     @::ORIGIN : Int32 := 0;
 };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: the member must be immutable

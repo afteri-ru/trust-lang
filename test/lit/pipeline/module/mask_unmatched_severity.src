@@ -7,10 +7,10 @@
 
 //--- main.src
 \lib(zzz);
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib.src
 \lib;
-f():Int32 := { @return 1; };
+f():Int32 := { return 1; };
 
 # CHECK: error: import mask 'zzz' does not match any exported declaration of module '\lib'

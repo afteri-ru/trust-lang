@@ -11,10 +11,10 @@ my:: {
 };
 
 @[export("ns::dot")@]
-dot(): UInt64 := { @return :my::p<:Int32,:Int8>.make(3); };
+dot(): UInt64 := { return :my::p<:Int32,:Int8>.make(3); };
 
 @[export("ns::scope")@]
-scope(): UInt64 := { @return :my::p<:Int32,:Int8>::make(4); };
+scope(): UInt64 := { return :my::p<:Int32,:Int8>::make(4); };
 
 # CHECK: std::pair<int32_t, int8_t>::make
 # CHECK: std::pair<int32_t, int8_t>::make

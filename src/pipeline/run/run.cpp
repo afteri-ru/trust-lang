@@ -55,7 +55,7 @@ std::string buildProgramRecord(const std::filesystem::path& mainFile, const Modu
     // Замыкание зависимостей, НЕ покрытых хешами модулей ниже: пакеты ресурсов (stdlib и
     // provider-пакеты) и явный DSL-файл. Хеши `.src` перекрывают исходники модулей, но НЕ
     // C++-заголовки пакетов; без @dep изменение заголовка/контракта представления оставляло бы кеш
-    // валидным. Версия компилятора — первая строка записи (идентичность контракта, R48).
+    // валидным. Версия компилятора — первая строка записи (идентичность контракта, [representation.versioned-with-compiler]).
     std::vector<utils::CacheDependency> deps;
     for (const auto& dep : programDependencyArchives(loader, opts)) {
         const auto hash = utils::md5HexFile(dep);
@@ -89,4 +89,3 @@ std::string buildProgramRecord(const std::filesystem::path& mainFile, const Modu
 }
 
 } // namespace trust
-

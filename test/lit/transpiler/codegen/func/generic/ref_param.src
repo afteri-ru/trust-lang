@@ -4,7 +4,7 @@
 # аргумента (binding lvalue→T&), поэтому T выводится из аргумента-значения — как у обычного
 # generic. До правки вызов отвергался (`no matching overload`). `dependent` здесь НЕ участвует:
 # это маркер ЗАВИСИМОЙ ссылки (может лежать внутри объекта по значению), не вид ссылки.
-<T> echo_ref(x: @[reftype("ref")@] T): T := { @return x; };
+<T> echo_ref(x: @[reftype("ref")@] T): T := { return x; };
 
 v : Int32 := 41;
 r : Int32 := echo_ref(v);

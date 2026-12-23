@@ -4,6 +4,6 @@
 # владельца, адрес `A::K`, фиксированный underlying.
 \std();
 :A ::= :Class{ :K ::= (X:Int32=0, Y:Int32=1,):CEnum; };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: struct A {
 # CHECK-NEXT: enum K : int32_t {X = 0, Y = 1};

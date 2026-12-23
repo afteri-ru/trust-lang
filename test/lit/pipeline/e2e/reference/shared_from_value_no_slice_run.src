@@ -6,21 +6,21 @@
 # для подтипа нет.
 \std();
 ASTNode ::= :Class{
-    @[virtual@] kind(): Int32 := { @return 0; };
-    @[virtual@] clone(): @[reftype("shared")@] ASTNode := { @return ASTNode(); };
+    @[virtual@] kind(): Int32 := { return 0; };
+    @[virtual@] clone(): @[reftype("shared")@] ASTNode := { return ASTNode(); };
 };
 Number ::= :ASTNode{
     value: Float64 := 0.0;
     Number(v: Float64) := { value = v; };
-    @[override@] kind(): Int32 := { @return 2; };
-    @[override@] clone(): @[reftype("shared")@] ASTNode := { @return Number(value); };
+    @[override@] kind(): Int32 := { return 2; };
+    @[override@] clone(): @[reftype("shared")@] ASTNode := { return Number(value); };
 };
 @main(): Int32 := {
     e : @[reftype("shared")@] ASTNode := Number(1.5);
     @print("kind={}\n", (*e).kind());
     c := (*e).clone();
     @print("clone={}\n", (*c).kind());
-    @return 0;
+    return 0;
 };
 
 # фактический тип конструируется на месте (не копия в базу):

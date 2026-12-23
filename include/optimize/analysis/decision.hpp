@@ -4,7 +4,7 @@
 // ЕДИНЫЙ канонизатор владельца (`closedUnionOf` с политикой), cost-model выбирает T1/T2/T3 и единицы
 // специализации. Различимость единиц — идентичность типов у владельца
 // (`FunctionIdentity::sameSemanticType`), а не равенство TypeId: разные TypeId могут отображаться
-// в один C++-тип (R1/R2).
+// в один C++-тип ([fact.owner]/[fact.single-derivation]).
 
 #include "optimize/analysis/binding.hpp"
 #include "optimize/analysis/level.hpp"
@@ -29,7 +29,7 @@ class HotnessModel;
 namespace trust::optimize {
 
 /// Решение по ОДНОЙ нетипизированной позиции — ровно одно из трёх состояний (невозможные
-/// комбинации не представимы, R1):
+/// комбинации не представимы, [fact.owner]):
 ///   * `kConcrete` — общее представление T1/T2;
 ///   * `kSpecialized` — представление берётся из единицы специализации сайта;
 ///   * `kErased` — T3 (`trust::Any`), факта нет.
@@ -54,7 +54,7 @@ struct SlotDecision {
 };
 
 /// Единица специализации в РЕШЕНИИ: единая форма факта (`representation::SpecializationUnit`) и
-/// САЙТЫ, выбравшие эту единицу. Сайт принадлежит единице — связь контейнеров по индексу не нужна (R14).
+/// САЙТЫ, выбравшие эту единицу. Сайт принадлежит единице — связь контейнеров по индексу не нужна ([fact.no-ordinal-coupling]).
 struct DecisionUnit {
     representation::SpecializationUnit unit;
     std::vector<const CallExpr*> sites;
@@ -63,7 +63,7 @@ struct DecisionUnit {
 /// Решение по ОДНОЙ функции (объявлению, а не узлу: пишется на все её узлы).
 struct FunctionDecision {
     std::vector<SlotDecision> slots; ///< по записи на каждую нетипизированную позицию
-    std::vector<DecisionUnit> units; ///< единицы специализации в порядке первого выбора (R42)
+    std::vector<DecisionUnit> units; ///< единицы специализации в порядке первого выбора ([determinism.reproducibility])
 };
 
 /// Горячесть группы — вход cost-model. Подсказки/цикл приходят из read-model владельца

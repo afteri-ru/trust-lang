@@ -103,7 +103,7 @@ inline void saveAndCheckDisk(Context& ctx, MapperFile cppIdx, const std::string&
     ASSERT_TRUE(fs::exists(mapPath)) << "missing .mapt: " << mapPath;
 
     // .cppt содержит сгенерированный код и встроенную карту (байтовый массив в ELF-секции).
-    // Директива `#embed` запрещена: артефакт обязан собираться любым компилятором C++23 (R47).
+    // Директива `#embed` запрещена: артефакт обязан собираться любым компилятором C++23 ([target.executability]).
     std::ifstream cppIfs(cpptPath);
     std::string cpp((std::istreambuf_iterator<char>(cppIfs)), std::istreambuf_iterator<char>());
     EXPECT_FALSE(cpp.empty());

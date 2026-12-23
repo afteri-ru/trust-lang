@@ -4,9 +4,9 @@
 # функции не к чему привязать (promise_type/operator co_await живут в нативном типе).
 \std();
 
-@[coroutine(awaitable)@]  f():AsyncTask<Int32> := { @return 1; };
+@[coroutine(awaitable)@]  f():AsyncTask<Int32> := { return 1; };
 
-@[awaitable@]  g():Int32 := { @return 1; };
+@[awaitable@]  g():Int32 := { return 1; };
 
 @main():Int32 := { 0 }
 

@@ -9,10 +9,10 @@
 <T, N:Int32> Arr ::- %std::array<T, N> { };
 
 f(a: Arr<:Int32, (y)>): Int32 := {
-    @return 0;
+    return 0;
 };
 
 @main(): Int32 := {
-    @return 0;
+    return 0;
 }
 # CHECK: error: template value argument must be an integer constant expression

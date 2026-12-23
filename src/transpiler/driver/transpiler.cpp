@@ -114,7 +114,7 @@ bool CppTranspiler::isSuppressedDoc(ParserToken::Kind k) const {
 }
 
 // Документация печатается двумя группами по маркеру текста: ведущие строки перед узлом, хвостовые
-// (`///<`) — после узла, на его строке, если эмиттер её не закрыл (R1: владелец текста — `documentation`).
+// (`///<`) — после узла, на его строке, если эмиттер её не закрыл ([fact.owner]: владелец текста — `documentation`).
 void CppTranspiler::emitLeadingDocumentation(const AstNodeBase& node, MapperFile output_idx) {
     if (node.documentation.empty() || !m_ectx.m_behavioral.comments) {
         return;
@@ -327,7 +327,7 @@ MacroGuard buildMacroGuard(const HirModule& hir, const AttrPool& attrs, const Mo
 void CppTranspiler::configureModuleUnit(std::string include, const std::vector<const AstNodeBase*>& published, const std::set<DeclId>& declaredByHeader,
                                         bool prependSelfInclude) {
     // ownHeaderInclude нужен всегда: тип из ЭТОГО модуля не должен включать собственный пакетный
-    // заголовок (self-include бессмыслен). `selfHeaderInclude` ставится ВСЕГДА (сигнал R40:
+    // заголовок (self-include бессмыслен). `selfHeaderInclude` ставится ВСЕГДА (сигнал [artifacts.source-map]:
     // диапазоны объявлений принадлежат заголовку ⇒ `recordRange=false`); препенд — по флагу.
     m_ectx.m_output.ownHeaderInclude = "#include \"" + include + "\"";
     m_ectx.m_output.selfHeaderInclude = std::move(include);
@@ -339,7 +339,7 @@ void CppTranspiler::configureModuleUnit(std::string include, const std::vector<c
             continue;
         }
         const DeclId id = declarationIdOf(*node);
-        EXPECT(id.isValid() && "published declaration must carry DeclId (R23)");
+        EXPECT(id.isValid() && "published declaration must carry DeclId ([identity.declaration-determinism])");
         m_ectx.m_declFacts.publishedByHeader.insert(id);
     }
 }
@@ -383,12 +383,8 @@ void CppTranspiler::generateToFile(const HirModule& hir, MapperFile output_idx) 
     m_includes.emitCollectedIncludes(output_idx);
     m_includes.emitStructPodAsserts(output_idx);
     m_includes.emitNativeInterfaceAsserts(output_idx);
-    // Единица трансляции модуля включает СВОЙ заголовок: типы интерфейса определены там, а в этом
-    // TU они намеренно не повторяются (`configureModuleUnit`). Для модулей, дописываемых в уже
-    // включающий пакетный заголовок TU, препенд подавлен (`prependSelfInclude=false`).
-    if (m_ectx.m_output.prependSelfInclude && !m_ectx.m_output.selfHeaderInclude.empty()) {
-        m_ectx.m_services.source().outputPrependLeading(output_idx, "#include \"" + m_ectx.m_output.selfHeaderInclude + "\"\n\n");
-    }
+    // `#include "<pkg>.hppt"` (свой пакетный заголовок) эмитится в `emitCollectedIncludes`
+    // после системных/пакетных include и до внешних пользовательских заголовков.
 }
 
 void CppTranspiler::generateHeaderToFile(const HirModule& hir, MapperFile output_idx, ModuleIndex module, const std::vector<AstNodePtr>& exports,
@@ -407,7 +403,7 @@ void CppTranspiler::generateHeaderToFile(const HirModule& hir, MapperFile output
     for (const auto& exported : exports) {
         if (exported) {
             const DeclId id = declarationIdOf(*exported);
-            EXPECT(id.isValid() && "exported declaration must carry DeclId (R23)");
+            EXPECT(id.isValid() && "exported declaration must carry DeclId ([identity.declaration-determinism])");
             exportTerms.insert(id);
         }
     }
@@ -443,7 +439,6 @@ void CppTranspiler::generateHeaderToFile(const HirModule& hir, MapperFile output
     // пакета). `#include` заголовков пакетов-владельцев реэкспорта добавляются всегда.
     std::string leading;
     if (preamble) {
-        leading += utils::generatedFileBanner(TRUST_VERSION_FULL);
         leading += "#pragma once\n";
     }
     if (!moduleIncludes.empty()) {
@@ -850,12 +845,12 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
     }
     if (value != nullptr && target != INVALID_TYPE_ID && isAnyType(target, reg)) {
         // Тип значения читает единый проектор материализованных слотов (владелец факта — семантика):
-        // кодоген тип НЕ выводит повторно (R39).
+        // кодоген тип НЕ выводит повторно ([backend.no-reanalysis]).
         emitAnyValue(value, ast::materializedValueType(*value), AnyCarrier::kLangType);
         return;
     }
     // Цель — набор-значение (variant): значение эмитится в СВОЁМ материализованном типе, чтобы
-    // C++ выбрал альтернативу варианта (тип элемента не выводится заново, R39).
+    // C++ выбрал альтернативу варианта (тип элемента не выводится заново, [backend.no-reanalysis]).
     if (value != nullptr && target != INVALID_TYPE_ID && isTypeSetType(target, reg)) {
         emitVariantAlternativeValue(value, target, ast::materializedValueType(*value));
         return;
@@ -874,7 +869,7 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
     // (`trust::ref_from_value<Owner>`/`ref_from_emplace<Owner>`/`ref_from_emplace_as<Owner, Actual>`,
     // где Owner — C++-имя целевого владельца: `std::shared_ptr<T>` или `trust::AccessShared<T,P,I>`).
     // Уже-shared источник копируется как есть (identity) — решение принимает единственный предикат
-    // `needsRefValueWrap` (A2/R1). Кодоген не ветвится по виду ссылки.
+    // `needsRefValueWrap` (A2/[fact.owner]). Кодоген не ветвится по виду ссылки.
     if (needsRefValueWrap(value, target)) {
         if (const std::optional<std::string> cpp = m_names.emitTypeName(target)) {
             const TypeId pointee = reg.store().getPointeeType(reg.store().desugaredTypeId(target));
@@ -975,7 +970,7 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
     }
     // Ковариантный UPCAST ссылок (`shared<D>`→`shared<B>` при `D <: B`): копирующий конструктор
     // обёртки — explicit, поэтому copy-init (`return d;`, `T x = d;`) c ним не сработал бы; эмитим
-    // прямую инициализацию целевым типом. Единая точка эмиссии ссылочной обёртки (R1/R2).
+    // прямую инициализацию целевым типом. Единая точка эмиссии ссылочной обёртки ([fact.owner]/[fact.single-derivation]).
     if (value != nullptr && target != INVALID_TYPE_ID) {
         const std::optional<RefType> targetKind = typeRefOf(reg.store().desugaredTypeId(target));
         if (targetKind.has_value() && refAxisOf(*targetKind) == RefAxis::Shared) {
@@ -1098,7 +1093,7 @@ void CppTranspiler::emitJumpValue(std::string_view keyword, const JumpStmt& n) {
         // При наличии квалификаторов (const/reftype/policy) аннотация несёт их в `resolvedState` —
         // это ПОЛНЫЙ тип цели (напр. `Shared<A>`), иначе — pointee. Единый владелец обёртки:
         // emitValueForTarget сам эмитит `trust::ref_from_value<Owner>(<value>)` для ссылочной цели
-        // `shared`; здесь обёртка НЕ дублируется (A2/R1).
+        // `shared`; здесь обёртка НЕ дублируется (A2/[fact.owner]).
         TypeId returnType = INVALID_TYPE_ID;
         if (n.m_funcDecl != nullptr && n.m_funcDecl->m_type != nullptr && n.m_funcDecl->m_type->kind() == ParserToken::Kind::TypeName) {
             const auto* annotation = n.m_funcDecl->m_type->as<IdentType>();

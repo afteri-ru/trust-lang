@@ -6,8 +6,8 @@
 #   id=2 (identity, static); any=2 (:Any exact); ptr=2 (ptr downcast, runtime typeid);
 #   kw=2 (keyword as_exact); safe=2 (Optional as_exact?).
 \std();
-:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
-:Derived ::= :Base{ @[override@] f():Int32 := { @return 2; }; };
+:Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
+:Derived ::= :Base{ @[override@] f():Int32 := { return 2; }; };
 @main():Int32 := {
   d := Derived();
   q := d ~~> :Derived;
@@ -27,7 +27,7 @@
   so : Optional<Derived> := d ~~>? :Derived;   # static identity (safe)
   sov := so ?? d;
   @print("idsafe={}\n", sov.f());    # 2
-  @return 0;
+  return 0;
 }
 
 # GEN: cast_exact_run_main_(

@@ -6,5 +6,5 @@
 \std();
 :P ::= :Class{ x: Int32 := _; };
 _inc_(a: P): P := { return a; };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: error: free increment/decrement operator '++' requires its receiver (first parameter) to be a mutable reference

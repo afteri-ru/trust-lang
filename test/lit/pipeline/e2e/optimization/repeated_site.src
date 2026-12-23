@@ -12,16 +12,16 @@
 };
 
 @[hot@]
-hot_sink(x):Int32 := { @return 8; };
+hot_sink(x):Int32 := { return 8; };
 
-pair(a, b):Int32 := { @return a; };
+pair(a, b):Int32 := { return a; };
 
 @main():Int32 := {
     bv:Base := Base();
     dv:Derived := Derived();
     @print("{}\n", pair(... hot_sink(bv) ...));
     @print("{}\n", hot_sink(dv));
-    @return 0;
+    return 0;
 };
 
 # GEN: int32_t hot_sink(Base x)

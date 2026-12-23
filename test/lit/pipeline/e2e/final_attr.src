@@ -41,7 +41,7 @@ Sealed ::= :Class{
     r:Rect := Rect();
     l:Leaf := Leaf();
     @print("{}\n", r.area() + r.describe() + s.v + l.tag());
-    @return 0;
+    return 0;
 };
 
 # GEN: struct Sealed final {

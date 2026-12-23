@@ -8,7 +8,7 @@
 @main(): Int32 := {
     $p : StrChar := "some/path";
     $q := std::filesystem::path($p);
-    @return 0;
+    return 0;
 };
 # ERR: error:
 # ERR: note: StrChar is trust::TString<char>, not std::string; import the string module

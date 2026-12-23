@@ -1,5 +1,5 @@
 // test/unit/types/reference_contract_test.cpp
-// Единый контракт ссылки (R1/R2/R64): проекция встроенных видов RefType в оси-контракт;
+// Единый контракт ссылки ([fact.owner]/[fact.single-derivation]/[reference.operation-contract]): проекция встроенных видов RefType в оси-контракт;
 // borrow — ортогональная capability (не вид владения); capability согласованы с таблицей операций.
 
 #include "type_registry_fixture.hpp"

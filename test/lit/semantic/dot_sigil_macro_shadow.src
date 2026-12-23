@@ -9,9 +9,9 @@
 
 C ::= :Class {
     x : Int32 := 0;
-    .has(k: StrChar): Bool := { @return k == "a"; };
-    .print(): Int32 := { @return self.x; };
-    .userMacro(): Int32 := { @return 42; };
+    .has(k: StrChar): Bool := { return k == "a"; };
+    .print(): Int32 := { return self.x; };
+    .userMacro(): Int32 := { return 42; };
 };
 
 @main(): Int32 := {
@@ -19,8 +19,8 @@ C ::= :Class {
     a := c.has("a");
     b := c.print();
     d := c.userMacro();
-    if (a) { @return b + d + 1; };
-    @return b + d;
+    if (a) { return b + d + 1; };
+    return b + d;
 };
 # CHECK: bool has(
 # CHECK: int32_t print(

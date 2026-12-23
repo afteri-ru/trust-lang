@@ -28,7 +28,7 @@ void reportInternalError(DiagnosticEngine& diag, bool recover, std::string_view 
 class SemanticPassRunner {
   public:
     /// recoverOnInternalError - см. reportInternalError (передаётся из PipelineOpts::allow_semantic_on_errors).
-    /// `registry` — WRITER-ссылка реестра типов (владелец — `Pipeline`); единственный канал записи (E1).
+    /// `registry` — WRITER-ссылка реестра типов (владелец — `Pipeline`); единственный канал записи ([types.owner-of-form]).
     SemanticPassRunner(Context& ctx, TypeSystem& registry, bool recoverOnInternalError = false);
 
     /// Запускает проходы семантики над неизменяемой AST. HIR и flow-анализы здесь НЕ

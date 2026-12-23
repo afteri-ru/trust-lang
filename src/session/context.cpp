@@ -279,7 +279,7 @@ void Context::recordMacro(std::string name, MapperRange range) {
     md.range = range;
     md.module = m_currentParseModule; // predef/stdlib DSL: разбор вне модуля → nullopt (видно везде)
     // Документирующий комментарий макроопределения (ведущий + хвостовой inline) - для LSP-док.
-    // Интернируется в пул прогона: MacroDef и m_macroDocs делят один view (R1).
+    // Интернируется в пул прогона: MacroDef и m_macroDocs делят один view ([fact.owner]).
     md.documentation = internedTextSlot(macroDocComment(*m_sourceMap, range.begin, range.end));
     // Записываем док в ЕДИНОЕ хранилище прогона (переопределение макроса перезаписывает док вместе с ним).
     // ВАЖНО: до push_back(std::move(md)) - после move имя md читать нельзя (док здесь view).

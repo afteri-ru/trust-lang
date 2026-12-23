@@ -3,28 +3,28 @@
 
 # Цель может быть типовым параметром объемлющей generic-функции (`T := U`), а «чужой»
 # параметр U не считается невыведенным параметром калли.
-<T> id(x: T): T := { @return x; };
-<T> make(a: Int32): T := { @return a; };
+<T> id(x: T): T := { return x; };
+<T> make(a: Int32): T := { return a; };
 <T> :Holder ::= :Class{
-    <V> get(): V := { @return 1:Int32; };
+    <V> get(): V := { return 1:Int32; };
 };
 
 <U> wrap(u: U): U := {
     r : U := id(u);
     s : U := make(1);
-    @return s;
+    return s;
 };
 
 <U> callGet(h: Holder<U>): U := {
     r : U := h.get();
-    @return r;
+    return r;
 };
 
 @main(): Int32 := {
     x : Int32 := wrap(5:Int32);
     h : Holder<Int32> := Holder();
     y : Int32 := callGet(h);
-    @return 0;
+    return 0;
 }
 
 # GEN: template <typename U> U wrap(U u)

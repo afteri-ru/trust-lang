@@ -33,7 +33,7 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
 std::string composeLinkFlags(const BuildRequest& spec, const BuildInputs& inputs);
 
 /// Build manifests for embedding into existing build systems (P-6): pure functions over
-/// already-resolved build inputs (name = package/target). Deterministic order (R42); no date.
+/// already-resolved build inputs (name = package/target). Deterministic order ([determinism.reproducibility]); no date.
 std::string composePkgConfig(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs);
 std::string composeCmakeExport(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs);
 std::string composeMesonExport(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs);

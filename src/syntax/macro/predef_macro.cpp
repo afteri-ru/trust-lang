@@ -33,7 +33,7 @@ namespace {
 // Контракт макроса — строка фиксированной длины; диагностика здесь недопустима (анализ идёт).
 constexpr std::string_view kUnavailableFileHash = "?????????????????????????????????";
 
-// Монотонный счётчик @_COUNTER_ — член PredefMacroResolver (единица разбора): см. `m_counter` (R42/E9).
+// Монотонный счётчик @_COUNTER_ — член PredefMacroResolver (единица разбора): см. `m_counter` ([determinism.reproducibility]/[pipeline.process-owner]).
 
 } // namespace
 

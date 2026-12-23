@@ -59,7 +59,7 @@ inline TypeId nativeRefOperandValue(const TypeSystem& reg, TypeId t) {
     return pointee.isValid() ? pointee.getTypeId() : t;
 }
 
-/// Один аргумент сайта вызова: все факты позиции в ОДНОЙ записи (R14) — тип (нативная
+/// Один аргумент сайта вызова: все факты позиции в ОДНОЙ записи ([fact.no-ordinal-coupling]) — тип (нативная
 /// ref-as-value развёрнута к pointee), значение-узел и элемент-тип односимвольного строкового
 /// литерала (tie-break Char/StrChar; INVALID — не такой литерал).
 struct CallArgSite {
@@ -87,10 +87,10 @@ inline TypeId singleCharLiteralElementOfArg(AnalysisContext& actx, const AstNode
     return INVALID_TYPE_ID;
 }
 
-/// ЕДИНЫЙ сборщик аргументов сайта вызова (R14): одна запись на позицию; `CallArgument`
+/// ЕДИНЫЙ сборщик аргументов сайта вызова ([fact.no-ordinal-coupling]): одна запись на позицию; `CallArgument`
 /// разворачивается в значение (`ast::syntaxArgumentViewOf`), отсутствующий узел → INVALID
 /// (any-подобный). Тип — `exprType` с фолбэком на материализованный тип слота (единая проекция
-/// для семантики и формат-проверки, R2).
+/// для семантики и формат-проверки, [fact.single-derivation]).
 [[nodiscard]] inline std::vector<CallArgSite> collectCallArgSites(AnalysisContext& actx, const std::vector<AstNodePtr>& raw) {
     std::vector<CallArgSite> out;
     out.reserve(raw.size());
@@ -331,13 +331,13 @@ inline std::vector<CharLiteralArgSite> callArgCharLiteralSites(AnalysisContext& 
     return callArgCharLiteralSites(actx, call.m_args ? *call.m_args : kEmpty);
 }
 
-/// Единое правило достаточности арности вызова по сигнатуре (R2): variadic допускает хвост,
+/// Единое правило достаточности арности вызова по сигнатуре ([fact.single-derivation]): variadic допускает хвост,
 /// фиксированная форма требует точного совпадения. Один предикат для всех проверок арности.
 [[nodiscard]] inline bool callAritySatisfied(const FunctionTypeData& fd, std::size_t nargs) {
     return fd.variadicType != INVALID_TYPE_ID ? nargs >= fd.paramTypes.size() : nargs == fd.paramTypes.size();
 }
 
-/// Минимально требуемое число аргументов значения функционального типа (R2): у `std::function`
+/// Минимально требуемое число аргументов значения функционального типа ([fact.single-derivation]): у `std::function`
 /// default-значения стёрты (полная арность), у немедленной inline-лямбды (`directLambda`)
 /// объявленные defaults сохраняются — считаем обязательные слоты через `ast::parameterSlotsOf`
 /// (без variadic-маркера/type-pack).
@@ -451,7 +451,7 @@ inline void attachCharLiteralAmbiguityFixits(AnalysisContext& actx, DiagnosticEn
     }
 }
 
-/// Явная форма диагностики вызова (R1/R2): НЕ выводится из комбинации полей и не несёт
+/// Явная форма диагностики вызова ([fact.owner]/[fact.single-derivation]): НЕ выводится из комбинации полей и не несёт
 /// готовых строк. Тексты форменных сообщений строятся ЕДИНЫМ маппингом `Failure → диагностика`
 /// из типизированного субъекта (`CallSubject`). `kOperatorMember` — member-only операторная
 /// форма (`[]`/`()`): её сообщения называют оператор и тип-владелец.

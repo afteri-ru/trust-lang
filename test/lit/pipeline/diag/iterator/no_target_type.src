@@ -6,6 +6,6 @@
 @main():Int32 := {
     a := [1, 2, 3,];
     it := IterRandomAccess();
-    @return 0;
+    return 0;
 }
 # CHECK: constructor of native template 'IterRandomAccess' requires the generic template form

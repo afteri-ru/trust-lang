@@ -18,7 +18,7 @@
   extension-namespace). Текст `namespacePath` остаётся ключевой проекцией; пустой `scopeRoles` —
   все сегменты Namespace.
 
-- **⚠ Таблица `RefType × операция` — `ref_operation.hpp` (R64):** полная X-macro (`TRUST_REF_OPERATION_TABLE`
+- **⚠ Таблица `RefType × операция` — `ref_operation.hpp` ([reference.operation-contract]):** полная X-macro (`TRUST_REF_OPERATION_TABLE`
   — 7 видов, `TRUST_REF_VALUE_OPERATION_TABLE` — значение; вместе `kRefOperationTable` 8 × операции;
   ячейка `{allowed, diagnostic, lowering}`), `refOperationRule` — O(1) по `[вид][операция]` и FAULT при
   отсутствии ячейки; перечень операций/имён — X-macro `TRUST_REF_OPERATION_TYPES`; `refConversionRule`
@@ -52,7 +52,7 @@
   guarded policy/impl) — единый `renderCppRefWrapper` (`transpiler/type/cpp_type_renderer.hpp`),
   которому делегируют и `CppTypeRenderer`, и `TypeNameResolver::wrapRefKind`; C++-имя шаблона-обёртки
   и include вида — целевые факты `target`
-  (`RefCppFacts`/`builtinRefCppSeed`, `TypeCppFacts::refCppTemplateOf`/`refIncludesOf`, R37);
+  (`RefCppFacts`/`builtinRefCppSeed`, `TypeCppFacts::refCppTemplateOf`/`refIncludesOf`, [target.facts-owner]);
   guarded — `trust::AccessShared`/`trust::Weak<...>` (реальные типы реестра).
 - **⚠ Обход type-полей `TypeData` исчерпывающий:** `type_traversal.hpp` — `std::visit`; новый вариант не
   компилируется без type-полей; не-типовые поля в обход не входят. Это — ЕДИНСТВЕННЫЙ исчерпывающий обход
@@ -88,15 +88,15 @@
 - **⚠ Проекции TypeKind — ОДИН путь (`typeGroupOf`/`typeDataOf`/`typeRefOf`/`typeClassOf`/
   `typeSizeUnitOf`, `refAxisOf`):** overload-ы принимают `TypeKind`, `TypeId`, `QualType`; двухшаговое
   `typeGroupOf(getTypeKind(x))` запрещено. Канонизация — отдельно (`desugaredTypeId`). Потребитель с
-  read-model берёт группу `groupOf`, а не `typeGroupOf(store().desugaredTypeId(...))` (R2).
-- **⚠ Ref-фасад — единые именованные операции (R2):** `isReferenceType(TypeId)` (вид ссылки из TypeKind,
+  read-model берёт группу `groupOf`, а не `typeGroupOf(store().desugaredTypeId(...))` ([fact.single-derivation]).
+- **⚠ Ref-фасад — единые именованные операции ([fact.single-derivation]):** `isReferenceType(TypeId)` (вид ссылки из TypeKind,
   покрывает fast-path и составной узел), `pointeeOf(QualType)→optional` (nullopt для не-ссылки/kMptr;
   const проецируется), `baseIdentityOf(TypeId)` (identity без ref-битов/pointee-const — общий для
   `getPointeeType` и `cppFactsKeyOf`). `getPointeeType` — низкоуровневая проекция (возвращает сам тип
   для не-ссылки), не предикат. `isBoolType` — единый предикат Bool. Вторых написаний нет.
   Классификаторы вида ссылки — `isViewRefKind`/`isSmartRefKind`/`isLvalueNativeRefKind`
   (`kRef`=`T&`, без `rref`)/`isTrivialRefKind` (тривиальный C++-член: `ptr`/`mptr`) — потребители не
-  перечисляют виды вручную (R1/R64).
+  перечисляют виды вручную ([fact.owner]/[reference.operation-contract]).
 - **⚠ Представление `TypeId` (byte-aligned):** `registry_index` — биты 0–23, qualifier-байт — 24–31.
   `setFlag/clearFlag/testFlag(TypeId)` — ТОЛЬКО тесты; production мутирует состояние ЧЕРЕЗ `QualType`.
 - **⚠ `TypeId`/`QualType` физически определены в `runtime/trust/type_state.hpp`** — единственное определение

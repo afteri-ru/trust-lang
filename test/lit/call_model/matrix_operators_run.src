@@ -4,7 +4,7 @@
 # RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
 # RUN: %run-if-full '$TD/app > %t.out && %FileCheck %s <%t.out'
 #
-# R68: матрица операторных форм — member arithmetic, free operator, прямой dunder-вызов
+# [call.single-entity-and-axes]: матрица операторных форм — member arithmetic, free operator, прямой dunder-вызов
 # свободного оператора, `[]`, `()`, `*` (deref), объявленные конверсии `Int32()`/`Bool()`.
 \std();
 :V ::= :Class{
@@ -28,7 +28,7 @@ _mul_(a: V, b: V): Int32 := { return a.x * b.x; };
     d := _mul_(p, q);
     z := *p;
     @print("{} {} {} {} {} {} {} {} {}\n", p + q, s, t, u, w, b, d, z, q.x);
-    @return 0;
+    return 0;
 };
 
 # GEN: operator+

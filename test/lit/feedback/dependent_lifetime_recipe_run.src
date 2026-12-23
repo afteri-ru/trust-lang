@@ -10,10 +10,10 @@
 
 Node ::= :Class { v: Int32 := 7; };
 
-view_of_param(s: StrChar): StrSpan := { @return strSpanOf(s); };
+view_of_param(s: StrChar): StrSpan := { return strSpanOf(s); };
 owner_of(): @[reftype("shared")@] Node := {
     &* n := :Node();
-    @return n;
+    return n;
 };
 @main(): Int32 := {
     s : StrChar := "abcdef";
@@ -22,7 +22,7 @@ owner_of(): @[reftype("shared")@] Node := {
     @print("len={} has={}\n", v.size(), n.has_value());
     v = view_of_param("xyz");
     @print("len2={}\n", v.size());
-    @return 0;
+    return 0;
 };
 
 # GEN: StrSpan v = view_of_param(

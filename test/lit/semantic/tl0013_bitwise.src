@@ -4,6 +4,6 @@
   a : Int32 := 3;
   b : Int32 := 1;
   c := a & b;
-  @return 0;
+  return 0;
 };
 # CHECK: natural bitwise operator '&' is not available; use the dotted form '.&.'

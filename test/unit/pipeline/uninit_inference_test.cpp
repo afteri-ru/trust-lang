@@ -17,7 +17,7 @@ namespace {
 
 // Real-API тесты вывода типа нетипизированной `x := _;` и definite-assignment по ветвлениям.
 // Компилируют trust-исходник через полный Pipeline (Parser → Semantic), захватывая диагностики.
-// Файл намеренно минимизирует самописный AST: реальный синтаксис `:= _`/`= _`/`@match` покрывает
+// Файл намеренно минимизирует самописный AST: реальный синтаксис `:= _`/`= _`/`match` покрывает
 // слой пер-Symbol флагов и монотонный вывод типа (не std::any) без ручных узлов.
 class UninitInferTest : public ::testing::Test {
   protected:
@@ -54,7 +54,7 @@ TEST_F(UninitInferTest, UntypedUnderscoreTypedByWrite_Ok) {
     const std::string src = "@main() := {\n"
                             "    x := _;\n"
                             "    x = 5;\n"
-                            "    if (x) { @return; };\n"
+                            "    if (x) { return; };\n"
                             "};\n";
     EXPECT_EQ(runSemantic(src), 0) << msgs();
 }
@@ -63,7 +63,7 @@ TEST_F(UninitInferTest, UntypedUnderscoreTypedByWrite_Ok) {
 TEST_F(UninitInferTest, ReadBeforeWrite_Error) {
     const std::string src = "@main() := {\n"
                             "    x := _;\n"
-                            "    if (x) { @return; };\n"
+                            "    if (x) { return; };\n"
                             "};\n";
     EXPECT_GT(runSemantic(src), 0);
     EXPECT_NE(msgs().find("read before it is initialized"), std::string::npos) << msgs();
@@ -74,7 +74,7 @@ TEST_F(UninitInferTest, ResetThenRead_Error) {
     const std::string src = "@main() := {\n"
                             "    x := 5;\n"
                             "    x = _;\n"
-                            "    if (x) { @return; };\n"
+                            "    if (x) { return; };\n"
                             "};\n";
     EXPECT_GT(runSemantic(src), 0);
     EXPECT_NE(msgs().find("read before it is initialized"), std::string::npos) << msgs();
@@ -103,7 +103,7 @@ TEST_F(UninitInferTest, IncompatibleCategories_GroupChangeErrorByDefault) {
                             "    x := _;\n"
                             "    x = 5;\n"
                             "    x = \"s\";\n"
-                            "    if (x) { @return; };\n"
+                            "    if (x) { return; };\n"
                             "};\n";
     EXPECT_GT(runSemantic(src), 0) << msgs();
     EXPECT_NE(msgs().find("a group change is not an allowed widening"), std::string::npos) << msgs();
@@ -116,7 +116,7 @@ TEST_F(UninitInferTest, BranchMissingWrite_Error) {
                             "    if (1) {\n"
                             "        x = 5;\n"
                             "    };\n"
-                            "    if (x) { @return; };\n"
+                            "    if (x) { return; };\n"
                             "};\n";
     EXPECT_GT(runSemantic(src), 0);
     EXPECT_NE(msgs().find("read before it is initialized"), std::string::npos) << msgs();
@@ -131,7 +131,7 @@ TEST_F(UninitInferTest, LoopReadAfter_Error) {
                             "        x = 5;\n"
                             "        $i += 1;\n"
                             "    };\n"
-                            "    if (x) { @return; };\n"
+                            "    if (x) { return; };\n"
                             "};\n";
     EXPECT_GT(runSemantic(src), 0);
     EXPECT_NE(msgs().find("read before it is initialized"), std::string::npos) << msgs();
@@ -144,9 +144,9 @@ TEST_F(UninitInferTest, EarlyReturnElse_Ok) {
                             "    if (1) {\n"
                             "        x = 5;\n"
                             "    } else {\n"
-                            "        @return;\n"
+                            "        return;\n"
                             "    };\n"
-                            "    if (x) { @return; };\n"
+                            "    if (x) { return; };\n"
                             "};\n";
     EXPECT_EQ(runSemantic(src), 0) << msgs();
 }
@@ -155,8 +155,8 @@ TEST_F(UninitInferTest, EarlyReturnElse_Ok) {
 TEST_F(UninitInferTest, ReadAfterReturnUnreachable_Ok) {
     const std::string src = "@main() := {\n"
                             "    x:Int32 := _;\n"
-                            "    @return;\n"
-                            "    if (x) { @return; };\n"
+                            "    return;\n"
+                            "    if (x) { return; };\n"
                             "};\n";
     EXPECT_EQ(runSemantic(src), 0) << msgs();
 }
@@ -168,7 +168,7 @@ TEST_F(UninitInferTest, TryCatchPreTryInit_Ok) {
                             "    try {\n"
                             "        a := 1;\n"
                             "    } catch(e:Error) {\n"
-                            "        if (x) { @return; };\n"
+                            "        if (x) { return; };\n"
                             "    };\n"
                             "};\n";
     EXPECT_EQ(runSemantic(src), 0) << msgs();
@@ -181,7 +181,7 @@ TEST_F(UninitInferTest, TryCatchReadBeforeInit_Error) {
                             "    try {\n"
                             "        a := 1;\n"
                             "    } catch(e:Error) {\n"
-                            "        if (x) { @return; };\n"
+                            "        if (x) { return; };\n"
                             "    };\n"
                             "};\n";
     EXPECT_GT(runSemantic(src), 0);
@@ -192,7 +192,7 @@ TEST_F(UninitInferTest, TryCatchReadBeforeInit_Error) {
 TEST_F(UninitInferTest, ReadBeforeInitDoesNotDuplicateCannotInfer) {
     const std::string src = "@main() := {\n"
                             "    x := _;\n"
-                            "    if (x) { @return; };\n"
+                            "    if (x) { return; };\n"
                             "};\n";
     EXPECT_EQ(runSemantic(src), 1) << msgs();
     EXPECT_NE(msgs().find("read before it is initialized"), std::string::npos) << msgs();
@@ -243,7 +243,7 @@ TEST_F(UninitInferTest, BecameConstBothBranches_WriteAfter_Error) {
 TEST_F(UninitInferTest, LambdaCaptureReadBeforeInit_Error) {
     const std::string src = "@main() := {\n"
                             "    x := _;\n"
-                            "    f := [x]() : Void { @return; };\n"
+                            "    f := [x]() : Void { return; };\n"
                             "};\n";
     EXPECT_GT(runSemantic(src), 0);
     EXPECT_NE(msgs().find("read before it is initialized"), std::string::npos) << msgs();
@@ -253,7 +253,7 @@ TEST_F(UninitInferTest, LambdaCaptureReadBeforeInit_Error) {
 TEST_F(UninitInferTest, LambdaCaptureInitialized_Ok) {
     const std::string src = "@main() := {\n"
                             "    x := 5;\n"
-                            "    f := [x]() : Void { @return; };\n"
+                            "    f := [x]() : Void { return; };\n"
                             "};\n";
     EXPECT_EQ(runSemantic(src), 0) << msgs();
 }

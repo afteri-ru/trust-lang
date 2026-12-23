@@ -4,9 +4,9 @@
 # ВЫЗОВ под целевым стандартом ниже заявленного (fail-closed).
 
 @[cpp_std("c++20")@]
-needs20(x:Int32):Int32 := { @return x; };
+needs20(x:Int32):Int32 := { return x; };
 
 g():Int32 := {
-    @return needs20(3);
+    return needs20(3);
 };
 # CHECK: error: needs20 requires c++20 or newer, but the target C++ standard is c++17

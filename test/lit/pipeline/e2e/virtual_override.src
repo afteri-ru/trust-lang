@@ -21,7 +21,7 @@
 @main():Int32 := {
     r:Rect := Rect();
     @print("{}\n", r.area());
-    @return 0;
+    return 0;
 };
 
 # GEN: virtual_override_main_(

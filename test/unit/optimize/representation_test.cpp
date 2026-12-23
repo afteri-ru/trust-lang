@@ -1,6 +1,6 @@
 // test/unit/optimize/representation_test.cpp
 // Факт «представление значения» (владелец — стадия `Optimize`): слот → представление,
-// аксессоры `representationOf`/`specializationsOf`, единственная запись на слот (R1). Тест не
+// аксессоры `representationOf`/`specializationsOf`, единственная запись на слот ([fact.owner]). Тест не
 // разыменовывает узлы-ключи: таблица хранит только указатель и не владеет деревом.
 #include "representation/table.hpp"
 #include "ast/ast_nodes.hpp"
@@ -53,7 +53,7 @@ TEST(RepresentationTable, SpecializationIsStoredOncePerFunction) {
     EXPECT_EQ(*(*units)[0].representationOf(0), TypeId::fromRaw(3));
     EXPECT_EQ((*units)[0].representationOf(1), nullptr);
 
-    EXPECT_EQ(table.specializationsOf(definition), units); // тот же объект: копии факта нет (R1)
+    EXPECT_EQ(table.specializationsOf(definition), units); // тот же объект: копии факта нет ([fact.owner])
     EXPECT_EQ(table.specializationsOf(reinterpret_cast<const AstNodeBase*>(0x2008)), nullptr);
 }
 
@@ -104,7 +104,7 @@ TEST(RepresentationTable, CopyAndMoveKeepTheFactReadable) {
     EXPECT_EQ(*moved.specializationUnitOf(call)->representationOf(1), rep);
 }
 
-// Нарушения контракта записи — ICE в точке записи, а не тихое дублирование/маскировка (R9/R13).
+// Нарушения контракта записи — ICE в точке записи, а не тихое дублирование/маскировка ([diag.fail-closed]/[write-point-check]).
 TEST(RepresentationTable, SpecializationsOnAliasedNodeIsContractViolation) {
     representation::RepresentationTable table;
     const auto* canonical = reinterpret_cast<const AstNodeBase*>(0x5000);
@@ -129,7 +129,7 @@ TEST(RepresentationTable, DuplicateAliasIsContractViolation) {
     EXPECT_THROW(table.aliasDeclaration(node, canonical), trust::ice::InternalCompilerError);
 }
 
-// Контракт записи проверяется в точке записи (R13): сайт адресуется только к СУЩЕСТВУЮЩЕЙ единице
+// Контракт записи проверяется в точке записи ([write-point-check]): сайт адресуется только к СУЩЕСТВУЮЩЕЙ единице
 // функции, а единицы обязаны быть записаны раньше адресации сайтов.
 TEST(RepresentationTable, SiteUnitOrdinalOutOfRangeIsContractViolation) {
     representation::RepresentationTable table;

@@ -6,11 +6,11 @@
 \std();
 
 @[format(1, 2)@] myf(fmt: StrChar, a: Int32, b: StrChar): Int32 := {
-    @return a;
+    return a;
 };
 
 @[format@] myf0(fmt: StrChar, a: Int32): Int32 := {
-    @return a;
+    return a;
 };
 
 @main(): Int32 := {
@@ -22,7 +22,7 @@
     dynNamed := f(x = 1);
     wrong := myf("{1:d}", 1, "s");
     wrongDefault := myf0("{:d}", "s");
-    @return 0;
+    return 0;
 };
 # CHECK: error: format argument 1 has type 'StrChar' incompatible with format type specifier 'd'
 # CHECK: error: format string references unknown named argument '{$missing}'

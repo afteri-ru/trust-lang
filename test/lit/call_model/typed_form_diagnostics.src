@@ -5,9 +5,9 @@
 # без второго текстового канала.
 \std();
 C ::= :Class{
-    _call_(a: Int32, b: Int64): Int32 := { @return 1; };
-    _call_(a: Int64, b: Int32): Int32 := { @return 2; };
-    @::pick(a: Int32): Int32 := { @return 3; };
+    _call_(a: Int32, b: Int64): Int32 := { return 1; };
+    _call_(a: Int64, b: Int32): Int32 := { return 2; };
+    @::pick(a: Int32): Int32 := { return 3; };
 };
 @main(): Int32 := {
     c := C();
@@ -16,7 +16,7 @@ C ::= :Class{
     a := c(x, y);
     b := C::pick();
     @print("{} {}\n", a, b);
-    @return 0;
+    return 0;
 };
 
 # CHECK-NOT: internal compiler error

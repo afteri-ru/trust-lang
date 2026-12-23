@@ -11,7 +11,7 @@
 @main():Int32 := {
     c : C := :C(.b = 2, .a = 1);
     @print("{}\n", c.a + c.b);
-    @return 0;
+    return 0;
 }
 # GEN: C{.a = 1, .b = 2}
 # CHECK: 3

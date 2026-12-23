@@ -27,7 +27,7 @@ BigInteger = %openssl::BigInteger {
 r :Rational := 1\2;
 b :BigInteger := 100;
 e :Rational := 100 :Rational;
-@main() := { @return 0; }
+@main() := { return 0; }
 # CHECK: #include "stdlib/builtin/rational_openssl.hpp"
 # CHECK: openssl::Rational r = openssl::Rational(
 # CHECK: openssl::BigInteger b = 100;

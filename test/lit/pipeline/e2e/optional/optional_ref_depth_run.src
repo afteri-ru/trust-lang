@@ -14,16 +14,16 @@ Node ::= :Class { v: Int32 := 0; };
 
 val_shared(o : Optional<&*Node>) : Int32 := {
     if (o.has_value()) {
-        @return (**o).v;              # *o: shared<Node>; **o: Node
+        return (**o).v;              # *o: shared<Node>; **o: Node
     };
-    @return -1;
+    return -1;
 };
 
 val_weak(o : Optional<&?Node>) : Int32 := {
     if (o.has_value()) {
-        @return (***o).v;             # *o: weak<Node>; **o: shared<Node> (upgrade); ***o: Node
+        return (***o).v;             # *o: weak<Node>; **o: shared<Node> (upgrade); ***o: Node
     };
-    @return -1;
+    return -1;
 };
 
 @main(): Int32 := {
@@ -39,7 +39,7 @@ val_weak(o : Optional<&?Node>) : Int32 := {
     @print("wk={}\n", val_weak(wo));
     b := ***wo;                       # тройной оператор: weak -> shared -> Node
     @print("b={}\n", b.v);
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (`--emit-cpp` + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

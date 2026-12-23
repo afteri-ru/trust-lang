@@ -3,7 +3,7 @@
 # FILLING `... expr ...` обязан быть ПОСЛЕДНИМ элементом списка.
 @main() := {
     v:Int32[5] := [... 42 ..., 2,];
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: array elements: '...' must be the last element

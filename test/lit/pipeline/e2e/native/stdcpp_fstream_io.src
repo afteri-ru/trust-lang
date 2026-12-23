@@ -17,7 +17,7 @@
     l1 : std::string := getline(r);
     rest : std::string := readAll(r);
     @print("[{}][{}]\n", l1, rest);
-    @return 0;
+    return 0;
 };
 
 # GEN: stdcpp_fstream_io_main_(

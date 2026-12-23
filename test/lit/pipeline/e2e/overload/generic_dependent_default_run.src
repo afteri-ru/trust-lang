@@ -15,7 +15,7 @@
 @main():Int32 := {
     box : Box<Int32> := Box();
     @print("{} {}\n", pick(:Int32(5)), box.first(:Int32(7)));
-    @return 0;
+    return 0;
 }
 # GEN: pick<int32_t>(
 # CHECK: 5 7

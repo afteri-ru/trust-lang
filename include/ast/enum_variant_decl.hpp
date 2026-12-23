@@ -1,7 +1,7 @@
 #pragma once
 
 // Синтаксическая классификация DictLiteral как ОБЪЯВЛЕНИЯ sum-типа `:Enum`/`:Variant`.
-// ЕДИНЫЙ владелец правила (R2): постфикс `(...):Enum/:Variant` — объявление, префикс `:Enum(...)` —
+// ЕДИНЫЙ владелец правила ([fact.single-derivation]): постфикс `(...):Enum/:Variant` — объявление, префикс `:Enum(...)` —
 // type-call (значение). Имя категории берётся из единственного источника `type_category`.
 
 #include "ast/ast_nodes.hpp"

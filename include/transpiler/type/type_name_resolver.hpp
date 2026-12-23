@@ -27,10 +27,10 @@ class TypeNameResolver {
     std::optional<std::string> emitTypeName(TypeId type_id);
     std::optional<std::string> emitTypeName(QualType state);
     /// C++-имя типа из AST-аннотации. `nullopt` — узел не является аннотацией типа (нет факта);
-    /// неразрешённая/невыразимая аннотация — ICE (R62).
+    /// неразрешённая/невыразимая аннотация — ICE ([codegen.not-validator]).
     std::optional<std::string> emitTypeNameForNode(const AstNodeBase* type_node);
     using CppTypeName = std::pair<std::string, std::string_view>;
-    /// C++-имя типа или ICE (R62: невыразимый тип в валидной программе недостижим).
+    /// C++-имя типа или ICE ([codegen.not-validator]: невыразимый тип в валидной программе недостижим).
     CppTypeName resolveCppTypeId(TypeId type_id);
     CppTypeName resolveCppTypeId(QualType state);
 

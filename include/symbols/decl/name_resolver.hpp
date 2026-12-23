@@ -37,23 +37,23 @@ struct ResolveOptions {
 struct UsingResolveResult {
     Symbol* symbol = nullptr;
     std::string qualifiedText; ///< квалифицированное trust-имя попадания (пусто при слиянии наборов)
-    bool ambiguous = false; ///< несколько не-callable целей в одном скоупе
+    bool ambiguous = false;    ///< несколько не-callable целей в одном скоупе
 };
 
 /// ЕДИНСТВЕННАЯ точка финализации «символа как значения» перед кодогеном: у функции обязан быть
 /// непустой набор перегрузок (представитель) и namespace-путь у каждой перегрузки (запись — в
-/// едином реестре `CallableRegistry`, R68/D-C2).
+/// едином реестре `CallableRegistry`, [call.single-entity-and-axes]/D-C2).
 void ensureOverloadView(Symbol& symbol, std::string_view namespacePath, CallableRegistry& callables);
 
 class NameResolver {
   public:
-    NameResolver(ScopeStack& scopes, AliasRegistry& aliases, ModuleSurface& surface, ImportSiteRegistry& imports, ModuleContext& module,
-                 SymbolArena& arena, const StorageKeyFactory& keys, CallableRegistry* callables = nullptr);
+    NameResolver(ScopeStack& scopes, AliasRegistry& aliases, ModuleSurface& surface, ImportSiteRegistry& imports, ModuleContext& module, SymbolArena& arena,
+                 const StorageKeyFactory& keys, CallableRegistry* callables = nullptr);
     /// Перепривязать зоны после перемещения таблицы.
-    void rebind(ScopeStack& scopes, AliasRegistry& aliases, ModuleSurface& surface, ImportSiteRegistry& imports, ModuleContext& module,
-                SymbolArena& arena, const StorageKeyFactory& keys) noexcept;
+    void rebind(ScopeStack& scopes, AliasRegistry& aliases, ModuleSurface& surface, ImportSiteRegistry& imports, ModuleContext& module, SymbolArena& arena,
+                const StorageKeyFactory& keys) noexcept;
 
-    /// Реестр записей вызываемых сущностей (единый контейнер, R68/D-C2); не владеет.
+    /// Реестр записей вызываемых сущностей (единый контейнер, [call.single-entity-and-axes]/D-C2); не владеет.
     void setCallables(CallableRegistry* callables) noexcept { m_callables = callables; }
 
     /// Резолв простого имени от текущего скоупа вверх. Скоупы не мутируются;
@@ -100,7 +100,7 @@ class NameResolver {
     ModuleContext* m_module;
     SymbolArena* m_arena;
     const StorageKeyFactory* m_keys;
-    /// Единый реестр записей вызываемых сущностей (R68/D-C2); не владеет (ставится SymbolTable).
+    /// Единый реестр записей вызываемых сущностей ([call.single-entity-and-axes]/D-C2); не владеет (ставится SymbolTable).
     CallableRegistry* m_callables = nullptr;
 };
 

@@ -6,14 +6,14 @@
 # член/метод — через `.` (форма `(*ref).field` строго поддержана).
 A ::= :Class{
     x:Int32 := 1;
-    f():Int32 := { @return 2; };
+    f():Int32 := { return 2; };
 };
 
-mk():A := { @return A(); };
+mk():A := { return A(); };
 
 @main():Int32 := {
     @print("{} {}", (mk()).x, (mk()).f());
-    @return 0;
+    return 0;
 };
 # CHECK: (mk()).x
 # CHECK: (mk()).f()

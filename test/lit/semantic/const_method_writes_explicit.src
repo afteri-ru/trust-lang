@@ -8,13 +8,13 @@ C ::= :Class {
         self.x = self.x + 1;
         self.x += 1;
         $0.x = 5;
-        @return self.x;
+        return self.x;
     };
 };
 
 @main(): Int32 := {
     c : C := C();
-    @return c.bump();
+    return c.bump();
 };
 # CHECK: error: const method 'bump' writes field 'x', which is not marked '@[mutable@]'
 # CHECK-NOT: make executable failed

@@ -18,7 +18,7 @@ namespace trust {
 
 class Context;
 
-/// Семантические пост-проверки AST (R55): вызываются также вне семантического прохода
+/// Семантические пост-проверки AST ([diag.layer-matches-check]): вызываются также вне семантического прохода
 /// в parse-only режиме (`reportUnhandledAttributes`).
 void reportUnhandledAttributes(Context& ctx, const std::vector<AstNodePtr>& roots);
 void reportThrowNotException(Context& ctx, const std::vector<AstNodePtr>& roots);

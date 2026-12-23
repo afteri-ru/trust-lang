@@ -11,13 +11,13 @@
 
 //--- main.src
 \lib(answer);
-@main():Int32 := { @return answer() - 1; };
+@main():Int32 := { return answer() - 1; };
 
 //--- lib.src
 \lib;
 answer():Int32 := {
     @_CHECK_AREA_(function, error);
-    @return 1;
+    return 1;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -1,7 +1,7 @@
 // test/unit/transpiler/type_name_render_test.cpp
 // Контракт «кто рендерит C++-имя типа» для каждого TypeDataKind.
 //
-// Два слоя (оба в codegen — R37 вынес C++-рендеринг из `types`):
+// Два слоя (оба в codegen — [target.facts-owner] вынес C++-рендеринг из `types`):
 //   * transpiler/type/cpp_type_renderer.cpp::CppTypeRenderer::render - номинальное C++-имя из данных реестра;
 //   * transpiler/type/type_name_resolver.cpp::resolveCppTypeId - кодоген-политика (include on-use,
 //     used-type, диагностика, явный отказ для абстрактных контейнеров).
@@ -189,7 +189,7 @@ const std::array<Row, std::variant_size_v<TypeData>> kRows{{
     {TypeDataKind::kEnum, "kEnum", makeEnum, {"RenderColor", "RenderColor", "", {}, true}},
     {TypeDataKind::kVariant, "kVariant", makeVariant, {"RenderValue", "RenderValue", "", {}, true}},
     // Инстанс нативного шаблона: с унификацией шаблонного пути C++-имя строит ОБЩИЙ рендерер
-    // (`cppTemplate` владельца-маркера + типовые аргументы), как и кодоген-слой (R15).
+    // (`cppTemplate` владельца-маркера + типовые аргументы), как и кодоген-слой ([builtin.contract-not-implementation]).
     {TypeDataKind::kNativeTemplate,
      "kNativeTemplate",
      makeNativeTemplate,
@@ -278,7 +278,7 @@ TEST_F(TypeNameRenderTest, RendererAndResolverContractPerKind) {
 
         // Кодоген-политика (transpiler).
         if (!row.expected.resolver.has_value()) {
-            // Вид без C++-имени в позиции типа — нарушение контракта семантики (R55/R62): ICE.
+            // Вид без C++-имени в позиции типа — нарушение контракта семантики ([diag.layer-matches-check]/[codegen.not-validator]): ICE.
             EXPECT_THROW((void)resolve(*m_types, m_ctx, id), ice::InternalCompilerError) << row.label;
             continue;
         }

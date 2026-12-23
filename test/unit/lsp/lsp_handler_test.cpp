@@ -603,7 +603,7 @@ TEST_F(TrustLspTest, HandleDefinition_ReferenceToImportedFunction) {
     EXPECT_NE(resp["result"]["uri"].get<std::string>().find("lib.src"), std::string::npos) << resp.dump();
     EXPECT_EQ(resp["result"]["range"]["start"]["line"].get<int>(), 2) << resp.dump();
 }
-// R50/LSP: публикация — единый механизм по URI файла записи. Диагностика, выданная в ДРУГОМ
+// [diag.expansion-provenance]/LSP: публикация — единый механизм по URI файла записи. Диагностика, выданная в ДРУГОМ
 // файле прогона (модуль), уходит в URI своего файла, а не отбрасывается фильтром «текущий файл».
 TEST_F(TrustLspTest, HandleDidOpen_PublishesDiagnosticsForOtherFiles) {
     std::ofstream(tmpDir + "/lib.src") << "\\lib;\nbad : UnknownType := _;\n";

@@ -14,6 +14,6 @@ make_number(): @[reftype("shared")@] SharedObj := %legacy::make_number...;
 
 @main(): Int32 := {
   o : @[reftype("shared")@] SharedObj := make_number();
-  @return 0;
+  return 0;
 };
 # CHECK: legacy::make_number()

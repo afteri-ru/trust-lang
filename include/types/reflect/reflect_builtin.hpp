@@ -80,7 +80,7 @@ constexpr std::size_t reflectArity(ReflectId id) noexcept {
 }
 
 /// Поверхностное имя без reserved-обёртки: "_data_members_of_" → "fields".
-/// Предикат reserved-пространства - единый `utils::isCompilerReservedName` (R1).
+/// Предикат reserved-пространства - единый `utils::isCompilerReservedName` ([fact.owner]).
 constexpr std::string_view reflectSurfaceName(std::string_view name) noexcept {
     if (utils::isCompilerReservedName(name)) {
         return name.substr(1, name.size() - 2);

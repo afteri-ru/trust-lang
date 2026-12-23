@@ -27,10 +27,10 @@ MIR — analysis/verification IR (CFG-over-places): структура тела 
 - **`PlaceId`/`PlaceTable<Key>`** — плотные стабильные идентификаторы мест; порядок = порядок
   регистрации (параметры → блоки/элементы → …), поэтому кодирование solver'а байт-стабильно.
 - **MIR строится ровно один раз** (`buildMir`); flow-анализы и верификатор получают готовый `MirModule`.
-- **⚠ `HotnessModel` — read-model, не факт MIR:** `computeHotness` читает готовый `MirModule` и HIR-корни (R2):
+- **⚠ `HotnessModel` — read-model, не факт MIR:** `computeHotness` читает готовый `MirModule` и HIR-корни ([fact.single-derivation]):
   функция горячая при наличии обратного ребра CFG (цикла); подсказки `@[hot@]`/`@[cold@]` — факт ОБЪЯВЛЕНИЯ и
   читаются со ВСЕХ `FuncDecl`-узлов HIR (подсказка на forward-объявлении не теряется), `@[cold@]` приоритетнее
-  при конфликте разных узлов; обход блоков в порядке `id` (R42). Потребитель — `optimize` (cost-model), MIR не
+  при конфликте разных узлов; обход блоков в порядке `id` ([determinism.reproducibility]). Потребитель — `optimize` (cost-model), MIR не
   мутируется.
 
 ## Relations

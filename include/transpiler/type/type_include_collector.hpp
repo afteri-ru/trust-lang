@@ -33,7 +33,7 @@ class TypeIncludeCollector {
     void emitCollectedIncludes(MapperFile output_idx);
 
   private:
-    /// Регистрация POD-проверки при первом использовании типа (R42: порядок объявлений).
+    /// Регистрация POD-проверки при первом использовании типа ([determinism.reproducibility]: порядок объявлений).
     void recordStructPodAssert(TypeId id);
     /// Регистрация static_assert интерфейсных границ инстанцированного native-шаблона.
     void recordNativeInterfaceAsserts(TypeId id);

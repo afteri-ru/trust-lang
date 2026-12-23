@@ -10,10 +10,10 @@
 Counter ::= :Class {
     base: Int32 := 0;
     cd(k: Int32): Int32 := {
-        if (k <= 0) { @return 0; };
-        @return self.cd(k - 1) + 1;
+        if (k <= 0) { return 0; };
+        return self.cd(k - 1) + 1;
     };
 };
-@main(): Int32 := { c := Counter(); @print("{}\n", c.cd(5)); @return 0; };
+@main(): Int32 := { c := Counter(); @print("{}\n", c.cd(5)); return 0; };
 
 # GEN: (*this)).cd(

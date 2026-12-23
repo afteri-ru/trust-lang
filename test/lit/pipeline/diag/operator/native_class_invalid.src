@@ -4,5 +4,5 @@
 Str2 ::- %std::string {
     _frob_(o: Str2): Str2 := ...;
 };
-@main() := { @return 0; }
+@main() := { return 0; }
 # CHECK: error: system name '_frob_' is reserved; only registered operator system functions may be declared

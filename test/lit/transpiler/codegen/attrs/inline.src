@@ -2,16 +2,16 @@
 
 # `@[inline@]` — C++-ключевое слово-спецификатор (не [[gnu::]]): эмитится `inline` в спецификаторах
 # объявления функции (free/method). `@[always_inline@]`/`@[noinline@]` — GNU-подсказки, сосуществуют.
-@[inline@] fast(x:Int32):Int32 := { @return x; };
+@[inline@] fast(x:Int32):Int32 := { return x; };
 # CHECK: inline {{.*}} int32_t fast(int32_t x)
 
-@[inline@] @[always_inline@] both(x:Int32):Int32 := { @return x; };
+@[inline@] @[always_inline@] both(x:Int32):Int32 := { return x; };
 # CHECK: {{\[\[}}gnu::always_inline{{\]\]}} inline {{.*}} int32_t both(int32_t x)
 
 : C ::= :Class{
-    @[inline@] m(x:Int32):Int32 := { @return x; };
-    @[always_inline@] ai(x:Int32):Int32 := { @return x; };
-    @[noinline@] ni(x:Int32):Int32 := { @return x; };
+    @[inline@] m(x:Int32):Int32 := { return x; };
+    @[always_inline@] ai(x:Int32):Int32 := { return x; };
+    @[noinline@] ni(x:Int32):Int32 := { return x; };
 };
 # CHECK: inline {{.*}}m(int32_t x)
 # CHECK: {{\[\[}}gnu::always_inline{{\]\]}} {{.*}}ai(int32_t x)

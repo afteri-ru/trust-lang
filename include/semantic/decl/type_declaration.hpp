@@ -3,7 +3,7 @@
 // Единая зона финализации объявления ИМЕНИ типа: привязка имени в скоупе (символ +
 // Duplicate/AlreadyRegistered + onDeclare-hooks), завершение forward-объявления record,
 // регистрация сигнатуры метода и резолв базового типа. Одна реализация правила на все
-// конструкторы типов (alias/enum/variant/record/native class) — R1/R2/R53.
+// конструкторы типов (alias/enum/variant/record/native class) — [fact.owner]/[fact.single-derivation]/[antipatterns.forbidden].
 
 #include "ast/ast_nodes.hpp"
 #include "location/location.hpp"
@@ -58,7 +58,7 @@ bool completeForwardTypeName(AnalysisContext& actx, NameResolutionPass& core, st
 std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owner, const MethodKey& key, FuncDecl& f, const TemplateBinders& binders,
                                               std::string_view what, std::string_view displayName, bool isVirtual);
 
-/// ЕДИНЫЙ конструктор записи `CallableOverload` по объявлению-функции (R68): все
+/// ЕДИНЫЙ конструктор записи `CallableOverload` по объявлению-функции ([call.single-entity-and-axes]): все
 /// decl-производные факты (параметры, const/virtual/final, доступ, binders, нативность, forward)
 /// собираются здесь — символ и MethodTable пишут в реестр одну и ту же запись.
 [[nodiscard]] CallableOverload callableRecordOfFuncDecl(const AttrPool& attrs, const FuncDecl& f, TypeId signature);
@@ -72,7 +72,7 @@ bool registerMemberOperator(AnalysisContext& actx, TypeId owner, const MethodKey
 /// Аналитические метки метода объявления (`@[dependent@]`/`@[releases@]`/`@[container@]`):
 /// `@[container@]` — только шаблон типа; `@[releases@]` — метод любого типа (контейнера или класса),
 /// безусловно сбрасывающий зависимое состояние получателя; `@[dependent@]`/`@[releases@]` пишутся в
-/// `TypeAnnotationFacts` по `DeclId` объявления (оператор-метод тоже несёт реальный `DeclId`, R68,
+/// `TypeAnnotationFacts` по `DeclId` объявления (оператор-метод тоже несёт реальный `DeclId`, [call.single-entity-and-axes],
 /// но метка на операторе не имеет семантики — атрибуты диагностируются по `m_isOperator`).
 void applyMethodAnalyticAttrs(AnalysisContext& actx, const FuncDecl& f, std::string_view displayName);
 

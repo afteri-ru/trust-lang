@@ -2,6 +2,6 @@
 # TL-4003: экспорт generic-декларации — явная диагностика (символ C++-ABI обязан быть конкретным).
 \std();
 @[export("concrete::id")@]
-<T> id(x: T): T := { @return x; };
-@main(): Int32 := { @return 0; };
+<T> id(x: T): T := { return x; };
+@main(): Int32 := { return 0; };
 # CHECK: error: native export of a template declaration is not supported

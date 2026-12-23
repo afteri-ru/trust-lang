@@ -2,8 +2,8 @@
 
 # Метод-элемент литерального образца (`v():Int32`) грамматикой пока не поддержан: элемент-вызов
 # даёт ЯВНУЮ ошибку образца (а не молчаливый пропуск). Методы выражаются образцом-классом (`<~ :T`).
-:Dog ::= :Class{ v():Int32 := { @return 1; }; };
+:Dog ::= :Class{ v():Int32 := { return 1; }; };
 
-@main() := { d := :Dog(); c := d ~~ (v(),); @return 0; }
+@main() := { d := :Dog(); c := d ~~ (v(),); return 0; }
 
 # CHECK: error: unsupported element in a structural pattern: only field members ('name', 'name: Type') are allowed; methods are declared by a class/interface pattern ('<~ :T')

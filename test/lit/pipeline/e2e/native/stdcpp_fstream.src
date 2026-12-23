@@ -6,7 +6,7 @@
 
 use(f: @[reftype("ref")@] std::ifstream^, o: @[reftype("ref")@] std::ofstream^): Bool := {
     o.flush();
-    @return f.is_open();
+    return f.is_open();
 };
 # CHECK: (o).flush()
 # CHECK: (f).is_open()

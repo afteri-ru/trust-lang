@@ -10,7 +10,7 @@
 @[func_const@]
 f(x: Int32): Int32 := {
     s : String := "a";
-    @return x;
+    return x;
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

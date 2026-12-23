@@ -108,7 +108,7 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     registerBuiltinType(z, type::FileDeleter, Group::kDeleterPolicy, 2);
 
     // Runtime symbols (целевые факты: C++-символ + заголовки trust-runtime) вынесены в компонент
-    // `target` (`target/runtime_symbols.hpp`, единый X-macro источник); ядро типов их не хранит (R37).
+    // `target` (`target/runtime_symbols.hpp`, единый X-macro источник); ядро типов их не хранит ([target.facts-owner]).
 
     // Ellipsis types
     registerBuiltinType(z, type_category::EllipsisAny, Group::kEllipsis, 1);
@@ -221,7 +221,7 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // пользовательским `Vector<Int64>` (дефолт-филл до 2 аргументов после загрузки `.src`).
     const TypeId shapeAlloc = z.interner.getOrCreateNativeTemplateType(allocatorTplId, {int64Id});
     const TypeId shapeVec = z.interner.getOrCreateNativeTemplateType(vectorId, {int64Id, shapeAlloc});
-    // R68: программный core-метод получает синтетическую идентичность (DeclId) — целевое имя
+    // [call.single-entity-and-axes]: программный core-метод получает синтетическую идентичность (DeclId) — целевое имя
     // `shape` регистрируется в `DeclCppFacts` (seed в Pipeline/тестовом фикстуре).
     EXPECT(builtinTensorShapeDeclId(/*sparse=*/false) != builtinTensorShapeDeclId(/*sparse=*/true) && "builtin tensor shape synthetic DeclId collision");
     z.methods.addMethod(tensorId, "shape^", z.interner.getOrCreateFunctionType(shapeVec, {}), builtinTensorShapeDeclId(/*sparse=*/false), {}, {}, {},
@@ -229,7 +229,7 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     z.methods.addMethod(sparseTensorId, "shape^", z.interner.getOrCreateFunctionType(shapeVec, {}), builtinTensorShapeDeclId(/*sparse=*/true), {}, {}, {},
                         Visibility::Public);
     // Shape-зависимые tensor-методы (`sum`/`matmul`/`reshape`/…): обычные методы абстрактных
-    // `:Tensor`/`:SparseTensor` в `MethodTable` (R65: кандидаты — проекции владельцев, выбор —
+    // `:Tensor`/`:SparseTensor` в `MethodTable` ([call.single-resolver]: кандидаты — проекции владельцев, выбор —
     // общий `resolveCall`). Сигнатура зависит от статической формы и аргументов, поэтому запись
     // помечена `signatureDependent` (прототип `Auto(...) -> Auto`); конкретную сигнатуру вычисляет
     // единый вычислитель семантики (`semantic/typer/tensor_method_signature`) в общем method-пути.

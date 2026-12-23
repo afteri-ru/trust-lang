@@ -6,18 +6,18 @@
 
 \std();
 n := 0;
-@func next():Int32 {
+func next():Int32 {
     n += 1;
-    @return n;
+    return n;
 };
 
-@func f(a:Int32, b:Int32, c:Int32, d:Int32):Void { @print("{}\n", a); };
+func f(a:Int32, b:Int32, c:Int32, d:Int32):Void { @print("{}\n", a); };
 
 @main() := {
     v:Int32[5] := [1, 2, ... 7 ...,];
     b:Int32[3] := [9, ... next() ...,];
     f(1, ... 7 ...);
-    @return 0;
+    return 0;
 }
 
 # CHECK: std::array<int32_t, 5> v = std::array<int32_t, 5>{1, 2, 7, 7, 7};

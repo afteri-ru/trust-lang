@@ -34,7 +34,7 @@
   compile-time инварианты строки; `stageBodyFor` удалён.
 - **Чистота контракта:** C++-специфичные входы (`representations`, `packageHeaderOf`, `mainHeaderInput`,
   `mainModuleIsMultiModule`) перенесены из `StageContext`/`BackendRequest` в `CppTarget`.
-- **C++-вывод целиком в плагине (R60):** проекция заголовка и пакетная эмиссия — `CppCodegenOps::generatePackage`;
+- **C++-вывод целиком в плагине ([backend.boundary-by-tool]):** проекция заголовка и пакетная эмиссия — `CppCodegenOps::generatePackage`;
   host готовит семантические данные (`buildCppHeaderInput`), пути и запись; `body_in_module_header`/
   `emit_cpp_header`/`emit_cpp_unit` как host-ABI удалены; целевые C++-факты плагин пишет через
   `BackendServices::targetFacts`.
@@ -42,7 +42,7 @@
   `smtOps`/`require*Ops`), полнота таблиц рядом с определениями структур, `BACKEND_ABI_PAYLOAD_TYPES` —
   единственный источник fingerprint; `BackendRegistry` инъектируется в `Pipeline`/`BackendServices`, единая
   fail-closed проверка `requireAvailable`; ABI-поля унифицированы в camelCase.
-- **Единая запись артефактов (R40):** host-сервис `writeTextArtifact` (`.smt2`/`.smt2.map`/сертификат);
+- **Единая запись артефактов ([artifacts.source-map]):** host-сервис `writeTextArtifact` (`.smt2`/`.smt2.map`/сертификат);
   плагины файлов сами не пишут; `backend/emit.cpp` разнесён: emit-вывод — `run/emit_output.{hpp,cpp}`.
 - **Контрактные тесты:** валидатор ABI (новые имена), стадии, `verify-only` без `.smt2`, `Solver`/`Verify`.
 
@@ -62,7 +62,7 @@
 - **Единый владелец артефактов:** `PipelineResult` содержит `backend::StageOutputs artifacts` (композиция);
   потребители читают `artifacts.cpp/llvm/smt`; `CodegenRequest` больше не дублирует `deferSave`
   (единственный владелец — `CppTarget::deferSave`).
-- **Закрытие контракта и инфраструктура:** R40 согласован с R60 (оркестратор владеет target-путём/source-map,
+- **Закрытие контракта и инфраструктура:** [artifacts.source-map] согласован с [backend.boundary-by-tool] (оркестратор владеет target-путём/source-map,
   стадия пишет через host-сервисы; `Solver` владеет планом SMT, `Verify` потребляет `StageOutputs::smt`);
   `abi_fingerprint` покрывает все payload-структуры ABI; compile-time `static_assert`-инварианты таблицы
   стадий; типизированные аксессоры слотов (`StageContext::require*`, `BackendRequest::require*`) убрали дубли
@@ -89,7 +89,7 @@
   `:Char(0x61)`; N4 — подавление каскада при невалидной сигнатуре.
 
 ### Унификация шаблонов и деструкторы (T1–T5)
-- **Единый валидатор типовых аргументов шаблонов (R2):** арность (с учётом объявленных дефолтов) и границы
+- **Единый валидатор типовых аргументов шаблонов ([fact.single-derivation]):** арность (с учётом объявленных дефолтов) и границы
   (`<T:Bound>`) проверяются ОДНИМ входом `validateTemplateArgs` (`types/call/template_bound.hpp`) для record-
   и native-шаблонов; двойная процедура в резолвере удалена.
 - **Обобщённый CTAD шаблона-типа:** `deduceNativeTemplateCtorInstance` (`types/call/template_instance.hpp`)
@@ -143,7 +143,7 @@
   отдельного файла на модуль; интерфейс каждого модуля остаётся по-модульным (`<enc>.hppt`). Рост числа
   единиц трансляции по числу модулей устранён.
 - **Лимит выходных файлов — 128** (`LocationPack::FILE_BITS_OUTPUT` 5→7; выходной индекс хранится напрямую,
-  входной индекс — 10 бит). Контракт представления (R48).
+  входной индекс — 10 бит). Контракт представления ([representation.versioned-with-compiler]).
 - **Внутренние (не экспортируемые) имена — модуль-уникальный суффикс `__<enc>`** вместо C++ anonymous
   namespace: file-private функции/переменные/типы (в т.ч. из `__::`) получают суффикс модуля-владельца —
   изоляция одноимённых внутренних символов при агрегации модулей в один TU.
@@ -173,7 +173,7 @@
 - **Семейная проверка аргументов** разворачивает view-ссылку (`ref`/`ptr`/`rref`/`ptrptr`/`dependent`)
   до pointee, когда аргумент — значение. Открывает `const StrChar&`-параметры (zero-copy).
 - **Импорт нативного класса с аллокатором** через алиас пользователя (`%legacy::SassString`);
-  канонический `StrChar` без аллокатора (R48), allocator-aware тип — через импорт-алиас.
+  канонический `StrChar` без аллокатора ([representation.versioned-with-compiler]), allocator-aware тип — через импорт-алиас.
 
 - **Модуль больше не входит в бинарный ABI.** C++-имя выводится только из области имён
   (`ns::f` → `ns::f`); кодированное имя модуля (``<enc>``) — лишь имя заголовка `<enc>.hpp` и база

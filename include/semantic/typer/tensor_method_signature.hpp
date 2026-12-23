@@ -1,7 +1,7 @@
 #pragma once
 
 // semantic/typer/tensor_method_signature.hpp — ЕДИНЫЙ вычислитель эффективной сигнатуры
-// shape-зависимого tensor-метода (R68: запись `Callable` с `signatureDependent` в `MethodTable`
+// shape-зависимого tensor-метода ([call.single-entity-and-axes]: запись `Callable` с `signatureDependent` в `MethodTable`
 // абстрактных `:Tensor`/`:SparseTensor`). Вычисляет только сигнатуру и диагностическую причину
 // отказа; выбор кандидата и запись `CallSelection` — общий method-путь (`resolveCall`).
 

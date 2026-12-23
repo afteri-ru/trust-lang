@@ -167,6 +167,7 @@ class Options {
         PredefMacros,    ///< `-Whelp-predef-macros` — список предопределённых макросов @_..._
         CheckAreas,      ///< `-Whelp-check-areas` — список синтаксических областей @_CHECK_AREA_
         ReflectBuiltins, ///< `-Whelp-reflect` — список встроенных рефлекторов компилятора `_name_`
+        Keywords,        ///< `-Whelp-keywords` — эффективный список ключевых слов (без `@`)
     };
 
     /// true, если встретилась любая команда справки (`-Whelp` / `-Whelp-dsl` / ... ).

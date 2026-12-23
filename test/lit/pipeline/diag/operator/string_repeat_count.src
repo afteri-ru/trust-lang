@@ -5,6 +5,6 @@
 @main():Int32 := {
     a :StrChar := "a";
     c := a * 1.5;
-    @return 0;
+    return 0;
 };
 # CHECK: error: string repetition '*' requires a string and an integer count

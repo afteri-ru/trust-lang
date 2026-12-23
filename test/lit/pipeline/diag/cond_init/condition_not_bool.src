@@ -9,6 +9,6 @@
 @main():Int32 := {
   a:Any := T();
   if (a ~> :T) { @print("ok\n"); } else { @print("no\n"); };
-  @return 0;
+  return 0;
 }
 # CHECK: error: condition of 'if' must have a logical value (Bool or a boolean-convertible operand), got 'T'

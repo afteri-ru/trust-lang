@@ -12,7 +12,7 @@
 
 //--- main.src
 \dcl_mod(fsqrt);
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- dcl_mod.src
 \dcl_mod;

@@ -212,7 +212,7 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
     // m_args - параметры, m_right - тело, m_type - тип возврата. Имя не регистрируется (семантика).
     if (term->getTermID() == trust::TermID::LAMBDA) {
         // Внутренняя синтетическая метка-имя лямбды: именованный возврат
-        // (`@return v;` → `@_FUNCTION_ ++ v ++`) и валидация метки работают КАК У ОБЫЧНОЙ
+        // (`return v;` → `@_FUNCTION_ ++ v ++`) и валидация метки работают КАК У ОБЫЧНОЙ
         // ФУНКЦИИ (имя = метка возврата). Имя НЕ регистрируется в скоупе и НЕ эмитится как
         // C++-функция (кодоген идёт через emitLambdaExpr). Детерминировано по позиции исходника.
         if (!term->m_mapperRange.isInvalid()) {
@@ -331,7 +331,7 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
         }
         // Нативная привязка-импорт `<name>(...) := %cpp ...;` - АЛИАС имени на внешний
         // C/C++-символ: C++-функция НЕ эмитится, вызовы переписываются на цель.
-        // Нативное имя (без '%') - целевой факт хранилища `DeclCppFacts` (R1).
+        // Нативное имя (без '%') - целевой факт хранилища `DeclCppFacts` ([fact.owner]).
         if (isNativeImportTerm(term->m_right)) {
             m_pendingNativeCppName = nativeTargetName(term->m_right);
             m_bindsNativeCpp = true;
@@ -815,7 +815,7 @@ RecordDecl::RecordDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* c
             }
         }
         // Аргументы-ПАТТЕРНЫ специализации: цель-`m_left` несёт `<…>` (`:Box<:Int32>`). Наличие
-        // паттерна отличает объявление СПЕЦИАЛИЗАЦИИ от первичного шаблона (R1).
+        // паттерна отличает объявление СПЕЦИАЛИЗАЦИИ от первичного шаблона ([fact.owner]).
         if (term->m_left->m_template.has_value()) {
             m_specializationArgs.emplace();
             for (const auto& [aname, aterm] : *term->m_left->m_template) {

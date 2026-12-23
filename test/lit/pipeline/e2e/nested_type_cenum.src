@@ -11,7 +11,7 @@
 @main():Int32 := {
   k : A::K := A::K.Y;
   @print("ok\n");
-  @return 0;
+  return 0;
 }
 
 # GEN: nested_type_cenum_main_(

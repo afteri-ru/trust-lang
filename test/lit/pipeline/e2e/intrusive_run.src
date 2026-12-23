@@ -16,7 +16,7 @@
     @print("n2={}\n", p.use_count());
     q.reset();
     @print("n3={}\n", p.use_count());
-    @return 0;
+    return 0;
 }
 
 # GEN: struct Node : public trust::IntrusiveBase

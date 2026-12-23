@@ -117,7 +117,7 @@ TEST(SrcMapCliReadback, EmitCppProducesReadableMap) {
     }
 }
 
-// R40: range-mapping объявления принадлежит заголовку модуля — из заголовка навигация в `.src`
+// [artifacts.source-map]: range-mapping объявления принадлежит заголовку модуля — из заголовка навигация в `.src`
 // работает, а `.cppt` объявлений не мапит (там name-mapping идентификаторов и диапазоны тел).
 TEST(SrcMapCliReadback, ModuleHeaderOwnsDeclarationMapping) {
     fs::path dir = fs::path(TEST_DATA_DIR) / "src_map_cli_module_header";

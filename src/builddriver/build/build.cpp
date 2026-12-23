@@ -389,9 +389,9 @@ int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inpu
     // Entry-имя — единственная формула `moduleEntryIdent(logical)` (владелец — `location`).
     spec.entryFunctionName = moduleEntryIdent(pipeline.moduleLogicalName(out->mainModuleIndex));
     spec.entryParams = out->artifacts.cpp->entryParams;
-    // Стандарт целевого C++ — из контракта прогона (единственный источник значения, R37).
+    // Стандарт целевого C++ — из контракта прогона (единственный источник значения, [target.facts-owner]).
     spec.cppStandard = pipeline.targetContract().targetInfo().cpp_standard;
-    // Целевое устройство — из того же контракта (R37); отражается в generated C++ build.conf.
+    // Целевое устройство — из того же контракта ([target.facts-owner]); отражается в generated C++ build.conf.
     spec.targetDevice = pipeline.targetContract().targetInfo().device;
     spec.compileMode = opts.compile_mode;
     spec.runtimeLink = opts.runtime_link;

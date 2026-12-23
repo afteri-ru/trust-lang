@@ -5,13 +5,13 @@
 # наследование). C++-проекция — конъюнкция `derived_from` с обязательным комментарием.
 \std();
 
-:Base1 ::= :Class{ a(): Int32 := { @return 1; }; };
-:Base2 ::= :Class{ b(): Int32 := { @return 2; }; };
-:Both ::= :Base1, :Base2{ c(): Int32 := { @return 3; }; };
+:Base1 ::= :Class{ a(): Int32 := { return 1; }; };
+:Base2 ::= :Class{ b(): Int32 := { return 2; }; };
+:Both ::= :Base1, :Base2{ c(): Int32 := { return 3; }; };
 
-<T ~ (:Base1, :Base2)> take(x:T):Int32 := { @return 7; };
+<T ~ (:Base1, :Base2)> take(x:T):Int32 := { return 7; };
 
-@main() := { @print("r={}\n", take(:Both())); @return 0; }
+@main() := { @print("r={}\n", take(:Both())); return 0; }
 
 # GEN: requires ((/* trust-conjunction */ std::derived_from<T, Base1> && std::derived_from<T, Base2>))
 

@@ -4,11 +4,11 @@
 x:Int32 := 5;
 
 @main():Int32 := {
-    @match(x) ~ {
-        @case(1) { y := 1; };
-        @default { y := 0; };
+    match(x) ~ {
+        case(1) { y := 1; };
+        default { y := 0; };
     };
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: type-matching operator '~' requires a type pattern

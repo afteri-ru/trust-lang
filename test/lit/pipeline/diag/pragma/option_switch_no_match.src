@@ -4,7 +4,7 @@
 #
 
 \std();
-@_OPTION_SWITCH_("zzz", "linux", ``a1(): Int32 := { @return 0; };``);
-@main(): Int32 := { @return 0; };
+@_OPTION_SWITCH_("zzz", "linux", ``a1(): Int32 := { return 0; };``);
+@main(): Int32 := { return 0; };
 
 # CHECK: no branch matches selector 'zzz'

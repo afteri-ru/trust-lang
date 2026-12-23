@@ -482,7 +482,7 @@ void FuncDeclAnalyzer::registerFuncSymbol(FuncDecl& func_node, TypeId func_type)
     sym.name = stableSymbolName(func_name);
     sym.type = QualType::fromTypeId(func_type);
     sym.decl = &func_node;
-    // R68/D-C2: запись перегрузки принадлежит единому реестру `CallableRegistry`; символ хранит
+    // [call.single-entity-and-axes]/D-C2: запись перегрузки принадлежит единому реестру `CallableRegistry`; символ хранит
     // только её `CallableId` (= `DeclId`). Метод уже зарегистрирован анализатором типа в
     // MethodTable — запись одна (тот же конструктор), повторно не перезаписываем.
     CallableOverload record = semantic::callableRecordOfFuncDecl(m_actx.ctx().attrs(), func_node, func_type);

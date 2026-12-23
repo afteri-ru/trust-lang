@@ -4,13 +4,13 @@
 # R28: ошибка сужения для вызова/составного выражения/элемента литерала — обычная диагностика
 # с fix-it, БЕЗ ICE (`requiredText` на вычисляемом узле). Также fix-it синтаксически валиден.
 \std();
-f(): Int32 := { @return 300; };
-g(): Float64 := { @return 1.0; };
+f(): Int32 := { return 300; };
+g(): Float64 := { return 1.0; };
 @main(): Int32 := {
     $a : Int8 := f();
     $b : Int8 := f() + 1;
     $xs : Vector<Int32> := [g(),];
-    @return 0;
+    return 0;
 };
 
 # CHECK: error: value of type 'Int32' cannot be narrowed to 'Int8' (use cast :Int8(expr))

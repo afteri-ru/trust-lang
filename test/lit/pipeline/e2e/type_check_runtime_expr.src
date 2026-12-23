@@ -12,7 +12,7 @@
   } catch(e:Error) {
     @print("runtime={}\n", e ~ :Error);
   };
-  @return 0;
+  return 0;
 }
 
 # GEN: type_check_runtime_expr_main_(

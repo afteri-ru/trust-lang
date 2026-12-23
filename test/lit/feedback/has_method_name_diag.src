@@ -6,13 +6,13 @@
 \std();
 
 C ::= :Class {
-    has(k: StrChar): Bool := { @return k == "a"; };
+    has(k: StrChar): Bool := { return k == "a"; };
 };
 
 @main(): Int32 := {
     c : C := C();
     @print("{}\n", c.has("a"));
-    @return 0;
+    return 0;
 };
 # CHECK: error: 'has' is a reserved DSL keyword and cannot be used as an identifier
 # CHECK: note: fix-it: replace with '.has'

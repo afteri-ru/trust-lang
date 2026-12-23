@@ -1,14 +1,14 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Генерируемый C++-constraint из СТРУКТУРНОЙ границы: поле требования переносится
-# (`requires(T p) { ... }`), метод — НЕ переносится (R66: требование-метод может быть
+# (`requires(T p) { ... }`), метод — НЕ переносится ([call.scope-aware-bounds]: требование-метод может быть
 # обеспечено свободной функцией/расширением из области объявления; источник истины — семантика).
 :IView ::= :Class{
     x : Int32 := 5;
-    v():Int32 := { @return 3; };
+    v():Int32 := { return 3; };
 };
 
-<T <~ :IView> f(q:T):Int32 := { @return q.x + q.v(); };
+<T <~ :IView> f(q:T):Int32 := { return q.x + q.v(); };
 
 @main() := { return 0; }
 

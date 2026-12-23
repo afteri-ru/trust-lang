@@ -6,9 +6,9 @@
 
 g(i:Int32):Int32 := {
     if consteval {
-        @return 1;
-    } @else {
-        @return i;
+        return 1;
+    } else {
+        return i;
     };
 };
 # CHECK: if consteval {
@@ -19,6 +19,6 @@ g(i:Int32):Int32 := {
 
 # Условие есть → `if constexpr (...)` (не менялось).
 h(i:Int32):Int32 := {
-    [ true ] constexpr --> { @return 1; }, [ ... ] --> { @return i; };
+    [ true ] constexpr --> { return 1; }, [ ... ] --> { return i; };
 };
 # CHECK: if constexpr (true) {

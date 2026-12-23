@@ -8,14 +8,14 @@
 
 //--- main.src
 \\grp(zzz);
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- grp/a.src
 \\grp\a;
-a_c():Int32 := { @return 1; };
+a_c():Int32 := { return 1; };
 
 //--- grp/b.src
 \\grp\b;
-h():Int32 := { @return 2; };
+h():Int32 := { return 2; };
 
 # CHECK: error: import mask 'zzz' does not match any exported declaration

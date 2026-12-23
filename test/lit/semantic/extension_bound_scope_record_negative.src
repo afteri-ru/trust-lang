@@ -1,11 +1,11 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R66: свободная функция-расширение, видимая только в ДРУГОЙ области (namespace `M`), НЕ
+# [call.scope-aware-bounds]: свободная функция-расширение, видимая только в ДРУГОЙ области (namespace `M`), НЕ
 # удовлетворяет границе типового параметра record-шаблона: проверка идёт в области объявления
 # шаблона (definition-site), без ADL.
 \std();
 
-:IView ::= :Class{ v(): Int32 := { @return 0; }; };
+:IView ::= :Class{ v(): Int32 := { return 0; }; };
 :Impl ::= :Class{ };
 
 N :: {
@@ -13,7 +13,7 @@ N :: {
 };
 
 M :: {
-    v(x: Impl): Int32 := { @return 7; };
+    v(x: Impl): Int32 := { return 7; };
 };
 
 b : N::Box<:Impl> := _;

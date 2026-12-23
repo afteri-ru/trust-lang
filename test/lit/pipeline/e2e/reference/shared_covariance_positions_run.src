@@ -6,16 +6,16 @@
 # Единый владелец правила — `isCovariantRefConversion` (types/type_subtype.hpp): control block
 # сохраняется, динамический тип объекта не срезается.
 \std();
-Base ::= :Class{ @[virtual@] k(): Int32 := { @return 0; }; };
-Der  ::= :Base{ @[override@] k(): Int32 := { @return 9; }; };
-mk(): @[reftype("shared")@] Base := { @return Der(); };
+Base ::= :Class{ @[virtual@] k(): Int32 := { return 0; }; };
+Der  ::= :Base{ @[override@] k(): Int32 := { return 9; }; };
+mk(): @[reftype("shared")@] Base := { return Der(); };
 @main(): Int32 := {
     d : @[reftype("shared")@] Der := Der();
     b : @[reftype("shared")@] Base := d;
     @print("assign={}\n", (*b).k());
     r := mk();
     @print("ret={}\n", (*r).k());
-    @return 0;
+    return 0;
 };
 
 # возврат значения-наследника в shared<Base> — единая фабрика с фактическим типом:

@@ -101,7 +101,7 @@ TypeSystem::TypeSystem(DiagnosticEngine& diag, const Options& opts)
 , m_interner(m_read, m_store, m_names, diag, opts) {
     m_store.resetToBuiltin(builtinCore());
     m_names.setBuiltinCore(m_store.builtinCore());
-    // Seed записей вызываемых сущностей ядра (R68/D-C2): единый реестр прогона. Ядро immutable,
+    // Seed записей вызываемых сущностей ядра ([call.single-entity-and-axes]/D-C2): единый реестр прогона. Ядро immutable,
     // каждый экземпляр получает свою копию записей (reset() возвращает к ней).
     m_callables.resetFrom(builtinCore().callables);
     // Продолжаем интернирование seed-структурных типов (единый TypeId на структуру).
@@ -134,7 +134,7 @@ void TypeSystem::reset() {
     m_templateConditions.clear();
     m_methods.clearBuiltinMethods();
     // Единственная точка инвалидации производных снимков (SemanticModel): снимок, снятый до
-    // reset(), при следующем обращении обнаружит расхождение поколения (R7).
+    // reset(), при следующем обращении обнаружит расхождение поколения ([fact.lazy-projection]).
     ++m_generation;
 }
 

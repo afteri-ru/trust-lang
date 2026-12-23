@@ -90,7 +90,7 @@ class StringInternerBase {
     using Mutex = std::conditional_t<ThreadSafe, std::mutex, NullMutex>;
 
     mutable Mutex m_mutex;
-    std::deque<std::string> m_storage;                         ///< Владелец байтов; адреса стабильны (deque end-insert).
+    std::deque<std::string> m_storage;                                             ///< Владелец байтов; адреса стабильны (deque end-insert).
     std::unordered_set<std::string_view, StringViewHash, std::equal_to<>> m_index; ///< Индекс по строкам m_storage.
 };
 
@@ -144,7 +144,7 @@ class StringInternerScope {
 
 /// RAII-разрешение интернировать в процессный пул ВНЕ компиляции (ручные/тестовые узлы,
 /// синтетика без Context). Отсутствие любого scope — нарушение контракта: `internText()`
-/// не имеет молчаливого процессного fallback (E9/R1).
+/// не имеет молчаливого процессного fallback ([pipeline.process-owner]/[fact.owner]).
 class ManualInternerScope {
   public:
     ManualInternerScope() noexcept

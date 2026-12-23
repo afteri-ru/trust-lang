@@ -6,6 +6,6 @@
 
 \std();
 f(s:StrChar):StrChar := {
-    @return s(1);
+    return s(1);
 };
 # CHECK: error: trust::formatDynamic requires c++20 or newer, but the target C++ standard is c++17

@@ -5,11 +5,11 @@
 # check_stack_limit() перед вызовом.
 
 \std();
-@func recurse(n:Int32):Int32 {
-    @if(n <= 0) {
-        @return 0;
+func recurse(n:Int32):Int32 {
+    if(n <= 0) {
+        return 0;
     };
-    @return recurse(n - 1) + 1;
+    return recurse(n - 1) + 1;
 };
 
 @main() := { @print("d={}\n", recurse(100)); }

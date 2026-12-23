@@ -28,8 +28,8 @@ class TypeSystem;
 
 class TypeResolution {
   public:
-    /// `registry` — WRITER-ссылка реестра типов (E1): канал записи резолвера (интернирование
-    /// реф-типов и т.п.). Передаётся явно, а не через `Context` (R12).
+    /// `registry` — WRITER-ссылка реестра типов ([types.owner-of-form]): канал записи резолвера (интернирование
+    /// реф-типов и т.п.). Передаётся явно, а не через `Context` ([layer.owner-transfer]).
     TypeResolution(Context& ctx, TypeSystem& registry, const SymbolTable& symbols, const NamespaceScope& namespaces);
 
     // Скоуп типовых параметров шаблона: параметры должны регистрироваться во ВНЕШНЕМ скоупе,
@@ -67,7 +67,7 @@ class TypeResolution {
     [[nodiscard]] TypeId typeNameOfSymbol(const Symbol& sym) const;
     /// Узел-объявление типа, к которому относится доверенный тип (nullptr - не доверенный).
     [[nodiscard]] const AstNodeBase* trustTypeDeclOf(TypeId typeId) const;
-    /// Узел-объявление по `TypeId` (якорь `typeDeclarationId`, R66); nullptr — объявления нет
+    /// Узел-объявление по `TypeId` (якорь `typeDeclarationId`, [call.scope-aware-bounds]); nullptr — объявления нет
     /// (builtin/синтетический тип или фрагмент AST отсутствует).
     [[nodiscard]] const AstNodeBase* declarationNodeOf(TypeId typeId) const;
     /// Функциональный тип по сигнатуре объявления (вход `getOrCreateFunctionType`).
@@ -86,7 +86,7 @@ class TypeResolution {
     [[nodiscard]] bool isResolvedTypeSetNode(const AstNodeBase& node) const { return m_typeSetNodes.contains(&node); }
     void markTypeSetType(const AstNodeBase& node) const { m_typeSetNodes.insert(&node); }
 
-    /// WRITER-ссылка реестра типов (E1): резолвер — часть зоны записи (интернирует реф-типы).
+    /// WRITER-ссылка реестра типов ([types.owner-of-form]): резолвер — часть зоны записи (интернирует реф-типы).
     [[nodiscard]] TypeSystem& registry() const noexcept { return m_registry; }
 
   private:

@@ -7,7 +7,7 @@
 
 //--- main.src
 \lib();
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib.src
 \lib {
@@ -15,6 +15,6 @@
         f():Int32 := ...;
     };
 };
-f():Int32 := { @return 1; };
+f():Int32 := { return 1; };
 
 # CHECK: non-public block ('__::') is not allowed in the file interface

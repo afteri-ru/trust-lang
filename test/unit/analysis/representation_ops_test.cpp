@@ -1,5 +1,5 @@
 // test/unit/analysis/representation_ops_test.cpp
-// R63: нейтральный каталог операций представления — полнота, владелец, матрица
+// [representation.operation-catalog]: нейтральный каталог операций представления — полнота, владелец, матрица
 // «операция × бэкенд» (C++/LLVM/SMT, per-operation fail-closed) и отображение фактов AST.
 
 #include "analysis/representation_operations.hpp"

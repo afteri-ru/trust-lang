@@ -2,7 +2,7 @@
 
 // Разрешение встроенных рефлекторов (`_name_(...)`) — ЕДИНСТВЕННЫЙ путь вычисления:
 // вызов заменяется материализованным значением (`Literal`/`DictLiteralNode`/`ArrayInit`) либо
-// `ErrorExpr`; факты читаются у владельцев (`TypeStore`/`AttrPool`/`Symbol`/`DeclNodeIndex`, R1).
+// `ErrorExpr`; факты читаются у владельцев (`TypeStore`/`AttrPool`/`Symbol`/`DeclNodeIndex`, [fact.owner]).
 //
 // Модель — «хэндл сущности» (аналог C++26 `std::meta::info`): хэндл-выражения (`type_of_`/`decl_of_`/
 // `member_of_`) задают СУЩНОСТЬ (тип/объявление/член), а запросы (`name_of_`/`annotations_of_`/…)

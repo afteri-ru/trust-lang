@@ -9,12 +9,12 @@
 
 //--- main.src
 \lib();
-@main():Int32 := { f := 5; @return lib::f() - 2; };
+@main():Int32 := { f := 5; return lib::f() - 2; };
 
 //--- lib.src
 \lib;
 lib:: {
-    f():Int32 := { @return 2; };
+    f():Int32 := { return 2; };
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

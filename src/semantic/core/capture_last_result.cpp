@@ -392,7 +392,7 @@ void captureLastResult(std::vector<AstNodePtr>& body, CaptureLastResultContext& 
             continue;
         }
         // Источник - ближайший предшествующий содержательный оператор; CheckAreaStmt (маркер DSL-макроса
-        // `@return`) прозрачен и не разрывает пару источник→потребитель.
+        // `return`) прозрачен и не разрывает пару источник→потребитель.
         size_t srcIdx = i;
         while (srcIdx > 0 && body[srcIdx - 1] && body[srcIdx - 1]->kind() == ParserToken::Kind::CheckAreaStmt) {
             --srcIdx;

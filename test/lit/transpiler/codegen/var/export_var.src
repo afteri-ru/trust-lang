@@ -5,6 +5,6 @@
 @[export("ns::gv")@]
 gv: Int32 := 7;
 
-@main(): Int32 := { @return gv - 7; };
+@main(): Int32 := { return gv - 7; };
 # CHECK: namespace ns {
 # CHECK: int32_t gv = 7;

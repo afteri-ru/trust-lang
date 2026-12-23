@@ -3,6 +3,6 @@
 # Closure-класс generic-лямбды не имеет полей захвата — захваты явно не поддержаны.
 @main() := {
     z := 1;
-    f := <T> [z](x: T): T { @return x; };
+    f := <T> [z](x: T): T { return x; };
 }
 # CHECK: error: a generic lambda with captures is not supported

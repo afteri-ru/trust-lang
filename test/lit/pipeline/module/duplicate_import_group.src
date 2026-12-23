@@ -8,14 +8,14 @@
 //--- main.src
 \\g();
 \\g();
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- g/a.src
 \\g\a;
-fa():Int32 := { @return 1; };
+fa():Int32 := { return 1; };
 
 //--- g/b.src
 \\g\b;
-fb():Int32 := { @return 2; };
+fb():Int32 := { return 2; };
 
 # CHECK-COUNT-1: error: duplicate import of module '\\g' with the same masks in this scope

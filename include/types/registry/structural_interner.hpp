@@ -33,7 +33,7 @@ class StructuralInterner {
   public:
     StructuralInterner(const TypeReadModel& read, TypeStore& store, TypeNameIndex& names, DiagnosticEngine& diag, const Options& opts) noexcept;
 
-    /// Предельная глубина вложенности record-инстанциаций (R26). Цикл (`Rec<T>` внутри `Rec` по
+    /// Предельная глубина вложенности record-инстанциаций ([instantiation.first-class]). Цикл (`Rec<T>` внутри `Rec` по
     /// значению) ловится отдельно по ключу (template, args); этот лимит — защита от патологической
     /// не-циклической вложенности (переполнение стека компилятора).
     static constexpr std::size_t kMaxRecordInstanceDepth = 256;
@@ -119,13 +119,13 @@ class StructuralInterner {
     /// C++-модель неявной инстанциации: специализация — канонический узел, члены-методы
     /// материализуются при ПЕРВОМ доступе и мемоизируются в дескрипторе. No-op, если тип не
     /// специализация, уже материализован или шаблон не определён.
-    /// Доступ закрыт зоной-владельцем: единственный вызывающий — материализатор MethodTable (R26/E1).
+    /// Доступ закрыт зоной-владельцем: единственный вызывающий — материализатор MethodTable ([instantiation.first-class]/[types.owner-of-form]).
     TypeId materializeRecordInstanceMembers(TypeId id);
     /// Эффективная сигнатура метода record-специализации: подстановка типовых аргументов шаблона
-    /// в объявленную сигнатуру (проекция `MethodRef`; R68/D-C2). Не-специализация/нет mapping — `as is`.
+    /// в объявленную сигнатуру (проекция `MethodRef`; [call.single-entity-and-axes]/D-C2). Не-специализация/нет mapping — `as is`.
     [[nodiscard]] TypeId substituteRecordInstanceSignature(TypeId instanceType, TypeId declaredSignature);
 
-    /// Кадр стека сборки инстанциаций (R26): (шаблон, типовые аргументы), форма которых
+    /// Кадр стека сборки инстанциаций ([instantiation.first-class]): (шаблон, типовые аргументы), форма которых
     /// строится В ДАННЫЙ МОМЕНТ. Запись инстанциации в таблицу интернирования происходит ПОСЛЕ
     /// подстановки типов полей, поэтому повторный вход с тем же ключом до регистрации — цикл.
     struct InstanceFrame {
@@ -158,7 +158,7 @@ class StructuralInterner {
     /// named-параметры владельца — по ИНДЕКСУ, абстрактный sentinel `TemplateParam` (встроенные
     /// шаблоны) — единственный аргумент; тип-цель без типовых параметров возвращается как есть;
     /// невозможно подставить (число аргументов не совпало) — INVALID. ЕДИНАЯ логика для
-    /// `instantiateNativeTemplateMethod` и `instantiateNativeTemplateMemberType` (R1/R2).
+    /// `instantiateNativeTemplateMethod` и `instantiateNativeTemplateMemberType` ([fact.owner]/[fact.single-derivation]).
     TypeId substituteNativeTemplateArgs(TypeId canonical, const std::vector<TypeId>& args, TypeId target);
 
     const TypeReadModel& m_read;
@@ -166,7 +166,7 @@ class StructuralInterner {
     TypeNameIndex& m_names;
     DiagnosticEngine& m_diag;
     const Options& m_opts;
-    /// Стек строящихся инстанциаций (R26: защита от циклов и лимит глубины).
+    /// Стек строящихся инстанциаций ([instantiation.first-class]: защита от циклов и лимит глубины).
     std::vector<InstanceFrame> m_instanceStack;
     /// Ключи циклических инстанциаций, о которых диагностика уже выдана: повторный запрос
     /// (аннотация резолвится несколькими проходами) возвращает INVALID без второй диагностики.

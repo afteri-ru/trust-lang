@@ -17,7 +17,7 @@
 - **⚠ `.trust-format` — ЕДИНЫЙ владелец разбора — здесь:** файл читают и компиляторный конвейер
   (эффективный список keywords: `pipeline/dsl`), и инструмент форматирования (`formatter`),
   но второго парсера файла нет. Аналог Cargo/clang-format: проектную конфигурацию читает драйвер,
-  ядро получает разрешённые ДАННЫЕ (R19/R39). `pipeline` НЕ зависит от `formatter`.
+  ядро получает разрешённые ДАННЫЕ ([pipeline.declarative]/[backend.no-reanalysis]). `pipeline` НЕ зависит от `formatter`.
 
 - **Единый CLI: arity-aware `parseDriverArgs`.** Каждый бинарник объявляет СВОЮ таблицу (enum +
   `vector<DriverOption>` + switch); парсер съедает ровно заявленную арность, поэтому повторяемые `-l/-L` не
@@ -30,7 +30,7 @@
 - **`-f<name>=<value>` — значение небулевой поведенческой опции:** `-f<name>`/`-fno-<name>` остаются булевыми;
   для не-Flag опции `=` обязателен (иначе ошибка).
 - **`--target-device=<cpu|gpu>` — нейтральная опция целевого устройства:** значение переносится в целевой
-  контракт (`TargetInfo::device`, R37) и отражается в generated C++ (`-DTRUST_TARGET_DEVICE_<DEVICE>` в
+  контракт (`TargetInfo::device`, [target.facts-owner]) и отражается в generated C++ (`-DTRUST_TARGET_DEVICE_<DEVICE>` в
   build.conf, не-default); словарь `cpu|gpu`, валидация в `parseCommandLine` (тихого fallback нет).
 - **Лимит ошибок** — поведенческая опция (`PipelineOpts::error_limit`, 0 = без лимита), НЕ severity.
 - **`--diagnostics-format=<text|json|sarif>`** — поведенческая опция вывода (НЕ анализ): строка, валидация в

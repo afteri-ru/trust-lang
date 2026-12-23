@@ -6,13 +6,13 @@ Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 
 g(c:Color):Int32 := {
     y := 0;
-    @match(c) == {
-        @case(Color.RED) { y = 1; };
+    match(c) == {
+        case(Color.RED) { y = 1; };
     };
-    @return y;
+    return y;
 };
 
-@main():Int32 := { @return g(Color.BLUE); };
+@main():Int32 := { return g(Color.BLUE); };
 # CHECK-NOT: warning: match on enum
 # CHECK-NOT: error: match on enum
 # CHECK: RED

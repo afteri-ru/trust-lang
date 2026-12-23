@@ -9,7 +9,7 @@
     x := 3;
     y : Int32 := iif(x > 0, 10, 20);
     @print("{}\n", y);
-    @return 0;
+    return 0;
 };
 # GEN: (x > 0) ? 10 : 20
 # GEN-NOT: _iif_

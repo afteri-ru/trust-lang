@@ -5,12 +5,12 @@
 \std();
 \exceptions();
 
-:IV ::= :Class{ v():Int32 := { @return 1; }; };
+:IV ::= :Class{ v():Int32 := { return 1; }; };
 
 @main():Int32 := {
   o:Error := _;
   r := o <~ :IV;
-  @return 0;
+  return 0;
 }
 
 # CHECK: error: runtime interface check '<~' requires a nominal trust type

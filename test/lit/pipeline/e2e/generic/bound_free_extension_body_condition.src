@@ -1,14 +1,14 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 #
-# R66/R59: декларативное условие тела record-шаблона (`T <~ :IView`) проверяется definition-site
+# [call.scope-aware-bounds]/[type-param.bound-single-clause]: декларативное условие тела record-шаблона (`T <~ :IView`) проверяется definition-site
 # провайдером: требование-метод `v` обеспечено type-scope расширением `Impl::v` в области
 # объявления шаблона.
 \std();
 
-:IView ::= :Class{ v(): Int32 := { @return 0; }; };
+:IView ::= :Class{ v(): Int32 := { return 0; }; };
 :Impl ::= :Class{ };
 Impl:: {
-    v(x: Impl): Int32 := { @return 7; };
+    v(x: Impl): Int32 := { return 7; };
 };
 
 <T> Box ::= :Class{

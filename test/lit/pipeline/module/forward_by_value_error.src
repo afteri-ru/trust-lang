@@ -9,9 +9,9 @@
 //--- main.src
 \lib(Handle);
 :Holder ::= :Struct{ h: Handle := _; };
-take(h: Handle):Int32 := { @return 0; };
-uniq(h: @[reftype("unique")@] Handle):Int32 := { @return 0; };
-@main():Int32 := { @return 0; };
+take(h: Handle):Int32 := { return 0; };
+uniq(h: @[reftype("unique")@] Handle):Int32 := { return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib.src
 \lib {

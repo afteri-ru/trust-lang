@@ -7,6 +7,6 @@
 \std();
 
 @[func_const@]
-g(p: @[reftype("shared", AccessMutex)@] Int32): Int32 := { x := *p; @return x; };
+g(p: @[reftype("shared", AccessMutex)@] Int32): Int32 := { x := *p; return x; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

@@ -132,7 +132,7 @@ std::string FunctionIdentity::computeTypeCode(TypeId id, const TemplateBinders& 
             } else if constexpr (std::is_same_v<D, NativeTemplateTypeData>) {
                 // Native template identity — LANGUAGE key: abstract template (nominal trust name) +
                 // type arguments. The C++ template name is a TARGET fact, NOT part of the language
-                // identity (R37, §4 ARCHITECTURE.md).
+                // identity ([target.facts-owner], §4 ARCHITECTURE.md).
                 const TypeId tplKey = d.templateOf != INVALID_TYPE_ID ? d.templateOf : id;
                 std::string text = "C" + nominal(tplKey) + "(";
                 for (std::size_t i = 0; i < d.args.size(); ++i) {

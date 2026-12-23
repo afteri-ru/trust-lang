@@ -2,11 +2,11 @@
 
 # `~>` между НЕ связанными наследованием типами — ошибка компиляции (ни upcast, ни downcast).
 \std();
-:A ::= :Class{ f():Int32 := { @return 1; }; };
-:B ::= :Class{ f():Int32 := { @return 2; }; };
+:A ::= :Class{ f():Int32 := { return 1; }; };
+:B ::= :Class{ f():Int32 := { return 2; }; };
 @main():Int32 := {
   a := A();
   q := a ~> :B;
-  @return 0;
+  return 0;
 }
 # CHECK: error: cannot dynamically cast to the target: source is neither ':Any' nor a statically known subtype

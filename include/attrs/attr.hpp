@@ -63,7 +63,7 @@ static constexpr AttrId kAttrManualFlag = 1u << 31;
 
 /// Источник привязки атрибута к узлу: `true` — атрибут записан в тексте программы (source-level),
 /// `false` — установлен анализом автоматически (бит `kAttrManualFlag` снят). Владелец бита — `attrs`;
-/// потребители читают origin только через этот аксессор (R1).
+/// потребители читают origin только через этот аксессор ([fact.owner]).
 [[nodiscard]] constexpr bool attrIsManual(AttrId id) noexcept {
     return detail::is_manual(id);
 }

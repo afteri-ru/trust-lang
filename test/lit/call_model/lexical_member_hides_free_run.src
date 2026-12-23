@@ -4,7 +4,7 @@
 # RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
 # RUN: %run-if-full '$TD/app > %t.out && %FileCheck %s <%t.out'
 #
-# R65 (C++-модель): неквалифицированный `m(args)` в теле типа разрешается в член типа-тела
+# [call.single-resolver] (C++-модель): неквалифицированный `m(args)` в теле типа разрешается в член типа-тела
 # (член скрывает внешнее имя) общим method-путём; вне тела типа `f(x, y)` — всегда свободная функция.
 \std();
 val(x: Int32): Int32 := { return x + 100; };
@@ -17,7 +17,7 @@ val(x: Int32): Int32 := { return x + 100; };
     a := m.call(5);
     b := val(5);
     @print("{} {}\n", a, b);
-    @return 0;
+    return 0;
 };
 
 # GEN: (m).call(static_cast<int32_t>(5))

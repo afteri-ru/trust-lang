@@ -12,4 +12,4 @@
 # CHECK: const Box<T>::Type Box<T>::Type::X{0, 0};
 # CHECK: template <typename T>
 # CHECK: const Box<T>::Type Box<T>::Type::Y{1, 1};
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }

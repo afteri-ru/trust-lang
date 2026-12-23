@@ -5,7 +5,7 @@
 
 :Base ::= :Class{
     @[virtual@]
-    ping^():Int32 := { @return 1; };
+    ping^():Int32 := { return 1; };
     @[virtual@]
     ~Base() := { };
 };
@@ -15,7 +15,7 @@
 };
 
 @main():Int32 := {
-    @return 0;
+    return 0;
 };
 
 # CHECK: struct Base {

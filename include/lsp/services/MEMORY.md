@@ -22,7 +22,7 @@ Stateless-сервисы LSP: публикация диагностик/симв
 - **⚠ Сбой форматтера — LSP-ошибка, а не пустой список правок:** нечитаемый файл и `!FormatResult::ok`
   отвечают `kLspInternalErrorCode`.
 - **⚠ `AnalysisService::transpileSource` — `std::optional<std::string>`:** `nullopt` — прогон выполнен,
-  значение — текст ошибки для лога (диагностики публикуются отдельно). Пустая строка успехом не является (R9).
+  значение — текст ошибки для лога (диагностики публикуются отдельно). Пустая строка успехом не является ([diag.fail-closed]).
 - **⚠ Символы — из `SemanticModel::symbols()`:** имя ХРАНИТСЯ С сигналом (`$`/`%`/`@`/`:`), `namespacePath`
   — без сигналов; сопоставление под курсором — `utils::stripLeadingSigil`. Индекс собирается ОДИН раз в
   фазе семантики.
@@ -36,19 +36,19 @@ Stateless-сервисы LSP: публикация диагностик/симв
   конца qualified-токена; относительное имя разрешается от `projectDir`, а не от CWD.
 - **⚠ Тексты символов — view в пул строк компиляции:** `SemanticModel` держит `shared_ptr` пула,
   `CachedSource` держит `Context`; `name`/`documentation` валидны между запросами.
-- **⚠ Члены типа для completion — ЕДИНЫЙ путь `MethodTable::memberKeysOf`:** включает overlay `.src`, базы, вторые имена и fallback на абстрактные builtin; второй обход (вручную по `TypeStore::methodsOf`) неполон и запрещён (R2). `BuiltinCatalog` держит semantic-модель stdlib и отдаёт члены через этот путь; ядро `types` — только имена типов.
+- **⚠ Члены типа для completion — ЕДИНЫЙ путь `MethodTable::memberKeysOf`:** включает overlay `.src`, базы, вторые имена и fallback на абстрактные builtin; второй обход (вручную по `TypeStore::methodsOf`) неполон и запрещён ([fact.single-derivation]). `BuiltinCatalog` держит semantic-модель stdlib и отдаёт члены через этот путь; ядро `types` — только имена типов.
 - **⚠ Тип литерала для member-completion — `semantic::literalTypeNameOfText` (публичный API владельца):**
   у незавершённого буфера узла AST может не быть, поэтому LSP читает единственное правило
   «написание → имя базового типа» (`semantic/literal_type_name.hpp`); собственной классификации нет.
   Имена типов — у `types/names.hpp`, не строками по месту.
 - **⚠ TypeId резолвится ТОЛЬКО в реестре своего файла:** индексы разных документов могут совпадать.
 - **⚠ `pendingTranspile_` обходится в детерминированном порядке:** сортировка по пути перед обработкой
-  (R42).
+  ([determinism.reproducibility]).
 - **⚠ Нет прогона в кэше — ICE, не «нет диагностик»:** `publishDiagnostics` проверяет `sourceMap`
   (`EXPECT`).
 - **⚠ Док макроса различает два отсутствия:** `fileMacroDoc` возвращает `std::optional<string_view>`;
-  `nullopt` — прогона нет, пустой view — дока по ключу нет (R9).
-- **⚠ Навигация из `<enc>.hppt` (R40):** `cppToTrustCache_` содержит и заголовки модулей; `getCachedReader`
+  `nullopt` — прогона нет, пустой view — дока по ключу нет ([diag.fail-closed]).
+- **⚠ Навигация из `<enc>.hppt` ([artifacts.source-map]):** `cppToTrustCache_` содержит и заголовки модулей; `getCachedReader`
   для запроса из сгенерированного артефакта резолвит `cppReaderIdx` по ЕГО файлу в карте. Целевой путь
   `definition` — по файлу-владельцу диапазона, а не документ запроса.
 - **Диагностики:** `publishDiagnostics` публикует записи по URI ФАЙЛА ИХ ДИАПАЗОНА (кросс-файловый Note

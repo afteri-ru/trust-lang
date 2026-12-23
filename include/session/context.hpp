@@ -79,13 +79,13 @@ class Context : public SourceTextProvider {
     /// Пул строк компиляции (shared ownership): AST/HIR/SymbolIndex держат view в него;
     /// результат анализа хранит shared_ptr, чтобы тексты жили вместе с результатом.
     std::shared_ptr<StringInterner> stringsPool() const { return m_strings; }
-    /// READ-ONLY доступ к реестру (R12/E1): мутации — только у зоны записи через capability
+    /// READ-ONLY доступ к реестру ([layer.owner-transfer]/[types.owner-of-form]): мутации — только у зоны записи через capability
     /// (`AnalysisContext::registry`/инжект из `Pipeline`); фасад мутабельный реестр НЕ отдаёт.
     const TypeSystem& types() const;
     /// READ-ONLY проекция реестра для потребителей без права записи (кодоген/solver/LSP/verify).
     /// Мутации возможны только через `TypeSystem&` (владелец — Pipeline).
     [[nodiscard]] TypeReadModel readTypes() const;
-    /// Порт прогона (R12/E4): снимок невладеющих ссылок на владельцев фактов для потребителей
+    /// Порт прогона ([layer.owner-transfer]/[session.facade-not-owner]): снимок невладеющих ссылок на владельцев фактов для потребителей
     /// без права записи (кодоген, solver, стадии бэкенда). Мутабельного реестра порт не даёт.
     [[nodiscard]] RunServices runServices();
     /// Устанавливает внешний (не владеющий) реестр типов. Context не владеет
@@ -93,7 +93,7 @@ class Context : public SourceTextProvider {
     /// внедряется сюда, чтобы избежать цикла diag ↔ types.
     void setTypes(TypeSystem* reg) { m_type_registry = reg; }
 
-    /// Порт целевого контракта прогона (целевые C++-факты, вне языковой модели; R1/R4/R37).
+    /// Порт целевого контракта прогона (целевые C++-факты, вне языковой модели; [fact.owner]/[fact.delegated]/[target.facts-owner]).
     /// Владелец — `Pipeline` (per-run `TargetContract`); `Context` хранит невладеющий указатель.
     [[nodiscard]] TargetContract& target();
     [[nodiscard]] const TargetContract& target() const;
@@ -110,7 +110,7 @@ class Context : public SourceTextProvider {
     [[nodiscard]] const DeclCppFacts& declCppFacts() const;
 
     /// Производный индекс `DeclId → узел` текущего прогона (заполняется `assignDeclarationIds`;
-    /// R1: выражения остаются у узла-объявления). Живёт ровно один прогон Context.
+    /// [fact.owner]: выражения остаются у узла-объявления). Живёт ровно один прогон Context.
     [[nodiscard]] DeclNodeIndex& declNodes() noexcept { return m_declNodes; }
     [[nodiscard]] const DeclNodeIndex& declNodes() const noexcept { return m_declNodes; }
 

@@ -3,16 +3,16 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.run 2>&1'
 # RUN: %run-if-full '%FileCheck %s --check-prefix=OUT <%t.run'
 #
-# R65: правило type-scope расширений распространяется на встроенные/predeclared типы: `Str:: { ... }`
+# [call.single-resolver]: правило type-scope расширений распространяется на встроенные/predeclared типы: `Str:: { ... }`
 # расширяет `StrChar`; явная замена встроенного метода — через `@[supersede@]` (с предупреждением).
 \std();
 Str:: {
-    @[supersede@] size(s: StrChar): UInt64 := { @return 42; };
+    @[supersede@] size(s: StrChar): UInt64 := { return 42; };
 };
 @main(): Int32 := {
     s: StrChar := "abc";
     @print("{}\n", s.size());
-    @return 0;
+    return 0;
 };
 
 # CHECK: warning: member 'size' of type 'StrChar' is superseded by the type-scope extension 'Str::size'; the extension replaces the member implementation

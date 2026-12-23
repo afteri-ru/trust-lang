@@ -9,7 +9,7 @@
 # Plugins are emitted into <build>/backends/ so the host loader (pipeline/backend/backend_plugin.cpp)
 # can find them next to the executable, and a distribution can simply omit one to drop a backend.
 
-# Public views of components whose headers a backend plugin may include (compile-time contract; R62).
+# Public views of components whose headers a backend plugin may include (compile-time contract; [component.physical-boundary]).
 # The plugin target gets its own component's full tree + these public views — not the whole include root.
 set(TRUST_BACKEND_VIEW_COMPONENTS
     analysis ast attrs diag driver ir location module_api pipeline

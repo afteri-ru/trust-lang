@@ -7,7 +7,7 @@
     b : std::array<:Int32, 3> := :std::array<:Int32, 3>();
     n := b.size();
     x := b[0];
-    @return 0;
+    return 0;
 }
 # GEN: #include <array>
 # GEN: std::array<int32_t, 3>

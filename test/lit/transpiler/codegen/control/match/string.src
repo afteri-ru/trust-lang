@@ -4,10 +4,10 @@
 # if/else-if цепочка со сравнением ==. Значение по-прежнему вычисляется однократно в temp.
 \std();
 s:StrChar := "hello";
-@match(s) == {
-    @case("hello") { y := 1; };
-    @case("world") { y := 2; };
-    @default { y := 0; };
+match(s) == {
+    case("hello") { y := 1; };
+    case("world") { y := 2; };
+    default { y := 0; };
 };
 # CHECK: const trust::TString<char, std::allocator<char>> _match1 = s;
 # CHECK-NEXT: if (_match1 == "hello") {

@@ -97,7 +97,7 @@ class SymbolTable {
     DeclResult declareInRoot(const Symbol& sym);
 
     /// Тип-реестр для C++-идентичности сигнатур и единого реестра записей вызываемых сущностей
-    /// (`CallableRegistry`, R68/D-C2). Устанавливается AnalysisContext (агрегат прогона); SymbolTable
+    /// (`CallableRegistry`, [call.single-entity-and-axes]/D-C2). Устанавливается AnalysisContext (агрегат прогона); SymbolTable
     /// не владеет реестром (время жизни - дольше таблицы).
     void setTypes(TypeSystem& types) {
         m_types = &types;
@@ -108,7 +108,7 @@ class SymbolTable {
     }
 
     /// Индекс `DeclId → узел` прогона (владелец `Context`): адресация объявления по идентичности
-    /// перегрузки (R68). Устанавливается AnalysisContext; не владеет.
+    /// перегрузки ([call.single-entity-and-axes]). Устанавливается AnalysisContext; не владеет.
     void setDeclNodes(const DeclNodeIndex* nodes) noexcept { m_declNodes = nodes; }
     [[nodiscard]] const DeclNodeIndex* declNodes() const noexcept { return m_declNodes; }
 
@@ -181,12 +181,12 @@ class SymbolTable {
     /// Поиск имени от текущего скоупа вверх (учитывает вложенность и shadowing).
     const Symbol* resolve(std::string_view name) const;
 
-    /// Поиск имени в ЛЕКСИЧЕСКОЙ ОБЛАСТИ объявления (definition-site, R66): направленный курсор
+    /// Поиск имени в ЛЕКСИЧЕСКОЙ ОБЛАСТИ объявления (definition-site, [call.scope-aware-bounds]): направленный курсор
     /// резолва в область объявления `decl`; для импортированного объявления без скоупа в текущем
     /// прогоне — экспорт-поверхность модуля объявления.
     const Symbol* resolveInDeclarationScope(const AstNodeBase* decl, std::string_view name) const;
 
-    /// Член type-scope области типа (`Type:: { f(...) }`, R65): ЕДИНЫЙ владелец кодека ключа
+    /// Член type-scope области типа (`Type:: { f(...) }`, [call.single-resolver]): ЕДИНЫЙ владелец кодека ключа
     /// `<typeScopeNamespace>::<memberName>`. Резолв идёт в области объявления типа-владельца
     /// (`ownerDecl`); без узла объявления (импортированный тип) — в активной области по
     /// квалифицированному ключу. Потребители не склеивают квалифицированное имя сами.
@@ -275,9 +275,9 @@ class SymbolTable {
     mutable SymbolArena m_arena;
     /// Невладеющий реестр для C++-идентичности сигнатур (setTypes из AnalysisContext).
     const TypeSystem* m_types = nullptr;
-    /// Невладеющий единый реестр записей вызываемых сущностей (`CallableRegistry`, R68/D-C2).
+    /// Невладеющий единый реестр записей вызываемых сущностей (`CallableRegistry`, [call.single-entity-and-axes]/D-C2).
     CallableRegistry* m_callables = nullptr;
-    /// Невладеющий индекс `DeclId → узел` прогона (setDeclNodes из AnalysisContext, R68).
+    /// Невладеющий индекс `DeclId → узел` прогона (setDeclNodes из AnalysisContext, [call.single-entity-and-axes]).
     const DeclNodeIndex* m_declNodes = nullptr;
     /// Логический модульный контекст (текущий модуль, корневой скоуп, private-уровень).
     ModuleContext m_module;

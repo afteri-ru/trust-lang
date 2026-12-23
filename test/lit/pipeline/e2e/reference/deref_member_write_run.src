@@ -10,7 +10,7 @@ A ::= :Class{ id: Int32 := 1; };
     &* d := $a;
     (*d).id = 10;
     @print("id={}\n", (*d).id);
-    @return 0;
+    return 0;
 };
 
 # GEN: deref_member_write_run_main_(

@@ -44,7 +44,7 @@ namespace trust::semantic {
         return true;
     }
     // Ковариантность ссылок (`shared<Derived>`→`shared<Base>`, `weak`, `ptr`) — ТОТ ЖЕ единый
-    // владелец `isCovariantRefConversion`, что и в присваивании/аргументе/возврате (R1/R2).
+    // владелец `isCovariantRefConversion`, что и в присваивании/аргументе/возврате ([fact.owner]/[fact.single-derivation]).
     if (isCovariantRefConversion(reg, sc, tc)) {
         return true;
     }

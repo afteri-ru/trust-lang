@@ -16,7 +16,7 @@
     m.emplace(1, 2);
     mit := IterBidirectional(m);
     p := *mit;
-    @return x + y + p.first;
+    return x + y + p.first;
 }
 # GEN: int32_t x =
 # GEN: int32_t y =

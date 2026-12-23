@@ -4,6 +4,6 @@
 # предупреждение для ЛЮБОГО ссылочного вида (не только shared/weak, не про `ref` как таковой).
 \std();
 A ::= :Class { v: Int32 := 7; };
-use(r: @[reftype("ref")@] A^): Int32 := { with (x = r) { @return x.v; }; };
+use(r: @[reftype("ref")@] A^): Int32 := { with (x = r) { return x.v; }; };
 
 # CHECK: warning: with binding '$x' copies a reference without capture

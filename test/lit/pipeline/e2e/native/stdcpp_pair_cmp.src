@@ -19,7 +19,7 @@
     m2 : std::map<:Int32,:Int32> := :std::map<:Int32,:Int32>();
     me := m1 == m2;
     @print("{} {} {}\n", pe, pl, me);
-    @return 0;
+    return 0;
 }
 # GEN: std::pair<int8_t, int8_t>
 # GEN: std::map<int32_t, int32_t, std::less<int32_t>, std::allocator<trust::MapValue<int32_t, int32_t>>>

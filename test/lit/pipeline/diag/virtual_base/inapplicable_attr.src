@@ -6,4 +6,4 @@
 :A ::= :Class{ a:Int32 := _; };
 :D ::= @[nodiscard@] :A{ };
 # CHECK: error: attribute '@[nodiscard@]' does not apply to a base class in an inheritance list
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

@@ -16,7 +16,7 @@
 
 ## Facts and invariants
 
-- **⚠ `builtin_catalog.hpp` — единый нейтральный каталог идентичности встроенных операций (R68):**
+- **⚠ `builtin_catalog.hpp` — единый нейтральный каталог идентичности встроенных операций ([call.single-entity-and-axes]):**
   `BuiltinOpKind` (`kIntrinsic`/`kRuntimeSymbol`), `IntrinsicId`, `RuntimeSymbolId`,
   `builtinTensorMethodDeclId` / обратный `tensorMethodIdOfDecl`, `builtinStdFormatDeclId`, `ArgumentLowering` (`kDeclared`/`kPassthrough`/
   `kPrintFormatArgs`, `runtimeSymbolArgumentLowering`) и их детерминированные синтетические `DeclId`
@@ -27,11 +27,11 @@
   Tensor-методы и целевая функция `std::format` — синтетические объявления (`CallableOverload` с
   `signatureDependent`), а не `BuiltinOp`. Только
   compile-time seed-метаданные; рантайм-вид операции хранится в записи `BuiltinOp` единого
-  `CallableRegistry` (`types`). Целевые C++-факты (C++-символ/заголовки) в каталог не входят (R37) —
+  `CallableRegistry` (`types`). Целевые C++-факты (C++-символ/заголовки) в каталог не входят ([target.facts-owner]) —
   они у `target`, связь по типизированному id.
-- **⚠ Нейтральный каталог операций представления — `representation_operations.hpp` (R63):**
+- **⚠ Нейтральный каталог операций представления — `representation_operations.hpp` ([representation.operation-catalog]):**
   X-macro `TRUST_REPRESENTATION_OPERATION_TABLE` (`id, name, owner`); `owner` — семантический
-  владелец проверки (R62, до HIR). Требуемые семантические факты каталог не дублирует (их читают
+  владелец проверки ([codegen.not-validator], до HIR). Требуемые семантические факты каталог не дублирует (их читают
   через аксессоры владельцев — `runtimeCheckOf`, `LogicalConversion`, lowering). Capability-столбцы
   бэкендов (C++ — `target/representation_ops.hpp`, LLVM — `llvmgen/representation_ops.hpp`, SMT —
   `solver/representation_ops.hpp`) ключуются `RepresentationOperation` per-operation. Второго перечня
@@ -39,7 +39,7 @@
   факты AST → операция (единственное сопоставление) — `representation_operation_facts.hpp`
   (`RefTakeExpr::TakeLowering`, `LogicalConversion`, `RuntimeCheckKind`, `RefMakeExpr::MakeLowering`).
   Capability-записи `ResetHandle`/`ResetOptional`/`RefCopyValue`/`CovariantSharedUpcast`/`CovariantPtrUpcast`
-  не порождаются отдельным AST-фактом: сброс и ковариантность исполняются через таблицу R64
+  не порождаются отдельным AST-фактом: сброс и ковариантность исполняются через таблицу [reference.operation-contract]
   (`ref_operation`/`ref_conversion`) и столбцы бэкендов; второй факт-маппинг не вводится.
 
 - **⚠ Поведенческие режимы приходят ДАННЫМИ:** значения разрешают владельцы флагов —

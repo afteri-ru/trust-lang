@@ -202,7 +202,7 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
     // `@_MODULE_NAME_` уникально по компиляции; проверка — по уже загруженным логическим путям.
     const std::string& logical = registry().logicalName(idx);
     const std::string encoded = encodeModuleNameForIdent(logical);
-    // Коллизия ownerHash (R23): два разных логических имени дали бы один `DeclId`-домен, и
+    // Коллизия ownerHash ([identity.declaration-determinism]): два разных логических имени дали бы один `DeclId`-домен, и
     // целевые хранилища объявлений молча слили бы факты двух модулей. Проверяется ДО выдачи
     // пользовательской диагностики, чтобы ICE не маскировался break'ом ниже.
     for (std::size_t k = 0; k < registry().count(); ++k) {

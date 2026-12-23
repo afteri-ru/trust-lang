@@ -14,7 +14,7 @@ namespace {
 constexpr std::string_view kCstdintInclude = "#include <cstdint>";
 constexpr std::string_view kMemoryInclude = "#include <memory>";
 
-/// Seed встроенных интринсиков: единственный источник целевых C++-фактов этих типов (R1/R37).
+/// Seed встроенных интринсиков: единственный источник целевых C++-фактов этих типов ([fact.owner]/[target.facts-owner]).
 /// Пользовательские факты приходят из реализации/объявления (см. `BuiltinRegistry`/semantic).
 const std::vector<BuiltinCppSeedEntry> kBuiltinCppSeed = {
     {.name = "Bool", .cppName = "bool", .includes = {}},
@@ -47,7 +47,7 @@ namespace {
 constexpr std::string_view kTrustedCppInclude = "@stdlib/trusted-cpp.hpp";
 constexpr std::string_view kTrustedCppSyncInclude = "@stdlib/trusted-cpp-sync.hpp";
 
-/// Seed целевых фактов вида ссылки: C++-имя шаблона обёртки и её include (R1/R37).
+/// Seed целевых фактов вида ссылки: C++-имя шаблона обёртки и её include ([fact.owner]/[target.facts-owner]).
 const std::vector<BuiltinRefCppSeedEntry> kBuiltinRefCppSeed = {
     {.kind = RefType::kShared, .cppTemplate = "std::shared_ptr", .includes = {kMemoryInclude, kTrustedCppInclude}},
     {.kind = RefType::kWeak, .cppTemplate = "std::weak_ptr", .includes = {kMemoryInclude, kTrustedCppInclude}},
@@ -99,7 +99,7 @@ void TypeCppFacts::setCppStandard(TypeId id, std::optional<CppStandard> min, std
         return;
     }
     // `operator[]` создаёт запись с пустым cppName (рендерер тогда решает имя сам); НЕ помечает user
-    // (предикат «реализовано» не затрагивается — тип регистрируется всегда, R1).
+    // (предикат «реализовано» не затрагивается — тип регистрируется всегда, [fact.owner]).
     CppTypeFacts& facts = m_byType[id];
     facts.minCppStandard = min;
     facts.removedCppStandard = removed;

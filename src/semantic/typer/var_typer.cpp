@@ -32,7 +32,7 @@ namespace trust {
 namespace {
 
 /// Сводка value-возвратов лямбды для вывода типа возврата (L1). Обход идёт по телу лямбды,
-/// но НЕ спускается во вложенный FuncDecl: его `@return` принадлежит другой (вложенной) лямбде.
+/// но НЕ спускается во вложенный FuncDecl: его `return` принадлежит другой (вложенной) лямбде.
 struct LambdaReturnScan {
     TypeId type{INVALID_TYPE_ID}; ///< первый value-возврат (identity как у выражения)
     bool sawValue{false};
@@ -50,11 +50,11 @@ void scanLambdaReturns(const AstNodeBase& node, AnalysisContext& actx, LambdaRet
     if (node.kind() == ParserToken::Kind::ReturnStmt) {
         const auto& jump = static_cast<const JumpStmt&>(node);
         if (!jump.m_value) {
-            scan.sawVoid = true; // `@return;` — void-возврат
+            scan.sawVoid = true; // `return;` — void-возврат
             return;
         }
         if (isNoneMarker(jump.m_value.get())) {
-            scan.sawVoid = true; // `@return _;` / пустой возврат — void-форма
+            scan.sawVoid = true; // `return _;` / пустой возврат — void-форма
             return;
         }
         const TypeId raw = actx.facts().exprType(*jump.m_value);
@@ -89,8 +89,8 @@ void VarTyper::typeLambdaNode(FuncDecl& f) {
     if (!f.isLambda()) {
         return;
     }
-    // L1: тип возврата выводится из значений `@return`, если аннотация не задана. Явная
-    // аннотация — единственный источник; вывод материализуется в тот же `m_type` (R1) с
+    // L1: тип возврата выводится из значений `return`, если аннотация не задана. Явная
+    // аннотация — единственный источник; вывод материализуется в тот же `m_type` ([fact.owner]) с
     // inferred-битом, поэтому `buildFuncType` и кодоген не вычисляют его повторно.
     if (!f.m_type && f.body() != nullptr) {
         LambdaReturnScan scan;
@@ -117,7 +117,7 @@ void VarTyper::typeLambdaNode(FuncDecl& f) {
         }
     }
     TypeId functionType = m_actx.types().buildLambdaValueType(f);
-    // R68: лямбда — вызываемая сущность (FuncDecl) с записью `Callable` в едином реестре;
+    // [call.single-entity-and-axes]: лямбда — вызываемая сущность (FuncDecl) с записью `Callable` в едином реестре;
     // идентичность — `DeclId` лямбды (как `FunctionDecl` в Clang). Запись даёт верный инвариант
     // верификатора «выбранный калле-`DeclId` зарегистрирован».
     if (functionType != INVALID_TYPE_ID && f.declId().isValid() && !m_actx.registry().callables().contains(f.declId())) {

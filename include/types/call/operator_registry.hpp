@@ -3,7 +3,7 @@
 // Реестр ПЕРЕГРУЖАЕМЫХ ОПЕРАТОРОВ TrustLang - ЕДИНЫЙ источник сопоставления:
 //   системное имя (dunder) <-> символ оператора.
 // Один источник для валидации (semantic) и кодогенерации (transpiler); C++-написание
-// (`operator<symbol>`) — целевой кодек контракта бэкенда (`TargetContract::cppOperatorName`, R37).
+// (`operator<symbol>`) — целевой кодек контракта бэкенда (`TargetContract::cppOperatorName`, [target.facts-owner]).
 // Объявление оператора - обычная функция с системным именем:
 //   `_eq_(o:T):Bool := { ... };` (member - в теле класса/struct, free - на верхнем уровне).
 // Символ (`==`, `[]`, `()`, ...) остаётся ТОЛЬКО синтаксическим сахаром в выражениях и в
@@ -136,7 +136,7 @@ namespace detail {
 }
 
 /// Имя вида `_..._` (ведущие и хвостовые двойные подчёркивания) - системное пространство имён.
-/// Единственный владелец предиката - `utils::isCompilerReservedName` (R1).
+/// Единственный владелец предиката - `utils::isCompilerReservedName` ([fact.owner]).
 [[nodiscard]] inline bool isSystemName(std::string_view name) noexcept {
     return utils::isCompilerReservedName(name);
 }
@@ -210,12 +210,12 @@ namespace detail {
 
 /// Имя логической конверсии — имя целевого типа `Bool` (единый механизм конверсии по
 /// целевому типу: `Bool(): Bool := ...;`). ЕДИНЫЙ источник имени для семантики, валидации
-/// и кодогена (R1/R5). Конверсия объявляется member-методом без параметров, возвращающим `Bool`.
+/// и кодогена ([fact.owner]/[fact.canonicalizer]). Конверсия объявляется member-методом без параметров, возвращающим `Bool`.
 [[nodiscard]] inline std::string_view boolConversionFunctionName() noexcept {
     return "Bool";
 }
 
-/// Dunder-имя printable-формы записи (`_data_`) — ЕДИНЫЙ источник имени (R1): метод класса
+/// Dunder-имя printable-формы записи (`_data_`) — ЕДИНЫЙ источник имени ([fact.owner]): метод класса
 /// (модуль reflection), отдающий данные для форматной печати (может включать ПРИВАТНЫЕ поля).
 /// Объявляется пользователем как обычный метод-член (как `Bool`); кодоген зовёт его в точке печати.
 [[nodiscard]] inline std::string_view printDataFunctionName() noexcept {

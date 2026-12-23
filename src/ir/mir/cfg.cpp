@@ -358,7 +358,7 @@ void Builder::appendNode(const AstNodeBase& node) {
         }
         if (initialized) {
             // Инициализация завершена — представления (dependent/weak) рождаются ЗДЕСЬ, а не на Declare:
-            // мутации/вызовы внутри инициализатора не должны видеть ещё не созданный view (R6/порядок).
+            // мутации/вызовы внутри инициализатора не должны видеть ещё не созданный view ([layer.syntax-semantics-boundary]/порядок).
             emitInstruction(MirInstruction{.kind = MirOp::InitDone, .place = &node, .site = &node});
         }
         return;

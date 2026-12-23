@@ -2,7 +2,7 @@
 
 > scope: include/diag
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -20,19 +20,19 @@
   фиксирована `Error`, НЕ `-W`-опция, не подавляемы — модель Clang/Rust), эмиссия —
   `DiagnosticEngine::reportError`. Оба набора — в ОДНОМ заголовке компоненты, id — в одном namespace.
   Внутренние note/fatal — `reportNote`/`reportFatal` (без кода: не самостоятельные диагностики).
-- **⚠ Error-код — ОДНА запись `ErrorDesc{code, message}` (R1):** массив `k<ENUM>Descs` — единственное
+- **⚠ Error-код — ОДНА запись `ErrorDesc{code, message}` ([fact.owner]):** массив `k<ENUM>Descs` — единственное
   хранилище внешнего числового id и текста-владельца; enum — КЛЮЧ-ИНДЕКС той же таблицы (не второй
   носитель кода). `errorCode`/`errorMessage` — тотальный O(1) доступ без поиска и fallback;
   call-site передаёт только аргументы формата. Значения enum — внутренние, внешний контракт — `code`.
 - **⚠ Внешние error-коды — стабильный контракт:** эволюция только ДОБАВЛЕНИЕМ новых кодов; перенумерация
   или переиспользование существующего кода — ломающее изменение (CI/фильтры по `code`). Уникальность
   кодов проверяется тестом `DiagErrorCatalog.CodesUniqueAndMessagesPresent`, не системой сборки (§16).
-- **⚠ Единая точка отчёта по опции — `DiagnosticEngine::reportWithOptions` (R31)** (свободная
+- **⚠ Единая точка отчёта по опции — `DiagnosticEngine::reportWithOptions` ([diag.single-model])** (свободная
   `diag::reportWithOptions` — ADL-free вход для компонентов без session): severity разрешается ОДИН раз,
   запись сохраняет cli-имя в `optName` — источник json `code`/sarif `ruleId`.
 - **⚠ `DiagnosticEngine::m_diagnostics` — `std::deque`:** `report()` возвращает `DiagnosticEntry*`, к которому
   затем прикрепляется `fixit`; добавление Note-кадров не должно инвалидировать указатель. `vector` запрещён.
-- **⚠ Реестр регистраций диагностик замораживается после первого `applyRegisteredDiagnostics` (E9):**
+- **⚠ Реестр регистраций диагностик замораживается после первого `applyRegisteredDiagnostics` ([pipeline.process-owner]):**
   регистрация допустима ТОЛЬКО на static-init; поздняя (`Context` уже создан) — ICE.
 - **`duplicate-import`** — диагностика импорта/связывания (default Error); загрузка файла идемпотентна.
 - **Лимит ошибок — свойство `DiagnosticEngine`** (default 20, 0 = без лимита): после N-й ошибки ОДНО
@@ -45,7 +45,7 @@
 - **⚠ Словарь значений value-флага — ПЕРЕЧИСЛЕНИЕ в метаданных флага, не текст:** компонента-владелец
   объявляет значения X-macro списком (enum + `std::to_array` имён) и передаёт последним аргументом
   `TRUST_FLAG_SET`; `Options::flagValuesByName` отдаёт `std::span<const std::string_view>`; текст для
-  сообщения собирает единственная `joinFlagValues`. Второй таблицы «допустимых значений» быть не должно (R1).
+  сообщения собирает единственная `joinFlagValues`. Второй таблицы «допустимых значений» быть не должно ([fact.owner]).
 - **⚠ `-Whelp*` — тема справки, а не флаг диагностики:** выставляют `Options::help_topic_`, печать — в
   `trustc.cpp` (diag не знает DSL/макросы). Сентинела `All` нет.
 - **Пер-компонентные DiagId:** каждая компонента объявляет СВОЙ enum через `TRUST_DIAG_SET`/`TRUST_FLAG_SET`;
@@ -78,10 +78,10 @@
   бы понижена до дефолта опции и требование (блокирующая ошибка) терялось бы.
 - **⚠ `reportError` форматирует текст владельца-таблицы:** рассинхронизация числа `{}` и аргументов —
   `FAULT` (управляемый ICE с кодом), а не необработанный `std::format_error`.
-- **⚠ Стек контекста диагностики — у ДВИЖКА (`ContextScope`/`pushContext`/`popContext`, R30):** кадры
-  снимаются RAII; ошибка внутри стека сопровождается Note-записями от внутреннего кадра к внешнему (R31).
+- **⚠ Стек контекста диагностики — у ДВИЖКА (`ContextScope`/`pushContext`/`popContext`, [diag.context-stack-owner]):** кадры
+  снимаются RAII; ошибка внутри стека сопровождается Note-записями от внутреннего кадра к внешнему ([diag.single-model]).
   Диагностическое состояние контекста НЕ хранится в AST/узле.
-- **⚠ Цепочка раскрытия макроса — те же Note-записи единой модели (R50), порождённые в `emitUser()`:**
+- **⚠ Цепочка раскрытия макроса — те же Note-записи единой модели ([diag.expansion-provenance]), порождённые в `emitUser()`:**
   источник — порт `SourceTextProvider::expansionChain(range)` (владелец — `sourcemap`); отдельного поля
   provenance нет; защита — `m_emittingChain`.
 
@@ -89,7 +89,7 @@
 
 - Хранение исходников/маппинг вынесены в `sourcemap_lib`, фасад `Context` — в `session_lib`.
 
-- **⚠ Реестр error-таблиц — единый источник CLI-справки по кодам:** `TRUST_ERROR_SET` при static-init регистрирует УКАЗАТЕЛЬ на свою таблицу `k<Enum>Descs[]` (`registerErrorTable`); реестр (`registry.cpp`) хранит пары `(component, ErrorTable)`, копий нет (R1). `forEachErrorTable` читают `trustc --print-error-codes`/`--explain <code>` (версия в шапке; запись `code/component/message`). Статический docs-каталог не заводится.
+- **⚠ Реестр error-таблиц — единый источник CLI-справки по кодам:** `TRUST_ERROR_SET` при static-init регистрирует УКАЗАТЕЛЬ на свою таблицу `k<Enum>Descs[]` (`registerErrorTable`); реестр (`registry.cpp`) хранит пары `(component, ErrorTable)`, копий нет ([fact.owner]). `forEachErrorTable` читают `trustc --print-error-codes`/`--explain <code>` (версия в шапке; запись `code/component/message`). Статический docs-каталог не заводится.
 
 ## Relations
 

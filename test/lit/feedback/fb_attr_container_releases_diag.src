@@ -17,9 +17,9 @@ Plain ::= :Class {
     @[container@]
     m(): Void := { };
     @[dependent@]
-    _add_(other: Plain): Int32 := { @return 0; };
+    _add_(other: Plain): Int32 := { return 0; };
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: attribute '@[container@]' applies only to a template declaration
 # CHECK: error: attribute '@[releases@]' applies only to a method of a type

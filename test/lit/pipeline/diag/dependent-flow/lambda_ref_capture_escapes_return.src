@@ -3,7 +3,7 @@
 # L3: возврат ref-лямбды, сохранённой в локальной переменной, — побег за регион источника.
 make() :Function<:Int32> := {
     z := 1;
-    fn := [&z]() : Int32 { @return z; };
-    @return fn;
+    fn := [&z]() : Int32 { return z; };
+    return fn;
 }
 # CHECK: error: derived view 'fn' escapes its scope (returned)

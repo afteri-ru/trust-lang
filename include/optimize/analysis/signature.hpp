@@ -2,7 +2,7 @@
 
 // Зона «каноническая сигнатура объявления»: единственный источник типов позиций — факт семантики
 // (`SemanticModel::functionSignatureOf` → `TypeResolution::buildFuncType`). Оптимизация НЕ выводит
-// типы параметров из аннотаций повторно (R1/R2): интернированный `FunctionTypeData` даёт и
+// типы параметров из аннотаций повторно ([fact.owner]/[fact.single-derivation]): интернированный `FunctionTypeData` даёт и
 // identity перегрузки (равенство TypeId), и канонические типы позиций.
 
 #include "types/type_data.hpp"

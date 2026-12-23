@@ -5,7 +5,7 @@
 # RUN: %run-if-full 'objcopy --dump-section .debug_trust_map=$TD/map.bin $TD/build/prog && cmp -n "$(wc -c < $TD/build/portability_gxx.mapt)" $TD/build/portability_gxx.mapt $TD/map.bin'
 # RUN: %run-if-full '%trust -q --temp-dir $TD/werror --compiler=%cxx_gcc --options "-Werror" -o $TD/werror/prog %s && $TD/werror/prog | %FileCheck %s --check-prefix=OUT'
 #
-# R47 (целевая матрица): ВТОРОЙ компилятор (g++, стандарт — из целевого контракта) собирает,
+# [target.executability] (целевая матрица): ВТОРОЙ компилятор (g++, стандарт — из целевого контракта) собирает,
 # линкует и исполняет сгенерированный артефакт без расширений Clang. Карта исходников
 # встраивается байтовым массивом, а не директивой `#embed` — иначе g++ не соберёт `.cppt`.
 # Третья строка доказывает, что карта ЧИТАЕТСЯ из артефакта: содержимое ELF-секции

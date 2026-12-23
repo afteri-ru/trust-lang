@@ -9,7 +9,7 @@
     v : Int32 := 1;
     p : @[reftype("ptr")@] Int32 := &v;
     @print("v={}\n", v);
-    @return 0;
+    return 0;
 };
 
 # GEN: int32_t* p = &v;

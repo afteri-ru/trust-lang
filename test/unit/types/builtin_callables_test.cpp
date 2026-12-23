@@ -1,5 +1,5 @@
 // test/unit/types/builtin_callables_test.cpp
-// R68: встроенные вызываемые операции имеют детерминированную идентичность (`DeclId`) и запись
+// [call.single-entity-and-axes]: встроенные вызываемые операции имеют детерминированную идентичность (`DeclId`) и запись
 // `BuiltinOp` в едином реестре `Callable` (ключ — `DeclId`); вид операции читается из записи.
 #include "analysis/builtin_catalog.hpp"
 #include "location/decl_id.hpp"
@@ -17,11 +17,12 @@
 
 namespace trust {
 
-// R68: запись реестра `Callable` — строгий sum-type (ровно один вариант, no "neither/both" optional).
+// [call.single-entity-and-axes]: запись реестра `Callable` — строгий sum-type (ровно один вариант, no "neither/both" optional).
 static_assert(std::is_same_v<CallableRegistry::Record, std::variant<CallableOverload, BuiltinOp>>,
-              "CallableRegistry::Record must be a strict sum-type of declared overload or builtin op (R68)");
-static_assert(std::variant_size_v<CallableRegistry::Record> == 2, "CallableRegistry::Record must have exactly two alternatives (R68)");
-static_assert(!std::is_default_constructible_v<BuiltinOp>, "BuiltinOp requires an explicit operation: no default payload (R68)");
+              "CallableRegistry::Record must be a strict sum-type of declared overload or builtin op ([call.single-entity-and-axes])");
+static_assert(std::variant_size_v<CallableRegistry::Record> == 2,
+              "CallableRegistry::Record must have exactly two alternatives ([call.single-entity-and-axes])");
+static_assert(!std::is_default_constructible_v<BuiltinOp>, "BuiltinOp requires an explicit operation: no default payload ([call.single-entity-and-axes])");
 
 TEST(BuiltinCallablesTest, IntrinsicRecordIsRegisteredAndInvertible) {
     Context ctx;
@@ -101,7 +102,7 @@ TEST(BuiltinCallablesTest, RecordIsTaggedSumType) {
 }
 
 TEST(BuiltinCallablesTest, DescriptorIsSingleSourceForIdentitySignatureLoweringAndChecker) {
-    // R68/R2: дескриптор — единственное описание встроенной операции; поиск по имени и по
+    // [call.single-entity-and-axes]/[fact.single-derivation]: дескриптор — единственное описание встроенной операции; поиск по имени и по
     // `DeclId` даёт одну и ту же запись (категория/сигнатура/понижение/проверочный хук).
     const auto printByName = builtinCallableByName("_print_");
     ASSERT_TRUE(printByName.has_value());

@@ -104,7 +104,7 @@ inline constexpr std::string_view Container = "container";
 
 // Единый контракт ссылки для ИМПОРТИРУЕМОГО шаблона/класса (`.src`, нативный `::-`):
 // `@[ref_contract(<ownership>)@]`, ownership ∈ intrusive|shared|unique|weak|raw|ref|value.
-// Capability выводятся из единой таблицы `RefType × RefOperation` (R1/R64). Наследуется
+// Capability выводятся из единой таблицы `RefType × RefOperation` ([fact.owner]/[reference.operation-contract]). Наследуется
 // инстансами через `templateOf`; разрешение — `types/registry/reference_contract_of.hpp`.
 inline constexpr std::string_view RefContract = "ref_contract";
 

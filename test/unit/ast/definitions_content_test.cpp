@@ -62,7 +62,7 @@ TEST(DefinitionKindTest, NativeCppNameIsSeparateFact) {
     EXPECT_TRUE(fn.bindsNativeCpp());
     EXPECT_FALSE(fn.isDelegate());       // нативная привязка — НЕ вид определения
     EXPECT_TRUE(fn.hasImplementation()); // импорт = реализация предоставлена внешним символом
-    // C++-имя — ЦЕЛЕВОЙ факт хранилища `DeclCppFacts` (вне языковой модели, R1), не поле AST.
+    // C++-имя — ЦЕЛЕВОЙ факт хранилища `DeclCppFacts` (вне языковой модели, [fact.owner]), не поле AST.
     DeclCppFacts facts;
     const DeclId id = DeclId::fromParts(1u, 1u);
     facts.setCppName(id, "std::sqrt");

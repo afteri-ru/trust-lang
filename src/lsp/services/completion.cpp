@@ -569,7 +569,7 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::SymbolIndex* 
             emitMember(key.name, true);
         }
         // Члены классов/типов — форма record-типа (поля в порядке объявления), а не сырой
-        // `TupleTypeData`: единственный аксессор формы — `fieldsOf` (§4/R49).
+        // `TupleTypeData`: единственный аксессор формы — `fieldsOf` (§4/[fact.ownership-model-completeness]).
         if (const auto* fields = reg->read().store().fieldsOf(typeId)) {
             for (const auto& el : *fields) {
                 if (!el.name.empty()) {
@@ -595,7 +595,7 @@ json sortCompletionItems(json items) {
         vec.emplace_back(it["label"].get<std::string>(), std::move(it));
     }
     // Порядок детерминирован и при совпадении label: tie-break по виду и detail (иначе порядок
-    // дубликатов зависел бы от порядка наполнения — в т.ч. обхода hash-контейнеров, R42).
+    // дубликатов зависел бы от порядка наполнения — в т.ч. обхода hash-контейнеров, [determinism.reproducibility]).
     std::sort(vec.begin(), vec.end(), [](const auto& a, const auto& b) {
         if (a.first != b.first) {
             return a.first < b.first;

@@ -14,7 +14,7 @@ Box ::= :Class {
     Box(x: @[reftype("shared")@] Base) := { self.b = x; };
 };
 
-take(x: @[reftype("shared")@] Base): Int32 := { @return (*x).v; };
+take(x: @[reftype("shared")@] Base): Int32 := { return (*x).v; };
 
 @main(): Int32 := {
     &* d := :Der();
@@ -22,7 +22,7 @@ take(x: @[reftype("shared")@] Base): Int32 := { @return (*x).v; };
     $b2 := :Box(d);
     $b3 : @[reftype("shared")@] Base := :Der();
     @print("{} {} {}\n", take($b1.b), take($b2.b), take($b3));
-    @return 0;
+    return 0;
 };
 # GEN: static_cast<std::shared_ptr<Base>>(d)
 # GEN: ref_from_emplace_as<std::shared_ptr<Base>, Der>(

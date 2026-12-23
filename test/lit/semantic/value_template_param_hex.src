@@ -1,16 +1,16 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
 #
 # Канонизация value-аргумента шаблона: hex-литерал `0x5` канонизируется в десятичное `5`
-# (один TypeId с `5`; ключ значения — canonicalIntegerLiteral, R3), вызов эмитится `getn<5>()`.
+# (один TypeId с `5`; ключ значения — canonicalIntegerLiteral, [fact.identity]), вызов эмитится `getn<5>()`.
 \std();
 
 <N:Int32> getn(): Int32 := {
-    @return N;
+    return N;
 };
 
 @main(): Int32 := {
     a : Int32 := :getn<0x5>();
-    @return a;
+    return a;
 };
 # CHECK: template <int32_t N>
 # CHECK: getn<5>()

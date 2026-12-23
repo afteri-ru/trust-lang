@@ -1,10 +1,10 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
 #
-# fail-closed: rethrow (`%|%`, DSL `@throw;`) допустим ТОЛЬКО внутри ветви catch
+# fail-closed: rethrow (`%|%`, DSL `throw;`) допустим ТОЛЬКО внутри ветви catch
 # (в C++ нет активного исключения для `throw;` вне catch).
 
 @main():Int32 := {
     %|%;
-    @return 0;
+    return 0;
 };
 # CHECK: rethrow

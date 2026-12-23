@@ -299,7 +299,7 @@ class Analyzer {
                          bareLocalName(requiredText(*view)), source);
         }
     }
-    /// Возврат ВЫРАЖЕНИЯ-представления (без промежуточного места), напр. `@return strSpanOf(local)`.
+    /// Возврат ВЫРАЖЕНИЯ-представления (без промежуточного места), напр. `return strSpanOf(local)`.
     void reportEscapeReturnedExpr(const AstNodeBase* site, const std::string& source) const {
         if (markReported(site, DiagId::DependentEscape, nullptr)) {
             m_ctx.report(site->range(), DiagId::DependentEscape, "derived view escapes its scope (returned); source '{}'", source);
@@ -772,7 +772,7 @@ bool lambdaHasRefCapture(const FuncDecl& lambda) {
 
 void Analyzer::addRefLambdaViews(FnScan& fs, const AstNodeBase* place, const FuncDecl& lambda, const AstNodeBase* scope) {
     // Лямбда со ссылочными захватами — живое представление каждого источника, пока живо
-    // значение-лямбда (место `place`): мутация/перемещение источника диагностируются R4/R6.
+    // значение-лямбда (место `place`): мутация/перемещение источника диагностируются [fact.delegated]/[layer.syntax-semantics-boundary].
     if (place == nullptr || !lambdaHasRefCapture(lambda)) {
         return;
     }
@@ -1058,7 +1058,7 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
             if (view != nullptr && fs.byPlace.count(view) != 0) {
                 fs.returnView[&jump] = view;
             } else if (isViewExpr(jump.m_value.get(), fs)) {
-                // Возврат ВЫРАЖЕНИЯ-представления (`@return strSpanOf(s)`, `@return s.chars()`):
+                // Возврат ВЫРАЖЕНИЯ-представления (`return strSpanOf(s)`, `return s.chars()`):
                 // побег — только от локального источника; глобальный источник допустим, пока он
                 // неизменяем (const-binding/`@[comptime@]`), иначе — явная диагностика.
                 auto& localSources = fs.returnDependent[jump.m_value.get()];
@@ -1145,7 +1145,7 @@ struct Forward {
         if (!weakViews.empty()) {
             if (e.kind == MirOp::Move) {
                 const auto kind = fs.declKind.find(e.place);
-                TRUST_DEBUG("dependent", "R4 source-moved '{}' kind={} while view alive", sourceName,
+                TRUST_DEBUG("dependent", "[fact.delegated] source-moved '{}' kind={} while view alive", sourceName,
                             kind == fs.declKind.end() ? "value" : refTypeName(kind->second));
                 if (analyzer.markReported(e.site, DiagId::DependentOwnerMoved, e.place)) {
                     analyzer.m_ctx.report(e.site->range(), DiagId::DependentOwnerMoved, "cannot move/swap source '{}' while a derived view is alive",
@@ -1371,8 +1371,8 @@ void Analyzer::analyzeFunction(const FuncDecl& fn, const ControlFlowGraph& cfg) 
             }
         }
     }
-    // Возврат ВЫРАЖЕНИЯ-представления (`@return strSpanOf(local)`) не создаёт инстанс-место,
-    // поэтому обрабатывается ДО dataflow (как побег лямбды). Порядок — по диапазонам (R42).
+    // Возврат ВЫРАЖЕНИЯ-представления (`return strSpanOf(local)`) не создаёт инстанс-место,
+    // поэтому обрабатывается ДО dataflow (как побег лямбды). Порядок — по диапазонам ([determinism.reproducibility]).
     const auto reportReturnSites = [&](const std::map<const AstNodeBase*, std::vector<const AstNodeBase*>>& sites, bool mutableGlobal) {
         if (sites.empty()) {
             return;

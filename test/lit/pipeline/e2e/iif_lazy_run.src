@@ -4,12 +4,12 @@
 # Ленивость `iif`: побочный эффект невыбранной ветви не выполняется.
 \std();
 
-bump(): Int32 := { @print("BUMP\n"); @return 1; };
+bump(): Int32 := { @print("BUMP\n"); return 1; };
 
 @main(): Int32 := {
     x := iif(0, bump(), 7);
     @print("{}\n", x);
-    @return 0;
+    return 0;
 };
 # GEN: 0 ? bump() :
 # CHECK-NOT: BUMP

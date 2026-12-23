@@ -7,7 +7,7 @@
 @main():Int32 := {
     r := 0..0.99..0.1;
     @print("{} {} {}\n", r.count(), r.at(0), r.at(9));
-    @return 0;
+    return 0;
 }
 
 # GEN: float_range_main_(

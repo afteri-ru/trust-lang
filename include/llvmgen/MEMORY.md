@@ -13,25 +13,25 @@
 header-only (INTERFACE), а TU (`impl/codegen.cpp`, `impl/llvm_bridge.cpp`, `impl/object_emit.cpp`,
 `impl/mangle_service.cpp`) собираются в разделяемую библиотеку-плагин (PIC, линкует LLVM+clang-cpp;
 проектные статические либы НЕ линкуются — символы резолвит host). Плагин экспортирует один вход
-`trust_backend_llvm()` (таблица `BackendAbi::stages`, R60); host держит только строку стадии `Llvm`
+`trust_backend_llvm()` (таблица `BackendAbi::stages`, [backend.boundary-by-tool]); host держит только строку стадии `Llvm`
 (предикат запроса — единый `stages.hpp::slotRequested`).
 Собирается только при `TRUST_BUILD_LLVM_BACKEND`; при OFF CLI отвергает `--backend=llvm`/`--emit-llvm`
 по отсутствию плагина (`backendRegistry().abi(BackendId::Llvm)==nullptr`).
 
 ## Facts and invariants
 
-- **⚠ Capability-столбец операций представления — `llvmgen/representation_ops.hpp` (R63):** ключ —
+- **⚠ Capability-столбец операций представления — `llvmgen/representation_ops.hpp` ([representation.operation-catalog]):** ключ —
   `RepresentationOperation` нейтрального каталога (per-operation запись); текущий скалярный subset не реализует ни одной операции
   представления HIR (столбец `kUnsupported`), и `codegen.cpp` для узла-операции выдаёт `Unsupported` с
   именем операции каталога; расхождение столбца и фактического lowering — `EXPECT`.
 
-- **⚠ Классификация типов — по `TypeId`, НЕ по строковым именам типов (R1/R39):** тип возврата берётся
+- **⚠ Классификация типов — по `TypeId`, НЕ по строковым именам типов ([fact.owner]/[backend.no-reanalysis]):** тип возврата берётся
   из семантически материализованной аннотации (`IdentType::resolvedState`/`resolvedTypeId`),
   скалярный вид — сравнением канонических `TypeId` (через `TypeReadModel::store().desugaredTypeId`
   и `getType(type::...)`) и группы `groupOf == Group::kVoid`. Совместимость литерала/возврата
-  проверяет семантика (R39): бэкенд не пересчитывает конверсии (литерал `0` — `Int8`, допустимо
+  проверяет семантика ([backend.no-reanalysis]): бэкенд не пересчитывает конверсии (литерал `0` — `Int8`, допустимо
   расширяется до `Int32`).
-- **⚠ Только `HIR` — вход lowering'а** (R39): бэкенд читает HIR и `RunServices`, не резолвит
+- **⚠ Только `HIR` — вход lowering'а** ([backend.no-reanalysis]): бэкенд читает HIR и `RunServices`, не резолвит
   семантику повторно.
 - **⚠ Triple — единственный источник `TargetContract::effectiveTriple()`:** стадия читает целевой
   контракт (`RunServices::target()`), передаёт effective triple в `emitIr`/`emitObject`; хост
@@ -45,7 +45,7 @@ header-only (INTERFACE), а TU (`impl/codegen.cpp`, `impl/llvm_bridge.cpp`, `imp
   ко всем компонентам). Связь со снижением — через std-only `IrBridge`.
 - **⚠ Встраиваемый C++ и ручные (source-level) атрибуты не поддерживаются:** `EmbedExpr`,
   нативные C++-привязки и любой ручной атрибут (`attrIsManual`) — fail-closed диагностика
-  `llvmgen::DiagId::Unsupported` (R9). Авто-атрибуты анализатора не отклоняются.
+  `llvmgen::DiagId::Unsupported` ([diag.fail-closed]). Авто-атрибуты анализатора не отклоняются.
 - **⚠ Неизвестные escape-последовательности строкового литерала — `Unsupported`** (не тихий
   пропуск/переинтерпретация).
 - **⚠ Эмиссия объекта — PIC** (`Reloc::PIC_`): по умолчанию хост-Windows/Linux-драйвер линкует PIE;

@@ -5,7 +5,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
 # P-004: безопасные алгоритмы над `:Vector` (единый механизм: std::stable_sort/reverse/unique над
-# владеющим контейнером; поиск — проверяемый доступ). Стабильная сортировка — детерминизм (R42).
+# владеющим контейнером; поиск — проверяемый доступ). Стабильная сортировка — детерминизм ([determinism.reproducibility]).
 \std();
 @main():Int32 := {
     v := [3, 1, 2, 2, 1,];
@@ -17,9 +17,9 @@
     @print("rev:{}\n", a[0]);
     @print("idx={} has={} find={}\n", index_of(a, 2), contains(a, 2), find(a, 3));
     b := [3, 1, 2,];
-    sort_by(b, [](x: Int8, y: Int8): Bool { @return x > y; });
+    sort_by(b, [](x: Int8, y: Int8): Bool { return x > y; });
     @print("desc:{} {}\n", b[0], b[2]);
-    @return 0;
+    return 0;
 };
 # GEN: sort<int8_t>(
 # CHECK: u:1 2 3

@@ -11,7 +11,7 @@
     while (rest.length() > 0) {
         rest = rest[1..rest.length()];
     };
-    @return 0;
+    return 0;
 };
 
 # CHECK: trust::seq_slice(

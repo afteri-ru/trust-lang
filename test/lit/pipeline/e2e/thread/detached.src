@@ -24,7 +24,7 @@ onError(): Void := {
     t : PThread := PThread::spawn(ThreadJob::createGuarded(&body, &onError), a);
     while (*done == 0) { };
     print("{}\n", *done);
-    @return 0;
+    return 0;
 };
 
 # GEN: detached_main_(

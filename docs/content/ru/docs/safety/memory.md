@@ -207,7 +207,7 @@ pointee требует явного `*`. `*w` на истёкшей weak воз�
 ```trust
 @[enable_shared_from_this@]
 Node ::= :Class {
-    self_ref(): @[reftype("shared")@] Node := { @return shared_from_this(); };
+    self_ref(): @[reftype("shared")@] Node := { return shared_from_this(); };
 };
 ```
 

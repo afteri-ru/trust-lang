@@ -7,20 +7,20 @@ released(s: StrChar): Int32 := {
     xs : Vector<StrSpan> := [strSpanOf(s),];
     xs.clear();
     s = "changed";
-    @return 0;
+    return 0;
 };
 released_map(s: StrChar): Int32 := {
     m : OrderedMap<StrChar, StrSpan> := :OrderedMap<StrChar, StrSpan>();
     m.put("k", strSpanOf(s));
     m.clear();
     s = "changed";
-    @return 0;
+    return 0;
 };
 kept(s: StrChar): Int32 := {
     xs : Vector<StrSpan> := [strSpanOf(s), strSpanOf(s),];
     xs.pop_back();
     s = "changed";
-    @return 0;
+    return 0;
 };
 @[dependent@]
 Cell ::= :Class {
@@ -33,14 +33,14 @@ released_class(s: StrChar): Int32 := {
     c : Cell := Cell(s);
     c.reset();
     s = "changed";
-    @return 0;
+    return 0;
 };
 kept_class(s: StrChar): Int32 := {
     c : Cell := Cell(s);
     s = "changed";
-    @return 0;
+    return 0;
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK-NOT: cannot change the owner
 # CHECK: error: cannot change the owner 's' while dependent variable(s) 'xs' are alive

@@ -9,11 +9,11 @@
     {
         \lib(f);
     };
-    @return f();
+    return f();
 };
 
 //--- lib.src
 \lib;
-f():Int32 := { @return 1; };
+f():Int32 := { return 1; };
 
 # CHECK: error:

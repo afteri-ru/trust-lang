@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Тип-алиас на типизированный шаблон `copy ::= :vector<Int32>;`: RHS `::=` — ЧИСТЫЙ ТИП;
-# `:vector` — квалифицированный алиас builtin `:Vector` (`.src`, R57) → `std::vector<int32_t>`.
+# `:vector` — квалифицированный алиас builtin `:Vector` (`.src`, [naming.generic-vs-concrete]) → `std::vector<int32_t>`.
 \std();
 \\stdcpp\vector();
 

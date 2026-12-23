@@ -10,7 +10,7 @@ g(s: StrChar): Int32 := { return 2; };
 
 @main(): Int32 := {
     @print("{} {}\n", f("Z"), g("Z"));
-    @return 0;
+    return 0;
 };
 # GEN: static_cast<char>
 # CHECK: 1 2

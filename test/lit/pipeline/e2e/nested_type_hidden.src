@@ -11,7 +11,7 @@ __:: {
 };
 @main():Int32 := {
   @print("{}\n", A::Type.X);
-  @return 0;
+  return 0;
 }
 
 # GEN: A$$nested_type_hidden::Type::X

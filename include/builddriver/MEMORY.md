@@ -9,7 +9,7 @@
 
 Драйвер сборки/запуска: `compileProgram(Pipeline&, const PipelineOpts&, MapperFile)` — оркестрация
 поверх артефактов `pipeline`. Слой НИЖЕ `pipeline`/`toolchain` (линкует оба), тем самым `pipeline`
-не зависит от `toolchain` (E20/R34) и графа-цикла нет.
+не зависит от `toolchain` ([toolchain.outside-pipeline]/[component.acyclic-graph]) и графа-цикла нет.
 
 ## Facts and invariants
 
@@ -28,7 +28,7 @@
   `printRawOutput=false`. `build/build/cpp_diagnostics` РАЗБИРАЕТ их (`parseCppDiagnosticsJson` /
   `parseCppDiagnosticsSarif`, nlohmann) — чистая зона без рендеринга; `compileProgram` ремапит позицию
   `.cppt`→`.src` через `sourcemap` (`SourceMapReader` из `.mapt`, `mappingAt`). Владелец cpp↔src —
-  `sourcemap`; второй карты нет (R1). **⚠ Карта хранит только имена/маппинги → обязателен
+  `sourcemap`; второй карты нет ([fact.owner]). **⚠ Карта хранит только имена/маппинги → обязателен
   `readFilesFromDisk` ДВУМЯ базами** (`.cppt` — каталог сборки, `.src` — CWD), иначе `calc_line_offset`
   возвращает 1 и ремап теряется. **⚠ Столбцы clang (SARIF) — кодовые точки UTF-8**, а не байты
   (`column_in_code_points`) → пересчёт `codepointColumnToByte` через `SourceMapReader::sourceLine`.
@@ -39,7 +39,7 @@
 ## Decisions
 
 - Оркестрация сборки/запуска живёт в этом нижестоящем компоненте (не в `pipeline`): размещение в `driver`
-  дало бы цикл `driver → pipeline → driver` (R34).
+  дало бы цикл `driver → pipeline → driver` ([component.acyclic-graph]).
 
 ## Relations
 

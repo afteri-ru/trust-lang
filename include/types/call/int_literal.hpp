@@ -106,7 +106,7 @@ inline bool parseIntegerLiteral(std::string_view text, ParsedIntLiteral& out) no
 
 // ЕДИНЫЙ канонический текст целочисленного литерала — ключ value-аргумента шаблона: снимает
 // `_`-разделители, префиксы базы и ведущие нули, приводя `0x4`/`0b100`/`4` к одному "4"
-// (иначе `Arr<Int32,4>` и `Arr<Int32,0x4>` дали бы РАЗНЫЕ TypeId — нарушение детерминизма, R3).
+// (иначе `Arr<Int32,4>` и `Arr<Int32,0x4>` дали бы РАЗНЫЕ TypeId — нарушение детерминизма, [fact.identity]).
 // Вырожденный сверх-uint64 случай (магнитуд невыразим точно) сохраняет stripped-текст.
 inline std::string canonicalIntegerLiteral(std::string_view text) {
     ParsedIntLiteral parsed;
@@ -119,7 +119,7 @@ inline std::string canonicalIntegerLiteral(std::string_view text) {
 
 // Единый хелпер: неотрицательное значение литерала в unsigned long long (размерности,
 // индексы, enum-значения). Отрицательное/переполнение → false. Делегирует единственному
-// разбору (второго парсера чисел нет, R1).
+// разбору (второго парсера чисел нет, [fact.owner]).
 inline bool parseDecimalUInt(std::string_view text, unsigned long long& out) noexcept {
     ParsedIntLiteral v;
     if (!parseIntegerLiteral(text, v) || v.negative || v.exceedsUInt64) {

@@ -8,9 +8,9 @@
     b : Int32 := 2;
     c : Int32 := 3;
     if (a < b < c) {
-        @return 0;
+        return 0;
     };
-    @return 1;
+    return 1;
 }
 # CHECK: int32_t trust_cmp_1 = b;
 # CHECK-NEXT: if ((a < trust_cmp_1) && (trust_cmp_1 < c)) {

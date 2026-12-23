@@ -62,7 +62,7 @@ TEST(CppTemplateParams, NullNodeIsSkippedAndDoesNotBreakTemplate) {
     EXPECT_EQ(tpl.names[0], "T");
 }
 
-// R5: «шаблонность» метода — тот же критерий, что у cppTemplateParams (непустые имена), а не
+// [fact.canonicalizer]: «шаблонность» метода — тот же критерий, что у cppTemplateParams (непустые имена), а не
 // «непустой список узлов». Вырожденный вход {nullptr} методом-шаблоном НЕ является.
 TEST(CppTemplateParams, MethodBodyMustBeInHeaderUsesSingleTemplateCriterion) {
     FuncDecl func(std::string("f"));

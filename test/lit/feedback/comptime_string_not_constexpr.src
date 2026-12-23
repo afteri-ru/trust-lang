@@ -7,6 +7,6 @@
 @[comptime@]
 alphabet^: StrChar := "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 @[export("trust_port::alphabet_probe")@]
-alphabet_char(i: Int32): Char := { @return alphabet[i]; };
+alphabet_char(i: Int32): Char := { return alphabet[i]; };
 
 # CHECK: error: '@[comptime@]' is not applicable to string constant 'alphabet'

@@ -213,7 +213,7 @@ TermPtr Parser::makeCondSeq(TermPtr prefix, TermPtr cond) {
     EXPECT(prefix && cond && "makeCondSeq: null prefix/condition");
     EXPECT(prefix->getTermID() == TermID::SEQUENCE && "makeCondSeq: prefix must be a SEQUENCE container");
     // Init-носитель: объявления — в m_sequence, финальное условие — в m_left (НЕ последний
-    // элемент списка: позиционная связка запрещена R14).
+    // элемент списка: позиционная связка запрещена [fact.no-ordinal-coupling]).
     auto term = Term::Create(TermID::INIT_COND, "", MapperRange{prefix->m_mapperRange.begin, cond->m_mapperRange.end});
     term->m_sequence = std::move(prefix->m_sequence);
     term->m_left = std::move(cond);
@@ -582,7 +582,7 @@ trust::MapperRange RecentTokens::syntaxErrorRange(const trust::ParserServices& c
         r = trust::MapperRange(cur.begin, cur.begin);
     } else if (!prev.end.isInvalid()) {
         // Синтетический lookahead (например, MACRO_CONTEXT/раскрытый макрос) не имеет позиции,
-        // но предыдущий токен есть: показываем точку сразу после него (R50/R31).
+        // но предыдущий токен есть: показываем точку сразу после него ([diag.expansion-provenance]/[diag.single-model]).
         r = trust::MapperRange(prev.end, prev.end);
     } else if (!prev.begin.isInvalid()) {
         r = trust::MapperRange(prev.begin, prev.begin);
@@ -840,7 +840,7 @@ void Parser::reportSyntaxError(const trust::parser::context& yyctx) {
         const std::size_t line = !r.begin.isInvalid() ? m_ctx.source().lineColumn(r.begin).line
                                                       : (!m_recent.cur.begin.isInvalid() ? m_ctx.source().lineColumn(m_recent.cur.begin).line : 0);
         // Корневая ошибка `macro-as-identifier` ломает раскрытие объявления: каскадный generic
-        // syntax error приходит на следующей строке тела (`@return ...;`/`}`); подавляем окно
+        // syntax error приходит на следующей строке тела (`return ...;`/`}`); подавляем окно
         // из двух строк, не скрывая последующие самостоятельные ошибки.
         if (line >= m_suppressErrorLine && line <= m_suppressErrorLine + 1) {
             return;
@@ -880,7 +880,7 @@ bool Parser::reportTokenShapeSyntaxError(const trust::parser::context& yyctx, co
                                          expectedContains(expected, SymbolKind::S_TRUST_BEGIN) || expectedContains(expected, SymbolKind::S_APPEND);
         if (!declarationExpected) {
             // Точная позиция `?` — из семантического значения lookahead (TermPtr). Для токена,
-            // синтезированного макросом (напр. `@return cond ? a : b`), диапазон невалиден — тогда
+            // синтезированного макросом (напр. `return cond ? a : b`), диапазон невалиден — тогда
             // диагностика выводится без локации (ограничение макро-раскрытия).
             const trust::TermPtr& lookahead = yyctx.lookahead().value;
             const MapperRange where = (lookahead != nullptr && !lookahead->m_mapperRange.isInvalid()) ? lookahead->m_mapperRange

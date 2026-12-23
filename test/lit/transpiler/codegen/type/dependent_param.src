@@ -9,7 +9,7 @@
 @[dependent@]
 bump(r : @[reftype("ref")@] Int32) : Int32 := {
     r = r + 1;
-    @return r;
+    return r;
 };
 
 @main():Int32 := {

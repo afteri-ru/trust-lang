@@ -6,13 +6,13 @@
 
 //--- main.src
 \lib(api);
-@main():Int32 := { @return helper(1); };
+@main():Int32 := { return helper(1); };
 
 //--- lib.src
 \lib;
 __:: {
-    helper(x:Int32):Int32 := { @return x; };
+    helper(x:Int32):Int32 := { return x; };
 };
-api(x:Int32):Int32 := { @return helper(x); };
+api(x:Int32):Int32 := { return helper(x); };
 
 # CHECK: error: undefined name 'helper'

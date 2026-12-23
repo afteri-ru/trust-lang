@@ -2,18 +2,18 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# R65/F1: в bound-пути (named/default binding) выбранный кандидат индексирует исходный набор
+# [call.single-resolver]/F1: в bound-пути (named/default binding) выбранный кандидат индексирует исходный набор
 # объявлений по sourceIndex, а не по индексу отфильтрованного списка candidate-ов.
 \std();
 C ::= :Class{ v: Int32 := 0; };
-f(x: C, a: StrChar): Int32 := { @return 100; };
+f(x: C, a: StrChar): Int32 := { return 100; };
 C:: {
-    f(x: C, b: Int32): Int32 := { @return 200; };
+    f(x: C, b: Int32): Int32 := { return 200; };
 };
 @main(): Int32 := {
     c := C();
     @print("{}\n", c.f(.b = 7));
-    @return 0;
+    return 0;
 };
 
 # GEN: C$::f(

@@ -46,7 +46,7 @@
   хранит `shared_ptr<detail::AccessCell<Lock>>` (общий control, НЕ зависит от `V`) + типизированный view на
   значение внутри `detail::AccessBox` (значение и замок — в ОДНОЙ аллокации, один refcount). Ковариантный
   upcast `AccessShared<D,..>`→`AccessShared<B,..>` сохраняет control block ⇒ ОДИН замок при СОВПАДЕНИИ
-  эффективного `Lock` (`Impl` иначе `Policy`); механизм задаёт 3-й параметр `Impl`, политика — семантический тег (R1).
+  эффективного `Lock` (`Impl` иначе `Policy`); механизм задаёт 3-й параметр `Impl`, политика — семантический тег ([fact.owner]).
 - **⚠ Рантайм-типы реализуются корневыми модулями `mem`/`exceptions`:** `\mem();` —
   Access*/AccessShared/FreeDeleter/FileDeleter; `\exceptions();` — база исключений
   (`Exception`, C++-алиас `std::exception`) + `Error` (типизированная база ошибок; оба грузит `\std();`).
@@ -56,9 +56,9 @@
   предупреждение `-Wnative-import-alias` («use '::- ' …»). Все stdcpp-модули и stdlib
   (`thread`/`async`/`iterator`/`sequence_view`) используют `::-` для нативных объявлений.
 - **⚠ Нативные ШАБЛОНЫ C++ (`stdcpp/*`) — единый template-путь:** `<K <~ :IComparable, V> map ::- %std::map<K,V,Compare,Alloc>`
-  (C++-имя/include и типовые параметры — из `.src`, R37); вывод аргументов и кодоген — общие с builtin
+  (C++-имя/include и типовые параметры — из `.src`, [target.facts-owner]); вывод аргументов и кодоген — общие с builtin
   native-шаблонами (`getOrCreateNativeTemplateType`/`renderNativeTemplate`).
-  **⚠ Параметры контейнеров зеркалят C++ (R57):** у `vector`/`deque`/`list`/`forward_list` — `Alloc = :allocator<...>`;
+  **⚠ Параметры контейнеров зеркалят C++ ([naming.generic-vs-concrete]):** у `vector`/`deque`/`list`/`forward_list` — `Alloc = :allocator<...>`;
   у `map`/`set`/`unordered_*` — промежуточные функторы (`Compare`/`Hash`/`KeyEq`) с дефолтами из
   `stdcpp/functional.src` (`std::less`/`std::hash`/`std::equal_to`) + `Alloc`; адаптеры (`stack`/`queue`/`priority_queue`) —
   параметр контейнера. Дефолты заполняет ЕДИНАЯ точка инстанциации (опускаются только ХВОСТОВЫЕ — как в C++).
@@ -66,7 +66,7 @@
   **⚠ Ограничения КЛЮЧА контейнеров:** `map`/`multimap`/`set`/`multiset` → `:IComparable` (C++ `std::less<K>`);
   `unordered_*` → конъюнкция `(:IEquatable, :IHashable)` (C++ требует И `==`, И `std::hash<K>`); `:IComparable`/
   `:IEquatable` — системные интерфейсы-core, `:IHashable` — владелец `stdcpp/key_constraints.src` (метод `hash`,
-  capability-член R59; функтор-аргумент `Compare`/`Hash`/`KeyEq` с `operator()` снимает bound-проверку ключа).
+  capability-член [type-param.bound-single-clause]; функтор-аргумент `Compare`/`Hash`/`KeyEq` с `operator()` снимает bound-проверку ключа).
   Проверяются `boundViolationReason` в точке инстанциации (fail-closed; не-хешируемый/несравнимый ключ —
   ошибка АНАЛИЗАТОРА, не невалидный C++). C++-проекция — `static_assert` на ФАКТИЧЕСКИЙ функтор
   (`is_hash_invocable`/`is_less_invocable`/`is_eq_invocable`) либо `is_hashable`/`is_less_comparable`/
@@ -149,8 +149,8 @@
   `sort`/`sort_by`/`reverse`/`unique`/`contains`/`index_of`/`find` (тела — EMBED на
   `std::stable_sort`/`std::reverse`/`std::unique` над владеющим `:Vector`; поиск — проверяемый доступ);
   обход — конструктор вида `IterRandomAccess(v)` / `IterReverseRandomAccess(v)` (единый
-  `trust::TIterator`, без второго механизма — R1/§4). Стабильная
-  сортировка — детерминизм (R42).
+  `trust::TIterator`, без второго механизма — [fact.owner]/§4). Стабильная
+  сортировка — детерминизм ([determinism.reproducibility]).
 - **⚠ `:Array` — абстрактный native-ШАБЛОН `<Elem,N> Array = %std::array<Elem,N>`** (как `:Vector`):
   инстанс `Array<:Elem,N>` — ЕДИНЫЙ `getOrCreateNativeTemplateType`, identity — `NativeTemplateTag`+args
   (размерность — value-узел). Роста/итератора

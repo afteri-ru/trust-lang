@@ -34,13 +34,13 @@ using backend::BackendStage;
 using backend::CppArtifact;
 using backend::StageOutputs;
 
-// R12: стадия получает read-model порт прогона, а не мутабельный агрегат `Context`.
+// [layer.owner-transfer]: стадия получает read-model порт прогона, а не мутабельный агрегат `Context`.
 static_assert(std::is_same_v<std::remove_cvref_t<decltype(std::declval<BackendServices>().services)>, RunServices>,
-              "BackendServices must expose the run read-model port (R12)");
+              "BackendServices must expose the run read-model port ([layer.owner-transfer])");
 static_assert(!std::is_constructible_v<BackendServices, Context&, const Options&, ModuleLoader&>,
-              "BackendServices must not be constructible from the mutable Context (R12)");
+              "BackendServices must not be constructible from the mutable Context ([layer.owner-transfer])");
 
-// Контракт стадий — value-тип; артефакты стадий живут в агрегате прогона по композиции (R12/R39).
+// Контракт стадий — value-тип; артефакты стадий живут в агрегате прогона по композиции ([layer.owner-transfer]/[backend.no-reanalysis]).
 static_assert(!std::is_polymorphic_v<StageOutputs>, "StageOutputs must be a value contract");
 static_assert(!std::is_base_of_v<StageOutputs, PipelineResult>, "PipelineResult holds stage artifacts by composition");
 
@@ -187,7 +187,7 @@ TEST_F(BackendStageTest, MissingPrerequisiteReportsErrorAndStops) {
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 
-// Связь «стадия → плагин» — данными таблицы (R1/R19): запрошенная стадия с плагином, но без
+// Связь «стадия → плагин» — данными таблицы ([fact.owner]/[pipeline.declarative]): запрошенная стадия с плагином, но без
 // загруженного плагина, останавливает конвейер fail-closed (диагностика), а не ICE; стадия не
 // запускается. В этой конфигурации SMT-плагина нет (ключ сборки OFF).
 #ifndef TRUST_HAS_SMT_BACKEND
@@ -210,10 +210,11 @@ TEST(BackendStageMetadataTest, NamesAreDerivedFromKind) {
     EXPECT_EQ(backend::kBackendStages.size(), static_cast<std::size_t>(backend::StageId::kCount));
 }
 
-// R60: тело стадии инструмента живёт в плагине; единый вход — `BackendAbi::runStage(StageId, …)`.
+// [backend.boundary-by-tool]: тело стадии инструмента живёт в плагине; единый вход — `BackendAbi::runStage(StageId, …)`.
 // Host-таблица этих стадий несёт трамплин `runInstrumentStage`; host-тело задано только у `Verify`
 // (домен) и стаба `Noop`; исполнитель и capability — явные данные строки.
-static_assert(std::is_same_v<decltype(backend::BackendAbi::runStage), backend::StageRunner>, "BackendAbi must expose a single stage entry point (R60)");
+static_assert(std::is_same_v<decltype(backend::BackendAbi::runStage), backend::StageRunner>,
+              "BackendAbi must expose a single stage entry point ([backend.boundary-by-tool])");
 
 TEST(BackendStageMetadataTest, InstrumentStagesDispatchThroughPluginTrampoline) {
     ASSERT_TRUE(stageOf(backend::StageId::Cpp).executor.has_value());
@@ -233,7 +234,7 @@ TEST(BackendStageMetadataTest, InstrumentStagesDispatchThroughPluginTrampoline) 
     EXPECT_FALSE(stageOf(backend::StageId::Noop).executor.has_value());
 }
 
-// Capability разрешается в поставщика таблицей реестра (R60/R37): стадия не зашивает плагин.
+// Capability разрешается в поставщика таблицей реестра ([backend.boundary-by-tool]/[target.facts-owner]): стадия не зашивает плагин.
 TEST(BackendStageMetadataTest, CapabilityResolvesToProvider) {
     const std::optional<backend::BackendId> provider = backend::backendCapabilityProvider(backend::BackendCapability::SmtSolver);
     ASSERT_TRUE(provider.has_value());
@@ -241,7 +242,7 @@ TEST(BackendStageMetadataTest, CapabilityResolvesToProvider) {
     EXPECT_FALSE(backend::backendCapabilityProvider(backend::BackendCapability::None).has_value());
 }
 
-// Политика поиска плагинов (R37/R9): build-tree каталог `<exeDir>/backends` приоритетнее
+// Политика поиска плагинов ([target.facts-owner]/[diag.fail-closed]): build-tree каталог `<exeDir>/backends` приоритетнее
 // установочного `<exeDir>/`, чтобы посторонний файл в корне сборки не перекрыл плагин.
 TEST(BackendPluginSearchTest, BackendsDirPrecedesExeDir) {
     const std::filesystem::path exeDir = "/opt/trust/bin";

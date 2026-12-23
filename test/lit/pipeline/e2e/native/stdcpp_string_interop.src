@@ -18,7 +18,7 @@
     b : std::string := std::string("cd");
     c : std::string := a + b;
     @print("cat={}\n", c);
-    @return 0;
+    return 0;
 }
 
 # GEN: stdcpp_string_interop_main_(

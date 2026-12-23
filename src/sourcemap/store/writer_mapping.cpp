@@ -190,7 +190,7 @@ MapperRange SourceMapWriter::mapStop(MapperRange from) {
 
     EXPECT(entry.inputRange == from && "top of map stack does not match 'from'");
 
-    // Запись создана только для позиции имени: range-mapping принадлежит другому артефакту (R40).
+    // Запись создана только для позиции имени: range-mapping принадлежит другому артефакту ([artifacts.source-map]).
     if (!entry.recordRange) {
         return from;
     }

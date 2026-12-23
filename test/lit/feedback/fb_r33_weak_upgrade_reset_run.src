@@ -26,7 +26,7 @@ N ::= :Class { v: Int32 := 0; };
     };
     r.reset();
     @print("ok\n");
-    @return 0;
+    return 0;
 };
 
 # GEN: std::shared_ptr<N> p(

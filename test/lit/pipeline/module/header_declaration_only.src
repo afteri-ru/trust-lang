@@ -16,7 +16,7 @@
 
 //--- main.src
 \decl();
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- decl.src
 \decl;

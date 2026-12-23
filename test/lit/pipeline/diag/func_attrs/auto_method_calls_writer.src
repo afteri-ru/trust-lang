@@ -4,13 +4,13 @@
 # поэтому метод не является чистым (ни pure, ни const).
 counter : Int32 := 0;
 
-writeCounter(): Int32 := { counter = 1; @return counter; };
+writeCounter(): Int32 := { counter = 1; return counter; };
 
 :C ::= :Class{
-    m(): Int32 := { @return writeCounter(); };
+    m(): Int32 := { return writeCounter(); };
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK-NOT: __attribute__((pure)) int32_t m
 # CHECK-NOT: __attribute__((const)) int32_t m

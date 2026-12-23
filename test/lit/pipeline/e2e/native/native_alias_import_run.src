@@ -8,7 +8,7 @@ CppString ::- %std::string { size(): UInt64 := ...; };
 @main() := {
     s : CppString := "abc";
     @print("size={}\n", s.size());
-    @return 0;
+    return 0;
 };
 
 # GEN: native_alias_import_run_main_(

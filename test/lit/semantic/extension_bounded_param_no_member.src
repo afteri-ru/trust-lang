@@ -1,11 +1,11 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R67/R65: ограниченный типовой параметр (`<T <~ :IView>`) не является открытым множеством
+# [call.runtime-dispatch]/[call.single-resolver]: ограниченный типовой параметр (`<T <~ :IView>`) не является открытым множеством
 # рантайм-диспетчера: поиск метода идёт по границе (definition-site), а отсутствие метода —
 # обычная диагностика «нет метода», а не «runtime dispatch: open set».
 \std();
-:IView ::= :Class{ v(): Int32 := { @return 0; }; };
-<T <~ :IView> f(x: T): Int32 := { @return x.missing(); };
-@main(): Int32 := { @return 0; };
+:IView ::= :Class{ v(): Int32 := { return 0; }; };
+<T <~ :IView> f(x: T): Int32 := { return x.missing(); };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: type 'T' has no method 'missing'

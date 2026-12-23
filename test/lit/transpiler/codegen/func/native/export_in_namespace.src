@@ -7,7 +7,7 @@
 Sass:: {
     Ctx ::= :Class{ id: Int32 := 0; };
     @[export("Sass::make_ctx")@]
-    make_ctx(i: Int32): Ctx := { @return Ctx(i); };
+    make_ctx(i: Int32): Ctx := { return Ctx(i); };
 };
 
 # CHECK: namespace Sass {

@@ -9,7 +9,7 @@
 @main():Int32 := {
     b := :Base();
     r := b ~ (,);
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: operator '~' requires a type name on the right

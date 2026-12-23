@@ -234,7 +234,7 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
     if (!cAbi) {
         const TypeId strCharId = reg.read().getType(type::StrChar);
         auto ftype = [&](TypeId ret, std::vector<TypeId> args) { return reg.interner().getOrCreateFunctionType(ret, std::move(args)); };
-        // R68: синтетические методы получают синтетическое объявление с валидным DeclId;
+        // [call.single-entity-and-axes]: синтетические методы получают синтетическое объявление с валидным DeclId;
         // идентичность синтетики — единый владелец (`location::syntheticDeclId`).
         const DeclId enumDecl = declarationIdOf(binary_node);
         EXPECT(enumDecl.isValid() && "enum declaration must carry DeclId (assigned before semantics)");

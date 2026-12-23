@@ -5,7 +5,7 @@
 
 namespace trust {
 namespace {
-/// Тестовая установка нативной C++-привязки: предикат на узле + целевой факт в хранилище (R1) +
+/// Тестовая установка нативной C++-привязки: предикат на узле + целевой факт в хранилище ([fact.owner]) +
 /// назначение `DeclId`, чтобы читающий аксессор хранилища (`DeclCppFacts`) видел имя (узел его НЕ хранит).
 void markNativeCpp(const std::vector<AstNodePtr>& seq, Context& ctx, AstNodeBase* node, std::string cppName) {
     auto* decl = static_cast<Decl*>(node);
@@ -451,7 +451,7 @@ TEST_F(TranspilerTest, GenerateMatch_Codegen) {
 
     const std::string cpp = m_ctx.source().outputResult(out);
     // Целочисленный тип значения → C++ switch (не if/else-if); несколько элементов условия
-    // (@case [2, 3]) → несколько case-меток одной ветки.
+    // (case [2, 3]) → несколько case-меток одной ветки.
     EXPECT_NE(cpp.find("const int32_t _match1 = x;\nswitch (_match1) {\n    case 1: {\n        int8_t y = 1;\n    }\n    break;\n"
                        "    case 2:\n    case 3: {\n        int8_t y = 2;\n    }\n    break;\n"
                        "    default: {\n        int8_t y = 0;\n    }\n    break;\n}"),
@@ -828,7 +828,7 @@ TEST_F(TranspilerTest, GenerateFuncDeclAttributeQualifiers) {
     seq.push_back(makeFunc("fn", rangeAt(16, 20), {lookup(attr::NoExcept)}));
     seq.push_back(makeFunc("fcpn", rangeAt(21, 25), {lookup(attr::FuncConst), lookup(attr::FuncPure), lookup(attr::NoExcept)}, "Int32"));
 
-    // Идентичность объявлений (R23) + целевые decl-факты (R1): C++-суффикс пишется семантикой
+    // Идентичность объявлений ([identity.declaration-determinism]) + целевые decl-факты ([fact.owner]): C++-суффикс пишется семантикой
     // в `DeclCppFacts` по `DeclId` — как в боевом конвейере (ids назначает владелец до семантики).
     assignDeclarationIds(seq, "codegen_attr_test", &m_ctx.declCppFacts());
 

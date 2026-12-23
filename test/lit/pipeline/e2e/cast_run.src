@@ -10,7 +10,7 @@
     a:Any := 5;
     n := a ~> :Int32;
     @print("n={}\n", n);
-    @return 0;
+    return 0;
 }
 
 # GEN: cast_run_main_(

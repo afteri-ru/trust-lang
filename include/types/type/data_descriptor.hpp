@@ -37,7 +37,7 @@ namespace trust {
 //   kNone                  - обычный record / primary-шаблон (аналог Clang Undeclared);
 //   kImplicitInstantiation - неявная инстанциация (выставляется при создании инстанциации);
 //   kExplicitSpecialization- явная ПОЛНАЯ специализация (`:Box<:Int32> ::= …`; неявная инстанциация
-//                            не перекрывает её форму — R1).
+//                            не перекрывает её форму — [fact.owner]).
 enum class TemplateSpecializationKind : uint8_t {
     kNone = 0,
     kImplicitInstantiation,
@@ -54,7 +54,7 @@ enum class DefaultConstructibility : uint8_t { Unknown = 0, Constructible, NotCo
 // Нативность — свойство записи/объявления, НЕ идентичность перегрузки (симметрия со свободной
 // функцией, где это целевой факт `DeclCppFacts::cppNameOf`).
 struct MethodInfo {
-    /// >= 1; индексы в `CallableRegistry` (единственный контейнер записей, R68/D-C2).
+    /// >= 1; индексы в `CallableRegistry` (единственный контейнер записей, [call.single-entity-and-axes]/D-C2).
     std::vector<CallableId> overloads;
     bool isNative = false; ///< C++-имя без манглинга
 };
@@ -75,7 +75,7 @@ struct TypeDescriptor {
     // Член-ТИПЫ интерфейса (вложенные C++ `typename Owner::name` и синтетические расширения):
     // имя-члена → ОБЪЯВЛЕННЫЙ trust-тип. У native-ШАБЛОНА объявленный тип содержит named типовые
     // параметры владельца и инстанцируется подстановкой (аналог `instantiateNativeTemplateMethod`);
-    // у non-template/record — сам объявленный тип. Владелец — дескриптор типа (R1): второй таблицы
+    // у non-template/record — сам объявленный тип. Владелец — дескриптор типа ([fact.owner]): второй таблицы
     // член-типов нет, чтение — `TypeStore::declaredMemberTypeOf`.
     std::map<std::string, TypeId> memberTypes;
     // Базовые классы (наследование Record-типов) — НЕ путать с baseType!
@@ -110,7 +110,7 @@ struct TypeDescriptor {
     /// Финальность типа (`@[final@]` на `:Class`): наследники запрещены. Семантический факт —
     /// нужен проверке баз в других модулях, где узел-объявление атрибута недоступен по TypeId.
     bool isFinal{false};
-    /// Идентичность объявления типа (`DeclId`) — якорь к узлу-объявлению (R23/R66): из него
+    /// Идентичность объявления типа (`DeclId`) — якорь к узлу-объявлению ([identity.declaration-determinism]/[call.scope-aware-bounds]): из него
     /// берётся область объявления для definition-site проверки границ шаблона. Ссылка на
     /// идентичность, не копия данных объявления; заполняет семантика при привязке имени типа.
     DeclId typeDeclaration{};

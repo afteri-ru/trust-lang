@@ -10,6 +10,6 @@
     a : P := :P(1);
     b : P := :P(2);
     r := a === b;
-    @return 0;
+    return 0;
 };
 # CHECK: error: no matching operator '===' for types 'P' and 'P'

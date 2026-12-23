@@ -31,6 +31,6 @@ std:: {
 };
 
 
-# R57: `TList` (конкретный) и `list` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::list`.
+# [naming.generic-vs-concrete]: `TList` (конкретный) и `list` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::list`.
 :TList ::- :std::list;
 :list ::- :std::list;

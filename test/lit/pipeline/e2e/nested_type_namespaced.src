@@ -8,14 +8,14 @@
 ns:: {
   :Box ::= :Class{
     :Kind ::= (A=0, B=1,):Enum;
-    pickA():Kind := { @return Kind.A; };
-    get():Kind := { @return Kind.B; };
+    pickA():Kind := { return Kind.A; };
+    get():Kind := { return Kind.B; };
   };
 };
 @main():Int32 := {
   b := ns::Box();
   @print("{} {}\n", b.pickA(), b.get());
-  @return 0;
+  return 0;
 }
 
 # GEN: nested_type_namespaced_main_(

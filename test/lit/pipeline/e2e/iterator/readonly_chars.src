@@ -8,12 +8,12 @@
     @[const@] s : StrChar := "abc";
     it : IterRandomAccess<Char> := s.chars();
     n := 0;
-    @while (it) {
+    while (it) {
         ++it;
         n += 1;
     };
     @print("n={}\n", n);
-    @return 0;
+    return 0;
 };
 
 # GEN: readonly_chars_main_(

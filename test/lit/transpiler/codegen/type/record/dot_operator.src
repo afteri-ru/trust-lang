@@ -12,7 +12,7 @@
 
 :Callable ::= :Class{
     _dot_(name:StrChar):Function<:Int32, :Int32> := {
-        val :Function<:Int32, :Int32> := [](x:Int32):Int32 { @return x + 3; };
+        val :Function<:Int32, :Int32> := [](x:Int32):Int32 { return x + 3; };
         return val;
     };
 };

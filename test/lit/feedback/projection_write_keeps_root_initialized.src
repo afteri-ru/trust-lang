@@ -13,7 +13,7 @@ Node ::= :Class {
     (*p).value = _;
     (*p).flag = true;
     @print("{}\n", (*p).flag);
-    @return 0;
+    return 0;
 };
 # GEN: *(trust::lock(p))
 # CHECK-NOT: error

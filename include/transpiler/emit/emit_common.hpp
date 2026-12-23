@@ -201,7 +201,7 @@ inline std::vector<DictElement> dictElements(const DictLiteralNode& n, DictEleme
 }
 
 /// Элемент литерала по ИМЕНИ члена — связь «член формы (реестр) ↔ элемент AST» по ключу, а не по
-/// индексу двух контейнеров (R14: ordinal coupling запрещён). nullptr — элемента с таким именем
+/// индексу двух контейнеров ([fact.no-ordinal-coupling]: ordinal coupling запрещён). nullptr — элемента с таким именем
 /// в литерале нет (нарушение инварианта вызывающим; вызывающий обязан дать EXPECT/FAULT).
 inline const DictElement* dictElementByName(const std::vector<DictElement>& elements, std::string_view name) {
     for (const DictElement& element : elements) {
@@ -212,7 +212,7 @@ inline const DictElement* dictElementByName(const std::vector<DictElement>& elem
     return nullptr;
 }
 
-/// Элементы AST-литерала Enum/Variant в порядке ЧЛЕНОВ РЕЕСТРА, найденные по ИМЕНИ (R14).
+/// Элементы AST-литерала Enum/Variant в порядке ЧЛЕНОВ РЕЕСТРА, найденные по ИМЕНИ ([fact.no-ordinal-coupling]).
 /// Единая сверка «реестр ↔ AST»: число и имена обязаны совпасть (иначе EXPECT). Возвращает
 /// СОБСТВЕННЫЙ вектор (копии): вызывающий держит его живым, указатели на элементы остаются валидны.
 inline std::vector<DictElement> enumVariantRegistryOrder(const DictLiteralNode& dict, const std::vector<std::string>& memberNames) {
@@ -229,7 +229,7 @@ inline std::vector<DictElement> enumVariantRegistryOrder(const DictLiteralNode& 
 }
 
 /// Документирующие комментарии: маркер хвостового дока (`///<`, `##<`, `/**<`) — часть текста
-/// владельца (`AstNodeBase::documentation`); отдельного поля «вид дока» нет (R1/R53).
+/// владельца (`AstNodeBase::documentation`); отдельного поля «вид дока» нет ([fact.owner]/[antipatterns.forbidden]).
 [[nodiscard]] inline bool isTrailingDocLine(std::string_view line) noexcept {
     return line.starts_with("///<") || line.starts_with("##<") || line.starts_with("/**<") || line.starts_with("/*!<");
 }
@@ -630,7 +630,7 @@ enum class CppEntityKind : uint8_t {
 /// Модуль в имя НЕ входит: изоляция одноимённых экспортов разных модулей - ответственность
 /// программиста через области имён `ns:: { ... }` (ABI полностью совместим с C++).
 inline std::string cppName(const TypeReadModel& reg, std::string_view trustName, CppEntityKind kind) {
-    // C++-написание оператора — целевой кодек контракта цели (R37): здесь только не-операторы.
+    // C++-написание оператора — целевой кодек контракта цели ([target.facts-owner]): здесь только не-операторы.
     EXPECT(kind != CppEntityKind::kOperator && "cppName: operator spelling belongs to the target contract (CppEmitContext::cppName)");
     if (kind == CppEntityKind::kEntry) {
         return std::string(trustName);

@@ -9,7 +9,7 @@ Node ::= :Class {
 @[dependent@]
 leak(): @[reftype("ref")@] Node := {
     &* n := :Node();
-    @return *n;
+    return *n;
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: error: derived view escapes its scope (returned); source 'n'

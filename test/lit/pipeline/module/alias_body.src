@@ -11,11 +11,11 @@
 
 //--- main.src
 \facade(f);
-@main():Int32 := { @return f(1) - 2; };
+@main():Int32 := { return f(1) - 2; };
 
 //--- lib.src
 \lib;
-g(x:Int32):Int32 := { @return x + 1; };
+g(x:Int32):Int32 := { return x + 1; };
 
 //--- facade.src
 \facade;

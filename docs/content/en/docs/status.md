@@ -68,7 +68,7 @@ tags: [overview, development, verification]
   scope / on the type declaration); variability by target OS/standard via
   `@_TARGET_OS_`/`@_OPTION_SWITCH_` and `@[cpp_std@]` (applies to a function/type/native import/native-class
   member; the check is performed on USE — for a function/method at the call site, for a type when its C++ name
-  is materialized); built-in `eprint` (stderr, symmetric to `print`).
+  is materialized); built-in `@eprint` (stderr, symmetric to `@print`).
 
 ## References and memory management
 

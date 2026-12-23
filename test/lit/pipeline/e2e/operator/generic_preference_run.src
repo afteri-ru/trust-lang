@@ -13,7 +13,7 @@
     a : Bar := :Bar(1);
     b : Bar := :Bar(2);
     @print("eq={}\n", a == b);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

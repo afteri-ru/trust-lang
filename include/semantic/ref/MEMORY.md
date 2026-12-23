@@ -15,7 +15,7 @@
   `RefCycleHook` читает `resolveReferenceContract` и потому распространяет анализ циклов на
   импортируемые шаблоны с `@[ref_contract(...)]` в `.src` (напр. `IntrusivePtr` — strong-ребро
   `EdgeKind::Intrusive`, диагностика `-Wrecursive-shared` с текстом «(intrusive)»). Второго
-  перечня видов/свойств у анализа нет (R1/R2). Тот же контракт — источник capability для
+  перечня видов/свойств у анализа нет ([fact.owner]/[fact.single-derivation]). Тот же контракт — источник capability для
   `DependentFlowPass` (view/borrow/owning), DA (`kCapInitTracking`), представимости/const и конверсий.
 - **⚠ Владеющая копия из `*w` (weak-upgrade → shared) / `*shared` / `*unique` — НЕ представление:**
   `isViewExpr`/`isViewPlace` классифицируют по результату (capability контракта: owning/observer/guard),
@@ -23,7 +23,7 @@
   при живой копии разрешён. `.reset()` `shared`/`weak` помечен `@[releases@]` (`mem.src`) и снимает
   представление; биндинг `with(...)` ограничен своим блоком (`ScopeExit`), view рождается после
   своего инициализатора (MIR `Write` с `site=VarDecl`, а не `Declare`).
-- **⚠ DA `= _` (init-tracking) — из таблицы `RefType × операция` (R64):** `typeRetainsValueOnReset` читает
+- **⚠ DA `= _` (init-tracking) — из таблицы `RefType × операция` ([reference.operation-contract]):** `typeRetainsValueOnReset` читает
   `refOpAllowed(kind, kInitTracking)` (`types/type/ref_operation.hpp`), второй перечень handle-видов не
   хранится.
 - **⚠ DA и проекционные записи:** `MirInstruction::projection != nullptr` (запись в `o.f`, `a[i]`, `(*p).f`)
@@ -34,10 +34,10 @@
   `trust::Error` (наследник `std::runtime_error`): ловится `catch(e:Error)`, `catch(:std::runtime_error)`,
   `catch(:Exception)`, `catch(_)`. Пустой `shared`/истёкшая weak при разыменовании — эта же ошибка.
 
-- **⚠ Поле записи — `Storage::Field`, не static/global; сырые `ptr`/`ref`-поля trust-класса запрещены** (`SemanticNativeReferenceField`, R9/безопасность: замена — `shared`/`weak`/индекс/арена; нативные `::-`-поля разрешены). Non-const `@[reftype("ref")]`-параметр требует lvalue (`SemanticNonConstRefTemporary`, fix-it `T^`).
+- **⚠ Поле записи — `Storage::Field`, не static/global; сырые `ptr`/`ref`-поля trust-класса запрещены** (`SemanticNativeReferenceField`, [diag.fail-closed]/безопасность: замена — `shared`/`weak`/индекс/арена; нативные `::-`-поля разрешены). Non-const `@[reftype("ref")]`-параметр требует lvalue (`SemanticNonConstRefTemporary`, fix-it `T^`).
 - **⚠ Ref-захват лямбды — представление (`DependentFlowPass`):** `Capture::m_refCapture` — единственный
   владелец вида захвата; `[&x]` даёт живое view источника на время жизни значения-лямбды, поэтому
-  мутация/перемещение источника при живой лямбде — R4/R6, а передача значением/возврат/проекция/
+  мутация/перемещение источника при живой лямбде — [fact.delegated]/[layer.syntax-semantics-boundary], а передача значением/возврат/проекция/
   сохранение в цель, живущую дольше источника (модульная/внешняя переменная, outer-local, параметр
   из вложенного блока), — `dependent-escape`. Копия ref-лямбды (`g := f`, `G = f`) наследует
   принадлежность `lambdaViews` и все view-источники. Тело лямбды — отдельный CFG
@@ -49,7 +49,7 @@
   эффектов). `@[thread@]` = потокобезопасность функции/метода/лямбды, НЕ тип возврата; на методе разрешён.
 - **⚠ Аргументы привязываются через `call_binding` (named/default), НЕ по индексу:** `bindCallArguments` по
   `CallableParamInfo`; type-pack параметр (фабрики `ThreadJob::create`/`createGuarded`) включает variadic-режим
-  binder'а. Индексная связка нарушала R14 (именованные аргументы переупорядочиваются).
+  binder'а. Индексная связка нарушала [fact.no-ordinal-coupling] (именованные аргументы переупорядочиваются).
 - **⚠ Атрибут параметра может стоять на УЗЛЕ ТИПА** (`fn: @[thread@] F`): проверка смотрит обе позиции
   (`paramHasAttr`). `@[thread@]` — функция/метод/лямбда/launch-параметр; `@[thread_safe@]` — маркер
   ТИПА/объявления/поля/параметра (на параметре самодостаточен). Обработчик ошибки тела — тоже параметр
@@ -86,13 +86,13 @@
   `-Wdependent-*`. Метки методов `=`-реализации builtin регистрирует `type_decl_analyzer` (не FuncDeclAnalyzer).
   Вызов метода получателя считается мутацией только для НЕ-const метода; константность берётся из
   `MethodTable` получателя (`MethodKey::isConst`), а не из `^` в тексте вызова.
-- **⚠ Единый предикат зависимого типа — `types/registry/dependent_type.hpp` (R1/R2):**
+- **⚠ Единый предикат зависимого типа — `types/registry/dependent_type.hpp` ([fact.owner]/[fact.single-derivation]):**
   `isDependentTypeContract` (атрибут по `TypeId`, наследование по `basesOf`, абстрактный шаблон
   `templateOf`), `isContainerType`/`hasDependentElementType`/`isDependentViewType` (контракт/наследование,
   контейнер с зависимым элементом, `dependent`-заём). Контейнер — шаблон с `@[container@]`; элементы —
   типовые аргументы инстанса (не `value_type`), рекурсивно; `Tuple`/`Dict` — структурно. Метки хранятся
   в `TypeAnnotationFacts` по `TypeId`/`DeclId` — не по строкам; второй
-  текстовый предикат в потребителях запрещён (R53). `@[releases@]`-метод (`.clear()`) снимает
+  текстовый предикат в потребителях запрещён ([antipatterns.forbidden]). `@[releases@]`-метод (`.clear()`) снимает
   зависимость получателя; `pop_back`/`erase` не размечаются. Возвращаемая ссылка/view зависимого класса —
   представление, зависимое от получателя (единый `methodCallIsDependent`).
 - **Нативная ось ссылок — только явный `@[reftype("ptr"|"ref"|"rref")@]`:** маркеров вида в нативной позиции нет;
@@ -133,7 +133,7 @@
   heap-inline; `:Range` — view. **⚠ `-Wrecursive-shared` — per-participant:** диагностика на КАЖДОЕ
   owning-`shared`-поле участника SCC (источник ребра `Edge::fieldDecl` протаскивается через вложенные
   обёртки/массивы/tuple; диапазон поля через `declNodes().find(declId)`, fallback — `getTypeSourceRange`);
-  self=1, перекрёстный/длинный=N; порядок по диапазонам (R42). Локальное подавление позиционное
+  self=1, перекрёстный/длинный=N; порядок по диапазонам ([determinism.reproducibility]). Локальное подавление позиционное
   (`@_OPTION_PUSH_/POP_` + `@_OPTION_("recursive-shared","ignore")`): для перекрёстного цикла надо подавить
   КАЖДОЕ участника (иное — ошибка на остальных). `unique`/`value`-циклы остаются жёсткими ошибками.
 - **⚠ Стек:** `@_OPTION_("stack-check","off")` сбрасывает enabled и значение (режим обязан быть kOff при
@@ -141,7 +141,7 @@
   (`semantic/verify/call_graph.hpp`, `AstCallGraph`): рекурсия = SCC>1 или self-loop (SCC мемоизирован
   в графе — `components()` считает Tarjan один раз); auto → `addAttr` на
   рекурсивный FuncDecl. Диагностики — в порядке диапазонов объявлений (begin→end), не в порядке узлов
-  графа (R42). Граф строит `function_attrs` (та же фаза) — stack-check лишь его потребитель.
+  графа ([determinism.reproducibility]). Граф строит `function_attrs` (та же фаза) — stack-check лишь его потребитель.
 - **`swap :=:` — интринсик:** типы СОВМЕСТИМЫ (не обязательно ссылки); `var :=: _` → std::move; нужна явная
   ветка до общей типизации.
 - **⚠ `@[pin@]` — analysis-only контракт (НЕ вид, НЕ манgлинг):** адрес объекта — часть идентичности;

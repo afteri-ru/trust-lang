@@ -4,20 +4,20 @@
 # по владению (Task move-only), поэтому каждый оборачивается в std::move.
 \std();
 
-@[coroutine@]  a():AsyncTask<Int32> := { @return 1; };
+@[coroutine@]  a():AsyncTask<Int32> := { return 1; };
 
 @[coroutine@]  both():AsyncTask<Int32> := {
     x : AsyncTask<Int32> := a();
     y : AsyncTask<Int32> := a();
     |**| (x, y);
-    @return 0;
+    return 0;
 };
 
 @[coroutine@]  either():AsyncTask<Int32> := {
     x : AsyncTask<Int32> := a();
     y : AsyncTask<Int32> := a();
     |***| (x, y);
-    @return 0;
+    return 0;
 };
 
 @main() := { print("ok"); }

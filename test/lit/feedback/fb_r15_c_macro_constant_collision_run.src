@@ -13,7 +13,7 @@ get_value(): Int32 := %legacy::get_value ...;
 MY_CONST^ : Int32 := 7;
 @main(): Int32 := {
     @print("{}\n", get_value() + MY_CONST);
-    @return 0;
+    return 0;
 };
 # GEN: #undef MY_CONST
 # CHECK: 49

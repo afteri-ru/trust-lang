@@ -13,8 +13,8 @@
 named/default как стадия → один билдер `OverloadCandidate` → `resolveCall` → единый маппинг `Failure →
 диагностика` → единый формирователь фактов `CallResolution`) — ЕДИНЫЙ конвейер `typer/call_resolver.hpp`
 (`resolveCallSite`/`reportCallFailure`/`writeCallResolutionFacts`; кандидат — одна запись `CallCandidate`:
-сигнатура+`DeclId`+форма/владелец+уровень предпочтения+template-aware, R14; метаданные параметров
-НЕ хранятся в кандидате — читаются по `DeclId` из `CallableRegistry` (R1/R68); аргументы
+сигнатура+`DeclId`+форма/владелец+уровень предпочтения+template-aware, [fact.no-ordinal-coupling]; метаданные параметров
+НЕ хранятся в кандидате — читаются по `DeclId` из `CallableRegistry` ([fact.owner]/[call.single-entity-and-axes]); аргументы
 сайта — одна запись `CallArgSite` на позицию (`type`/`node`/`charLiteral`, единый сборщик
 `collectCallArgSites`); `CallSite` builder-only (приватные поля, фабрики `makeCallSite`, чтение
 аксессорами; `charSites` выводятся из `CallArgs`/raw, поэтому не теряются в формах); субъект
@@ -31,7 +31,7 @@ array-литералов и запись типа результата (method/`
 для именуемых форм callee, НЕ для operator/indirect, где callee — выражение-получатель); писательский API
 `CallSelection` — `applyCallSelection` (именуемая форма), `applyAggregateSelection`/`applyIndirectSelection`
 (без `callee`), `applyResolvedConstructor`; прямые присваивания полей `selection` запрещены (уникальный
-писатель, R1/R68). Кандидаты member-формы `x.f(y)` (члены типа ∪ type-scope расширения) собираются ЕДИНЫМ
+писатель, [fact.owner]/[call.single-entity-and-axes]). Кандидаты member-формы `x.f(y)` (члены типа ∪ type-scope расширения) собираются ЕДИНЫМ
 `memberUnionExtensionCandidates` (обычный method-call и closed-dispatch); финиш свободного расширения —
 `CallTyper::finishCall`; финиш именуемых/нативных/операторных/метод/variant/`[]`-форм — единый
 `finishCallForm`/`finalizeCallSite` (финализация + материализация array-литералов + non-const ref-проверка
@@ -45,7 +45,7 @@ array-литералов и запись типа результата (method/`
 `SymbolTable::resolveTypeScopeMember(ownerDecl, typeScopeNamespace, shortName)` (склейка
 квалифицированного имени потребителем запрещена; short-name fallback запрещён). Запись `Callable` конструктора record регистрируется при объявлении типа
 (`record_decl_analyzer`, фаза 1) и читается bound-резолвером по `DeclId`; набор конструкторов —
-индекс владельца `MethodTable::constructorDecls(TypeId)` (R4, без сканирования AST тела). Конструктор по имени типа разрешается по
+индекс владельца `MethodTable::constructorDecls(TypeId)` ([fact.delegated], без сканирования AST тела). Конструктор по имени типа разрешается по
 `TypeId` (`IdentName::resolvedTypeId` → `TypeResolution::declarationNodeOf`), без обязательного `Symbol`:
 injected-class-name в теле собственного типа (`c := C(3)` в методе `C`) не имеет symbol-записи, но
 обязан резолвиться как конструктор `C`.
@@ -55,17 +55,17 @@ injected-class-name в теле собственного типа (`c := C(3)` �
 владелец квалифицированного члена — `IdentName::resolvedStaticOwner`), типер/верификатор текст callee не
 разбирают. Конструктор bound-резолвер (`resolveRecordConstructorBound`/`resolveNativeConstructorBound`)
 возвращает `ResolvedBoundConstructor{outcome,...}`: диагностика — `reportConstructorFailure` по сохранённому
-`outcome` (причина отказа — производное `hasFailureReason()`/типизированный `ArgumentBindingFailure`, текст не хранится), без повторного `resolveCallSite` (R2).
+`outcome` (причина отказа — производное `hasFailureReason()`/типизированный `ArgumentBindingFailure`, текст не хранится), без повторного `resolveCallSite` ([fact.single-derivation]).
 Политика записи фактов `CallResolution` выводится из записи `Callable`
 (`callResolutionFactPolicy`), не задаётся сайтами; второго входа/резолвера нет). Привязка аргументов,
 приведения, многоточие, наборы типов — отдельные зоны
 (`typer/call_binding`, `arg_casts`, `ellipsis`, `type_set`).
 Конструирование значения-варианта `:Variant` — отдельная зона `typer/variant_access` (симметрично
-`decl/variant_decl_analyzer`); единственный путь создания значения (R1).
+`decl/variant_decl_analyzer`); единственный путь создания значения ([fact.owner]).
 
 ## Facts and invariants
 
-- **⚠ Член типа через `.` (R65):** `x.f(y)` — кандидаты только из поверхности членов типа: члены
+- **⚠ Член типа через `.` ([call.single-resolver]):** `x.f(y)` — кандидаты только из поверхности членов типа: члены
   типа и видимые **type-scope расширения** (свободные функции в области имени типа-получателя или его
   баз: `Type:: { f(recv: Type, ...) }`), без простого имени и без ADL; обычная свободная функция через
   точку не вызывается. Конверсии получателя type-scope расширения — только точное совпадение, привязка
@@ -79,17 +79,17 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   `extensionSignatureShadowsMember` — предикат совпадения с членом. Единый владелец поиска и сборки
   type-scope-кандидатов — `extension_lookup`. Резолв идёт на узлах вызова и получателе; единственный факт формы вызова — ортогональные оси `CallExpr::selection.axes` (`syntax`/`calleeKind`; у free-extension — syntax=kDot + calleeKind=kFunction + `methodOwner` пуст); у free-extension `selection.callee` — `DeclId` выбранного объявления (C++-имя/default-scope кодоген проецирует по `DeclId`). `boundArguments` — объявленные параметры с позиции 0: у free-extension получатель — параметр 0 сигнатуры (входит), у method-форм получатель — неявный объект (`ImplicitObject`, отдельный компонент ранжирования, НЕ в `arguments`/`boundArguments`); явная instance-форма `X::m(x, args)` хранит получателя отдельно (`explicitInstanceReceiver`, синтаксический аргумент 0), а `boundArguments`/`argumentCasts` — только объявленные параметры с 0; явная instance-форма разрешается тем же ядром instance-метода, что и точечная. `_dot_`-fallback — только если не найдено ни члена, ни type-scope расширения. Диагностика на сайте
   вызова при выборе члена/расширения не выдаётся: замена члена явная (`@[supersede@]`) и диагностируется
-  при объявлении (`MemberSuperseded`). C++-проекция: `callee(receiver, args...)`; extension-namespace-сегмент, совпадающий с именем типа, кодируется единым scope-aware целевым кодеком (`Class$`; `target/cpp_name_codec.hpp`, R37/R65). Класс/тип с именем namespace-области в той же области — семантическая ошибка.
-- **⚠ Scope-aware границы generic (R66):** удовлетворение границы проверяется в лексической области ОБЪЯВЛЕНИЯ ограниченной сущности (definition-site): провайдер `BoundExtensionScope` (`bound_extensions`) даёт кандидатов type-scope расширений через `SymbolTable::resolveInDeclarationScope` (persistent `ScopeStack` + `LookupCursor`, без ADL); `types` владеет отношениями/требованиями (`BoundFreeExtensionProvider` в `template_bound.hpp`, `freeExtensionRequirementMatch`: у свободной функции получатель — параметр 0). Провайдер прокидывается через `OverloadCandidate`/`TemplateDeduction::freeExtensions` в `resolveCall`; параметр провайдера обязателен (без `nullptr`-дефолта) на всех путях `resolveCall` — конструкторы, native overload-ы, variant access, `[]`/`()` строят его из области объявления. Требование-метод структурной границы, обеспеченное type-scope расширением, НЕ переносится в C++ `requires` (источник истины — семантическая проверка; поля проектируются).
-- **⚠ Рантайм-выбор (R67):** только при статической неопределённости типа получателя и только для закрытых множеств, перечислимых из носителя: `:Variant` (индекс альтернативы) и набор-значение (`:Variant`/std::variant — индекс ветки); план (`CallExpr::runtimeDispatch`, `RuntimeDispatchPlan` в `ast`) строит `closed_dispatch` (`planClosedDispatch`) через ТОТ ЖЕ `resolveCall` по каждой альтернативе (единый набор: члены типа ∪ type-scope расширения; `@[supersede@]` побеждает заменяемый член). Неполнота покрытия — `SemanticRuntimeDispatchIncomplete` (неявного default/fallback нет). Открытые множества (`:Any`, неограниченный/стёртый типовой параметр) — `SemanticRuntimeDispatchOpen` (к `match`/касту); замкнутая иерархия классов — `SemanticRuntimeDispatchUnsupported` (статическое разрешение R65/@[virtual@]-vtable/`match`). Диспетчер не хранится как сущность; при статической определённости — прямой вызов.
-- **⚠ Факт выбора метода для кодогена (R65/R68):** выбранная запись `MethodRef::entries` (по исходному индексу) материализуется в `CallSelection` (`callee` — `DeclId`, `methodOwner` — `MethodRef::owner`, нужен делегату унаследованного метода на базе); `projectMethodTarget(objType, methodDeclId, methodOwner)` берёт имя-ключ из объявления (`DeclNodeIndex`) либо `DeclCppFacts` (синтетика/builtin) и не ищет метод в `MethodTable`. Синтетические методы (`count`/`fromName`/`fromValue`, builtin-перенос) получают синтетический `DeclId` (`location::syntheticDeclId`) и целевое имя (`DeclCppFacts`); tensor-методы с формо-зависимой сигнатурой регистрируются как синтетические `CallableOverload`-методы (`signatureDependent`, эффективная сигнатура вычисляется при вызове) — не `BuiltinOp`; формат-вызов — обычный вызов выбранной функции (`std::format` — синтетическое объявление с `signatureDependent` и целевыми C++-фактами, `formatPrintf`/`formatDynamic` — `BuiltinOp::kRuntimeSymbol`); интринсики/рантайм-символы — `BuiltinOp`; call-operator типа значения и альтернатива `:Variant` — синтетические `CallableOverload`-объявления (`ensureOverload`) с детерминированными `DeclId` (`types/registry/builtin_callables.hpp`, `builtinCallOperatorDeclId`/`builtinVariantAlternativeDeclId`). Семантика пишет `DeclId` в `CallSelection.callee`; оси формы — `CallAxes` (категория builtin-операции читается из записи `Callable`, а не из осей, R68); целевое C++-имя tensor-методов сидится владельцем target (`Pipeline`). Перегруженный статический член и неявный вызов метода типа-тела выбирают `callee` по `chosenIndex`/сигнатуре (не представитель символа); альтернатива `RuntimeDispatchPlan` несёт `decl` той же идентичности (проверяется `verifyTypedAst`). Любая форма разрешения (free/extension/метод/оператор/конструктор/нативный/статический) идёт ЕДИНЫМ конвейером `resolveCallSite` (`typer/call_resolver.hpp`); авторитетная эффективная сигнатура — `OverloadResolution::effectiveSig` (без перезаписи `chosen`). `CallOutcome` несёт выбранные `decl`/`axes`/`methodOwner` (без повторного разрешения по имени и без индексной связи `sourceIndex`: `DeclId` + сигнатура едут одной записью кандидата), `boundArguments` (только в bind-режиме), `templateArguments` и признак `targetDirected`; писатель фактов — единый `writeCallResolutionFacts`; форменные типизированные сообщения — данные (`CallSubject`/`OperatorFailureInfo`) одного маппинга `reportCallFailure` (`call_resolver.cpp`); отложенная диагностика конструктора хранит `CallSiteData` (владеющий снимок сайта, `callSiteOfData`), а не копии полей сайта.
-- **⚠ Отклонение получателя type-scope расширения (R65):** при отсутствии применимого кандидата, но наличии видимого type-scope кандидата, отклонённого конверсией получателя, — диагностика `SemanticExtensionReceiver` с причиной (`collectExtensionCandidates` пишет `ExtensionReceiverRejection`).
-- **⚠ R67: ограниченный типовой параметр** (`<T:Bound>`, `boundViewOf(reg, canon) != canon`) не является открытым множеством: `planClosedDispatch` возвращает `kNotApplicable`, отсутствие метода — `SemanticTypeHasNo`; открыты `:Any` и неограниченный/стёртый параметр.
-- **⚠ R66 области definition-site — фабрики:** `BoundExtensionScope::{forSymbol,forMethod,forCandidates,forMemberAndExtensions,none}` и `appendBoundDeclarations` — единый сборщик объявлений области (в т.ч. объединённого набора `member ∪ extension` — `forMemberAndExtensions`, R65/R66); вручную векторы объявлений не собираются. Для инстанциации record/native-шаблонов из `TypeResolution` (нет `AnalysisContext`) — конструктор `BoundExtensionScope(TypeReadModel, SymbolTable, declarationNode)` по якорю `TypeDescriptor::typeDeclaration`.
-- **⚠ R65/R68 факт владельца метода для кодогена:** `MethodCallTyper` материализует `CallSelection::methodOwner` (`MethodRef::owner`) рядом с `CallSelection::callee`; `RuntimeDispatchAlternative::methodOwner` — для метода-альтернативы; `projectMethodTarget(objType, methodDeclId, methodOwner)` ищет делегат у владельца объявления (наследованный метод на базе).
+  при объявлении (`MemberSuperseded`). C++-проекция: `callee(receiver, args...)`; extension-namespace-сегмент, совпадающий с именем типа, кодируется единым scope-aware целевым кодеком (`Class$`; `target/cpp_name_codec.hpp`, [target.facts-owner]/[call.single-resolver]). Класс/тип с именем namespace-области в той же области — семантическая ошибка.
+- **⚠ Scope-aware границы generic ([call.scope-aware-bounds]):** удовлетворение границы проверяется в лексической области ОБЪЯВЛЕНИЯ ограниченной сущности (definition-site): провайдер `BoundExtensionScope` (`bound_extensions`) даёт кандидатов type-scope расширений через `SymbolTable::resolveInDeclarationScope` (persistent `ScopeStack` + `LookupCursor`, без ADL); `types` владеет отношениями/требованиями (`BoundFreeExtensionProvider` в `template_bound.hpp`, `freeExtensionRequirementMatch`: у свободной функции получатель — параметр 0). Провайдер прокидывается через `OverloadCandidate`/`TemplateDeduction::freeExtensions` в `resolveCall`; параметр провайдера обязателен (без `nullptr`-дефолта) на всех путях `resolveCall` — конструкторы, native overload-ы, variant access, `[]`/`()` строят его из области объявления. Требование-метод структурной границы, обеспеченное type-scope расширением, НЕ переносится в C++ `requires` (источник истины — семантическая проверка; поля проектируются).
+- **⚠ Рантайм-выбор ([call.runtime-dispatch]):** только при статической неопределённости типа получателя и только для закрытых множеств, перечислимых из носителя: `:Variant` (индекс альтернативы) и набор-значение (`:Variant`/std::variant — индекс ветки); план (`CallExpr::runtimeDispatch`, `RuntimeDispatchPlan` в `ast`) строит `closed_dispatch` (`planClosedDispatch`) через ТОТ ЖЕ `resolveCall` по каждой альтернативе (единый набор: члены типа ∪ type-scope расширения; `@[supersede@]` побеждает заменяемый член). Неполнота покрытия — `SemanticRuntimeDispatchIncomplete` (неявного default/fallback нет). Открытые множества (`:Any`, неограниченный/стёртый типовой параметр) — `SemanticRuntimeDispatchOpen` (к `match`/касту); замкнутая иерархия классов — `SemanticRuntimeDispatchUnsupported` (статическое разрешение [call.single-resolver]/@[virtual@]-vtable/`match`). Диспетчер не хранится как сущность; при статической определённости — прямой вызов.
+- **⚠ Факт выбора метода для кодогена ([call.single-resolver]/[call.single-entity-and-axes]):** выбранная запись `MethodRef::entries` (по исходному индексу) материализуется в `CallSelection` (`callee` — `DeclId`, `methodOwner` — `MethodRef::owner`, нужен делегату унаследованного метода на базе); `projectMethodTarget(objType, methodDeclId, methodOwner)` берёт имя-ключ из объявления (`DeclNodeIndex`) либо `DeclCppFacts` (синтетика/builtin) и не ищет метод в `MethodTable`. Синтетические методы (`count`/`fromName`/`fromValue`, builtin-перенос) получают синтетический `DeclId` (`location::syntheticDeclId`) и целевое имя (`DeclCppFacts`); tensor-методы с формо-зависимой сигнатурой регистрируются как синтетические `CallableOverload`-методы (`signatureDependent`, эффективная сигнатура вычисляется при вызове) — не `BuiltinOp`; формат-вызов — обычный вызов выбранной функции (`std::format` — синтетическое объявление с `signatureDependent` и целевыми C++-фактами, `formatPrintf`/`formatDynamic` — `BuiltinOp::kRuntimeSymbol`); интринсики/рантайм-символы — `BuiltinOp`; call-operator типа значения и альтернатива `:Variant` — синтетические `CallableOverload`-объявления (`ensureOverload`) с детерминированными `DeclId` (`types/registry/builtin_callables.hpp`, `builtinCallOperatorDeclId`/`builtinVariantAlternativeDeclId`). Семантика пишет `DeclId` в `CallSelection.callee`; оси формы — `CallAxes` (категория builtin-операции читается из записи `Callable`, а не из осей, [call.single-entity-and-axes]); целевое C++-имя tensor-методов сидится владельцем target (`Pipeline`). Перегруженный статический член и неявный вызов метода типа-тела выбирают `callee` по `chosenIndex`/сигнатуре (не представитель символа); альтернатива `RuntimeDispatchPlan` несёт `decl` той же идентичности (проверяется `verifyTypedAst`). Любая форма разрешения (free/extension/метод/оператор/конструктор/нативный/статический) идёт ЕДИНЫМ конвейером `resolveCallSite` (`typer/call_resolver.hpp`); авторитетная эффективная сигнатура — `OverloadResolution::effectiveSig` (без перезаписи `chosen`). `CallOutcome` несёт выбранные `decl`/`axes`/`methodOwner` (без повторного разрешения по имени и без индексной связи `sourceIndex`: `DeclId` + сигнатура едут одной записью кандидата), `boundArguments` (только в bind-режиме), `templateArguments` и признак `targetDirected`; писатель фактов — единый `writeCallResolutionFacts`; форменные типизированные сообщения — данные (`CallSubject`/`OperatorFailureInfo`) одного маппинга `reportCallFailure` (`call_resolver.cpp`); отложенная диагностика конструктора хранит `CallSiteData` (владеющий снимок сайта, `callSiteOfData`), а не копии полей сайта.
+- **⚠ Отклонение получателя type-scope расширения ([call.single-resolver]):** при отсутствии применимого кандидата, но наличии видимого type-scope кандидата, отклонённого конверсией получателя, — диагностика `SemanticExtensionReceiver` с причиной (`collectExtensionCandidates` пишет `ExtensionReceiverRejection`).
+- **⚠ [call.runtime-dispatch]: ограниченный типовой параметр** (`<T:Bound>`, `boundViewOf(reg, canon) != canon`) не является открытым множеством: `planClosedDispatch` возвращает `kNotApplicable`, отсутствие метода — `SemanticTypeHasNo`; открыты `:Any` и неограниченный/стёртый параметр.
+- **⚠ [call.scope-aware-bounds] области definition-site — фабрики:** `BoundExtensionScope::{forSymbol,forMethod,forCandidates,forMemberAndExtensions,none}` и `appendBoundDeclarations` — единый сборщик объявлений области (в т.ч. объединённого набора `member ∪ extension` — `forMemberAndExtensions`, [call.single-resolver]/[call.scope-aware-bounds]); вручную векторы объявлений не собираются. Для инстанциации record/native-шаблонов из `TypeResolution` (нет `AnalysisContext`) — конструктор `BoundExtensionScope(TypeReadModel, SymbolTable, declarationNode)` по якорю `TypeDescriptor::typeDeclaration`.
+- **⚠ [call.single-resolver]/[call.single-entity-and-axes] факт владельца метода для кодогена:** `MethodCallTyper` материализует `CallSelection::methodOwner` (`MethodRef::owner`) рядом с `CallSelection::callee`; `RuntimeDispatchAlternative::methodOwner` — для метода-альтернативы; `projectMethodTarget(objType, methodDeclId, methodOwner)` ищет делегат у владельца объявления (наследованный метод на базе).
 - **⚠ Перегружаемый `.` (`_dot_`) — fallback + разрешение только семантикой:** `_dot_(name: StrChar): T` (member-only, ровно 1 параметр `StrChar`) вызывается ТОЛЬКО если обычное поле/метод не найдены (`AccessResolver::tryDotMemberAccess`, `MethodCallTyper::typeMethodCall`); реальный член приоритетен. Имя члена — compile-time литерал, результат статически известен; для `obj.m(args)` результат `_dot_` обязан быть `:Function<...>` и вызов разрешается семантикой (`CallTyper::typeFunctionValueCall`). ЕДИНЫЙ резолвер — `resolveDotOperator` (`operator_resolve`, возвращает состояние `kNotDeclared/kFailed/kResolved` и сам выдаёт диагностики); все ошибки — до кодогена; выбранный факт пишется `applyResolvedOperator` на `MemberAccess` и кодоген печатает готовый `(obj)._dot_("name")[ (args) ]` (в C++ нет `operator.`).
 - **⚠ Ключ FunctionAttrsPass — канонический `DeclId` (без адресного fallback):** `keyOf` = `canonicalDeclOf(f.declId())`, отсутствие id — ICE; `SemanticModel::symbolOf` ищет символ по `DeclId`, а не по адресу узла.
-- **⚠ Неявный вызов метода своего типа из тела (`m(args)` внутри класса/record) — R65, C++-модель
+- **⚠ Неявный вызов метода своего типа из тела (`m(args)` внутри класса/record) — [call.single-resolver], C++-модель
   «член скрывает внешнее имя»:** неквалифицированный `m(args)` в теле типа, если у типа-тела есть
   instance-метод `m`, разрешается ОБЩИМ method-путём (`MethodCallTyper::typeImplicitMemberCall` →
   `resolveInstanceMethodFacts`/`resolveCall`, получатель — `this` без узла), а не свободной функцией;
@@ -127,11 +127,11 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   C++-класс строки» — целевой факт `target/cpp_string_class.hpp::isCppNarrowStringClass`.
   `StrChar` (`trust::TString<char>`) не `std::string` — `SemanticStringConversion` + note-рецепт
   `:std::string(s)`; цель `std::string` допускается, C++-stderr не пост-обрабатывается.
-- **⚠ `resolvedTypeId` аннотации материализуется ОДИН раз (D4/R2):** `TypeResolution::recordTypeName`
+- **⚠ `resolvedTypeId` аннотации материализуется ОДИН раз (D4/[fact.single-derivation]):** `TypeResolution::recordTypeName`
   EXPECT-ит неизменность (повтор с иной identity — ICE), кэш входа — `resolveTypeRef`.
 
-- **⚠ Операции ссылочных видов — запрос к таблице `types/type/ref_operation.hpp` (R64):** `ref_typer` берёт `kDeref`/`kAddressOfLvalue`/`kBindMutableRef` (lowering/диагностика; изменяемая привязка и `kBindMutableRefToConst`), `checkAssignmentNarrowing` — `refConversionRule` (`types/type/ref_conversion.hpp`), `AccessResolver` — `kMemberAccess`, `binary_typer` — `kWriteThrough`, `overloadConversionRank` — `refConversionRule` как viability аргументной позиции. Диагностический ключ → `ErrorId` — единственный маппинг `typer/ref_op_diag.hpp`. Собственные ветвления по `RefType` в этих проверках запрещены (R1/R2). `binary_typer` для `*r = ...` берёт диагностический ключ ячейки `kWriteThrough` (`kWriteNotAllowed`), константность цели проверяет отдельно. Lowering `& expr` материализован в `RefMakeExpr::m_lowering` (`kReference`/`kWeak`/`kFunctionPointer`), кодоген ветвится только по нему (не по `RefType`).
-- **⚠ `resolveTypeRef` fail-closed:** `nullopt` = «не разрешено, диагностики ещё нет» — потребитель ОБЯЗАН выдать диагностику (`SemanticTypeNot` + note о нетранзитивности импортов), а не подставлять `INVALID_TYPE_ID` (`ContainerTyper::resolveAnnotationWithDiagnostic`). Значение `INVALID_TYPE_ID` ВНУТРИ `optional` означает «причина уже диагностирована» — не дублировать. Кодоген не должен получать неразрешённую аннотацию (иначе ICE, R56/R62).
+- **⚠ Операции ссылочных видов — запрос к таблице `types/type/ref_operation.hpp` ([reference.operation-contract]):** `ref_typer` берёт `kDeref`/`kAddressOfLvalue`/`kBindMutableRef` (lowering/диагностика; изменяемая привязка и `kBindMutableRefToConst`), `checkAssignmentNarrowing` — `refConversionRule` (`types/type/ref_conversion.hpp`), `AccessResolver` — `kMemberAccess`, `binary_typer` — `kWriteThrough`, `overloadConversionRank` — `refConversionRule` как viability аргументной позиции. Диагностический ключ → `ErrorId` — единственный маппинг `typer/ref_op_diag.hpp`. Собственные ветвления по `RefType` в этих проверках запрещены ([fact.owner]/[fact.single-derivation]). `binary_typer` для `*r = ...` берёт диагностический ключ ячейки `kWriteThrough` (`kWriteNotAllowed`), константность цели проверяет отдельно. Lowering `& expr` материализован в `RefMakeExpr::m_lowering` (`kReference`/`kWeak`/`kFunctionPointer`), кодоген ветвится только по нему (не по `RefType`).
+- **⚠ `resolveTypeRef` fail-closed:** `nullopt` = «не разрешено, диагностики ещё нет» — потребитель ОБЯЗАН выдать диагностику (`SemanticTypeNot` + note о нетранзитивности импортов), а не подставлять `INVALID_TYPE_ID` (`ContainerTyper::resolveAnnotationWithDiagnostic`). Значение `INVALID_TYPE_ID` ВНУТРИ `optional` означает «причина уже диагностирована» — не дублировать. Кодоген не должен получать неразрешённую аннотацию (иначе ICE, [ice.only-unreachable]/[codegen.not-validator]).
 - **⚠ Конструктор record-класса разрешается ЕДИНЫМ резолвером:** `CallExpr` (`T(args)`) и типизированная конструкция `DictLiteralNode` (`:T(args)`) с объявленным конструктором проходят `resolveRecordConstructorBound` (`semantic/typer/call_resolver.hpp`; native-конструктор — `resolveNativeConstructorBound`): выбирается сигнатура и `DeclId` выбранного конструктора (`ResolvedBoundConstructor::outcome`; аксессоры `decl()`/`signature()`/`boundArguments()`), `DictLiteralNode::selection` (`callee`/`effectiveSignature`)/`argumentCasts`/`boundArguments` (или `CallExpr::selection` → `materializeArgCasts`) задают приведения аргументов, включая ковариантный `shared<D>→shared<B>`. Кодоген эмитит `T(args)`/`ref_from_emplace` (не `checked_cast<T>(x)`); без объявленного конструктора именованные аргументы — агрегатная инициализация полей (`bindAggregateFields`: designated initializers C++20+, без смешивания позиционных/именованных).
 - **⚠ `:T(args)` с конструктором = in-place `shared`:** `emitValueForTarget` для цели оси shared и конструкции-конструктора эмитит `ref_from_emplace<Owner>`/`ref_from_emplace_as<Owner, Actual>` (без временного объекта/копии при пользовательском деструкторе); для готового значения — `ref_from_value<Owner>`.
 - **⚠ Литерал вне диапазона цели — ошибка компиляции:** `intFitsTarget` (`typer/literal_annotation.hpp`) учитывает машинные целые/беззнаковые И семейства `Char` (Char знаковый 8-бит, Char8/16/32 беззнаковые; WChar/TChar платформозависимы — не судятся); `:Char(0xC3)` → `SemanticIntegerLiteralRange`.
@@ -170,7 +170,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   `@[comptime@]`-переменной (`IdentName::resolvedDecl` → `VarDecl` с `attr::Comptime`) с КОНСТАНТНЫМ
   индексом, доказуемо лежащим в `[0, N)` (`arrayDimensions`), добавляет `attr::Inbounds`
   (`manual=false`) — кодоген эмитит прямой `[]` без проверки границ. Рантайм-индекс и явный
-  `@[inbounds@]` не затрагиваются (проверка сохраняется, R52): снятие оправдано только статичностью и
+  `@[inbounds@]` не затрагиваются (проверка сохраняется, [safety.observability]): снятие оправдано только статичностью и
   доказанной в-границах индекса.
 
 - **⚠ «Написание литерала → базовый тип» — один публичный предикат:** `semantic/literal_type_name.hpp`
@@ -208,7 +208,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   `_getitem_(i: Int64|UInt64): Elem := %seq_at|%at ...;` (проверяемый доступ: отрицательный индекс —
   от конца, границы проверяются; `trust::seq_at`); `AccessResolver::resolveObjectAccess`
   маршрутизирует `a[i]` через `resolveUserOperator` (арность `kIndex`, по реестру `_getitem_`),
-  кодоген печатает форму из привязки (`trust::seq_at((obj), i)` / `(obj).at(i)`, R37); цели приведения
+  кодоген печатает форму из привязки (`trust::seq_at((obj), i)` / `(obj).at(i)`, [target.facts-owner]); цели приведения
   индексов — единые `CallResolution::argumentCasts` (`materializeArgCasts`, как у call/deref).
   Тихих фоллбэков НЕТ: без загруженной реализации — явная ошибка «operator '[]' … is not available».
   `resolveArrayAccess` обслуживает ТОЛЬКО статический индекс `a.0`. Мульти-индекс тензора `t[i,j]` —
@@ -222,14 +222,14 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   (`inferTensorShapeFromNesting`, `stringLiteralElementCount`, `rangeLiteralElementCount`, `tensorSourceShapeError`): общий для ОБЕИХ
   поверхностей конверсии источник→тензор — присваивания (`TyperBase::checkAssignmentNarrowing`) и конструкции
   `:Tensor[dims](src)`. Несовпадение длины строки-литерала / формы dict-литерала со статической формой цели —
-  ошибка компиляции; непрямоугольный вложенный dict-литерал — тоже ошибка. Второго места проверки размерности нет (R2).
+  ошибка компиляции; непрямоугольный вложенный dict-литерал — тоже ошибка. Второго места проверки размерности нет ([fact.single-derivation]).
 - **⚠ Тензорные бинарные операции (`BinaryTyper::typeTensorBinary`):** арифметика `+ - * /` (⊗tensor, ⊗скаляр)
   сохраняет dtype, форма результата — `broadcastTensorShapes` (типы); сравнения `== != < <= > >=` (в т.ч. `===`/`!==`) и
   логические `&&`/`||` дают поэлементный `Tensor<Bool, broadcastShape>` (логика — только два Bool-тензора;
   `LogicalOp` с тензорным операндом маршрутизируется в тензорную зону ДО `typeLogicalBinary`). Несовместимые формы
   и разный dtype сравнения — явная диагностика.
 - **⚠ Методы тензора с зависящей от формы сигнатурой — обычные методы `:Tensor`/`:SparseTensor` со
-  `signatureDependent` (R65/R68):** `sum/matmul/reshape`, `abs/exp/log/sqrt/neg`, редукции `max/min/mean`,
+  `signatureDependent` ([call.single-resolver]/[call.single-entity-and-axes]):** `sum/matmul/reshape`, `abs/exp/log/sqrt/neg`, редукции `max/min/mean`,
   `transpose/flatten/squeeze/unsqueeze(axis)`, `toSparse/toDense` зарегистрированы в `MethodTable`
   абстрактных builtin-тензоров (ключ `name^`); выбор — общий method-путь (`resolveCall`). Конкретную
   сигнатуру (ad-hoc прототип `Auto(...)->Auto` заменяется до ранжирования) вычисляет ЕДИНЫЙ вычислитель
@@ -267,7 +267,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   набор даёт ОТДЕЛЬНУЮ диагностику «нужна аннотация», не «набор не замкнут». **⚠ Финальный тип выводимой цели материализуется
   на ВСЕ её сайты простой записи** (отложенный перестамп `Binary::lhsType` при расширении —
   `recordInferredWriteSite`/`widenInferredTarget`); без этого кодоген видел бы у ранних записей
-  до-widening тип и не выбирал альтернативу variant (R47).
+  до-widening тип и не выбирал альтернативу variant ([target.executability]).
 - **⚠ Наборы типов (`:A + :B`, исключения `-`) — валидация комбинаций + разворот параметра:** ведущий `-`;
   `-` лишь для подтипа начального типа; дубль корня; пересечение головных типов (обязаны быть из разных
   цепочек). Составной (шаблонный) член (`vector<Int32>`) допустим: резолвится в identity; набор-ЗНАЧЕНИЕ
@@ -353,7 +353,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
 - **⚠ Совместимость операндов сравнения — единый `types/call/comparison_match.hpp::comparisonOperandsCompatible`:** встроенные скаляры сравнимы только
   внутри числового/Bool семейства либо при СОВПАДЕНИИ типа (число vs строка — Trust-ошибка, а не C++);
   структурные/placeholder-типы не судятся; пользовательские — через `resolveUserOperator`. Типизатор
-  (`typeBinaryResult`) лишь вызывает это отношение и диагностирует; второго вычисления нет (R2).
+  (`typeBinaryResult`) лишь вызывает это отношение и диагностирует; второго вычисления нет ([fact.single-derivation]).
   Value-шаблоны `match` проверяются тем же путём (`NameResolutionPass::analyzeMatchPatterns` синтезирует `==`).
 - **⚠ `Optional<T>`:** маркер `x?` — syntactic sugar; `Optional<T> ← T` разрешено рекурсивно по внутреннему
   типу, `T ← Optional<T>` и `Optional<T> ← Optional<U>` (`T != U`) — ошибки. `x? := _` — deferred-вывод
@@ -381,11 +381,11 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   Повторный резолв по имени запрещён.
   **⚠ Факт «выбранный оператор» — единый факт выбора `CallSelection` (`callee`=`DeclId`, `effectiveSignature`,
   оси `axes.calleeKind=kOperator`; member vs free — по `methodOwner`) на узле** (`Binary`/`CallExpr`/`RefTakeExpr`; конструктор и
-  свободная функция/метод — тот же `CallSelection`), писатель — единый `applyResolvedOperator` (R1/R2/R68);
+  свободная функция/метод — тот же `CallSelection`), писатель — единый `applyResolvedOperator` ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]);
   `effectiveSignature`/`callee` ставятся ВСЕГДА (в т.ч. единственная сигнатура, `typeUserOperator`/`typeIncDec`/
   `[]`/`()`/`*`). Кодоген только читает оси (`isOperatorCall(selection.axes)`) и проецирует имя/область
   по `callee` (единый explicit-dispatch: `emitOperatorDispatch`, `emitIncDec`, call/index/deref) —
-  перепроверка «пользовательский ли оператор» в кодогене запрещена (R1/R2): иначе built-in путь (`//`/`%` →
+  перепроверка «пользовательский ли оператор» в кодогене запрещена ([fact.owner]/[fact.single-derivation]): иначе built-in путь (`//`/`%` →
   проверка делителя; C++-выбор `operator…`) был бы ошибочно применён к пользовательскому оператору.
   `overloadConversionRank` зеркалит неявные C++-конверсии; `INVALID` и параметр `:Any` = низший ранг;
   `Any→Any` exact, `Any→concrete` not viable.
@@ -455,7 +455,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   кодоген изолирует его namespace'ом модуля. `a(args)`/`a[i]` → `_call_`/`_getitem_` (без него — ошибка).
 - **⚠ Native single-signature операторы/методы НЕ обходятся:** всегда проходят единый конвейер; одиночная
   native free-функция получает `CallSelection`/`effectiveSignature` через общий финишер (набор из одного
-  кандидата). C++-делегирование преобразований аргументов остаётся свойством целевого вызова (R4), но не
+  кандидата). C++-делегирование преобразований аргументов остаётся свойством целевого вызова ([fact.delegated]), но не
   отменяет факт выбора. Статические перегрузки native-класса — набор сигнатур, C++-имя фиксировано.
 - **⚠ Унарный оператор: member/free разрешаются РАЗДЕЛЬНО** — обе жизнеспособные формы → явный ambiguous;
   ранги между формами не сравниваются (у member неявный `this` не входит в `arguments`).
@@ -473,7 +473,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   способ (printf/format) по содержимому или явному `@[format("printf")@]`/`@[format@]` на литерале;
   выбранный способ — обычный callee в `CallSelection.callee`: синтетическое объявление `std::format`
   (`builtinStdFormatDeclId`, целевые C++-факты `DeclCppFacts`) либо runtime-функция `trust::formatPrintf`,
-  а не отдельный вид callable (R68). Формат-строка материализуется обычным АРГУМЕНТОМ 0 (`boundArguments`;
+  а не отдельный вид callable ([call.single-entity-and-axes]). Формат-строка материализуется обычным АРГУМЕНТОМ 0 (`boundArguments`;
   узел callee): пересчитанная format-строка (named→позиционные индексы `{
     N}`) переписывает текст
   литерала (`setTextInterned`), отдельного поля в `CallSelection` нет. `effectiveSignature` валидна для

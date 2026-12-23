@@ -130,7 +130,7 @@ void TypeNameIndex::aliasKey(TypeId id, const StorageKey& key, MapperRange range
         return;
     }
     // Квалифицированный ключ занят другим типом — пользовательски-выразимый конфликт имён:
-    // диагностика слоя владельца, НЕ ICE (R56/R9): конфликт выразим в тексте программы.
+    // диагностика слоя владельца, НЕ ICE ([ice.only-unreachable]/[diag.fail-closed]): конфликт выразим в тексте программы.
     const MapperRange prevRange = m_store.getTypeSourceRange(it->second);
     if (!prevRange.isInvalid()) {
         diag::reportWithOptions(m_diag, m_opts, diag::DiagId::ParseError, prevRange, "previous declaration of type '{}'", key.name);

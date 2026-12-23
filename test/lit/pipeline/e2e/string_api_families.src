@@ -30,7 +30,7 @@ exercise8(s: StrChar8, part: StrChar8, missing: StrChar8): Bool := {
     okResize := s.size() == 2;
     s.clear();
     okClear := s.empty() && (s.size() == 0);
-    @return okCore && okCap && okShrink && okOps && okResize && okClear;
+    return okCore && okCap && okShrink && okOps && okResize && okClear;
 };
 
 exercise16(s: StrChar16, part: StrChar16, missing: StrChar16): Bool := {
@@ -56,7 +56,7 @@ exercise16(s: StrChar16, part: StrChar16, missing: StrChar16): Bool := {
     okResize := s.size() == 2;
     s.clear();
     okClear := s.empty() && (s.size() == 0);
-    @return okCore && okCap && okShrink && okOps && okResize && okClear;
+    return okCore && okCap && okShrink && okOps && okResize && okClear;
 };
 
 exercise32(s: StrChar32, part: StrChar32, missing: StrChar32): Bool := {
@@ -82,7 +82,7 @@ exercise32(s: StrChar32, part: StrChar32, missing: StrChar32): Bool := {
     okResize := s.size() == 2;
     s.clear();
     okClear := s.empty() && (s.size() == 0);
-    @return okCore && okCap && okShrink && okOps && okResize && okClear;
+    return okCore && okCap && okShrink && okOps && okResize && okClear;
 };
 
 exerciseW(s: StrWChar, part: StrWChar, missing: StrWChar): Bool := {
@@ -108,7 +108,7 @@ exerciseW(s: StrWChar, part: StrWChar, missing: StrWChar): Bool := {
     okResize := s.size() == 2;
     s.clear();
     okClear := s.empty() && (s.size() == 0);
-    @return okCore && okCap && okShrink && okOps && okResize && okClear;
+    return okCore && okCap && okShrink && okOps && okResize && okClear;
 };
 
 @main(): Int32 := {
@@ -141,10 +141,10 @@ exerciseW(s: StrWChar, part: StrWChar, missing: StrWChar): Bool := {
 
     ok := ok8 && ok16 && ok32 && okw && conv && conv8 && conv16 && conv32 && convw;
     if (!ok) {
-        @return 1;
+        return 1;
     };
     @print("PASS\n");
-    @return 0;
+    return 0;
 };
 
 # GEN: string_api_families_main_(

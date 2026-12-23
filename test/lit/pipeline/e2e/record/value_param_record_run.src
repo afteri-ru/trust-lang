@@ -9,7 +9,7 @@
 \std();
 
 <N:Int32> :Box ::= :Class{
-    get(): Int32 := { @return N; };
+    get(): Int32 := { return N; };
 };
 
 a : Box<5> := Box();

@@ -56,7 +56,7 @@ void walkOwnedNodes(const AstNodeBase& node, Fn&& fn) {
     walkOwnedNodes(node, local);
 }
 
-/// Обход списка корней тем же правилом (порядок сохраняется — R42).
+/// Обход списка корней тем же правилом (порядок сохраняется — [determinism.reproducibility]).
 template <typename Fn>
 void walkOwnedRoots(const std::vector<AstNodePtr>& roots, Fn&& fn) {
     for (const AstNodePtr& root : roots) {

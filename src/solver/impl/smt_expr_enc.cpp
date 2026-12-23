@@ -63,7 +63,7 @@ std::optional<SmtTerm> TrustToSmt::toTerm(const AstNodeBase* node, const std::op
     case ParserToken::Kind::TrustElem:
         return encodeTrustElemTerm(node, expected, state);
     default:
-        // R63: операция представления вне моделируемого VC-подмножества — envelope по столбцу SMT.
+        // [representation.operation-catalog]: операция представления вне моделируемого VC-подмножества — envelope по столбцу SMT.
         if (const auto op = representationOperationOf(*node)) {
             EXPECT(smtRepresentationSupport(*op) == SmtRepresentationSupport::kEnvelope &&
                    "SMT capability table marks a representation operation modelable but encoder has no case");

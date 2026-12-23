@@ -19,7 +19,7 @@
         caught = 1;
     };
     @print("caught={}\n", caught);
-    @return 0;
+    return 0;
 };
 
 # GEN: trust::weak_upgrade(w)

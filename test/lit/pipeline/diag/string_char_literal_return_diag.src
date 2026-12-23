@@ -4,13 +4,13 @@
 # символа своей семьи; иначе — явная диагностика (никакого битого `return " ";` в C++).
 \std();
 
-rf(): Char := { @return "ab"; };          # размер 2
-rv(x: StrChar): Char := { @return x; };    # строковое значение (не литерал)
+rf(): Char := { return "ab"; };          # размер 2
+rv(x: StrChar): Char := { return x; };    # строковое значение (не литерал)
 
 @main():Int32 := {
     d := rf();
     e := rv("x");
-    @return 0;
+    return 0;
 };
 # CHECK: error: a string literal of 2 character(s) cannot be used where 'Char' is expected: exactly one character is required
 # CHECK: error: character/string family mismatch: cannot assign 'StrChar' to 'Char'

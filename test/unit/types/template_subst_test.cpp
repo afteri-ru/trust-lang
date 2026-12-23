@@ -101,7 +101,7 @@ TEST_F(TypesAlgorithmsFixture, StringElementParamSubstitutesToFamilyInstance) {
 TEST_F(TypesAlgorithmsFixture, StringFamilyIdentityIgnoresElementAlias) {
     TypeSystem& reg = *m_types;
     // Алиас элемента не создаёт второе семейство: владелец интернирования канонизирует элемент
-    // (R2), иначе `Str<Alias>` и `Str<Char>` имели бы один код семейства, но разные TypeId.
+    // ([fact.single-derivation]), иначе `Str<Alias>` и `Str<Char>` имели бы один код семейства, но разные TypeId.
     const TypeId alias = reg.registrar().registerType("MyChar", reg.read().getType("Char"));
     ASSERT_NE(alias, INVALID_TYPE_ID);
     EXPECT_EQ(reg.interner().getOrCreateNativeTemplateType(reg.read().getType("Str"), {alias}), reg.read().getType("StrChar"));
@@ -109,7 +109,7 @@ TEST_F(TypesAlgorithmsFixture, StringFamilyIdentityIgnoresElementAlias) {
 
 TEST_F(TypesAlgorithmsFixture, SubstituteIntoMemberPointerIsFailClosed) {
     // Указатель на член не имеет реконструктора подстановки: затронутый параметр даёт явный
-    // INVALID (fail-closed, R9), а не тихий пропуск подстановки в значение.
+    // INVALID (fail-closed, [diag.fail-closed]), а не тихий пропуск подстановки в значение.
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType("Int32");
     const TypeId t = reg.interner().getOrCreateTemplateParamType("T");

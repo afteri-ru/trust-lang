@@ -7,11 +7,11 @@
 body(): Void := { };
 
 # Обработчик с НЕ-Void результатом: выводится как `H`, launch-проверка -> ошибка.
-onError(): Int32 := { @return 1; };
+onError(): Int32 := { return 1; };
 
 @main():Int32 := {
     t : PThread := PThread::spawn(ThreadJob::createGuarded(&body, &onError));
-    @return 0;
+    return 0;
 };
 
 # CHECK: error: thread body function must return Void

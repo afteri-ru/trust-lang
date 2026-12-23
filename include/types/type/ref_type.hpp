@@ -4,7 +4,7 @@
 // Оба потребителя (CppTypeRenderer и TypeNameResolver::wrapRefKind) обязаны
 // строить обёртку/суффикс только здесь, иначе при добавлении вида они разойдутся.
 // C++-имя шаблона-обёртки — целевой факт `target` (`TypeCppFacts::refCppTemplateOf`), передаётся
-// вызывающим; в языковой модели строк C++-имён нет (R37). Include-факты вида — тоже в `target`.
+// вызывающим; в языковой модели строк C++-имён нет ([target.facts-owner]). Include-факты вида — тоже в `target`.
 
 #include "trust/type_state.hpp"
 

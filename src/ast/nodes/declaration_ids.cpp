@@ -13,7 +13,7 @@ namespace trust {
 
 namespace {
 
-/// Объявление-носитель id (R23): только `Decl`-классы. Иные узлы объявлениями этой оси не являются.
+/// Объявление-носитель id ([identity.declaration-determinism]): только `Decl`-классы. Иные узлы объявлениями этой оси не являются.
 [[nodiscard]] Decl* declarationOf(AstNodeBase& node) {
     if (node.is<VarDecl>()) {
         return node.as<VarDecl>();
@@ -151,7 +151,7 @@ bool hasAssignedDeclarationIds(const std::vector<AstNodePtr>& roots) noexcept {
 
 void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts, DeclNodeIndex* declIndex) {
     const std::uint32_t ownerHash = declarationOwnerHash(moduleLogicalName);
-    // Идемпотентность (R23): id назначаются ОДИН раз по неизменной AST. Повторный вызов ПОСЛЕ семантики
+    // Идемпотентность ([identity.declaration-determinism]): id назначаются ОДИН раз по неизменной AST. Повторный вызов ПОСЛЕ семантики
     // (в дерево уже вставлены синтетические объявления — напр. скрытая временная `_matchN` от `match`)
     // обязан быть no-op: иначе ординалы сдвинулись бы, и таблица `DeclCppFacts` (ключ — `DeclId`), где
     // закреплены экспортные C++-имена, разошлась бы с узлами (потеря/дублирование объявлений).
@@ -180,7 +180,7 @@ void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view
             if (declIndex != nullptr) {
                 declIndex->map(id, decl);
             }
-            // Пересменка временного носителя C++-имени конвертера в хранилище (R1): узел имени НЕ хранит.
+            // Пересменка временного носителя C++-имени конвертера в хранилище ([fact.owner]): узел имени НЕ хранит.
             if (declFacts != nullptr && decl->m_pendingNativeCppName.has_value()) {
                 declFacts->setCppName(decl->m_declId, std::move(*decl->m_pendingNativeCppName));
                 decl->m_pendingNativeCppName.reset();
@@ -192,7 +192,7 @@ void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view
             }
         } else if (node->kind() == ParserToken::Kind::TypeDecl && declarationIn(*node) == nullptr) {
             // `TypeDecl` без объявления-ребёнка (alias/`::= <RHS без тела>`) — это САМО объявление
-            // (R23): id живёт на обёртке. Для типа с телом id остаётся у ClassDecl/RecordDecl,
+            // ([identity.declaration-determinism]): id живёт на обёртке. Для типа с телом id остаётся у ClassDecl/RecordDecl,
             // чтобы у одного объявления была ровно одна идентичность.
             ++ordinal;
             EXPECT(ordinal < kSyntheticDeclOrdinalBase && "module declaration count exceeds synthetic DeclId ordinal range");
@@ -203,7 +203,7 @@ void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view
             }
         }
         // Обход ВСЕХ owned-слотов (как клон): объявления блока интерфейса/типовых параметров
-        // находятся в Internal-слотах и обязаны получить DeclId (R23).
+        // находятся в Internal-слотах и обязаны получить DeclId ([identity.declaration-determinism]).
         OwnedChildCollector collector;
         node->forEachSlot(collector);
         for (auto it = collector.m_nodes.rbegin(); it != collector.m_nodes.rend(); ++it) {

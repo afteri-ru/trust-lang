@@ -242,7 +242,7 @@ class MatchStmt : public AstNodeAttr {
   public:
     AST_SLOT_METHOD(AstNodeAttr, SLOTS_MatchStmt)
     /// Паттерн ветки и его ЕДИНЫЙ план проверки (семантика — писатель, кодоген — читатель).
-    /// Два независимых контейнера «паттерн/план» запрещены (R14): связь задаётся записью.
+    /// Два независимых контейнера «паттерн/план» запрещены ([fact.no-ordinal-coupling]): связь задаётся записью.
     struct MatchCasePattern {
         AstNodePtr node;                                    ///< Узел шаблона
         TypeCheckPlan check;                                ///< План сравнения/проверки типа (kFolded — статический ответ)
@@ -282,7 +282,7 @@ class MatchStmt : public AstNodeAttr {
 
     /// Разрешённое объявление функции-предиката `@[matcher("fn")@]` — невладеющая ссылка,
     /// заполняет семантика (`analyzeMatchMatcher`); кодоген читает её вместо повторного
-    /// резолва по тексту (R53). nullptr — атрибута нет / имя не разрешено.
+    /// резолва по тексту ([antipatterns.forbidden]). nullptr — атрибута нет / имя не разрешено.
     const AstNodeBase* m_matcherDecl = nullptr;
 };
 

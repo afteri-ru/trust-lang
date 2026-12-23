@@ -7,8 +7,8 @@
 
 \std();
 @[export("bad")@]
-bad(s: StrChar): Int32 := { @return 0; };
+bad(s: StrChar): Int32 := { return 0; };
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: C-linkage export 'bad' requires C-compatible types

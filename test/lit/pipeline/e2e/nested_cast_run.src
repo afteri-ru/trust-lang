@@ -8,7 +8,7 @@
     s : StrChar := "ё";
     b := :UInt32(:UInt8(s[0]));
     @print("{}\n", b);
-    @return 0;
+    return 0;
 };
 # GEN: checked_cast<uint32_t>(trust::checked_cast<uint8_t>(
 # CHECK: 209

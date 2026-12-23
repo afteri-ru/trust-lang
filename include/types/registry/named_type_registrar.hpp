@@ -71,7 +71,7 @@ class NamedTypeRegistrar {
     TypeId registerNativeClass(std::string_view name, MapperRange sourceRange, std::optional<StorageKey> storageKey = std::nullopt);
 
     /// Объявленные типовые параметры native-шаблона (арность) из `.src`-декларации / `=`-реализации
-    /// builtin. ЕДИНСТВЕННЫЙ писатель факта арности native-шаблона (R1).
+    /// builtin. ЕДИНСТВЕННЫЙ писатель факта арности native-шаблона ([fact.owner]).
     void setNativeTemplateParams(TypeId id, std::vector<TypeId> params, std::vector<TypeId> defaults = {});
 
     /// Default-конструируемость trust-типа (вычисляется анализатором объявления один раз).
@@ -88,7 +88,7 @@ class NamedTypeRegistrar {
     /// анализатора объявления; нужны кодогену для различения extension-namespace и вложенных типов.
     void setScopeRoles(TypeId id, std::vector<TypeScopeRole> roles);
 
-    /// Якорь объявления типа (`DeclId`) для definition-site проверки границ (R66).
+    /// Якорь объявления типа (`DeclId`) для definition-site проверки границ ([call.scope-aware-bounds]).
     void setTypeDeclaration(TypeId id, DeclId declaration);
 
   private:

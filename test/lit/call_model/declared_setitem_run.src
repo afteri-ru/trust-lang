@@ -4,7 +4,7 @@
 # RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
 # RUN: %run-if-full '$TD/app > %t.out && %FileCheck %s <%t.out'
 #
-# R68: объявленный `_setitem_` на trust-классе — member-вызов по выбранной идентичности
+# [call.single-entity-and-axes]: объявленный `_setitem_` на trust-классе — member-вызов по выбранной идентичности
 # (`CallSelection.callee` → `projectMethodTarget`), без поиска C++-привязки по владельцу.
 \std();
 Box ::= :Class{
@@ -16,7 +16,7 @@ Box ::= :Class{
     b := Box();
     b[0] = 42;
     @print("{}\n", b[0]);
-    @return 0;
+    return 0;
 };
 
 # GEN: (b)._setitem_(

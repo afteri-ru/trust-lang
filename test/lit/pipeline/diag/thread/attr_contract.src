@@ -14,7 +14,7 @@ valueParam(x: @[thread_safe@] Int32): Void := { };
     t1 : PThread := PThread::spawn(ThreadJob::create(&raw, d));
     # Аргумент параметра @[thread@] — не ссылка на функцию.
     t2 : PThread := PThread::spawn(ThreadJob::create(42, d));
-    @return 0;
+    return 0;
 };
 
 # CHECK-DAG: error: reference parameter 'p' of thread body function must be marked '@[thread_safe@]' or carry a thread-safe access policy

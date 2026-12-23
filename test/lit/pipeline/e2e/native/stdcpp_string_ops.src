@@ -18,7 +18,7 @@ use(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): UIn
     a.swap(b);
     sz: std::string::size_type := a.size();
     np := std::string::npos;
-    @return p + sz + np;
+    return p + sz + np;
 };
 # CHECK: (a).substr(
 # CHECK: (a).find(

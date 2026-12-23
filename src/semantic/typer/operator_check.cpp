@@ -90,7 +90,7 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
             }
         }
     }
-    // Инвариант (R1): `m_isOperator` истинно ⟺ имя зарегистрировано как оператор; незарегистрированное
+    // Инвариант ([fact.owner]): `m_isOperator` истинно ⟺ имя зарегистрировано как оператор; незарегистрированное
     // reserved-имя отсекает `validateReservedFuncName` до этого вызова, поэтому повторная проверка
     // «имя неизвестно» здесь недостижима.
     const op::OperatorInfo* info = op::findByFunctionName(name);
@@ -159,7 +159,7 @@ bool operatorHasUserOperand(const TypeReadModel& reg, TypeId signature) {
     // Типовой параметр ранжируется ВИДОМ границы (как поиск членов в теле generic-функции):
     // `<T:Base> _eq_(a:T, b:T)` «принадлежит» типу Base; голый `<T>` пользовательского типа
     // не вводит (свободный оператор не к чему привязать модульно). Предикат — ЕДИНЫЙ
-    // `isUserOperatorType` (R1): вторая реализация тройки record/native/native-template запрещена.
+    // `isUserOperatorType` ([fact.owner]): вторая реализация тройки record/native/native-template запрещена.
     for (const TypeId p : fd->paramTypes) {
         if (isUserOperatorType(reg, p)) {
             return true;

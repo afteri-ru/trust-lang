@@ -4,7 +4,7 @@
 // использования (присваивание/`:T(...)`/аргумент/оператор/возврат), где целевой тип известен.
 // Не дублирует существующие владельцы фактов: вид литерала→базовый тип строки (`literalType`,
 // `typer/type_inference`), элемент семьи (`TypeStore::stringElementType`), ширина кодовой единицы
-// (`TargetContract::charWidthOf` по C++-имени типа — единый владелец факта R37).
+// (`TargetContract::charWidthOf` по C++-имени типа — единый владелец факта [target.facts-owner]).
 
 #include "ast/ast_nodes.hpp"
 #include "semantic/typer/type_inference.hpp"

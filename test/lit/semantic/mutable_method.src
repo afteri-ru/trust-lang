@@ -4,12 +4,12 @@
 # ТОЛЬКО `@[mutable@]`-поля; запись остальных — ошибка. Отдельной отметки для методов нет.
 :A ::= :Class{
     @[mutable@] cache : Int32 := 0;
-    bump^() : Int32 := { cache = cache + 1; @return cache; };
+    bump^() : Int32 := { cache = cache + 1; return cache; };
 };
 
 @main():Int32 := {
     a^ : A := A();
-    @return a.bump();
+    return a.bump();
 }
 # CHECK: mutable int32_t cache
 # CHECK: int32_t bump(){{( noexcept)?}} const

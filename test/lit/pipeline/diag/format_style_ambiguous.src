@@ -8,7 +8,7 @@
 @main(): Int32 := {
     a := "a%db{}"(1, 2);
     b := "hello"(1);
-    @return 0;
+    return 0;
 };
 # CHECK: error: ambiguous format style: string literal 'a%db{}' contains both printf and std::format placeholders; specify the format style explicitly with @[format("printf")@] or @[format@]
 # CHECK: error: cannot infer format style of string literal 'hello': it contains no printf or std::format placeholders; specify the format style explicitly with @[format("printf")@] or @[format@]

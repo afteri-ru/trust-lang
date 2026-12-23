@@ -9,7 +9,7 @@ Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
   c:Color := Color.GREEN;
   @print("c={}\n", c);
   @print("n={}\n", 5);
-  @return 0;
+  return 0;
 }
 # CHECK: #include "trust/print_arg.hpp"
 # CHECK: trust::_print_("c={}\n", trust::printArg(c));

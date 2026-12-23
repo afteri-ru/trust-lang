@@ -6,5 +6,5 @@
 
 \std();
 
-mainFn(): Int32 := { @return 0; };
+mainFn(): Int32 := { return 0; };
 # CHECK: mainFn

@@ -2,5 +2,5 @@
 
 # The generated C++ (and the module header) carries a build-id banner with the compiler version,
 # so an artifact can be traced to the build that produced it (P-9).
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: generated automatically by TrustLang

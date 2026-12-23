@@ -18,7 +18,7 @@
     --it;
     y := *it;
     @print("x={} y={}\n", x, y);
-    @return 0;
+    return 0;
 }
 # GEN: #include "stdlib/iterator.hpp"
 # GEN: trust::TIterator<int32_t> it = trust::TIterator<int32_t>(c);

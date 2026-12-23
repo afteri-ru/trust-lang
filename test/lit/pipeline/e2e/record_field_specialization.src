@@ -2,7 +2,7 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # I3c: представление поля — его объявленный/выведенный тип; у шаблон-класса конкретизацию даёт
-# C++-инстанциация (мономорфизация без второго владельца факта, R1/R16). Отдельного факта
+# C++-инстанциация (мономорфизация без второго владельца факта, [fact.owner]/[representation.single-entry]). Отдельного факта
 # «представление поля на инстанциацию» нет: ключ факта — слот HIR, а поле шаблона общее для всех
 # инстанциаций; второй владелец запрещён.
 \std();
@@ -10,20 +10,20 @@
 <T> :Box ::= :Class{
     value:T := _;
     set(v:T):Void := { value = v; };
-    get():T := { @return value; };
+    get():T := { return value; };
 };
 
-:Plain ::= :Class{ n := 1; total():Int32 := { @return n; }; };
+:Plain ::= :Class{ n := 1; total():Int32 := { return n; }; };
 
 @[hot@]
-use(b:Box<Int8>, p:Plain):Int32 := { @return b.get() + p.total(); };
+use(b:Box<Int8>, p:Plain):Int32 := { return b.get() + p.total(); };
 
 @main() := {
     b : Box<Int8> := Box();
     b.set(:Int8(7));
     p : Plain := Plain();
     @print("{} {}\n", use(b, p), 0);
-    @return 0;
+    return 0;
 }
 
 # GEN: template <typename T>

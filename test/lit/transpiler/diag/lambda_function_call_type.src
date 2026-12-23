@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # L2: тип аргумента вызова значения функционального типа проверяется анализатором.
-f := [](x : Int32) : Int32 { @return x; };
+f := [](x : Int32) : Int32 { return x; };
 @main() := {
     y := f("s");
 }

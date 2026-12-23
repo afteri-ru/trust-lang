@@ -5,13 +5,13 @@
 \export_visibility;
 
 @[export("trust_add")@]
-trust_add(a:Int32, b:Int32):Int32 := { @return a + b; };
+trust_add(a:Int32, b:Int32):Int32 := { return a + b; };
 
 @[export("trust_ns::mul")@]
-mul(a:Int32, b:Int32):Int32 := { @return a * b; };
+mul(a:Int32, b:Int32):Int32 := { return a * b; };
 
 @[export("hidden_fn")@] @[visibility("hidden")@]
-hidden_fn():Int32 := { @return 1; };
+hidden_fn():Int32 := { return 1; };
 
 # C-ABI-экспорт (Model B(b)): реальное имя сохраняется, символ публикуется `asm`-меткой;
 # default-видимость добавляется перед типом возврата.

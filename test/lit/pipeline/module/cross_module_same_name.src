@@ -13,18 +13,18 @@
 //--- main.src
 \lib_a();
 \lib_b();
-@main():Int32 := { @return a::f(1) + b::f(2) - 3; };
+@main():Int32 := { return a::f(1) + b::f(2) - 3; };
 
 //--- lib_a.src
 \lib_a;
 a:: {
-    f(x:Int32):Int32 := { @return x; };
+    f(x:Int32):Int32 := { return x; };
 };
 
 //--- lib_b.src
 \lib_b;
 b:: {
-    f(x:Int32):Int32 := { @return x; };
+    f(x:Int32):Int32 := { return x; };
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

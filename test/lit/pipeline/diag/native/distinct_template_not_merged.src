@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# R57: конкретный нативный шаблон с ведущей `T` — ОТДЕЛЬНАЯ identity, НЕ сливается с builtin `:Vector`
+# [naming.generic-vs-concrete]: конкретный нативный шаблон с ведущей `T` — ОТДЕЛЬНАЯ identity, НЕ сливается с builtin `:Vector`
 # (унификация возможна только через алиас `:std::vector ::- :Vector;` в `.src`, не по C++-имени).
 # Присваивание между разными нативными шаблонами — ошибка (не «одна identity»).
 \std();
@@ -10,7 +10,7 @@
 @main():Int32 := {
     a : Vector<Int32> := :Vector<Int32>();
     b : TVector<Int32> := a;
-    @return 0;
+    return 0;
 }
 # CHECK: error: cannot assign
 # CHECK: not identical

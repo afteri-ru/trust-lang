@@ -6,11 +6,11 @@ Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 
 g(c: Color, other: Color): Int32 := {
     y := 0;
-    @match(c) == {
-        @case(other) { y = 1; };
+    match(c) == {
+        case(other) { y = 1; };
     };
-    @return y;
+    return y;
 };
 
-@main(): Int32 := { @return g(Color.RED, Color.GREEN); };
+@main(): Int32 := { return g(Color.RED, Color.GREEN); };
 # CHECK: error: match on enum 'Color' is not exhaustive: coverage cannot be proved

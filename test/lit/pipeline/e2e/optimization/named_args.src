@@ -5,11 +5,11 @@
 # поэтому стадия читает канонический аргумент и де-эрэйз возможен (не «binding → отказ»).
 \std();
 
-f(x):Int32 := { @return 1; };
+f(x):Int32 := { return 1; };
 
 @main():Int32 := {
     @print("{}\n", f(.x = :Int8(1)));
-    @return 0;
+    return 0;
 };
 
 # GEN: int32_t f(int8_t x)

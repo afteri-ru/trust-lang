@@ -33,10 +33,10 @@
     okAppend := (s0.size() == 4) && (:Int32(s0[3]) == :Int32(s0.back()));
 
     if (!(ok0 && ok8 && ok16 && ok32 && okw && okAppend)) {
-        @return 1;
+        return 1;
     };
     @print("PASS\n");
-    @return 0;
+    return 0;
 };
 
 # GEN: string_index_run_main_(

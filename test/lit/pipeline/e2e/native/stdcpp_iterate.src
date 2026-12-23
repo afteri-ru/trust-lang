@@ -14,13 +14,13 @@
     v.push_back(30);
     it : IterRandomAccess<Int32> := IterRandomAccess(v);
     sum := 0;
-    @while( it ) {
+    while( it ) {
         x := *it;
         sum += x;
         ++it;
     };
     @print("sum={}\n", sum);
-    @return 0;
+    return 0;
 }
 
 # GEN: stdcpp_iterate_main_(

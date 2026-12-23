@@ -101,8 +101,8 @@ void ExprEmitter::emitCastCallArgs(const CallExpr& call, std::string_view defaul
         EXPECT(arg != nullptr && "operator () dispatch: missing argument");
         const std::size_t parameterIndex = i;
         // Цель приведения: представление позиции в ВЫБРАННОЙ сайтом единице специализации → базовое
-        // представление параметра каллера (владелец факта — стадия `Optimize`, R39) → материализованная
-        // семантикой цель неявной конверсии. Решение не пересчитывается (R1/R2). INVALID - параметр
+        // представление параметра каллера (владелец факта — стадия `Optimize`, [backend.no-reanalysis]) → материализованная
+        // семантикой цель неявной конверсии. Решение не пересчитывается ([fact.owner]/[fact.single-derivation]). INVALID - параметр
         // Auto/неизвестен: приводить некуда (нативная функция без аннотации).
         std::optional<TypeId> target;
         if (const representation::SpecializationUnit* unit = m_ectx.specializationUnitOf(call)) {
@@ -340,7 +340,7 @@ bool ExprEmitter::emitMethodWithMaterializedDeps(const CallExpr& call, std::stri
     return emitMaterializedBoundDeps(*bound, call, emitBody, [&](std::size_t slot) { emitBoundDefaultSlot(site, slot); });
 }
 
-// Область видимости default-аксессора выводится ЕДИНОЙ формулой из фактов выбора (R68):
+// Область видимости default-аксессора выводится ЕДИНОЙ формулой из фактов выбора ([call.single-entity-and-axes]):
 //   - оператор — значение операнда (decltype);
 //   - конструкция (ctor/aggregate) — тип-владелец (resultType либо материализованный тип-имя callee);
 //   - member-форма (`methodOwner` задан) — C++-имя владельца;
@@ -386,13 +386,13 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     if (emitCallWithMaterializedDeps(n)) {
         return;
     }
-    // Явная функциональная форма instance-метода `X::m(x, args)` (R65): кодоген печатает
+    // Явная функциональная форма instance-метода `X::m(x, args)` ([call.single-resolver]): кодоген печатает
     // обычный вызов метода `(x).m(args)` по факту семантики; `boundArguments` — полной арности
     // (слот 0 — получатель), аргументы метода — слоты 1...
     if (isExplicitInstanceCall(n.selection.axes)) {
         const AstNodeBase* receiver = ast::explicitInstanceReceiver(n);
         EXPECT(receiver != nullptr && "explicit instance method call requires a receiver argument");
-        // Идентичность метода — выбранная сущность `selection` (R68), без разбора строки `callee`.
+        // Идентичность метода — выбранная сущность `selection` ([call.single-entity-and-axes]), без разбора строки `callee`.
         const std::string defaultScope = callDefaultScope(n);
         const TypeId receiverType = ast::materializedValueType(*receiver).getTypeId();
         const TypeId receiverCanon = receiverType != INVALID_TYPE_ID ? m_ectx.m_services.readTypes().store().desugaredTypeId(receiverType) : INVALID_TYPE_ID;
@@ -420,7 +420,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
         emitCallArgsWithCasts(n, defaultScope);
         return;
     }
-    // Категория callee — запись `Callable` по `DeclId` (R68), НЕ форма вызова:
+    // Категория callee — запись `Callable` по `DeclId` ([call.single-entity-and-axes]), НЕ форма вызова:
     // интринсик — компиляторно-разворачиваемая builtin-операция; runtime-символ — обычный
     // именованный вызов (C++-имя проецирует `projectCallee`).
     const BuiltinOp* builtin = m_ectx.m_services.readTypes().callables().builtinOpOf(n.selection.callee);
@@ -433,7 +433,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
         runtimeSymbol = *builtin->runtime();
         m_driver.m_includes.recordRuntimeSymbolHeaders(*runtimeSymbol);
     }
-    // Формат-вызов — обычный вызов выбранной функции (R68): callee проецирует `projectCallee`,
+    // Формат-вызов — обычный вызов выбранной функции ([call.single-entity-and-axes]): callee проецирует `projectCallee`,
     // аргументы (формат-строка — аргумент 0) эмитятся общим каналом по факту `Callable::argumentLowering`.
     // Контроль переполнения стека: если callee - защищаемая функция (@[stack_check@]*), оборачиваем
     // вызов в comma-выражение `(check(), call)`, чтобы вставка работала и в выражении, и в statement.
@@ -444,7 +444,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     // Перегруженный оператор `()` (member): `(obj)(static_cast<...>(args...))`. Выбор сделан
     // семантикой; C++ не должен разрешать набор повторно.
     if (isOperatorCall(n.selection.axes)) {
-        EXPECT(n.selection.callee.isValid() && "call operator '()': operator selection has no DeclId (R68)");
+        EXPECT(n.selection.callee.isValid() && "call operator '()': operator selection has no DeclId ([call.single-entity-and-axes])");
         StackGuardScope guardScope(m_ectx, guard);
         m_ectx.append("(");
         m_driver.emitExpr(n.m_callee.get());
@@ -532,7 +532,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     const bool calleeIsIdent = n.m_callee && n.m_callee->kind() == ParserToken::Kind::Ident;
     if (calleeIsIdent && n.selection.callee.isValid()) {
         // Прямой вызов свободного оператора по dunder-имени (`_add_(a,b)`): признак — типизированный
-        // факт объявления `FuncDecl::m_isOperator` по `DeclId` (R68), C++-имя глифа — единый
+        // факт объявления `FuncDecl::m_isOperator` по `DeclId` ([call.single-entity-and-axes]), C++-имя глифа — единый
         // целевой кодек от канонического имени объявления.
         const AstNodeBase* operatorDecl = m_ectx.m_services.declNodes().find(n.selection.callee);
         const FuncDecl* operatorFn = (operatorDecl != nullptr && operatorDecl->is<FuncDecl>()) ? operatorDecl->as<FuncDecl>() : nullptr;
@@ -550,7 +550,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     // Обёртка защиты стека охватывает ВЕСЬ вызов этого пути (callee → template-args → args).
     StackGuardScope guardScope(m_ectx, guard);
     bool nativeCall = false;
-    // C++-имя callee — единая проекция по выбору семантики (`selection.callee`, R68): ни текст
+    // C++-имя callee — единая проекция по выбору семантики (`selection.callee`, [call.single-entity-and-axes]): ни текст
     // callee, ни поиск по MethodTable в кодогене не участвуют.
     if (n.selection.callee.isValid() && !isValueCalleeCall(n.selection.axes)) {
         // Обязательные `#include` выбранной целевой функции (напр. `std::format` → `<format>`) —
@@ -599,7 +599,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
         return;
     }
     // Нативный вызов передаёт аргументы в C++-слой без trust-приведений (делегирование
-    // преобразований целевому контракту, R4); выбор перегрузки при этом уже зафиксирован
+    // преобразований целевому контракту, [fact.delegated]); выбор перегрузки при этом уже зафиксирован
     // семантикой (`CallSelection`/`effectiveSignature`). Остальные вызовы фиксируют выбор
     // перегрузки приведениями аргументов к объявленным типам (C++-имена не манглируются).
     if (nativeCall && !(n.callResolution.isNativeOverloadResolved() && n.selection.effectiveSignature != INVALID_TYPE_ID)) {
@@ -867,7 +867,7 @@ void ExprEmitter::emitDefaultAccessorArg(const BoundArgument& arg, const CallExp
 
 void ExprEmitter::emitCallArgValues(const CallExpr& call, std::string_view defaultScope, std::size_t startSlot) {
     const std::size_t n = ast::argumentCount(call);
-    // Понижение аргументов выбранной операции (R68): print-формат (`std::format`/`formatDynamic`)
+    // Понижение аргументов выбранной операции ([call.single-entity-and-axes]): print-формат (`std::format`/`formatDynamic`)
     // print-рендерит все аргументы, КРОМЕ аргумента 0 (контракт `format(fmt, args...)` — формат-строка
     // всегда первый аргумент); прочие операции — обычный `emitExpr`.
     const auto& callables = m_ectx.m_services.readTypes().callables();

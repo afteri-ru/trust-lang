@@ -11,7 +11,7 @@ Tok ::= :Class { s : StrChar := ""; Tok(v: StrChar) := { s = v; }; };
     t : Tok := Tok("hello");
     c := t.s[0];
     @print("{}\n", c);
-    @return 0;
+    return 0;
 };
 # GEN: trust::seq_at((t).s
 # CHECK: h

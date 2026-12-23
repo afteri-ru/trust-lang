@@ -6,15 +6,15 @@
 \std();
 \\stdcpp\cmath();
 
-round(x: Float64): Float64 := { @return std::round(x); };
+round(x: Float64): Float64 := { return std::round(x); };
 
 Sass:: {
-    sqrt(x: Float64): Float64 := { @return std::sqrt(x); };
+    sqrt(x: Float64): Float64 := { return std::sqrt(x); };
 };
 
 @main(): Int32 := {
     @print("{}\n", round(1.5) + Sass::sqrt(4.0));
-    @return 0;
+    return 0;
 };
 # CHECK: error: top-level function 'round' has the same name as imported native C/C++ symbol 'std::round'
 # CHECK: fix-it: replace with 'Ns:: { '

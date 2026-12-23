@@ -4,35 +4,35 @@
 # её результата (без второго dynamic_cast и без throw-пути); const/не-const — по источнику.
 \std();
 
-:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
-:Derived ::= :Base{ f():Int32 := { @return 2; }; d():Int32 := { @return 7; }; };
+:Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
+:Derived ::= :Base{ f():Int32 := { return 2; }; d():Int32 := { return 7; }; };
 
 ref_case(n: @[reftype("ref")@] Base): Int32 := {
     [ n ] ~ {
-        [ d:Derived ] --> { @return d.d(); };
-        [ b:Base ] --> { @return b.f(); };
-        [ ... ] --> { @return 0; };
+        [ d:Derived ] --> { return d.d(); };
+        [ b:Base ] --> { return b.f(); };
+        [ ... ] --> { return 0; };
     };
-    @return 0;
+    return 0;
 };
 
 ptr_case(p: @[reftype("ptr")@] Base): Int32 := {
     [ p ] ~ {
-        [ d:Derived ] --> { @return d.d(); };
-        [ ... ] --> { @return 0; };
+        [ d:Derived ] --> { return d.d(); };
+        [ ... ] --> { return 0; };
     };
-    @return 0;
+    return 0;
 };
 
 shared_case(s: @[reftype("shared")@] Base): Int32 := {
     [ s ] ~ {
-        [ d:Derived ] --> { @return (*d).d(); };
-        [ ... ] --> { @return 0; };
+        [ d:Derived ] --> { return (*d).d(); };
+        [ ... ] --> { return 0; };
     };
-    @return 0;
+    return 0;
 };
 
-@main(): Int32 := { @return 0; }
+@main(): Int32 := { return 0; }
 
 # ref source (non-const): temporary Base&, один dynamic_cast<Derived*>, не-const биндинг
 # CHECK: int32_t ref_case(Base& n) {

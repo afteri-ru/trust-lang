@@ -42,7 +42,7 @@ namespace trust {
     return bindersOf(*decl->as<FuncDecl>());
 }
 
-/// ЕДИНЫЙ конструктор записи `CallableOverload` по объявлению-узлу (R68): идентичность
+/// ЕДИНЫЙ конструктор записи `CallableOverload` по объявлению-узлу ([call.single-entity-and-axes]): идентичность
 /// (`DeclId`), сигнатура, метаданные вызова и признаки объявления (binder-контекст, нативность,
 /// forward) в одной точке — потребители не разбирают AST-узел повторно.
 [[nodiscard]] inline CallableOverload callableOverloadOfDecl(const AstNodeBase* decl, TypeId signature, CallableParamInfo params,

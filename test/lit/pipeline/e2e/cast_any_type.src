@@ -5,8 +5,8 @@
 # `~>` из ЛЮБОГО типа (не только `:Any`/`ptr`): значение (upcast) и ссылка (identity/upcast).
 # Результат сохраняет вид ссылки только у `ptr` (`T*`), у прочих источников — ЗНАЧЕНИЕ `T`.
 \std();
-:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
-:Derived ::= :Base{ @[override@] f():Int32 := { @return 2; }; };
+:Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
+:Derived ::= :Base{ @[override@] f():Int32 := { return 2; }; };
 @main():Int32 := {
   d := Derived();
   b := &^ d;                 # const Derived& (dependent) — не `ptr`
@@ -14,7 +14,7 @@
   @print("id={}\n", q.f());  # 2
   a := d ~> :Base;           # upcast по значению: static_cast → Base (slice)
   @print("up={}\n", a.f());  # 1
-  @return 0;
+  return 0;
 }
 
 # GEN: cast_any_type_main_(

@@ -10,9 +10,9 @@
 native_ptr(): @[reftype("ptr")@] Char := %legacy::get ...;
 good(): @[reftype("ptr")@] Char := {
     $p := native_ptr();
-    @return $p;
+    return $p;
 };
-@main(): Int32 := { @print("{}\n", good()); @return 0; };
+@main(): Int32 := { @print("{}\n", good()); return 0; };
 
 # GEN: char* good()
 # CHECK: ok

@@ -7,6 +7,6 @@
 @main():Int32 := {
     v : Int32 := 0;
     x : @[dependent@] @[reftype("ref")@] @[lifetime("scope")@] Int32 := & v;
-    @return 0;
+    return 0;
 };
 # CHECK: int32_t& x

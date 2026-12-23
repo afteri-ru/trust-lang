@@ -18,15 +18,15 @@
 @[cold@]
 pick(x, n:Int32):Int32 := {
     i:Int32 := 0;
-    @while(i < n) { i = i + 1; };
-    @return 7;
+    while(i < n) { i = i + 1; };
+    return 7;
 };
 
 @main():Int32 := {
     bv:Base := Base();
     dv:Derived := Derived();
     @print("{} {}\n", pick(bv, 1), pick(dv, 1));
-    @return 0;
+    return 0;
 };
 
 # GEN: int32_t pick(trust::Any x, int32_t n)

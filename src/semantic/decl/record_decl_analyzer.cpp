@@ -1,6 +1,6 @@
 // Анализ объявления пользовательского Record-типа (Struct/Class): резолв баз, регистрация полей,
 // методов и типа. POD-инварианты Struct и ограничения C++-представления проверяются в точке
-// объявления (R13), а не откладываются до сборки C++.
+// объявления ([write-point-check]), а не откладываются до сборки C++.
 #include "semantic/core/type_materialization.hpp"
 #include "semantic/decl/decl_analyzer.hpp"
 #include "semantic/decl/type_attr_check.hpp"
@@ -172,7 +172,7 @@ void reportRepeatedBases(AnalysisContext& actx, const std::vector<BaseClass>& ba
 } // namespace
 
 /// Отношение условия тела шаблона по оператору проверки типа (`~`/`~~`/`<~`/`<~~`); строгая полевая
-/// форма (`~~~`) границей не является (R59) — как условие тела не регистрируется.
+/// форма (`~~~`) границей не является ([type-param.bound-single-clause]) — как условие тела не регистрируется.
 inline BoundRelation boundRelationOfTypeCheckOp(BinaryOp op) {
     switch (op) {
     case BinaryOp::TypeInherits:
@@ -517,7 +517,7 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             }
             // `@[comptime@]`-СТАТИЧЕСКИЙ член: компиляционная константа → C++ `static constexpr`
             // (значение inline в теле типа; отдельного out-of-class определения нет). Обязан иметь
-            // значение. Условие на типовой параметр регистрируется как факт объявления шаблона (R59):
+            // значение. Условие на типовой параметр регистрируется как факт объявления шаблона ([type-param.bound-single-clause]):
             // тело анализируется ОДИН раз, поэтому проверка пересчитывается при инстанцировании.
             if (vd.has_attr(m_actx.ctx().attrs(), attr::Comptime)) {
                 if (vd.initKind() != VarInitKind::Initialized || !vd.m_initializer) {
@@ -631,8 +631,8 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             }
         }
         // Struct — строго POD: поле с ЗАВЕДОМО не-POD типом (класс, ссылка, строка, Any, массив)
-        // отвергается семантикой в точке объявления (R13) вместо ошибки C++ static_assert. Предикат
-        // частичный (R4): неизвестные/нативные типы остаются вердикту целевого static_assert.
+        // отвергается семантикой в точке объявления ([write-point-check]) вместо ошибки C++ static_assert. Предикат
+        // частичный ([fact.delegated]): неизвестные/нативные типы остаются вердикту целевого static_assert.
         if (isStruct && semantic::isDefinitelyNonPodFieldType(ft, reg.read())) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStructField, vd.range(), vd.text());
             continue;
@@ -645,7 +645,7 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
 
     // `member = value` в теле класса — ПРИСВАИВАНИЕ существующему члену, а не объявление (концепция
     // языка: `:=` объявляет, `=` присваивает). Конвертер кладёт такой член узлом AssignOp; циклы
-    // объявлений выше его не обрабатывают, и без диагностики член МОЛЧА терялся (R9: fallback запрещён).
+    // объявлений выше его не обрабатывают, и без диагностики член МОЛЧА терялся ([diag.fail-closed]: fallback запрещён).
     // Присваивание/override существующего (наследованного поля / статического члена) пока не
     // реализовано — явная ошибка с подсказкой на `:=`.
     for (const auto& member : members) {
@@ -797,7 +797,7 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
     // ФАЗА 1 — регистрация сигнатур членов в MethodTable ДО анализа тел: самовызов метода
     // (`self.m()` из тела `m`) резолвится так же, как у свободной функции (её символ регистрируется
     // до тела). Типы сигнатуры материализуются здесь же (неразрешённая аннотация — обычная
-    // диагностика, не ICE). Единственный владелец регистрации (R1): фаза тел её НЕ повторяет.
+    // диагностика, не ICE). Единственный владелец регистрации ([fact.owner]): фаза тел её НЕ повторяет.
     for (auto& member : members) {
         if (!member) {
             continue;
@@ -835,7 +835,7 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         // в таблицу методов не попадают; C++-ctor/dtor эмитит кодоген по имени владельца. Их
         // валидация — в фазе 2 (узловые проверки). Вызываемая запись конструктора (`Callable` по
         // `DeclId`) регистрируется сразу — иначе метаданные параметров (names/defaults) не были бы
-        // доступны разрешению вызова до анализа тела конструктора в фазе 2 (R1/R68).
+        // доступны разрешению вызова до анализа тела конструктора в фазе 2 ([fact.owner]/[call.single-entity-and-axes]).
         if (bare == rec_name || bare == "~" + rec_name) {
             if (bare == rec_name) {
                 const TypeId ctorSig = m_actx.types().buildFuncType(f);
@@ -845,7 +845,7 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
                     if (!m_actx.registry().callables().contains(ctorDecl)) {
                         m_actx.registry().callables().add(std::move(record));
                     }
-                    // Индекс конструкторов владельца (R4): bound-резолвер читает набор по TypeId.
+                    // Индекс конструкторов владельца ([fact.delegated]): bound-резолвер читает набор по TypeId.
                     m_actx.registry().methods().addConstructor(rec_id, ctorDecl);
                 }
             }

@@ -14,11 +14,11 @@
 
 //--- main.src
 \lib();
-@main():Int32 := { @return pub_exp(1); };
+@main():Int32 := { return pub_exp(1); };
 
 //--- lib.src
 \lib {
     pub_exp(x:Int32):Int32 := ...;
 };
 @[export("pub_cpp")@]
-pub_exp(x:Int32):Int32 := { @return x + 1; };
+pub_exp(x:Int32):Int32 := { return x + 1; };

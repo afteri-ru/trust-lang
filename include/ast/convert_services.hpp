@@ -1,6 +1,6 @@
 #pragma once
 
-// Порт конверсии Term→AST (R12/E4, R34): снимок НЕвладеющих ссылок на владельцев фактов,
+// Порт конверсии Term→AST ([layer.owner-transfer]/[session.facade-not-owner], [component.acyclic-graph]): снимок НЕвладеющих ссылок на владельцев фактов,
 // доступный конвертеру и конструкторам узлов без зависимости AST от `session`.
 // Владельцы фактов живут дольше порта; порт лишь связывает их (как RunServices).
 
@@ -18,7 +18,7 @@
 namespace trust {
 
 /// Сервисы конверсии Term→AST: диагностика, пул атрибутов, опции, интернер строк.
-/// `strings` — активный пул КОМПИЛЯЦИИ (узлы AST/HIR держат в него view; R1/R12).
+/// `strings` — активный пул КОМПИЛЯЦИИ (узлы AST/HIR держат в него view; [fact.owner]/[layer.owner-transfer]).
 struct ConvertServices {
     [[nodiscard]] DiagnosticEngine& diag() const noexcept { return m_diag; }
     [[nodiscard]] AttrPool& attrs() const noexcept { return m_attrs; }

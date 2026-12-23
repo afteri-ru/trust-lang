@@ -4,7 +4,7 @@
 // внутри выражения границы `+` расширяет множество, `-` сужает; проверка — членство `X ∈ Bound`.
 // Граница — тип-набор (`TypeSetTypeData`), входит в identity параметра (`TemplateParamTag::bound`).
 // Поэтому ВСЕ потребители обязаны получать TypeId параметра ЗДЕСЬ: иначе два пути дадут разные ключи
-// (второе хранилище факта — нарушение R1).
+// (второе хранилище факта — нарушение [fact.owner]).
 
 #include "ast/ast_nodes.hpp"
 #include "types/call/binders.hpp"
@@ -70,7 +70,7 @@ void appendResolvedTemplateArgs(const TypeResolution& types, TypeSystem& reg, co
 /// КОНКРЕТНЫЙ встроенный значимый тип (числа/логический/символ) — параметр является compile-time
 /// ЗНАЧЕНИЕМ этого типа, а НЕ типовым параметром с границей `T:Bound`. nullopt — типовой параметр
 /// (граница-набор/класс/структура) либо аннотации нет. ЕДИНЫЙ владелец различения «value-параметр
-/// vs граница» (R2): им пользуются scope резолва, проверка использования, регистрация в скоупе и
+/// vs граница» ([fact.single-derivation]): им пользуются scope резолва, проверка использования, регистрация в скоупе и
 /// кодоген шапки шаблона.
 [[nodiscard]] std::optional<TypeId> valueTemplateParamType(const TypeResolution& types, const TemplateParam& binder);
 

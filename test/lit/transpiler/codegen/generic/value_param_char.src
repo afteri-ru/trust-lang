@@ -4,11 +4,11 @@
 # (кодовая точка), эмитится `template <char C>`, вызов — `fc<65>()`; значение входит в идентичность.
 \std();
 
-<C:Char> fc(): Char := { @return C; };
+<C:Char> fc(): Char := { return C; };
 
 @main(): Int32 := {
     x : Char := :fc<65>();
-    @return 0;
+    return 0;
 }
 
 # CHECK: template <char C>

@@ -7,7 +7,7 @@
     v: Int32 := _;
     _eq_(o: V): Bool trust_pre(true) := { return true; };
 };
-@main() := { @return 0; }
+@main() := { return 0; }
 # CHECK: bool _eq_(V o) {
 # CHECK: trust::_abort_(
 # CHECK: bool operator==(V o) { return this->_eq_(o); }

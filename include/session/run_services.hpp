@@ -1,11 +1,11 @@
 #pragma once
 
-// Read-model порт прогона (R12/E4): снимок НЕвладеющих ссылок на владельцев фактов прогона,
+// Read-model порт прогона ([layer.owner-transfer]/[session.facade-not-owner]): снимок НЕвладеющих ссылок на владельцев фактов прогона,
 // доступный потребителям без права записи (кодоген, solver, стадии бэкенда). Порт НЕ даёт
 // мутабельного доступа к реестру `types` — только `readTypes()`; запись остаётся у зоны записи
-// (семантика/`Pipeline`). Собирает владелец фасада (`Context::runServices`, см. R34/E4).
+// (семантика/`Pipeline`). Собирает владелец фасада (`Context::runServices`, см. [component.acyclic-graph]/[session.facade-not-owner]).
 //
-// ЕДИНЫЙ порт: и кодоген, и stage-окружение бэкенда используют его (R12 «read-model, а не
+// ЕДИНЫЙ порт: и кодоген, и stage-окружение бэкенда используют его ([layer.owner-transfer] «read-model, а не
 // мутабельный корень»); второго набора тех же аксессоров нет (AGENTS §4). Имя `CodegenServices`
 // в зоне `transpiler` — псевдоним этого порта (документирует назначение у кодогена).
 
@@ -29,7 +29,7 @@
 namespace trust {
 
 /// Порт-набор сервисов прогона: владельцы фактов живут дольше порта; порт лишь связывает их
-/// (R12). `TypeReadModel` хранится ПО ЗНАЧЕНИЮ — view, не владеющий хранилищем (R1).
+/// ([layer.owner-transfer]). `TypeReadModel` хранится ПО ЗНАЧЕНИЮ — view, не владеющий хранилищем ([fact.owner]).
 struct RunServices {
     RunServices(TypeReadModel types, DiagnosticEngine& diag, SourceMapWriter& map, const AttrPool& attrs, const Options& opts, const DeclCppFacts& declCppFacts,
                 const TargetContract& target, const ModuleResolver* moduleResolver, const DeclNodeIndex* declNodes = nullptr) noexcept

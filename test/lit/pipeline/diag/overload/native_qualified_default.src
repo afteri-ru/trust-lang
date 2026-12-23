@@ -7,7 +7,7 @@
 foo(a:Int32, b:Int32 = a + 1):Int32 := %mylib::foo...;
 @main():Int32 := {
     y : Int32 := foo(.a = 3);
-    @return y;
+    return y;
 }
 # GEN-NOT: namespace mylib {
 # GEN: inline int32_t trust_default_

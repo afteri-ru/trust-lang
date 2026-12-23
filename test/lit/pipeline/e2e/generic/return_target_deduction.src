@@ -4,20 +4,20 @@
 # Вывод типового параметра, встречающегося в типе возврата, по целевому типу:
 # аннотация переменной и объявленный возврат задают цель вызова.
 \std();
-<T> make(a: Int32): T := { @return a; };
-<T> id(x: T): T := { @return x; };
+<T> make(a: Int32): T := { return a; };
+<T> id(x: T): T := { return x; };
 <T> makeVec(a: T): Vector<T> := {
     v : Vector<T> := [a,];
-    @return v;
+    return v;
 };
 <T> :Box ::= :Class{
-    <U> get(): U := { @return 1:Int32; };
+    <U> get(): U := { return 1:Int32; };
 };
 :Static ::= :Class{
-    <U> @::make(): U := { @return 1:Int32; };
+    <U> @::make(): U := { return 1:Int32; };
 };
 produce(): Int32 := {
-    @return make(1);
+    return make(1);
 };
 
 @main(): Int32 := {
@@ -28,7 +28,7 @@ produce(): Int32 := {
     d : Int32 := bx.get();
     e : Int32 := Static::make();
     f : Int32 := produce();
-    @return 0;
+    return 0;
 }
 
 # GEN: return make<int32_t>(static_cast<int32_t>(1));

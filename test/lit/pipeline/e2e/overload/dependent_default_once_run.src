@@ -7,11 +7,11 @@
 # Явный аргумент, на который ссылается зависимый default, вычисляется РОВНО один раз
 # (lambda-IIFE материализует его значение).
 \std();
-next():Int32 := { @print("N"); @return 1; };
-f(a:Int32, b:Int32 = a + 1):Int32 := { @return a + b; };
+next():Int32 := { @print("N"); return 1; };
+f(a:Int32, b:Int32 = a + 1):Int32 := { return a + b; };
 @main():Int32 := {
     @print(":{}\n", f(next()));
-    @return 0;
+    return 0;
 }
 # GEN: ([&](auto&& __dep0_0) { return f(
 # CHECK: N:3

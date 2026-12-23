@@ -18,7 +18,7 @@ add_custom_target(generate_makefile_header
 
 # Компилятор C++ по умолчанию — нейтральный сгенерированный заголовок пакета `trust`
 # (не принадлежит `toolchain`: значение нужно CLI/драйверу, а `pipeline` не должен зависеть
-# от `toolchain` — E20/R34).
+# от `toolchain` — [toolchain.outside-pipeline]/[component.acyclic-graph]).
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/include/trust/default_compiler.h.in.cmake
     ${CMAKE_BINARY_DIR}/include/trust/default_compiler.h

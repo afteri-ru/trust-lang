@@ -11,21 +11,21 @@
 
 first(o : Optional<&*Int32>) : Int32 := {
     if (o.has_value()) {
-        @return *o.value();
+        return *o.value();
     };
-    @return -1;
+    return -1;
 };
 
 # Остальные маркеры ссылки в аргументе — тот же разбор (`ptr`): `&?` (weak), `&!` (unique).
 kinds(a : Optional<&?Int32>, b : Optional<&!Int32>) : Void := {
-    @return;
+    return;
 };
 
 @main(): Int32 := {
     x : &*Int32 := 7;
     o : Optional<&*Int32> := x;
     @print("got={}\n", first(o));
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (`--emit-cpp` + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

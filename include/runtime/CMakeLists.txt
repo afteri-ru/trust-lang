@@ -10,7 +10,7 @@
 trust_component(runtime
     ROOT_TU
     INTERFACE
-    # `trust/` — заголовки контракта представления (R48). Публикуются НЕ через компонент, а через
+    # `trust/` — заголовки контракта представления ([representation.versioned-with-compiler]). Публикуются НЕ через компонент, а через
     # контрактный корень (trust_contract_include_dirs: include/runtime ⇒ единый спелл `trust/…`),
     # поэтому каталог INTERNAL для компонентной границы: `runtime/trust/…` недоступен.
     INTERNAL_DIRS torch providers llvm trust

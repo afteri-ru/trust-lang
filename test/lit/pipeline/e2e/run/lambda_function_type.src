@@ -4,10 +4,10 @@
 # L2 e2e: функциональный тип параметра + передача лямбды + вызов значения.
 \std();
 apply(f :Function<:Int32, :Int32>, x : Int32) : Int32 := {
-    @return f(x);
+    return f(x);
 };
 @main() := {
-    v := apply([](n : Int32) : Int32 { @return n * n; }, 6);
+    v := apply([](n : Int32) : Int32 { return n * n; }, 6);
     @print("{}\n", v);
 }
 

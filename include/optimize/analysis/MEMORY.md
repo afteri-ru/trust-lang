@@ -9,7 +9,7 @@
 
 Зоны стадии: `binding` (декларация: узлы/тело/сигнатура) → `eligibility` (политика: допуск, кандидаты) →
 `usage` (факты использования) → `decision` (cost-model T1/T2/T3 и единицы) → `materialize` (единственный
-писатель факта `representation::RepresentationTable`). `FunctionGroup` — один контейнер записей (R14) из трёх
+писатель факта `representation::RepresentationTable`). `FunctionGroup` — один контейнер записей ([fact.no-ordinal-coupling]) из трёх
 подзаписей с единственным писателем каждая. Диагностика — `report.cpp` (интерфейсы зон `diag`/`<format>` не
 видят).
 
@@ -37,10 +37,10 @@
 
 ## Decisions
 
-- `FunctionGroup` — один контейнер записей, а не параллельные контейнеры по индексу (R14).
+- `FunctionGroup` — один контейнер записей, а не параллельные контейнеры по индексу ([fact.no-ordinal-coupling]).
 - `usage` собирает сайты для ВСЕХ привязок; фильтрация «нужно ли решать» — в `decision` по политике
   (зона не читает состояние другой зоны).
-- Причины отказа не хранятся (R13): `eligibility` сообщает в точке, `decision` — по данным `UnionClosure`.
+- Причины отказа не хранятся ([write-point-check]): `eligibility` сообщает в точке, `decision` — по данным `UnionClosure`.
 - `ReprLimit` — сильный тип: уровень и порог нельзя переставить в аргументах.
 
 ## Relations

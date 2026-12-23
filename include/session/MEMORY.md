@@ -24,7 +24,7 @@
   `Parser`, а также прямого `termToAst`. Это владелец всех текстов AST/HIR/SymbolIndex;
   `manualStringInterner()` — только вне компиляции по явному `ManualInternerScope`.
 - **⚠ `DeclNodeIndex` — производный индекс прогона:** `Context::declNodes()` (`DeclId → узел`) заполняет
-  владелец `DeclId` (`assignDeclarationIds`); AST им не копируется (R1). Нужен потребителям, у которых
+  владелец `DeclId` (`assignDeclarationIds`); AST им не копируется ([fact.owner]). Нужен потребителям, у которых
   есть только `DeclId` (default-выражения параметров). Живёт один прогон Context.
 - **⚠ Доки макросов принадлежат ПРОГОНУ:** `Context::macroDocs()/macroDoc()` — хранилище прогона
   (predef/DSL-сидинг + `##`-доки определений + прагма-переопределения); значения — view в пул строк
@@ -34,12 +34,12 @@
 - `applyRegisteredDiagnostics` вызывается конструктором; `Context` non-copyable.
 - **⚠ `Context::runServices()` — ЕДИНЫЙ read-model порт прогона (`RunServices`, `session/run_services.hpp`):**
   снимок невладеющих ссылок (реестр `readTypes()`, `diag`/`opts`/`source`/`attrs`/`declCppFacts`/`target`/`moduleResolver`).
-  Мутабельного `types` порт не даёт (R12/E4). Потребители — кодоген (`CodegenServices` = псевдоним), solver, стадии
+  Мутабельного `types` порт не даёт ([layer.owner-transfer]/[session.facade-not-owner]). Потребители — кодоген (`CodegenServices` = псевдоним), solver, стадии
   бэкенда; строится от полного `Context` (требует инжекта `TypeSystem`/`TargetContract`).
 - **⚠ `Context::expansionChain(range)` — реализация порта `diag::SourceTextProvider`:** делегирует
   `SourceMapWriter::macroExpansionChain` (владелец пары `use → definition`); отдельного хранилища цепочки
-  нет, имя раскрытия — слово текстового буфера. `diag` остаётся листом (R34).
-- **⚠ `Context::types()` — ТОЛЬКО `const` (read-model, R12/E1):** mutable-реестр фасад НЕ отдаёт. Зона записи
+  нет, имя раскрытия — слово текстового буфера. `diag` остаётся листом ([component.acyclic-graph]).
+- **⚠ `Context::types()` — ТОЛЬКО `const` (read-model, [layer.owner-transfer]/[types.owner-of-form]):** mutable-реестр фасад НЕ отдаёт. Зона записи
   (семантика/lowering) получает `TypeSystem&` явно от владельца `Pipeline` (`AnalysisContext::registry`,
   `TypeResolution::registry`, `LowerCtx::types`, `SemanticPassRunner(ctx, registry)`); `buildHir` принимает реестр параметром.
 
@@ -52,5 +52,5 @@
 
 - Зависит от `diag`, `sourcemap`, `attrs`, `module_api` (`ModuleResolver`); forward-decl — `types`,
   `module_loader`, `syntax` (`Macro`).
-- **`ast`/`syntax` НЕ зависят от `session` (R34):** получают порты `ConvertServices`/`ParserServices`
+- **`ast`/`syntax` НЕ зависят от `session` ([component.acyclic-graph]):** получают порты `ConvertServices`/`ParserServices`
   (диагностика/источник/атрибуты/опции/интернер), собираемые владельцем на точке сборки; ребро запрещено гейтом.

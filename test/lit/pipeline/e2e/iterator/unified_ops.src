@@ -15,7 +15,7 @@
     --it;
     w := it--;
     @print("{} {} {} {}\n", x, y, z, w);
-    @return 0;
+    return 0;
 }
 # CHECK: int32_t x = ((it).operator*());
 # CHECK: (++(it));

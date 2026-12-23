@@ -74,7 +74,7 @@ std::optional<std::string> TypeNameResolver::emitTypeNameForNode(const AstNodeBa
     // узла и строит C++-представление.
     QualType applied = QualType::fromTypeId(it->resolvedTypeId);
     if (applied.getTypeId() == INVALID_TYPE_ID) {
-        // Аннотация не разрешена семантикой — нарушение контракта (R62).
+        // Аннотация не разрешена семантикой — нарушение контракта ([codegen.not-validator]).
         FAULT("unable to generate C++ type '{}': the annotation is not resolved by semantic analysis", requiredText(*type_node));
     }
     // Квалификаторы аннотации (const/reftype/policy/impl) материализованы семантикой
@@ -89,7 +89,7 @@ std::optional<std::string> TypeNameResolver::emitTypeNameForNode(const AstNodeBa
         }
     }
     // Многомерное определение массива `:Bool[3,4]` невыразимо в C++; пользовательскую позицию
-    // диагностирует семантика (`representation_checks`), здесь — только ICE-контракт (R62).
+    // диагностирует семантика (`representation_checks`), здесь — только ICE-контракт ([codegen.not-validator]).
     if (isMultiDimArray(applied.getTypeId(), m_ectx.m_services.readTypes())) {
         FAULT("multi-dimensional arrays are not implemented yet: they are translated as tensors (LibTorch)");
     }
@@ -142,7 +142,7 @@ std::string TypeNameResolver::applyValueConst(const QualType& state, std::string
 TypeNameResolver::CppTypeName TypeNameResolver::resolveCppTypeId(QualType state) {
     const TypeId type_id = state.getTypeId();
     // ИНВАРИАНТ: UNKNOWN-тип не должен доходить до кодогенерации — анализатор разрешает каждый
-    // тип; иначе ICE контракта (R62, без тихого `auto`).
+    // тип; иначе ICE контракта ([codegen.not-validator], без тихого `auto`).
     if (type_id == INVALID_TYPE_ID) {
         FAULT("UNKNOWN type (INVALID_TYPE_ID) reached code generation");
     }
@@ -163,7 +163,7 @@ TypeNameResolver::CppTypeName TypeNameResolver::resolveCppTypeId(QualType state)
                 return resolveViaPrinter(state, type_id, canonical, refKind);
             } else if constexpr (std::is_same_v<D, ClosureTypeData>) {
                 // Тип замыкания представим только именованным closure-классом значения generic-лямбды;
-                // в позиции типа-имени семантика его отвергает, сюда он попасть не может (R62).
+                // в позиции типа-имени семантика его отвергает, сюда он попасть не может ([codegen.not-validator]).
                 FAULT("a closure type has no C++ type name and cannot be used in this position");
             } else if constexpr (std::is_same_v<D, TensorTypeData>) {
                 return renderTensor(state, canonical, refKind);
@@ -299,7 +299,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTuple(QualType state
 // Набор типов в ПОЗИЦИИ ЗНАЧЕНИЯ → `std::variant<Head1, …, HeadN>` (sum, «один из»). Головные типы
 // веток — альтернативы варианта; исключения `-` — анализаторная часть и на представление не влияют.
 // Структурная ветка (`~~`/`<~`) выражает границу/интерфейс, а не тип-значение; пользовательскую
-// позицию отвергает семантика (`representation_checks`), здесь — ICE (R62).
+// позицию отвергает семантика (`representation_checks`), здесь — ICE ([codegen.not-validator]).
 TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTypeSet(QualType state, TypeId canonical, std::optional<RefType> refKind) {
     const auto* set = m_ectx.m_services.readTypes().store().getTypeDataAs<TypeSetTypeData>(canonical);
     EXPECT(set != nullptr && "renderTypeSet: canonical type must be a type set");

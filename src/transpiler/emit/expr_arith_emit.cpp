@@ -33,7 +33,7 @@ namespace trust {
 namespace {
 
 // Целевой примитив ПРОВЕРЯЕМОЙ операции по opcode (value/assign формы `+ - *`, унарный `-`).
-// Написание builtin — единый владелец `TargetContract::cppOverflowBuiltin` (R37).
+// Написание builtin — единый владелец `TargetContract::cppOverflowBuiltin` ([target.facts-owner]).
 std::string_view overflowBuiltinOf(BinaryOp op) {
     switch (op) {
     case BinaryOp::Add:
@@ -158,9 +158,9 @@ void ExprEmitter::emitIncDec(const Binary& b) {
     const std::string asg = inc ? " += 1" : " -= 1";
     // Пользовательский operator++/operator--: факт «объявленный оператор» решён СЕМАНТИКОЙ
     // (`selection` на узле); кодоген его ТОЛЬКО читает и эмитит EXPLICIT-вызов выбранной
-    // перегрузки (member/free) — C++ не переразрешает оператор повторно (R1/R2/R39).
+    // перегрузки (member/free) — C++ не переразрешает оператор повторно ([fact.owner]/[fact.single-derivation]/[backend.no-reanalysis]).
     if (isOperatorCall(b.selection.axes)) {
-        EXPECT(b.selection.callee.isValid() && "user ++/-- emission: operator selection has no DeclId (R68)");
+        EXPECT(b.selection.callee.isValid() && "user ++/-- emission: operator selection has no DeclId ([call.single-entity-and-axes])");
         EXPECT(target != nullptr && "user ++/-- emission: operand is missing");
         const std::string_view sym = binaryOpSpelling(b.m_op); // "++" | "--"
         // Нативный получатель (класс/шаблон): C++ `++`/`--` корректен и для member-, и для
@@ -349,9 +349,9 @@ void ExprEmitter::visit_AppendStmt(const Binary& n) {
     }
     // Прочие контейнеры (Vector/Str/…): объявленный оператор наращивания `_appenditem_` (`[]=`),
     // выбранный семантикой. Кодоген читает selection и эмитит member-вызов по привязке
-    // объявления (R37) — выбора «какой контейнер» по виду типа здесь НЕТ (единый владелец, R1).
+    // объявления ([target.facts-owner]) — выбора «какой контейнер» по виду типа здесь НЕТ (единый владелец, [fact.owner]).
     if (isOperatorCall(n.selection.axes)) {
-        EXPECT(n.selection.callee.isValid() && "append operator: operator selection has no DeclId (R68)");
+        EXPECT(n.selection.callee.isValid() && "append operator: operator selection has no DeclId ([call.single-entity-and-axes])");
         emitDeclaredAppend(n);
         return;
     }
@@ -359,7 +359,7 @@ void ExprEmitter::visit_AppendStmt(const Binary& n) {
 }
 
 // `X []= v` с ОБЪЯВЛЕННЫМ оператором `_appenditem_`: целевая C++-форма берётся из привязки
-// объявления (R37), как `[]`→`_getitem_`. Делегат ищется на каноническом владельце типа, затем на
+// объявления ([target.facts-owner]), как `[]`→`_getitem_`. Делегат ищется на каноническом владельце типа, затем на
 // абстрактном builtin-типе и на шаблоне-владельце нативного инстанса.
 void ExprEmitter::emitDeclaredAppend(const Binary& n) {
     const TypeReadModel& reg = m_ectx.m_services.readTypes();

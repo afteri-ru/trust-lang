@@ -4,6 +4,6 @@
 @main(): Int32 := {
     a : Int32 := 1;
     x : Int32 := a > 0 ? 10 : 20;
-    @return x;
+    return x;
 };
 # CHECK: error: conditional operator '?:' is not supported

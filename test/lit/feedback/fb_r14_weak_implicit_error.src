@@ -7,7 +7,7 @@ Node ::= :Class { v: Int32 := 1; };
 @main(): Int32 := {
     &* n := :Node();
     $w : @[reftype("weak")@] Node := n;
-    @return 0;
+    return 0;
 };
 # CHECK: error: cannot implicitly convert shared 'shared<Node>' to weak; create a weak reference explicitly with '&?' (e.g. 'w = &? x')
 # CHECK: note: fix-it: replace with '&?n'

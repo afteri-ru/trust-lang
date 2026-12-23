@@ -10,7 +10,7 @@
 #include <memory>
 
 int main() {
-    // Guard строит синтетический AST-узел вне компиляции — явный процессный пул (E9).
+    // Guard строит синтетический AST-узел вне компиляции — явный процессный пул ([pipeline.process-owner]).
     trust::ManualInternerScope manualInternerScope;
     trust::Context ctx;
     auto term = trust::Term::Create(trust::TermID::SEQUENCE, "guard");

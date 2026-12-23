@@ -12,7 +12,7 @@
   f := bit_not a;
   g := a bit_shl b;
   h := a bit_shr b;
-  @return 0;
+  return 0;
 };
 # CHECK: & 
 # CHECK: |

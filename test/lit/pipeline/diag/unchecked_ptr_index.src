@@ -6,5 +6,5 @@
 # `-Wunchecked-ptr-index`: indexing a raw pointer is C-semantics `(p)[i]` and carries no bounds
 # check. Static warning, zero runtime cost; silence per-flag or with `@[inbounds@]`.
 \std();
-take(p: @[reftype("ptr")@] Int32): Int32 := { @return p[0]; };
-@main(): Int32 := { @return 0; };
+take(p: @[reftype("ptr")@] Int32): Int32 := { return p[0]; };
+@main(): Int32 := { return 0; };

@@ -5,7 +5,7 @@
 \atomic();
 :W ::- :@[reftype("weak")@] Int32;
 :G ::- :@[reftype("shared", AccessMutex)@] Int32;
-f(a: atomic<W>, b: atomic<G>): Int32 := { @return 0; }
+f(a: atomic<W>, b: atomic<G>): Int32 := { return 0; }
 
 # CHECK: error: atomic<
 # CHECK: is not supported

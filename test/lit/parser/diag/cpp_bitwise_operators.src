@@ -7,12 +7,12 @@
 #   * унарный `~` — не битовое НЕ (это типовая проверка), НЕ пишется `.~.`.
 # Каждый оператор — в ОТДЕЛЬНОЙ функции: восстановление после ошибки внутри тела пропускает
 # соседние операторы, поэтому в одном теле диагностируется только первый.
-@f1(): Int32 := { a : Int32 := 6; b : Int32 := 3; a |= b; @return 0; };
-@f2(): Int32 := { a : Int32 := 6; b : Int32 := 3; a &= b; @return 0; };
-@f3(): Int32 := { a : Int32 := 6; b : Int32 := 3; a ^= b; @return 0; };
-@f4(): Int32 := { a : Int32 := 6; b : Int32 := 3; c := a | b; @return 0; };
-@f5(): Int32 := { a : Int32 := 6; b : Int32 := 3; c := a & b; @return 0; };
-@f6(): Int32 := { a : Int32 := 6; e := ~a; @return 0; };
+@f1(): Int32 := { a : Int32 := 6; b : Int32 := 3; a |= b; return 0; };
+@f2(): Int32 := { a : Int32 := 6; b : Int32 := 3; a &= b; return 0; };
+@f3(): Int32 := { a : Int32 := 6; b : Int32 := 3; a ^= b; return 0; };
+@f4(): Int32 := { a : Int32 := 6; b : Int32 := 3; c := a | b; return 0; };
+@f5(): Int32 := { a : Int32 := 6; b : Int32 := 3; c := a & b; return 0; };
+@f6(): Int32 := { a : Int32 := 6; e := ~a; return 0; };
 # CHECK: compound bitwise assignment '|=' is not available
 # CHECK: fix-it: replace with '= a .|. '
 # CHECK: compound bitwise assignment '&=' is not available

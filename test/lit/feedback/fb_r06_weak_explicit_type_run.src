@@ -11,7 +11,7 @@ Node ::= :Class { v: Int32 := 1; };
     &* n := :Node();
     $w : @[reftype("weak")@] Node := &? n;
     @print("has={}\n", w.has_value());
-    @return 0;
+    return 0;
 };
 # GEN: std::weak_ptr<Node>
 # CHECK: has=true

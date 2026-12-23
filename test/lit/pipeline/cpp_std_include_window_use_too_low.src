@@ -7,5 +7,5 @@
 
 \std();
 
-use(t: AsyncTask<:Int32>): Void := { @return; };
+use(t: AsyncTask<:Int32>): Void := { return; };
 # CHECK: error: AsyncTask<Int32> requires c++20 or newer, but the target C++ standard is c++11

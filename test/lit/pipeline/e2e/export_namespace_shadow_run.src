@@ -12,12 +12,12 @@ Offset ::= :Class{ line: UInt64 := 0; };
 measure(): UInt64 := {
   o := :Offset();
   o.line = 3;
-  @return o.line;
+  return o.line;
 };
 
 @main(): Int32 := {
   @print("{}\n", measure());
-  @return 0;
+  return 0;
 };
 # GEN: namespace Sass { namespace Offset { using ::Offset;
 # CHECK: 3

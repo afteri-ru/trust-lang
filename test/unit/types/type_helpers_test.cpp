@@ -154,7 +154,7 @@ TEST_F(TypeHelpersFixture, DictTypeRegistered) {
     TypeId dictionary = reg.read().getType("Dictionary");
     EXPECT_NE(dict, INVALID_TYPE_ID);
     EXPECT_EQ(reg.read().store().desugaredTypeId(dictionary), dict);
-    // Канонический аксессор группы: алиас и его цель дают одну группу (R2).
+    // Канонический аксессор группы: алиас и его цель дают одну группу ([fact.single-derivation]).
     EXPECT_EQ(reg.read().groupOf(dictionary), Group::kDicts);
     EXPECT_EQ(reg.read().groupOf(dictionary), reg.read().groupOf(dict));
     // C++-имя и заголовок появляются только ПОСЛЕ реализации (stdlib/builtin/dict.src).
@@ -297,7 +297,7 @@ TEST(TypeHelperTest, ParseIntegerLiteralUnified) {
 
 TEST(TypeHelperTest, CanonicalIntegerLiteralNormalizesBaseAndSeparators) {
     // Единый канонический ключ value-аргумента шаблона: база/разделители/ведущие нули снимаются,
-    // поэтому `0x4`/`0b100`/`4` дают один и тот же ключ (детерминизм identity значения, R3).
+    // поэтому `0x4`/`0b100`/`4` дают один и тот же ключ (детерминизм identity значения, [fact.identity]).
     EXPECT_EQ(canonicalIntegerLiteral("4"), "4");
     EXPECT_EQ(canonicalIntegerLiteral("0x4"), "4");
     EXPECT_EQ(canonicalIntegerLiteral("0X10"), "16");

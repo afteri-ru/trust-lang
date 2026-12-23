@@ -4,7 +4,7 @@
 # RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
 # RUN: %run-if-full '$TD/app > %t.out && %FileCheck %s <%t.out'
 #
-# R65/R68: матрица форм вызова — free, dot-method, dot-extension, explicit-instance,
+# [call.single-resolver]/[call.single-entity-and-axes]: матрица форм вызова — free, dot-method, dot-extension, explicit-instance,
 # qualified-static, explicit-template. Каждая форма несёт свои ортогональные оси `CallAxes`.
 \std();
 :Point ::= :Class{
@@ -27,7 +27,7 @@ twice(x: Int32, add: Int32 = 0): Int32 := { return x * 2 + add; };
     e := Point::stat();
     f := :idv<:Int32>(7);
     @print("{} {} {} {} {} {}\n", a, b, c, d, e, f);
-    @return 0;
+    return 0;
 };
 
 # GEN: twice(

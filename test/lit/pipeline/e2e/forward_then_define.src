@@ -17,7 +17,7 @@
   n := Node();
   n.v = 7;
   @print("{}\n", n.v);
-  @return 0;
+  return 0;
 }
 
 # GEN: forward_then_define_main_(

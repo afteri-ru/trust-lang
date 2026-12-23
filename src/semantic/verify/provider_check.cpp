@@ -21,7 +21,7 @@ namespace trust {
 namespace {
 
 /// ЕДИНЫЙ энумератор type-полей узла AST/HIR: вызывает `fn(QualType)`/`fn(TypeId)` для каждого
-/// семантического слота типа. Единственный источник списка полей (R1) — используется и
+/// семантического слота типа. Единственный источник списка полей ([fact.owner]) — используется и
 /// provider-гейтом (`ProviderChecker`), и сборщиком используемых типов (`TypeCollector`).
 template <typename FState, typename FType>
 void forEachNodeTypeField(const AstNodeBase& node, FState&& onState, FType&& onType) {
@@ -220,7 +220,7 @@ class ProviderChecker {
 };
 
 /// Сборщик типов, реально встречающихся в типизированной AST/HIR (те же type-поля, что проверяет
-/// provider-гейт — единый `forEachNodeTypeField`, R1). Транзитивно обходит type-детей
+/// provider-гейт — единый `forEachNodeTypeField`, [fact.owner]). Транзитивно обходит type-детей
 /// (`forEachTypeChild`) с защитой от циклов. Диагностик НЕ выдаёт: это read-model для гейта
 /// публикации (эмитируются объявления только используемых типов).
 class TypeCollector {

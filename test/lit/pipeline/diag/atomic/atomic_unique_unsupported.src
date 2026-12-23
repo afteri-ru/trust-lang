@@ -3,7 +3,7 @@
 # `atomic<unique<T>>` невыразим через std::atomic — fail-closed диагностика.
 \atomic();
 :U ::- :@[reftype("unique")@] Int32;
-f(a: atomic<U>): Int32 := { @return 0; }
+f(a: atomic<U>): Int32 := { return 0; }
 
 # CHECK: atomic<
 # CHECK: is not supported

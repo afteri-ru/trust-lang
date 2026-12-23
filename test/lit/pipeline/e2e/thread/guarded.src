@@ -24,7 +24,7 @@ onError(): Void := {
     t : PThread := PThread::spawn(ThreadJob::createGuarded(&body, &onError));
     t.join();
     print("{}\n", *done);
-    @return 0;
+    return 0;
 };
 
 # GEN: guarded_main_(

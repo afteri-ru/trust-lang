@@ -2,7 +2,7 @@
 
 // test/unit/support/cpp_facts_test_util.hpp
 // Хелперы целевых C++-фактов для юнит-тестов: seed интринсиков (как `Pipeline`), запись
-// реализации builtin и чтение через порт `TypeCppFactsView` (R37).
+// реализации builtin и чтение через порт `TypeCppFactsView` ([target.facts-owner]).
 
 #include "session/context.hpp"
 #include "target/target.hpp"
@@ -32,7 +32,7 @@ inline void seedIntrinsicCppFacts(TargetContract& target, const TypeReadModel& r
         target.typeCppFacts().seed(read.store().cppFactsKeyOf(read.store().desugaredTypeId(*id)), cppTypeFactsFromSeed(entry));
     }
     seedBuiltinRefCppFacts(target.typeCppFacts());
-    // R68: целевое C++-имя программных core-методов `shape` (`:Tensor`/`:SparseTensor`).
+    // [call.single-entity-and-axes]: целевое C++-имя программных core-методов `shape` (`:Tensor`/`:SparseTensor`).
     target.declCppFacts().setCppName(builtinTensorShapeDeclId(/*sparse=*/false), "shape");
     target.declCppFacts().setCppName(builtinTensorShapeDeclId(/*sparse=*/true), "shape");
     for (const std::string_view name : builtinTensorMethodNames()) {

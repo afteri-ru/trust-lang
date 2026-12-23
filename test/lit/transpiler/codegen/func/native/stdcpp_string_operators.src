@@ -14,7 +14,7 @@
     eq := a == b;
     ne := a != b;
     lt := a < b;
-    @return 0;
+    return 0;
 }
 # CHECK: char c = (a)[static_cast<uint64_t>(0)];
 # CHECK: bool eq = ((static_cast<const std::string&>(a) == static_cast<const std::string&>(b)));

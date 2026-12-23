@@ -21,7 +21,7 @@ struct FunctionTypeData;
 /// sentinel «не выведен»), тип замыкания и невалидный параметр — без приведения (INVALID).
 [[nodiscard]] TypeId callArgCastTarget(const TypeReadModel& reg, TypeId param);
 
-/// Единый сборщик целей приведения аргументов сайта вызова по выбранной сигнатуре (R2):
+/// Единый сборщик целей приведения аргументов сайта вызова по выбранной сигнатуре ([fact.single-derivation]):
 /// слот i (позиция аргумента) берёт параметр `paramOffset + i` (хвост — `variadicType`);
 /// цель — `callArgCastTarget`. Один владелец правила для `CallExpr`/`DictLiteralNode` и
 /// альтернатив рантайм-плана; представление identity-слота (сам тип цели) едино.

@@ -10,6 +10,6 @@
 @main():Int32 := {
     &* a := A();
     v : Vector<@[reftype("shared")@] A> := [a,];
-    @return 0;
+    return 0;
 }
 # CHECK: std::vector<std::shared_ptr<A>, std::allocator<std::shared_ptr<A>>> v = std::vector<std::shared_ptr<A>, std::allocator<std::shared_ptr<A>>>{a};

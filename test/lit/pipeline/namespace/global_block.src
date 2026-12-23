@@ -5,10 +5,10 @@
 # Глобальная область `::` переносит объявления в корневой скоуп без квалификации.
 
 :: {
-    g():Int32 := { @return 1; };
+    g():Int32 := { return 1; };
 };
 
-@main():Int32 := { @return g() - 1; };
+@main():Int32 := { return g() - 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

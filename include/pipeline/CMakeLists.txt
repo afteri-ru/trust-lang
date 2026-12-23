@@ -33,7 +33,7 @@ trust_component(pipeline
     DEPENDS generate_makefile_header gen_syntax_parsers
 )
 
-# The `Llvm` stage body lives in the runtime plugin libtrust-llvm.so (`BackendAbi::stages`, R60);
+# The `Llvm` stage body lives in the runtime plugin libtrust-llvm.so (`BackendAbi::stages`, [backend.boundary-by-tool]);
 # the host keeps only the stage row (request predicate `stages.hpp::slotRequested`) — no
 # `llvmgen` include/link in the host.
 

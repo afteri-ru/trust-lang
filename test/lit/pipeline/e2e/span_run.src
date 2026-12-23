@@ -45,7 +45,7 @@
     bMiss := byteSpanOf(missing.data(), 3);
     bHit := byteSpanOf(sp.data(), 2);
     @print("bytes {} {} {}\n", b.size(), b2.size(), b.find(bHit) == 0 && b.find(bMiss) == ByteSpan::npos);
-    @return 0;
+    return 0;
 };
 
 # GEN: span_run_main_(

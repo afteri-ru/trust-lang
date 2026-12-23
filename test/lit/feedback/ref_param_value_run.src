@@ -6,17 +6,17 @@
 # (и кастуется `:StrChar(s)`) — копия, а не «character/string family mismatch».
 \std();
 
-show(s: StrChar): Int32 := { @return :Int32(s.size()); };
+show(s: StrChar): Int32 := { return :Int32(s.size()); };
 
 helper(s: @[reftype("ref")@] StrChar): Int32 := {
     $copy : StrChar := :StrChar(s);
-    @return show(s) + show($copy);
+    return show(s) + show($copy);
 };
 
 @main(): Int32 := {
     $x : StrChar := "abc";
     @print("{}\n", helper($x));
-    @return 0;
+    return 0;
 };
 # GEN: show(
 # OUT: 6

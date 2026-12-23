@@ -251,7 +251,7 @@ inline constexpr bool kUnhandledSubstData = false;
 /// `forEachTypeChild`, но ВОЗВРАЩАЕТ новый TypeId вместо сбора type-детей). Нереконструируемые
 /// контейнеры (enum/variant/typeset/requirement/member-pointer) — fail-closed: если внутри
 /// окажется связанный параметр, возвращается INVALID (диагностирует вызывающий), а не тихий
-/// пропуск (R9). Новый вариант `TypeData` не компилируется без описания его реконструкции.
+/// пропуск ([diag.fail-closed]). Новый вариант `TypeData` не компилируется без описания его реконструкции.
 struct SubstVisitor {
     TypeWriteContext ctx;
     const SubstArgMap& byId;
@@ -330,7 +330,7 @@ struct SubstVisitor {
             return canonical; // нет подставляемых type-полей (или параметр уже проверен по byId)
         } else if constexpr (std::is_same_v<D, EnumTypeData> || std::is_same_v<D, VariantTypeData> || std::is_same_v<D, TypeSetTypeData> ||
                              std::is_same_v<D, RequirementTypeData> || std::is_same_v<D, MemberPointerTypeData>) {
-            // Нет реконструктора: если подстановка затронула бы ребёнка — явный INVALID (R9), не тихий пропуск.
+            // Нет реконструктора: если подстановка затронула бы ребёнка — явный INVALID ([diag.fail-closed]), не тихий пропуск.
             const std::optional<TypeData>& full = ctx.read.store().getTypeData(canonical);
             if (full.has_value() && childChanges(*full)) {
                 return INVALID_TYPE_ID;
@@ -381,7 +381,7 @@ TypeId substituteTypeParamsImpl(TypeWriteContext ctx, const SubstArgMap& byId, T
             const bool pointeeConst = hasPointeeConstFlag(getTypeKind(canonical));
             const TypeId substitutedPointee = substituteTypeParamsImpl(ctx, byId, pointee);
             if (substitutedPointee == INVALID_TYPE_ID) {
-                return INVALID_TYPE_ID; // диагностику выдал вложенный запрос инстанциации (R9)
+                return INVALID_TYPE_ID; // диагностику выдал вложенный запрос инстанциации ([diag.fail-closed])
             }
             return ctx.interner.applyRefType(substitutedPointee, *fastKind, pointeeConst);
         }

@@ -1,10 +1,10 @@
 #pragma once
 
-// Нейтральный (бэкенд-независимый) каталог операций представления/понижения (R63).
+// Нейтральный (бэкенд-независимый) каталог операций представления/понижения ([representation.operation-catalog]).
 // ЕДИНСТВЕННЫЙ перечень операций: каждая lowering/representation-операция, которую семантика/понижение
 // порождает для бэкендов, имеет ровно одну запись здесь: контракт (имя) и семантический владелец
 // проверки. Требуемые семантические факты каталог не дублирует — их читают через аксессоры
-// владельцев (`runtimeCheckOf`, `LogicalConversion`, `RefTakeExpr::TakeLowering` и т.п., R1).
+// владельцев (`runtimeCheckOf`, `LogicalConversion`, `RefTakeExpr::TakeLowering` и т.п., [fact.owner]).
 // Реализация операции для конкретного бэкенда — столбец его capability-таблицы
 // (`target` для C++, `llvmgen`, `solver`), ключуемый `RepresentationOperation`.
 // Отсутствие записи в столбце бэкенда — FAULT (fail-closed, не тихий пропуск).
@@ -16,7 +16,7 @@
 
 namespace trust {
 
-/// Семантический владелец проверки допустимости операции (R62: проверка — ОДИН раз до HIR).
+/// Семантический владелец проверки допустимости операции ([codegen.not-validator]: проверка — ОДИН раз до HIR).
 enum class RepresentationOwner : std::uint8_t {
     kRefTyper,
     kTyperBase,
@@ -28,7 +28,7 @@ enum class RepresentationOwner : std::uint8_t {
     kVerifyRepresentation,
 };
 
-/// Операции представления/понижения (R63). Формат записи X:
+/// Операции представления/понижения ([representation.operation-catalog]). Формат записи X:
 ///   X(id, "имя", owner)
 #define TRUST_REPRESENTATION_OPERATION_TABLE(X)                               \
     X(DerefUniqueChecked, "deref-unique-checked", kRefTyper)                  \

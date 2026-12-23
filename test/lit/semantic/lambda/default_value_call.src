@@ -2,7 +2,7 @@
 
 # Default-значения в `std::function` стёрты: вызов через переменную требует полной арности.
 @main() := {
-    f := [](x : Int32 = 1) : Int32 { @return x; };
+    f := [](x : Int32 = 1) : Int32 { return x; };
     y := f();
 }
 # CHECK: error: functional value expects at least 1 argument(s), got 0

@@ -68,7 +68,7 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
                                           : (n.m_left ? reg.read().store().desugaredTypeId(m_actx.facts().exprType(*n.m_left)) : INVALID_TYPE_ID);
     if (objType == INVALID_TYPE_ID) {
         // Тип объекта неизвестен (ошибка уже диагностирована выше): fail-closed — результат
-        // INVALID (R9), без тихого `Any`; многоточие не может быть раскрыто.
+        // INVALID ([diag.fail-closed]), без тихого `Any`; многоточие не может быть раскрыто.
         if (einfo.form != EllipsisForm::None) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallArgumentsNumber, call.range());
             discardCallEllipsisElements(call);
@@ -110,7 +110,7 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
     }
     ExtensionReceiverRejection receiverRejection;
     if (!methodInfo) {
-        // R65: свободное расширение через `.` — тот же единый путь (member-набор пуст), до `_dot_`.
+        // [call.single-resolver]: свободное расширение через `.` — тот же единый путь (member-набор пуст), до `_dot_`.
         ExtensionCandidateSet extensionSet{};
         const bool hasExtension = !leftIsTypeName && collectExtensionCandidates(m_actx, mname, objType, extensionSet, &receiverRejection);
         if (hasExtension) {
@@ -166,7 +166,7 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
                 return;
             }
         }
-        // R67: статическая неопределённость типа получателя. Закрытое множество (Variant,
+        // [call.runtime-dispatch]: статическая неопределённость типа получателя. Закрытое множество (Variant,
         // набор-значение, замкнутая trust-иерархия) — план выбора по индексу/динамическому типу;
         // открытое (:Any/типовой параметр) — fail-closed диагностика с отсылкой к `match`/касту.
         const semantic::ClosedDispatchOutcome dispatch = semantic::planClosedDispatch(m_actx, call, mname, objType, expectedReturn);
@@ -182,8 +182,8 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
             return;
         }
         // Причина отказа важнее общего «нет метода»: видимый свободный кандидат отклонён
-        // конверсией получателя (R65, docs §receiver). Отчёт отложен до завершения fallback'ов
-        // (`_dot_`, рантайм-выбор R67), чтобы не перекрыть их диагностики.
+        // конверсией получателя ([call.single-resolver], docs §receiver). Отчёт отложен до завершения fallback'ов
+        // (`_dot_`, рантайм-выбор [call.runtime-dispatch]), чтобы не перекрыть их диагностики.
         if (receiverRejection.receiver != INVALID_TYPE_ID) {
             reportExtensionReceiverRejection(m_actx, call.range(), receiverRejection);
         } else {
@@ -279,7 +279,7 @@ TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNode
                    "method set of a record template instance must be declared on its template");
         }
         sigs = effectiveMethodSignatures(reg, memberView, methodInfo);
-        // Shape-зависимые tensor-методы (R68: запись `Callable` с `signatureDependent`): конкретную
+        // Shape-зависимые tensor-методы ([call.single-entity-and-axes]: запись `Callable` с `signatureDependent`): конкретную
         // сигнатуру вычисляет единый вычислитель по статической форме получателя и аргументам.
         {
             const std::vector<CallArgSite> methodArgSites = collectCallArgSites(m_actx, rawArgs);
@@ -296,7 +296,7 @@ TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNode
                     continue;
                 }
                 const std::optional<TensorMethodId> tensorMethod = tensorMethodIdOfDecl(methodInfo.entries[i].decl);
-                EXPECT(tensorMethod.has_value() && "signature-dependent method declaration must be a catalogued tensor method (R68)");
+                EXPECT(tensorMethod.has_value() && "signature-dependent method declaration must be a catalogued tensor method ([call.single-entity-and-axes])");
                 if (!tensorMethod.has_value()) {
                     return INVALID_TYPE_ID;
                 }
@@ -314,7 +314,7 @@ TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNode
             return INVALID_TYPE_ID;
         }
     }
-    // R65: type-scope расширения — часть ЕДИНОГО набора кандидатов `x.f(y)` (member ∪ extension).
+    // [call.single-resolver]: type-scope расширения — часть ЕДИНОГО набора кандидатов `x.f(y)` (member ∪ extension).
     ExtensionCandidateSet extSet{};
     if (precomputedExtensions != nullptr) {
         extSet = *precomputedExtensions;
@@ -431,7 +431,7 @@ TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNode
         funcType = sigs.front();
         chosenDecl = methodInfoPtr->entries.empty() ? DeclId{} : methodInfoPtr->entries.front().decl;
     } else if (!staticAccess && !explicitReceiver && receiverOwner != nullptr) {
-        // ЕДИНЫЙ набор `member ∪ type-scope extension` (R65/R2): один сборщик, одно ранжирование,
+        // ЕДИНЫЙ набор `member ∪ type-scope extension` ([call.single-resolver]/[fact.single-derivation]): один сборщик, одно ранжирование,
         // один финиш (methodInfo == nullptr — extension-only форма).
         const std::vector<CallArgSite> argSites = collectCallArgSites(m_actx, rawArgs);
         std::vector<AstNodePtr> fullRawArgs;
@@ -510,8 +510,8 @@ TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNode
     }
     if (!finishOutcome.has_value()) {
         // Единственная сигнатура с многоточием: выбор перегрузки не требовался, но факт выбора
-        // (идентичность/сигнатура/форма) материализуется тем же финишем (R1/R68).
-        EXPECT(chosenDecl.isValid() && "method call: chosen method has no DeclId (R68)");
+        // (идентичность/сигнатура/форма) материализуется тем же финишем ([fact.owner]/[call.single-entity-and-axes]).
+        EXPECT(chosenDecl.isValid() && "method call: chosen method has no DeclId ([call.single-entity-and-axes])");
         finishOutcome = makeSoleOutcome(chosenDecl, funcType, callerAxes, memberPresent ? methodInfoPtr->owner : INVALID_TYPE_ID, sigs.size());
     }
     const auto* resolvedFd = read.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(funcType));
@@ -553,7 +553,7 @@ TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNode
         }
         call.callResolution.setBoundArguments(std::move(nodes));
     }
-    // ЕДИНЫЙ финиш разрешённого вызова (R3): выбор/факты/тип/array-литералы/ref-check одним входом.
+    // ЕДИНЫЙ финиш разрешённого вызова ([fact.identity]): выбор/факты/тип/array-литералы/ref-check одним входом.
     if (finishOutcome.has_value() && m_call.finishCallForm(call, *finishOutcome) == INVALID_TYPE_ID) {
         return INVALID_TYPE_ID;
     }

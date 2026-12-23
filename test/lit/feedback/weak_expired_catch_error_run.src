@@ -16,7 +16,7 @@ Node ::= :Class { v: Int32 := 0; };
     } catch(e: Error) {
         @print("trust_error\n");
     };
-    @return 0;
+    return 0;
 };
 # CHECK: trust_error
 # GEN: trust_error

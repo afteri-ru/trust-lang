@@ -48,7 +48,7 @@ StageOutcome runLlvmPluginStage(StageId kind, BackendServices& services, const B
     return services.services.diag().errorCount() > 0 ? StageOutcome::Error : StageOutcome::Done;
 }
 
-/// Заполнение дескриптора плагина: единый вход стадии `Llvm` (R60).
+/// Заполнение дескриптора плагина: единый вход стадии `Llvm` ([backend.boundary-by-tool]).
 void fillLlvmAbi(BackendAbi& abi) {
     abi.runStage = &runLlvmPluginStage;
 }

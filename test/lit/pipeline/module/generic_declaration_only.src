@@ -7,7 +7,7 @@
 
 //--- main.src
 \gen(id);
-@main():Int32 := { @return id(1); };
+@main():Int32 := { return id(1); };
 
 //--- gen.src
 \gen;

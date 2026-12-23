@@ -6,6 +6,6 @@
 f(r: Range<:StrChar>): Void := { };
 
 @main(): Int32 := {
-    @return 0;
+    return 0;
 };
 # CHECK: error: argument does not satisfy the bound of template 'Range'

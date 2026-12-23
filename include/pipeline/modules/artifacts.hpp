@@ -30,11 +30,6 @@ struct ModuleArtifact {
 
 [[nodiscard]] std::vector<ModuleArtifact> moduleArtifactSet(ModuleLoader& loader, const PipelineOpts& opts, ModuleIndex mainModuleIndex);
 
-/// Пакет программы содержит БОЛЕЕ ОДНОГО модуля (есть пользовательские модули помимо main).
-/// Только тогда главный TU агрегируется как единица пакета (`#include "<stem>.hppt"` + тела модулей);
-/// одно-модульный пакет остаётся САМОДОСТАТОЧНЫМ TU (объявления + тела), заголовок — отдельный артефакт.
-[[nodiscard]] bool programPackageIsMultiModule(ModuleLoader& loader, const PipelineOpts& opts, ModuleIndex mainModuleIndex);
-
 /// Заголовки пакетов компиляции (пути + имена файлов): уникальный владелец факта «модуль → пакет».
 struct PackageHeaders {
     std::filesystem::path programPath;
@@ -55,9 +50,14 @@ struct PackageHeaderNameContext {
 /// плоский callback (ctx + fn) — передаётся в ABI без `std::function`.
 [[nodiscard]] std::string packageHeaderNameOf(const void* ctx, ModuleIndex owner);
 
+/// Есть ли у модуля явная entry-функция (`<модуль>_main_`, DSL `@main`).
+[[nodiscard]] bool moduleHasEntryFunction(ModuleLoader& loader, ModuleIndex moduleIdx);
+
 /// Экспортный вход C++-проекции заголовка модуля: host разрешает семантику (экспорты/определения,
-/// forward-пары) и передаёт данные плагину (R39/R60); подавленные объявления — `suppressedDecls`.
+/// forward-пары) и передаёт данные плагину ([backend.no-reanalysis]/[backend.boundary-by-tool]); подавленные объявления — `suppressedDecls`.
+/// `excludeModuleVars` — не публиковать VarDecl-ы модуля (скрипт в single-file: переменные становятся
+/// локальными в синтезированной entry, а не глобальными символами заголовка).
 [[nodiscard]] backend::CppHeaderInput buildCppHeaderInput(ModuleLoader& loader, const SemanticModel& semantics, ModuleIndex moduleIdx,
-                                                          const std::set<DeclId>& suppressedDecls = {});
+                                                          const std::set<DeclId>& suppressedDecls = {}, bool excludeModuleVars = false);
 
 } // namespace trust

@@ -117,9 +117,9 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
             return;
         }
     }
-    // Единый оператор индексации `[]`: наличие ВЫБРАННОГО оператора решено семантикой (R1/R39) —
+    // Единый оператор индексации `[]`: наличие ВЫБРАННОГО оператора решено семантикой ([fact.owner]/[backend.no-reanalysis]) —
     // кодоген читает `selection.axes` (calleeKind=kOperator; member/free — по `methodOwner`) и НЕ перезапрашивает таблицу методов. Форму целевого
-    // C++-доступа задаёт native-привязка (R37). Dict `[]` — названное исключение: `selection`
+    // C++-доступа задаёт native-привязка ([target.facts-owner]). Dict `[]` — названное исключение: `selection`
     // не устанавливается, идёт словарный путь ниже.
     const TypeId subscriptLhs = n.lhsType.getTypeId();
     // Raw-pointer element access p[i] (C semantics): direct (p)[i] (NOT dict .at()).
@@ -132,7 +132,7 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
         }
     }
     if (isOperatorCall(n.selection.axes)) {
-        EXPECT(n.selection.callee.isValid() && "subscript operator: operator selection has no DeclId (R68)");
+        EXPECT(n.selection.callee.isValid() && "subscript operator: operator selection has no DeclId ([call.single-entity-and-axes])");
         EXPECT(subscriptLhs != INVALID_TYPE_ID && "operator '[]' emission requires the object type");
         emitSubscriptAccess(n, subscriptLhs);
         return;
@@ -142,7 +142,7 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
     emitDictElementAccess(n);
 }
 
-// Единая эмиссия `[]`: `(obj)` + целевая форма. Форма берётся из привязки `_getitem_` (R37):
+// Единая эмиссия `[]`: `(obj)` + целевая форма. Форма берётся из привязки `_getitem_` ([target.facts-owner]):
 // member-method → `(obj).<member>(args)`, subscript → `(obj)[args]`, call → `(obj)(args)`.
 // Пользовательский `operator[]` привязки не имеет → подписочная форма по умолчанию.
 void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
@@ -238,7 +238,7 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
     }
     if (form == SubscriptForm::kFreeFunction && !inboundsIndex) {
         // Свободная рантайм-функция индексации (проверяемая, отрицательный отсчёт от конца):
-        // `trust::seq_at((obj), idx...)`. Заголовок символа — целевой факт рантайма (R37).
+        // `trust::seq_at((obj), idx...)`. Заголовок символа — целевой факт рантайма ([target.facts-owner]).
         m_driver.m_includes.recordRuntimeSymbolHeaders(RuntimeSymbolId::kSeqAt);
         m_ectx.append(std::string(runtimeSymbolName(RuntimeSymbolId::kSeqAt)) + "(");
         if (n.m_left) {
@@ -281,14 +281,14 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
     }
 }
 // `X[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_` (insert-on-write): member-вызов по выбранной
-// идентичности (R68/R37): C++-имя проецирует `projectMethodTarget` по `CallSelection.callee`
+// идентичности ([call.single-entity-and-axes]/[target.facts-owner]): C++-имя проецирует `projectMethodTarget` по `CallSelection.callee`
 // (trust-метод `_setitem_` и native-делегат `%put` — один путь; поиска привязки по владельцу нет).
 // Приведения индексов/значения берём из `CallResolution::argumentCasts` (материализованы семантикой).
 void ExprEmitter::emitDeclaredSetItem(const Binary& n) {
     const auto& sub = static_cast<const Binary&>(*n.m_left);
     const TypeId canonical = m_ectx.m_services.readTypes().store().desugaredTypeId(sub.lhsType.getTypeId());
-    EXPECT(canonical != INVALID_TYPE_ID && "assignment by subscript: object type must be materialized (R68)");
-    EXPECT(n.selection.callee.isValid() && "assignment by subscript: resolved operator '_setitem_' has no DeclId (R68)");
+    EXPECT(canonical != INVALID_TYPE_ID && "assignment by subscript: object type must be materialized ([call.single-entity-and-axes])");
+    EXPECT(n.selection.callee.isValid() && "assignment by subscript: resolved operator '_setitem_' has no DeclId ([call.single-entity-and-axes])");
     const MethodTargetProjection target = projectMethodTarget(canonical, n.selection.callee, n.selection.methodOwner);
     EXPECT(!target.freeForm && "assignment by subscript: declared operator '_setitem_' must be a member call");
     const std::string& member = target.callee;
@@ -817,7 +817,7 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
         }
         // Enum (`:Enum` → trust::Enum) в числовую цель: у trust::Enum нет conversion-оператора,
         // поэтому `checked_cast<int32_t>(k)` несобираем; значение члена — публичное поле `.value`.
-        // `:CEnum` (cAbi) — обычный C++ enum: static_cast работает, ветку не применяем (R47).
+        // `:CEnum` (cAbi) — обычный C++ enum: static_cast работает, ветку не применяем ([target.executability]).
         if (annotationId != INVALID_TYPE_ID && operand != nullptr && n.castSourceType.getTypeId() != INVALID_TYPE_ID) {
             const TypeId srcEnumD = reg.store().desugaredTypeId(n.castSourceType.getTypeId());
             const TypeId tgtEnumD = reg.store().desugaredTypeId(annotationId);
@@ -861,8 +861,8 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
                 m_ectx.append(")");
                 return;
             }
-            // R68: имя члена-конверсии проецируется по `DeclId` выбранного члена (без разбора имени типа).
-            EXPECT(n.selection.callee.isValid() && "declared conversion: selection has no DeclId (R68)");
+            // [call.single-entity-and-axes]: имя члена-конверсии проецируется по `DeclId` выбранного члена (без разбора имени типа).
+            EXPECT(n.selection.callee.isValid() && "declared conversion: selection has no DeclId ([call.single-entity-and-axes])");
             const MethodTargetProjection target = projectMethodTarget(srcId, n.selection.callee, n.selection.methodOwner);
             EXPECT(!target.freeForm && !target.callee.empty() && "declared conversion: member name is not projected");
             if (target.freeForm || target.callee.empty()) {

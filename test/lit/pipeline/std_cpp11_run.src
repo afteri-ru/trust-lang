@@ -3,14 +3,14 @@
 #
 # `\std();` под c++11 обязан собираться, линковаться и исполняться: агрегированный заголовок пакета
 # stdlib НЕ объявляет и НЕ включает builtin-типы, которые программа не использует (provider-gate на
-# уровне ВКЛЮЧЕНИЯ заголовков, R37/R47). Ранее безусловный `#include "stdlib/builtin/rational.hpp"`
+# уровне ВКЛЮЧЕНИЯ заголовков, [target.facts-owner]/[target.executability]). Ранее безусловный `#include "stdlib/builtin/rational.hpp"`
 # → `trust/tuple.hpp` (c++14/17: `decltype(auto)`, fold-expression, deduced return) давал сырой
 # `make ... exit code 512`. Минимальная программа без `\std()` собиралась и раньше (`minimal_cpp14`).
 
 \std();
 
 @main(): Int32 := {
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (`--emit-cpp` + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -13,6 +13,6 @@
     xa := a[0];
     xb := b[0];
     @print("{} {} {}\n", xa, xb, c.size());
-    @return 0;
+    return 0;
 }
 # GEN: std::vector<

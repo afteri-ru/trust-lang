@@ -60,14 +60,14 @@ class Decl : public IdentName {
     /// Языковой предикат «у объявления есть нативная C/C++-привязка» (импорт `name := %cpp ...;` /
     /// экспорт `@[export("...")@]`). Роль (импорт/экспорт) — ПРОИЗВОДНАЯ от наличия определения.
     /// Само C/C++-имя — ЦЕЛЕВОЙ факт, хранится ВНЕ языковой модели (`DeclCppFacts`, владелец реестра;
-    /// R1/R4/R37), читается через аксессор хранилища по `declId()`.
+    /// [fact.owner]/[fact.delegated]/[target.facts-owner]), читается через аксессор хранилища по `declId()`.
     bool m_bindsNativeCpp = false;
 
     [[nodiscard]] bool bindsNativeCpp() const noexcept { return m_bindsNativeCpp; }
 
     /// ВРЕМЕННЫЙ носитель целевого C/C++-имени на фазе конвертации Term→AST (до появления `DeclId`).
     /// `assignDeclarationIds` переносит его в хранилище (`DeclCppFacts`) и очищает узел: после
-    /// назначения id языковая модель целевое C++-имя НЕ хранит (R1/R4). Писатель — конвертер.
+    /// назначения id языковая модель целевое C++-имя НЕ хранит ([fact.owner]/[fact.delegated]). Писатель — конвертер.
     std::optional<std::string> m_pendingNativeCppName;
 
     /// ВРЕМЕННЫЙ носитель C-ABI-имени символа экспорта (`@[export("NAME")@]` без `::`, Model B(b)):
@@ -75,7 +75,7 @@ class Decl : public IdentName {
     /// переносит его в `DeclCppFacts` (`setCppAliasName`) и очищает узел. Писатель — конвертер.
     std::optional<std::string> m_pendingCppAliasName;
 
-    /// Идентичность объявления (R23): назначает владелец (`assignDeclarationIds`) в порядке объявлений
+    /// Идентичность объявления ([identity.declaration-determinism]): назначает владелец (`assignDeclarationIds`) в порядке объявлений
     /// модуля-владельца; переживает клонирование. Значение по умолчанию — «id отсутствует» (синтетика).
     [[nodiscard]] DeclId declId() const noexcept { return m_declId; }
 
@@ -408,7 +408,7 @@ class RecordDecl : public Decl {
     /// Аргументы-ПАТТЕРНЫ специализации (`:Box<:Int32> ::= …` → цель `:Box<:Int32>`): nullopt —
     /// НЕ специализация (обычный record / первичный шаблон); engaged — специализация, элементы —
     /// узлы-паттерны (тип `:Int32`, значение `4`, …). Отличает объявление СПЕЦИАЛИЗАЦИИ от
-    /// первичного шаблона (R1: специализация — отдельная сущность, не выводится из TypeId).
+    /// первичного шаблона ([fact.owner]: специализация — отдельная сущность, не выводится из TypeId).
     std::optional<std::vector<AstNodePtr>> m_specializationArgs;
 
     [[nodiscard]] bool isSpecialization() const noexcept { return m_specializationArgs.has_value(); }

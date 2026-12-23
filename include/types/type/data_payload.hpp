@@ -122,7 +122,7 @@ struct TupleElementData {
     /// структурных кортежей/словарей/проекций всегда Public. Ставит семантика из
     /// `AstNodeBase::visibility` объявления поля; читает проверка доступа.
     Visibility access{Visibility::Public};
-    /// Ключ связи формы с ОБЪЯВЛЕНИЕМ поля (R14/R23): `DeclId` члена AST. Ставит семантика при
+    /// Ключ связи формы с ОБЪЯВЛЕНИЕМ поля ([fact.no-ordinal-coupling]/[identity.declaration-determinism]): `DeclId` члена AST. Ставит семантика при
     /// `defineRecord`; связывает запись формы с членом дерева ПО КЛЮЧУ, а не по индексу.
     /// Невалиден у структурных кортежей/словарей (у них объявления-члена нет).
     DeclId declId{};
@@ -154,7 +154,7 @@ struct EnumTypeData {
     std::vector<EnumMemberData> members; // члены в порядке объявления (ordinal)
     /// C-ABI-перечисление: эмитится как `enum`, а не `struct : trust::Enum`; `valueType` обязан быть целым.
     bool cAbi{false};
-    /// Заданный C-тег (владелец — здесь, R1); пусто — тег берётся codec-ом от trust-имени.
+    /// Заданный C-тег (владелец — здесь, [fact.owner]); пусто — тег берётся codec-ом от trust-имени.
     std::string cppName;
 
     /// Член enum по имени (nullptr — нет). ЕДИНЫЙ поиск члена (семантика и кодоген).
@@ -172,7 +172,7 @@ struct EnumTypeData {
 //    МОЖЕТ нести payload. Член СО значением (`name[=value]`) — константа-член уровня типа (тип из
 //    аннотации/значения/ординала). Член БЕЗ значения — АЛЬТЕРНАТИВА значения (payload-тип — в `type`,
 //    INVALID = bare). Разрешённые типы членов и ВЫЧИСЛЕННЫЕ значения констант-членов хранятся в
-//    реестре — единственном владельце (R1); AST-узел значения (`ElementMember::m_value`) — исходная
+//    реестре — единственном владельце ([fact.owner]); AST-узел значения (`ElementMember::m_value`) — исходная
 //    проекция, читается кодеком `memberValueCpp`.
 struct VariantMemberData {
     std::string name;             // имя члена (e.g. "RED")
@@ -212,16 +212,16 @@ struct VariantTypeData {
 // 11. Пользовательский нативный шаблон-тип (объявление `<T> %std::vector() := ...;` и его
 //     инстанциация `vector<Int32>`). Идентичность — языковая: абстрактный шаблон (`templateOf`) +
 //     аргументы (в порядке объявления). C++-имя шаблона ("std::vector") — целевой факт
-//     (`CppTypeFacts`), в identity НЕ входит (R37). `args` — единый упорядоченный контейнер:
+//     (`CppTypeFacts`), в identity НЕ входит ([target.facts-owner]). `args` — единый упорядоченный контейнер:
 //     типовой аргумент — `TypeId` типа, value-аргумент (`array<Int32, 4>`) — `TypeId`
 //     узла-значения (`TemplateValueTypeData`). Абстрактный шаблон (объявление) —
 //     `templateOf == INVALID` и `args` пуст; конкретная инстанциация — валидный `templateOf`.
 struct NativeTemplateTypeData {
     // Идентичность нативного шаблона — ЯЗЫКОВОЙ ключ: абстрактный шаблон (`templateOf`) + аргументы.
     // C++-имя шаблона (`cppTemplate`) — целевой факт (`CppTypeFacts`), в identity НЕ входит
-    // (R37, §4 ARCHITECTURE.md). `INVALID_TYPE_ID` — сам абстрактный шаблон (маркер `args.empty()`).
+    // ([target.facts-owner], §4 ARCHITECTURE.md). `INVALID_TYPE_ID` — сам абстрактный шаблон (маркер `args.empty()`).
     TypeId templateOf{INVALID_TYPE_ID}; // абстрактный нативный шаблон; INVALID — этот узел и есть шаблон
-    // Аргументы в ПОРЯДКЕ объявления (единый container, R14): типовой аргумент — TypeId самого типа;
+    // Аргументы в ПОРЯДКЕ объявления (единый container, [fact.no-ordinal-coupling]): типовой аргумент — TypeId самого типа;
     // value-аргумент (`array<Int32, 4>`) — TypeId УЗЛА-ЗНАЧЕНИЯ (`TemplateValueTypeData`). Пусто =
     // абстрактный шаблон.
     std::vector<TypeId> args;
@@ -264,7 +264,7 @@ struct RecordTypeData {
 
   private:
     /// Хранилище формы: читается ТОЛЬКО аксессорами владельца (`TypeStore::fieldsOf`/`basesOf`/
-    /// `templateParamsOf`/`instanceOf`) снаружи `types` и `RecordTypeAccess` внутри зоны (E1/R1).
+    /// `templateParamsOf`/`instanceOf`) снаружи `types` и `RecordTypeAccess` внутри зоны ([types.owner-of-form]/[fact.owner]).
     friend struct RecordTypeAccess;
 
     std::vector<TupleElementData> fields; // поля в порядке объявления
@@ -314,7 +314,7 @@ enum class BoundRelation : std::uint8_t {
     kIfaceStrict = 3,
 };
 
-/// ДЕКЛАРАТИВНОЕ УСЛОВИЕ ТЕЛА record-шаблона (R59): `@[comptime@] <name> := <операнд-параметр> <op> <образец>`.
+/// ДЕКЛАРАТИВНОЕ УСЛОВИЕ ТЕЛА record-шаблона ([type-param.bound-single-clause]): `@[comptime@] <name> := <операнд-параметр> <op> <образец>`.
 /// Кандидат (`candidate` — типовой параметр шаблона) обязан удовлетворять отношению `relation` с
 /// образцом `pattern`; проверяется при ИНСТАНЦИРОВАНИИ единым вычислителем отношений (тело шаблона
 /// анализируется ОДИН раз с абстрактным параметром, поэтому условие хранится и пересчитывается).
@@ -336,7 +336,7 @@ struct TypeSetBranchData {
     BoundRelation relation{BoundRelation::kNominal};
     /// КОНЪЮНКЦИЯ проверок (группа `op (X, Y, …)`): кандидат обязан удовлетворить `root` И все
     /// `conjuncts` ТЕМ ЖЕ `relation`. Пусто — обычная (одиночная) ветка. Входит в identity
-    /// (`TypeSetShapeTag::branchConjunctCounts`): `<~(:A,:B)>` и `<~(:A)>` — разные параметры (R1/R3).
+    /// (`TypeSetShapeTag::branchConjunctCounts`): `<~(:A,:B)>` и `<~(:A)>` — разные параметры ([fact.owner]/[fact.identity]).
     std::vector<TypeId> conjuncts;
 
     friend bool operator==(const TypeSetBranchData&, const TypeSetBranchData&) = default;

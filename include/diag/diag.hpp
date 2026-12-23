@@ -87,7 +87,7 @@ class DiagnosticEngine {
     template <typename... Args>
     DiagnosticEntry* report(Severity sev, MapperRange /*range*/, std::format_string<Args...> /*fmt*/, Args&&... /*args*/) = delete;
 
-    /// ЕДИНАЯ точка отчёта по пер-компонентному id (R31): severity разрешается здесь ровно один раз,
+    /// ЕДИНАЯ точка отчёта по пер-компонентному id ([diag.single-model]): severity разрешается здесь ровно один раз,
     /// запись сохраняет cli-имя (optName) — источник `code`/`ruleId` для json/sarif. Прямые вызовы
     /// `report(sev, id, …)` с явной severity сохраняют применение `-W` в emitExplicit.
     template <typename T, typename... Args>
@@ -136,9 +136,9 @@ class DiagnosticEngine {
     /// Зафиксировать fixit для указанной диагностики. entry может быть nullptr (тогда ничего не делается).
     void fixit(DiagnosticEntry* entry, MapperRange range, std::string_view replacement);
 
-    /// Кадр стека контекста диагностики (R30): диапазон точки контекста (инстанциация, раскрытие
+    /// Кадр стека контекста диагностики ([diag.context-stack-owner]): диапазон точки контекста (инстанциация, раскрытие
     /// макроса) и её текст. Стек — состояние ВЛАДЕЛЬЦА диагностики (`diag`), не AST/узла: иначе
-    /// диагностическое состояние осело бы в синтаксисе (R30).
+    /// диагностическое состояние осело бы в синтаксисе ([diag.context-stack-owner]).
     struct ContextFrame {
         MapperRange range;
         std::string label;
@@ -207,7 +207,7 @@ class DiagnosticEngine {
     const SourceTextProvider* m_source = nullptr;     ///< источник текста для печати (внедряет session)
     std::unique_ptr<DiagnosticFormatter> m_formatter; ///< рендеринг диагностик (default: text)
     std::deque<DiagnosticEntry> m_diagnostics;        // стабильные адреса: report() отдаёт указатель наружу
-    std::vector<ContextFrame> m_contextStack;         ///< стек контекста диагностики (R30: инстанциация/раскрытие)
+    std::vector<ContextFrame> m_contextStack;         ///< стек контекста диагностики ([diag.context-stack-owner]: инстанциация/раскрытие)
     bool m_emittingChain = false;                     ///< защита от рекурсии при выводе цепочки Notes контекста
 };
 

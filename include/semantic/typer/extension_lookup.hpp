@@ -1,6 +1,6 @@
 #pragma once
 
-// Единый владелец лексического поиска свободных функций/расширений для `x.f(y)` (R65):
+// Единый владелец лексического поиска свободных функций/расширений для `x.f(y)` ([call.single-resolver]):
 // предикат допустимой конверсии получателя и сбор перегрузок по имени (простое имя +
 // namespace-суженное `<Type>::name`) из заданной лексической области (без ADL).
 
@@ -23,12 +23,12 @@ class AstNodeBase;
 class DeclNodeIndex;
 
 /// Допустима ли конверсия получателя `receiver` в первый параметр `param` свободной функции
-/// при вызове через `.` (R65): точное совпадение, привязка ссылки, upcast к базовому классу.
+/// при вызове через `.` ([call.single-resolver]): точное совпадение, привязка ссылки, upcast к базовому классу.
 /// Шаблонный параметр-получатель разрешён — связывание выполняется унификацией (точно).
 /// Числовые промоушены, завёртки и `:Any`-получатель запрещены.
 [[nodiscard]] bool extensionReceiverAllowed(const TypeReadModel& reg, TypeId receiver, TypeId param);
 
-/// Единый предикат «свободная функция-расширение затеняет метод» (R65): допустимый получатель
+/// Единый предикат «свободная функция-расширение затеняет метод» ([call.single-resolver]): допустимый получатель
 /// и совместимая сигнатура остальных параметров/возврата (тот же владелец, что и у call-site).
 [[nodiscard]] bool extensionSignatureShadowsMember(const TypeReadModel& reg, TypeId freeSig, TypeId memberSig, TypeId receiver);
 
@@ -45,7 +45,7 @@ class DeclNodeIndex;
 using ExtensionNameResolver = const Symbol* (*)(void* ctx, const AstNodeBase* ownerDecl, std::string_view typeScopeNamespace, std::string_view name);
 
 /// Один кандидат-расширение: проекция перегрузки владельца (`CallableOverload`) + производные
-/// сигнатура/область/trust-имя в ОДНОЙ записи (R14: без параллельных контейнеров). Кандидат — член
+/// сигнатура/область/trust-имя в ОДНОЙ записи ([fact.no-ordinal-coupling]: без параллельных контейнеров). Кандидат — член
 /// типа, объявленный в области имени этого типа (`Type:: { f(recv: Type, ...) }`).
 struct ExtensionCandidate {
     TypeId signature{INVALID_TYPE_ID};
@@ -54,7 +54,7 @@ struct ExtensionCandidate {
     std::string qualifiedName;
 };
 
-/// ЕДИНЫЙ результат сборки free-extension-кандидатов (R65): один контейнер записей;
+/// ЕДИНЫЙ результат сборки free-extension-кандидатов ([call.single-resolver]): один контейнер записей;
 /// overload-записи принадлежат владельцу (`SymbolTable`), копии `Symbol` нет.
 struct ExtensionCandidateSet {
     std::vector<ExtensionCandidate> entries;
@@ -62,7 +62,7 @@ struct ExtensionCandidateSet {
     [[nodiscard]] bool empty() const noexcept { return entries.empty(); }
 };
 
-/// Первый отклонённый по конверсии получателя кандидат (R65, docs §receiver): тип получателя не
+/// Первый отклонённый по конверсии получателя кандидат ([call.single-resolver], docs §receiver): тип получателя не
 /// приводится к параметру-получателю свободной функции по допустимым правилам (exact/ref-binding/
 /// upcast). Нужен для диагностики причины (`SemanticExtensionReceiver`).
 struct ExtensionReceiverRejection {
@@ -79,7 +79,7 @@ void reportExtensionReceiverRejection(AnalysisContext& actx, MapperRange range, 
                                               void* resolverCtx, ExtensionCandidateSet& out, ExtensionReceiverRejection* rejection = nullptr);
 /// То же по готовой read-модели (для definition-site проверки из `TypeResolution`, где нет `AnalysisContext`).
 /// `declNodes` — индекс `DeclId → узел` (владелец `Context`): область объявления резолвится по
-/// идентичности перегрузки, а не копируется указателем (R68).
+/// идентичности перегрузки, а не копируется указателем ([call.single-entity-and-axes]).
 [[nodiscard]] bool collectExtensionCandidates(const TypeReadModel& reg, std::string_view name, TypeId receiverType, const ExtensionNameResolver& resolveName,
                                               void* resolverCtx, const DeclNodeIndex* declNodes, ExtensionCandidateSet& out,
                                               ExtensionReceiverRejection* rejection = nullptr);

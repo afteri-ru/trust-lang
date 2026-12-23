@@ -5,5 +5,5 @@
 Point ::= :Class {
     @::R : @[reftype(ptr)@] Int32 := 0;
 };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: native reference cannot be stored in a static/global variable

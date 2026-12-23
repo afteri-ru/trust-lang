@@ -1,6 +1,6 @@
 #pragma once
 
-// Порт чтения целевых C++-фактов ТИПА на стороне кодогена (R37). Факты живут ВНЕ языковой
+// Порт чтения целевых C++-фактов ТИПА на стороне кодогена ([target.facts-owner]). Факты живут ВНЕ языковой
 // модели — в компоненте `target` (`TargetContract::typeCppFacts()`); здесь — ЕДИНЫЙ аксессор
 // для кодогена, объединяющий карту фактов с ЯЗЫКОВЫМИ предикатами адресации `types`
 // (канонизация `TypeStore::cppFactsKeyOf`, абстрактный контейнер `BuiltinRegistry::abstractBuiltinOf`).
@@ -9,7 +9,7 @@
 //   * `effective` — факты типа, иначе абстрактного нативного шаблона (`templateOf`), иначе
 //     абстрактного builtin-типа структурного контейнера (`Array<T>`→`:Array` и т.п.);
 //   * `preprocIncludesOf`/`linkLibsOf` — из `effective`; include значения-функции — целевой факт
-//     контракта (`TargetContract::functionValueIncludes()`), не литерал кодогена (R37).
+//     контракта (`TargetContract::functionValueIncludes()`), не литерал кодогена ([target.facts-owner]).
 // Читает `types` только через публичный `type_read.hpp` (без прямого include internal-подкаталогов).
 
 #include "target/type_cpp_facts.hpp"

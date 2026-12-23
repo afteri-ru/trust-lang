@@ -13,7 +13,7 @@
     $ss : std::string := :std::string($p);
     $q := std::filesystem::path($ss);
     @print("{}\n", $q.string());
-    @return 0;
+    return 0;
 };
 # GEN: std::filesystem::path q = std::filesystem::path(ss);
 # OUT: some/path

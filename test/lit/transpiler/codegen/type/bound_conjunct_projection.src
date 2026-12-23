@@ -1,15 +1,15 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Требования-МЕТОДЫ структурной границы (в т.ч. группы-конъюнкции) проверяются семантикой
-# в области объявления ограниченной сущности (R66: их может обеспечить свободная функция);
+# в области объявления ограниченной сущности ([call.scope-aware-bounds]: их может обеспечить свободная функция);
 # в C++-constraint они не переносятся — constraint не сужается/не отвергает принятый trust тип.
-:IView ::= :Class{ v():Int32 := { @return 3; }; };
-:IView2 ::= :Class{ w():Int32 := { @return 4; }; };
+:IView ::= :Class{ v():Int32 := { return 3; }; };
+:IView2 ::= :Class{ w():Int32 := { return 4; }; };
 
-<I <~ (:IView, :IView2)> f(x:I):Int32 := { @return 1; };
-<I2 <~ (:IView2, :IView)> g(x:I2):Int32 := { @return 2; };
-:Only ::= :Class{ v():Int32 := { @return 5; }; };
-<J <~ (:IView)> h(x:J):Int32 := { @return 3; };
+<I <~ (:IView, :IView2)> f(x:I):Int32 := { return 1; };
+<I2 <~ (:IView2, :IView)> g(x:I2):Int32 := { return 2; };
+:Only ::= :Class{ v():Int32 := { return 5; }; };
+<J <~ (:IView)> h(x:J):Int32 := { return 3; };
 
 @main() := { return 0; }
 

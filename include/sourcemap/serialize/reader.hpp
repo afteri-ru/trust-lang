@@ -43,7 +43,7 @@ class SourceMapReader : public SourceMap<ReaderFile> {
     std::optional<NameMap> outNameOf(Location trustLoc, std::string_view trustName) const;
     std::optional<NameMap> trustNameOf(Location outLoc, std::string_view outName) const;
 
-    /// Именованный обход карты: сторона выбирается вызывающим, хранилище не отдаётся (R12).
+    /// Именованный обход карты: сторона выбирается вызывающим, хранилище не отдаётся ([layer.owner-transfer]).
     enum class MappingDirection : uint8_t {
         kForward,
         kBackward,

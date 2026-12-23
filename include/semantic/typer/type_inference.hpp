@@ -47,7 +47,7 @@ namespace trust {
 }
 
 /// Внутренний тип `T` инстанциации `Optional<T>`. INVALID, если id — не Optional<T>
-/// (единственный путь извлечения элемента Optional; повторное разворачивание запрещено, R1).
+/// (единственный путь извлечения элемента Optional; повторное разворачивание запрещено, [fact.owner]).
 [[nodiscard]] inline TypeId optionalInnerTypeOf(const TypeReadModel& reg, TypeId id) {
     const TypeId canon = reg.store().desugaredTypeId(id);
     const auto* nt = reg.store().getTypeDataAs<NativeTemplateTypeData>(canon);

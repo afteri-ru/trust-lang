@@ -3,6 +3,6 @@
 #
 # Ручной @[willreturn@] на теле, все пути которого возвращают управление, не даёт противоречия.
 @[willreturn@]
-h(x: Int32): Int32 := { @return x; };
+h(x: Int32): Int32 := { return x; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

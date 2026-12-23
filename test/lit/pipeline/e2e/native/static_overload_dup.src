@@ -6,5 +6,5 @@ MyStr ::- %std::string {
     @::pick(x:Int32):Int32 := ...;
     @::pick(x:Int32):Int32 := ...;
 };
-@main() := { @return 0; }
+@main() := { return 0; }
 # CHECK: error: static member 'pick' with the same parameter types is already declared in this type

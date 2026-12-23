@@ -8,7 +8,7 @@
 @main(): Int32 := {
     $s := strSpanOf("abcdef");
     @print("{} {} {}\n", $s.sub(1), $s.sub(3), $s.slice(1, 3));
-    @return 0;
+    return 0;
 };
 # GEN: .sub(
 # OUT: bcdef def bc

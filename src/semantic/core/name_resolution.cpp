@@ -46,7 +46,7 @@ namespace trust {
 namespace {
 
 /// Frame-тип текущей корутинной функции: аннотация возврата материализована семантикой
-/// (`IdentType::resolvedTypeId`) при построении сигнатуры — повторного резолва имени нет (R2).
+/// (`IdentType::resolvedTypeId`) при построении сигнатуры — повторного резолва имени нет ([fact.single-derivation]).
 TypeId coroutineFrameTypeOf(const FuncDecl& fn) {
     if (fn.m_type == nullptr || fn.m_type->kind() != ParserToken::Kind::TypeName) {
         return INVALID_TYPE_ID;
@@ -56,7 +56,7 @@ TypeId coroutineFrameTypeOf(const FuncDecl& fn) {
 
 /// Объявленный тип возврата функции/лямбды — с учётом квалификаторов аннотации (`IdentType::
 /// resolvedState`, напр. `@[reftype(ptr)@] Char^` → `const char*`): resolveTypeRef возвращает
-/// только базу. Единый владелец разбора аннотации возврата (целевой тип для `@return` и проверка
+/// только базу. Единый владелец разбора аннотации возврата (целевой тип для `return` и проверка
 /// возвращаемого значения). nullopt — аннотации нет или она не разрешилась.
 std::optional<TypeId> declaredFunctionReturnType(AnalysisContext& actx, const FuncDecl& func) {
     if (func.m_type == nullptr) {
@@ -561,7 +561,7 @@ void NameResolutionPass::doDict(AstNodePtr& self, bool) {
     m_typer.analyzeDictLiteral(dict);
     // Члены `:Enum`/`:Variant` — объявления (атрибуты проверяет их анализатор); элемент обычного
     // литерала объявлением не является, поэтому стандартные атрибуты на нём отвергаются.
-    // Форму различает единый предикат `enumVariantDeclKindOf` (R2): префикс `:Enum(...)` — type-call.
+    // Форму различает единый предикат `enumVariantDeclKindOf` ([fact.single-derivation]): префикс `:Enum(...)` — type-call.
     if (enumVariantDeclKindOf(dict) == EnumVariantDeclKind::None) {
         for (const AstNodePtr& el : dict.m_body) {
             if (el && el->is<ElementMember>()) {
@@ -984,7 +984,7 @@ void NameResolutionPass::handleReturnStmt(AstNodePtr& self) {
     js.m_funcDecl = m_actx.namespaces().currentFunc();
     const bool returnHasValue = js.m_value != nullptr && !isNoneMarker(js.m_value.get());
     // Целевой (ожидаемый) тип возвращаемого значения: объявленный возврат функции/лямбды —
-    // цель для выражения `@return` (`@return make()` в `f(): T` выводит типовые параметры,
+    // цель для выражения `return` (`return make()` в `f(): T` выводит типовые параметры,
     // встречающиеся в возврате вызова, из T). Регистрируется ДО обхода выражения.
     if (js.m_funcDecl != nullptr && js.m_value != nullptr && js.m_funcDecl->m_type != nullptr) {
         if (const std::optional<TypeId> declaredReturn = declaredFunctionReturnType(m_actx, *js.m_funcDecl);
@@ -1041,7 +1041,7 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
     const TypeId targetId = *declaredReturn;
     const TypeReadModel& reg = m_actx.ctx().readTypes();
     const TypeId targetCanon = reg.store().desugaredTypeId(targetId);
-    // `@return _;`: `_` — none-литерал. Пустое значение допустимо для собственных обёрток
+    // `return _;`: `_` — none-литерал. Пустое значение допустимо для собственных обёрток
     // (`Optional`/`shared`/`weak`/`unique`) и как пустой возврат в `Void`; для значения — ошибка.
     if (isNoneMarker(jump.m_value.get())) {
         if (jump.m_funcDecl->has_attr(m_actx.ctx().attrs(), attr::Coroutine)) {
@@ -1298,7 +1298,7 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
     TRUST_DEBUG("resolve", "name '{}' -> {}", name, sym ? "resolved" : (isRuntime ? "runtime" : "undefined"));
     // Владелец квалифицированного члена `Type::member` (статическая или явная instance-форма):
     // тип-получатель резолвится здесь (name resolution) и материализуется на узле; потребители
-    // читают факт и не разбирают владельца из текста callee (R68).
+    // читают факт и не разбирают владельца из текста callee ([call.single-entity-and-axes]).
     TypeId qualifiedOwner = INVALID_TYPE_ID;
     std::optional<MethodRef> qualifiedStaticInfo;
     if (node.kind() == ParserToken::Kind::Ident && utils::isQualifiedName(name)) {
@@ -1397,7 +1397,7 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
             }
             auto* undefinedEntry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUndefined, node.range(), name);
             // Имя резолвится позиционно; объявленное ниже требует предварительного объявления (core-форма,
-            // не `@forward`: DSL-макрос может быть не определён/переопределён; сигнатура ещё не разобрана).
+            // не `forward`: DSL-макрос может быть не определён/переопределён; сигнатура ещё не разобрана).
             if (undefinedEntry != nullptr && !name.empty() && name.front() != '@' && name.front() != '$' && name.find("::") == std::string_view::npos) {
                 reportQualifiedNamespaceHint(m_actx, node.range(), name);
                 m_actx.ctx().diag().reportNote(

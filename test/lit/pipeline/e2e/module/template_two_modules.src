@@ -4,7 +4,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app $TD/main.src'
 # RUN: %run-if-full '$TD/app && echo "PASS"'
 #
-# R21/R40: одна и та же инстанциация шаблона (`Box<Int32>`), использованная в ДВУХ единицах
+# [identity.two-domains]/[artifacts.source-map]: одна и та же инстанциация шаблона (`Box<Int32>`), использованная в ДВУХ единицах
 # трансляции (main и lib), линкуется без дублей определений. Модель — C++-подобная неявная
 # инстанциация: определение шаблона эмитится в ЗАГОЛОВОК модуля, поэтому C++ ODR-сливает
 # специализацию при сборке нескольких TU; `.cppt` держит только non-template out-of-line тела.
@@ -16,7 +16,7 @@
     a : Box<Int32> := Box();
     a.set(5);
     b : Box<Int32> := mk();
-    @return a.get() + b.get() - 6;
+    return a.get() + b.get() - 6;
 };
 //--- lib.src
 \lib;
@@ -25,7 +25,7 @@
     set(v: T) := { value = v; };
     get(): T := { return value; };
 };
-mk():Box<Int32> := { b : Box<Int32> := Box(); b.set(1); @return b; };
+mk():Box<Int32> := { b : Box<Int32> := Box(); b.set(1); return b; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

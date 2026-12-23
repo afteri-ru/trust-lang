@@ -10,7 +10,7 @@
 
 raise_bad(n: Int32): Int32 := {
     if (n < 0) { throw std::runtime_error("negative"); };
-    @return n;
+    return n;
 };
 
-@main(): Int32 := { @return raise_bad(1); };
+@main(): Int32 := { return raise_bad(1); };

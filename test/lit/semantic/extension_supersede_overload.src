@@ -2,17 +2,17 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# R65: type-scope расширение с ДРУГОЙ сигнатурой — обычная перегрузка в одной поверхности с
+# [call.single-resolver]: type-scope расширение с ДРУГОЙ сигнатурой — обычная перегрузка в одной поверхности с
 # членами типа: выбирается по обычному overload resolution, без `@[supersede@]` и без предупреждений.
 \std();
-C ::= :Class { f(n: Int32): Int32 := { @return n + 10; }; };
+C ::= :Class { f(n: Int32): Int32 := { return n + 10; }; };
 C:: {
-    f(v: C, s: StrChar): Int32 := { @return s.size(); };
+    f(v: C, s: StrChar): Int32 := { return s.size(); };
 };
 @main(): Int32 := {
     c := C();
     @print("{} {}\n", c.f(5), c.f("abcd"));
-    @return 0;
+    return 0;
 };
 
 # GEN: (c).f(static_cast<int32_t>(5))

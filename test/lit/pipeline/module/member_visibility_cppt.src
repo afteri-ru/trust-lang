@@ -10,7 +10,7 @@
 
 //--- main.src
 \lib(T, mk);
-@main():Int32 := { t:T := mk(); @return t.pub() - 3; };
+@main():Int32 := { t:T := mk(); return t.pub() - 3; };
 
 //--- lib.src
 \lib;

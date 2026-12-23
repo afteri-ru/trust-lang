@@ -1,26 +1,26 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Генерация C++ для оператора match по ТИПУ (`~`) через DSL-макросы @match/@case/@default.
+# Генерация C++ для оператора match по ТИПУ (`~`) через DSL-макросы match/case/default.
 # Не-полиморфный статический тип СВОРАЧИВАЕТСЯ тем же предикатом, что выражения (`if (true/false)`);
 # полиморфный тип проверяется В РАНТАЙМЕ: trust::typeMatches<T>(tmp) (dynamic_cast, подтипы) и
 # требует #include "stdlib/type_match.hpp".
 \std();
-:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
-:Derived ::= :Base{ f():Int32 := { @return 2; }; };
+:Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
+:Derived ::= :Base{ f():Int32 := { return 2; }; };
 
 x:Int32 := 5;
-@match(x) ~ {
-    @case(:Int32) { y := 1; };
-    @default { y := 0; };
+match(x) ~ {
+    case(:Int32) { y := 1; };
+    default { y := 0; };
 };
 
 @main():Int32 := {
     b:Base := Derived();
-    @match(b) ~ {
-        @case(:Derived) { z := 1; };
-        @default { z := 0; };
+    match(b) ~ {
+        case(:Derived) { z := 1; };
+        default { z := 0; };
     };
-    @return 0;
+    return 0;
 }
 
 # CHECK: #include "stdlib/type_match.hpp"

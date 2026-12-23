@@ -9,9 +9,9 @@
 # FAST: fast_impl
 # FAST-NOT: checked_impl
 
-@_OPTION_TRUE_("assert", ``checked_impl(): Int32 := { @return 1; };``);
-@_OPTION_FALSE_("assert", ``fast_impl(): Int32 := { @return 0; };``);
+@_OPTION_TRUE_("assert", ``checked_impl(): Int32 := { return 1; };``);
+@_OPTION_FALSE_("assert", ``fast_impl(): Int32 := { return 0; };``);
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK-NOT: fast_impl

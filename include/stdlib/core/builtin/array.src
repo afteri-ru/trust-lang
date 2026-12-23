@@ -3,7 +3,7 @@
 # Array<Elem, [N]> is FIXED-SIZE, C++ representation std::array<Elem, N>. Dynamic container is
 # `:Vector` (std::vector, builtin/vector.src); the two are DISTINCT abstract native templates.
 # Объявлен как ЕДИНЫЙ native-шаблон (`<Elem, N> Array = %std::array<Elem, N>`), как string.src —
-# C++-имя шаблона (cppTemplate `std::array`) и include задаёт `.src` (R37). Рост/`push_back`
+# C++-имя шаблона (cppTemplate `std::array`) и include задаёт `.src` ([target.facts-owner]). Рост/`push_back`
 # (resize) НЕ объявляются: std::array не растёт — они принадлежат `:Vector`.
 
 @[container@]
@@ -19,7 +19,7 @@
     .empty^(): Bool := %empty ...;
     .at^(i: UInt64): Elem := %at ...;
     # Единый оператор индексации `a[i]` → проверяемый доступ с отрицательным отсчётом от конца
-    # (`trust::seq_at`; форма задаётся native-привязкой, R37).
+    # (`trust::seq_at`; форма задаётся native-привязкой, [target.facts-owner]).
     _getitem_(i: Int64): Elem := %seq_at ...;
     .first^(): Elem := %front ...;
     # `front`/`back` — вторые имена `first`/`last` (та же нативная привязка).
@@ -33,7 +33,7 @@
     .fill(v: Elem) := %fill ...;
 };
 
-# R57: `TArray` — конкретный нативный шаблон (ведущая `T`), второе имя абстрактного маркера
+# [naming.generic-vs-concrete]: `TArray` — конкретный нативный шаблон (ведущая `T`), второе имя абстрактного маркера
 # `Array`; `array` — строчный C++-стилевой алиас (модель `std::array`).
 :TArray ::- :Array;
 :array ::- :Array;

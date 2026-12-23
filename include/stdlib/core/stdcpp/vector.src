@@ -1,12 +1,12 @@
 \\stdcpp\vector;
 # Модуль имени C++-заголовка `<vector>`: `std::vector<T>` — ВТОРОЕ ИМЯ builtin-маркера `:Vector`
 # (тот же TypeId). Интерфейс/рост/`:value_type` — ЕДИНСТВЕННЫЙ владелец `builtin/vector.src`
-# (`<Elem> Vector = %std::vector<Elem>`); C++-имя (`std::vector`) и include задаёт `.src` (R37).
+# (`<Elem> Vector = %std::vector<Elem>`); C++-имя (`std::vector`) и include задаёт `.src` ([target.facts-owner]).
 # Унификация `std::vector<T>` ≡ `:Vector<T>` идёт по идентичности алиаса, БЕЗ спец-ветки резолвера.
 \\builtin\string();
 \\builtin\vector();
 
-# R57: `std::vector` — квалифицированный алиас builtin-маркера `:Vector` (C++-имя; тот же TypeId).
+# [naming.generic-vs-concrete]: `std::vector` — квалифицированный алиас builtin-маркера `:Vector` (C++-имя; тот же TypeId).
 :std::vector ::- :Vector;
-# R57: строчный C++-стилевой алиас `vector` — также второе имя `:Vector`.
+# [naming.generic-vs-concrete]: строчный C++-стилевой алиас `vector` — также второе имя `:Vector`.
 :vector ::- :Vector;

@@ -10,6 +10,6 @@ K ::= :Class { id: Int32 := 0; K(i: Int32) := { id = i; }; };
     d := (,);
     k : K := K(1);
     d[k] = 10;
-    @return 0;
+    return 0;
 };
 # CHECK: error: dictionary key type 'K' is not supported

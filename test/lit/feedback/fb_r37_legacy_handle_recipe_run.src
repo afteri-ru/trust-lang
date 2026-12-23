@@ -13,7 +13,7 @@ LegacyDef ::= :Class {
 @main(): Int32 := {
     $d := :LegacyDef();
     @print("null {} {} {}\\n", d.env == 0, d.native_fn == 0, d.cookie == 0);
-    @return 0;
+    return 0;
 };
 
 # GEN: struct LegacyDef

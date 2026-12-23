@@ -25,7 +25,7 @@ void inferStackCheck(AnalysisContext& actx, const AstCallGraph& graph) {
     const auto stackCheckId = attrs.lookup(attr::StackCheck);
     const std::vector<bool> recursive = graph.recursiveFlags();
 
-    // Порядок диагностик — по диапазону объявления (begin, затем end), tie-break — DeclId/имя (R42),
+    // Порядок диагностик — по диапазону объявления (begin, затем end), tie-break — DeclId/имя ([determinism.reproducibility]),
     // а не порядок узлов графа.
     std::vector<const FuncDecl*> candidates;
     candidates.reserve(graph.nodes.size());

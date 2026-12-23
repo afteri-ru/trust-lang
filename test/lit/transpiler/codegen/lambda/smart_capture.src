@@ -4,6 +4,6 @@
 # Умный handle захватывается по значению; ref-захват для него запрещён (см. semantic/lambda/ref_capture_smart).
 @main() := {
     &* s := 1 : Int32;
-    f := [s]() : Int32 { @return 0; };
+    f := [s]() : Int32 { return 0; };
 }
 # CHECK: std::function<int32_t()> f = [s]() mutable -> int32_t {

@@ -1,5 +1,5 @@
 // test/unit/diag/one_entry_all_formats_test.cpp
-// R31: единая запись DiagnosticEntry — единственный источник для text/json/sarif.
+// [diag.single-model]: единая запись DiagnosticEntry — единственный источник для text/json/sarif.
 // Каждый форматтер проецирует ОДНУ и ту же запись: сообщение, severity и код совпадают
 // во всех форматах (второй модели данных нет).
 #include "diag/diag.hpp"
@@ -63,7 +63,7 @@ TEST(DiagOneEntryAllFormats, AllFormatsProjectSameRecord) {
     EXPECT_EQ(jsonOut.find("shared message") == std::string::npos, false);
 }
 
-// R31: путь Context::report (reportWithOptions) сохраняет cli-имя диагностики в записи —
+// [diag.single-model]: путь Context::report (reportWithOptions) сохраняет cli-имя диагностики в записи —
 // это источник json `code` / sarif `ruleId`.
 TEST(DiagOneEntryAllFormats, ReportPathKeepsDiagnosticId) {
     Context ctx;
@@ -86,7 +86,7 @@ TEST(DiagOneEntryAllFormats, ReportPathHonoursIgnoreOption) {
     EXPECT_TRUE(ctx.diag().diagnostics().empty());
 }
 
-// R31: числовой код error-диагностики (запись `ErrorDesc`) проецируется во все форматы:
+// [diag.single-model]: числовой код error-диагностики (запись `ErrorDesc`) проецируется во все форматы:
 // json `code` — число, sarif `ruleId` — его десятичная строка; текст — из записи.
 TEST(DiagOneEntryAllFormats, NumericErrorCodeProjectsToFormats) {
     Context ctx;

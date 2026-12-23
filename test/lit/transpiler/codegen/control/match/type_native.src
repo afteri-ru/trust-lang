@@ -6,14 +6,14 @@
 \exceptions();
 
 @classify(o:std::exception):Int32 := {
-    @match(o) ~ {
-        @case(:Error) { y := 1; };
-        @default { y := 0; };
+    match(o) ~ {
+        case(:Error) { y := 1; };
+        default { y := 0; };
     };
-    @return 0;
+    return 0;
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: #include "stdlib/type_match.hpp"
 # CHECK: const std::exception _match1 = o;

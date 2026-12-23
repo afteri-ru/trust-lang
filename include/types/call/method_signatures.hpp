@@ -15,7 +15,7 @@
 namespace trust {
 
 /// Признак шаблонной сигнатуры (есть собственные типовые параметры) — ЕДИНЫЙ предикат слоя
-/// `types` (по готовому store; без пересчёта на каждый вызов потребителями — R6).
+/// `types` (по готовому store; без пересчёта на каждый вызов потребителями — [layer.syntax-semantics-boundary]).
 [[nodiscard]] inline bool signatureHasTemplateParams(const TypeStore& store, TypeId sig) {
     std::vector<TypeId> tparams;
     collectTemplateParams(store, sig, tparams);

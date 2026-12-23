@@ -6,5 +6,5 @@
 \std();
 :A ::= :Class{ v: Int32 := _; };
 _iadd_(a: A, b: A): Void := { };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: error: free compound-assignment operator '+=' requires its receiver (first parameter) to be a mutable reference

@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && cat %t.out | %FileCheck %s
 
 # Каждое ИНСТАНЦИРОВАНИЕ native-шаблона с интерфейсной границей (`<K <~ :IComparable>`/`:IEquatable>`)
-# получает C++ static_assert (делегированная проверка, R4) на ФАКТИЧЕСКИЙ функтор (Compare/Hash/KeyEq),
+# получает C++ static_assert (делегированная проверка, [fact.delegated]) на ФАКТИЧЕСКИЙ функтор (Compare/Hash/KeyEq),
 # а не безусловно на K (иначе кастомный Hash/Compare не проходил бы).
 \\stdcpp\map();
 \\stdcpp\unordered_map();
@@ -16,4 +16,4 @@ c(m: std::unordered_map<:Int32,:Int32>): Void := { };
 # CHECK-DAG: static_assert(trust::is_less_invocable<std::less<std::string>, std::string>::value
 # CHECK-DAG: static_assert(trust::is_eq_invocable<std::equal_to<int32_t>, int32_t>::value
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };

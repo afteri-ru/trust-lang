@@ -513,7 +513,7 @@ const char* trust_tensor_providers() {
     for (const PluginDesc& desc : discover_plugins()) {
         variants.push_back(desc.variant);
     }
-    std::sort(variants.begin(), variants.end()); // deterministic listing (R42)
+    std::sort(variants.begin(), variants.end()); // deterministic listing ([determinism.reproducibility])
     list.clear();
     for (const std::string& variant : variants) {
         if (!list.empty()) {

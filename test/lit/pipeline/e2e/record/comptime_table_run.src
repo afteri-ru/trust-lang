@@ -19,11 +19,11 @@ rows^: Row[3] := [
 ];
 
 @[comptime@]
-get_val(n:Int32):Int32 := { @return rows[n].val; };
+get_val(n:Int32):Int32 := { return rows[n].val; };
 
 @main():Int32 := {
     @print("v0={} v1={} v2={}\n", get_val(0), get_val(1), get_val(2));
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

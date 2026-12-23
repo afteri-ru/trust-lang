@@ -3,7 +3,7 @@
 // Стадия `Verify`: собирает обязательства из плана SMT-бэкенда, исполняет решатель и пишет
 // сертификат `*.trustcert`. Гейт `--verify=all`: непроверенное обязательство — ошибка.
 // Тело стадии живёт в host: она строит отчёт/сертификат домена `verify` и исполняет решатель через
-// ABI плагина (`SmtOps`, R60).
+// ABI плагина (`SmtOps`, [backend.boundary-by-tool]).
 #include "pipeline/backend/stages.hpp"
 
 #include "pipeline/backend/artifact_writer.hpp"
@@ -56,7 +56,7 @@ verify::ProofStatus mapProofStatus(solver::SolverResult result) noexcept {
 }
 
 /// Путь исходника для сертификата: единственный источник — карта исходников прогона (sourcemap).
-/// Run-внутренний `FileIdx` в артефакт не попадает (R42/R3).
+/// Run-внутренний `FileIdx` в артефакт не попадает ([determinism.reproducibility]/[fact.identity]).
 class SourceMapSiteNames final : public verify::SiteNameResolver {
   public:
     explicit SourceMapSiteNames(const SourceMapWriter& map) noexcept
@@ -75,7 +75,7 @@ StageOutcome runVerifyStage(StageId kind, BackendServices& services, const Backe
     const VerifyTarget& verifyTarget = req.requireSlot<&BackendRequest::verify>("verify stage requested without VerifyTarget");
 
     // План целей строит стадия `Solver` (плагин libtrust-smt.so); модель обязательств и отчёт — `verify`.
-    // Повторная генерация запрещена: стадия `Verify` читает артефакт `Solver` (единый владелец плана, R1/R60).
+    // Повторная генерация запрещена: стадия `Verify` читает артефакт `Solver` (единый владелец плана, [fact.owner]/[backend.boundary-by-tool]).
     EXPECT(out.smt.has_value() && "verify stage requires the Solver stage output");
     const solver::SmtScript& script = out.smt->script;
     const SmtOps* opsPtr = backendOps<SmtOps>(plugin);

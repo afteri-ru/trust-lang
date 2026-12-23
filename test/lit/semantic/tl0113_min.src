@@ -3,11 +3,11 @@
 C ::= :Class{
   @::T: StrChar := "abc";
   dotForm(): UInt64 := {
-    @return C.T.size();
+    return C.T.size();
   };
 };
 @main(): Int32 := {
   @print("{}\n", C.T);
-  @return 0;
+  return 0;
 };
 # CHECK: (C::T)

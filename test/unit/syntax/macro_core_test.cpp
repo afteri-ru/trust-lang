@@ -1628,7 +1628,7 @@ TEST_F(MacroTest, PredefVersionMacros) {
 TEST_F(MacroTest, PredefCounter) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    // Счётчик принадлежит единице разбора (Parser), а не процессу (R42/E9): в одном разборе
+    // Счётчик принадлежит единице разбора (Parser), а не процессу ([determinism.reproducibility]/[pipeline.process-owner]): в одном разборе
     // вхождения инкрементируются, новый разбор начинает с 0 (как __COUNTER__ в C/C++ на TU).
     ASSERT_TRUE(Parse("a := @_COUNTER_; b := @_COUNTER_; c := @_COUNTER_;", macro));
     const std::string counters = LexOut();

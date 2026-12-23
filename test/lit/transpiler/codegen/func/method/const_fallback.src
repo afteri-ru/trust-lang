@@ -6,12 +6,12 @@
 
 :Box ::= :Class{
     value: Int32 := 0;
-    get(): Int32 := { @return value; };
+    get(): Int32 := { return value; };
 };
 
 @main():Int32 := {
     b: Box := Box();
-    @return b.get^();
+    return b.get^();
 };
 
 # CHECK: struct Box {

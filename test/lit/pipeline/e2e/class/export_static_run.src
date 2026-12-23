@@ -16,7 +16,7 @@ Point ::= :Class {
 
 @main():Int32 := {
     @print("{}\n", Point.ORIGIN);
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -12,13 +12,13 @@ Base64VLQ ::- %Base64VLQ {
     helper(): Int32 := ...;               # forward — реализация остаётся в C++
     encode(number: Int32): StrChar := {
         n := $0.helper();                 # вызов ДРУГОГО члена ЭТОГО объекта (приёмник множится в (*this))
-        @return "x";
+        return "x";
     };
 };
 
-probe(bv: @[reftype("ref")@] Base64VLQ^): StrChar := { @return bv.encode(7); };
+probe(bv: @[reftype("ref")@] Base64VLQ^): StrChar := { return bv.encode(7); };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: Base64VLQ::encode(
 # CHECK: (*this)).helper(

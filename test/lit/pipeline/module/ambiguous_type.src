@@ -9,8 +9,8 @@
 //--- main.src
 \lib_a(Point);
 \lib_b(Point);
-take(p:Point):Int32 := { @return 0; };
-@main():Int32 := { @return 0; };
+take(p:Point):Int32 := { return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib_a.src
 \lib_a;

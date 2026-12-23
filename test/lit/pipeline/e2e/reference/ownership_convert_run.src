@@ -12,7 +12,7 @@
     u : @[reftype("unique")@] Int32 := to_unique(s);
     s2 := to_shared(u);
     @print("v={}\n", *s2);
-    @return 0;
+    return 0;
 }
 
 # GEN: trust::to_unique(std::move(

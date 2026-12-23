@@ -6,6 +6,6 @@
 @main():Int32 := {
     t : T := :T(0);
     x := !t;
-    @return 0;
+    return 0;
 }
 # CHECK: error: logical '!' on 'T' requires a boolean conversion 'Bool(): Bool'

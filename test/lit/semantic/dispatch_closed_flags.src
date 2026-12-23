@@ -1,20 +1,20 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R67: замкнутая иерархия классов — неявный рантайм-выбор по подтипам не генерируется:
-# статическое разрешение R65 (метод/расширение на базе, `@[virtual@]`-vtable) определяет
+# [call.runtime-dispatch]: замкнутая иерархия классов — неявный рантайм-выбор по подтипам не генерируется:
+# статическое разрешение [call.single-resolver] (метод/расширение на базе, `@[virtual@]`-vtable) определяет
 # вызов; для диспетчеризации по динамическому типу — явный `match`/каст или виртуальный метод.
 \std();
 
-:Base ::= :Class{ @[virtual@] tag(): Int32 := { @return 0; }; };
+:Base ::= :Class{ @[virtual@] tag(): Int32 := { return 0; }; };
 :Derived ::= :Base{ };
 Derived:: {
-    m(x: Derived): Int32 := { @return 1; };
+    m(x: Derived): Int32 := { return 1; };
 };
 
 @main(): Int32 := {
     b : Base := Base();
     @print("{}\n", b.m());
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: call 'm' on 'Base': runtime dispatch is not supported: closed class hierarchy

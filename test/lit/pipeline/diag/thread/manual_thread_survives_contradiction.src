@@ -14,4 +14,4 @@ unsafeFn(): Void := { counter = 1; };
 @[thread@]
 callerFn(): Void := { unsafeFn(); };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

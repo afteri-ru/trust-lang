@@ -5,8 +5,8 @@
 # Фаза 2.4: интерпроцедурность. add имеет контракт (аксиома ∀add_x. add_x<1000 -> add(add_x)>add_x);
 # twice вызывает add и доказуемо удовлетворяет контракту через аксиому (не инлайн тела).
 
-add(x:Int32):Int32 trust_pre( x < 1000 ) trust_post( add > x ) := { r := x + 1; @return r; };
-twice(y:Int32):Int32 trust_pre( y < 1000 ) trust_post( twice > y ) := { @return add(y); };
+add(x:Int32):Int32 trust_pre( x < 1000 ) trust_post( add > x ) := { r := x + 1; return r; };
+twice(y:Int32):Int32 trust_pre( y < 1000 ) trust_post( twice > y ) := { return add(y); };
 
 # SM2: (set-logic UFBV)
 # SM2: (declare-fun add_x () (_ BitVec 32))

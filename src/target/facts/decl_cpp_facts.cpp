@@ -7,7 +7,7 @@
 namespace trust {
 
 void DeclCppFacts::setCppName(DeclId id, std::string cppName) {
-    // R63/D1: целевой C++-имя объявления неизменяемо после назначения (повтор — только тем же
+    // [representation.operation-catalog]/D1: целевой C++-имя объявления неизменяемо после назначения (повтор — только тем же
     // значением); переприсваивание иного значения — ICE, а не тихая подмена символа.
     const auto it = m_byDecl.find(id);
     if (it != m_byDecl.end() && !it->second.cppName.empty()) {

@@ -18,7 +18,7 @@
 namespace trust::backend {
 
 /// Реестр загруженных ABI-дескрипторов (процесс-дефолтный или инъектируемый хостом).
-/// Наполняется загрузчиком; после загрузки — read-only (E9).
+/// Наполняется загрузчиком; после загрузки — read-only ([pipeline.process-owner]).
 class BackendRegistry {
   public:
     [[nodiscard]] const BackendAbi* abi(BackendId id) const noexcept;
@@ -26,7 +26,7 @@ class BackendRegistry {
     /// Причина отказа загрузки (файл найден, но не загружен/отвергнут валидацией); пусто,
     /// если плагин загружен или файл не найден.
     [[nodiscard]] const std::string& failureReason(BackendId id) const noexcept;
-    /// Единый fail-closed отчёт «бэкенд недоступен» (R9): печатает `error:` с причиной отказа
+    /// Единый fail-closed отчёт «бэкенд недоступен» ([diag.fail-closed]): печатает `error:` с причиной отказа
     /// загрузки либо текстом «файл не загружен».
     void reportUnavailable(BackendId id) const;
 

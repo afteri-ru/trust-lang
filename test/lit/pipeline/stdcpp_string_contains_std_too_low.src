@@ -5,6 +5,6 @@
 \\stdcpp\string();
 
 use(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := {
-    @return a.contains(b);
+    return a.contains(b);
 };
 # CHECK: contains requires c++23 or newer, but the target C++ standard is c++17

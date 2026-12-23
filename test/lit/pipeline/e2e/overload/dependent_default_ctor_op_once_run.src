@@ -6,7 +6,7 @@
 
 # Однократное вычисление аргумента-зависимости для конструктора и оператора `[]`.
 \std();
-next():Int32 := { @print("N"); @return 1; };
+next():Int32 := { @print("N"); return 1; };
 :C ::= :Class{ v:Int32 := 0; C(a:Int32, b:Int32 = a + 1) := { self.v = a + b; }; };
 :G ::= :Class{ _getitem_(a:Int32, b:Int32 = a + 1):Int32 := { return b; }; };
 @main():Int32 := {
@@ -14,7 +14,7 @@ next():Int32 := { @print("N"); @return 1; };
     g : G := :G();
     @print(":{}\n", c.v);
     @print(":{}\n", g[next()]);
-    @return 0;
+    return 0;
 }
 # GEN: ([&](auto&& __dep0_0) { return C(
 # GEN: ([&](auto&& __dep0_0) { return (g)[

@@ -5,13 +5,13 @@
 \std();
 leak_ref(): @[reftype("ref")@] Int32 := {
     x : Int32 := 5;
-    @return x;
+    return x;
 };
 leak_ptr(): @[reftype("ptr")@] Int32 := {
     x : Int32 := 5;
     p : @[reftype("ptr")@] Int32 := &x;
-    @return p;
+    return p;
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: error: native reference cannot be returned from a function
 # CHECK: error: native reference cannot be returned from a function

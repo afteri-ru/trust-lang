@@ -66,7 +66,7 @@
 
 namespace trust {
 
-// AstNodeBase::is<T>() / as<T>() - типизированный доступ к узлу БЕЗ RTTI (R1).
+// AstNodeBase::is<T>() / as<T>() - типизированный доступ к узлу БЕЗ RTTI ([fact.owner]).
 // Определены здесь: для std::is_base_of_v нужны ПОЛНЫЕ определения всех классов AST;
 // отображение kind->класс - из PARSER_TOKEN_KINDS (token.hpp).
 

@@ -5,7 +5,7 @@
 \std();
 Node ::= :Class {
     v: Int32 := 0;
-    me(): @[reftype("shared")@] Node := { @return self; };
+    me(): @[reftype("shared")@] Node := { return self; };
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: error: cannot implicitly convert 'self' to owning 'shared<Node>'

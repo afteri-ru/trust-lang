@@ -2,7 +2,7 @@
 
 > scope: include/pipeline/modules
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -12,7 +12,7 @@
 один `<pkg>.cppt` (объединённые определения) на пакет (program `<stem>`, stdlib `stdlib`).
 ЕДИНЫЙ путь эмиссии пакета — локальный `emitPackage(PackageSpec)` в `generateModuleOutputs`: host готовит
 данные (`buildCppHeaderInput` — свободная функция `modules/artifacts`, пути, output-записи), C++-плагин выполняет проекцию заголовка и эмиссию
-(`CppCodegenOps::generatePackage`), host пишет артефакты (R40/R60). Различия program/stdlib передаются
+(`CppCodegenOps::generatePackage`), host пишет артефакты ([artifacts.source-map]/[backend.boundary-by-tool]). Различия program/stdlib передаются
 данными спецификации, не копией кода.
 Набор модульных артефактов — `moduleArtifactSet` (`modules/artifacts.hpp`):
 `{index, sourcePath, isMain, isStdlib, hasOutOfLine}`; путь — свойство пакета, не модуля.
@@ -24,7 +24,7 @@
 
 - **⚠ Единая проекция модульных артефактов:** `moduleArtifactSet` (`modules/artifacts.hpp`) — ЕДИНСТВЕННЫЙ
   источник состава модулей пакетов (фильтр главного/незагруженных, `isStdlib`, `hasOutOfLine`). Генерация
-  (`generateModuleOutputs`) и `--emit-module-deps` читают её; второй обход модулей запрещён (R1).
+  (`generateModuleOutputs`) и `--emit-module-deps` читают её; второй обход модулей запрещён ([fact.owner]).
 - **⚠ Один TU на пакет:** тела модулей `program` дописываются в ГЛАВНЫЙ `.cppt` (`m_program_cppt_idx`,
   backend-стадия с `CppTarget::deferSave`, запись одна); тела `stdlib` — в `stdlib.cppt`. Заголовок
   агрегируется из интерфейсных проекций модулей пакета в ТОПОЛОГИЧЕСКОМ порядке по фактическим
@@ -41,8 +41,8 @@
   из тела за forward'ом интерфейса не подставляется, а также ТЕЛА generic/comptime free-функций
   (целевой факт `DeclCppFacts::bodyInHeaderOf`, вычисляется ОДИН раз при построении проекции; само
   правило — `bodyMustBeInModuleHeader` в C++-плагине); `backend::ModuleHeaderProjection::publishedDeclarations` — определения, которые
-  `.cppt` не повторяет (иначе redefinition), и `.cppt` начинается с `#include "<pkg>.hppt"`.
-- **⚠ Заголовок — артефакт карты исходников (R40):** сохраняется тем же путём, что `.cppt`
+  `.cppt` не повторяет (иначе redefinition), и `.cppt` (включая одно-модульный пакет) начинается с `#include "<pkg>.hppt"`.
+- **⚠ Заголовок — артефакт карты исходников ([artifacts.source-map]):** сохраняется тем же путём, что `.cppt`
   (`saveCppAndEmbedSourceMap`: `.mapt` рядом, байты карты в заголовок НЕ встраиваются — его
   включают клиентские TU). Пакетный заголовок делит stem со своим `.cppt` → пишется с `write_src_map=false`.
   `ModuleOutputs::headerPaths` публикует пути `<pkg>.hppt`; LSP регистрирует их для навигации в `.src`.

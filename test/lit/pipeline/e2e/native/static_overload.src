@@ -10,7 +10,7 @@ MyStr ::= %std::string {
 };
 @main() := {
     @print("{} {}\n", MyStr::pick(1), MyStr::pick("a"));
-    @return 0;
+    return 0;
 }
 # CHECK: MyStr::pick(static_cast<int32_t>(1))
 # CHECK: MyStr::pick(static_cast<trust::TString<char, std::allocator<char>>>("a"))

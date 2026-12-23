@@ -12,7 +12,7 @@
 КАНОНИЧЕСКОМУ объявлению владельца) → `eligibility` (единственный решатель допуска) → `usage` (только
 сбор фактов, без решений) → `decision` (cost-model T1/T2/T3 + hotness) → `materialize` (единственный
 писатель факта). Точка входа — `buildRepresentations(OptimizeInputs)`; фаза конвейера только вызывает её
-(R19). Контракт факта `RepresentationTable` — `representation/MEMORY.md`. Детали внутренних зон —
+([pipeline.declarative]). Контракт факта `RepresentationTable` — `representation/MEMORY.md`. Детали внутренних зон —
 `analysis/MEMORY.md`.
 
 ## Facts and invariants
@@ -25,13 +25,13 @@
   проекция, читается только при отсутствии `boundArguments`. Отказ «binding → нерешаемо» недопустим.
 - **⚠ Привязка = КАНОНИЧЕСКОЕ объявление (`DeclId`), а не строковый ключ:** владелец канона — таблица
   символов; `SemanticModel::canonicalDeclOf(node)` валиден и для HIR-клона. `binding` группирует по канону;
-  `target/cpp_name_codec.hpp`/`namespacePath` в зоне не строятся (R1/R21).
+  `target/cpp_name_codec.hpp`/`namespacePath` в зоне не строятся ([fact.owner]/[identity.two-domains]).
 - **⚠ Тип аргумента НЕ хранится в записи сайта:** запись — ВХОЖДЕНИЕ вызова (`CallExpr*`), тип — проекция
-  `inventory::argumentTypeAt(call, position)`; копия была бы вторым хранилищем (R1/R39).
+  `inventory::argumentTypeAt(call, position)`; копия была бы вторым хранилищем ([fact.owner]/[backend.no-reanalysis]).
 - **⚠ Ключ аргумента — ВХОЖДЕНИЕ** (`CallExpr*`), не узел: `...` повторяет один узел в разных позициях
-  (R14). ЦЕЛЬ приведения не хранится — выводится из владельца (`representation/MEMORY.md`).
+  ([fact.no-ordinal-coupling]). ЦЕЛЬ приведения не хранится — выводится из владельца (`representation/MEMORY.md`).
 - **⚠ Сайт в теле специализируемой функции фиксирует СТАТИЧЕСКИЙ тип HIR:** каскад специализации в
-  callee не распространяется (HIR не клонируется, R16); открытая позиция → T3.
+  callee не распространяется (HIR не клонируется, [representation.single-entry]); открытая позиция → T3.
 - **⚠ Источники использования (наблюдение/escape) — ВСЕ семантические ссылки:** `IdentName::resolvedDecl`,
   `Capture::resolvedDecl` (захват), `MatchStmt::m_matcherDecl`, `EmbedExpr` в теле. Пропуск источника — ошибка.
 - **⚠ Единицы специализации — факт ФУНКЦИИ:** хранятся один раз (ключ — канонический узел), прочие узлы
@@ -47,7 +47,7 @@
   конвейере `publishedDecls` не заполняется — именованная точка расширения.
 - **⚠ Обход анализа — единый семантический (`ast/owned_walk.hpp`, owned-слоты включая `Internal`);**
   `binding` использует `children()` намеренно (нужна синтаксическая структура объявлений).
-- **⚠ Причины отказа не хранятся** (R13); **непрозрачность тела — предикат**, не факт (R53).
+- **⚠ Причины отказа не хранятся** ([write-point-check]); **непрозрачность тела — предикат**, не факт ([antipatterns.forbidden]).
 - **⚠ Текст диагностики нейтрален к цели:** C++-форма — только транспилятор; стадия печатает уровень
   (`trust::Any`/`closed set of incomparable types`) и причину (словарь — `REPR_LEVEL_LIST`).
 - **⚠ Порог `arg-type-limit` применяется ТОЛЬКО к решениям стадии** (T2/T3 как выбранный исход); позиция
@@ -61,7 +61,7 @@
 - Стадия — отдельная фаза `Optimize` ПОСЛЕ `FlowAnalyses` (hotness требует CFG); факт — ОТДЕЛЬНЫЙ от
   языкового типа.
 - Cost-model булев (hot/cold), без числовых весов; `@[cold@]` приоритетнее `@[hot@]` во всех ветвях.
-- `-fno-arg-type-derive` — тестовый A/B (cross-check R52), не пользовательская семантика.
+- `-fno-arg-type-derive` — тестовый A/B (cross-check [safety.observability]), не пользовательская семантика.
 - Политика — ОДИН порог `-farg-type-limit` (default `variant`); per-function настройки НЕТ и не вводится
   (ограничение выражается сигнатурой/`:Any`/`@[cold@]`).
 - `OptimizeInputs::closures` — узкий мутабельный порт канонизатора набора (`types::UnionClosurePort`),

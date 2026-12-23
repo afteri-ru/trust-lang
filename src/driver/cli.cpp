@@ -509,14 +509,14 @@ std::vector<DriverOption> buildTrustTable() {
         {int(DriverOptId::ArgTypeDerive), std::string(diag::flag_id::kArgTypeDerive), "", CliOpt::Flag, "",
          "Internal: derive the C++ type of untyped parameters from actual argument types at call "
          "sites (T1/T2/hot specialization). Disabled (-fno-arg-type-derive) keeps the generic "
-         "trust::Any form; used for the A/B cross-check (R52). Behavioral flag, not a diagnostic.",
+         "trust::Any form; used for the A/B cross-check ([safety.observability]). Behavioral flag, not a diagnostic.",
          CliCategory::ProjectSpecific},
         {int(DriverOptId::ArgTypeLimit), std::string(diag::flag_id::kArgTypeLimit), "", CliOpt::Value, "mode",
          "Policy for deriving an untyped parameter's C++ type from argument types: any | variant | concrete "
          "(default: variant). Explicitly setting it makes violations errors; explicit -Warg-type-limit wins. "
          "Behavioral flag, not a diagnostic.",
          CliCategory::ProjectSpecific},
-        {int(DriverOptId::NoopBackend), "noop-backend", "", CliOpt::Flag, "", "Internal: run the stub backend stage (R37 pluggability proof)",
+        {int(DriverOptId::NoopBackend), "noop-backend", "", CliOpt::Flag, "", "Internal: run the stub backend stage ([target.facts-owner] pluggability proof)",
          CliCategory::ProjectSpecific},
         {int(DriverOptId::CompilerOptions), "options", "", CliOpt::Value, "opts", "Additional compiler options (quoted)", CliCategory::Toolchain},
         {int(DriverOptId::NoStdlib), "no-stdlib", "", CliOpt::Flag, "", "Disable standard library types", CliCategory::ProjectSpecific},

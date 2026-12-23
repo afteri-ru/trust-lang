@@ -5,7 +5,7 @@
 # RefTakeExpr/RefMakeExpr несут ОПЕРАНД в m_body (не список операторов); вычисление — `*(h.x.lock())`.
 # Слабый указатель требует ДВОЙНОГО разыменования: `(*w)` даёт владеющую shared, `(**w)` — сам объект.
 \std();
-Inner ::= :Class { get(): Int32 := { @return 7; }; };
+Inner ::= :Class { get(): Int32 := { return 7; }; };
 Holder ::= :Class { x : @[reftype("shared")@] Inner := _; Holder(i: @[reftype("shared")@] Inner) := { x = i; }; };
 Weak ::= :Class { w : @[reftype("weak")@] Inner := _; Weak(i: @[reftype("shared")@] Inner) := { w = &? i; }; };
 @main(): Int32 := {
@@ -18,7 +18,7 @@ Weak ::= :Class { w : @[reftype("weak")@] Inner := _; Weak(i: @[reftype("shared"
     wk : Weak := Weak(si);
     d := (**wk.w).get();
     @print("{}\n", d);
-    @return 0;
+    return 0;
 };
 # GEN: trust::lock(
 # CHECK: 7

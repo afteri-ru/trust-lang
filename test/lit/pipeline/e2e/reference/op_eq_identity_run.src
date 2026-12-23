@@ -13,7 +13,7 @@
     b : &*Num := a;
     c : &*Num := Num();
     @print("{} {} {}\n", a == b, a != c, a == c);
-    @return 0;
+    return 0;
 };
 
 # GEN: (a == b)

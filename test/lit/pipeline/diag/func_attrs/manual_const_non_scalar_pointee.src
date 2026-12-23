@@ -6,6 +6,6 @@
 \std();
 
 @[func_const@]
-f(p: @[reftype("shared", AccessMutex)@] String): String := { @return *p; };
+f(p: @[reftype("shared", AccessMutex)@] String): String := { return *p; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

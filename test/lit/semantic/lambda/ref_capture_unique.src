@@ -3,6 +3,6 @@
 # L3: unique — move-only, займа/ссылочного захвата нет.
 @main() := {
     &! u := 5:Int32;
-    g := [&u](x : Int32) : Int32 { @return x; };
+    g := [&u](x : Int32) : Int32 { return x; };
 }
 # CHECK: error: cannot capture exclusive-ownership value 'u' by reference

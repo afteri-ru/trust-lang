@@ -6,7 +6,7 @@
 
 Obj ::= :Class{
     _dot_(name:StrChar):Function<:Int32, :Int32> := {
-        val :Function<:Int32, :Int32> := [](x:Int32):Int32 { @return x; };
+        val :Function<:Int32, :Int32> := [](x:Int32):Int32 { return x; };
         return val;
     };
 };

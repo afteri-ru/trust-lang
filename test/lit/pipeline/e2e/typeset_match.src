@@ -6,7 +6,7 @@
 #
 # Набор-значение (variant): `~` (и `match`) сравнивает ТИП значения (альтернативу по индексу), БЕЗ RTTI
 # (`std::holds_alternative<T>`); присваивание членского значения кладётся через `emplace<Альтернатива>`.
-# Сгенерированный C++ собирается, линкуется и исполняется (R47).
+# Сгенерированный C++ собирается, линкуется и исполняется ([target.executability]).
 \std();
 
 # GEN: std::holds_alternative<int8_t>
@@ -14,16 +14,16 @@
 
 @main() := {
     x : (:Int8 + :StrChar) := :Int8(1);
-    @match(x) ~ {
-        @case(:Int8) { print("int"); };
-        @case(:StrChar) { print("str"); };
+    match(x) ~ {
+        case(:Int8) { print("int"); };
+        case(:StrChar) { print("str"); };
     };
     x = "s";
-    @match(x) ~ {
-        @case(:Int8) { print("int"); };
-        @case(:StrChar) { print("str"); };
+    match(x) ~ {
+        case(:Int8) { print("int"); };
+        case(:StrChar) { print("str"); };
     };
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

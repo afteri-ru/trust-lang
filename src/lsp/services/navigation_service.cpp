@@ -73,7 +73,7 @@ void handleDefinition(trust::transport::Transport& transport, DocumentManager& d
         targetPath = filePath; // диапазон принадлежит самому запрошенному файлу (сравнение raw: input≠output)
     } else {
         // Диапазон принадлежит ДРУГОМУ входному файлу карты (модуль-владелец): путь берётся из карты,
-        // а не из документа запроса (R40: навигация из `<enc>.hppt` в `.src` владельца).
+        // а не из документа запроса ([artifacts.source-map]: навигация из `<enc>.hppt` в `.src` владельца).
         targetPath = inputFilePath(reader, targetFile, opts.projectDir);
     }
 

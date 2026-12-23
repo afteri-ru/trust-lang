@@ -32,7 +32,7 @@
   `PipelineResult::artifacts` (`backend::StageOutputs`, композиция), переносится оркестратором целиком;
   `smt` печатает/исполняет оркестратор (`--solver-mode`); `Verify` потребляет план `Solver` (`artifacts.smt`).
 - **⚠ `PipelineResult::mainModuleIndex` — единственное хранилище индекса главного модуля:** публикуется
-  фазой ReadParse; копии в `PhaseRun` нет (R1).
+  фазой ReadParse; копии в `PhaseRun` нет ([fact.owner]).
 - **⚠ Два представления результата:** `astNodes` — AST после семантики (pre-lowering; мутации — только
   ErrorExpr-recovery и pre-semantic переписывание), `hirNodes` — HIR (вход C++-бэкенда и solver'а), `mir` — MIR
   (nullopt при нарушении гейта). Режимы (`StageContext::modes`) разрешает host как BASELINE

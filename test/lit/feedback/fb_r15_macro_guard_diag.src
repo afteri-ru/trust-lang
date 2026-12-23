@@ -10,7 +10,7 @@
 @[include("macro_guard_fb.hpp")@]
 LegacyThing ::- %legacy::Thing { };
 MY_CONST^ : Int32 := 7;
-@main(): Int32 := { @return MY_CONST - 7; };
+@main(): Int32 := { return MY_CONST - 7; };
 
 # WARN: warning: generated C++ isolates
 # ERR: error: generated C++ isolates

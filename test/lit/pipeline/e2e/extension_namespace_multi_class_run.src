@@ -2,7 +2,7 @@
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 #
-# R37/R65: несколько классов с extension-namespace в одной области — каждый namespace-сегмент
+# [target.facts-owner]/[call.single-resolver]: несколько классов с extension-namespace в одной области — каждый namespace-сегмент
 # получает `$` рядом со своим именем (различимы: `B$`, `C$`); вложенность и квалифицированные
 # вызовы используют тот же единый кодек.
 \std();
@@ -11,10 +11,10 @@ A:: {
     B ::= :Class{ v: Int32 := 1; };
     C ::= :Class{ v: Int32 := 2; };
     B:: {
-        inc(x: B, k: Int32): Int32 := { @return x.v + k; };
+        inc(x: B, k: Int32): Int32 := { return x.v + k; };
     };
     C:: {
-        inc(x: C, k: Int32): Int32 := { @return x.v + k; };
+        inc(x: C, k: Int32): Int32 := { return x.v + k; };
     };
 };
 
@@ -22,7 +22,7 @@ A:: {
     b := A::B();
     c := A::C();
     @print("{} {}\n", A::B::inc(b, 10), c.inc(20));
-    @return 0;
+    return 0;
 }
 
 # GEN: namespace A {

@@ -14,7 +14,7 @@ A ::= :Class{ v: Int32 := 1; };
   arr := :Array(1,2,3);
   &* a := A();
   v : Vector<@[reftype("shared")@] A> := [a,];
-  @return 0;
+  return 0;
 };
 
 # пустая типизированная конструкция сохраняет имя типа:

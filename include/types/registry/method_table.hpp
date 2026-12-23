@@ -30,7 +30,7 @@ class TypeStore;
 
 class MethodTable {
   public:
-    /// Записи вызываемых сущностей — ЕДИНЫЙ контейнер `CallableRegistry` (R68/D-C2); `MethodInfo`
+    /// Записи вызываемых сущностей — ЕДИНЫЙ контейнер `CallableRegistry` ([call.single-entity-and-axes]/D-C2); `MethodInfo`
     /// хранит только индексы (`CallableId`). `MethodRef` — value-проекция записей для запроса.
     MethodTable(TypeStore& store, const FunctionIdentity& identity, CallableRegistry& callables) noexcept
     : m_store(store)
@@ -46,22 +46,22 @@ class MethodTable {
 
     /// Регистрация по готовому ключу (AST-путь: `^` уже в attr::Const).
     /// `isNative` ВЫВОДИТСЯ из дескриптора владельца (native class/template) или `isStatic`.
-    /// `decl` (идентичность вызываемой сущности, R68) обязателен и не имеет дефолта.
+    /// `decl` (идентичность вызываемой сущности, [call.single-entity-and-axes]) обязателен и не имеет дефолта.
     void addMethod(TypeId type, MethodKey key, TypeId funcType, DeclId decl, std::vector<MethodKey> aliases = {}, CallableParamInfo params = {},
                    TemplateBinders binders = {}, Visibility access = Visibility::Public, bool isVirtual = false, bool isFinal = false);
 
-    /// Регистрация готовой записи `CallableOverload` (R68): все decl-производные факты уже в
+    /// Регистрация готовой записи `CallableOverload` ([call.single-entity-and-axes]): все decl-производные факты уже в
     /// записи; `isNative` выводится из дескриптора владельца или static-ключа.
     void addMethod(TypeId type, MethodKey key, CallableOverload record, std::vector<MethodKey> aliases = {});
 
     /// Регистрация метода встроенного типа, объявленного `.src`-реализацией (`=`-тело): дескриптор
     /// ядра иммутабелен, метод складывается в per-instance overlay и участвует в поиске наравне с ним.
     /// `decl` — объявление метода реализации (`=`-тело): единый ключ зависимого/контейнерного факта.
-    /// Оба аргумента обязательны (идентичность `DeclId` не имеет дефолта, R68).
+    /// Оба аргумента обязательны (идентичность `DeclId` не имеет дефолта, [call.single-entity-and-axes]).
     void addBuiltinMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params, DeclId decl);
 
     /// Регистрация ЧЛЕН-ТИПА интерфейса (вложенный тип / синтетическое расширение): имя-члена →
-    /// объявленный trust-тип. Единственный писатель таблицы `TypeDescriptor::memberTypes` (R1);
+    /// объявленный trust-тип. Единственный писатель таблицы `TypeDescriptor::memberTypes` ([fact.owner]);
     /// чтение — `TypeStore::declaredMemberTypeOf`/`memberTypeNamesOf`.
     void addMemberType(TypeId owner, std::string name, TypeId declaredType);
 
@@ -124,7 +124,7 @@ class MethodTable {
     /// ЕДИНЫЙ путь перечисления членов с именами алиасов: ровно то, что реально находит
     /// `findMethodInfo` — собственный дескриптор + базы + per-instance overlay встроенных +
     /// fallback на абстрактный builtin (`Str`/`Range`/`Array`/`Tensor`/native template).
-    /// Второго обхода членов нет (R2).
+    /// Второго обхода членов нет ([fact.single-derivation]).
     [[nodiscard]] std::vector<MethodKey> memberKeysOf(TypeId type) const;
 
   private:
@@ -158,7 +158,7 @@ class MethodTable {
     /// Ключ — канонический TypeId builtin.
     std::unordered_map<TypeId, TypeDescriptor> m_builtinMethods;
     /// Операторы, объявленные НА типе-операнде (member и free): тип → множество dunder-имён.
-    /// Тип-ключевой факт (R58/R1): не зависит от области видимости места проверки.
+    /// Тип-ключевой факт ([type.role-in-typeid]/[fact.owner]): не зависит от области видимости места проверки.
     std::unordered_map<TypeId, std::unordered_set<std::string>> m_typeOperators;
     /// Индекс конструкторов объявления: `TypeId` владельца → `DeclId` конструкторов в
     /// порядке объявления. Единственный источник набора конструкторов; очищается reset().

@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 #
-# R65: делегат унаследованного метода ищется у типа-владельца объявления (база), а не только у
+# [call.single-resolver]: делегат унаследованного метода ищется у типа-владельца объявления (база), а не только у
 # типа получателя: производный класс вызывает унаследованный метод, C++-имя которого задано
 # привязкой `%size` на базе.
 \std();
@@ -17,7 +17,7 @@ d : Derived := _;
 
 @main(): Int32 := {
     n := d.len();
-    @return 0;
+    return 0;
 };
 
 # GEN: struct Derived : public MyStr {

@@ -30,4 +30,13 @@ std::string generatedFileBanner(std::string_view version) {
     return "// This file was generated automatically by TrustLang " + std::string(version) + " on " + currentDate() + "\n";
 }
 
+std::string generatedCppPreamble(std::string_view version, std::string_view optionsRecord) {
+    std::string prefix = generatedFileBanner(version);
+    if (!optionsRecord.empty()) {
+        prefix += "// trust-options: " + std::string(optionsRecord) + "\n";
+    }
+    prefix += "\n";
+    return prefix;
+}
+
 } // namespace trust::utils

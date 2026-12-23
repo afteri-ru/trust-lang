@@ -3,7 +3,7 @@
 # Диагностика `iif`: арность, нелогическое/Optional-условие, несовместимые типы ветвей.
 \std();
 
-f(): Int32 := { @return 1; };
+f(): Int32 := { return 1; };
 g() := { };
 o : Optional<Int32> := _;
 
@@ -13,7 +13,7 @@ o : Optional<Int32> := _;
     c := iif(1, f(), g());
     d := iif(o, 1, 2);
     @print("{}\n", a + b + c + d);
-    @return 0;
+    return 0;
 };
 # CHECK: error: intrinsic 'iif' requires exactly three positional arguments
 # CHECK: error: branches of 'iif' have incompatible types

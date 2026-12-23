@@ -79,7 +79,7 @@ void registerMethodIntoDescriptor(TypeDescriptor& desc, MethodKey key, bool isNa
     EXPECT(!key.name.empty() && "addMethod: empty method name");
     EXPECT(key.name.find('%') == std::string::npos && "addMethod: method name is trust-only ('%' is a binding, not a name)");
     EXPECT(key.isStatic == (key.name.find("::") != std::string::npos) && "addMethod: isStatic must match the qualified method name");
-    EXPECT(record.decl.isValid() && "addMethod: callable identity (DeclId) is required (R68)");
+    EXPECT(record.decl.isValid() && "addMethod: callable identity (DeclId) is required ([call.single-entity-and-axes])");
     // Инвариант «одна форма имени»: другой КЛЮЧ с тем же именем и константностью недопустим
     // (нативный и обычный член с одним именем — один метод, регистрируется ОДНОЙ формой).
     for (const auto& [k, info] : desc.methods) {
@@ -106,10 +106,10 @@ void registerMethodIntoDescriptor(TypeDescriptor& desc, MethodKey key, bool isNa
         }
     }
     // Целевой C++-суффикс метода НЕ хранится здесь: его владелец — контракт `target`
-    // (`DeclCppFacts` по `DeclId`), сюда пишется только идентичность объявления (R68).
+    // (`DeclCppFacts` по `DeclId`), сюда пишется только идентичность объявления ([call.single-entity-and-axes]).
     // Запись создаётся одним конструктором (`callableRecordOfFuncDecl`); если она уже
     // зарегистрирована под `DeclId` (member-export: тело проанализировано до ручной регистрации),
-    // переиспользуем её после проверки эквивалентности фактов (одна запись на `DeclId`, R1/R68).
+    // переиспользуем её после проверки эквивалентности фактов (одна запись на `DeclId`, [fact.owner]/[call.single-entity-and-axes]).
     record.signature = sig;
     CallableId callableId = record.decl;
     if (callables.contains(callableId)) {
@@ -222,7 +222,7 @@ void MethodTable::addMemberType(TypeId owner, std::string name, TypeId declaredT
 }
 
 void MethodTable::addConstructor(TypeId type, CallableId decl) {
-    EXPECT(decl.isValid() && "addConstructor: constructor identity (DeclId) is required (R68)");
+    EXPECT(decl.isValid() && "addConstructor: constructor identity (DeclId) is required ([call.single-entity-and-axes])");
     const TypeId canonical = m_store.desugaredTypeId(type);
     EXPECT(canonical != INVALID_TYPE_ID && "addConstructor: unknown owner type");
     if (canonical == INVALID_TYPE_ID) {
@@ -361,7 +361,7 @@ void MethodTable::completeMethodOverload(TypeId type, MethodKey key, std::size_t
         entry.isFinal = isFinal;
         entry.forwardDeclared = false;
         if (decl.isValid() && decl != oldId) {
-            // Смена идентичности forward→definition пере-ключует запись в реестре (R68/D-C2).
+            // Смена идентичности forward→definition пере-ключует запись в реестре ([call.single-entity-and-axes]/D-C2).
             entry.decl = decl;
             it->second.overloads[index] = m_callables.replace(oldId, std::move(entry));
         } else {

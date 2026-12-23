@@ -76,7 +76,7 @@ class SourceMapWriter : public SourceMap<MapperFile> {
         MapperRange inputRange;
         MapperLocation outputBegin;
         /// false — запись создана только для позиции имени (name-mapping), диапазон НЕ попадает в
-        /// карту: range-mapping объявления принадлежит заголовочному артефакту (R40).
+        /// карту: range-mapping объявления принадлежит заголовочному артефакту ([artifacts.source-map]).
         bool recordRange = true;
     };
 

@@ -5,7 +5,7 @@
 @main() := {
     t := (1, ... 2 ...,):Tuple;
     d := (1, ... 2 ...,);
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: FILLING '... expr ...' requires a known number of positions (specify the array size or the callee signature)

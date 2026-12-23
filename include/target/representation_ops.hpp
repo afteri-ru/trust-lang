@@ -1,8 +1,8 @@
 #pragma once
 
-// C++-столбец capability-таблицы операций представления (R63): поддержка операции C++-бэкендом.
+// C++-столбец capability-таблицы операций представления ([representation.operation-catalog]): поддержка операции C++-бэкендом.
 // Ключ — `RepresentationOperation` из нейтрального каталога (`analysis/representation_operations.hpp`):
-// второго перечня операций нет (R1). Недостающая запись — FAULT (fail-closed, не тихий пропуск).
+// второго перечня операций нет ([fact.owner]). Недостающая запись — FAULT (fail-closed, не тихий пропуск).
 // Целевые факты (требуемый стандарт/рантайм-символ) принадлежат их владельцам (`target/cpp_features.hpp`,
 // `target/runtime_symbols.hpp`, `semantic/verify/representation_checks`); столбец их не дублирует.
 

@@ -2,12 +2,12 @@
 
 # Контейнер инвариантен: цель связывает T=Int64 (возврат Vector<T>), аргумент даёт T=Int32 —
 # структурный конфликт ограничений (конверсий внутри конструкторов типов нет).
-<T> f(v: Vector<T>): Vector<T> := { @return v; };
+<T> f(v: Vector<T>): Vector<T> := { return v; };
 
 @main(): Int32 := {
     v : Vector<Int32> := [1:Int32,];
     r : Vector<Int64> := f(v);
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: cannot deduce template parameter for function 'f': conflicting deductions

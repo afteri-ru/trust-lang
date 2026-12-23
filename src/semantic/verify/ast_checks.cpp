@@ -1,4 +1,4 @@
-// Семантические пост-проверки типизированной AST (R55).
+// Семантические пост-проверки типизированной AST ([diag.layer-matches-check]).
 #include "semantic/verify/ast_checks.hpp"
 #include "semantic/diag.hpp"
 

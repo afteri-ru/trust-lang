@@ -6,7 +6,7 @@
 
 @main(): Int32 := {
     xs := [1,]:NoSuchType;
-    @return 0;
+    return 0;
 };
 # CHECK: error: type 'NoSuchType' not found
 # CHECK-NOT: internal compiler error

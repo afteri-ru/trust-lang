@@ -11,8 +11,8 @@ Base ::- %Base {
 };
 Derived ::= :Base {
     @[override@]
-    f(): Int32 := { @return 2; };
+    f(): Int32 := { return 2; };
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: struct Derived : public Base
 # CHECK: override

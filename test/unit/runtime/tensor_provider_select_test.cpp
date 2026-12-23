@@ -117,14 +117,14 @@ TEST(TensorProviderSelect, StrictGpuWithoutPluginFailsClosed) {
 }
 
 TEST(TensorProviderSelect, DeterministicTieBreak) {
-    // Same driver_min: the variant name breaks the tie deterministically (R42).
+    // Same driver_min: the variant name breaks the tie deterministically ([determinism.reproducibility]).
     const std::vector<PluginDesc> installed = {
         plugin("torch_cu12x", "nvidia", ProviderFamily::Cuda, 12000),
         plugin("torch_cu13x", "nvidia", ProviderFamily::Cuda, 12000),
     };
     const PluginDesc* best = select_provider_for_family(installed, order({ProviderFamily::Cuda}), "nvidia");
     ASSERT_NE(best, nullptr);
-    EXPECT_EQ(best->variant, "torch_cu13x"); // larger variant wins deterministically (R42)
+    EXPECT_EQ(best->variant, "torch_cu13x"); // larger variant wins deterministically ([determinism.reproducibility])
 }
 
 TEST(TensorProviderSelect, HigherDriverMinBuildWins) {

@@ -7,11 +7,11 @@
 # Overloaded generic-функция: binding по именам выполняется для каждого кандидата до унификации
 # шаблонов; выбирается подходящая перегрузка.
 \std();
-<T> g(a:T):Int32 := { @return 1; };
-<T> g(a:T, b:Int32 = 2):Int32 := { @return 2; };
+<T> g(a:T):Int32 := { return 1; };
+<T> g(a:T, b:Int32 = 2):Int32 := { return 2; };
 @main():Int32 := {
     @print("{}\n", g(.a = :Int32(1), .b = 3));
-    @return 0;
+    return 0;
 }
 
 # GEN: generic_named_overloaded_error_main_(

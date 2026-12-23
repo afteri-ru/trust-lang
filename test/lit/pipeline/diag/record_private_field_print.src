@@ -7,6 +7,6 @@
 @main():Int32 := {
   s:Secret := Secret();
   @print("s={}\n", s);
-  @return 0;
+  return 0;
 }
 # CHECK: warning: record 'Secret' has private fields; printing public fields only ('_' for private).

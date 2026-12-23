@@ -1,7 +1,7 @@
 #pragma once
 
 // ЕДИНЫЙ вход материализации факта «идентификатор обозначает тип» (`IdentName::resolvedTypeId`,
-// D4/R2): факт записывается РОВНО ОДИН раз; повтор с той же identity — идемпотентен, с иной —
+// D4/[fact.single-derivation]): факт записывается РОВНО ОДИН раз; повтор с той же identity — идемпотентен, с иной —
 // ICE (`EXPECT`). Потребители (type_resolver, decl-анализаторы, typer) пишут только через этот путь.
 
 #include "ast/ident_name.hpp"

@@ -57,7 +57,7 @@ enum class Storage {
 #undef TRUST_STORAGE_ENUM
 };
 
-/// Перегрузки вызываемой сущности на привязке имени — единая запись `CallableOverload` (R68,
+/// Перегрузки вызываемой сущности на привязке имени — единая запись `CallableOverload` ([call.single-entity-and-axes],
 /// определена в `types/call/callable_info.hpp`): сигнатура + метаданные + идентичность (`DeclId`).
 
 /// Symbol entry stored in the symbol table.
@@ -65,7 +65,7 @@ enum class Storage {
 /// QualType type - type-state места: identity + const/inferred.
 /// Identity-часть — `type.getTypeId()`; состояние — методы `isConst()/isInferred()`.
 /// Flow-факты (definite assignment) вычисляет CFG/dataflow-проход (semantic/definite_assignment).
-/// Элемент словаря, известный из литерала-инициализатора/append: ОДИН контейнер записей (R14).
+/// Элемент словаря, известный из литерала-инициализатора/append: ОДИН контейнер записей ([fact.no-ordinal-coupling]).
 struct DictSlot {
     std::string name; ///< ключ; пусто — позиционный/неизвестный
     QualType type;    ///< тип значения элемента
@@ -79,11 +79,11 @@ struct Symbol {
     /// Диагностический recovery-факт: объявление зарегистрировано после ошибки сигнатуры;
     /// имя занято (каскад `undefined name` подавлен), вызов типизируется как невалидный.
     bool declaredInvalid = false;
-    /// Элементы словаря (порядок = порядок литерала/append); nullopt — состав неизвестен (R14).
+    /// Элементы словаря (порядок = порядок литерала/append); nullopt — состав неизвестен ([fact.no-ordinal-coupling]).
     std::optional<std::vector<DictSlot>> dictElements;
 
     /// Индексы перегрузок функционального имени в `CallableRegistry` (`CallableId` = `DeclId`);
-    /// пуст для не-функций (записи принадлежат единому реестру, R68/D-C2). Выбор сигнатуры — резолвер.
+    /// пуст для не-функций (записи принадлежат единому реестру, [call.single-entity-and-axes]/D-C2). Выбор сигнатуры — резолвер.
     std::vector<CallableId> overloads;
 };
 

@@ -11,7 +11,7 @@ Der ::= :Base { w: Int32 := 2; };
     &* d := :Der();
     $o : Optional<@[reftype("shared")@] Base> := d;
     @print("has={} v={}\n", o.has_value(), (**o).v);
-    @return 0;
+    return 0;
 };
 # GEN: std::optional<std::shared_ptr<Base>> o
 # CHECK: has=true v=1

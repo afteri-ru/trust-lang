@@ -23,7 +23,7 @@ _invert_(a: V): Int32 := { return .~.a.x; };
     b : V := :V(2);
     @print("sub={} div={} mod={} or={} xor={} shl={} shr={} inv={}\n",
         a - b, a / b, a % b, a .|. b, a .^. b, a .<. b, a .>>. b, .~.a);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

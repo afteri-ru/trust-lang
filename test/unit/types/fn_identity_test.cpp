@@ -67,7 +67,7 @@ TEST_F(FnIdentityFixture, NativeTemplateIdentityUsesAbstractTemplate) {
     ASSERT_NE(pair, INVALID_TYPE_ID);
     ASSERT_NE(tuple, INVALID_TYPE_ID);
     EXPECT_NE(pair, tuple);
-    // C++-имя — целевой факт (читается через абстрактный шаблон), НЕ часть языковой identity (R37).
+    // C++-имя — целевой факт (читается через абстрактный шаблон), НЕ часть языковой identity ([target.facts-owner]).
     EXPECT_EQ(test::cppFactsViewOf(m_ctx).nativeTemplateCppName(pair), "std::pair");
     EXPECT_EQ(test::cppFactsViewOf(m_ctx).nativeTemplateCppName(tuple), "std::tuple");
 }
@@ -366,7 +366,7 @@ TEST_F(FnIdentityFixture, CompareScopesDistinguishOverloadAndDeclaration) {
     EXPECT_EQ(identity.compare(sigAlias, {}, sigRet32, {}, IdentityScope::kInterop), SignatureRelation::kEquivalent);
 }
 
-// R2/E6: одно вычисление на факт. `identityOf` идемпотентен (повтор по уже
+// [fact.single-derivation]/[transpiler.read-only-accessors]: одно вычисление на факт. `identityOf` идемпотентен (повтор по уже
 // канонизированному id даёт тот же id — единственный путь канонизации).
 TEST_F(FnIdentityFixture, IdentityOfIsIdempotentSinglePath) {
     TypeSystem& reg = *m_types;
@@ -378,7 +378,7 @@ TEST_F(FnIdentityFixture, IdentityOfIsIdempotentSinglePath) {
     EXPECT_EQ(once, twice);
 }
 
-// R2/E6/R5: отношения идентичности детерминированы и идут единственным путём
+// [fact.single-derivation]/[transpiler.read-only-accessors]/[fact.canonicalizer]: отношения идентичности детерминированы и идут единственным путём
 // (внутренний канонический код недоступен извне — проверяется через публичные `compare`/
 // `sameCppOverload`).
 TEST_F(FnIdentityFixture, IdentityRelationsAreDeterministicSinglePath) {

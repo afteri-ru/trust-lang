@@ -32,5 +32,5 @@ std:: {
 @[cpp_std("c++11")@]
 <T1,T2> _ge_(a: @[reftype("ref")@] std::pair<:T1,:T2>, b: @[reftype("ref")@] std::pair<:T1,:T2>): Bool := ...;
 
-# R57: строчный C++-стилевой алиас `pair` — ВТОРОЕ ИМЯ нативного шаблона `std::pair` (тот же TypeId).
+# [naming.generic-vs-concrete]: строчный C++-стилевой алиас `pair` — ВТОРОЕ ИМЯ нативного шаблона `std::pair` (тот же TypeId).
 :pair ::- :std::pair;

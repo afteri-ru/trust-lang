@@ -1,15 +1,15 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 #
-# R65: конструктор по injected-class-name внутри тела собственного типа (`c := C(3)` в методе C)
+# [call.single-resolver]: конструктор по injected-class-name внутри тела собственного типа (`c := C(3)` в методе C)
 # резолвится по TypeId: тип переменной — C (не Any), вызов — конструктор с материализованным cast.
 \std();
 C ::= :Class{
     a: Int32 := _;
     C(x: Int32) := { a = x; };
-    make(): Int32 := { c := C(3); @return c.a; };
+    make(): Int32 := { c := C(3); return c.a; };
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # GEN: C c = C(static_cast<int32_t>(3));
 # GEN: return (c).a;

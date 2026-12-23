@@ -13,14 +13,14 @@
 ns:: {
     :Point ::= :Struct{ x:Int32 := _; };
     MyInt ::= :Int32;
-    make(v:Int32):Int32 := { p:Point := Point(v); @return p.x; };
+    make(v:Int32):Int32 := { p:Point := Point(v); return p.x; };
 };
 ns2:: {
     :Point ::= :Struct{ x:Int32 := _; };
     MyInt ::= :Int32;
-    make(v:Int32):Int32 := { p:Point := Point(v + 1); @return p.x; };
+    make(v:Int32):Int32 := { p:Point := Point(v + 1); return p.x; };
 };
-@main():Int32 := { @return ns::make(1) + ns2::make(1) - 3; };
+@main():Int32 := { return ns::make(1) + ns2::make(1) - 3; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

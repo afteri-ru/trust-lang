@@ -7,12 +7,12 @@
 Base ::= :Class { items: Vector<:Int32> := _; };
 Block ::= :Base {
     add(x: Int32): Void := { Base.items.push_back(x); };
-    n(): UInt64 := { @return Base.items.size(); };
+    n(): UInt64 := { return Base.items.size(); };
 };
 @main(): Int32 := {
     b := Block();
     b.add(1);
-    @return :Int32(b.n());
+    return :Int32(b.n());
 };
 
 # GEN: (*this).Base::items

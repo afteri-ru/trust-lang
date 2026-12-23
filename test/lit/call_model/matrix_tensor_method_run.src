@@ -2,7 +2,7 @@
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # RUN: %run-if-full 'rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && %FileCheck %s <%t.out'
 #
-# R68: tensor-методы с формо-зависимой сигнатурой — обычные методы (общий method-путь,
+# [call.single-entity-and-axes]: tensor-методы с формо-зависимой сигнатурой — обычные методы (общий method-путь,
 # синтетические `CallableOverload` с `signatureDependent`), кодоген — member-вызов.
 \std();
 @main(): Int32 := {
@@ -10,7 +10,7 @@
     c := m.reshape(3,2);
     total := m.sum();
     @print("{} {}\n", c, total);
-    @return 0;
+    return 0;
 };
 
 # GEN: reshape(3, 2)

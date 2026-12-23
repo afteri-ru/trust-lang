@@ -10,7 +10,7 @@ _:: {
 };
 @main():Int32 := {
   @print("{}\n", E.A);
-  @return 0;
+  return 0;
 }
 
 # GEN: struct E$protected_type_suffix

@@ -538,7 +538,7 @@ TEST_F(TranspilerTest, GenerateThrowEmptyRejected) {
     ASSERT_FALSE(out_idx.isInvalid());
 
     CppTranspiler gen(codegenServices(m_ctx));
-    // Контракт: пустое возбуждение — ошибка анализатора; в кодогене это ICE (R55/R56).
+    // Контракт: пустое возбуждение — ошибка анализатора; в кодогене это ICE ([diag.layer-matches-check]/[ice.only-unreachable]).
     EXPECT_THROW(gen.generateToFile(hirOf(seq), out_idx), ice::InternalCompilerError);
 
     std::string result = m_ctx.source().outputResult(out_idx);

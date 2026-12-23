@@ -15,7 +15,7 @@
 //--- main.src
 \std();
 \mod();
-@main():Int32 := { c := C(); @print("{}\n", c.x); @return :Int32(c.x) - 7; };
+@main():Int32 := { c := C(); @print("{}\n", c.x); return :Int32(c.x) - 7; };
 
 //--- mod.src
 \mod;

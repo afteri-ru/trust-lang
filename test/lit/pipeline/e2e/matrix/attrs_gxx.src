@@ -4,7 +4,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/build/prog %s && $TD/build/prog | %FileCheck %s --check-prefix=OUT'
 # RUN: %run-if-full '%trust -q --temp-dir $TD/gxx --compiler=%cxx_gcc --options "-Werror" -o $TD/gxx/prog %s && $TD/gxx/prog | %FileCheck %s --check-prefix=OUT'
 #
-# Целевая матрица (R47): сгенерированный C++ с атрибутами обязан компилироваться ОБОИМИ компиляторами
+# Целевая матрица ([target.executability]): сгенерированный C++ с атрибутами обязан компилироваться ОБОИМИ компиляторами
 # с -Werror. Проверяются места, отвергаемые компиляторами при неверном спеллинге:
 #   * [[noreturn]] перед decl-specifiers (комбинация с virtual);
 #   * только сильнейший из func_const/func_pure (пара const+pure конфликтует);
@@ -13,20 +13,20 @@
 
 :Base ::= :Class{ @[virtual@] @[noreturn@] stop():Int32 := { %| :Error("e") |%; }; };
 
-@[func_const@] @[func_pure@] strongest(x:Int32):Int32 := { @return x; };
+@[func_const@] @[func_pure@] strongest(x:Int32):Int32 := { return x; };
 
 :Getter ::= :Class{
     v:Int32 := 41;
 
     @[func_const@]
-    get():Int32 := { @return v; };
+    get():Int32 := { return v; };
 };
 
 @main():Int32 := {
     g := Getter();
     y := g.get();
     [y == 41] @[likely@] --> { print("attrs={}", strongest(y - 40)); };
-    @return 0;
+    return 0;
 };
 
 # OUT: attrs=1

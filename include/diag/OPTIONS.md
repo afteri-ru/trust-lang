@@ -89,6 +89,7 @@ CLI-суффикс, отображаемое имя, битовый индекс
 | `-Whelp-dsl` | справка по макросам загруженного DSL (имена + первая строка документирующего комментария) |
 | `-Whelp-predef-macros` | справка по предопределённым макросам `@__...__` (имя + описание) |
 | `-Whelp-reflect` | справка по встроенным рефлекторам компилятора (форма имени `_<имя>_`; имя + описание) |
+| `-Whelp-keywords` | эффективный список ключевых слов (макросов, допустимых без `@`) |
 
 Группа обрабатывается **только без `=value`** (иначе `-Wdeprecated=ignore` — это установка
 severity диагностики, а не включение группы; `"deprecated"` — и группа, и диагностика).
@@ -161,6 +162,8 @@ DSL/макросы. `Options` лишь фиксирует тему запрос�
   `Context::macroDefs()` + первая строка документирующего комментария (`##`/`##<`), если он есть;
 - `-Whelp-predef-macros` — предопределённые макросы вида `@__...__` (value + context + прагмы)
   из x-macro таблиц (`predef_macro_x.hpp`/`pragma_macro_x.hpp`) с описанием.
+- `-Whelp-keywords` — эффективный список ключевых слов (макросов, допустимых без `@` sigil):
+  `effectiveKeywords` (учитывает `--keywords`, `.trust-format`, `--dsl`/`--no-dsl`).
 
 ---
 
@@ -177,7 +180,7 @@ DSL/макросы. `Options` лишь фиксирует тему запрос�
    `Options::addFlag<T>` на static-init через `registerDiagnostics()`. `Context` при создании
    `Options` применяет их через `applyRegisteredDiagnostics()` (плюс базовые diag-владения:
    `Deprecated`, `ParseError` — общая, используется и transpiler, и types). Реестр регистраций после
-   первого применения ЗАМОРОЖЕН (`E9`): поздняя регистрация — ICE, а не молчаливое расширение набора
+   первого применения ЗАМОРОЖЕН (`[pipeline.process-owner]`): поздняя регистрация — ICE, а не молчаливое расширение набора
    опций. Компоненты-примеры:
    `syntax` → `MacroRedefined`, `DslMacroRedefined`; `semantic` → `UnusedVariable`, `UnusedParameter`, `Embed`, `NoSigil`,
    `Format`, `WidenAny` + флаги `Lint/Effect/Trust/Extended/Symbols`; `transpiler` → флаги
@@ -223,6 +226,7 @@ DSL/макросы. `Options` лишь фиксирует тему запрос�
 | `-Whelp-dsl` | команда справки | справка по макросам загруженного DSL | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::DslMacros`) | печать в `trustc.cpp` (`printDslMacroHelp`) |
 | `-Whelp-predef-macros` | команда справки | справка по предопределённым макросам `@__...__` | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::PredefMacros`) | печать в `trustc.cpp` (`printPredefMacroHelp`) |
 | `-Whelp-reflect` | команда справки | справка по встроенным рефлекторам компилятора (форма имени `_<имя>_`) | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::ReflectBuiltins`) | печать в `trustc.cpp` (`printReflectBuiltinHelp`) |
+| `-Whelp-keywords` | команда справки | эффективный список ключевых слов (без `@`) | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::Keywords`) | печать в `trustc.cpp` (`printKeywordsHelp`) |
 | `-Werror`/`-Wno-error` | диагностики | глобальный переключатель warning→error | `Options::m_werror` | — |
 
 **`--help` и `-Whelp`-команды — разные флаги в разных слоях, никогда не смешиваются.** У них даже
@@ -285,7 +289,7 @@ inline constexpr auto kNames = std::to_array<std::string_view>({LIST(CLI)}); // 
 
 Этот же список передаётся в `TRUST_FLAG_SET` последним аргументом; `Options::flagValuesByName(name)` отдаёт
 `std::span<const std::string_view>`. Текст для сообщения собирает единственная `diag::joinFlagValues`.
-Разбора строки `"a|b|c"` и второй таблицы «допустимых значений» нет (R1).
+Разбора строки `"a|b|c"` и второй таблицы «допустимых значений» нет ([fact.owner]).
 
 ### 6.3 Опция драйвера бинарника (`--name`, `-x`)
 

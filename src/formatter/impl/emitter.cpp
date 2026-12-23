@@ -295,7 +295,7 @@ bool Emitter::computeNewline(int prev, int i) {
 bool Emitter::isKeywordText(const std::string& t) const {
     // «Ключевые слова» — это имена из эффективного списка keywords (DSL-макросы, без
     // встроенного набора). Распознавание не зависит от ведущего '@' (в обеих сторонах):
-    // и '@if'/'@return', и 'if'/'return' трактуются как ключевое слово (важно для пробела
+    // и 'if'/'return', и 'if'/'return' трактуются как ключевое слово (важно для пробела
     // перед '(' и '{', а также согласовано с опцией KeywordSigil).
     const std::string_view tv = trust::utils::stripMacroSigil(t);
     for (const std::string& kw : opts_.keywords) {
@@ -374,7 +374,7 @@ bool Emitter::computeSpace(int prev, int i) {
     case TermID::DOTNAME: // сигил `.name` приклеен к предыдущему объекту/имени (`obj.name`)
         return false;
     case TermID::COLON:
-        // No-paren keyword-макрос (return/@return): пробел перед ':' (return :Tuple(...)).
+        // No-paren keyword-макрос (return/return): пробел перед ':' (return :Tuple(...)).
         if (isNoParenKeyword(prev)) {
             return true;
         }

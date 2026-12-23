@@ -2,9 +2,9 @@
 #
 # Whole-match область: маркер @_CHECK_AREA_(match) внутри ветки match проходит и удаляется.
 x:Int32 := 5;
-@match(x) == {
-    @case(1) { @_CHECK_AREA_(match, error); y := 1; };
-    @default { y := 0; };
+match(x) == {
+    case(1) { @_CHECK_AREA_(match, error); y := 1; };
+    default { y := 0; };
 };
 
 # CHECK: switch (_match1) {

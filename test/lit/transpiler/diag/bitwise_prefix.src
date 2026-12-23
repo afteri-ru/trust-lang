@@ -6,7 +6,7 @@
 @main():Int32 := {
     a : Int32 := 1;
     b := .&.a;
-    @return b;
+    return b;
 };
 # CHECK: error: bitwise operator '.&.' is binary; only '.~.' (NOT) is a prefix operator
 

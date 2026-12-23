@@ -19,7 +19,7 @@
 
 namespace trust {
 
-/// Проекции TypeKind от готовой identity/state: единственный путь декодирования (R2).
+/// Проекции TypeKind от готовой identity/state: единственный путь декодирования ([fact.single-derivation]).
 /// Канонизация НЕ выполняется — вызывающий сам решает, применять ли `desugaredTypeId`.
 constexpr Group typeGroupOf(TypeId id) noexcept {
     return typeGroupOf(getTypeKind(id));

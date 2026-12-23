@@ -6,6 +6,6 @@
 
 MyAlloc ::= :Class{};
 
-use(s: Str<:Char, :MyAlloc>) : Int32 := { @return 0; };
+use(s: Str<:Char, :MyAlloc>) : Int32 := { return 0; };
 
 # GEN: trust::TString<char, MyAlloc>

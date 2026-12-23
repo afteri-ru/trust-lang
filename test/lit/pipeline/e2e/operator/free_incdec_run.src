@@ -24,7 +24,7 @@ _dec_(c: @[reftype("ref")@] Counter, dummy: Int32): Int32 := { c.add(0 - 1); ret
     r := c--;
     s := --c;
     @print("p={} q={} r={} s={} x={}\n", p, q, r, s, c.x);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

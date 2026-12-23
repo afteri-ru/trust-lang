@@ -1,16 +1,16 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R65: type-scope расширение, отклонённое только конверсией получателя, даёт диагностику с
+# [call.single-resolver]: type-scope расширение, отклонённое только конверсией получателя, даёт диагностику с
 # причиной (`SemanticExtensionReceiver`), а не общее «нет метода» и не ICE.
 \std();
 C ::= :Class{ };
 Other ::= :Class{ };
 C:: {
-    f(v: Other, n: Int32): Int32 := { @return n; };
+    f(v: Other, n: Int32): Int32 := { return n; };
 };
 @main(): Int32 := {
     c := C();
-    @return c.f(1);
+    return c.f(1);
 };
 
 # CHECK-NOT: internal compiler error

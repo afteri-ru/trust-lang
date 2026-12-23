@@ -210,7 +210,7 @@ TEST_F(RefKindTest, ValidateLifetimeArgsMatrix) {
 }
 
 TEST(RefOpDiagnosticMappingTest, MapsEveryDiagnosticKey) {
-    // Исчерпывающий маппинг нейтральных ключей таблицы -> ErrorId (R64): каждый ключ кроме
+    // Исчерпывающий маппинг нейтральных ключей таблицы -> ErrorId ([reference.operation-contract]): каждый ключ кроме
     // kNone/kNotApplicable обязан дать ErrorId; kNone/kNotApplicable — внутренняя ошибка (ICE).
     const RefOpDiagnostic all[] = {
         RefOpDiagnostic::kNone,

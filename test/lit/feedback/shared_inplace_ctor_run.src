@@ -20,7 +20,7 @@ Life ::= :Class {
     @print("b={}\n", (*b).id);
     b.reset();
     @print("done\n");
-    @return 0;
+    return 0;
 };
 # GEN: from_emplace<
 # GEN-NOT: from_value

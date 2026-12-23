@@ -204,7 +204,7 @@ inline std::string parseDriverArgs(std::span<std::string> args, std::span<const 
                 // (печать - в приложении; `-Whelp` печатается через Options, макро-справки - в trustc.cpp).
                 diag_args.push_back(tok);
                 if (tok == "-Whelp" || tok == "-Whelp-dsl" || tok == "-Whelp-dsl-full" || tok == "-Whelp-predef-macros" || tok == "-Whelp-check-areas" ||
-                    tok == "-Whelp-reflect") {
+                    tok == "-Whelp-reflect" || tok == "-Whelp-keywords") {
                     diag_help_requested = true;
                 }
                 continue;
@@ -277,6 +277,7 @@ inline std::string driverHelp(std::span<const DriverOption> table) {
     out += "Macro help: use `-Whelp-dsl` (DSL macros) or `-Whelp-dsl-full` (with full doc comments) or `-Whelp-predef-macros` (predefined @_..._ macros).\n";
     out += "Areas: use `-Whelp-check-areas` (syntactic areas for @_CHECK_AREA_).\n";
     out += "Compiler builtins: use `-Whelp-reflect` (static reflection builtins, name form `_<имя>_`).\n";
+    out += "Keywords: use `-Whelp-keywords` (effective keywords usable without `@`).\n";
 
     return out;
 }

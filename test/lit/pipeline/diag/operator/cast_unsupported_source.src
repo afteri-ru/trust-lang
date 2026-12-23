@@ -3,14 +3,14 @@
 # Источник динамического каста — ссылочный вид без C++-представления каста (unique,
 # guarded shared/weak): fail-closed диагностика анализатора (нужно разыменование `*`).
 \std();
-:Base ::= :Class{ @[virtual@] id():Int32 := { @return 1; }; };
-:Derived ::= :Base{ @[override@] id():Int32 := { @return 2; }; };
+:Base ::= :Class{ @[virtual@] id():Int32 := { return 1; }; };
+:Derived ::= :Base{ @[override@] id():Int32 := { return 2; }; };
 @main():Int32 := {
     u : @[reftype("unique")@] Base := Derived();
     d1 := u ~> :Derived;
     g : @[reftype("shared", AccessMutex)@] Base := Derived();
     d2 := g ~> :Derived;
-    @return 0;
+    return 0;
 };
 # CHECK: error: cannot dynamically cast from 'unique': dereference the reference first ('*') or cast a value, 'ptr', 'shared', or 'weak'
 # CHECK: error: cannot dynamically cast from 'shared': dereference the reference first ('*') or cast a value, 'ptr', 'shared', or 'weak'

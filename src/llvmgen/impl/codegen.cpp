@@ -1,6 +1,6 @@
 // HIR -> LLVM IR lowering (scalar subset: entry function, string-literal print, return).
 // Fail-closed: embedded C++, source-level attributes, native C++ bindings and unsupported HIR
-// nodes are reported through llvmgen::DiagId::Unsupported (R9); no silent skips.
+// nodes are reported through llvmgen::DiagId::Unsupported ([diag.fail-closed]); no silent skips.
 // The actual LLVM IR construction lives behind the plain-API bridge (libtrust-llvm.so).
 #include "llvmgen/llvmgen.hpp"
 #include "llvmgen/representation_ops.hpp"
@@ -377,7 +377,7 @@ class Lowerer {
         if (expr.kind() == ParserToken::Kind::CallExpr) {
             return lowerCall(*expr.as<CallExpr>());
         }
-        // R63: операция представления имеет запись в нейтральном каталоге; LLVM-столбец говорит,
+        // [representation.operation-catalog]: операция представления имеет запись в нейтральном каталоге; LLVM-столбец говорит,
         // поддерживает ли её текущий scalar-subset. Неподдерживаемая — явная диагностика Unsupported.
         if (const auto op = representationOperationOf(expr)) {
             EXPECT(!llvmRepresentationSupported(*op) && "LLVM capability table marks an operation supported but lowering has no case");
@@ -394,7 +394,7 @@ class Lowerer {
             return false;
         }
         const std::string_view callee = call.m_callee->as<IdentName>()->text();
-        // Категория callee (runtime-символ) — свойство записи `Callable` по `selection.callee` (R68),
+        // Категория callee (runtime-символ) — свойство записи `Callable` по `selection.callee` ([call.single-entity-and-axes]),
         // а не разбор текста вызова.
         const BuiltinOp* builtin = call.selection.callee.isValid() ? m_services.readTypes().callables().builtinOpOf(call.selection.callee) : nullptr;
         const std::optional<RuntimeSymbolId> runtimeSymbol = builtin != nullptr ? builtin->runtime() : std::nullopt;

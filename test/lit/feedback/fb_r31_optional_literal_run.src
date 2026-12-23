@@ -9,7 +9,7 @@
     $a : Vector<Optional<Int32>> := [1,];
     $b : Vector<Optional<Int32>> := [:Optional<Int32>(2),];
     @print("{} {} {}\n", a.size(), b.size(), (*a[0]) + (*b[0]));
-    @return 0;
+    return 0;
 };
 
 # GEN: std::vector<std::optional

@@ -20,7 +20,7 @@
     f0 := !a0;
     f1 := !a1;
     @print("n0={} n5={} nn={} s0={} s1={} d1={} dd1={} f0={} f1={}\n", n0, n5, nn, s0, s1, d1, dd1, f0, f1);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

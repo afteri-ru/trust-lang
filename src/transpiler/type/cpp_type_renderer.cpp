@@ -1,4 +1,4 @@
-// C++-рендеринг имени типа (перенесён из types/registry, R37). См. заголовок.
+// C++-рендеринг имени типа (перенесён из types/registry, [target.facts-owner]). См. заголовок.
 #include "transpiler/type/cpp_type_renderer.hpp"
 #include "transpiler/type/type_cpp_facts_view.hpp"
 #include "target/cpp_name_codec.hpp"
@@ -100,7 +100,7 @@ std::expected<std::string, std::string> printCppRefWrapper(const TypeReadModel& 
         return base; // значение: вида ссылки нет (ни обёртки, ни суффикса)
     }
     // Низкоуровневый const pointee (bit 26 TypeKind) — свойство УЗЛА ссылки: квалификатор ЦЕЛИ
-    // кладётся на базу pointee ДО обёртки вида. Единственный владелец правила — этот вход (R1):
+    // кладётся на базу pointee ДО обёртки вида. Единственный владелец правила — этот вход ([fact.owner]):
     // оба потребителя (CppTypeRenderer и TypeNameResolver::wrapRefKind) передают base БЕЗ него.
     if (hasPointeeConstFlag(getTypeKind(id))) {
         base = "const " + base;
@@ -259,7 +259,7 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
         }
     } else if (const auto* enumData = types.store().getTypeDataAs<EnumTypeData>(types.store().desugaredTypeId(id));
                enumData != nullptr && enumData->cAbi && !enumData->cppName.empty()) {
-        // C-ABI-перечисление: имя типа = заданный C-тег (R1-владелец — EnumTypeData::cppName).
+        // C-ABI-перечисление: имя типа = заданный C-тег ([fact.owner]-владелец — EnumTypeData::cppName).
         base = enumData->cppName;
     } else if (const std::string_view declared = facts.declaredCppName(id); !declared.empty()) {
         base = std::string(declared);
@@ -270,7 +270,7 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
         base = val->literal;
     } else if (types.store().desugaredTypeId(id) == types.getType(type::Void)) {
         // `Void` в позиции типового аргумента (`AsyncTask<Void>` → `trust::Task<void>`); как значение
-        // типа Void семантика отвергает (R62).
+        // типа Void семантика отвергает ([codegen.not-validator]).
         base = "void";
     } else {
         if (!types.store().hasDescriptor(id)) {

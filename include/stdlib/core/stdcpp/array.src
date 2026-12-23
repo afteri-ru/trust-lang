@@ -1,8 +1,8 @@
 \\stdcpp\array;
 # Модуль имени C++-заголовка `<array>`: `std::array<T, N>` — ВТОРОЕ ИМЯ builtin-маркера `:Array`
 # (тот же TypeId). Интерфейс/`:value_type` — единственный владелец `builtin/array.src`
-# (`<Elem, N> Array = %std::array<Elem, N>`); C++-имя и include задаёт `.src` (R37).
+# (`<Elem, N> Array = %std::array<Elem, N>`); C++-имя и include задаёт `.src` ([target.facts-owner]).
 \\builtin\array();
 
-# R57: `std::array` — квалифицированный алиас builtin-маркера `:Array` (C++-имя; тот же TypeId).
+# [naming.generic-vs-concrete]: `std::array` — квалифицированный алиас builtin-маркера `:Array` (C++-имя; тот же TypeId).
 :std::array ::- :Array;

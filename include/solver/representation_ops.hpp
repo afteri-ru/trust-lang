@@ -1,8 +1,8 @@
 #pragma once
 
-// SMT-столбец capability-таблицы операций представления (R63): моделируемость операции в
+// SMT-столбец capability-таблицы операций представления ([representation.operation-catalog]): моделируемость операции в
 // VC-кодировании / попадание в verification envelope. Ключ — `RepresentationOperation` из
-// нейтрального каталога (`analysis/representation_operations.hpp`): второго перечня нет (R1).
+// нейтрального каталога (`analysis/representation_operations.hpp`): второго перечня нет ([fact.owner]).
 // Отсутствие записи — FAULT (fail-closed).
 
 #include "analysis/representation_operations.hpp"

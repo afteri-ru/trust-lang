@@ -10,7 +10,7 @@
 counter : Int32 := 0;
 inc():Int32 := {
     counter = counter + 1;
-    @return 5;
+    return 5;
 };
 
 @[export("test_once")@]

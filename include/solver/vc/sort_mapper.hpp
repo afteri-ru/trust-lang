@@ -51,7 +51,7 @@ class SortMapper {
     /// Знак ЦЕЛОЧИСЛЕННОГО типа — ЕДИНСТВЕННЫЙ аксессор факта: true — знаковый (kIntegers),
     /// false — беззнаковый (kUnsigned), nullopt — ответа нет (не-целый тип или неизвестный `TypeId`).
     /// Вызывающий принимает решение явно (`== true`); выдуманный `false` для неизвестного типа
-    /// запрещён (R9/AGENTS §5).
+    /// запрещён ([diag.fail-closed]/AGENTS §5).
     std::optional<bool> integerSignOf(TypeId id) const;
 
   private:

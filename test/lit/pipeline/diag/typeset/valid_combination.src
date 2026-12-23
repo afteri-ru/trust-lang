@@ -5,6 +5,6 @@
 # `- :Int32` сужает цепочку Int64 (Int32 строго уже её головного типа).
 v : Int32 := 7;
 x ::= :Int64 - :Int32 + :Float64;
-@main() := { @return 0; }
+@main() := { return 0; }
 
 # CHECK: int32_t v = 7;

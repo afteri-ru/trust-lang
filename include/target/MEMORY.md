@@ -18,15 +18,15 @@
 
 ## Facts and invariants
 
-- **⚠ Рантайм-символы: языковая идентичность и целевая проекция разделены (R37/R68):** `RuntimeSymbolId`,
+- **⚠ Рантайм-символы: языковая идентичность и целевая проекция разделены ([target.facts-owner]/[call.single-entity-and-axes]):** `RuntimeSymbolId`,
   имя в trust-коде и синтетический `DeclId` принадлежат нейтральному каталогу `analysis/builtin_catalog.hpp`;
   `target/runtime_symbols.hpp` владеет только целевыми C++-фактами (C++-символ, include-заголовки),
-  ключ — типизированный `RuntimeSymbolId` (не ordinal, R14; покрытие проверяется compile-time `static_assert`).
+  ключ — типизированный `RuntimeSymbolId` (не ordinal, [fact.no-ordinal-coupling]; покрытие проверяется compile-time `static_assert`).
   Кодоген получает C++-имя по `DeclId` через запись `BuiltinOp` (`CallableRegistry::builtinOpOf`) →
-  `RuntimeSymbolId` → `runtimeSymbolName`; второй копии C++-имени в `DeclCppFacts` нет (R1).
+  `RuntimeSymbolId` → `runtimeSymbolName`; второй копии C++-имени в `DeclCppFacts` нет ([fact.owner]).
 - **⚠ Узкий C++-класс строки (`std::string`) — целевой факт `target/cpp_string_class.hpp::isCppNarrowStringClass`;**
-  семантика не хардкодит C++-орфографию (R37).
-- **⚠ R63: C++-столбец операций представления — `target/representation_ops.hpp`:** ключ —
+  семантика не хардкодит C++-орфографию ([target.facts-owner]).
+- **⚠ [representation.operation-catalog]: C++-столбец операций представления — `target/representation_ops.hpp`:** ключ —
   `RepresentationOperation` нейтрального каталога `analysis/representation_operations.hpp` (второго перечня
   операций нет), per-operation запись поддержки (`cppRepresentationSupported`, все операции поддержаны);
   недостающая запись — `FAULT`; `ref_emit` проверяет поддержку через `EXPECT`. Целевые факты
@@ -38,19 +38,19 @@
   обязательные `#include`-директивы целевой функции (`requiredIncludesOf`, напр. `std::format` →
   `#include <format>`) — целевой факт, не языковая модель.
   повтор только с тем же значением; иная перезапись — `EXPECT` (ICE), а не тихая подмена символа.
-- **⚠ C++-факты вида ссылки (`RefType`) — `target` (R37):** `RefCppFacts` (шаблон-обёртка + include)
+- **⚠ C++-факты вида ссылки (`RefType`) — `target` ([target.facts-owner]):** `RefCppFacts` (шаблон-обёртка + include)
   засеваются `Pipeline` из `builtinRefCppSeed()` (ключ — `RefType` из `trust/type_state.hpp`;
   seed-проекции `cppTypeFactsFromSeed`/`seedBuiltinRefCppFacts` — единая точка для боевого и тестового
   засева); кодоген читает `TypeCppFacts::refCppTemplateOf`/`refIncludesOf` (через `TypeCppFactsView`),
   в `types` строк C++-имён обёрток нет. `refTypeCppName` получает `templateCpp` от вызывающего.
 
-- **⚠ Ширина символа и triple — целевые факты `TargetContract` (R1/R37):** `TargetContract` считает ОДИН раз
+- **⚠ Ширина символа и triple — целевые факты `TargetContract` ([fact.owner]/[target.facts-owner]):** `TargetContract` считает ОДИН раз
   `ParsedTriple` (`target/triple.hpp`: `llvm::Triple` — нормализация/arch/os/env; host при пустом
   `TargetInfo::triple` — `llvm::sys::getDefaultTargetTriple`). Ширина `wchar_t` — `TargetContract::osWcharWidth()`
   (Windows 16 / прочие 32 из единой X-macro `TRUST_TARGET_OS_TABLE`); `charWidthOf` читает её. Потребитель
   `syntax` НЕ классифицирует triple: `Context::targetOs/targetArch/targetTriple` отдают готовые строки, `@_TARGET_*`
   — проекции; классификация платформы — только здесь (второго хранилища/windows-детекции нет).
-- **⚠ `TargetInfo` — единственное представление целевой платформы (R1/R37/E20):** значения (triple/стандарт
+- **⚠ `TargetInfo` — единственное представление целевой платформы ([fact.owner]/[target.facts-owner]/[toolchain.outside-pipeline]):** значения (triple/стандарт
   C++/features/провайдер/устройство) считаются ОДИН раз при создании контракта
   (`pipeline/run/target_options.hpp` → ctor `TargetContract`) и хранятся у владельца; стадии бэкенда читают
   `RunServices::target().targetInfo()`, сборка — `Pipeline::targetContract().targetInfo()`. `TargetInfo::device`
@@ -65,7 +65,7 @@
   группы `kChars`/`kStrings` — код семейства; `wchar_t` платформенно-зависим (ширина — см. буллет о triple
   выше). Solver читает ширину через этот аксессор; при отсутствии C++-реализации — неинтерпретированный
   сорт (выдуманной ширины нет).
-- **⚠ `TypeCppFacts`/`DeclCppFacts`/`MethodDelegates` — единственные владельцы (R1):** адресация тип-фактов —
+- **⚠ `TypeCppFacts`/`DeclCppFacts`/`MethodDelegates` — единственные владельцы ([fact.owner]):** адресация тип-фактов —
   по каноническому ключу `TypeStore::cppFactsKeyOf` (чистый предикат в `types`); seed интринсиков засевает
   `Pipeline` из `builtinCppSeed()`, `hasUser` отличает пользовательскую реализацию от seed. Строка seed с
   `cppTemplate` (например `allocator → std::allocator`, `#include <memory>`) заполняет `CppTypeFacts::cppTemplate`. Читатели:
@@ -73,12 +73,12 @@
   семантики через `Context`. Второго хранилища нет. `DeclCppFacts` также владеет целевым фактом
   `bodyInHeader` («тело free-функции обязано быть в заголовке модуля»): вычисляется ОДИН раз
   C++-бэкендом (правило `bodyMustBeInModuleHeader`) при построении проекции заголовка (`pipeline`),
-  читается эмиссией заголовка (C++-плагин) через `bodyInHeaderOf` (R2/R39; второго пересчёта нет).
+  читается эмиссией заголовка (C++-плагин) через `bodyInHeaderOf` ([fact.single-derivation]/[backend.no-reanalysis]; второго пересчёта нет).
 - **⚠ Include значения-функции (`std::function`) — целевой факт контракта:** `TargetContract::functionValueIncludes()`;
   кодоген (`TypeCppFactsView::preprocIncludesOf`) читает только этот аксессор.
-- **⚠ C++-кодек имени — здесь, а не в языковой модели (R37/R5):** `cppOperatorName` (написание
+- **⚠ C++-кодек имени — здесь, а не в языковой модели ([target.facts-owner]/[fact.canonicalizer]):** `cppOperatorName` (написание
   `operator<sym>`) — единственная реализация C++-формата оператора; `cppOperatorGlyph` — единственный
-  владелец trust-глиф→C++-глиф для инфиксной эмиссии (R1). ЕДИНЫЙ источник обоих — X-macro таблица
+  владелец trust-глиф→C++-глиф для инфиксной эмиссии ([fact.owner]). ЕДИНЫЙ источник обоих — X-macro таблица
   `TRUST_CPP_OPERATOR_TABLE` (`cpp_name.cpp`), перечисляющая ТОЛЬКО операторы, чей C++-spelling отличается
   от `operator<symbol>` (множество операторов — `types`; второй таблицы target не хранит). Аксессоры —
   проекции: `operatorFormGlyph` (глиф `operator<>`; пусто ⇒ делегатор не генерируется) и `infixToken`
@@ -92,12 +92,12 @@
   эмитится именованный вызов `(obj)._dot_("name")`.
   `target` не знает `TypeId` (ребро `target→types` не вводится). Генерации суффиксов/манглинга имён
   нет: C++-имена различает C++-ABI.
-- **⚠ C++-примитив ПРОВЕРЯЕМОЙ арифметики — здесь (R37):** `cppOverflowBuiltin(ArithOverflowOp)`
+- **⚠ C++-примитив ПРОВЕРЯЕМОЙ арифметики — здесь ([target.facts-owner]):** `cppOverflowBuiltin(ArithOverflowOp)`
   (`__builtin_{add,sub,mul}_overflow`, GCC/Clang) — единственный владелец написания проверяемой формы
   `+ - *`/`+= -= *=`/`++ --` и защиты `INT_MIN / -1`; кодоген не хардкодит builtin. Встроенная
   целочисленная арифметика НЕ перегружаема (C++ не даёт `operator+` для int): примитив реализует ФОРМУ
   (`analysis::arithmeticGuardFormOf`), а не пользовательский оператор; форма — её целевая реализация.
-- **⚠ Форма доступа `[]` — целевой факт привязки (R37):** `MethodDelegates` хранит пару
+- **⚠ Форма доступа `[]` — целевой факт привязки ([target.facts-owner]):** `MethodDelegates` хранит пару
   `{cppName, SubscriptForm}` (`member-method`/`subscript`/`multidim-subscript`/`call`/`free-function`);
   форма выводится из spelling'а делегата (`operator[]`→subscript, `operator()`→call, `seq_at`→free-function,
   иное→member-method). Кодоген печатает форму ИЗ ПРИВЯЗКИ (`subscriptFormOf`) — компиляторных веток по
@@ -108,27 +108,27 @@
   `.src`-алиас `:std::vector ::- :Vector;` (`stdcpp/vector.src`). Резолверных спец-веток по `cppTemplate` нет;
   сравнение по целевому C++-имени запрещено (§3.C).
   `types` орфографию контейнеров не хранит.
-- **⚠ Целевой стандарт C++ — уровни из `target/cpp_standard.hpp` (R1/R37):** X-macro таблица
+- **⚠ Целевой стандарт C++ — уровни из `target/cpp_standard.hpp` ([fact.owner]/[target.facts-owner]):** X-macro таблица
   `TRUST_CPP_STANDARD_TABLE` (c++11..c++26) — ЕДИНСТВЕННЫЙ источник enum `CppStandard`, написания
   (`cppStandardSpelling`) и порядка (`cppStandardAtLeast`); `parseCppStandard` — парсер, `nullopt` при
   неизвестном. Stored value — строка `TargetInfo::cpp_standard` (round-trip в `build.conf -std=`),
   дефолт `kDefaultCppStandard` = `cppStandardSpelling(kDefaultCppStandardLevel)` (не дублируется).
   `TargetContract::cppStandardLevel()/supportsCppStandard()` — предикаты. Опция драйвера `--cpp-standard`
   заполняет `TargetInfo` (`target_options.hpp`, FAULT при неизвестном).
-- **⚠ Версии стандарта хардкодятся ТОЛЬКО для генератора (R1/R37):** каталог «генерируемая конструкция →
+- **⚠ Версии стандарта хардкодятся ТОЛЬКО для генератора ([fact.owner]/[target.facts-owner]):** каталог «генерируемая конструкция →
   мин. стандарт» — `target/cpp_features.hpp` (`CppFeature`, ЕДИНСТВЕННЫЙ источник). Требования
   стандарта у ВСЕГО ОСТАЛЬНОГО (заголовки/модули/библиотеки) объявляются ТОЛЬКО в `.src` соответствующих
   моделей через `@[cpp_std(...)@]` и проверяются ДИНАМИЧЕСКИ при загрузке/использовании имени. Таблицы
   «заголовок/библиотека → стандарт» в компиляторе НЕТ (запрещена).
-- **⚠ Каталог фич и декларативное требование стандарта (`target/cpp_features.hpp`, R37):** X-macro
+- **⚠ Каталог фич и декларативное требование стандарта (`target/cpp_features.hpp`, [target.facts-owner]):** X-macro
   `TRUST_CPP_FEATURE_TABLE` (CppFeature→min standard) — ЕДИНСТВЕННЫЙ источник (`cppFeatureMinStandard`).
   Внутренние конструкции кодогена (IfConsteval=C++23, StdFormat=C++20) и ПОЛЬЗОВАТЕЛЬСКОЕ/стандартное
-  требование `@[cpp_std("c++NN")@]` проверяет `semantic/verify/representation_checks` (R62); диагностики —
+  требование `@[cpp_std("c++NN")@]` проверяет `semantic/verify/representation_checks` ([codegen.not-validator]); диагностики —
   `SemanticCppStandardTooLow`/`SemanticCppStandardRemoved` (Error, fail-closed). Проверка `@[cpp_std@]` — на
   сайте вызова функции (в т.ч. нативный импорт) и при использовании типа. Кодоген лишь не эмитит метод с
   `@[cpp_std@]` выше целевого (`CppEmitContext::declaredCppStdOf`).
 
-- **⚠ Окно целевого стандарта у `@[include@]` + авто-вывод `@[cpp_std@]` (`target/cpp_include.hpp`, R37):**
+- **⚠ Окно целевого стандарта у `@[include@]` + авто-вывод `@[cpp_std@]` (`target/cpp_include.hpp`, [target.facts-owner]):**
   `@[include("hdr"[, "min"[, "removed"]])@]` — запись заголовка с ОКНОМ `[min,removed)` целевого стандарта:
   `#include` эмитится только если target ∈ окна (`cppIncludeActiveAt`; гейт — единый `recordRequiredInclude`
   и точки чтения атрибута: `TypeIncludeCollector::collectInclude`, `ScopeIntegrationGuard`, `namespace_scope`
@@ -136,16 +136,16 @@
   отсутствии окно ВЫВОДИТСЯ из `@[include@]` (`effectiveDeclStdWindow`) — дублирование `@[include@]+@[cpp_std@]`
   не нужно. Проверка `@[cpp_std@]` ТИПА — ТОЛЬКО при использовании: на интерфейсном проходе
   (`EmitModeState::interfaceEmit`, header-проход `generateHeaderToFile`) НЕ выполняется, иначе ре-экспорт
-  c++20-типа (`\std();` с `Iterator`/`AsyncTask`) отвергал бы программу под младшим стандартом (R37).
+  c++20-типа (`\std();` с `Iterator`/`AsyncTask`) отвергал бы программу под младшим стандартом ([target.facts-owner]).
 
 ## Decisions
 
 - **`TargetContract` — контракт C++-бэкенда, а не «единственной цели навсегда»:** платформенная часть
   (`TargetInfo`: triple/features/provider) отделена от C++-фактов (`DeclCppFacts`/`TypeCppFacts`/
   `MethodDelegates`/runtime symbols). LLVM-бэкенд вводит свой контракт с тем же портом `Context::target()`;
-  C++-факты он не наследует (E20/R37).
+  C++-факты он не наследует ([toolchain.outside-pipeline]/[target.facts-owner]).
 - Целевые C++-факты вынесены из `types`/`ast` в `target`: языковая модель
-  целевых фактов не хранит; `types` не зависит от `target` (R34); C++-рендеринг — `transpiler`.
+  целевых фактов не хранит; `types` не зависит от `target` ([component.acyclic-graph]); C++-рендеринг — `transpiler`.
 
 ## Relations
 

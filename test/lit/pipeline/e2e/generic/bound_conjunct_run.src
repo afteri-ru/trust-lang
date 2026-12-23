@@ -6,16 +6,16 @@
 # нет), поэтому тело лишь возвращает константу.
 \std();
 
-:IView ::= :Class{ v():Int32 := { @return 3; }; };
-:IView2 ::= :Class{ w():Int32 := { @return 4; }; };
+:IView ::= :Class{ v():Int32 := { return 3; }; };
+:IView2 ::= :Class{ w():Int32 := { return 4; }; };
 
-<T <~ (:IView, :IView2)> call(x:T):Int32 := { @return 1; };
+<T <~ (:IView, :IView2)> call(x:T):Int32 := { return 1; };
 
-:Impl ::= :Class{ v():Int32 := { @return 7; }; w():Int32 := { @return 8; }; };
+:Impl ::= :Class{ v():Int32 := { return 7; }; w():Int32 := { return 8; }; };
 
-@main() := { @print("r={}\n", call(:Impl())); @return 0; }
+@main() := { @print("r={}\n", call(:Impl())); return 0; }
 
-# C++-проекция: требования-методы конъюнкции проверяются семантикой (R66 — их может обеспечить
+# C++-проекция: требования-методы конъюнкции проверяются семантикой ([call.scope-aware-bounds] — их может обеспечить
 # свободная функция), поэтому C++-constraint для них не генерируется.
 # GEN: call(
 # GEN-NOT: requires(T p)

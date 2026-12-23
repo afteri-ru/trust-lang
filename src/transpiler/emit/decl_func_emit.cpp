@@ -156,13 +156,13 @@ bool DeclEmitter::resolveParamCppType(const FuncDecl& decl, const Parameter& par
     // Any (тип-имя из реестра), Void/None — "void". Const — const, type-pack — "...".
     std::string type;
     // Специализированная позиция читает представление из АКТИВНОЙ единицы (по позиции параметра);
-    // иначе — базовое представление слота (владелец факта — стадия `Optimize`, R39).
+    // иначе — базовое представление слота (владелец факта — стадия `Optimize`, [backend.no-reanalysis]).
     if (const std::optional<TypeId> unitRep = m_ectx.representationOfParameter(decl, position)) {
         auto repName = m_driver.m_names.emitTypeName(*unitRep);
         EXPECT(repName.has_value() && "specialized parameter representation must render a C++ name");
         type = std::move(*repName);
     } else if (auto rep = m_ectx.representationOf(&param)) {
-        // Представление слота (владелец факта — стадия `Optimize`, R39): выбор C++-типа
+        // Представление слота (владелец факта — стадия `Optimize`, [backend.no-reanalysis]): выбор C++-типа
         // параметра читается из факта; без факта — аннотация параметра/Any.
         auto repName = m_driver.m_names.emitTypeName(*rep);
         EXPECT(repName.has_value() && "parameter representation must render a C++ name");
@@ -177,7 +177,7 @@ bool DeclEmitter::resolveParamCppType(const FuncDecl& decl, const Parameter& par
         } else {
             const std::optional<std::string> resolved = m_driver.m_names.emitTypeNameForNode(param.m_type.get());
             if (!resolved) {
-                return false; // имени нет: диагностику уже выдал TypeNameResolver (R9: без сентинела "")
+                return false; // имени нет: диагностику уже выдал TypeNameResolver ([diag.fail-closed]: без сентинела "")
             }
             type = *resolved;
         }
@@ -267,6 +267,19 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
         m_ectx.m_declFacts.registerStackCheck(func_node, *guard);
     }
 
+    // Короткое имя класса-владельца: `owner` может быть квалифицирован (`N::C`, `Outer::Inner`)
+    // или нести аргументы шаблона-специализации (`Box<int32_t>`).
+    std::string memberShort;
+    if (!memberOwner.empty()) {
+        memberShort = std::string(memberOwner);
+        if (const std::size_t sep = memberShort.rfind("::"); sep != std::string::npos) {
+            memberShort.erase(0, sep + 2);
+        }
+        if (const std::size_t lt = memberShort.find('<'); lt != std::string::npos) {
+            memberShort.erase(lt);
+        }
+    }
+
     if (!cExportAlias.empty()) {
         // Model B(b): C-ABI-экспорт (`@[export("NAME")@]` без `::`) СОХРАНЯЕТ trust-производное
         // C++-имя (source) — модульный интерфейс/заголовок остаются согласованными, внутренняя
@@ -275,7 +288,7 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
                                           : m_ectx.cppName(trustName, sig.isEntry ? CppEntityKind::kEntry : CppEntityKind::kFunction);
         sig.cExportAsm = std::string(cExportAlias);
     } else if (nativeExport) {
-        // `@[export("a::b::c")@]` задаёт ПОЛНОЕ C++-имя символа (R53). Сегменты, уже открытые
+        // `@[export("a::b::c")@]` задаёт ПОЛНОЕ C++-имя символа ([antipatterns.forbidden]). Сегменты, уже открытые
         // объемлющей namespace-областью (`ns:: { ... }`), повторно НЕ открываются — иначе имя
         // вкладывалось бы само в себя (`namespace Sass { namespace Sass { … } }`).
         const CppQualifiedParts parts = splitCppName(native);
@@ -288,12 +301,12 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
         sig.namespaces = *remaining;
         sig.name = parts.name;
         sig.nativeExportCLinkage = cppLinkageOf(native) == CppLinkage::C;
-    } else if (isMember && !memberOwner.empty() && (trustName == memberOwner || trustName == "~" + std::string(memberOwner))) {
+    } else if (isMember && !memberShort.empty() && (trustName == memberShort || trustName == "~" + memberShort)) {
         // Конструктор/деструктор: C++-имя = имя класса (`Rect`) либо `~класс`, без типа возврата.
         sig.ctorDtor = true;
-        sig.name = (trustName.front() == '~' ? "~" : "") + std::string(utils::cppDeclName(memberOwner));
+        sig.name = (trustName.front() == '~' ? "~" : "") + std::string(utils::cppDeclName(memberShort));
     } else {
-        // Оператор: ТЕЛО живёт в именованной реализации под своим dunder-именем (R1). C++-оператор
+        // Оператор: ТЕЛО живёт в именованной реализации под своим dunder-именем ([fact.owner]). C++-оператор
         // (если существует) эмитится отдельным делегатором, который её вызывает (emitOperatorDelegator).
         if (func_node.m_isOperator) {
             sig.name = m_ectx.operatorImplName(trustName);
@@ -355,8 +368,10 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
 
     const bool skipForwardDefaults = func_node.hasBody() && m_ectx.m_declFacts.forwardFunctionDefaults.contains(sig.name);
     // Объявление публикуется заголовком модуля: default/аксессор уже там; повтор в .cppt запрещён C++.
-    const bool publishedByHeader =
-        !m_ectx.m_mode.forwardDeclOnly && (m_ectx.m_declFacts.isPublishedByHeader(&func_node) || m_ectx.m_declFacts.isDeclaredByHeader(&func_node));
+    // На проходе ИНТЕРФЕЙСА (interfaceEmit) объявление эмитится впервые (в т.ч. тело generic в заголовке
+    // при BodyEmitInHeaderGuard) — аксессоры обязаны попасть в заголовок вместе с ним.
+    const bool publishedByHeader = !m_ectx.m_mode.interfaceEmit && !m_ectx.m_mode.forwardDeclOnly &&
+                                   (m_ectx.m_declFacts.isPublishedByHeader(&func_node) || m_ectx.m_declFacts.isDeclaredByHeader(&func_node));
     const bool emitDefaults = emitTrustDefaults && !skipForwardDefaults && !suppressDefaults && !publishedByHeader;
 
     // Типовые параметры активируются ДО рендера ret/params (`:T` -> `T`), guard живёт до конца
@@ -464,7 +479,7 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
             const AstNodeBase* rawParam = (*func_node.m_params)[i].get();
             if (rawParam == nullptr || !rawParam->is<Parameter>()) {
                 // Контракт AST: параметр функции — Parameter. Иное — нарушение, а не повод
-                // подставить `Any` (подстановка без владельца факта запрещена, R9).
+                // подставить `Any` (подстановка без владельца факта запрещена, [diag.fail-closed]).
                 FAULT("function '{}' parameter #{} is not an argument node (AST contract)", func_node.text(), i);
             }
             const Parameter* paramNode = rawParam->as<Parameter>();
@@ -779,7 +794,7 @@ void DeclEmitter::emitOperatorDelegator(const FuncDecl& func_node, const Signatu
 void DeclEmitter::generateFuncDeclToFile(const FuncDecl& func_node, MapperFile output_idx, bool isMember, std::string_view memberOwner, bool suppressDefaults,
                                          bool qualifyMember) {
     // Специализация горячего пути: один HIR-узел эмитится как НЕСКОЛЬКО C++-функций (перегрузки по
-    // конкретным представлениям многовариантных параметров). HIR не клонируется (R16).
+    // конкретным представлениям многовариантных параметров). HIR не клонируется ([representation.single-entry]).
     const std::vector<representation::SpecializationUnit>* units = m_ectx.specializationsOf(&func_node);
     if (units == nullptr || units->empty()) {
         emitFuncDeclUnit(func_node, output_idx, isMember, memberOwner, suppressDefaults, qualifyMember);
@@ -1044,13 +1059,13 @@ void DeclEmitter::emitLambdaExpr(const FuncDecl& func_node) {
             const Parameter* p = (rawParam != nullptr && rawParam->is<Parameter>()) ? rawParam->as<Parameter>() : nullptr;
             if (p == nullptr) {
                 // Не-аргумент в списке параметров лямбды — нарушение контракта AST: диагностика
-                // (R9 — без молчаливой подстановки), параметр эмитится как Any (тип неизвестен).
+                // ([diag.fail-closed] — без молчаливой подстановки), параметр эмитится как Any (тип неизвестен).
                 FAULT("lambda parameter is not a valid argument node");
                 m_ectx.append(m_driver.m_names.anyTypeName());
                 continue;
             }
             if (isVariadicParamMarker(p)) {
-                // Единый с функциями признак вариадик-маркера (не сравнение текста, R9).
+                // Единый с функциями признак вариадик-маркера (не сравнение текста, [diag.fail-closed]).
                 m_ectx.append("...");
                 continue;
             }
@@ -1275,7 +1290,7 @@ std::string DeclEmitter::structuralRequirementExpression(const TypeReadModel& re
         }
         return "requires(" + params + ") { " + requirements + "}";
     }
-    // Требования-МЕТОДЫ структурной границы в C++-constraint НЕ переносятся (R66): требование
+    // Требования-МЕТОДЫ структурной границы в C++-constraint НЕ переносятся ([call.scope-aware-bounds]): требование
     // может быть обеспечено свободной функцией/расширением из лексической области объявления
     // ограниченной сущности (definition-site), которое невыразимо как member-requirement.
     // Источник истины — семантическая проверка границы (провайдер `BoundExtensionScope`);

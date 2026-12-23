@@ -310,7 +310,7 @@ bool SourceMapWriter::saveOutput(std::string_view outputDir) {
         FAULT("saveOutput: outputDir must not be empty");
         return false;
     }
-    // R40: артефакт без карты запрещён; no-op-режим допустим только для scratch-буфера.
+    // [artifacts.source-map]: артефакт без карты запрещён; no-op-режим допустим только для scratch-буфера.
     EXPECT(!mappingSuppressed() && "saveOutput: saving an output while source mapping is suppressed");
 
     if (m_outputs.empty()) {

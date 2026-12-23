@@ -6,6 +6,6 @@
     s: StrChar := "abc";
     it : IterRandomAccess<Char> := s.chars();
     s = "xyz";
-    @return 0;
+    return 0;
 }
 # CHECK: error: cannot change the owner 's' while dependent variable(s) 'it' are alive

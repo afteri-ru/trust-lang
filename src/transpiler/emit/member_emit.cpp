@@ -32,9 +32,9 @@
 namespace trust {
 
 // Целевая проекция member-вызова: C++-имя/форма (member или свободный делегат) по выбранному
-// владельцу/целевому контракту (`MethodDelegates`), R37/R68. Единая точка для обычного
+// владельцу/целевому контракту (`MethodDelegates`), [target.facts-owner]/[call.single-entity-and-axes]. Единая точка для обычного
 // member-вызова, явной instance-формы и альтернатив рантайм-диспетчера. Идентичность метода —
-// `DeclId` (R68): имя-ключ берётся из spelling объявления (`DeclNodeIndex`) либо из целевого
+// `DeclId` ([call.single-entity-and-axes]): имя-ключ берётся из spelling объявления (`DeclNodeIndex`) либо из целевого
 // факта `DeclCppFacts` (синтетические/builtin-вызовы); повторного поиска в `MethodTable` нет.
 ExprEmitter::MethodTargetProjection ExprEmitter::projectMethodTarget(TypeId objType, DeclId methodDecl, TypeId methodOwner) {
     CppEmitContext& ectx = m_ectx;
@@ -84,11 +84,11 @@ ExprEmitter::MethodTargetProjection ExprEmitter::projectMethodTarget(TypeId objT
 }
 
 ExprEmitter::CalleeProjection ExprEmitter::projectCallee(const CallSelection& selection) {
-    EXPECT(selection.callee.isValid() && "projectCallee: call selection has no callee identity (R68)");
+    EXPECT(selection.callee.isValid() && "projectCallee: call selection has no callee identity ([call.single-entity-and-axes])");
     CalleeProjection out;
     if (isQualifiedStaticCall(selection.axes)) {
         const TypeId owner = selection.methodOwner;
-        EXPECT(owner != INVALID_TYPE_ID && "projectCallee: qualified static call requires selection.methodOwner (R68)");
+        EXPECT(owner != INVALID_TYPE_ID && "projectCallee: qualified static call requires selection.methodOwner ([call.single-entity-and-axes])");
         if (owner == INVALID_TYPE_ID) {
             return out;
         }
@@ -201,7 +201,7 @@ ExprEmitter::FreeFunctionCalleeProjection ExprEmitter::projectFreeFunctionCallee
         return out;
     }
     // Встроенная операция-runtime-символ: C++-имя — целевой факт `target` по RuntimeSymbolId,
-    // выведенному из записи `Callable` по `DeclId` (без второго хранилища имени, R1/R37).
+    // выведенному из записи `Callable` по `DeclId` (без второго хранилища имени, [fact.owner]/[target.facts-owner]).
     if (const BuiltinOp* builtin = m_ectx.m_services.readTypes().callables().builtinOpOf(decl); builtin != nullptr && builtin->runtime().has_value()) {
         out.cppName = std::string(runtimeSymbolName(*builtin->runtime()));
         return out;
@@ -238,7 +238,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
     // Перегружаемый `.` (`_dot_`): семантика уже разрешила вызов; кодоген печатает готовый вызов
     // именованной реализации (в C++ `operator.` не существует): `(obj)._dot_("name")[ (args) ]`.
     if (isOperatorCall(n.selection.axes)) {
-        EXPECT(n.selection.callee.isValid() && "dot operator: operator selection has no DeclId (R68)");
+        EXPECT(n.selection.callee.isValid() && "dot operator: operator selection has no DeclId ([call.single-entity-and-axes])");
         const std::string cppOp = m_ectx.operatorCppName(spell::kMember, std::string_view{});
         EXPECT(!cppOp.empty() && "dot operator: missing C++ implementation name");
         const CallExpr* call = nullptr;
@@ -436,17 +436,17 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
 
     if (n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
         const auto& call = static_cast<const CallExpr&>(*n.m_right);
-        // R67: план закрытого рантайм-выбора по типу получателя (Variant/набор/закрытая
+        // [call.runtime-dispatch]: план закрытого рантайм-выбора по типу получателя (Variant/набор/закрытая
         // иерархия) — генерируемое ветвление с прямыми вызовами выбранных реализаций.
         if (call.runtimeDispatch.active()) {
             emitRuntimeDispatch(n, call);
             return;
         }
-        // `x.f(y)` разрешён как вызов свободной функции/расширения (R65): получатель — первый
+        // `x.f(y)` разрешён как вызов свободной функции/расширения ([call.single-resolver]): получатель — первый
         // bound-аргумент (общий путь печати аргументов и приведений), callee — квалифицированное
         // trust-имя выбранной функции. Класс/тип получателя не меняется.
         if (isFreeExtensionCall(call.selection)) {
-            // Свободная функция/расширение (R65): C++-имя проецируется по `selection.callee`
+            // Свободная функция/расширение ([call.single-resolver]): C++-имя проецируется по `selection.callee`
             // (`DeclId`) — native через target-факт объявления, trust через `DeclFacts`.
             const FreeFunctionCalleeProjection projection = projectFreeFunctionCallee(call.selection.callee);
             const bool nativeExtension = projection.native;
@@ -471,7 +471,8 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             // (`mi->key.name`): алиасы пользовательских типов наследуют реализацию цели; второе имя
             // builtin (`length`) — отдельная запись с собственной привязкой `.src`.
             // Форма и C++-имя метода — единая целевая проекция (member / свободный делегат,
-            // target-кодек имени), R37/R68. Идентичность выбранного метода — `selection.callee` (R68).
+            // target-кодек имени), [target.facts-owner]/[call.single-entity-and-axes]. Идентичность выбранного метода — `selection.callee`
+            // ([call.single-entity-and-axes]).
             const MethodTargetProjection methodTarget = projectMethodTarget(objType, call.selection.callee, call.selection.methodOwner);
             std::string native = methodTarget.callee;
             const bool freeForm = methodTarget.freeForm;
@@ -638,7 +639,7 @@ void ExprEmitter::visit_SafeField(const Binary& n) {
                    [&] { m_ectx.append("if (!__sf.has_value()) return " + *optCpp + "(); return " + *optCpp + "((*__sf)." + fname + ");"); });
 }
 
-// R67: закрытый рантайм-выбор по типу получателя. Диспетчер не является сущностью языка —
+// [call.runtime-dispatch]: закрытый рантайм-выбор по типу получателя. Диспетчер не является сущностью языка —
 // план на узле вызова (семантика) печатается как генерируемое ветвление; получатель
 // вычисляется ровно один раз (лямбда `emitSingleEval`).
 void ExprEmitter::emitRuntimeDispatch(const Binary& n, const CallExpr& call) {

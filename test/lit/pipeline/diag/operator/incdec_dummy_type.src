@@ -7,5 +7,5 @@
     x: Int32 := 0;
     _inc_(dummy: Int64): Int32 := { return x; };
 };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: error: operator '++' postfix form requires an 'Int32' dummy parameter

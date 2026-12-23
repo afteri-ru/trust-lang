@@ -15,7 +15,7 @@ namespace trust {
 namespace {
 
 /// Тестовый порт путей: один и тот же путь независимо от run-внутреннего FileIdx — проверяет,
-/// что сертификат адресует исходник путём, а не индексом загрузки (R3/R42).
+/// что сертификат адресует исходник путём, а не индексом загрузки ([fact.identity]/[determinism.reproducibility]).
 class FixedPathSites final : public verify::SiteNameResolver {
   public:
     [[nodiscard]] std::string pathOf(MapperRange /*range*/) const override { return "main.src"; }

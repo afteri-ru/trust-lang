@@ -366,7 +366,7 @@ void TypeResolution::recordTypeName(const AstNodeBase& node, TypeId type_id) con
     if (!node.is<IdentName>()) {
         return;
     }
-    // D4/R2: единый вход материализации (`materializeResolvedTypeId`): ровно один раз, иначе ICE.
+    // D4/[fact.single-derivation]: единый вход материализации (`materializeResolvedTypeId`): ровно один раз, иначе ICE.
     materializeResolvedTypeId(*node.as<IdentName>(), type_id);
 }
 
@@ -665,7 +665,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         return INVALID_TYPE_ID;
     }
     // Встроенный функциональный тип значения `:Function<:Ret, :P1, ..., :T...>` (return-first).
-    // `Function` — зарезервированное имя: без аргументов это ошибка, второй трактовки нет (R1).
+    // `Function` — зарезервированное имя: без аргументов это ошибка, второй трактовки нет ([fact.owner]).
     if (name == type_category::Function) {
         if (!it.isTemplate()) {
             m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticFunctionIsThe, type_node.range());
@@ -677,7 +677,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     // Встроенные структурные шаблоны: общий шаблонный путь ниже. Строки `:Str<...>` — единственное
     // ИНТЕРПРЕТИРУЕМОЕ исключение (семейство символа + дефолт аллокатора), поэтому имеют отдельную
     // ветку по IDENTITY маркера (не по строковому имени). `:Vector<...>`/`:Array<...>`/`:Optional<...>`/
-    // `std::pair<...>` — ОБЩИЙ путь (арность — факт `.src`-декларации, R37/R57).
+    // `std::pair<...>` — ОБЩИЙ путь (арность — факт `.src`-декларации, [target.facts-owner]/[naming.generic-vs-concrete]).
     if (it.isTemplate()) {
         auto& reg = m_registry;
         auto base = lookupTypeName(name);
@@ -712,7 +712,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                         // константное выражение (`(1+2)`) → узел-значение (compile-time значение,
                         // не тип). Тип параметра известен из объявления шаблона.
                         if (a->kind() == ParserToken::Kind::IntLiteral) {
-                            // Канонический десятичный текст: `4`/`0x4`/`0b100` → один TypeId (R3).
+                            // Канонический десятичный текст: `4`/`0x4`/`0b100` → один TypeId ([fact.identity]).
                             args.push_back(reg.interner().getOrCreateTemplateValueType(canonicalIntegerLiteral(requiredText(*a))));
                             continue;
                         }
@@ -770,9 +770,9 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                     return INVALID_TYPE_ID;
                 }
             }
-            // Арность и ГРАНИЦЫ типовых параметров (`<T:Bound>`) — ЕДИНЫЙ валидатор `validateTemplateArgs` (R2).
+            // Арность и ГРАНИЦЫ типовых параметров (`<T:Bound>`) — ЕДИНЫЙ валидатор `validateTemplateArgs` ([fact.single-derivation]).
             // Pack-аргументы record-шаблона отвергнуты выше → hasPackArg=false.
-            // R66: границы проверяются в лексической области объявления шаблона (definition-site).
+            // [call.scope-aware-bounds]: границы проверяются в лексической области объявления шаблона (definition-site).
             BoundExtensionScope templateScope(m_ctx.readTypes(), m_symbols, declarationNodeOf(*base));
             const BoundFreeExtensionProvider templateProvider = templateScope.provider();
             const TemplateArgValidation check =
@@ -780,10 +780,10 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
             if (reportTemplateArgViolation(check, args.size())) {
                 return INVALID_TYPE_ID;
             }
-            // Контекст инстанциации (R30/R50): диагностики внутри (лимит глубины, цикл, подстановка
+            // Контекст инстанциации ([diag.context-stack-owner]/[diag.expansion-provenance]): диагностики внутри (лимит глубины, цикл, подстановка
             // полей) идут с цепочкой Notes «in instantiation of …» + точкой запроса. Стек — у
             // владельца диагностики (`diag`), а не в AST/узле.
-            // ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА шаблона (R59: `@[comptime@] ok := K <op> :P;`): кандидат —
+            // ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА шаблона ([type-param.bound-single-clause]: `@[comptime@] ok := K <op> :P;`): кандидат —
             // типовой параметр → подставляем аргумент и вычисляем ЕДИНЫМ вычислителем отношений
             // (тело шаблона анализируется ОДИН раз с абстрактным параметром; здесь — пересчёт).
             if (const std::vector<TemplateCondition>& conditions = reg.templateConditionsOf(*base); !conditions.empty()) {
@@ -837,7 +837,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         // Хвостовые опущенные аргументы заполняются ОБЪЯВЛЕННЫМИ дефолтами внутри
         // `getOrCreateNativeTemplateType` (единая точка в `types`).
         // ЕДИНАЯ валидация арности native-шаблона: арность — ФАКТ объявленных типовых параметров
-        // (`nativeTemplateParamsOf`, R1), не хардкод имён в компиляторе. Применяется ко ВСЕМ
+        // (`nativeTemplateParamsOf`, [fact.owner]), не хардкод имён в компиляторе. Применяется ко ВСЕМ
         // native-шаблонам (Vector/Array/Optional/pair/пользовательские). Строки `:Str` — ветка выше
         // (семейство+аллокатор); пакетные шаблоны фиксированную арность не объявляют → пропуск;
         // pack-аргумент в позиции — арность не проверяем.
@@ -848,8 +848,8 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
             }
             const auto& declaredParams = trend.store().nativeTemplateParamsOf(trend.store().desugaredTypeId(*base));
             const auto& declaredDefaults = trend.store().nativeTemplateDefaultsOf(trend.store().desugaredTypeId(*base));
-            // Арность (с учётом дефолтов `<Elem, Alloc = allocator<Elem>>`) и ГРАНИЦЫ — ЕДИНЫЙ валидатор (R2).
-            // R66: definition-site провайдер из области объявления шаблона.
+            // Арность (с учётом дефолтов `<Elem, Alloc = allocator<Elem>>`) и ГРАНИЦЫ — ЕДИНЫЙ валидатор ([fact.single-derivation]).
+            // [call.scope-aware-bounds]: definition-site провайдер из области объявления шаблона.
             BoundExtensionScope templateScope(trend, m_symbols, declarationNodeOf(*base));
             const BoundFreeExtensionProvider templateProvider = templateScope.provider();
             const TemplateArgValidation check = validateTemplateArgs(trend, declaredParams, declaredDefaults, args, hasPackArg, &templateProvider);
@@ -858,7 +858,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
             }
         }
         // Общий нативный шаблон (`std::pair`, `Vector`/`Array` через алиас `:std::vector`/`:std::array`):
-        // идентичность — ЯЗЫКОВОЙ ключ (абстрактный шаблон `*base` + аргументы), НЕ C++-имя (R37/§3.C);
+        // идентичность — ЯЗЫКОВОЙ ключ (абстрактный шаблон `*base` + аргументы), НЕ C++-имя ([target.facts-owner]/§3.C);
         // C++-имя/include — целевые факты абстрактного шаблона (on-use). Унификация `std::vector<T>` ≡
         // `:Vector<T>` идёт через алиас `:std::vector ::- :Vector;` (в `.src`), без спец-ветки по cppTemplate.
         const TypeId instanceType = reg.interner().getOrCreateNativeTemplateType(*base, std::move(args));
@@ -1052,7 +1052,7 @@ TypeId TypeResolution::buildLambdaValueType(const FuncDecl& func_node) const {
         return signature;
     }
     // Generic-лямбда: НОМИНАЛЬНЫЙ closure-тип (именованный closure-класс с шаблонным operator() в C++).
-    // Устойчивая идентичность — `DeclId` лямбды (R23, назначается до семантики и переживает клон).
+    // Устойчивая идентичность — `DeclId` лямбды ([identity.declaration-determinism], назначается до семантики и переживает клон).
     const DeclId declId = func_node.declId();
     EXPECT(declId.isValid() && "generic lambda closure type requires a declaration id");
     return m_registry.interner().getOrCreateClosureType(signature, declId.value());
@@ -1096,7 +1096,7 @@ void TypeResolution::coerceTemplateCtor(AstNodeBase* init, TypeId target) const 
     }
     // Native-шаблон (Iterator<T>): цель - его инстанциация с тем же C++-шаблоном.
     if (reg.read().store().isNativeTemplateType(calleeType) && reg.read().store().isNativeTemplateType(target)) {
-        // Языковая идентичность (абстрактный шаблон `templateOf`, R37): совпадение abstract-шаблонов.
+        // Языковая идентичность (абстрактный шаблон `templateOf`, [target.facts-owner]): совпадение abstract-шаблонов.
         if (reg.read().store().nativeTemplateOwner(target) != reg.read().store().nativeTemplateOwner(calleeType)) {
             return;
         }

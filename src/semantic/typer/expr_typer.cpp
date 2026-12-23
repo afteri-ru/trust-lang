@@ -88,7 +88,7 @@ TypeId ExprTyper::dictFieldTypeOf(const Binary& access) const {
 void ExprTyper::typeMethodCall(Binary& n) {
     // ОТДЕЛЬНЫЙ вход типизатора (мимо `typeExpr`): member-call приходит из `AccessResolver`
     // напрямую. Ожидаемый тип потребляется здесь ОДИН раз на узел; маршрутизация MemberAccess
-    // через `typeExpr` сняла бы цель раньше и потеряла её для method-типера (R1).
+    // через `typeExpr` сняла бы цель раньше и потеряла её для method-типера ([fact.owner]).
     const std::optional<TypeId> expected = m_actx.state().takeExpectedType(&n);
     m_method_call->typeMethodCall(n, expected.value_or(INVALID_TYPE_ID));
 }

@@ -1,6 +1,6 @@
 // test/unit/ast/type_access_test.cpp - unit-тесты типизированного доступа к AST без RTTI
 // (AstNodeBase::is<T>()/as<T>()) и типизированного доступа к trust-контрактам
-// (trustContracts()/hasTrustProperty()) - R1.
+// (trustContracts()/hasTrustProperty()) - [fact.owner].
 
 #include "ast/ast_nodes.hpp"
 #include "ast/trust_prop.hpp"

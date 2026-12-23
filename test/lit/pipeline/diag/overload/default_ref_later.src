@@ -1,9 +1,9 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Default может ссылаться только на ПРЕДЫДУЩИЕ параметры (не на себя/последующие).
-f(a:Int32 = b, b:Int32 = 1):Int32 := { @return a + b; };
+f(a:Int32 = b, b:Int32 = 1):Int32 := { return a + b; };
 @main() := {
     @print("{}\n", f());
-    @return 0;
+    return 0;
 }
 # CHECK: default value for parameter 'a' may reference only parameters declared before it

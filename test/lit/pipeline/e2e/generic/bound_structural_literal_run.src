@@ -8,14 +8,14 @@
 
 :Dog ::= :Class{ n:Int32 := 5; };
 
-<T ~~ ( n: Int32, )> getN(x:T):Int32 := { @return x.n; };
-<T ~~ :Dog> getN2(x:T):Int32 := { @return x.n; };
+<T ~~ ( n: Int32, )> getN(x:T):Int32 := { return x.n; };
+<T ~~ :Dog> getN2(x:T):Int32 := { return x.n; };
 
 @main():Int32 := {
   d := :Dog();
   @print("n={}\n", getN(d));
   @print("n2={}\n", getN2(d));
-  @return 0;
+  return 0;
 }
 
 # GEN: bound_structural_literal_run_main_(

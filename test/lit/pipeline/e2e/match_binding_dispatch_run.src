@@ -5,17 +5,17 @@
 # суженный статический тип (без пользовательского `~>`/каста), одна проверка на ветку.
 \std();
 
-:Node ::= :Class{ @[virtual@] kind(): Int32 := { @return 0; }; };
-:Number ::= :Node{ val: Int32 := 0; kind(): Int32 := { @return 1; }; };
-:Text ::= :Node{ len: Int32 := 0; kind(): Int32 := { @return 2; }; };
+:Node ::= :Class{ @[virtual@] kind(): Int32 := { return 0; }; };
+:Number ::= :Node{ val: Int32 := 0; kind(): Int32 := { return 1; }; };
+:Text ::= :Node{ len: Int32 := 0; kind(): Int32 := { return 2; }; };
 
 visit(n: @[reftype("ref")@] Node): Int32 := {
     [ n ] ~ {
-        [ num:Number ] --> { @return num.val + num.kind(); };
-        [ txt:Text ] --> { @return txt.len + txt.kind(); };
-        [ other:Node ] --> { @return other.kind(); };
+        [ num:Number ] --> { return num.val + num.kind(); };
+        [ txt:Text ] --> { return txt.len + txt.kind(); };
+        [ other:Node ] --> { return other.kind(); };
     };
-    @return 0;
+    return 0;
 };
 
 @main(): Int32 := {
@@ -25,7 +25,7 @@ visit(n: @[reftype("ref")@] Node): Int32 := {
     b.len = 10;
     c: Node := Node();
     @print("{}\n", visit(a) + visit(b) + visit(c));
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая.

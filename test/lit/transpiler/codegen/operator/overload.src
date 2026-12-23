@@ -14,7 +14,7 @@
     b := p == 2:Int64;
     c := p[3:Int32];
     d := p[4:Int64];
-    @return 0;
+    return 0;
 }
 # CHECK: bool operator==(int32_t o)
 # CHECK: bool operator==(int64_t o)

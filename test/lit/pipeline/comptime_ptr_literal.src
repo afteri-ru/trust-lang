@@ -6,4 +6,4 @@
 # инициализация. Внимание: указатель теряет длину; для comptime-таблиц предпочтителен `StrSpan`.
 \std();
 @[comptime@] P : @[reftype("ptr")@] @[const@] Char := "abc";
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };

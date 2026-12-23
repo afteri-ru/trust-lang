@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %compile-only 'TD=%t.dir2 && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 #
-# R68: перегруженный native-импорт, включающий generic-перегрузку: выбор идёт единым
+# [call.single-entity-and-axes]: перегруженный native-импорт, включающий generic-перегрузку: выбор идёт единым
 # конвейером `resolveCallSite`; C++-имя native-символа не манглируется, вывод — `std::max`.
 \std();
 @[include("<algorithm>")@]
@@ -10,7 +10,7 @@ pickMax(a: Int32, b: Int32): Int32 := %std::max...;
 @main(): Int32 := {
     a : Int32 := pickMax(3, 7);
     b : Float64 := pickMax(1.5, 2.5);
-    @return a;
+    return a;
 };
 
 # GEN: std::max(

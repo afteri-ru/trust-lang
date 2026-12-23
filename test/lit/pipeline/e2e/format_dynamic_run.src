@@ -10,7 +10,7 @@
     f: StrChar := "{} {}";
     r := f(1, "x");
     @print("{}\n", r);
-    @return 0;
+    return 0;
 };
 # GEN: trust::formatDynamic(f, trust::printArg(1), trust::printArg("x"))
 # CHECK: 1 x

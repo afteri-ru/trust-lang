@@ -3,7 +3,7 @@
 # Контракт факта «представление значения» живёт в отдельном header-only компоненте `representation`
 # (кодоген зависит от контракта, а не от анализа). Зоны анализа — в `analysis/`
 # (binding → eligibility/декларация → usage → eligibility/факты → decision → materialize);
-# фаза `Optimize` конвейера только вызывает стадию (R19). Вход — HIR + семантика + hotness.
+# фаза `Optimize` конвейера только вызывает стадию ([pipeline.declarative]). Вход — HIR + семантика + hotness.
 
 trust_component(optimize
     INTERNAL_DIRS analysis

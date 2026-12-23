@@ -13,7 +13,7 @@
 namespace trust {
 namespace {
 
-// Целевой контракт — данные владельца `TargetContract` (R37/E20): значения считаются один раз из
+// Целевой контракт — данные владельца `TargetContract` ([target.facts-owner]/[toolchain.outside-pipeline]): значения считаются один раз из
 // нейтральной модели опций и хранятся у владельца; стадии получают невладеющую ссылку на контракт.
 TEST(TargetContract, DefaultValues) {
     const TargetContract contract;
@@ -31,23 +31,23 @@ TEST(TargetContract, OwnerStoresValuesFromOptions) {
 }
 
 TEST(TargetDevice, DefaultsToCpu) {
-    // Целевое устройство — целевой факт (R37): default `cpu` при отсутствии опции.
+    // Целевое устройство — целевой факт ([target.facts-owner]): default `cpu` при отсутствии опции.
     const TargetInfo info = targetInfoFromOptions(PipelineOpts{});
     EXPECT_EQ(info.device, "cpu");
 }
 
 TEST(TargetDevice, FollowsNeutralOption) {
-    // Значение нейтральной опции драйвера переносится в целевой контракт (единственная точка, R37).
+    // Значение нейтральной опции драйвера переносится в целевой контракт (единственная точка, [target.facts-owner]).
     PipelineOpts opts;
     opts.target_device = "gpu";
     EXPECT_EQ(targetInfoFromOptions(opts).device, "gpu");
 }
 
 TEST(TargetContract, StageRequestReferencesOwner) {
-    // Контракт — невладеющая ссылка на владельца значений, а не копия его фактов (R1/R37):
+    // Контракт — невладеющая ссылка на владельца значений, а не копия его фактов ([fact.owner]/[target.facts-owner]):
     // единственный путь чтения у стадии — порт прогона (`RunServices::target()`).
     static_assert(std::is_same_v<decltype(std::declval<RunServices>().target()), const TargetContract&>,
-                  "RunServices must expose the target contract owner reference (R1/R37)");
+                  "RunServices must expose the target contract owner reference ([fact.owner]/[target.facts-owner])");
 }
 
 } // namespace

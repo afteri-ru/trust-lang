@@ -2,7 +2,7 @@
 
 # Closure-тип не имеет C++-имени для trust-тега носителя `:Any` — явная семантическая ошибка.
 @main() := {
-    f := <T> [](x: T): T { @return x; };
+    f := <T> [](x: T): T { return x; };
     z : Any := f;
 }
 # CHECK: error: a closure type cannot be converted to ':Any' (no C++ type name)

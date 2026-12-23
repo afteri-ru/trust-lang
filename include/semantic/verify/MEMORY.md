@@ -47,7 +47,7 @@
   `boundArguments` без `nullptr`-значений (кроме агрегатной формы); `RuntimeDispatchAlternative::resolution`
   — те же инварианты template-аргументов.
 - **⚠ `verifyTypedAst` не видит тел импортированных модулей:** `ModuleNode` объявлен `AST_NO_SLOTS`,
-  обход идёт по `children()`; инварианты формы импортируемых record проверяются в точке записи (R13).
+  обход идёт по `children()`; инварианты формы импортируемых record проверяются в точке записи ([write-point-check]).
 - **⚠ `format_check` не хранит проекцию `TChar`:** `TChar` — builtin БЕЗ встроенного C++-имени. `%ls`
   совместим только при фактической проекции `wchar_t`, которую даёт владелец целевых фактов
   (`TargetContract::typeCppFacts()`, ключ `TypeStore::cppFactsKeyOf`); аксессор —
@@ -86,7 +86,7 @@
   мутирующего метода на const-приёмнике, в т.ч. неявном `this`), 12525 (запись непомеченного поля).
   `writtenReceiverFields` хранит пару `{fieldDecl, writeRange}` (место записи — для диагностики);
   поле явного `self.<field>`/`$0.<field>` находит `receiverFieldOf` по `IdentName::resolvedDecl`,
-  который материализует `AccessResolver` через `findFieldAccess` (R1) — не полагаться на его пустоту.
+  который материализует `AccessResolver` через `findFieldAccess` ([fact.owner]) — не полагаться на его пустоту.
   На const-ОБЪЕКТЕ — только const-методы (владелец — `semantic/typer/method_call_typer`, код 12524).
 - **⚠ Единственный SCC, мемоизированный в графе:** `AstCallGraph::components()` считает Tarjan ОДИН раз
   (`m_components`) и отдаёт const-ref; обе решётки (`solve`/`analyzeThreadSafety`) и признак рекурсии
@@ -96,7 +96,7 @@
   Пути выхода — структурный анализ (`exitsOfNode`): `try` имеет обработчик (пойманный бросок продолжает
   выполнение ПОСЛЕ блока — иначе ложный noreturn); именованный исход `%| value |%` (`ReturnStmt`) —
   возврат, неименованный (`ThrowStmt`) — бросок. Владелец
-  метода (`MethodOwner`) — поле `FunctionRecord` (R14: нет второго контейнера по тому же `FuncDecl*`).
+  метода (`MethodOwner`) — поле `FunctionRecord` ([fact.no-ordinal-coupling]: нет второго контейнера по тому же `FuncDecl*`).
 - **⚠ Эффекты «внешних» данных разделены по ПРОИСХОЖДЕНИЮ (C++-контракт `func_const`):**
   `Target::Receiver` — приёмник (`$0`/поля this), `Target::RefArg` — pointer-like значение
   (ссылочный параметр, reference-like локальный handle, ссылочный захват). `Summary` хранит
@@ -119,7 +119,7 @@
   Для строкового литерала-вызова способ выводится по СОДЕРЖИМОМУ (`%...` vs `{...}`/`{$name}`), при
   неоднозначности — диагностика с требованием явного атрибута `@[format("printf")@]`/`@[format@]` на литерале;
   выбранный способ — обычный callee в `CallSelection` (`std::format` — синтетическое объявление
-  с целевыми C++-фактами, либо runtime-функции `formatPrintf`/`formatDynamic`, R68); атрибут `attr::Format` на узел вызова НЕ копируется (единственный факт — запись, R1/R68),
+  с целевыми C++-фактами, либо runtime-функции `formatPrintf`/`formatDynamic`, [call.single-entity-and-axes]); атрибут `attr::Format` на узел вызова НЕ копируется (единственный факт — запись, [fact.owner]/[call.single-entity-and-axes]),
   гейт C++20 в `representation_checks` читает выбранный callee (`kFormatDynamic` и `std::format` — C++20; `kFormatPrintf` — без гейта; `@print`/`@eprint` — по выбранному runtime-символу `kTrustPrint`/`kTrustPrintErr`). Недостаток аргументов/тип/
   индекс/имя/синтаксис — `Error` (`DiagId::Format`); избыток/неиспользованные аргументы — `Warning`
   (`DiagId::FormatExtraArgs`, `-Wformat-extra-args`), как в C printf/`std::format` (лишние аргументы

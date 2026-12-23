@@ -4,16 +4,16 @@
 # RUN: %run-if-full 'cd $TD && %trust -q -fno-runtime-type-info -fno-method-tables --temp-dir $TD -o $TD/app %s'
 # RUN: %run-if-full '$TD/app > %t.run.out && %FileCheck %s <%t.run.out'
 #
-# R67: индексный рантайм-выбор набора-значения независим от метаданных динамической
+# [call.runtime-dispatch]: индексный рантайм-выбор набора-значения независим от метаданных динамической
 # идентичности и работает при `-fno-runtime-type-info`/`-fno-method-tables`. Реализации —
 # type-scope расширения в областях имени типов-альтернатив.
 \std();
 
 Int32:: {
-    m(x: Int32): Int32 := { @return x + 1; };
+    m(x: Int32): Int32 := { return x + 1; };
 };
 Str:: {
-    m(x: StrChar): Int32 := { @return 10; };
+    m(x: StrChar): Int32 := { return 10; };
 };
 
 @main(): Int32 := {
@@ -21,7 +21,7 @@ Str:: {
     @print("{} ", v.m());
     v = "s";
     @print("{}\n", v.m());
-    @return 0;
+    return 0;
 }
 
 # GEN: switch (__td.index())

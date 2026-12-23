@@ -1,7 +1,7 @@
 // trust/runtime_help.hpp - справка по системным опциям рантайма (`--trust:`).
 // Delivery: package file `include/trust/runtime_help.hpp` inside share/trust/stdlib.trust (via -Istdlib/include).
 //
-// ВЫНЕСЕНО из `trust/args.hpp` (R37/R47): справка НЕ зависит от Dict/Any/string_view и должна
+// ВЫНЕСЕНО из `trust/args.hpp` ([target.facts-owner]/[target.executability]): справка НЕ зависит от Dict/Any/string_view и должна
 // инклудиться безусловной main-обёрткой без аргументов (её ветвь не разбирает аргументы). Вынос
 // убирает из графа минимальной программы `args.hpp` -> `dict.hpp` -> `any.hpp` (std::any/std::variant,
 // C++17), поэтому программа БЕЗ разбора аргументов компилируется под C++11.

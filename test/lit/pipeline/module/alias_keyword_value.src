@@ -8,7 +8,7 @@
 //--- main.src
 \lib(K);
 alias K as kk;
-@main():Int32 := { @return kk - 5; };
+@main():Int32 := { return kk - 5; };
 
 //--- lib.src
 \lib;

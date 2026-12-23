@@ -6,7 +6,7 @@
 \std();
 
 @[coroutine@]  plain_value():Int32 := {
-    @return 1;
+    return 1;
 };
 
 @main() := { print("x"); }

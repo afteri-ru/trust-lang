@@ -10,7 +10,7 @@
 Header-only: примитивы позиций и идентификаторов файлов, параметризованные **тегом пространства** —
 builder-space `MapperFile` vs reader-space `ReaderFile`. Используется `diag` и всеми, кто оперирует
 файлами/позициями. Зоны: strong-type идентичности модуля (`ModuleIndex`) и объявления (`DeclId`: `ownerHash`
-модуля + ordinal; R23); единая формула C++-имени модуля (encoder + `ModuleNameLookup`) — см. Facts.
+модуля + ordinal; [identity.declaration-determinism]); единая формула C++-имени модуля (encoder + `ModuleNameLookup`) — см. Facts.
 Зависит только от `utils`; нижестоящих компонентов нет.
 
 ## Facts and invariants
@@ -29,7 +29,7 @@ builder-space `MapperFile` vs reader-space `ReaderFile`. Используетс�
   `stdlib.hppt`/`stdlib.cppt` общей формулой. Повторять формулу/расширения вне владельца запрещено.
 - **`ModuleNameLookup` — невладеющий провайдер** логического имени; реализация — `ModuleResolver`.
 - **⚠ `DeclNodeIndex` (`decl_node_index.hpp`) — производный индекс `DeclId → узел`:** заполняется
-  владельцем `DeclId` (`assignDeclarationIds`); хранится в `Context` один прогон, ASТ не копирует (R1).
+  владельцем `DeclId` (`assignDeclarationIds`); хранится в `Context` один прогон, ASТ не копирует ([fact.owner]).
   Адресация default-выражений объявления по id — только через него.
 - **⚠ `DeclId`-домен — 32-битный хеш логического имени:** два РАЗНЫХ имени могут дать один
   `ownerHash`, а это молчаливое слияние ключей `DeclCppFacts` двух модулей. Коллизию проверяет

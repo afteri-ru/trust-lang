@@ -6,12 +6,12 @@
 
 //--- main.src
 \lib(h);
-@main():Int32 := { @return h(); };
+@main():Int32 := { return h(); };
 
 //--- lib.src
 \lib;
 __:: {
-    h():Int32 := { @return 5; };
+    h():Int32 := { return 5; };
 };
 
 # CHECK: error:

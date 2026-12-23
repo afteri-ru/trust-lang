@@ -3,8 +3,8 @@
 
 # Дополнительные контексты целевого типа: присваивание в явно-типизированную переменную/поле,
 # явный каст `:T(expr)`, аргумент вызова с конкретным типом параметра.
-<T> make(a: Int32): T := { @return a; };
-intake(x: Int32): Int32 := { @return x; };
+<T> make(a: Int32): T := { return a; };
+intake(x: Int32): Int32 := { return x; };
 :Holder ::= :Class{ v: Int32 := 0; };
 
 @main(): Int32 := {
@@ -14,7 +14,7 @@ intake(x: Int32): Int32 := { @return x; };
     h.v = make(2);
     s : Int32 := :Int32(make(3));
     t : Int32 := intake(make(4));
-    @return 0;
+    return 0;
 }
 
 # GEN: make<int32_t>(static_cast<int32_t>(1))

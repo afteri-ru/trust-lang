@@ -29,7 +29,7 @@ namespace trust {
 
 /// Поведенческие режимы кодогена (владелец флагов — `transpiler`). ЕДИНСТВЕННАЯ точка разрешения
 /// `-foverflow-check`/`-fcomments`/`-Wbacktrace` из `Options`: потребители (кодоген, стадии
-/// бэкенда) получают значения ДАННЫМИ (R39), а не читают `diag::Options` сами.
+/// бэкенда) получают значения ДАННЫМИ ([backend.no-reanalysis]), а не читают `diag::Options` сами.
 [[nodiscard]] analysis::BehavioralModes codegenModes(analysis::BehavioralModes modes, const Options& opts);
 
 /// CppTranspiler - генератор C++ кода из AST (exhaustive consumer, см. ast/kind_dispatch.hpp).
@@ -56,10 +56,10 @@ class CppTranspiler {
     /// Генерация заголовка модуля (`<enc>.hppt`): `#pragma once`, `#include` заголовков
     /// РЕЭКСПОРТИРУЕМЫХ модулей (umbrella) и экспорт-набор БЕЗ автоматического namespace модуля
     /// (прототипы функций, extern-переменные, определения экспортных типов).
-    /// `exports` — объявления экспорт-набора; сопоставление с HIR по `DeclId` (R23, клон сохраняет id);
+    /// `exports` — объявления экспорт-набора; сопоставление с HIR по `DeclId` ([identity.declaration-determinism], клон сохраняет id);
     /// `moduleIncludes` — имена `.hppt` пакетов-владельцев реэкспортируемых модулей.
     /// `preamble` — первый модуль агрегированного пакетного заголовка (баннер + `#pragma once` один раз).
-    /// Source-map: диапазоны ОБЪЯВЛЕНИЙ принадлежат заголовочному артефакту (R40; `.cppt` мапит
+    /// Source-map: диапазоны ОБЪЯВЛЕНИЙ принадлежат заголовочному артефакту ([artifacts.source-map]; `.cppt` мапит
     /// тела/инициализаторы и name-mapping) — файл и `.mapt` пишет оркестратор тем же путём,
     /// что `.cppt`.
     void generateHeaderToFile(const HirModule& hir, MapperFile output_idx, ModuleIndex module, const std::vector<AstNodePtr>& exports,
@@ -123,7 +123,7 @@ class CppTranspiler {
     /// типу-владельцу (`trust::ref_from_value<Owner>(<value>)`); иначе — обычная эмиссия.
     void emitValueForTarget(const AstNodeBase* value, TypeId target);
 
-    /// Единый предикат «значение → владеющая ссылка `shared` (включая guarded)» (A2/R1): цель —
+    /// Единый предикат «значение → владеющая ссылка `shared` (включая guarded)» (A2/[fact.owner]): цель —
     /// ссылочный вид оси shared, а тип источника НЕ является ссылкой `shared` (иначе — копия/
     /// ковариантный upcast). Единственный владелец правила обёртки значения: используется эмиссией
     /// возврата/объявления/элемента/optional-присваивания. Второго места вычисления этого правила нет.
@@ -156,7 +156,7 @@ class CppTranspiler {
 
     /// Рендер значения в позиции ЦЕЛЕВОГО типа `target` в строку (для инициализаторов статических
     /// членов — иначе владеющая ссылка `shared`/value-обёртка не получила бы каноническую фабрику).
-    /// Тот же scratch-механизм, что у `renderExprToString`, но через ЕДИНЫЙ `emitValueForTarget` (A2/R1).
+    /// Тот же scratch-механизм, что у `renderExprToString`, но через ЕДИНЫЙ `emitValueForTarget` (A2/[fact.owner]).
     [[nodiscard]] std::string renderValueForTargetToString(const AstNodeBase* value, TypeId target);
 
     /// Генерация тела блока (Sequence/ScopeBlock/ModuleNode): обход m_body.
@@ -341,7 +341,7 @@ class CppTranspiler {
     std::vector<std::string> m_macroGuardNames;
 
     /// Транзиентные факты эмиссии (`DeclFacts`/аккумуляторы) живут РОВНО одну единицу: повторный
-    /// `generate*` тем же объектом собрал бы устаревшие факты (R1/E6) — это ICE, а не второй прогон.
+    /// `generate*` тем же объектом собрал бы устаревшие факты ([fact.owner]/[transpiler.read-only-accessors]) — это ICE, а не второй прогон.
     bool m_hasEmitted = false;
     /// Потребности в runtime-дескрипторах/таблицах/именах (из планов HIR).
     RuntimeMetadataNeed m_runtimeMetadataNeed = RuntimeMetadataNeed::kNone;

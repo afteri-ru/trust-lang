@@ -10,5 +10,5 @@ safeHelper(): Void := { };
 @main():Int32 := {
     t : PThread := PThread::spawn(ThreadJob::create(&safeHelper));
     t.join();
-    @return 0;
+    return 0;
 };

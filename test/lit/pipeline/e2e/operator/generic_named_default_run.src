@@ -14,7 +14,7 @@
 @main():Int32 := {
     g : G := :G();
     @print("{} {} {} {}\n", g(.b = 2, .a = :Int32(1)), g(1), g[.b = 7, .a = :Int32(2)], g[1]);
-    @return 0;
+    return 0;
 }
 # GEN: generic_named_default_run_main_(
 # CHECK: 2 10 8 6

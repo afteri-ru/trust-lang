@@ -5,15 +5,15 @@
 # `:Any`-образец — catch-all для номинальной проверки (в т.ч. для не-`:Any` scrutinee).
 \std();
 
-:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
+:Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
 :Derived ::= :Base{ };
 
 classify(n: @[reftype("ref")@] Base): Int32 := {
     [ n ] ~ {
-        [ d:Derived ] --> { @return 2; };
-        [ b:Base ] --> { @return 1; };
+        [ d:Derived ] --> { return 2; };
+        [ b:Base ] --> { return 1; };
     };
-    @return 0;
+    return 0;
 };
 
 @main(): Int32 := {
@@ -24,7 +24,7 @@ classify(n: @[reftype("ref")@] Base): Int32 := {
     };
     d: Derived := Derived();
     @print("{}\n", classify(d) + r);
-    @return 0;
+    return 0;
 }
 
 # GEN: if (true) {

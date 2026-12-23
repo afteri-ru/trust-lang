@@ -5,9 +5,9 @@
 \std();
 :Outer ::= :Class{
   :Inner ::= :Class{ x:Int32 := 0; };
-  mk():Int32 := { @return 1; };
+  mk():Int32 := { return 1; };
 };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: struct Outer {
 # CHECK: struct Inner {
 # CHECK: int32_t x{0};

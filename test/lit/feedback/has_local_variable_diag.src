@@ -7,7 +7,7 @@
 @main(): Int32 := {
     has : Int64 := 0;
     @print("{}\n", has);
-    @return 0;
+    return 0;
 };
 # CHECK: error: 'has' is a reserved DSL keyword and cannot be used as an identifier
 # CHECK-NOT: dot-sigil

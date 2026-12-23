@@ -3,6 +3,6 @@
 # Init-capture `[name = expr]` — точная диагностика.
 @main() := {
     z := 1;
-    g := [w = 2](x : Int32) : Int32 { @return x; };
+    g := [w = 2](x : Int32) : Int32 { return x; };
 }
 # CHECK: error: init-capture '[name = expr]' is not supported

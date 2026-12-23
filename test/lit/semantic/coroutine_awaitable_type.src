@@ -9,7 +9,7 @@ Locker ::- %trust::Locker { };
 
 @[coroutine@]  f(l: Locker):AsyncTask<Int32> := {
     |*| l |*|;
-    @return 0;
+    return 0;
 };
 
 @main(): Int32 := { return 0; }

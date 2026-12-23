@@ -1,5 +1,5 @@
 // test/unit/types/ref_operation_test.cpp
-// R64: таблица `RefType × операция` — полнота (каждая пара определена ровно один раз),
+// [reference.operation-contract]: таблица `RefType × операция` — полнота (каждая пара определена ровно один раз),
 // ключевые ячейки контракта.
 
 #include "types/type/ref_operation.hpp"

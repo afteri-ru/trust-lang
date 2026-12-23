@@ -7,9 +7,9 @@
 C ::= :Class {
     x: Int32 := 0;
     C(v: Int32) := { x = v; };
-    read(o: @[reftype("ref")@] C): Int32 := { @return o.x; };
+    read(o: @[reftype("ref")@] C): Int32 := { return o.x; };
 };
-take(o: @[reftype("ref")@] C): Int32 := { @return o.x; };
+take(o: @[reftype("ref")@] C): Int32 := { return o.x; };
 @main(): Int32 := {
     a : C := C(3);
     b : C := C(4);

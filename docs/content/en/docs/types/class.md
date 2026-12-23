@@ -210,7 +210,7 @@ C ::= :Class{
     @[const@] bump() : Int32 := {
         self.x = self.x + 1;   # semantic error: a const method writes the unmarked field 'x'
         self.cache = self.cache + 1;  # allowed: the field is marked @[mutable@]
-        @return self.x;
+        return self.x;
     };
 };
 ```

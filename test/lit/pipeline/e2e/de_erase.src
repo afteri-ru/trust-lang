@@ -11,19 +11,19 @@
 #   * чтение параметра в теле — НАБЛЮДЕНИЕ → `trust::Any` (T3).
 \std();
 
-one(x):Int32 := { @return 1; };              # один тип → T1 (всегда)
+one(x):Int32 := { return 1; };              # один тип → T1 (всегда)
 @[hot@]
-many(x):Int32 := { @return 2; };             # @[hot@] + два типа → две конкретные перегрузки
-keep(x):Int32 := { y : Any := x; @return 3; };  # чтение параметра → T3/Any
+many(x):Int32 := { return 2; };             # @[hot@] + два типа → две конкретные перегрузки
+keep(x):Int32 := { y : Any := x; return 3; };  # чтение параметра → T3/Any
 @[cold@]
-coldpath(x):Int32 := { @return 4; };         # @[cold@] → без специализации: T2 (замкнутый набор)
+coldpath(x):Int32 := { return 4; };         # @[cold@] → без специализации: T2 (замкнутый набор)
 
 @main() := {
    @print("{} {}\n", one(:Int8(1)), many(:Int8(1)));
    @print("{} {}\n", many(:Float64(1.5)), keep(:Int8(7)));
    @print("{}\n", coldpath(:Int8(3)));
    @print("{}\n", coldpath(:Float64(3.5)));
-   @return 0;
+   return 0;
 }
 # GEN: int32_t one(int8_t x)
 # GEN: int32_t many(int8_t x)

@@ -6,7 +6,7 @@
 объектного файла через `llvm::TargetMachine`. Манглинг имён C++-рантайма выполняется через
 Clang (`clang::ASTContext::createMangleContext`), поэтому Clang — первоклассная зависимость
 фасада. Стадия конвейера (`Llvm` в `BACKEND_STAGE_LIST`) реализована в плагине `libtrust-llvm.so`
-(`BackendAbi::stages`, R60) и вызывает фасад `trust::llvmgen`; host лишь связывает стадию с плагином.
+(`BackendAbi::stages`, [backend.boundary-by-tool]) и вызывает фасад `trust::llvmgen`; host лишь связывает стадию с плагином.
 
 ## Архитектура
 

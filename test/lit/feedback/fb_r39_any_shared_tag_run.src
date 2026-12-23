@@ -23,7 +23,7 @@ HolderCtor ::= :Class {
     &* hc := :HolderCtor(b);
     $ctorCast := (*hc).a ~>? :Box;
     @print("shared={} value={} ctor={} deref={}\n", sharedCast.has_value(), valueCast.has_value(), ctorCast.has_value(), (*valueCast).x);
-    @return 0;
+    return 0;
 };
 
 # GEN: struct Box

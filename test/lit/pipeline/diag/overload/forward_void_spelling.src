@@ -4,12 +4,12 @@
 # для C++ это ОДИН return type. Forward + definition с разным написанием — одна функция
 # (никакого ложного SignatureMismatch).
 f(a:Int32) := ...;
-f(a:Int32):Void := { @return; };
+f(a:Int32):Void := { return; };
 
 g(a:Int64) := ...;
-g(a:Int64):None := { @return; };
+g(a:Int64):None := { return; };
 
-@main() := { @return 0; };
+@main() := { return 0; };
 
 # CHECK: void f(int32_t a){{( noexcept)?}};
 # CHECK: void f(int32_t a){{( noexcept)?}} {

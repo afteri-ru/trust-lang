@@ -6,6 +6,6 @@
 \std();
 
 @[func_pure@]
-f(p: @[reftype("ptr")@] Int32): Int32 := { @return *p; };
+f(p: @[reftype("ptr")@] Int32): Int32 := { return *p; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

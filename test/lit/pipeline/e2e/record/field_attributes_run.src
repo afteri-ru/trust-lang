@@ -17,7 +17,7 @@
   @print("fa0={}\n", fa[0]);
   @print("hf={}\n", _has_annotation_(_member_of_(:Widget, "name"), "maybe_unused"));
   @print("absent={}\n", _has_annotation_(_member_of_(:Widget, "name"), "deprecated"));
-  @return 0;
+  return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

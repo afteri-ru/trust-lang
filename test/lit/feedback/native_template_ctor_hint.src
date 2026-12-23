@@ -7,9 +7,9 @@
 \std();
 f(p: @[reftype("ptr")@] Char^, n: UInt64): StrChar := {
     r : StrChar := StrChar(p, n);
-    @return r;
+    return r;
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: requires the generic template form
 # CHECK-NOT: Iterator<Int32>

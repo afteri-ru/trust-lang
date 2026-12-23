@@ -5,11 +5,11 @@
 # зарегистрированный шаблон (реестр/экспортируемое имя), а не предобъявление.
 \std();
 
-take(it : IterBidirectional<Int32>) : Int32 := { @return 1; };
+take(it : IterBidirectional<Int32>) : Int32 := { return 1; };
 
 @main() := {
     x : IterBidirectional<Int32> := _;
-    @return 0;
+    return 0;
 }
 
 # GEN: int32_t take(trust::TIterator<int32_t> it)

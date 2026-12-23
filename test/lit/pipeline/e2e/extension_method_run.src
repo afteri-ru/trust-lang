@@ -2,22 +2,22 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# R65: type-scope расширение — член типа (область имени типа-получателя) и вызывается через `.`;
+# [call.single-resolver]: type-scope расширение — член типа (область имени типа-получателя) и вызывается через `.`;
 # для встроенного скаляра `Int32` и для класса `I`; namespace-сегмент, совпадающий с именем класса,
 # кодируется целевым кодеком (`I$`), не конфликтуя с C++-классом `I`.
 \std();
 Int32:: {
-    sq(v: Int32): Int32 := { @return v * v; };
+    sq(v: Int32): Int32 := { return v * v; };
 };
 I ::= :Class{ v: Int32 := 5; };
 I:: {
-    add(x: I, n: Int32): Int32 := { @return x.v + n; };
+    add(x: I, n: Int32): Int32 := { return x.v + n; };
 };
 @main(): Int32 := {
     x : Int32 := 3;
     a := I();
     @print("{} {} {}\n", x.sq(), a.add(7), I::add(a, 2));
-    @return 0;
+    return 0;
 };
 
 # GEN: namespace Int32

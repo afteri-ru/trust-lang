@@ -8,6 +8,6 @@
 b : Str<Char, Char8, Char16> := u8"x";
 c : Str<Int32> := 1;
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: error: template 'Str' expects 2 type argument(s), but 3 provided
 # CHECK: error: argument does not satisfy the bound of template 'Str'

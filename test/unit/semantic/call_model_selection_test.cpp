@@ -1,5 +1,5 @@
 // test/unit/semantic/call_model_selection_test.cpp
-// R68: формат-вызов и tensor-методы используют единую call-модель: выбранный callee — запись
+// [call.single-entity-and-axes]: формат-вызов и tensor-методы используют единую call-модель: выбранный callee — запись
 // `Callable` по `DeclId` (`CallableOverload` либо `BuiltinOp`), форма — из синтаксиса вызова,
 // эффективная сигнатура материализована семантикой.
 #include "analysis/builtin_catalog.hpp"
@@ -39,7 +39,7 @@ std::vector<const Node*> collectNodes(const AnalyzedHir& analyzed) {
     return found;
 }
 
-/// Единственный `CallExpr` с выбранным `callee` (идентичность — владелец факта, R1).
+/// Единственный `CallExpr` с выбранным `callee` (идентичность — владелец факта, [fact.owner]).
 const CallExpr& onlyCallWithCallee(const std::vector<const CallExpr*>& calls, DeclId callee) {
     const CallExpr* found = nullptr;
     for (const CallExpr* call : calls) {
@@ -62,7 +62,7 @@ const CallExpr* findCallByCalleeText(const std::vector<const CallExpr*>& calls, 
 }
 
 TEST(CallModelSelection, StdFormatLiteralSelectsOrdinaryDeclaration) {
-    AnalyzedHir analyzed("f():StrChar := { @return \"ab{}{}\"(1, \"x\"); };\n");
+    AnalyzedHir analyzed("f():StrChar := { return \"ab{}{}\"(1, \"x\"); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr& call = onlyCallWithCallee(calls, builtinStdFormatDeclId());
@@ -88,7 +88,7 @@ TEST(CallModelSelection, StdFormatLiteralSelectsOrdinaryDeclaration) {
 }
 
 TEST(CallModelSelection, StdFormatNamedArgumentsRewriteLiteralText) {
-    AnalyzedHir analyzed("f():StrChar := { s := \"ab{$name}{}\"(7, name = \"N\"); @return s; };\n");
+    AnalyzedHir analyzed("f():StrChar := { s := \"ab{$name}{}\"(7, name = \"N\"); return s; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr& call = onlyCallWithCallee(calls, builtinStdFormatDeclId());
@@ -105,7 +105,7 @@ TEST(CallModelSelection, StdFormatNamedArgumentsRewriteLiteralText) {
 }
 
 TEST(CallModelSelection, PrintfLiteralSelectsRuntimeSymbol) {
-    AnalyzedHir analyzed("f():StrChar := { s := @[format(\"printf\")@] \"%d %s\"(42, \"hi\"); @return s; };\n");
+    AnalyzedHir analyzed("f():StrChar := { s := @[format(\"printf\")@] \"%d %s\"(42, \"hi\"); return s; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr& call = onlyCallWithCallee(calls, runtimeSymbolDeclId(RuntimeSymbolId::kFormatPrintf));
@@ -129,7 +129,7 @@ TEST(CallModelSelection, PrintfLiteralSelectsRuntimeSymbol) {
 }
 
 TEST(CallModelSelection, DynamicFormatValueSelectsRuntimeSymbol) {
-    AnalyzedHir analyzed("f(fmt:StrChar):StrChar := { @return fmt(1); };\n");
+    AnalyzedHir analyzed("f(fmt:StrChar):StrChar := { return fmt(1); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr& call = onlyCallWithCallee(calls, runtimeSymbolDeclId(RuntimeSymbolId::kFormatDynamic));
@@ -267,7 +267,7 @@ TEST(CallModelSelection, TensorMethodDiagnosticsComeFromSignatureResolver) {
 }
 
 TEST(CallModelSelection, ImplicitMemberCallInTypeBodyHidesFreeFunction) {
-    // R65 (C++-модель): неквалифицированный `m()` в теле типа разрешается в член типа-тела
+    // [call.single-resolver] (C++-модель): неквалифицированный `m()` в теле типа разрешается в член типа-тела
     // (член скрывает внешнее имя) общим method-путём; свободная `m(x)` не участвует.
     AnalyzedHir analyzed("C ::= :Class {\n"
                          "    m(): Int32 := { return 1; };\n"
@@ -307,14 +307,14 @@ TEST(CallModelSelection, CallAritySatisfiedHandlesVariadicTail) {
 }
 
 TEST(CallModelSelection, ImplicitMemberCallInTypeBodyIgnoresSupersedeExtension) {
-    // R65: неявный вызов `m(args)` в теле типа разрешается только по поверхности членов типа.
+    // [call.single-resolver]: неявный вызов `m(args)` в теле типа разрешается только по поверхности членов типа.
     // Type-scope расширение требует получателя-аргумента (узла получателя нет) и не может
     // подменить член в неявной форме, даже с `@[supersede@]`.
     AnalyzedHir analyzed("C ::= :Class {\n"
                          "    m(x: Int32): Int32 := { return x; };\n"
                          "    h(): Int32 := { return m(1); };\n"
                          "};\n"
-                         "C:: { @[supersede@] m(recv: C, x: Int32): Int32 := { @return 2; }; };\n");
+                         "C:: { @[supersede@] m(recv: C, x: Int32): Int32 := { return 2; }; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr* call = findCallByCalleeText(calls, "m");
@@ -328,8 +328,8 @@ TEST(CallModelSelection, ImplicitMemberCallInTypeBodyIgnoresSupersedeExtension) 
 
 TEST(CallModelSelection, MemberNameNonViableFallsBackToTypeExtension) {
     AnalyzedHir analyzed("C ::= :Class { f(n: Int32): Int32 := { return n + 10; }; };\n"
-                         "C:: { f(v: C, s: StrChar): Int32 := { @return 1; }; };\n"
-                         "main(): Int32 := { c := C(); @return c.f(\"abc\"); };\n");
+                         "C:: { f(v: C, s: StrChar): Int32 := { return 1; }; };\n"
+                         "main(): Int32 := { c := C(); return c.f(\"abc\"); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr* call = findCallByCalleeText(calls, "f");
@@ -358,12 +358,12 @@ TEST(CallModelSelection, VariantAlternativeSelectsSyntheticDeclaration) {
 }
 
 TEST(CallModelSelection, MixedGenericOverloadNamedArgumentsSelectsTemplateCandidate) {
-    // 2.1/R2: признак template-aware — по КАНДИДАТУ, а не по представителю символа и не по форме
+    // 2.1/[fact.single-derivation]: признак template-aware — по КАНДИДАТУ, а не по представителю символа и не по форме
     // вызова. Набор смешивает не-шаблонную и шаблонную перегрузки; named-аргументы делают
     // жизнеспособной только шаблонную — она обязана быть унифицирована и инстанцирована.
-    AnalyzedHir analyzed("f(x: Int32): Int32 := { @return x; };\n"
-                         "<T> f(x: T, y: T): T := { @return x; };\n"
-                         "g(): Int32 := { @return f(.x = 1, .y = 2); };\n");
+    AnalyzedHir analyzed("f(x: Int32): Int32 := { return x; };\n"
+                         "<T> f(x: T, y: T): T := { return x; };\n"
+                         "g(): Int32 := { return f(.x = 1, .y = 2); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr* call = findCallByCalleeText(calls, "f");
@@ -525,7 +525,7 @@ TEST(CallModelAxes, CallSiteViewExposesSelectionAndResolutionForAllCarriers) {
 
 TEST(CallModelAxes, QualifiedStaticCallMaterializesOwnerType) {
     AnalyzedHir analyzed("C ::= :Class{ @::make(): Int32 := { return 1; }; };\n"
-                         "main(): Int32 := { @return C::make(); };\n");
+                         "main(): Int32 := { return C::make(); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr* qualifiedStatic = nullptr;
@@ -543,7 +543,7 @@ TEST(CallModelAxes, QualifiedStaticCallMaterializesOwnerType) {
 
 TEST(CallModelAxes, DotMethodCallHasDotSyntaxAndFunctionCalleeKind) {
     AnalyzedHir analyzed("C ::= :Class { m(): Int32 := { return 1; }; };\n"
-                         "main(): Int32 := { c := C(); @return c.m(); };\n");
+                         "main(): Int32 := { c := C(); return c.m(); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr* call = findCallByCalleeText(calls, "m");
@@ -556,7 +556,7 @@ TEST(CallModelAxes, DotMethodCallHasDotSyntaxAndFunctionCalleeKind) {
 
 TEST(CallModelAxes, ExplicitInstanceCallHasExplicitInstanceSyntax) {
     AnalyzedHir analyzed("C ::= :Class { add(n: Int32): Int32 := { return n; }; };\n"
-                         "main(): Int32 := { c := C(); @return C::add(c, 5); };\n");
+                         "main(): Int32 := { c := C(); return C::add(c, 5); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr* explicitInstance = nullptr;
@@ -573,7 +573,7 @@ TEST(CallModelAxes, ExplicitInstanceCallHasExplicitInstanceSyntax) {
 }
 
 TEST(CallModelSelection, PrintBuiltinMaterializesSignatureAndLowering) {
-    AnalyzedHir analyzed("@main(): Int32 := { @print(\"{}\\n\", 1); @return 0; };\n");
+    AnalyzedHir analyzed("@main(): Int32 := { @print(\"{}\\n\", 1); return 0; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr& call = onlyCallWithCallee(calls, runtimeSymbolDeclId(RuntimeSymbolId::kTrustPrint));
@@ -587,7 +587,7 @@ TEST(CallModelSelection, PrintBuiltinMaterializesSignatureAndLowering) {
 }
 
 TEST(CallModelSelection, NativeSingleSignatureMaterializesSelection) {
-    AnalyzedHir analyzed("fsqrt(x: Float64): Float64 := %sqrt...;\n@main(): Int32 := { y := fsqrt(2.0); @return 0; };\n");
+    AnalyzedHir analyzed("fsqrt(x: Float64): Float64 := %sqrt...;\n@main(): Int32 := { y := fsqrt(2.0); return 0; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr* call = findCallByCalleeText(calls, "fsqrt");
@@ -604,7 +604,7 @@ TEST(CallModelSelection, NativeSingleSignatureMaterializesSelection) {
 
 TEST(CallModelSelection, ConstructorCallWritesResolutionFacts) {
     AnalyzedHir analyzed("C ::= :Class{ a: Int32 := 1; C(x: Int32) := { a = x; }; };\n"
-                         "@main(): Int32 := { c := C(5); @return c.a; };\n");
+                         "@main(): Int32 := { c := C(5); return c.a; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr* constructorCall = nullptr;
@@ -629,7 +629,7 @@ TEST(CallModelSelection, RecordConstructorNamedArgumentsUseRegisteredMetadata) {
                          "    b: Int32 := _;\n"
                          "    C(x: Int32, y: Int32 = 0) := { a = x; b = y; };\n"
                          "};\n"
-                         "@main(): Int32 := { c := C(.x = 3, .y = 4); @return c.a + c.b; };\n");
+                         "@main(): Int32 := { c := C(.x = 3, .y = 4); return c.a + c.b; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr* constructorCall = nullptr;
@@ -646,8 +646,8 @@ TEST(CallModelSelection, RecordConstructorNamedArgumentsUseRegisteredMetadata) {
 }
 
 TEST(CallModelAxes, CallSiteBuilderDerivesCharSitesFromCallArgs) {
-    AnalyzedHir analyzed("f(x: StrChar): Int32 := { @return 0; };\n"
-                         "g(): Int32 := { @return f(\"c\"); };\n");
+    AnalyzedHir analyzed("f(x: StrChar): Int32 := { return 0; };\n"
+                         "g(): Int32 := { return f(\"c\"); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr* call = findCallByCalleeText(calls, "f");
@@ -671,9 +671,9 @@ TEST(CallModelSelection, ConstructorInOwnTypeBodyResolvesByCalleeType) {
     AnalyzedHir analyzed("C ::= :Class{\n"
                          "    a: Int32 := _;\n"
                          "    C(x: Int32) := { a = x; };\n"
-                         "    make(): Int32 := { c := C(3); @return c.a; };\n"
+                         "    make(): Int32 := { c := C(3); return c.a; };\n"
                          "};\n"
-                         "@main(): Int32 := { @return 0; };\n");
+                         "@main(): Int32 := { return 0; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr* constructorCall = nullptr;

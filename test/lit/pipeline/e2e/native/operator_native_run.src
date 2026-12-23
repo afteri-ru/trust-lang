@@ -21,7 +21,7 @@ MyStr ::- %std::string {
     b: MyStr := MyStr("cd");
     c: MyStr := a + b;
     @print("eq={} ne={} len={}\n", a == a, a == b, c.size());
-    @return 0;
+    return 0;
 };
 
 # GEN-DAG: a + b

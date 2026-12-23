@@ -104,7 +104,7 @@ std::unordered_set<const AstNodeBase*> collectUsage(const HirModule& hir, Functi
         }
     }
     // Непрозрачность тела (`bodyHasCppEmbed`) — чистый предикат узла, вычисляется в точке
-    // политики (`admitUsage`); хранимого факта нет (R53: без eager-derived-materialization).
+    // политики (`admitUsage`); хранимого факта нет ([antipatterns.forbidden]: без eager-derived-materialization).
     return referencedDecls;
 }
 

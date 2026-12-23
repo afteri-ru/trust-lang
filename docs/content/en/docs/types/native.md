@@ -274,7 +274,7 @@ b := p.tokenize("x");                        # a member implemented in C++
 This also works for `const` methods (`^`/`@[const@]`) and for an instance member of any class; for a
 **static** member use the `@::name(...)` form. The signature and ABI are checked exactly: the
 out-of-class definition will not compile if it does not match the declaration from the C++ header
-(the responsibility of the target C++ compiler, R4).
+(the responsibility of the target C++ compiler, [fact.delegated]).
 
 **Restriction.** A body can be given **only** to a member declared in the C++ header: an external
 class **cannot be extended with new members** (a new member has no C++ declaration — the out-of-class

@@ -20,16 +20,16 @@
 
 //--- main.src
 \lib();
-@main():Int32 := { @return f(); };
+@main():Int32 := { return f(); };
 
 //--- lib.src
 \lib;
 \deep();
-f():Int32 := { @return g(1); };
+f():Int32 := { return g(1); };
 
 //--- deep.src
 \deep;
-g(x:Int32):Int32 := { @return x; };
+g(x:Int32):Int32 := { return x; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

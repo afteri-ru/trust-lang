@@ -5,7 +5,7 @@ namespace trust {
 namespace {
 
 /// Контракт AST: параметр функции — Parameter. Иной узел — ICE, а не молчаливая подстановка `Any`
-/// (кодоген не подменяет отсутствующий факт, R9).
+/// (кодоген не подменяет отсутствующий факт, [diag.fail-closed]).
 TEST_F(TranspilerTest, FunctionParameterNotParameterIsIce) {
     MapperFile input_file = m_ctx.source().addSource("param_contract.src", "func(x):Void := ;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 5));
@@ -59,7 +59,7 @@ TEST_F(TranspilerTest, ResultGuardRestoresOuterBinding) {
     EXPECT_EQ(ectx.m_result.cpp, "c_outer");
 }
 
-/// Лямбда с неразрешённой семантикой аннотацией возврата — нарушение контракта кодогена (R62): ICE.
+/// Лямбда с неразрешённой семантикой аннотацией возврата — нарушение контракта кодогена ([codegen.not-validator]): ICE.
 TEST_F(TranspilerTest, LambdaWithoutResolvableReturnTypeEmitsNoSignature) {
     MapperFile input_file = m_ctx.source().addSource("lambda_ret.src", "[]() : NotAType := {};", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 5));

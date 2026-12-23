@@ -4,13 +4,13 @@
 # RUN: %run-if-full '$TD/epr 2> %t.err'
 # RUN: %run-if-full '%FileCheck %s <%t.err'
 #
-# stderr: макрос `eprint(fmt, args...)` выводит в `trust::errs()` (симметрично `print`).
+# stderr: макрос `@eprint(fmt, args...)` выводит в `trust::errs()` (симметрично `@print`).
 
 \std();
 
 @main(): Int32 := {
-    eprint("err={}\n", 7);
-    @return 0;
+    @eprint("err={}\n", 7);
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

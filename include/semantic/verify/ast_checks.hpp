@@ -1,6 +1,6 @@
 #pragma once
 
-// Семантические пост-проверки типизированной AST (R55: слой по природе проверки). Выдаются
+// Семантические пост-проверки типизированной AST ([diag.layer-matches-check]: слой по природе проверки). Выдаются
 // до HIR/кодогена; `reportUnhandledAttributes` вызывается также в parse-only режиме из pipeline.
 
 #include "ast/ast_nodes.hpp"

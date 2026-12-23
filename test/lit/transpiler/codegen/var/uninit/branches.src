@@ -17,9 +17,9 @@
 
     v := 2;
     y := _;
-    @match(v) == {
-        @case(1) { y = 5; };
-        @default { y = 6; };
+    match(v) == {
+        case(1) { y = 5; };
+        default { y = 6; };
     };
     @print("{}", y);
     # CHECK: int8_t y;

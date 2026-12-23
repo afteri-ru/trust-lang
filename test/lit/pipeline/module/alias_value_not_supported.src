@@ -8,7 +8,7 @@
 //--- main.src
 \lib(Pt);
 kk :- Pt;
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib.src
 \lib;

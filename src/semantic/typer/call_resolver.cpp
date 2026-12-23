@@ -38,7 +38,7 @@ void reportOperatorAmbiguous(AnalysisContext& actx, const OperatorFailureInfo& o
     }
     // Оператор может иметь произвольное число операндов (`_setitem_` = получатель + индексы + значение),
     // поэтому форма диагностики выбирается по числу операндов, а не ограничивается 1–2 (иначе ICE на
-    // пользовательском вводе, R56).
+    // пользовательском вводе, [ice.only-unreachable]).
     EXPECT(!op.operands.empty() && "resolveUserOperator: ambiguous diagnostic requires at least one operand");
     if (op.operands.size() == 1) {
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIsAmbiguous, range, op.symbol, reg.printer().typeNameOf(op.operands.front()));
@@ -73,7 +73,7 @@ void reportOperatorNoMatch(AnalysisContext& actx, const OperatorFailureInfo& op,
 namespace call_resolver_detail {
 
 /// Диагностика неуспеха разрешения вызова: ЕДИНЫЙ маппинг `OverloadResolution::Failure →
-/// диагностика` для всех форм вызова (R65/R2). `sigs` — сигнатуры кандидатов для notes;
+/// диагностика` для всех форм вызова ([call.single-resolver]/[fact.single-derivation]). `sigs` — сигнатуры кандидатов для notes;
 /// `candidates` — записи кандидатов (нужны операторной форме неоднозначности; пусто — форма
 /// без операторного сайта, напр. конструкторы).
 void reportCallFailureImpl(AnalysisContext& actx, const CallSite& site, const OverloadResolution& r, std::span<const CallCandidate> candidates,
@@ -88,7 +88,7 @@ void reportCallFailureImpl(AnalysisContext& actx, const CallSite& site, const Ov
     }
     const OperatorFailureInfo* op = site.operatorInfo();
     const CallDiagnosticForm form = site.subject().form;
-    // Строка субъекта строится ЛЕНИВО (только в диагностике). Формы явные (R2/R1): `kOperator` —
+    // Строка субъекта строится ЛЕНИВО (только в диагностике). Формы явные ([fact.single-derivation]/[fact.owner]): `kOperator` —
     // операторная форма с операндами (диагностика по операндам), `kOperatorMember` — member-only
     // форма (`[]`/`()`) с сообщениями по типу-владельцу; готовых текстов-каналов нет.
     std::string what = site.subject().format();
@@ -123,7 +123,7 @@ void reportCallFailureImpl(AnalysisContext& actx, const CallSite& site, const Ov
         reportOverloadCandidates(actx, site.range(), sigs, what);
         return;
     }
-    // Единый маппинг `Failure → диагностика` (R2): операторная форма различается только
+    // Единый маппинг `Failure → диагностика` ([fact.single-derivation]): операторная форма различается только
     // сообщением/субъектом; структура выбора причины — одна (`reportChoice`).
     const auto reportChoice = [&](auto&& whenOperator, auto&& whenGeneric) {
         if (operatorForm) {
@@ -197,7 +197,7 @@ void reportCallFailureImpl(AnalysisContext& actx, const CallSite& site, const Ov
 
 } // namespace call_resolver_detail
 
-/// ЕДИНЫЙ маппинг `OverloadResolution::Failure → диагностика` для всех форм вызова (R65/R2).
+/// ЕДИНЫЙ маппинг `OverloadResolution::Failure → диагностика` для всех форм вызова ([call.single-resolver]/[fact.single-derivation]).
 void reportCallFailure(AnalysisContext& actx, const CallSite& site, const OverloadResolution& r, std::span<const CallCandidate> candidates,
                        const ArgumentBindingFailure& bindingFailure) {
     call_resolver_detail::reportCallFailureImpl(actx, site, r, candidates, bindingFailure);
@@ -210,7 +210,7 @@ void reportCallFailure(AnalysisContext& actx, const CallSite& site, const Overlo
         return policy;
     }
     // Производный факт «сигнатура содержит типовые параметры» вычисляется по сигнатуре
-    // единственным владельцем (`types/call`), а не хранится вторым полем записи (R1/R2).
+    // единственным владельцем (`types/call`), а не хранится вторым полем записи ([fact.owner]/[fact.single-derivation]).
     const bool hasTemplateParams = signatureHasTemplateParams(reg, record->signature);
     policy.writeTemplateArguments = hasTemplateParams;
     policy.explicitTemplateArgsRequiredOnTargetDirected = record->nativeCpp || hasTemplateParams;
@@ -218,7 +218,7 @@ void reportCallFailure(AnalysisContext& actx, const CallSite& site, const Overlo
     return policy;
 }
 
-/// ЕДИНЫЙ формирователь фактов `CallResolution` по результату конвейера (R1/R2/R68).
+/// ЕДИНЫЙ формирователь фактов `CallResolution` по результату конвейера ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]).
 void writeCallResolutionFacts(CallResolution& resolution, const CallOutcome& out, const CallResolutionFactsPolicy& policy) {
     if (out.hasBoundArguments) {
         resolution.setBoundArguments(out.boundArguments);
@@ -231,7 +231,7 @@ void writeCallResolutionFacts(CallResolution& resolution, const CallOutcome& out
 }
 
 /// Перепривязка `IdentName::resolvedDecl`/`moduleRef` именуемой формы callee к выбранному
-/// объявлению (R68); не именуемая форма — no-op.
+/// объявлению ([call.single-entity-and-axes]); не именуемая форма — no-op.
 void bindResolvedCalleeIdent(AnalysisContext& actx, CallExpr& call, DeclId decl, const AstNodeBase* declNodeHint) {
     if (call.m_callee == nullptr || !call.m_callee->is<IdentName>()) {
         return;
@@ -254,7 +254,7 @@ CallOutcome resolveCallSite(AnalysisContext& actx, const CallSite& site, std::sp
                             const BoundFreeExtensionProvider& freeExtensions) {
     CallOutcome out;
     const TypeReadModel& reg = actx.registry().read();
-    // Одна запись на собранного участника (R14): кандидат для выбора, индекс исходной записи
+    // Одна запись на собранного участника ([fact.no-ordinal-coupling]): кандидат для выбора, индекс исходной записи
     // вызывающего и результат binding'а живут вместе — без параллельных контейнеров и ordinal-связи.
     struct BuiltRecord {
         OverloadCandidate candidate;
@@ -273,7 +273,7 @@ CallOutcome resolveCallSite(AnalysisContext& actx, const CallSite& site, std::sp
         const CallArgs& ca = rec.args != nullptr ? *rec.args : site.args();
         bool hasBound = false;
         std::vector<BoundArg> bound;
-        // Метаданные параметров — из владельца записи по единой идентичности (R1/R68): указатель на
+        // Метаданные параметров — из владельца записи по единой идентичности ([fact.owner]/[call.single-entity-and-axes]): указатель на
         // запись реестра живёт весь прогон, локальных копий/сырых указателей кандидат не несёт.
         const CallableOverload* recCallable = rec.decl.isValid() ? reg.callables().find(rec.decl) : nullptr;
         const CallableParamInfo* recordParams = recCallable != nullptr ? &recCallable->params : nullptr;
@@ -288,7 +288,7 @@ CallOutcome resolveCallSite(AnalysisContext& actx, const CallSite& site, std::sp
             if (params == nullptr) {
                 // Без метаданных параметров именованная привязка невозможна (fail-closed);
                 // позиционные аргументы связываются ОБЩИМ `bindCallArguments` по синтетическим
-                // слотам без имён и default (единая реализация правил binding, R2).
+                // слотам без имён и default (единая реализация правил binding, [fact.single-derivation]).
                 bool namedRejected = false;
                 for (const auto& a : *raw) {
                     if (a && a->is<CallArgument>() && !static_cast<const CallArgument&>(*a).text().empty()) {
@@ -392,19 +392,19 @@ CallOutcome resolveCallSite(AnalysisContext& actx, const CallSite& site, std::sp
 }
 
 /// ЕДИНЫЙ финиш bound-резолвера конструктора: результат конвейера → `ResolvedBoundConstructor`.
-/// Причина отказа выводится из `outcome` на месте (R2) — повторного разрешения нет.
+/// Причина отказа выводится из `outcome` на месте ([fact.single-derivation]) — повторного разрешения нет.
 [[nodiscard]] ResolvedBoundConstructor finishConstructorResolution(CallOutcome out, const CallSite& site, std::vector<TypeId> candidateSignatures) {
     ResolvedBoundConstructor result;
     result.site = snapshotCallSite(site);
     result.candidateSignatures = std::move(candidateSignatures);
     result.outcome = std::move(out);
     if (result.outcome.resolved()) {
-        EXPECT(result.outcome.decl.isValid() && "resolveConstructorBound: chosen constructor has no DeclId (R68)");
+        EXPECT(result.outcome.decl.isValid() && "resolveConstructorBound: chosen constructor has no DeclId ([call.single-entity-and-axes])");
     }
     return result;
 }
 
-/// Единая диагностика неуспеха bound-конструктора (`reportCallFailure`): без повторного разрешения (R2).
+/// Единая диагностика неуспеха bound-конструктора (`reportCallFailure`): без повторного разрешения ([fact.single-derivation]).
 void reportConstructorFailure(AnalysisContext& actx, const ResolvedBoundConstructor& resolved) {
     if (!resolved.hasFailureReason() && !resolved.ambiguous()) {
         return;
@@ -412,7 +412,7 @@ void reportConstructorFailure(AnalysisContext& actx, const ResolvedBoundConstruc
     const bool bindingFailed = !resolved.outcome.anyCandidateBuilt && resolved.outcome.bindingFailure.failed();
     // Число аргументов задаёт спецификация сайта (`diagnosticArgCount`) — его видит единый маппинг
     // `Failure → диагностика` (NoMatch печатает количество аргументов); привязка уже выполнена и
-    // не повторяется (R2).
+    // не повторяется ([fact.single-derivation]).
     const CallSite site = callSiteOfData(resolved.site);
     std::vector<CallCandidate> candidates;
     candidates.reserve(resolved.candidateSignatures.size());

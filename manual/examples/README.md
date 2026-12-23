@@ -53,6 +53,6 @@ trustc -I . -o program <файл>.src && ./program
 | Языковой `shared_from_this`/`weak_from_this` (`@[enable_shared_from_this@]`) | `shared_from_this_run.src` |
 | Миграция intrusive `SharedImpl`/`SharedObj` (in-place `shared`, `weak`-обратные рёбра, ковариантный `detach`-аналог) | `shared_impl_migration_run.src` |
 | Научная запись с целой мантиссой (`1e-12`, `2E+3`) | `float_sci_literal_run.src` |
-| Смешанная сборка: TrustLang-модуль → `--static-lib` → существующий C++ (R19; см. §7.6) | `mixed_build_add.src`, `mixed_build_main.cpp` |
+| Смешанная сборка: TrustLang-модуль → `--static-lib` → существующий C++ ([pipeline.declarative]; см. §7.6) | `mixed_build_add.src`, `mixed_build_main.cpp` |
 | Безопасные приёмы времени жизни представлений (view от параметра, возврат `shared`, перепривязка view) | `dependent_lifetime_recipe_run.src` |
 Безопасная альтернатива `union` в самом языке — tagged union `:Variant` (см. раздел «Словари и наборы»).

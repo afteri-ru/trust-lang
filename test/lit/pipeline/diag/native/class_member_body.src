@@ -5,7 +5,7 @@
 # (У `::-`-ИМПОРТА тело члена ДОПУСТИМО — это member-level export, см. native_member_export.src.)
 @include("<string>")
 MyStr ::= %std::string {
-    size(): UInt64 := { @return 1; };
+    size(): UInt64 := { return 1; };
 };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: error: native class member 'size' must be a forward declaration

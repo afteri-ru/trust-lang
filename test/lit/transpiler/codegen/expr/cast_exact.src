@@ -11,12 +11,12 @@
 :Dog ::= :Animal{ breed:Int32 := _; };
 
 id(x:Dog):Dog := {
-    @return x ~~> :Dog;
+    return x ~~> :Dog;
 };
 # CHECK: static_cast<Dog>(x)
 
 downref(b: @[reftype("ref")@] Animal): Dog := {
-    @return b ~~> :Dog;
+    return b ~~> :Dog;
 };
 # CHECK: typeid(__cv) == typeid(Dog)
 # CHECK: return Dog(__cv)
@@ -29,7 +29,7 @@ downref(b: @[reftype("ref")@] Animal): Dog := {
     p : @[reftype("ptr")@] Animal := {% (Animal*)&b %};
     q := p ~~> :Dog;
     ps := p ~~>? :Dog;
-    @return n;
+    return n;
 }
 # CHECK: trust::anyTypeMatchesExactly<int32_t>
 # CHECK: trust::Error("exact cast failed")

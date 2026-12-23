@@ -1,6 +1,6 @@
 // test/unit/optimize/eligibility_test.cpp
 // Зона допуска (одна): `admitDeclaration` (декларация/тело) + `admitUsage` (факты использования).
-// Позиция вне набора кандидатов — не решение стадии; причина не хранится (R13), проверяется
+// Позиция вне набора кандидатов — не решение стадии; причина не хранится ([write-point-check]), проверяется
 // ОТСУТСТВИЕМ допуска/кандидата.
 #include "optimize/analysis/eligibility.hpp"
 #include "ast/declaration_ids.hpp"

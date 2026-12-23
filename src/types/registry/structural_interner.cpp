@@ -36,7 +36,7 @@ struct StructuralTagVisitor {
             return FunctionIdentity::slotLayout(d.paramTypes.size(), d.variadicType != INVALID_TYPE_ID, d.paramPackPosition);
         } else if constexpr (std::is_same_v<D, NativeTemplateTypeData>) {
             // Native template instantiation: the LANGUAGE key (abstract template) is part of the
-            // type identity — NOT its C++ name (R37). `std::pair<T>` != `std::tuple<T>` by their
+            // type identity — NOT its C++ name ([target.facts-owner]). `std::pair<T>` != `std::tuple<T>` by their
             // abstract template. Abstract templates are registered by name (not through this
             // path), so they never reach this branch.
             return NativeTemplateTag{d.templateOf};

@@ -29,7 +29,7 @@ bool isNativeFuncDecl(const AstNodeBase* decl) {
     return f.bindsNativeCpp();
 }
 
-/// В наборе есть перегрузка, объявленная нативным C++-символом (проекция из записи реестра, R68).
+/// В наборе есть перегрузка, объявленная нативным C++-символом (проекция из записи реестра, [call.single-entity-and-axes]).
 bool anyNativeOverload(const std::vector<CallableId>& overloads, const CallableRegistry& callables) {
     for (const CallableId id : overloads) {
         if (callables.get(id).nativeCpp) {
@@ -39,7 +39,7 @@ bool anyNativeOverload(const std::vector<CallableId>& overloads, const CallableR
     return false;
 }
 
-/// Символ объявляет @p decl: идентичность — `DeclId` объявления (R68); адресное сравнение
+/// Символ объявляет @p decl: идентичность — `DeclId` объявления ([call.single-entity-and-axes]); адресное сравнение
 /// остаётся только для синтетических тестовых узлов без назначенного `DeclId`.
 bool symbolDeclares(const Symbol& symbol, const AstNodeBase* decl) noexcept {
     if (decl == nullptr) {
@@ -130,7 +130,7 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
     const bool bothFunc = existing.decl != nullptr && existing.decl->is<FuncDecl>() && sym.decl->is<FuncDecl>();
     if (bothFunc) {
         EXPECT(types != nullptr && "function overload identity requires a TypeSystem");
-        EXPECT(callables != nullptr && "function overload identity requires a CallableRegistry (R68/D-C2)");
+        EXPECT(callables != nullptr && "function overload identity requires a CallableRegistry ([call.single-entity-and-axes]/D-C2)");
         const FunctionIdentity& identity = types->identity();
 
         // Единый набор: записи принадлежат реестру, символ хранит только индексы (`CallableId`).

@@ -5,12 +5,12 @@
 \std();
 
 class_name(s: StrChar): StrChar := {
-    @return s;
+    return s;
 };
 
 @main(): Int32 := {
     @print("{}\n", class_name("x"));
-    @return 0;
+    return 0;
 };
 # CHECK: error: 'class_name' is a reserved DSL keyword and cannot be used as an identifier here; rename it
 # CHECK: note: macro 'class_name' belongs to the base DSL scope (@stdlib/dsl)

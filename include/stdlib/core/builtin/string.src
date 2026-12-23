@@ -99,7 +99,7 @@ Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
     .toWide^(): StrWChar := %toWide ...;
 };
 
-# R57: `TString` — КОНКРЕТНЫЙ нативный шаблон строк (ведущая `T`), ВТОРОЕ ИМЯ абстрактного
+# [naming.generic-vs-concrete]: `TString` — КОНКРЕТНЫЙ нативный шаблон строк (ведущая `T`), ВТОРОЕ ИМЯ абстрактного
 # маркера `Str` (тот же TypeId; C++-класс — `trust::TString<Elem, Alloc>`). Объявляется на
 # TrustLang, НЕ в компиляторе.
 :TString ::- :Str;

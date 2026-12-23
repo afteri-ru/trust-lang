@@ -1,6 +1,6 @@
 #pragma once
 // Типовое отношение ПОДТИПА (`sub <: root`): подмножество значений одного типа в другом.
-// ЕДИНСТВЕННЫЙ владелец отношения (R1): используется проверкой наборов типов (`semantic`) и
+// ЕДИНСТВЕННЫЙ владелец отношения ([fact.owner]): используется проверкой наборов типов (`semantic`) и
 // проверкой ограничения типового параметра (`T:Bound`, `types`). Правила:
 //   * равенство (после канонизации) — всегда подтип;
 //   * Record-классы: root ∈ baseClasses*(sub) (транзитивное наследование);
@@ -72,7 +72,7 @@ namespace trust {
     return false; // внутригруппового отношения нет — подтип только при равенстве (обработано выше)
 }
 
-// Ковариантность ССЫЛОК — ЕДИНЫЙ владелец правила (R1/R2): `shared<D>`→`shared<B>`, `ptr<D>`→`ptr<B>`
+// Ковариантность ССЫЛОК — ЕДИНЫЙ владелец правила ([fact.owner]/[fact.single-derivation]): `shared<D>`→`shared<B>`, `ptr<D>`→`ptr<B>`
 // при `D <: B` (семантика `std::shared_ptr<D>`→`std::shared_ptr<B>`: control block сохраняется,
 // динамический тип объекта НЕ срезается; это upcast указателя, а не by-value копия).
 // Используется И рангом перегрузки (позиция аргумента), И проверкой присваивания/инициализации/
@@ -110,7 +110,7 @@ namespace trust {
 /// типа `root` (включая сам `root`) — только trust-записи, известные реестру. `nullopt` —
 /// иерархия ОТКРЫТА (native-база/неполный тип/типовой параметр): полный набор статически
 /// недоказуем (потребитель обязан требовать `default`/`:Any`). Единственный владелец факта
-/// «замкнутость и потомки» (R1/R2); потомки перечисляются по именованному реестру типов.
+/// «замкнутость и потомки» ([fact.owner]/[fact.single-derivation]); потомки перечисляются по именованному реестру типов.
 [[nodiscard]] inline std::optional<std::vector<TypeId>> closedSubtypesOf(const TypeReadModel& reg, TypeId root) {
     const TypeId canonRoot = (root == INVALID_TYPE_ID) ? INVALID_TYPE_ID : reg.store().desugaredTypeId(root);
     if (canonRoot == INVALID_TYPE_ID || !reg.store().isRecordType(canonRoot) || !reg.store().isCompleteType(canonRoot)) {

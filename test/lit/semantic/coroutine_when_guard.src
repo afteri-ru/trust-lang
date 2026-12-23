@@ -6,12 +6,12 @@
 
 plain(x:AsyncTask<Int32>, y:AsyncTask<Int32>):Int32 := {
     |**| (x, y);
-    @return 1;
+    return 1;
 };
 
 either(x:AsyncTask<Int32>, y:AsyncTask<Int32>):Int32 := {
     |***| (x, y);
-    @return 2;
+    return 2;
 };
 
 @main() := { print("x"); }

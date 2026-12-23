@@ -7,10 +7,10 @@
 
 //--- main.src
 \a();
-@main():Int32 := { @return f(); };
+@main():Int32 := { return f(); };
 
 //--- a.src
 \a;
-a_only():Int32 := { @return 0; };
+a_only():Int32 := { return 0; };
 
 # CHECK: error: undefined name 'f'

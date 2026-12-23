@@ -8,7 +8,7 @@
 probe(c: Char): StrChar := {
     out : StrChar := "";
     out += :StrChar(c);
-    @return out;
+    return out;
 };
 
 # CHECK: out += trust::TString<char, std::allocator<char>>(1, c);

@@ -11,7 +11,7 @@
     b : Bool := false;
     c : Bool := 1 :Bool;
     d : Int32 := 5;
-    @return 0;
+    return 0;
 };
 # CHECK: bool a = true;
 # CHECK: bool b = false;

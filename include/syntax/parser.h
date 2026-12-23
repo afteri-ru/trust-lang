@@ -376,7 +376,7 @@ class Parser {
     static size_t SkipBrackets(const SequenceType& buffer, size_t offset);
 
     /// Активный пул строк прогона на время существования парсера: доки макросов/тексты разбора
-    /// интернируются у владельца прогона (E9), даже если Parser создан вне `Pipeline::run`.
+    /// интернируются у владельца прогона ([pipeline.process-owner]), даже если Parser создан вне `Pipeline::run`.
     trust::StringInternerScope m_stringsScope;
     trust::ParserServices m_ctx;
 

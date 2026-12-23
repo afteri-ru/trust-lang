@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Типовой пак в параметре лямбды невыразим: лямбда не шаблон (generic lambdas не поддержаны).
-f := [](x : Int32...) : Int32 { @return 0; };
+f := [](x : Int32...) : Int32 { return 0; };
 @main() := { }
 # CHECK: error: a type parameter pack in a lambda parameter is not supported

@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp -Wdependent-region-mismatch=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# R1: регион view (`thread`, @[thread_local@]) больше региона источника (`scope`) ->
+# [fact.owner]: регион view (`thread`, @[thread_local@]) больше региона источника (`scope`) ->
 # view переживает источник -> dependent-region-mismatch (default Error).
 @main() := {
     &* x := 5:Int32;

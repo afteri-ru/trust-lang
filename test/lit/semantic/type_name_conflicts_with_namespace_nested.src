@@ -1,12 +1,12 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R37/R65: scope-aware проверка конфликта типа с namespace: тип во вложенной области (`outer::X`)
+# [target.facts-owner]/[call.single-resolver]: scope-aware проверка конфликта типа с namespace: тип во вложенной области (`outer::X`)
 # не защищён плоским поиском по имени — namespace `X::` в той же области `outer` уже объявлен.
 \std();
 
 outer:: {
     X:: {
-        t(): Int32 := { @return 1; };
+        t(): Int32 := { return 1; };
     };
     X ::= :Struct{ v: Int32 := _; };
 };

@@ -10,7 +10,7 @@
 @main(): Int32 := {
     a := 3;
     b := 4;
-    @return (a + b) - 7;
+    return (a + b) - 7;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -4,13 +4,13 @@
 # проверка `~~` вакуумно истинна (требований нет) и сворачивается в константу `true`.
 \std();
 
-:NoFields ::= :Class{ v():Int32 := { @return 1; }; };
+:NoFields ::= :Class{ v():Int32 := { return 1; }; };
 
 @main():Int32 := {
     d := :NoFields();
     b1 := d ~~ :NoFields;   # образец-ТИП без полей
     b2 := d ~~ (,);         # пустой литерал-образец
-    @return 0;
+    return 0;
 }
 
 # CHECK: bool b1 = (true);

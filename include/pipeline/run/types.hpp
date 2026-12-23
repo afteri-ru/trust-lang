@@ -43,7 +43,9 @@ struct RunRequest {
     /// Разбор + кодогенерация C++ в указанный output-файл source map.
     static RunRequest withCpp(MapperFile index) {
         RunRequest req;
-        req.cpp = backend::CppTarget{index, {}};
+        backend::CppTarget target{index, {}};
+        target.selfContained = true;
+        req.cpp = std::move(target);
         return req;
     }
 };
@@ -52,7 +54,7 @@ struct RunRequest {
 /// Артефакты стадий оркестратор переносит из `backend::StageOutputs` после конвейера;
 /// SMT-скрипт печатает/исполняет оркестратор (`--solver-mode`).
 struct PipelineResult {
-    /// Единственный владелец артефактов бэкендов после конвейера (композиция `StageOutputs`, R12/R39).
+    /// Единственный владелец артефактов бэкендов после конвейера (композиция `StageOutputs`, [layer.owner-transfer]/[backend.no-reanalysis]).
     /// Стадии пишут в `StageOutputs`; оркестратор перемещает его сюда целиком.
     backend::StageOutputs artifacts;
     std::optional<std::vector<AstNodePtr>> astNodes;

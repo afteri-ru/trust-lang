@@ -1,7 +1,7 @@
 # REQUIRES: llvm-backend
 # RUN: %not %trust -q --backend=llvm --emit-llvm %s 2>&1 | %FileCheck %s --check-prefix=ERR
 #
-# Embedded C++ is not supported by the LLVM backend: fail-closed diagnostic (R9).
+# Embedded C++ is not supported by the LLVM backend: fail-closed diagnostic ([diag.fail-closed]).
 # ERR: error: LLVM backend does not support embedded C++
 
 @main() : Int32 := {

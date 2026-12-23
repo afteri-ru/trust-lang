@@ -14,7 +14,7 @@ Node ::= :Class {
     id: Int32 := 0;
     parent: @[reftype("weak")@] Node := _;
     Node(x: Int32) := { self.id = x; };
-    self_ref(): @[reftype("shared")@] Node := { @return shared_from_this(); };
+    self_ref(): @[reftype("shared")@] Node := { return shared_from_this(); };
 };
 
 Base ::= :Class { v: Int32 := 1; };
@@ -22,7 +22,7 @@ Der ::= :Base { w: Int32 := 2; };
 
 as_base(): @[reftype("shared")@] Base := {
     &* d := :Der();
-    @return d;               # ковариантный upcast вместо intrusive detach/pickup
+    return d;               # ковариантный upcast вместо intrusive detach/pickup
 };
 
 @main(): Int32 := {
@@ -31,7 +31,7 @@ as_base(): @[reftype("shared")@] Base := {
     &* s := (*n).self_ref();
     &* base := as_base();
     @print("{} {} {}\n", (*s).id, (*n).parent.has_value(), (*base).v);
-    @return 0;
+    return 0;
 };
 # GEN: from_emplace
 # OUT: 7 true 1

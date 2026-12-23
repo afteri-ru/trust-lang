@@ -2,9 +2,9 @@
 # Обратная связь (порт LibSass): подсказка о forward-объявлении при позиционном разрешении имён
 # указывает РАБОЧУЮ форму — тело из одного многоточия `:= ...;` на верхнем уровне модуля.
 \std();
-a(): Int32 := { @return b(1); };
-b(x: Int32): Int32 := { @return x + 1; };
-@main(): Int32 := { @return a(); };
+a(): Int32 := { return b(1); };
+b(x: Int32): Int32 := { return x + 1; };
+@main(): Int32 := { return a(); };
 
 # CHECK: names are resolved positionally
 # CHECK: body of just an ellipsis

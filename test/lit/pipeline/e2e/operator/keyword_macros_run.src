@@ -7,9 +7,9 @@
 # Keyword-операторы (DSL-макросы к символьной `~`-форме):
 #   is(~), as(~>), as?(~>?), as_exact(~~>), as_exact?(~~>?), has(~~), has_only(~~~), implements(<~), implements_only(<~~).
 \std();
-IView ::= :Class{ draw(): Int32 := { @return 1; }; };
+IView ::= :Class{ draw(): Int32 := { return 1; }; };
 Base ::= :Class{ };
-Dog ::= :Base{ name: StrChar := "rex"; draw(): Int32 := { @return 2; }; };
+Dog ::= :Base{ name: StrChar := "rex"; draw(): Int32 := { return 2; }; };
 @main():Int32 := {
     d := Dog();
     print("is={}\n", d is :Base);
@@ -24,7 +24,7 @@ Dog ::= :Base{ name: StrChar := "rex"; draw(): Int32 := { @return 2; }; };
     print("as_exact={}\n", ke is :Dog);
     oe : Optional<Dog> := d as_exact? :Dog;
     print("as_exact_safe={}\n", (oe ?? d) is :Dog);
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

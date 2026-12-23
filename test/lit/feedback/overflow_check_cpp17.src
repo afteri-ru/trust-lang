@@ -10,7 +10,7 @@
 inc32(x: Int32): Int32 := {
     y := x;
     y = y + 1;
-    @return y;
+    return y;
 };
 
 # GEN: trust::formatMessage(

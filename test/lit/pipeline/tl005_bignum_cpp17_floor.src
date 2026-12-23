@@ -4,12 +4,12 @@
 # TL-005: цель `--cpp-standard c++11` для программы, использующей тип, чьи C++-носители требуют
 # c++17 (`Rational`/`BigInteger` → `trust/tuple.hpp`/big_integer.h), завершается ОДНОЙ fail-closed
 # диагностикой ДО вызова C++-компилятора, а не сырым `make ... exit code`. Floor объявлен в `.src`
-# (`builtin/rational.src`/`bignum.src`, `@[cpp_std("c++17")@]`), проверяется ON-USE (R37).
+# (`builtin/rational.src`/`bignum.src`, `@[cpp_std("c++17")@]`), проверяется ON-USE ([target.facts-owner]).
 \std();
 
 @main(): Int32 := {
     r : Rational := 1;
-    @return 0;
+    return 0;
 };
 
 # CHECK: error: Rational requires c++17 or newer, but the target C++ standard is c++11 (--cpp-standard)

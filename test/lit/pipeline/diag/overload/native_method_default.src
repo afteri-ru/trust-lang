@@ -9,7 +9,7 @@ V ::- %std::vector<Int32> {
 @main():Int32 := {
     v : V := V();
     v.insert(0);
-    @return 0;
+    return 0;
 }
 # GEN: inline int32_t trust_default_
 # GEN: (v).insert(static_cast<uint64_t>(0), trust_default_

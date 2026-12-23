@@ -6,6 +6,6 @@
     d : Int32 := 0;
     t : PThread := PThread::spawn(ThreadJob::create([&d]() : Void { d = 1; }));
     t.join();
-    @return 0;
+    return 0;
 };
 # CHECK: error: reference-captured lambda cannot be a pthread body

@@ -1,16 +1,16 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R56/R65 (call-model): именованный аргумент в call-operator `()` с многоточием — форменная
+# [ice.only-unreachable]/[call.single-resolver] (call-model): именованный аргумент в call-operator `()` с многоточием — форменная
 # диагностика (та же политика, что у метода/свободной функции), а не тихая позиционная привязка.
 \std();
 C ::= :Class{
-    _call_(a: Int32): Int32 := { @return a; };
+    _call_(a: Int32): Int32 := { return a; };
 };
 @main(): Int32 := {
     c := C();
     x := c(.a = 1, ... 2 ...);
     @print("{}\n", x);
-    @return 0;
+    return 0;
 };
 
 # CHECK-NOT: internal compiler error

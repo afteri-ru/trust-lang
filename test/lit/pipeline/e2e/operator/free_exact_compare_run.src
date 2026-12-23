@@ -9,13 +9,13 @@
 # вызов по идентификатору (единый explicit-дисплейч свободных операторов).
 \std();
 :P ::= :Class{ x: Int32 := _; };
-_eqexact_(a: P, b: P): Bool := { @return a.x === b.x; };
-_neexact_(a: P, b: P): Bool := { @return a.x !== b.x; };
+_eqexact_(a: P, b: P): Bool := { return a.x === b.x; };
+_neexact_(a: P, b: P): Bool := { return a.x !== b.x; };
 @main() := {
     a : P := :P(4);
     b : P := :P(4);
     @print("eq={} ne={}\n", a === b, a !== b);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

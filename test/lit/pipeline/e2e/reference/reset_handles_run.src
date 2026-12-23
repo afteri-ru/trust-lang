@@ -4,7 +4,7 @@
 # RUN: %run-if-full '$TD/reset_handles > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# R64: сброс `= _` handle-видов (shared/weak/unique) освобождает владение (`.reset()`);
+# [reference.operation-contract]: сброс `= _` handle-видов (shared/weak/unique) освобождает владение (`.reset()`);
 # shared сбрасывается, weak/has_value отражают истечение; unique move-only также сбрасывается.
 \std();
 @main():Int32 := {

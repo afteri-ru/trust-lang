@@ -11,7 +11,7 @@ Node ::= :Class { v: Int32 := 4; };
     &? w := &? n;
     with(x = **w) { @print("x={}\n", x.v); };
     with(s = *w) { @print("s={}\n", (*s).v); };
-    @return 0;
+    return 0;
 };
 # GEN: std::shared_ptr<Node> s(
 # CHECK: x=4

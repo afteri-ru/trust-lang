@@ -5,7 +5,7 @@
 @main(): Int32 := {
     a := $*;
     b := $$;
-    @return 0;
+    return 0;
 };
 # CHECK: error: system reference '$*' is not available in this context
 # CHECK: error: system reference '$$' is not available in this context

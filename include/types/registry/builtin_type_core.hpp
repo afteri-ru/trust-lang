@@ -29,11 +29,11 @@ struct BuiltinTypeCore {
     std::unordered_map<StorageKey, TypeId, StorageKeyHash> name_to_id; ///< встроенные имена (+ cpp-имена)
     std::size_t builtinCount = 0;                                      ///< = descriptors.size()
     std::unordered_map<TypeKey, TypeId, TypeKeyHash> structural;
-    /// Записи вызываемых сущностей ядра (seed для `TypeSystem::m_callables`; R68/D-C2).
+    /// Записи вызываемых сущностей ядра (seed для `TypeSystem::m_callables`; [call.single-entity-and-axes]/D-C2).
     CallableRegistry callables;
 
     /// Канонические имена встроенных типов в порядке регистрации (проекция, не адрес дескриптора:
-    /// §4/R49 — `TypeDescriptor` наружу не выдаётся).
+    /// §4/[fact.ownership-model-completeness] — `TypeDescriptor` наружу не выдаётся).
     [[nodiscard]] std::vector<std::string_view> typeNames() const {
         std::vector<std::string_view> names;
         names.reserve(descriptors.size());

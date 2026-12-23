@@ -5,6 +5,6 @@
 Point ::= :Class {
     @::PI : @[const@] Float64 := 3.14;
 };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: static const double PI;
 # CHECK: const double Point::PI = 3.14;

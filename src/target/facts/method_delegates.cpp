@@ -7,7 +7,7 @@ namespace trust {
 
 namespace {
 
-// Единый кодек формы доступа из spelling'а делегата (R1): `operator[]`/`operator()` — C++-формы
+// Единый кодек формы доступа из spelling'а делегата ([fact.owner]): `operator[]`/`operator()` — C++-формы
 // оператора; иное имя — вызов именованного члена. Многомерную подписочную форму кодоген
 // выбирает по числу индексов (C++23), поэтому отдельный spelling не нужен.
 [[nodiscard]] SubscriptForm subscriptFormFromMember(std::string_view delegate) noexcept {
@@ -19,7 +19,7 @@ namespace {
     }
     if (delegate == "seq_at") {
         // Свободная рантайм-функция индексации (`trust::seq_at`): проверяемая, с отрицательным
-        // отсчётом от конца. Делегат `%seq_at` — логический ключ целевого факта (R37).
+        // отсчётом от конца. Делегат `%seq_at` — логический ключ целевого факта ([target.facts-owner]).
         return SubscriptForm::kFreeFunction;
     }
     return SubscriptForm::kMemberMethod;

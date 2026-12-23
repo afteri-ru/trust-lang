@@ -6,9 +6,9 @@
     v:Int32 := 0;
 
     @[func_const@]
-    get():Int32 := { @return v; };
+    get():Int32 := { return v; };
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: __attribute__((const)) int32_t get()

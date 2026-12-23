@@ -7,13 +7,13 @@
 
 rawRef(p: @[reftype("ref")@] Int32): Void := { };
 
-returnsInt(): Int32 := { @return 1; };
+returnsInt(): Int32 := { return 1; };
 
 @main():Int32 := {
     d : @[reftype("shared", AccessMutex)@] Int32 := 0;
     t1 : PThread := PThread::spawn(ThreadJob::create(&rawRef, d));
     t2 : PThread := PThread::spawn(ThreadJob::create(&returnsInt));
-    @return 0;
+    return 0;
 };
 
 # CHECK-DAG: error: thread body function must return Void

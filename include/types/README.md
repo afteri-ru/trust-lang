@@ -26,7 +26,7 @@
 
 - **Один владелец формы record:** поля объявленного record пишет только `defineRecord`; читаются через
   аксессоры владельца (`TypeStore::fieldsOf`/`basesOf`/`templateParamsOf`/`instanceOf`; поля payload'а
-  приватны); второго хранилища нет (R1: `ARCHITECTURE.md` §3, корневой `MEMORY.md`).
+  приватны); второго хранилища нет ([fact.owner]: `ARCHITECTURE.md` §3, корневой `MEMORY.md`).
 
 ## Документация
 

@@ -55,7 +55,7 @@ else()
 endif()
 
 # -- Interface targets --
-# `trust/…` — контракт представления (R48): заголовки include/runtime/trust доступны как `trust/…`.
+# `trust/…` — контракт представления ([representation.versioned-with-compiler]): заголовки include/runtime/trust доступны как `trust/…`.
 # `<build>/include` — сгенерированный пакетный namespace (trust/version.h и пр.).
 # Эти пути всеобщи ПО ЗАМЫСЛУ и не являются «проходом» между компонентами: внутренние заголовки
 # компонентов через них недоступны (см. cmake/header_view.cmake).

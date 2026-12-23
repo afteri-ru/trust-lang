@@ -6,7 +6,7 @@
 @include("<tuple>")
 <T...> StdTuple ::- %std::tuple<T...> { };
 
-<T...> count(xs: T...): Int32 := { @return 0; };
+<T...> count(xs: T...): Int32 := { return 0; };
 
 # CHECK: ClassDecl 'StdTuple' -> (native) <T...>
 # CHECK: FuncDecl 'count'

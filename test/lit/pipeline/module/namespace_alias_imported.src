@@ -10,12 +10,12 @@
 //--- main.src
 \lib();
 a :- ns::;
-@main():Int32 := { @return a::g() - 5; };
+@main():Int32 := { return a::g() - 5; };
 
 //--- lib.src
 \lib;
 ns:: {
-    g():Int32 := { @return 5; };
+    g():Int32 := { return 5; };
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

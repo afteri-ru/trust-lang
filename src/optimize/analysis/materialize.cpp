@@ -38,7 +38,7 @@ void materializeGroup(const FunctionGroup& group, FunctionDecision& decision, re
         }
     }
     // Единицы пишутся ДО адресации сайтов: `addSiteUnit` проверяет «функция имеет единицы,
-    // номер в диапазоне» в точке записи (R13), а не читатель.
+    // номер в диапазоне» в точке записи ([write-point-check]), а не читатель.
     for (DecisionUnit& unit : decision.units) {
         representations.addSpecialization(canonical, std::move(unit.unit));
     }

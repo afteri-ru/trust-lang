@@ -10,14 +10,14 @@
 Base ::= :Class { v: Int32 := 1; };
 Der ::= :Base { w: Int32 := 2; };
 
-take(v: Vector<@[reftype("shared")@] Base>): Int32 := { @return :Int32(v.size()); };
+take(v: Vector<@[reftype("shared")@] Base>): Int32 := { return :Int32(v.size()); };
 
 @main(): Int32 := {
     &* d := :Der();
     $v : Vector<@[reftype("shared")@] Base> := [d,];
     $a : Array<@[reftype("shared")@] Base, 1> := [d,];
     @print("v={} a={} take={}\n", v.size(), a.size(), take([d,]));
-    @return 0;
+    return 0;
 };
 
 # GEN: Base

@@ -7,7 +7,7 @@
 
 @main(): Int32 := {
     p := std::filesystem::path(:std::string("x"));
-    @return 0;
+    return 0;
 };
 # CHECK: error: type 'std::string' not found
 # CHECK: note: imports are not transitive

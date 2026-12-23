@@ -10,21 +10,21 @@
 //--- main.src
 \a(api_a);
 \b(api_b);
-@main():Int32 := { @return api_a() + api_b() - 3; };
+@main():Int32 := { return api_a() + api_b() - 3; };
 
 //--- a.src
 \a {
     api_a():Int32 := ...;
 };
-helper():Int32 := { @return 1; };
-api_a():Int32 := { @return helper(); };
+helper():Int32 := { return 1; };
+api_a():Int32 := { return helper(); };
 
 //--- b.src
 \b {
     api_b():Int32 := ...;
 };
-helper():Int32 := { @return 1; };
-api_b():Int32 := { @return helper() + 1; };
+helper():Int32 := { return 1; };
+api_b():Int32 := { return helper() + 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

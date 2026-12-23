@@ -4,6 +4,6 @@
 \std();
 @main():Int32 := {
     x := :$0;
-    @return 0;
+    return 0;
 }
 # CHECK: error: ':$0' (runtime type of the current object) is only valid inside a method

@@ -4,7 +4,7 @@
 // границы `+` РАСШИРЯЕТ множество (объединение веток), `-` СУЖАЕТ его (исключения). Проверка — ЧЛЕНСТВО
 // `X ∈ Bound`: аргумент принадлежит множеству, если он подтип ВЕТКИ границы и не попадает ни в одно её
 // исключение (для одно-веточной границы это верхняя граница `X <: Root`). Граница хранится в
-// `TemplateParamTypeData::bound` (владелец факта — тип-параметр, R1) как тип-набор (`TypeSetTypeData`);
+// `TemplateParamTypeData::bound` (владелец факта — тип-параметр, [fact.owner]) как тип-набор (`TypeSetTypeData`);
 // отношение подтипа — единый `isSubtypeOf` (types/type_subtype.hpp).
 
 #include "types/call/comparison_match.hpp"
@@ -121,7 +121,7 @@ namespace bound_detail {
 
 } // namespace bound_detail
 
-/// ЕДИНЫЙ проектор «образец -> требования»: ПРЕДМЕТ задаёт ветка/оператор (R1/R2 — одно вычисление
+/// ЕДИНЫЙ проектор «образец -> требования»: ПРЕДМЕТ задаёт ветка/оператор ([fact.owner]/[fact.single-derivation] — одно вычисление
 /// требований на все потребители: выражения, границы/наборы, вид границы). Литеральный образец — уже
 /// готовый набор требований (`RequirementTypeData`), он возвращается как есть.
 /// ЕДИНСТВЕННЫЙ публичный вход к вычислению требований; вид-специфичные функции — внутренние.
@@ -140,7 +140,7 @@ namespace bound_detail {
 
 namespace bound_detail {
 
-/// Системный интерфейс-core: маркер зарегистрирован ядром `types` (R58 — сравнение по TypeId
+/// Системный интерфейс-core: маркер зарегистрирован ядром `types` ([type.role-in-typeid] — сравнение по TypeId
 /// встроенного маркера допустимо). Пользовательские интерфейсы приходят из `.src` и сюда не попадают.
 [[nodiscard]] inline bool isSystemInterface(const TypeReadModel& reg, TypeId pattern, std::string_view name) {
     const TypeId marker = reg.store().builtinIdByName(name);
@@ -162,14 +162,14 @@ namespace bound_detail {
 }
 
 /// Имя члена — ВОЗМОЖНОСТЬ языка (оператор `_lt_`/`_eq_`, хеш `hash`): у встроенных типов её
-/// предоставляет intrinsic-возможность, а не метод `MethodTable` (R59). ЕДИНЫЙ предикат имени.
+/// предоставляет intrinsic-возможность, а не метод `MethodTable` ([type-param.bound-single-clause]). ЕДИНЫЙ предикат имени.
 [[nodiscard]] inline bool isCapabilityMemberName(std::string_view name) noexcept {
     return op::isOperatorFunctionName(name) || name == kHashCapabilityMember;
 }
 
-/// Кандидат предоставляет член-возможность: групповая классификация встроенных (R58-допустимо,
+/// Кандидат предоставляет член-возможность: групповая классификация встроенных ([type.role-in-typeid]-допустимо,
 /// напр. хешируемость) ИЛИ объявленный member/free/intrinsic оператор языка. ЕДИНЫЙ
-/// capability-предикат (R59); второго правила нет.
+/// capability-предикат ([type-param.bound-single-clause]); второго правила нет.
 [[nodiscard]] inline bool candidateSupportsCapabilityMember(const TypeReadModel& reg, TypeId candidate, std::string_view name) {
     if (candidate == INVALID_TYPE_ID) {
         return false;
@@ -184,15 +184,15 @@ namespace bound_detail {
 } // namespace bound_detail
 
 /// Кандидат свободной функции/расширения, лексически видимой в области объявления ограниченной
-/// сущности (R66): сигнатура (получатель — первый параметр) и trust-имя выбранной функции.
+/// сущности ([call.scope-aware-bounds]): сигнатура (получатель — первый параметр) и trust-имя выбранной функции.
 struct BoundFreeExtension {
     TypeId signature{INVALID_TYPE_ID};
     std::string qualifiedName;
 };
 
 /// Провайдер свободных функций/расширений из лексической области объявления ограниченной
-/// сущности (R66). `types` остаётся владельцем отношений/требований; кандидатов предоставляет
-/// `semantic`, отфильтровывая по допустимой конверсии получателя (R65).
+/// сущности ([call.scope-aware-bounds]). `types` остаётся владельцем отношений/требований; кандидатов предоставляет
+/// `semantic`, отфильтровывая по допустимой конверсии получателя ([call.single-resolver]).
 struct BoundFreeExtensionProvider {
     void* ctx = nullptr;
     std::vector<BoundFreeExtension> (*candidates)(void* ctx, TypeId candidate, std::string_view memberName) = nullptr;
@@ -258,7 +258,7 @@ namespace bound_detail {
         const MethodKey want{member.name, member.isConst, member.isStatic};
         // ЧЛЕН-возможность (оператор `_lt_`/`_eq_`, хеш `hash`): у встроенных типов её даёт
         // intrinsic/групповая классификация (не метод `MethodTable`) — проверяем единым
-        // capability-предикатом владельца (R59). Объявленный метод/оператор — общий путь ниже.
+        // capability-предикатом владельца ([type-param.bound-single-clause]). Объявленный метод/оператор — общий путь ниже.
         if (bound_detail::isCapabilityMemberName(member.name) && bound_detail::candidateSupportsCapabilityMember(reg, cand, member.name)) {
             continue;
         }
@@ -277,7 +277,7 @@ namespace bound_detail {
                 }
             }
         }
-        // R66: требование-метод может быть обеспечено свободной функцией/расширением, лексически
+        // [call.scope-aware-bounds]: требование-метод может быть обеспечено свободной функцией/расширением, лексически
         // видимой в области объявления ограниченной сущности (получатель — первый параметр).
         if (!satisfied && freeExtensions != nullptr && freeExtensions->candidates != nullptr && member.type != INVALID_TYPE_ID) {
             const std::vector<BoundFreeExtension> free = freeExtensions->candidates(freeExtensions->ctx, cand, member.name);
@@ -504,7 +504,7 @@ struct TypeRelationCheck {
 }
 
 /// ЕДИНСТВЕННОЕ вычисление отношения «кандидат × образец-ТИП» для выражений и `match`.
-/// Требования к членам берутся через `memberRequirementsOfPattern` (R1/R2), подтип — через
+/// Требования к членам берутся через `memberRequirementsOfPattern` ([fact.owner]/[fact.single-derivation]), подтип — через
 /// `isSubtypeOf`; второго правила членства нет.
 [[nodiscard]] inline TypeRelationCheck evaluateTypeRelation(const TypeReadModel& reg, TypeId candidate, TypeId pattern, TypeRelation relation,
                                                             const BoundFreeExtensionProvider* freeExtensions) {
@@ -626,7 +626,7 @@ struct TypeRelationCheck {
     return !boundViolationReason(reg, param, arg, freeExtensions).has_value();
 }
 
-/// Итог валидации типовых аргументов объявления шаблона (ЕДИНЫЙ вход для record- и native-шаблонов, R2).
+/// Итог валидации типовых аргументов объявления шаблона (ЕДИНЫЙ вход для record- и native-шаблонов, [fact.single-derivation]).
 struct TemplateArgValidation {
     enum class Kind : std::uint8_t { kOk, kArity, kBound };
     Kind kind = Kind::kOk;
@@ -637,12 +637,12 @@ struct TemplateArgValidation {
     [[nodiscard]] bool ok() const noexcept { return kind == Kind::kOk; }
 };
 
-/// ЕДИНЫЙ вход проверки типовых аргументов в точке инстанциации (R1/R2): арность (с учётом объявленных
+/// ЕДИНЫЙ вход проверки типовых аргументов в точке инстанциации ([fact.owner]/[fact.single-derivation]): арность (с учётом объявленных
 /// дефолтов — непрерывный хвост) и границы (`<T:Bound>`). `params` — объявленные типовые параметры;
 /// `defaults` — выровненные дефолты (пусто → дефолтов нет); `hasPackArg` — присутствует pack-аргумент
 /// (фиксированная арность не проверяется). Абстрактный аргумент (сам типовой параметр, generic-тело) и
 /// НЕ-типовой параметр (value-NTTP) границе не проверяются: граница разрешается при конкретной инстанциации,
-/// а value-NTTP границы не несёт. Второй процедуры «арность+границы» быть не должно (R2).
+/// а value-NTTP границы не несёт. Второй процедуры «арность+границы» быть не должно ([fact.single-derivation]).
 [[nodiscard]] inline TemplateArgValidation validateTemplateArgs(const TypeReadModel& reg, std::span<const TypeId> params, std::span<const TypeId> defaults,
                                                                 std::span<const TypeId> args, bool hasPackArg,
                                                                 const BoundFreeExtensionProvider* freeExtensions) {

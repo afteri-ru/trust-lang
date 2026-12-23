@@ -275,7 +275,7 @@ ParseResult parseCommandLine(std::span<char*> argv) {
     }
 
     // Валидация значения --backend (выбор бэкенда кодогенерации): строковый CLI-вход разбирается
-    // единым кодеком в BackendId (R5/R53); выбираемым может быть только кодогенератор.
+    // единым кодеком в BackendId ([fact.canonicalizer]/[antipatterns.forbidden]); выбираемым может быть только кодогенератор.
     const auto selected_backend = trust::backend::parseBackendId(result.opts.backend);
     if (!selected_backend.has_value() || !trust::backend::isSelectableBackend(*selected_backend)) {
         trust::errs() << "error: invalid value for --backend: '" << result.opts.backend << "' (expected: " << trust::backend::selectableBackendLabels()

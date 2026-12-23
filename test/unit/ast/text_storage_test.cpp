@@ -263,7 +263,7 @@ TEST(TextStorageTest, OwnedDocumentationSurvivesTermRelease) {
     EXPECT_EQ(decl->documentation, "/// owned doc");
 }
 
-// Прогон НЕ уходит в процессный пул: тексты компиляции принадлежат пулу прогона (E9/R1).
+// Прогон НЕ уходит в процессный пул: тексты компиляции принадлежат пулу прогона ([pipeline.process-owner]/[fact.owner]).
 TEST(StringInternerTest, PipelineRunDoesNotInternIntoProcessPool) {
     const std::string_view probeName = "run_pool_probe_name_zz";
     ASSERT_FALSE(manualStringInterner().owns(probeName)) << "probe name must be unique to this test";

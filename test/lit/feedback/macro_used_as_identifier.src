@@ -7,11 +7,11 @@
 @@ userMacro @@ ~~ @@@@;
 
 C ::= :Class {
-    userMacro(k: StrChar): Bool := { @return k == "a"; };
+    userMacro(k: StrChar): Bool := { return k == "a"; };
 };
 
 @main(): Int32 := {
-    @return 0;
+    return 0;
 };
 # CHECK: error: macro 'userMacro' cannot be used as an identifier here
 # CHECK-NOT: internal compiler error

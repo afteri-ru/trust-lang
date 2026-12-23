@@ -9,7 +9,7 @@
     &! x := 5:Int32;
     &! y := @move(x);
     @print("y={}\n", *y);
-    @return 0;
+    return 0;
 };
 # GEN: std::move
 # CHECK: y=5

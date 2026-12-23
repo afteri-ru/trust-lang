@@ -9,7 +9,7 @@
     t: StrTChar := 'ёж 😀';
     n := t.toNarrow();
     @print("{} {} {}\n", n, t.size(), t.toWide().toNarrow());
-    @return 0;
+    return 0;
 };
 # чар32-единиц: ё, ж, пробел, 😀 = 4
 

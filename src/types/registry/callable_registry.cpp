@@ -8,9 +8,9 @@
 namespace trust {
 
 CallableId CallableRegistry::add(CallableOverload record) {
-    EXPECT(record.decl.isValid() && "CallableRegistry::add: callable identity (DeclId) is required (R68)");
+    EXPECT(record.decl.isValid() && "CallableRegistry::add: callable identity (DeclId) is required ([call.single-entity-and-axes])");
     const CallableId id = record.decl;
-    // Идентичность — ключ единственной записи (R68/R1): повторное добавление — дефект владельца
+    // Идентичность — ключ единственной записи ([call.single-entity-and-axes]/[fact.owner]): повторное добавление — дефект владельца
     // (изменение записи идёт через update/replace), а не тихая перезапись.
     EXPECT(!m_records.contains(id) && "CallableRegistry::add: callable identity is already registered");
     m_records.emplace(id, Record{std::move(record)});
@@ -18,7 +18,7 @@ CallableId CallableRegistry::add(CallableOverload record) {
 }
 
 void CallableRegistry::ensureOverload(CallableOverload record) {
-    EXPECT(record.decl.isValid() && "CallableRegistry::ensureOverload: callable identity (DeclId) is required (R68)");
+    EXPECT(record.decl.isValid() && "CallableRegistry::ensureOverload: callable identity (DeclId) is required ([call.single-entity-and-axes])");
     const CallableId id = record.decl;
     const auto it = m_records.find(id);
     if (it != m_records.end()) {
@@ -34,12 +34,12 @@ void CallableRegistry::ensureOverload(CallableOverload record) {
 }
 
 void CallableRegistry::addBuiltin(BuiltinOp record) {
-    EXPECT(record.decl.isValid() && "CallableRegistry::addBuiltin: callable identity (DeclId) is required (R68)");
+    EXPECT(record.decl.isValid() && "CallableRegistry::addBuiltin: callable identity (DeclId) is required ([call.single-entity-and-axes])");
     const CallableId id = record.decl;
     const auto it = m_records.find(id);
     if (it != m_records.end()) {
         // Коллизия синтетического DeclId: два разных дискриминатора дали один id — молчаливое
-        // слияние операций запрещено (R68/R23). Повтор той же операции идемпотентен.
+        // слияние операций запрещено ([call.single-entity-and-axes]/[identity.declaration-determinism]). Повтор той же операции идемпотентен.
         const BuiltinOp* existing = std::get_if<BuiltinOp>(&it->second);
         if (existing != nullptr && existing->operation == record.operation) {
             return;
@@ -51,7 +51,7 @@ void CallableRegistry::addBuiltin(BuiltinOp record) {
 }
 
 CallableId CallableRegistry::replace(CallableId oldId, CallableOverload record) {
-    EXPECT(record.decl.isValid() && "CallableRegistry::replace: callable identity (DeclId) is required (R68)");
+    EXPECT(record.decl.isValid() && "CallableRegistry::replace: callable identity (DeclId) is required ([call.single-entity-and-axes])");
     const CallableId newId = record.decl;
     if (oldId != newId) {
         m_records.erase(oldId);
@@ -68,7 +68,7 @@ CallableId CallableRegistry::replace(CallableId oldId, CallableOverload record) 
 }
 
 void CallableRegistry::update(CallableOverload record) {
-    EXPECT(record.decl.isValid() && "CallableRegistry::update: callable identity (DeclId) is required (R68)");
+    EXPECT(record.decl.isValid() && "CallableRegistry::update: callable identity (DeclId) is required ([call.single-entity-and-axes])");
     const auto it = m_records.find(record.decl);
     EXPECT(it != m_records.end() && "CallableRegistry::update: callable is not registered");
     if (it != m_records.end()) {
@@ -128,7 +128,7 @@ ArgumentLowering CallableRegistry::argumentLoweringOf(CallableId id) const {
         return ArgumentLowering::kDeclared;
     }
     const auto it = m_records.find(id);
-    EXPECT(it != m_records.end() && "CallableRegistry::argumentLoweringOf: valid callable identity is not registered (R68)");
+    EXPECT(it != m_records.end() && "CallableRegistry::argumentLoweringOf: valid callable identity is not registered ([call.single-entity-and-axes])");
     if (const CallableOverload* overload = std::get_if<CallableOverload>(&it->second)) {
         return overload->argumentLowering;
     }

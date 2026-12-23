@@ -3,8 +3,8 @@
 # Рантайм-проверка типа `~` от синхронизированной (guarded) ссылки запрещена fail-closed:
 # динамическая проверка эмитится через `shared_downcast`, которого у `AccessShared` нет.
 \mem();
-:Base ::= :Class{ @[virtual@] id():Int32 := { @return 1; }; };
-:Der ::= :Base{ @[override@] id():Int32 := { @return 2; }; };
+:Base ::= :Class{ @[virtual@] id():Int32 := { return 1; }; };
+:Der ::= :Base{ @[override@] id():Int32 := { return 2; }; };
 @main():Int32 := {
     s : @[reftype("shared", "AccessMutex")@] Base := Der();
     b := s ~ :Der;

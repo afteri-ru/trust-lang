@@ -12,8 +12,8 @@ DepStr ::- %std::string {
 use(ds: DepStr): Int32 := {
     p := ds.c_str();
     ds.clear();
-    @return 0;
+    return 0;
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: cannot change the owner 'ds' while dependent variable(s) 'p' are alive

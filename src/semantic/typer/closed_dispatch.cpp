@@ -56,7 +56,7 @@ std::optional<RuntimeDispatchAlternative> resolveAlternative(AnalysisContext& ac
     const MethodRef* method = haveMethod ? &*info : nullptr;
     const std::span<const TypeId> methodSigSpan = haveMethod ? std::span<const TypeId>(methodSigs) : std::span<const TypeId>{};
     const ImplicitObject implicitObject = haveMethod ? methodImplicitObject(reg, info->owner, reg.store().desugaredTypeId(alt)) : ImplicitObject{};
-    // ЕДИНЫЙ путь member-формы (R65/R2): тот же сборщик набора `member ∪ extension` и тот же
+    // ЕДИНЫЙ путь member-формы ([call.single-resolver]/[fact.single-derivation]): тот же сборщик набора `member ∪ extension` и тот же
     // definition-site провайдер, что у обычного вызова метода.
     const CallOutcome outcome = resolveMemberExtensionCallSite(actx, site, method, methodSigSpan, reg.store().desugaredTypeId(alt), implicitObject,
                                                                dotFunctionAxes(), haveMethod ? &memberArgs : nullptr, extSet, /*extArgs=*/nullptr);
@@ -102,7 +102,7 @@ ClosedDispatchOutcome planClosedDispatch(AnalysisContext& actx, CallExpr& call, 
         return {ClosedDispatchStatus::kNotApplicable, INVALID_TYPE_ID};
     }
     // Открытое множество: рантайм-диспетчер не генерируется — явная диагностика с отсылкой к
-    // `match`/явному касту (R67). Ограниченный типовой параметр (`<T:Bound>`) не открыт: члены
+    // `match`/явному касту ([call.runtime-dispatch]). Ограниченный типовой параметр (`<T:Bound>`) не открыт: члены
     // известны из границы (поиск шёл по `boundViewOf`), отсутствие метода — обычная диагностика.
     const bool openTypeParam = reg.store().isTemplateParamType(canon) && boundViewOf(reg, canon) == canon;
     if (isAnyType(canon, reg) || openTypeParam) {
@@ -149,7 +149,7 @@ ClosedDispatchOutcome planClosedDispatch(AnalysisContext& actx, CallExpr& call, 
         }
         kind = RuntimeDispatchKind::kTypeSet;
     } else if (reg.store().isRecordType(canon) || reg.store().isNativeClassType(canon)) {
-        // Замкнутая иерархия классов: статическое разрешение R65 (метод/расширение на базе или
+        // Замкнутая иерархия классов: статическое разрешение [call.single-resolver] (метод/расширение на базе или
         // @[virtual@]-vtable) уже определяет вызов; неявный рантайм-выбор по подтипам не
         // генерируется — явный `match`/каст или `@[virtual@]`-метод.
         if (const std::optional<std::vector<TypeId>> closed = closedSubtypesOf(reg, canon); closed.has_value() && closed->size() > 1) {

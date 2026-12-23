@@ -1,6 +1,6 @@
 # RUN: %trust --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1; %FileCheck %s <%t.out
 #
-# Полнота match по перечислению без `@default` (P3-1) — ОТКЛЮЧАЕМАЯ диагностика уровня warning,
+# Полнота match по перечислению без `default` (P3-1) — ОТКЛЮЧАЕМАЯ диагностика уровня warning,
 # включённая ПО УМОЛЧАНИЮ (`-Wenum-match-not-exhaustive`); отключение — `-Wenum-match-not-exhaustive=ignore`.
 @[export("SassValueKind")@]
 Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
@@ -8,11 +8,11 @@ Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
 @main():Int32 := {
     k:Kind := Kind.Bool;
     y := 0;
-    @match(k) == {
-        @case(Kind.Null) { y = 0; };
-        @case(Kind.Bool) { y = 1; };
+    match(k) == {
+        case(Kind.Null) { y = 0; };
+        case(Kind.Bool) { y = 1; };
     };
-    @return y;
+    return y;
 };
 # CHECK: error: match on enum 'Kind' is not exhaustive
 # CHECK: Number

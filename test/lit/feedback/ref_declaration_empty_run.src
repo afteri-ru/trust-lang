@@ -10,7 +10,7 @@ Node ::= :Class { v: Int32 := 0; };
     w : @[reftype("weak")@] Node := _;
     u : @[reftype("unique")@] Node := _;
     @print("{} {}\n", s.has_value(), w.has_value());
-    @return 0;
+    return 0;
 };
 # GEN: std::shared_ptr<Node> s;
 # GEN: std::weak_ptr<Node> w;

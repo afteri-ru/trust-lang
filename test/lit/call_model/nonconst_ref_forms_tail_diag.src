@@ -3,7 +3,7 @@
 # Привязка не-const нативной ссылки проверяется семантически и на формах, ранее шедших
 # только через `finalizeResolvedCall`: конструктор и явный template-вызов.
 \std();
-<T> genid(x: @[reftype("ref")@] T): T := { @return x; };
+<T> genid(x: @[reftype("ref")@] T): T := { return x; };
 C ::= :Class{
     v: Int32 := 0;
     C(x: @[reftype("ref")@] Int8) := { v = 1; };
@@ -12,7 +12,7 @@ C ::= :Class{
     a := C(5);
     b : Int8 := :genid<:Int8>(5);
     @print("{} {}\n", a, b);
-    @return 0;
+    return 0;
 };
 
 # CHECK-NOT: internal compiler error

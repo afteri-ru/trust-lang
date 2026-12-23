@@ -14,7 +14,7 @@
   o := Owner();
   o.kind = Owner::Type.ON;
   @print("{}\n", o.kind);
-  @return 0;
+  return 0;
 }
 
 # GEN: nested_type_field_order_main_(

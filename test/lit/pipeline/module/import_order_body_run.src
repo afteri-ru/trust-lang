@@ -12,16 +12,16 @@
 \std();
 \a();
 \b();
-@main(): Int32 := { @print("{}\n", fB(1)); @return 0; };
+@main(): Int32 := { @print("{}\n", fB(1)); return 0; };
 
 //--- a.src
 \a;
-fA(x: Int32): Int32 := { @return x + 1; };
+fA(x: Int32): Int32 := { return x + 1; };
 
 //--- b.src
 \b;
 \a();
-fB(x: Int32): Int32 := { @return fA(x) * 2; };
+fB(x: Int32): Int32 := { return fA(x) * 2; };
 
 # GEN: fB(
 # HDR: int32_t fA(

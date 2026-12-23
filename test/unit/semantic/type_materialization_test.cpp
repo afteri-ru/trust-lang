@@ -1,5 +1,5 @@
 // test/unit/semantic/type_materialization_test.cpp
-// D4/R2: единый вход материализации `IdentName::resolvedTypeId` — ровно одна запись, повтор
+// D4/[fact.single-derivation]: единый вход материализации `IdentName::resolvedTypeId` — ровно одна запись, повтор
 // с иной identity или невалидный TypeId — ICE.
 
 #include "semantic/core/type_materialization.hpp"

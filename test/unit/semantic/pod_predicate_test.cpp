@@ -1,5 +1,5 @@
 // test/unit/semantic/pod_predicate_test.cpp
-// R4/R13 cross-check: частичный POD-предикат (semantic/decl/pod_predicate.hpp) согласован с
+// [fact.delegated]/[write-point-check] cross-check: частичный POD-предикат (semantic/decl/pod_predicate.hpp) согласован с
 // языковой моделью — точно-не-POD типы (класс-инстанс, строка, Any, изменяемый массив) отвергаются,
 // скаляры и вложенные Struct — нет. Если предикат будет изменён неверно, тест падает.
 #include "semantic/decl/pod_predicate.hpp"

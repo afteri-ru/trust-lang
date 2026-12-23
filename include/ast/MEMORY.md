@@ -16,15 +16,15 @@ Term не хранится, текст — mixin `WithText`. **Две табли
 
 ## Facts and invariants
 
-- **⚠ Имя объявления — единый аксессор `ast/decl_name.hpp` (`declaredNameOf`/`isDeclarationNodeKind`):** `TypeDecl` — Binary-обёртка (`Name ::= ...`), trust-имя лежит в `m_left` (не traversed-ребро); второй разбор имени объявления по kind/тексту запрещён (R1). Потребитель — макро-изоляция `transpiler`.
-- **⚠ Аргументные факты вызова — единое хранилище `CallResolution` (`ast/call_resolution.hpp`):** `boundArguments`/`argumentCasts`/`templateArguments`/`isExplicitTemplateArgsRequired`/`isNativeOverloadResolved` на узлах вызова (`CallExpr`/`Binary`/`DictLiteralNode`/`RefTakeExpr`/`RefMakeExpr`; `RuntimeDispatchAlternative::resolution`); поля приватны, потребители читают только аксессоры, второй записи на узле нет (R1/R68).
+- **⚠ Имя объявления — единый аксессор `ast/decl_name.hpp` (`declaredNameOf`/`isDeclarationNodeKind`):** `TypeDecl` — Binary-обёртка (`Name ::= ...`), trust-имя лежит в `m_left` (не traversed-ребро); второй разбор имени объявления по kind/тексту запрещён ([fact.owner]). Потребитель — макро-изоляция `transpiler`.
+- **⚠ Аргументные факты вызова — единое хранилище `CallResolution` (`ast/call_resolution.hpp`):** `boundArguments`/`argumentCasts`/`templateArguments`/`isExplicitTemplateArgsRequired`/`isNativeOverloadResolved` на узлах вызова (`CallExpr`/`Binary`/`DictLiteralNode`/`RefTakeExpr`/`RefMakeExpr`; `RuntimeDispatchAlternative::resolution`); поля приватны, потребители читают только аксессоры, второй записи на узле нет ([fact.owner]/[call.single-entity-and-axes]).
 - **⚠ Проекция type-state значения — `ast/value_state.hpp` (ЕДИНСТВЕННОЕ определение «kind узла → поле»):**
   владелец факта (и единственный писатель слотов) — `semantic`; и семантика (`ExprFacts::exprState`), и
   кодоген читают тип значения только через `ast::materializedValueType`; вторую таблицу не заводить.
 - **⚠ Проекция «значение аргумента / параметр по ПОЗИЦИИ» — `ast/value_slots.hpp` (`argumentValueAt`,
   `argumentCount`, `hasNamedArguments`, `parameterAt`, `templateBindersOf`):** единое разворачивание `boundArguments`→`m_args`/`CallArgument` и `FuncDecl::m_params`.
   `templateBindersOf` — ЕДИНЫЙ владелец соответствия «позиция явного шаблонного аргумента → биндер» (не-`TemplateParam` узлы пропускаются) для семантики и кодогена.
-  Потребители (`optimize`, кодоген) не разворачивают слоты сами (R1/R12). **⚠ `$N` — синтаксический `ArgRefExpr`:**
+  Потребители (`optimize`, кодоген) не разворачивают слоты сами ([fact.owner]/[layer.owner-transfer]). **⚠ `$N` — синтаксический `ArgRefExpr`:**
   все `$N` (включая `$0`) лексятся одним `ARGUMENT`; `TermToAst` строит `ArgRefExpr` с `argIndex`; роль
   (`$0` → приёмник метода и т.п.) определяет СЕМАНТИКА (`NameResolutionPass`), а не лексер/парсер.
   Семантический `SelfExpr` (лист, `resultType`, кодоген эмитит `(*this)`) синтезируется только после
@@ -33,7 +33,7 @@ Term не хранится, текст — mixin `WithText`. **Две табли
   определение факта; `module_loader`/`pipeline` его не пересобирают. Тела record/class — `isRecordTypeDecl`.
 - **⚠ Два обхода дерева:** `children()` — только `Traversed`; `m_trust`/контракты/инварианты — `Internal`.
   Потребителю полного owned-состава — `ast/owned_walk.hpp`; собственные списки исключений запрещены.
-- **⚠ Конверсия Term→AST не зависит от `session` (R34):** порт `ConvertServices{diag, attrs, opts, strings}`
+- **⚠ Конверсия Term→AST не зависит от `session` ([component.acyclic-graph]):** порт `ConvertServices{diag, attrs, opts, strings}`
   (`ast/convert_services.hpp`) собирает владелец (`makeConvertServices`).
 - **⚠ Инвариант kind→класс ОБЯЗАТЕЛЕН:** узел с `Kind` обязан быть классом из `PARSER_TOKEN_KINDS`
   (иначе `is<T>()`/`as<T>()` — UB: класс выводится из kind, RTTI нет). kind↔класс НЕ 1:1: разные kinds —
@@ -46,7 +46,7 @@ Term не хранится, текст — mixin `WithText`. **Две табли
   Листовые узлы без собственной инициализации наследуют терм/manual-конструкторы (`using Base::Base`).
 - **⚠ Типы в AST: state — `QualType`, identity — `TypeId`.** Где state (const/inferred) обязан доехать до
   кодогена, поле хранит `QualType`; `TypeId` — для identity/ключей. Потеря state — дефект.
-- **⚠ Идентичность объявления (R23) — `Decl::declId()` (`location/decl_id.hpp`):** назначается
+- **⚠ Идентичность объявления ([identity.declaration-determinism]) — `Decl::declId()` (`location/decl_id.hpp`):** назначается
   `assignDeclarationIds` (pre-order) в порядке объявлений модуля, переживает клонирование;
   синтетика id не несёт. `NodeId` (id на каждый узел) не вводится; адрес узла идентичностью не является.
   **⚠ Назначение ИДЕМПОТЕНТНО по РЕЗУЛЬТАТУ:** повторный вызов на дереве, уже несущем id модуля (по
@@ -71,7 +71,7 @@ Term не хранится, текст — mixin `WithText`. **Две табли
   требования (кодоген строит constraint без повторного интернирования).
 - **⚠ Классификация DictLiteral как ОБЪЯВЛЕНИЯ `:Enum`/`:Variant` — `enum_variant_decl.hpp` (`enumVariantDeclKindOf`):**
   постфикс `(...):Enum/:Variant` — объявление, префикс `:Enum(...)` — type-call (значение). ЕДИНЫЙ предикат
-  `semantic`/`transpiler`; повторное сравнение текста аннотации запрещено (R2).
+  `semantic`/`transpiler`; повторное сравнение текста аннотации запрещено ([fact.single-derivation]).
 
 ## Relations
 

@@ -5,6 +5,6 @@
     v := [1, 2,];
     s : Int32 := 0;
     for x in v { s += x; };
-    @return s;
+    return s;
 };
 # CHECK: error: 'for' loops are not supported: write a 'while' loop

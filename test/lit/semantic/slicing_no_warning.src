@@ -8,6 +8,6 @@
 @main():Int32 := {
     pd : PlainDer := PlainDer();
     pv : Plain := pd;
-    @return pv.x;
+    return pv.x;
 }
 # CHECK-NOT: slices the dynamic type

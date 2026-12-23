@@ -15,7 +15,7 @@
     @print("pow={}\n", std::pow(2.0, 3.0));
     @print("cbrt={}\n", std::cbrt(27.0));
     @print("hypot={}\n", std::hypot(3.0, 4.0));
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

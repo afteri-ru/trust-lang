@@ -104,7 +104,7 @@
 @[include("<algorithm>")@]
 @[cpp_std("c++11")@]
 
-# Сортировка по возрастанию (operator< на элементе). Стабильная (`std::stable_sort`) — детерминизм (R42).
+# Сортировка по возрастанию (operator< на элементе). Стабильная (`std::stable_sort`) — детерминизм ([determinism.reproducibility]).
 <T> sort(c: @[reftype("ref")@] Vector<:T>): Void := { {% std::stable_sort(c.begin(), c.end()); %} };
 
 # Сортировка по компаратору `cmp(a, b): Bool` (стабильная).

@@ -2,11 +2,11 @@
 #
 # Раскрытие источника (`... <источник>`) в позиции аргументов вызова не реализовано (рантайм-раскрытие
 # требует отдельного механизма); для словаря реализована форма `X []= ... dict` (extend).
-@func f(a:Int32, b:Int32):Void { @print("{}\n", a); };
+func f(a:Int32, b:Int32):Void { @print("{}\n", a); };
 @main():Int32 := {
     d := (1, 2,);
     f(0, ... d);
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: expansion of '... <source>' is not implemented in this position

@@ -2,10 +2,10 @@
 #
 # `@[mutable@]` применим ТОЛЬКО к полю: на методе — ошибка применимости.
 :A ::= :Class{
-    @[mutable@] f() : Int32 := { @return 1; };
+    @[mutable@] f() : Int32 := { return 1; };
 };
 
 @main():Int32 := {
-    @return 0;
+    return 0;
 }
 # CHECK: error:

@@ -137,7 +137,7 @@ TEST_F(ArgCastsTest, BuildArgumentCastsUnifiesIdentityAndVariadic) {
     const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(sig);
     ASSERT_NE(fd, nullptr);
 
-    // Identity-слот хранит сам тип параметра (единое представление для call/альтернатив R67).
+    // Identity-слот хранит сам тип параметра (единое представление для call/альтернатив [call.runtime-dispatch]).
     const std::vector<TypeId> casts = buildArgumentCasts(reg.read(), *fd, 3);
     ASSERT_EQ(casts.size(), 3u);
     EXPECT_EQ(casts[0], i32);

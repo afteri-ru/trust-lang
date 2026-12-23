@@ -19,7 +19,7 @@
     wide := L"{} {}"(w, s);
     ww := wide.toNarrow();
     @print(L"wide {}\n", ww);
-    @return 0;
+    return 0;
 };
 
 # GEN: format_families_run_main_(

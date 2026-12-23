@@ -65,7 +65,7 @@ struct DeclaratorPlacement {
 }
 
 /// Тип deleter'а объявления: у `unique` он входит в identity типа (`RefTypeData`), иначе (shared) —
-/// факт объявления (`VarDecl::deleterType`). Резолва имени по тексту нет (R39).
+/// факт объявления (`VarDecl::deleterType`). Резолва имени по тексту нет ([backend.no-reanalysis]).
 [[nodiscard]] TypeId declarationDeleterType(const CodegenServices& services, const VarDecl& var) {
     const TypeId deleter = refDeleterOf(services.readTypes().store(), var.inferredType.getTypeId());
     if (deleter != INVALID_TYPE_ID) {
@@ -153,7 +153,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     const TypeId deleterType = declarationDeleterType(m_ectx.m_services, var_node);
     const AstNodeAttr* annotation = var_node.m_type ? var_node.m_type->as_attr() : nullptr;
     const bool hasDeleterAttr = var_node.has_attr(attrs, attr::Deleter) || (annotation != nullptr && annotation->has_attr(attrs, attr::Deleter));
-    EXPECT((!hasDeleterAttr || deleterType.isValid()) && "deleter attribute must be materialized by semantic analysis (R39)");
+    EXPECT((!hasDeleterAttr || deleterType.isValid()) && "deleter attribute must be materialized by semantic analysis ([backend.no-reanalysis])");
     if (deleterType.isValid()) {
         const auto nm = m_driver.m_names.emitTypeName(deleterType);
         EXPECT(nm.has_value() && !nm->empty() && "deleter type must have a C++ name (semantic validated the policy type)");
@@ -282,7 +282,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             FAULT("C-linkage export '{}' requires a C-compatible type (no C++ namespaces/templates)", var_node.text());
             return;
         }
-        // `@[export("a::b::c")@]` задаёт ПОЛНОЕ C++-имя символа (R53): сегменты, уже открытые
+        // `@[export("a::b::c")@]` задаёт ПОЛНОЕ C++-имя символа ([antipatterns.forbidden]): сегменты, уже открытые
         // объемлющей namespace-областью (`ns:: { ... }`), повторно НЕ открываются (см. decl_func_emit).
         const CppQualifiedParts parts = splitCppName(nativeName);
         const std::vector<std::string> open = openNamespaceSegments(m_ectx.m_output.namespaceStack);
@@ -310,7 +310,10 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     if (var_node.m_initializer) {
         emitGenericLambdaFunctors(*var_node.m_initializer, output_idx);
     }
-    MapperScope scope(m_ectx.m_services.source(), var_node.range(), output_idx, m_ectx.m_mode.forwardDeclOnly || m_ectx.m_output.selfHeaderInclude.empty());
+    // Диапазон объявления модуля принадлежит заголовку (если оно там опубликовано);
+    // локальная переменная в заголовок не попадает — её диапазон мапится здесь.
+    const bool declaredInHeader = m_ectx.m_declFacts.isPublishedByHeader(&var_node) || m_ectx.m_declFacts.isDeclaredByHeader(&var_node);
+    MapperScope scope(m_ectx.m_services.source(), var_node.range(), output_idx, m_ectx.m_mode.forwardDeclOnly || !declaredInHeader);
     // Константность ОБЪЯВЛЕНИЯ переменной - attr::Const на узле ('^' на имени или
     // @[const@]). Became-const (`x := 42; x^ += 1;`) — flow-факт DA-прохода; декларация
     // остаётся не-const. Признак на узле = const «в типе» объявления.
@@ -430,7 +433,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
                 m_driver.emitExpr(var_node.m_initializer.get());
             } else if (m_driver.needsRefValueWrap(var_node.m_initializer.get(), optionalInnerRef)) {
                 // Значение → владеющая ссылка `shared`: эмиссию фабрики владеет ЕДИНЫЙ
-                // `CppTranspiler::emitValueForTarget` (A2/R1); здесь — только вызов владельца.
+                // `CppTranspiler::emitValueForTarget` (A2/[fact.owner]); здесь — только вызов владельца.
                 m_driver.emitValueForTarget(var_node.m_initializer.get(), optionalInnerRef);
             } else {
                 const auto& innerTypes = m_ectx.m_services.readTypes();
@@ -481,7 +484,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
                 m_ectx.appendTo(output_idx, ";");
             } else if (m_driver.needsRefValueWrap(var_node.m_initializer.get(), declared.getTypeId())) {
                 // Значение → владеющая ссылка `shared`: эмиссию фабрики владеет
-                // `CppTranspiler::emitValueForTarget` (A2/R1); copy-init не подвержен most-vexing-parse.
+                // `CppTranspiler::emitValueForTarget` (A2/[fact.owner]); copy-init не подвержен most-vexing-parse.
                 m_ectx.appendTo(output_idx, prefix + decl_name + " = ");
                 m_driver.emitValueForTarget(var_node.m_initializer.get(), declared.getTypeId());
                 m_ectx.appendTo(output_idx, ";");
@@ -533,7 +536,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             m_ectx.appendTo(output_idx, prefix + decl_name + "(" + lit + ", sizeof(" + lit + ") - 1);");
         } else {
             m_ectx.appendTo(output_idx, prefix + decl_name + " = ");
-            // Целевой тип инициализации — материализованный семантикой факт (R39): тип
+            // Целевой тип инициализации — материализованный семантикой факт ([backend.no-reanalysis]): тип
             // локальной переменной выводит семантика, кодоген его не пересчитывает.
             TypeId initTarget = var_node.inferredType.getTypeId();
             if (initTarget == INVALID_TYPE_ID && var_node.m_type != nullptr && var_node.m_type->kind() == ParserToken::Kind::TypeName) {

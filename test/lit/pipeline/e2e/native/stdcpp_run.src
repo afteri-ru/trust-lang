@@ -20,7 +20,7 @@
     sv: std::string_view := std::string_view("abcd");
     @print("sv={}\n", sv.size());
     @print("svnpos={}\n", sv.find(std::string_view("zz")) == std::string_view::npos);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

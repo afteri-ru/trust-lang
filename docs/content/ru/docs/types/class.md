@@ -210,7 +210,7 @@ C ::= :Class{
     @[const@] bump() : Int32 := {
         self.x = self.x + 1;   # ошибка семантики: const-метод пишет непомеченное поле 'x'
         self.cache = self.cache + 1;  # разрешено: поле помечено @[mutable@]
-        @return self.x;
+        return self.x;
     };
 };
 ```

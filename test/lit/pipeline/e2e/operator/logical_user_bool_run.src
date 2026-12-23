@@ -17,7 +17,7 @@
     y := !b;
     z := !!b;
     @print("x={} y={} z={}\n", x, y, z);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

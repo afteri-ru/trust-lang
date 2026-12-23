@@ -9,7 +9,7 @@
 //--- main.src
 \lib(K);
 kk :- K;
-@main():Int32 := { @return kk - 5; };
+@main():Int32 := { return kk - 5; };
 
 //--- lib.src
 \lib;

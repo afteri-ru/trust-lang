@@ -7,7 +7,7 @@ H ::= :Class {
     env: @[reftype("ptr")@] Char^ := _;
     cookie: @[reftype("ptr")@] Void^ := _;
 };
-@main(): Int32 := { $h := :H(); @return 0; };
+@main(): Int32 := { $h := :H(); return 0; };
 
 # CHECK: error: native pointer/reference field 'env' is not supported in a trust class 'H'
 # CHECK: error: native pointer/reference field 'cookie' is not supported in a trust class 'H'

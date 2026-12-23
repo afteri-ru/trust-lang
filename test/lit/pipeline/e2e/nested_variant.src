@@ -12,7 +12,7 @@
   v := Shape::Kind.Circle(1.5);
   w := Shape::Kind.Empty;
   @print("{} {}\n", v, w);
-  @return 0;
+  return 0;
 }
 
 # GEN: nested_variant_main_(

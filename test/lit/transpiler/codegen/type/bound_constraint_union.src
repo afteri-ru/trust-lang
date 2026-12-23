@@ -1,12 +1,12 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Объединение веток границы: структурная ветка-метод невыразима member-requirement в C++ (R66 —
+# Объединение веток границы: структурная ветка-метод невыразима member-requirement в C++ ([call.scope-aware-bounds] —
 # её может обеспечить свободная функция), поэтому весь constraint опускается; источник истины —
 # семантическая проверка (не сужение: принятый trust тип C++ не отвергает).
-:IView ::= :Class{ v():Int32 := { @return 3; }; };
-:Base ::= :Class{ w():Int32 := { @return 4; }; };
+:IView ::= :Class{ v():Int32 := { return 3; }; };
+:Base ::= :Class{ w():Int32 := { return 4; }; };
 
-<T:(<~:IView + ~ :Base)> f(q:T):Int32 := { @return 1; };
+<T:(<~:IView + ~ :Base)> f(q:T):Int32 := { return 1; };
 
 @main() := { return 0; }
 

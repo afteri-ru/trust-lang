@@ -22,7 +22,7 @@
 
 namespace trust {
 
-/// Дочерний элемент структурного ключа: TypeId + имя ("" для безымянных). Один контейнер записей (R14).
+/// Дочерний элемент структурного ключа: TypeId + имя ("" для безымянных). Один контейнер записей ([fact.no-ordinal-coupling]).
 struct TypeKeyChild {
     TypeId type;
     std::string name;

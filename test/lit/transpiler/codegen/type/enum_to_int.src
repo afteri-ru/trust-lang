@@ -10,7 +10,7 @@ Kind ::= (A=0, B=1,):Enum;
 @main():Int32 := {
     k : Kind := Kind.B;
     @print("{}\n", :Int32(k));
-    @return 0;
+    return 0;
 };
 
 # GEN: static_cast<int32_t>(k.value)

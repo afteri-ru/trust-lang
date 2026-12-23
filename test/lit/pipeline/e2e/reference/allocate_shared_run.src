@@ -12,7 +12,7 @@
     a : allocator<Int32> := :allocator<Int32>();
     s := :allocate_shared<:Int32,:allocator<Int32>>(a, 7);
     @print("v={}\n", *s);
-    @return 0;
+    return 0;
 }
 
 # GEN: allocate_shared<int32_t, std::allocator<int32_t>>

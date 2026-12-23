@@ -2,11 +2,11 @@
 #
 # Генерируемый класс: статический член `@::name` объявляется `static` в теле и определяется
 # out-of-class в `.cppt` (`<Cpp>::<member> = init;`). Доступ — тип-уровневый `Type.MEMBER` →
-# `<Cpp>::<member>`. Имя — проекция владельца, без `@[export@]` (R37/R53).
+# `<Cpp>::<member>`. Имя — проекция владельца, без `@[export@]` ([target.facts-owner]/[antipatterns.forbidden]).
 Point ::= :Class {
     @::ORIGIN : Int32 := 0;
 };
-@main():Int32 := { @return Point.ORIGIN; };
+@main():Int32 := { return Point.ORIGIN; };
 # CHECK: static int32_t ORIGIN;
 # CHECK: int32_t Point::ORIGIN = 0;
 # CHECK: return Point::ORIGIN;

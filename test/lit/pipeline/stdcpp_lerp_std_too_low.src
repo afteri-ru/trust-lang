@@ -6,6 +6,6 @@
 \\stdcpp\cmath();
 
 use(): Float64 := {
-    @return std::lerp(0.0, 1.0, 0.5);
+    return std::lerp(0.0, 1.0, 0.5);
 };
 # CHECK: lerp requires c++20 or newer, but the target C++ standard is c++17

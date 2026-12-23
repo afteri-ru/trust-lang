@@ -35,7 +35,7 @@
   интерфейса ловит `ProviderAbi::struct_size` (fingerprint при dlopen). Рантайм-поиск libtorch — loader'ом
   (стандартные пути + `TRUST_TENSOR_PATH`/`--trust:tensor-path=`). Torch-заголовков в публичном интерфейсе НЕТ
   (модуль `tensor` стандартной библиотеки). **⚠ Термин «backend» зарезервирован за КОМПИЛЯЦИОННЫМИ
-  стадиями (`pipeline/backend`, §3.F R19/R60); сменный модуль тензора — ПРОВАЙДЕР реализации типа
+  стадиями (`pipeline/backend`, §3.F [pipeline.declarative]/[backend.boundary-by-tool]); сменный модуль тензора — ПРОВАЙДЕР реализации типа
   `Tensor`, а не бэкенд компиляции.**
 - **⚠ Тензорный C ABI (front + plugin):** сравнения/логика (`eq..ge[_scalar]`, `logical_and/or`) дают Bool-тензор;
   поэлементные `neg/abs/exp/log/sqrt`, полные редукции `max/min/mean`, трансформации `transpose/flatten/squeeze/unsqueeze`,

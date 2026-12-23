@@ -7,7 +7,7 @@
     _eqexact_(o: P): Bool := { return x === o.x; };
     _neexact_(o: P): Bool := { return x !== o.x; };
 };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: bool _eqexact_(P o)
 # CHECK: bool _neexact_(P o)
 # CHECK-NOT: operator===

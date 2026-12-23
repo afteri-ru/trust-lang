@@ -5,12 +5,12 @@ C ::= :Class {
     @[mutable@] cache : Int32 := 0;
     @[const@] bump(): Int32 := {
         self.cache = self.cache + 1;
-        @return self.cache;
+        return self.cache;
     };
 };
 
 @main(): Int32 := {
     c : C := C();
-    @return c.bump();
+    return c.bump();
 };
 # CHECK: mutable int32_t cache

@@ -6,4 +6,4 @@
 # comptime-таблицу строк без владения буфером (длина — `sizeof(literal)-1`).
 \std();
 @[comptime@] A : StrSpan := "abc";
-@main(): Int32 := { @return :Int32(A.size()); };
+@main(): Int32 := { return :Int32(A.size()); };

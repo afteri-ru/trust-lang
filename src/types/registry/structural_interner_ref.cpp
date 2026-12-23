@@ -33,7 +33,7 @@ TypeId StructuralInterner::getOrCreateRefType(RefType kind, const RefTypeData& d
 }
 TypeId StructuralInterner::getOrCreateMemberPointerType(TypeId classType, TypeId memberType) {
     // Указатель на член (`T C::*`): данные — MemberPointerTypeData; вид — RefType::kMptr.
-    // Единственный конструктор MemberPointerTypeData (R1): без него кодеки/renderer падали (ICE).
+    // Единственный конструктор MemberPointerTypeData ([fact.owner]): без него кодеки/renderer падали (ICE).
     EXPECT(isUnqualifiedType(classType) && "getOrCreateMemberPointerType: classType must not carry type-state flags");
     EXPECT(isUnqualifiedType(memberType) && "getOrCreateMemberPointerType: memberType must not carry type-state flags");
     EXPECT(classType.isValid() && "getOrCreateMemberPointerType: classType is invalid");

@@ -23,11 +23,11 @@ using BackendStageBody = StageOutcome (*)(StageId, BackendServices&, const Backe
 
 class BackendRegistry;
 
-/// Host-подготовка запросов стадий (данные семантики/путей; R19/R39/R40).
+/// Host-подготовка запросов стадий (данные семантики/путей; [pipeline.declarative]/[backend.no-reanalysis]/[artifacts.source-map]).
 void prepareCppStage(StagePrepareContext& ctx, BackendRequest& req);
 void prepareVerifyStage(StagePrepareContext& ctx, BackendRequest& req);
 
-/// Единый предикат запроса стадии (R19): presence = request.
+/// Единый предикат запроса стадии ([pipeline.declarative]): presence = request.
 template <auto Slot>
 bool slotRequested(const BackendRequest& req) noexcept {
     return (req.*Slot).has_value();

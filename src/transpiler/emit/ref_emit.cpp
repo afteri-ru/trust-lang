@@ -119,7 +119,7 @@ void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
         return;
     }
     using TL = RefTakeExpr::TakeLowering;
-    // R63: операция понижения имеет запись в нейтральном каталоге; C++-столбец обязан её реализовать.
+    // [representation.operation-catalog]: операция понижения имеет запись в нейтральном каталоге; C++-столбец обязан её реализовать.
     const RepresentationOperation representationOp = representationOperationOf(n.m_lowering);
     EXPECT(cppRepresentationSupported(representationOp) && "C++ backend must realize every representation operation");
     // Единый предикат «нужна проверка nullptr» — analysis/runtime_checks.hpp; кодоген только
@@ -172,9 +172,9 @@ void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
     case TL::UserOperator: {
         // Пользовательский operator*: форма выбрана СЕМАНТИКОЙ (`selection`), кодоген эмитит
         // explicit вызов единой функцией `emitUserOperatorCall`; приведение операнда — из
-        // материализованных `argumentCasts` (R1/R2, как у бинарных/`[]`/`()` форм).
+        // материализованных `argumentCasts` ([fact.owner]/[fact.single-derivation], как у бинарных/`[]`/`()` форм).
         EXPECT(isOperatorCall(n.selection.axes) && "user operator '*' requires a resolved form");
-        EXPECT(n.selection.callee.isValid() && "user operator '*' requires a callee DeclId (R68)");
+        EXPECT(n.selection.callee.isValid() && "user operator '*' requires a callee DeclId ([call.single-entity-and-axes])");
         EXPECT(n.selection.effectiveSignature != INVALID_TYPE_ID && "user operator '*' dispatch requires a resolved signature");
         const auto* fd = m_ectx.m_services.readTypes().store().getTypeDataAs<FunctionTypeData>(n.selection.effectiveSignature);
         EXPECT(fd != nullptr && "user operator '*' dispatch: resolved signature must be a function type");

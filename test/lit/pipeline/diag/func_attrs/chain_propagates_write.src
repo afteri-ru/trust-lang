@@ -4,9 +4,9 @@
 # Эффект вызова распространяется транзитивно: helper пишет глобал, значит f не pure.
 counter : Int32 := 0;
 
-helper(): Int32 := { counter = 1; @return 0; };
+helper(): Int32 := { counter = 1; return 0; };
 
 @[func_pure@]
-f(): Int32 := { @return helper(); };
+f(): Int32 := { return helper(); };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

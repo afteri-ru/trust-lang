@@ -7,14 +7,14 @@
 
 \std();
 
-@[format("printf", 2)@] myp(tag: Int32, fmt: StrChar, x: Int32): Int32 := { @return tag + x; };
-@[format(3)@] myf(x: Int32, y: Int32, fmt: StrChar, z: Int32): Int32 := { @return x + y + z; };
+@[format("printf", 2)@] myp(tag: Int32, fmt: StrChar, x: Int32): Int32 := { return tag + x; };
+@[format(3)@] myf(x: Int32, y: Int32, fmt: StrChar, z: Int32): Int32 := { return x + y + z; };
 
 @main(): Int32 := {
     a := myp(40, "%d", 2);
     b := myf(1, 2, "{}", 4);
     @print("{}\n", a + b);
-    @return 0;
+    return 0;
 };
 # GEN: int32_t a = myp(static_cast<int32_t>(40), static_cast<trust::TString<char, std::allocator<char>>>("%d"), static_cast<int32_t>(2));
 # GEN: int32_t b = myf(static_cast<int32_t>(1), static_cast<int32_t>(2), static_cast<trust::TString<char, std::allocator<char>>>("{}"), static_cast<int32_t>(4));

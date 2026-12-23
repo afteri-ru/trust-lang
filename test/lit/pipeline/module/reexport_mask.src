@@ -9,16 +9,16 @@
 
 //--- main_ok.src
 \facade(f);
-@main():Int32 := { @return f(1) - 2; };
+@main():Int32 := { return f(1) - 2; };
 
 //--- main_bad.src
 \facade(g);
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib.src
 \lib;
-f(x:Int32):Int32 := { @return x + 1; };
-g(x:Int32):Int32 := { @return x + 2; };
+f(x:Int32):Int32 := { return x + 1; };
+g(x:Int32):Int32 := { return x + 2; };
 
 //--- facade.src
 \facade {

@@ -20,7 +20,7 @@ To understand where the division of syntax into **expressions** and **statements
   In the language created for the IBM 704, expressions (`X + Y*Z`) were strictly separated from control statements (`IF`, `DO`, `GOTO`). The former computed values, the latter controlled the flow of execution, and mixing them was impossible. This concept of syntax directly reflected the architecture of the computing machines of that time: a program was understood as a sequence of machine instructions, each of which either computed an operand or changed the instruction counter, but not both at once.
 
 - **ALGOL 60 (1960)**.
-  In ALGOL 60 the compound statement `begin ... end` (the prototype of a block) was introduced, but something else is more important: the language **allowed** a conditional expression. The construct `if B then E1 else E2` could appear in the position of any expression, and therefore allowed writing
+  In ALGOL 60 the compound statement `begin ... end` (the prototype of a block) was introduced, but something else is more important: the language **allowed** a conditional expression. The construct `if B then [types.owner-of-form] else [ast.syntax-only]` could appear in the position of any expression, and therefore allowed writing
 
   ```
   x := if a > b then a else b

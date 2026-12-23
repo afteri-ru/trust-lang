@@ -8,7 +8,7 @@
 @[cpp_std("c++11")@]
 std:: {
     # Параметры зеркалят C++: `std::map<Key, T, Compare = std::less<Key>, Allocator =
-    # std::allocator<std::pair<const Key, T>>>` (R57; опускаются только ХВОСТОВЫЕ — как в C++).
+    # std::allocator<std::pair<const Key, T>>>` ([naming.generic-vs-concrete]; опускаются только ХВОСТОВЫЕ — как в C++).
     # `std::MapValue`/`std::less` — из модуля `\stdcpp\functional()` (единый владелец).
     @[container@]
     <K <~ :IComparable, V, Compare = :std::less<:K>, Alloc = :allocator<:std::MapValue<:K, :V>>> map ::- %std::map<K, V, Compare, Alloc> {
@@ -49,6 +49,6 @@ std:: {
 <K,V> _le_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
 
 
-# R57: `TMap` (конкретный) и `map` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::map`.
+# [naming.generic-vs-concrete]: `TMap` (конкретный) и `map` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::map`.
 :TMap ::- :std::map;
 :map ::- :std::map;

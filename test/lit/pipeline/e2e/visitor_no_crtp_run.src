@@ -14,13 +14,13 @@ Node ::= :Class { kind: Int32 := 0; };
 
 Visitor ::= :Class {
     # Аналог `D::fallback`: переопределяется наследником.
-    @[virtual@] fallback(n: @[reftype("ref")@] Node^): Int32 := { @return 0; };
+    @[virtual@] fallback(n: @[reftype("ref")@] Node^): Int32 := { return 0; };
     # Аналог `Operation_CRTP::operator()`: вызывает fallback БЕЗ static_cast<D*>(this).
-    @[virtual@] visit(n: @[reftype("ref")@] Node^): Int32 := { @return fallback(n); };
+    @[virtual@] visit(n: @[reftype("ref")@] Node^): Int32 := { return fallback(n); };
 };
 
 EvalVisitor ::= :Visitor {
-    @[override@] fallback(n: @[reftype("ref")@] Node^): Int32 := { @return n.kind + 1; };
+    @[override@] fallback(n: @[reftype("ref")@] Node^): Int32 := { return n.kind + 1; };
 };
 
 @main(): Int32 := {
@@ -28,7 +28,7 @@ EvalVisitor ::= :Visitor {
     n.kind = 41;
     v : &*Visitor := EvalVisitor();
     @print("{}\n", (*v).visit(n));
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

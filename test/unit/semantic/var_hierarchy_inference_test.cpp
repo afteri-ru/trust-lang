@@ -56,7 +56,7 @@ TEST_F(VarHierarchyInferenceTest, BaseThenDerivedRequiresExplicitAnnotation) {
                                                     "    v := _;\n"
                                                     "    v = Base();\n"
                                                     "    v = Derived();\n"
-                                                    "    @return 0;\n"
+                                                    "    return 0;\n"
                                                     "};\n";
     EXPECT_GT(run(src), 0);
     EXPECT_NE(msgs().find("no single by-value representation"), std::string::npos) << msgs();
@@ -67,7 +67,7 @@ TEST_F(VarHierarchyInferenceTest, DerivedThenBaseRequiresExplicitAnnotation) {
                                                     "    v := _;\n"
                                                     "    v = Derived();\n"
                                                     "    v = Base();\n"
-                                                    "    @return 0;\n"
+                                                    "    return 0;\n"
                                                     "};\n";
     EXPECT_GT(run(src), 0);
     EXPECT_NE(msgs().find("no single by-value representation"), std::string::npos) << msgs();
@@ -78,7 +78,7 @@ TEST_F(VarHierarchyInferenceTest, IncomparableValueTypesStillFormClosedSet) {
                             "    v := _;\n"
                             "    v = 1;\n"
                             "    v = 2.5;\n"
-                            "    @return 0;\n"
+                            "    return 0;\n"
                             "};\n";
     EXPECT_EQ(run(src), 0) << msgs();
 }

@@ -4,13 +4,13 @@
 # типизируется как текущий объект и передаётся как `(*this)`.
 Node ::= :Class {
     v: Int32 := 7;
-    take(a: @[reftype("ref")@] Node): Int32 := { @return a.v; };
-    compute(): Int32 := { @return take(self); };
+    take(a: @[reftype("ref")@] Node): Int32 := { return a.v; };
+    compute(): Int32 := { return take(self); };
 };
 @[export("trust_port::self_probe")@]
 self_probe(): Int32 := {
     a := Node();
-    @return a.compute();
+    return a.compute();
 };
 
 # GEN: (*this)

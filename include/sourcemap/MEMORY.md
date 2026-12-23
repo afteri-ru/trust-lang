@@ -23,14 +23,14 @@ msgpack-сериализация. Детали формата — `sourcemap/REA
 - **⚠ Хранилище карты — protected; чтение только через аксессоры:** `fileEntryOf` (const) — единственный
   внешний доступ к `FileEntry`; запись (`mutableFileEntry`, `FileEntry::setSource`/`setFilename`/`appendSource`) — только
   зона компонента (writer/reader). Ленты маппингов наружу не выдаются: потребители обходят их через
-  `forEachMapping`/`forEachNameMapping`/`mappingsFrom` (read-model, R12/E17). `fileEntryOf` не отдаёт
+  `forEachMapping`/`forEachNameMapping`/`mappingsFrom` (read-model, [layer.owner-transfer]/[sourcemap.map-owner]). `fileEntryOf` не отдаёт
   мутабельную запись даже read-only стороне.
 - **⚠ 1-based vs 0-based (ловушка):** source map — 1-based (первый символ = offset 1), лексер внутри —
   0-based, поэтому при создании диапазона токена обязателен `+1`. Синтаксические ошибки bison — 0-based
   (отдельный механизм).
 - **⚠ Диапазон и имя — разные механизмы:** name-mapping (`addNameMapping`) — список 1:N и НЕ ключуется
   диапазоном; range-mapping (`mapStart`/`mapStop`) ключуется началом trust-диапазона 1:1 и падает
-  `FAULT` при повторе. `MapStartEntry::recordRange=false` создаёт запись только для позиции имени (R40).
+  `FAULT` при повторе. `MapStartEntry::recordRange=false` создаёт запись только для позиции имени ([artifacts.source-map]).
   `saveOutput` при `suppressMapping()` — `EXPECT`.
 - **⚠ Пара раскрытия макроса — `m_macroForward` (input→input, `use → definition`), ключ — начало `use`:**
   читается `macroDefinitionAt` и `macroExpansionChain` (единственный поиск — `store/macro_lookup.hpp`).
@@ -42,7 +42,7 @@ msgpack-сериализация. Детали формата — `sourcemap/REA
   `.map`/`.trust` не используются. msgpack-типы нужны только reader-стороне (writer объявляет reader
   вперёд); встраивание — байтовый массив в генерируемом `.cppt`.
 - **⚠ Шапка генерируемых артефактов детерминирована (только ДАТА, не время):** `utils::currentDate()` —
-  единый помощник; иначе MD5 выходного файла менялся бы каждый прогон, ломая R42 и ccache-хиты.
+  единый помощник; иначе MD5 выходного файла менялся бы каждый прогон, ломая [determinism.reproducibility] и ccache-хиты.
 - **⚠ Postlude — симметрия prepend, но НЕ конец файла:** `OutputBuffer.m_postlude` (пишет `outputPostlude`) —
   секция кода, обязанного стоять ВНЕ пользовательских `namespace` (напр. `std::formatter<T>` для типа в `ns`).
   `flushPostlude` переносит её в ТЕЛО в текущей позиции; вызывается при выходе на ГЛОБАЛЬНЫЙ уровень

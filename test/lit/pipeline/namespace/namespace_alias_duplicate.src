@@ -5,14 +5,14 @@
 # Идемпотентная повторная привязка к ТОЙ ЖЕ цели ошибкой НЕ является.
 
 ns:: {
-    g():Int32 := { @return 1; };
+    g():Int32 := { return 1; };
 };
 ns2:: {
-    h():Int32 := { @return 2; };
+    h():Int32 := { return 2; };
 };
 a :- ns::;
 a :- ns2::;
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

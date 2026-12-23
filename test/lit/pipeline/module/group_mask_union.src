@@ -11,15 +11,15 @@
 
 //--- main.src
 \\grp(a_c, h);
-@main():Int32 := { @return a_c() + h() - 3; };
+@main():Int32 := { return a_c() + h() - 3; };
 
 //--- grp/a.src
 \\grp\a;
-a_c():Int32 := { @return 1; };
+a_c():Int32 := { return 1; };
 
 //--- grp/b.src
 \\grp\b;
-h():Int32 := { @return 2; };
+h():Int32 := { return 2; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

@@ -4,7 +4,7 @@
 # диагностика вместо тихой генерации чужого элементного типа.
 @main() := {
     v:Int32[3] := [1, ... L"x" ...,];
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: array elements: operand type 'StrWChar' is incompatible with position type 'Int32'

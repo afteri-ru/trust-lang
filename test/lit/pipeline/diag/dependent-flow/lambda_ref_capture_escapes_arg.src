@@ -2,9 +2,9 @@
 
 \std();
 # L3: передача ref-лямбды аргументом-значением — побег (callee может сохранить её).
-use(f) : Int32 := { @return 0; };
+use(f) : Int32 := { return 0; };
 @main() := {
     z := 1;
-    use([&z](x : Int32) : Int32 { @return x + z; });
+    use([&z](x : Int32) : Int32 { return x + z; });
 }
 # CHECK: error: reference-captured lambda escapes its scope

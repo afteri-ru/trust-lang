@@ -8,7 +8,7 @@
     v := [3, 1, 2,];
     sort(v);
     @print("{}\n", v[0]);
-    @return 0;
+    return 0;
 };
 
 # NOGUARD-NOT: #pragma push_macro

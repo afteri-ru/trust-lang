@@ -3,10 +3,10 @@
 # Атрибуты, выразимые на параметре лямбды: maybe_unused / unused / const.
 # (Остальные отвергает матрица применимости — см. semantic/std_attrs/lambda_carrier.src.)
 f := [](@[maybe_unused@] a:Int32, b: @[const@] Int32, @[unused@] c:Int32) {
-    @return a;
+    return a;
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: {{\[\[}}maybe_unused{{\]\]}} int32_t a
 # CHECK: const int32_t b

@@ -6,6 +6,6 @@
 counter : Int32 := 0;
 
 @[func_const@]
-f(x: Int32): Int32 := { counter = x; @return x; };
+f(x: Int32): Int32 := { counter = x; return x; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

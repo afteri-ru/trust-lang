@@ -3,10 +3,10 @@
 \std();
 # Сохранение ref-лямбды в переменную ВНЕШНЕГО блока: цель живёт дольше источника.
 @main() := {
-    G :Function<:Int32> := []( ) : Int32 { @return 0; };
+    G :Function<:Int32> := []( ) : Int32 { return 0; };
     {
         z := 1;
-        f := [&z]() : Int32 { @return z; };
+        f := [&z]() : Int32 { return z; };
         G = f;
     }
 }

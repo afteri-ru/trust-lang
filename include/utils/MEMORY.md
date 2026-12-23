@@ -15,7 +15,7 @@ internal-подкаталогах (их MEMORY.md — по месту).
 - **⚠ ICE-канал — ЕДИНСТВЕННЫЙ путь внутренней ошибки:** `utils/ice.hpp`; `TRUST_ICE_KIND_LIST` — единственный
   источник `Kind` и его текстовых меток (x-macro, ручная стрингификация enum запрещена).
   `EXPECT/INVARIANT/FAULT/FAULT_ID/UNREACHABLE` формируют текст и публикуют его через
-  `ContextProvider::publishIce` в `DiagnosticEngine` владельца (R31): CLI — Fatal, LSP — Error (R32);
+  `ContextProvider::publishIce` в `DiagnosticEngine` владельца ([diag.single-model]): CLI — Fatal, LSP — Error ([diag.ice-and-recovery]);
   без владельца — явный stderr-fallback. Публикация происходит ДО броска `InternalCompilerError`
   (`published()` запрещает повторную публикацию). `DEBUG_ASSERT` — только debug-предположение;
   `terminate` — для `noexcept`-зон.

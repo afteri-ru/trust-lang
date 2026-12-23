@@ -4,8 +4,8 @@
 # (раньше он молча терялся, кодоген печатал [&x] без диагностики).
 @main() := {
     x : Int32 := 1;
-    bad := [& @[maybe_unused@] x]() : Int32 { @return x; };
-    badFn := [& @[noexcept@] x]() : Int32 { @return x; };
+    bad := [& @[maybe_unused@] x]() : Int32 { return x; };
+    badFn := [& @[noexcept@] x]() : Int32 { return x; };
 }
 # CHECK: error: attribute '@[maybe_unused@]' does not apply to a lambda capture
 # CHECK: error: attribute '@[noexcept@]' applies only to a named function or method

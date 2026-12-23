@@ -29,6 +29,6 @@ std:: {
 };
 
 
-# R57: `TDeque` (конкретный) и `deque` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::deque`.
+# [naming.generic-vs-concrete]: `TDeque` (конкретный) и `deque` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::deque`.
 :TDeque ::- :std::deque;
 :deque ::- :std::deque;

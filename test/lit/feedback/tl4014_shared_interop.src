@@ -11,7 +11,7 @@ read_obj(p: @[reftype("shared")@] Obj): Int32 := %legacy_shared::read_obj ...;
 @main(): Int32 := {
     o : @[reftype("shared")@] Obj := make_obj();
     @print("{}\n", read_obj(o));
-    @return 0;
+    return 0;
 };
 # GEN: legacy_shared::make_obj()
 # GEN: read_obj(o)

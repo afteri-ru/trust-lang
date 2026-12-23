@@ -16,7 +16,7 @@
 
 //--- main.src
 \lib(Shape, mk);
-@main():Int32 := { s:Shape := mk(); @return s.describe() - 107; };
+@main():Int32 := { s:Shape := mk(); return s.describe() - 107; };
 
 //--- lib.src
 \lib;

@@ -6,10 +6,10 @@
 \\stdcpp\string_view();
 
 useSV(s: std::string_view): UInt64 := {
-    @return s.size();
+    return s.size();
 };
 
 mainFn(): Int32 := {
-    @return 0;
+    return 0;
 };
 # CHECK: error: string_view requires c++17 or newer, but the target C++ standard is c++14

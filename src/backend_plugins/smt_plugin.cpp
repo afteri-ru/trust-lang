@@ -54,7 +54,7 @@ const char* solverName() {
 #endif
 }
 
-/// Записать `.smt2` и `.smt2.map` по пути цели (тело стадии `Solver`) через host-сервис записи (R40).
+/// Записать `.smt2` и `.smt2.map` по пути цели (тело стадии `Solver`) через host-сервис записи ([artifacts.source-map]).
 bool saveSmtFile(const SmtTarget& target, const solver::SmtScript& script, const RunServices& services) {
     const std::string smt2 = smtPrint(script);
     if (!writeTextArtifact(target.path, smt2, "SMT-LIB 2 file")) {
@@ -65,7 +65,7 @@ bool saveSmtFile(const SmtTarget& target, const solver::SmtScript& script, const
     return writeTextArtifact(mapPath, smtMap(services, script, smt2), "SMT-LIB 2 map");
 }
 
-/// Тело стадии `Solver` (R60): генерация SMT-плана и запись `.smt2`/`.smt2.map` по запросу.
+/// Тело стадии `Solver` ([backend.boundary-by-tool]): генерация SMT-плана и запись `.smt2`/`.smt2.map` по запросу.
 StageOutcome runSolverPluginStage(StageId kind, BackendServices& services, const BackendRequest& req, StageOutputs& out) {
     EXPECT(kind == StageId::Solver && "smt plugin stage runner invoked for a foreign stage");
     const HirModule& hir = req.ctx.requireHir();

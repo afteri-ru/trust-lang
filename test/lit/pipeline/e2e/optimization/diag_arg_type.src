@@ -12,17 +12,17 @@
 # Audit `arg-type-widen` — отдельный (default Ignore); причина `arg-wide-arg` — в точке аргумента.
 \std();
 
-observed(x):Int32 := { y : Any := x; @return 1; };
+observed(x):Int32 := { y : Any := x; return 1; };
 
-pick(x):Int32 := { @return 7; };
+pick(x):Int32 := { return 7; };
 
-wide(x):Int32 := { @return 2; };
+wide(x):Int32 := { return 2; };
 
 @main() := {
     v : Any := :Int8(1);
     @print("{} {} {}\n", observed(:Int8(1)), pick(:Int8(1)), wide(v));
     @print("{}\n", pick(:Float64(1.5)));
-    @return 0;
+    return 0;
 }
 
 # WARN: warning: representation is 'trust::Any' (T3), but arg-type-limit is 'variant'

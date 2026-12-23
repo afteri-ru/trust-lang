@@ -5,7 +5,7 @@
 <T:Integer> Box ::= :Class{ x: Int32 := 0; };
 
 # Структурная (интерфейсная) граница (`<~`) — требования к МЕТОДАМ образца.
-:IView ::= :Class{ v():Int32 := { @return 3; }; };
+:IView ::= :Class{ v():Int32 := { return 3; }; };
 <T <~ :IView> Wrap ::= :Class{ x: T := _; };
 
 b : Box<:Int8> := _;

@@ -20,7 +20,7 @@ LegacyMode ::= (Low = 0, High = 1,):Enum;
     if (m == LegacyMode.High) {
         @print("9\n");
     };
-    @return 0;
+    return 0;
 };
 
 # GEN-DAG: #undef LegacyColor

@@ -3,11 +3,11 @@
 # объект или const-lvalue — включая именованный аргумент; диагностирует семантика, до C++.
 \std();
 C ::= :Class { x: Int32 := 0; C(v: Int32) := { x = v; }; };
-take(o: @[reftype("ref")@] C): Int32 := { @return o.x; };
+take(o: @[reftype("ref")@] C): Int32 := { return o.x; };
 @main(): Int32 := {
     ro^ : C := C(1);
     take(.o = C(2));
     take(ro);
-    @return 0;
+    return 0;
 };
 # CHECK: error: non-const reference parameter 'C' cannot bind to a temporary or const value

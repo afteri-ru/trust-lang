@@ -12,11 +12,11 @@
 apply_cb(cb: @[reftype("ptr")@] Function<:Int32, :Int32>, v: Int32): Int32 := %apply_cb ...;
 
 @[export("cb_double")@]
-cb_double(x: Int32): Int32 := { @return x * 2; };
+cb_double(x: Int32): Int32 := { return x * 2; };
 
 @main(): Int32 := {
     @print("{}\n", apply_cb(&cb_double, 21));
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

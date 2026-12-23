@@ -5,9 +5,9 @@
 # а не общим пост-проходом `reportUnresolvedEllipsis`.
 \std();
 f1(x: Int32): Int32 := %stub::f1...;
-<T> genid(x: T): T := { @return x; };
+<T> genid(x: T): T := { return x; };
 C ::= :Class{
-    @::take(x: Int32): Int32 := { @return x; };
+    @::take(x: Int32): Int32 := { return x; };
 };
 Shape ::= (None, Some:Int32,):Variant;
 @main(): Int32 := {
@@ -16,7 +16,7 @@ Shape ::= (None, Some:Int32,):Variant;
     c : Int32 := :genid<:Int32>(... 5 ...);
     d : Shape := Shape.Some(... 5 ...);
     @print("{} {} {} {}\n", a, b, c, d);
-    @return 0;
+    return 0;
 };
 
 # CHECK-NOT: internal compiler error

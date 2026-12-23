@@ -7,12 +7,12 @@
 # Односимвольный строковый литерал в char-параметре конструктора (зависимое связывание и
 # default) приводится к C++-символьному литералу тем же правилом, что и позиционный CallExpr.
 \std();
-f(c: Char = "a"): Char := { @return c; };
+f(c: Char = "a"): Char := { return c; };
 @main():Int32 := {
     s1 : StrChar := :StrChar(.count = 3, .ch = "a");
     s2 : StrChar := :StrChar(2, "b");
     @print("{} {} {}\\n", s1, s2, f());
-    @return 0;
+    return 0;
 }
 # GEN: return 'a';
 # GEN: static_cast<char>('a')

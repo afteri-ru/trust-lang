@@ -16,7 +16,7 @@ kNpos^: Int64 := -1;
 //--- main.src
 \std();
 \\k\consts();
-@main(): Int32 := { @print("{}\n", kNpos); @return 0; };
+@main(): Int32 := { @print("{}\n", kNpos); return 0; };
 
 # Лёгкая фаза: .cppt НЕ содержит собственного определения kNpos (оно в заголовке).
 # GEN-NOT: constexpr int64_t kNpos =

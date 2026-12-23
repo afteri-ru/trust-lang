@@ -2,8 +2,8 @@
 //
 // Компонент НИЖЕ `pipeline` и `toolchain`: конвейер компиляции (`pipeline`) производит артефакты
 // (`.cppt`/`.hpp`), этот слой вызывает `toolchain` (build/compile/link) и запускает результат.
-// Тем самым «фронтенд → бэкенд» не зависит от хостового компилятора (E20), а `pipeline` не
-// зависит от `toolchain` (R34).
+// Тем самым «фронтенд → бэкенд» не зависит от хостового компилятора ([toolchain.outside-pipeline]), а `pipeline` не
+// зависит от `toolchain` ([component.acyclic-graph]).
 #pragma once
 
 #include "driver/options.hpp"

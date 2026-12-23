@@ -121,7 +121,7 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
         }
     }
 
-    // R66: границы типовых параметров оператора проверяются в области ОБЪЯВЛЕНИЯ оператора
+    // [call.scope-aware-bounds]: границы типовых параметров оператора проверяются в области ОБЪЯВЛЕНИЯ оператора
     // (definition-site); провайдер даёт лексически видимые свободные функции/расширения.
     BoundExtensionScope boundScope(actx, std::move(declarationScopes));
     const BoundFreeExtensionProvider boundFreeExtensions = boundScope.provider();
@@ -142,7 +142,7 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
     resolved.member = out.methodOwner != INVALID_TYPE_ID;
     resolved.decl = out.decl;
     resolved.methodOwner = resolved.member ? out.methodOwner : INVALID_TYPE_ID;
-    EXPECT(resolved.decl.isValid() && "resolveUserOperator: chosen operator has no DeclId (R68)");
+    EXPECT(resolved.decl.isValid() && "resolveUserOperator: chosen operator has no DeclId ([call.single-entity-and-axes])");
     return resolved;
 }
 

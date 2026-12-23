@@ -7,13 +7,13 @@
 \std();
 
 Ns:: {
-    f(x: Int32): Int32 := { @return x + 1; };
-    g(x: Int32): Int32 := { @return Ns::f(x) + Ns::f(x); };
+    f(x: Int32): Int32 := { return x + 1; };
+    g(x: Int32): Int32 := { return Ns::f(x) + Ns::f(x); };
 };
 
 @main(): Int32 := {
     @print("{}\n", Ns::g(2));
-    @return 0;
+    return 0;
 };
 # GEN: Ns::f(
 # OUT: 6

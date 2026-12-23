@@ -9,6 +9,6 @@ f(p: @[thread_safe@] @[reftype("shared")@] Int32): Void := {
     *p = 1;
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK-NOT: thread-safe function 'f' accesses external variable

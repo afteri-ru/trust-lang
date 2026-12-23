@@ -2,7 +2,7 @@
 
 # builtin/optional.src - implementation module of the built-in `Optional` template.
 # `Optional<T>` is the C++ `std::optional<T>`: the C++ template name and the header are declared here
-# (R37), exactly as for Vector/Array/Str. The abstract `Optional` marker stays pre-declared in the
+# ([target.facts-owner]), exactly as for Vector/Array/Str. The abstract `Optional` marker stays pre-declared in the
 # core (it backs the `?` declaration marker and the native-template machinery); this module attaches
 # the implementation and the declared parameter, so the arity fact is the single source and no
 # compiler-side special branch is needed.
@@ -19,7 +19,7 @@
     .value_or^(def: T): T := %value_or ...;
 };
 
-# R57: `TOptional` (конкретный нативный шаблон) и `optional` (строчный C++-стилевой алиас) —
+# [naming.generic-vs-concrete]: `TOptional` (конкретный нативный шаблон) и `optional` (строчный C++-стилевой алиас) —
 # ВТОРЫЕ ИМЕНА встроенного шаблона `Optional` (тот же TypeId; C++-имя `std::optional`).
 :TOptional ::- :Optional;
 :optional ::- :Optional;

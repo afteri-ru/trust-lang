@@ -2,6 +2,6 @@
 
 # Исключать можно только ПОДТИП (уже): :Int32 ШИРЕ :Int8.
 x ::= :Int16 - :Int32;
-@main() := { @return 0; }
+@main() := { return 0; }
 
 # CHECK: error: type 'Int32' must be narrower than the type set branch start

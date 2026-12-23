@@ -8,7 +8,7 @@ Point ::= :Class {
     @::ORIGIN : Int32 := 0;
 };
 
-@main():Int32 := { @return Point.ORIGIN; };
+@main():Int32 := { return Point.ORIGIN; };
 # CHECK: static const int32_t ORIGIN;
 # CHECK: visibility("default")
 # CHECK: const int32_t Point::ORIGIN = 0;

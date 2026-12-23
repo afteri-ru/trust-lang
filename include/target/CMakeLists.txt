@@ -1,10 +1,10 @@
 # include/target/CMakeLists.txt
 # Target contract: целевые (target-specific) C++-факты, вынесенные ВНЕ языковой модели
-# (`types`/`ast`) — R1/R4/R37. Владелец — per-run `TargetContract`; потребители читают через
+# (`types`/`ast`) — [fact.owner]/[fact.delegated]/[target.facts-owner]. Владелец — per-run `TargetContract`; потребители читают через
 # порт `Context::target()`. Компонент НЕ зависит от `types`/`ast`: `analysis_lib` не линкует `ast_lib`,
 # а `target/representation_ops.hpp` включает только leaf-каталог `analysis/representation_operations.hpp`
-# (R63), поэтому `target` не тянет ast/types.
-# Целевые факты и раскладка — `ARCHITECTURE.md` §4, R37/E20.
+# ([representation.operation-catalog]), поэтому `target` не тянет ast/types.
+# Целевые факты и раскладка — `ARCHITECTURE.md` §4, [target.facts-owner]/[toolchain.outside-pipeline].
 
 trust_component(target
     INTERNAL_DIRS facts

@@ -31,7 +31,7 @@
 Двойной указатель `T**` — композиция `ptr<ptr<T>>` (вложенный ссылочный тип), охранник доступа —
 библиотечный `trust::Locker<T>` (ось guarded-контракта `shared`/`weak`, не вид ссылки).
 
-**Зависимость (`@[dependent@]`) — свойство, а НЕ вид ссылки (R1/R48).** «Зависимое представление»
+**Зависимость (`@[dependent@]`) — свойство, а НЕ вид ссылки ([fact.owner]/[representation.versioned-with-compiler]).** «Зависимое представление»
 (производное представление/borrow) — это аннотация `@[dependent@]` на ссылке/объекте/методе; без
 аннотации ничего не отслеживается. Маркер `&` создаёт обычную ссылку `T&` (`kRef`, C++ `T&`).
 
@@ -175,7 +175,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
   (`refTypeCppName(kind, pointee, templateCpp[, deleter])`) + единый `renderCppRefWrapper`
   (`transpiler/type/cpp_type_renderer.hpp` — композиция kind/deleter/guarded-осей; ему делегируют
   `CppTypeRenderer` и `TypeNameResolver::wrapRefKind`); C++-имя шаблона и include — целевые факты
-  `target` (`builtinRefCppSeed`/`TypeCppFacts::refCppTemplateOf`/`refIncludesOf`, R37), в языковой модели
+  `target` (`builtinRefCppSeed`/`TypeCppFacts::refCppTemplateOf`/`refIncludesOf`, [target.facts-owner]), в языковой модели
   строк C++-имён нет. **Guarded-ссылки используют реальные типы
   реестра** (обёртка `trust::AccessShared` + политика `RefTypeData::accessPolicyType`) и композируются в
   `renderCppRefWrapper` (`AccessShared<T,Policy>` / `Weak<AccessShared<T,Policy>>`); строки C++-имён
@@ -229,7 +229,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
   `test/unit/target/ref_cpp_facts_test.cpp`,
   `test/unit/transpiler/type_name_render_test.cpp`; lit-матрица lowering —
   `test/lit/pipeline/e2e/reference/ref_operation_matrix.src`.
-- **Единый контракт ссылки (`types/type/reference_contract.hpp`, R1/R2/R64):** `ReferenceContract`
+- **Единый контракт ссылки (`types/type/reference_contract.hpp`, [fact.owner]/[fact.single-derivation]/[reference.operation-contract]):** `ReferenceContract`
   описывает поведение ссылочного типа осями `ownership / access / guard / capabilities`;
   `borrow` — ортогональная capability (применима к ссылке `dependent` ИЛИ классу `@[dependent@]`), а не
   вид владения; ось `access` — режим доступа (`none`/`guarded`), конкретный механизм guarded-ссылки
@@ -372,8 +372,8 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
 - D4 инвалидация observer-ссылок при гибели последнего владельца.
 
 ### E. Наблюдение (weak/observer)
-- E1 создание наблюдателя; E2 проверка валидности (`has_value`);
-- E3 upgrade в владельца (`weak_upgrade`/`lock`); E4 наблюдатель над `shared` (`weak`).
+- [types.owner-of-form] создание наблюдателя; [ast.syntax-only] проверка валидности (`has_value`);
+- [semantic.materialization-point] upgrade в владельца (`weak_upgrade`/`lock`); [session.facade-not-owner] наблюдатель над `shared` (`weak`).
 
 ### F. Мультизахват
 - F1 `with(a,b){...}` — упорядоченный/атомарный захват нескольких, освобождение в обратном порядке;
@@ -687,11 +687,11 @@ identity/манgлинг не входит. `pin`/`lifetime` регистрир�
   (монопольное владение); `@[dependent@]`-заём хендла отслеживается flow-анализом.
 - **Реализовано (доп., flow-анализ инвалидации):** `DependentFlowPass` (пост-проход по MIR после
   семантики и DA; всегда подключён; настраиваются уровни `-Wdependent-<name>` и
-  `-Wdependent=`): регионы из места хранения, правила R1 (lifetime)/R4 (source moved)/
-  R6 (source mutated), escape (`dependent-escape`), живость per-path с освобождением на всех
+  `-Wdependent=`): регионы из места хранения, правила [fact.owner] (lifetime)/[fact.delegated] (source moved)/
+  [layer.syntax-semantics-boundary] (source mutated), escape (`dependent-escape`), живость per-path с освобождением на всех
   путях выхода и last-use для weak. Модель — **не заём Rust**: контролируется инвалидация
   производного представления (view/наблюдателя) при мутации/перемещении источника;
-  R5 `dependent-static-unproven` не реализован. Спецификация - `include/semantic/ref/DEPENDENT_CHECKER.md`.
+  [fact.canonicalizer] `dependent-static-unproven` не реализован. Спецификация - `include/semantic/ref/DEPENDENT_CHECKER.md`.
   Escape включает возврат `dependent`-значения, производного от локального источника, в т.ч. разыменование
   локального владельца (`*n`, `(*n).field`); возврат нативной ссылки (`ref`/`ptr`) из определения функции
   запрещён NR1; неявное `self` → владеющий `shared` — семантическая ошибка.

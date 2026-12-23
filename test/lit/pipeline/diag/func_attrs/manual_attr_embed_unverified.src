@@ -10,4 +10,4 @@ counter : Int32 := 0;
 @[func_const@]
 readCounter(): Int32 := { {% return ::counter; %}; };
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };

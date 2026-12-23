@@ -23,7 +23,7 @@ namespace trust {
 class CppTranspiler;
 
 /// Один операнд вызова выбранного пользовательского оператора: узел + цель приведения
-/// (INVALID — без приведения). Единый вход `emitUserOperatorCall` (R1/R2).
+/// (INVALID — без приведения). Единый вход `emitUserOperatorCall` ([fact.owner]/[fact.single-derivation]).
 struct OperatorCallOperand {
     const AstNodeBase* node = nullptr;
     TypeId castTarget = INVALID_TYPE_ID;
@@ -95,7 +95,7 @@ class ExprEmitter {
     void emitNativeStaticMember(TypeId owner, std::string_view trustName);
     void visit_ArrayAccess(const Binary& n);
     /// Единая эмиссия оператора индексации `[]`: тип объявил `_getitem_`; форму целевого
-    /// C++-доступа (`(obj).at(...)` / `(obj)[...]` / `(obj)(...)`) задаёт native-привязка (R37).
+    /// C++-доступа (`(obj).at(...)` / `(obj)[...]` / `(obj)(...)`) задаёт native-привязка ([target.facts-owner]).
     void emitSubscriptAccess(const Binary& n, TypeId objectType);
     void emitTupleElementAccess(const Binary& n);
     void visit_IntLiteral(const Literal& n);
@@ -182,7 +182,7 @@ class ExprEmitter {
     /// Перегруженный пользовательский оператор: explicit-форма с приведением операндов к
     /// объявленным типам параметров. Выбор сделан СЕМАНТИКОЙ; кодоген только связывает сигнатуру.
     void emitOperatorDispatch(const Binary& binary_node);
-    /// Единая эмиссия вызова оператора (R1/R2/R68): member -> `((receiver).op(args))`, free ->
+    /// Единая эмиссия вызова оператора ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]): member -> `((receiver).op(args))`, free ->
     /// `(ns::op(args))`. Приведения берутся из материализованных `CallResolution::argumentCasts`.
     void emitUserOperatorCall(std::string_view symbol, const CallSelection& selection, std::span<const OperatorCallOperand> args);
     /// Trust-namespace объявления выбранного оператора (по `DeclId`).
@@ -191,13 +191,13 @@ class ExprEmitter {
     [[nodiscard]] bool operatorIsNativeImport(const CallSelection& selection) const;
 
     /// `X []= v` с ОБЪЯВЛЕННЫМ оператором `_appenditem_`: member-вызов `X.<binding>(v)` по привязке
-    /// объявления (R37) — без выбора по виду контейнера.
+    /// объявления ([target.facts-owner]) — без выбора по виду контейнера.
     void emitDeclaredAppend(const Binary& n);
 
     /// `X[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_`: member-вызов `(X).<member>(k…, v)`, где
     /// `<member>` проецируется `projectMethodTarget` по `CallSelection.callee` (trust-метод или
     /// native-делегат — один путь; привязка по владельцу не ищется).
-    /// привязке объявления (R37) — insert-on-write без возврата ссылки во внутреннее хранилище.
+    /// привязке объявления ([target.facts-owner]) — insert-on-write без возврата ссылки во внутреннее хранилище.
     void emitDeclaredSetItem(const Binary& n);
     void emitCastOperand(const AstNodeBase* operand, TypeId paramType);
     /// Печатает аргументы вызова с приведениями, материализованными СЕМАНТИКОЙ
@@ -207,7 +207,7 @@ class ExprEmitter {
     /// аргументов), иначе — простые значения.
     void emitCallArgsWithCasts(const CallExpr& call, std::string_view defaultScope = {}, std::size_t startSlot = 0);
 
-    /// R67: эмиссия плана закрытого рантайм-выбора (`x.f(args)` при статической неопределённости
+    /// [call.runtime-dispatch]: эмиссия плана закрытого рантайм-выбора (`x.f(args)` при статической неопределённости
     /// типа получателя): генерируемое ветвление по индексу/динамическому типу с вызовами
     /// выбранных реализаций; при статической определённости не вызывается.
     void emitRuntimeDispatch(const Binary& n, const CallExpr& call);
@@ -252,7 +252,7 @@ class ExprEmitter {
     /// Вставка проверки свободного места на стеке ПЕРЕД вызовом функции, помеченной атрибутом
     /// @[stack_check@] (режим --stack-check != off). Возвращает C++-вызов
     /// проверки (напр. "trust::stack_check::check_stack_limit()"); `std::nullopt` — функция не
-    /// защищена либо режим off (пустая строка сентинелом отсутствия не является, R9).
+    /// защищена либо режим off (пустая строка сентинелом отсутствия не является, [diag.fail-closed]).
     /// Вызов оборачивается в comma-выражение `(check(), call)` в visit_CallExpr. Резолвит callee
     /// по накопленному при эмиссии реестру объявлений (`CppEmitContext::m_declFacts.stackCheck`).
     std::optional<std::string> stackCheckExpr(const CallExpr& n);
@@ -291,7 +291,7 @@ class ExprEmitter {
     };
     [[nodiscard]] FreeFunctionCalleeProjection projectFreeFunctionCallee(DeclId decl);
     /// Целевая проекция member-вызова: C++-имя/форма (member или свободный делегат) по
-    /// владельцу и целевому контракту (`MethodDelegates`), R37/R68. `methodDecl` — идентичность
+    /// владельцу и целевому контракту (`MethodDelegates`), [target.facts-owner]/[call.single-entity-and-axes]. `methodDecl` — идентичность
     /// выбранного семантикой метода (`DeclId`, валидна и для синтетических/builtin-вызовов):
     /// имя-ключ берётся из объявления (`DeclNodeIndex`) либо из целевого факта `DeclCppFacts`;
     /// `methodOwner` — владелец объявления (`MethodRef::owner`), нужен для делегата унаследованного
@@ -301,7 +301,7 @@ class ExprEmitter {
         bool freeForm = false;
     };
     [[nodiscard]] MethodTargetProjection projectMethodTarget(TypeId objType, DeclId methodDecl, TypeId methodOwner = INVALID_TYPE_ID);
-    /// ЕДИНАЯ целевая проекция вызова (R68): C++-имя callee по выбору семантики (`CallSelection`):
+    /// ЕДИНАЯ целевая проекция вызова ([call.single-entity-and-axes]): C++-имя callee по выбору семантики (`CallSelection`):
     /// свободная функция/расширение (`DeclFacts`/target-факт), квалифицированный статический член
     /// (`<Type>::<member>` по `selection.methodOwner`), неявный вызов метода типа-тела.
     struct CalleeProjection {

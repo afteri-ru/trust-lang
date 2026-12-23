@@ -105,9 +105,9 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes, bool resetRegis
     try {
         core.run(ast_nodes);
     } catch (const FatalError&) {
-        throw; // Fatal уже выведен единой моделью диагностики (R31); не переклассифицируем
+        throw; // Fatal уже выведен единой моделью диагностики ([diag.single-model]); не переклассифицируем
     } catch (const ice::InternalCompilerError& error) {
-        // ICE уже опубликован владельцем (R31). CLI-политика — прервать прогон (R32),
+        // ICE уже опубликован владельцем ([diag.single-model]). CLI-политика — прервать прогон ([diag.ice-and-recovery]),
         // LSP — зафиксировать частичный результат и продолжить.
         if (!m_recoverOnInternalError) {
             throw;
@@ -148,7 +148,7 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes, bool resetRegis
         }
     }
 
-    // Контекстные/представимые проверки (R55/R56): пользовательски-выразимые условия
+    // Контекстные/представимые проверки ([diag.layer-matches-check]/[ice.only-unreachable]): пользовательски-выразимые условия
     // диагностирует анализатор ДО HIR/кодогена; кодоген — не валидатор.
     if (!crashed && !m_analysis->hasErrors()) {
         checkRepresentationConstraints(m_ctx, ast_nodes);

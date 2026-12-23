@@ -10,7 +10,7 @@ at := _annotations_of_(_decl_of_(Widget));
 ha := _has_annotation_(_decl_of_(Widget), "dependent");
 ba := _annotation_of_(_decl_of_(Widget), "dependent");
 @[export("c_f")@]
-f():Int32 := { @return 1; };
+f():Int32 := { return 1; };
 fa := _annotations_of_(_decl_of_(f));
 fb := _annotation_of_(_decl_of_(f), "export");
 # CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> at = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{"dependent"};

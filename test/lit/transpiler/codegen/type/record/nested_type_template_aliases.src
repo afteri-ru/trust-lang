@@ -9,7 +9,7 @@
   :Alias ::= :Int32;
   :C ::= (X:Int32=0,):CEnum;
 };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: template <typename T>
 # CHECK-NEXT: struct Box {
 # CHECK: struct K : trust::Enum<int8_t, 2, K> {

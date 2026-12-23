@@ -5,5 +5,5 @@
 \std();
 :P ::= :Class{ x: Int32 := _; };
 _eq_(a: P, b: P) := { return true; };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: error: operator '==' must have an explicit return type

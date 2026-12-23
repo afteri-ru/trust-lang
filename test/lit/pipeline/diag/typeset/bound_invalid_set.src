@@ -2,7 +2,7 @@
 
 # Невалидная ГРАНИЦА параметра (`<T:(...)>`) диагностируется тем же валидатором, что и набор-тип:
 # дубль старта ветки не принимается молча.
-<T:(:Int8 + :Int8)> f(x: T): T := { @return x; };
-@main() := { @return 0; }
+<T:(:Int8 + :Int8)> f(x: T): T := { return x; };
+@main() := { return 0; }
 
 # CHECK: error: duplicate type set branch start 'Int8'

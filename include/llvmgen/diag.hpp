@@ -2,7 +2,7 @@
 
 // LLVM-backend severity diagnostics (owner: llvmgen).
 // `Unsupported`: a construct passed frontend analysis but is not representable by the backend
-// (embedded C++, source-level attributes, non-scalar subset) — fail-closed (R9).
+// (embedded C++, source-level attributes, non-scalar subset) — fail-closed ([diag.fail-closed]).
 // `Codegen`: internal code-generation failure (IR verification, runtime symbol mangling, object emission).
 #include "diag/diag_set.hpp"
 #include "diag/severity.hpp"

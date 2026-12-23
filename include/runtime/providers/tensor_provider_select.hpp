@@ -3,11 +3,11 @@
 // set, the per-variant runtime facts and the provider/device ranking. Split out of
 // src/runtime/tensor.cpp so the rules are unit-testable without a compute library or a driver.
 //
-// Fact ownership (R1): a plugin's runtime facts (vendor / device family / driver_min / runtime libtorch
+// Fact ownership ([fact.owner]): a plugin's runtime facts (vendor / device family / driver_min / runtime libtorch
 // preload list) are looked up by `describe_provider` below in the SINGLE-OWNER in-code variant table
 // `tensor_provider_variants.def` (also read by cmake/vendor_deps.cmake) — the table is the single
 // source of truth. The file base name is only the lookup KEY (string identity); the facts are typed
-// table fields and are never decoded from the text (type safety, R53). The device vocabulary is TYPED
+// table fields and are never decoded from the text (type safety, [antipatterns.forbidden]). The device vocabulary is TYPED
 // (`ProviderFamily`); no device name text is parsed. The loader hardcodes no per-variant logic: it
 // enumerates any `libtrust-tensor-torch-*` and rejects variants absent from the table.
 #pragma once
@@ -184,7 +184,7 @@ inline bool describe_provider(std::string_view variant, PluginDesc& out) {
 /// Ranks two plugins: a vendor-preferred one wins (when `vendor` is non-empty), then the higher
 /// `driver_min` — i.e. the NEWER build of the same device family (its declared driver minimum is a
 /// real capability order, not a name accident: cu134 > cu132). The variant name is only a final
-/// deterministic tie-break (R42).
+/// deterministic tie-break ([determinism.reproducibility]).
 inline bool ranked_before(const PluginDesc& a, const PluginDesc& b, std::string_view vendor) {
     const bool a_pref = !vendor.empty() && std::string_view(a.vendor) == vendor;
     const bool b_pref = !vendor.empty() && std::string_view(b.vendor) == vendor;

@@ -13,7 +13,7 @@
 @[deprecated@] native_global:Int32 := %std::some_global...;
 # CHECK-DAG: error: attribute '@[deprecated@]' does not apply to a native import (its C++ declaration comes from a header)
 
-f(x:Int32):Int32 := { @return x; };
+f(x:Int32):Int32 := { return x; };
 @[deprecated@] g :- f;
 # CHECK-DAG: error: attribute '@[deprecated@]' does not apply to an alias declaration (no C++ declaration is generated)
 

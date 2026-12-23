@@ -2,7 +2,7 @@
 
 # Пользовательская generic-функция с type-pack: C++ `template <typename... T>` и
 # `T... xs`; вызовы 0/1/2 аргументов splice-ят типовые аргументы.
-<T...> count(xs: T...): Int32 := { @return 0; };
+<T...> count(xs: T...): Int32 := { return 0; };
 
 r0 : Int32 := count();
 r1 : Int32 := count(1:Int32);

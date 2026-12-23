@@ -7,11 +7,11 @@
 
 @[export("tl_cb")@]
 cb(p: @[reftype("ptr")@] Int32, cookie: @[reftype("ptr")@] Void): Int32 := {
-  @return 1;
+  return 1;
 };
 
 @main(): Int32 := {
-  @return 0;
+  return 0;
 };
 # CHECK: int32_t* p
 # CHECK: void* cookie

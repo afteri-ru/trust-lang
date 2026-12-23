@@ -26,7 +26,7 @@
     # Поверхность базового API одинакова у всех семейств (conformance).
     @print("{} {} {} {}\n", s0.size(), :Int32(s16.at(0)), s32.find(U"😀"), s8.starts_with(u8"ёж"));
     @print("{} {} {} {}\n", sw.contains(L"😀"), s0.substr(0, 2), s16.compare(u"ёж 😀"), t.ends_with('😀'));
-    @return 0;
+    return 0;
 };
 
 # GEN: string_conversion_matrix_main_(

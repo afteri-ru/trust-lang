@@ -118,7 +118,7 @@ std::string emitTrustLang(const LexSpec& spec, const Dfa& dfa) {
 # -- Печать лексемы (аналог yytext): посимвольно, без копирования строки --
 printSlice(text:StrChar, from:Int32, to:Int32):Int32 := {
     $j:Int32 := from;
-    @while (j < to) {
+    while (j < to) {
         @print("{}", text[j]);
         $j = j + 1;
     };
@@ -131,7 +131,7 @@ nextState(state:Int32, byte:Int32):Int32 := {
     $result:Int32 := -1;
     $i:Int32 := edgeOff[state];
     $end:Int32 := edgeOff[state + 1];
-    @while (i < end) {
+    while (i < end) {
         if (cls >= edgeLo[i] && cls <= edgeHi[i]) {
             $result = edgeTo[i];
             $i = end;
@@ -151,7 +151,7 @@ scanNext(text:StrChar, pos:Int32, cond:Int32):Tuple(rule:Int32, len:Int32) := {
     $n:Int32 := text.size();
     $alive:Int32 := 1;
     $acc:Int32 := -1;
-    @while (i < n && alive == 1) {
+    while (i < n && alive == 1) {
         $code:Int32 := :Int32(text[i]) .&. 255;
         $next:Int32 := nextState(state, code);
         if (next < 0) {
@@ -181,7 +181,7 @@ lex(text:StrChar):Int32 := {
     $regs:Array := [__LEXGEN_REGS__];
     $n:Int32 := text.size();
     $running:Int32 := 1;
-    @while (running == 1) {
+    while (running == 1) {
         $r := scanNext(text, pos, cond);
         if (r.rule < 0) {
             if (pos >= n) {

@@ -70,7 +70,7 @@ class IdentName : public WithText<AstNodeAttr> {
     TypeId resolvedStaticOwner{INVALID_TYPE_ID};
 
     /// Идентичность встроенной вызываемой операции (intrinsic/runtime-символ), материализуемая
-    /// поиском имени (R68): тип/категория читаются из дескриптора каталога по этому `DeclId`,
+    /// поиском имени ([call.single-entity-and-axes]): тип/категория читаются из дескриптора каталога по этому `DeclId`,
     /// а не из текста callee. INVALID — имя не встроенная операция.
     DeclId resolvedBuiltin{};
 

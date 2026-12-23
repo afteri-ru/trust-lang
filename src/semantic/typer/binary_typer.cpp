@@ -90,7 +90,7 @@ bool isSignedMachineInt(const TypeReadModel& reg, TypeId t) {
 /// значения (ни `:Bool`, ни определённой конверсии). Механического приведения к несуществующему
 /// логическому значению нет: потребитель обязан выдать диагностику.
 /// Результат классификации логического приведения: форма и (для объявленной конверсии `Bool()`) —
-/// идентичность члена-конверсии, её эффективная сигнатура и тип-владелец (R68).
+/// идентичность члена-конверсии, её эффективная сигнатура и тип-владелец ([call.single-entity-and-axes]).
 struct LogicalConversionResolution {
     LogicalConversion form = LogicalConversion::None;
     DeclId decl{};
@@ -130,7 +130,7 @@ std::optional<LogicalConversionResolution> resolveLogicalConversion(AnalysisCont
                 const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(effective);
                 if (fd != nullptr && fd->paramTypes.empty() && reg.store().desugaredTypeId(fd->returnType) == reg.store().desugaredTypeId(boolT)) {
                     EXPECT(member->entries.size() == 1 && member->entries.front().decl.isValid() &&
-                           "logical conversion: chosen Bool() member has no DeclId (R68)");
+                           "logical conversion: chosen Bool() member has no DeclId ([call.single-entity-and-axes])");
                     if (member->entries.size() == 1 && member->entries.front().decl.isValid()) {
                         return LogicalConversionResolution{LogicalConversion::UserConversion, member->entries.front().decl, effective, member->owner};
                     }
@@ -231,7 +231,7 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
             return t;
         }
         const std::optional<RefType> kind = typeRefOf(t);
-        // Нативную `ref`-ссылку разворачиваем по ячейке таблицы `kCopyToValue` (R64): она
+        // Нативную `ref`-ссылку разворачиваем по ячейке таблицы `kCopyToValue` ([reference.operation-contract]): она
         // разрешена только для `ref`, прочие ссылочные виды требуют явного `*`.
         if (!kind.has_value() || !refOpAllowed(*kind, RefOperation::kCopyToValue)) {
             return t;
@@ -246,7 +246,7 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
 
     // Запись по подписке `lhs[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_` (insert-on-write):
     // контейнер, объявивший `_setitem_`, обслуживается им (БЕЗ возврата ссылки через `_getitem_`).
-    // Кодоген затем эмитит member-вызов по привязке (R37) вместо ссылочной записи `_getitem_`.
+    // Кодоген затем эмитит member-вызов по привязке ([target.facts-owner]) вместо ссылочной записи `_getitem_`.
     if (b.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(b.m_op) && b.m_left && b.m_left->kind() == ParserToken::Kind::ArrayAccess && b.m_right &&
         rt != INVALID_TYPE_ID) {
         const Binary& sub = static_cast<const Binary&>(*b.m_left);
@@ -609,7 +609,7 @@ TypeId BinaryTyper::typeUserOperator(Binary& b, std::span<const TypeId> operands
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return INVALID_TYPE_ID;
     }
-    // ЕДИНЫЙ факт «семантика выбрала объявленный оператор» — на узел (R1/R2): кодоген НЕ
+    // ЕДИНЫЙ факт «семантика выбрала объявленный оператор» — на узел ([fact.owner]/[fact.single-derivation]): кодоген НЕ
     // перепроверяет «пользовательский ли оператор» и НЕ даёт C++ выбирать заново; explicit-dispatch
     // эмитит выбранную перегрузку с приведениями. Ставится ВСЕГДА (в т.ч. для единственной
     // сигнатуры), иначе built-in путь (`//`/`%` → проверка делителя; C++-выбор `operator…`) был бы
@@ -798,7 +798,7 @@ TypeId BinaryTyper::typeStringBinary(Binary& b, TypeId lt, TypeId rt) {
 }
 
 // Требования к ПОЛЯМ типа вычисляет единый проектор types/call (`memberRequirementsOfPattern`):
-// второе вычисление состава полей здесь запрещено (R1/R2).
+// второе вычисление состава полей здесь запрещено ([fact.owner]/[fact.single-derivation]).
 
 TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     const TypeReadModel& reg = m_actx.registry();
@@ -926,7 +926,7 @@ TypeId BinaryTyper::typeCoalesce(Binary& b, TypeId lt, TypeId rt) {
     }
     // Optional ссылочного значения (`Optional<Shared<T>>`): результат — сам ССЫЛОЧНЫЙ тип `inner`
     // (`??` даёт ссылку или fallback-ссылку; кодоген — `has_value() ? *opt : fallback`, копия
-    // владения без разыменования). Владение/время жизни остаются явными (R48).
+    // владения без разыменования). Владение/время жизни остаются явными ([representation.versioned-with-compiler]).
     b.resultType = b.commonType = QualType::fromTypeId(inner);
     m_actx.facts().setExprType(&b, inner);
     return inner;
@@ -1127,7 +1127,7 @@ void BinaryTyper::typeAppendStmt(Binary& b) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAppend, b.range());
     } else if (lt != INVALID_TYPE_ID && rt != INVALID_TYPE_ID) {
         // Объявленный оператор наращивания `_appenditem_` (`[]=`): ЕДИНАЯ точка разрешения
-        // (как `[]`→`_getitem_`); форма и C++-имя — из привязки объявления (R37), не по виду
+        // (как `[]`→`_getitem_`); форма и C++-имя — из привязки объявления ([target.facts-owner]), не по виду
         // контейнера. Встроенные типы без объявленного оператора → nullopt без диагностики
         // (обрабатывает кодоген: Dict/spread). Второго места выбора «что есть append» нет.
         const std::vector<TypeId> operands{lt, rt};
@@ -1154,7 +1154,7 @@ void BinaryTyper::typeBinaryNode(Binary& b) {
         return;
     }
     // Блок `{ ... }` в RHS присваивания (`x = { ... }`) — statement в позиции значения:
-    // семантическая диагностика до типизации/кодогена (R55/R62).
+    // семантическая диагностика до типизации/кодогена ([diag.layer-matches-check]/[codegen.not-validator]).
     if (b.kind() == ParserToken::Kind::AssignOp && rejectStatementInValuePosition(b.m_right.get())) {
         b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
@@ -1241,7 +1241,7 @@ void BinaryTyper::typeBinaryNode(Binary& b) {
             // Конструктор record-шаблона в RHS присваивания (`b = Box()`): тип-цель = тип LHS.
             if (isPlainAssignOp(b.m_op)) {
                 m_actx.types().coerceTemplateCtor(b.m_right.get(), s->type.getTypeId());
-                // Сайт простого присваивания выводимой цели — для отложенной материализации (R47).
+                // Сайт простого присваивания выводимой цели — для отложенной материализации ([target.executability]).
                 if (s->type.isInferred()) {
                     recordInferredWriteSite(s->decl, &b);
                 }
@@ -1355,7 +1355,7 @@ TypeId BinaryTyper::typeLogicalNot(Binary& b) {
     // общая с проверкой условий `if`/`while`/`do-while`.
     if (const std::optional<LogicalConversionResolution> res = resolveLogicalConversion(m_actx, rt)) {
         if (res->form == LogicalConversion::UserConversion) {
-            // R68: вызов объявленной конверсии идентифицируется `DeclId` члена-конверсии.
+            // [call.single-entity-and-axes]: вызов объявленной конверсии идентифицируется `DeclId` члена-конверсии.
             applyCallSelection(b, res->decl, res->signature, conversionCallAxes(), res->methodOwner);
         }
         return succeed(res->form);
@@ -1496,7 +1496,7 @@ TypeId BinaryTyper::typeIncDec(Binary& b) {
         b.rhsType = QualType::fromTypeId(ot);
         b.resultType = b.commonType = QualType::fromTypeId(resolved->returnType);
         b.m_overflowCheck = false;
-        // Единый факт «семантика выбрала объявленный оператор» (R1/R2), как у бинарных форм:
+        // Единый факт «семантика выбрала объявленный оператор» ([fact.owner]/[fact.single-derivation]), как у бинарных форм:
         // кодоген (`emitIncDec`) читает его, а не перепроверяет пользовательский тип.
         semantic::applyResolvedOperator(b, *resolved);
         m_actx.facts().setExprType(&b, resolved->returnType);

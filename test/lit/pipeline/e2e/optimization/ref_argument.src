@@ -5,19 +5,19 @@
 # член набора представлений отвергается (иначе `std::variant<int32_t&, int64_t&>` — невалидный C++).
 \std();
 
-sink(x):Int32 := { @return 1; };
+sink(x):Int32 := { return 1; };
 
 raw32(p: @[reftype("ref")@] Int32):Int32 := {
     sink(p);
-    @return 0;
+    return 0;
 };
 
 raw64(q: @[reftype("ref")@] Int64):Int32 := {
     sink(q);
-    @return 0;
+    return 0;
 };
 
-@main():Int32 := { @print("done\n"); @return 0; };
+@main():Int32 := { @print("done\n"); return 0; };
 
 # GEN: int32_t sink(trust::Any x)
 # GEN-NOT: std::variant<int32_t&

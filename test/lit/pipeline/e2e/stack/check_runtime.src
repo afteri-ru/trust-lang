@@ -12,10 +12,10 @@
 
 \std();
 @[stack_check(4096)@]
-@func guarded_size(n:Int32):Int32 { return n * 2; };
+func guarded_size(n:Int32):Int32 { return n * 2; };
 
 @[stack_check@]
-@func guarded_limit(n:Int32):Int32 { return n + 1; };
+func guarded_limit(n:Int32):Int32 { return n + 1; };
 
 @main() := {
     trust_stack_check(2048);

@@ -8,7 +8,7 @@
 @main():Int32 := {
     @[comptime@] loc:Int32 := 1;
 # CHECK: error: attribute '@[comptime@]' does not apply to a local variable
-    @return 0;
+    return 0;
 };
 
 # Константа обязана быть СТАТИЧЕСКИМ членом: на нестатическом поле — ошибка.

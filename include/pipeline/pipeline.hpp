@@ -39,7 +39,7 @@ class Pipeline {
     ~Pipeline();
 
     /// Компиляция/сборка главного файла вынесена в драйвер (`builddriver`): `Pipeline` производит
-    /// артефакты, сборку/линковку вызывает нижестоящий слой (E20/R34).
+    /// артефакты, сборку/линковку вызывает нижестоящий слой ([toolchain.outside-pipeline]/[component.acyclic-graph]).
     int emitCppToStdout(MapperFile inputFile);
 
     /// Граф файловых зависимостей в stdout (--emit-module-deps): правила make
@@ -64,7 +64,7 @@ class Pipeline {
     struct ModuleOutputs {
         /// Дополнительные `.cppt` ПАКЕТОВ (не главный TU программы): напр. `stdlib.cppt`.
         std::vector<std::filesystem::path> cpptPaths;
-        /// Заголовки пакетов (`<pkg>.hppt`): артефакты той же карты исходников (R40), поэтому путь
+        /// Заголовки пакетов (`<pkg>.hppt`): артефакты той же карты исходников ([artifacts.source-map]), поэтому путь
         /// нужен потребителям (LSP регистрирует их для навигации из заголовка в `.src`).
         std::vector<std::filesystem::path> headerPaths;
         backend::PackageDeps deps; ///< рантайм-заголовки и `@[link@]` пакетных артефактов
@@ -89,7 +89,7 @@ class Pipeline {
     [[nodiscard]] std::string moduleLogicalName(ModuleIndex idx) const;
 
     /// Целевой контракт прогона (read-model): целевая платформа, стандарт C++, целевые C++-факты.
-    /// Единственный путь чтения значений, которые нужны сборке (`--std=`) и будущим бэкендам (R37/E20).
+    /// Единственный путь чтения значений, которые нужны сборке (`--std=`) и будущим бэкендам ([target.facts-owner]/[toolchain.outside-pipeline]).
     [[nodiscard]] const TargetContract& targetContract() const noexcept;
 
     /// Реестр бэкенд-плагинов этого прогона (явная зависимость; не process-global внутри Pipeline).
@@ -98,7 +98,7 @@ class Pipeline {
   private:
     Context& m_ctx;
     /// Пул строк прогона активен на ВСЁ время жизни Pipeline (включая конструктор и загрузку DSL
-    /// вне run): тексты/доки прогона принадлежат владельцу прогона, процессный пул не задействован (E9).
+    /// вне run): тексты/доки прогона принадлежат владельцу прогона, процессный пул не задействован ([pipeline.process-owner]).
     StringInternerScope m_stringsScope;
     const PipelineOpts m_opts;
     const backend::BackendRegistry& m_registry;
@@ -109,7 +109,7 @@ class Pipeline {
     std::shared_ptr<TypeSystem> m_types;    ///< Разделяемое владение типовой системой (внедряется в m_ctx)
     /// Владение целевым контрактом прогона (внедряется в m_ctx как порт `Context::target()`).
     std::unique_ptr<TargetContract> m_target;
-    /// Контекст ICE-диагностики (R1/R7): провайдер читает фазу/модуль/target в момент ошибки;
+    /// Контекст ICE-диагностики ([fact.owner]/[fact.lazy-projection]): провайдер читает фазу/модуль/target в момент ошибки;
     /// канал хранит только невладеющий указатель. Регистрация живёт весь прогон Pipeline.
     std::unique_ptr<ice::ContextProvider> m_ice_provider;
     std::unique_ptr<ice::ScopedContextProvider> m_ice_scope;
@@ -175,7 +175,7 @@ class Pipeline {
     void loadDslMacros();
 
     /// Seed целевых C++-фактов встроенных интринсиков из статической таблицы `target::builtinCppSeed()`
-    /// (привязка «trust-имя → TypeId»). Единственный источник C++-имени/include этих типов (R1/R37).
+    /// (привязка «trust-имя → TypeId»). Единственный источник C++-имени/include этих типов ([fact.owner]/[target.facts-owner]).
     void seedIntrinsicCppFacts();
 };
 

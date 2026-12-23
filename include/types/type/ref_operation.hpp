@@ -1,6 +1,6 @@
 #pragma once
 
-// ЕДИНЫЙ владелец контракта операций ссылочного вида (R64): таблица `RefType × операция`.
+// ЕДИНЫЙ владелец контракта операций ссылочного вида ([reference.operation-contract]): таблица `RefType × операция`.
 // Потребители читают решение через именованные аксессоры этой таблицы (`refOperationRule`,
 // `refOpAllowed`, `refConversionRule`), а не через собственные перечни допустимых видов.
 //
@@ -22,7 +22,7 @@
 
 namespace trust {
 
-// X-macro: единый перечень операций над ссылочным видом (R64). Значение enum, порядок,
+// X-macro: единый перечень операций над ссылочным видом ([reference.operation-contract]). Значение enum, порядок,
 // имена для диагностики и тестовый обход строятся отсюда — второй перечень запрещён.
 //   X(kind, name)
 #define TRUST_REF_OPERATION_TYPES(X)         \
@@ -45,7 +45,7 @@ namespace trust {
     X(kDowncast, "downcast")                 \
     X(kMatchBind, "match-bind")
 
-/// Операция над ссылочным видом (R64).
+/// Операция над ссылочным видом ([reference.operation-contract]).
 enum class RefOperation : std::uint8_t {
 #define TRUST_REF_OPERATION_ENUM(kind, name) kind,
     TRUST_REF_OPERATION_TYPES(TRUST_REF_OPERATION_ENUM)

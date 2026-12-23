@@ -13,7 +13,7 @@
 @main():Int32 := {
     c := make(3);
     @print("{}\n", c.get());
-    @return 0;
+    return 0;
 };
 
 //--- m.src
@@ -21,9 +21,9 @@
 C ::= :Class {
     v : Int32 := 0;
     C(x: Int32) := { v = x; };
-    get(): Int32 := { @return v; };
+    get(): Int32 := { return v; };
 };
-make(x: Int32): C := { @return C(x); };
+make(x: Int32): C := { return C(x); };
 
 # CHECK: PASS
 # GEN: {{.*}}C{{.*}}make(

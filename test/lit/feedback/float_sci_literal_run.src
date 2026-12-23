@@ -9,7 +9,7 @@
     a : Float64 := 1e-12;
     b : Float64 := 2E+3;
     @print("{} {}\n", a, b);
-    @return 0;
+    return 0;
 };
 # GEN: 1e-12
 # OUT: 1e-12 2000

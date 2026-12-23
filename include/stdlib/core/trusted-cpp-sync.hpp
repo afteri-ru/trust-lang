@@ -170,7 +170,7 @@ struct EmplaceTag {};
 // Общий носитель замка - НЕ зависит от типа значения V (только от эффективного Lock). Вместе со
 // значением размещается в ОДНОЙ аллокации (AccessBox ниже): замок неотделим от объекта и сохраняется
 // при ковариантном upcast (control block общий). Именно независимость от V даёт ковариантность:
-// shared<Derived> и shared<Base> делят ОДИН замок (R1/R49).
+// shared<Derived> и shared<Base> делят ОДИН замок ([fact.owner]/[fact.ownership-model-completeness]).
 // default_timeout - пер-объектный таймаут детектора (nullopt = глобальный).
 template <typename Lock>
 struct AccessCell {

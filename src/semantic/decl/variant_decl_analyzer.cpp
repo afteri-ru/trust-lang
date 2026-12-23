@@ -60,7 +60,7 @@ void DeclAnalyzer::analyzeVariantDecl(Binary& binary_node) {
             if (mtype == INVALID_TYPE_ID) {
                 mtype = intTypeForLiteral(reg, ordinal);
             }
-            // Значение константы-члена — единственный владелец реестр (R1). Литеральный текст читается
+            // Значение константы-члена — единственный владелец реестр ([fact.owner]). Литеральный текст читается
             // здесь; нелитеральное значение оставляем пустым (диагностику «не реализовано» даёт кодоген).
             std::string vtext;
             if (const HasText* vt = m.value->as_text()) {

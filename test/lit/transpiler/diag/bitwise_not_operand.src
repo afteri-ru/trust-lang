@@ -6,6 +6,6 @@
 @main():Int32 := {
     s : StrChar := "x";
     c := .~.s;
-    @return 0;
+    return 0;
 };
 # CHECK: error: bitwise '.~.' requires an integer operand

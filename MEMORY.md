@@ -11,7 +11,7 @@ TrustLang — компилятор высокоуровневого языка: 
 LLVM-бэкенд (`llvmgen`, скалярное подмножество без встраиваемого C++). Три бэкенда поставляются как
 **runtime-плагины** (`libtrust-cpp-<major>.so`/`libtrust-llvm-<major>.so`/`libtrust-smt-<major>.so` +
 versionless симлинки `libtrust-<label>.so`, кладутся РЯДОМ с исполняемыми файлами; загружаются `dlopen`;
-host `trustc` не имеет их в DT_NEEDED); `major` = версия компилятора (единая нумерация, R48) — это позволяет
+host `trustc` не имеет их в DT_NEEDED); `major` = версия компилятора (единая нумерация, [representation.versioned-with-compiler]) — это позволяет
 не поставлять ненужный бэкенд (LLVM/SMT — опциональны,
 `TRUST_BUILD_LLVM_BACKEND`/`TRUST_BUILD_SMT_BACKEND`, default OFF); ABI разделён по видам внестадийных
 операций (дескриптор `BackendAbi` с единым входом `runStage`, `abiRevision`/`abiFingerprint` +
@@ -20,14 +20,14 @@ host `trustc` не имеет их в DT_NEEDED); `major` = версия ком�
 загрузчик —
 `pipeline/backend_loader.hpp`. Ни один бэкенд не обязателен: доступность вывода определяется наличием
 запрошенного плагина. Идентичность бэкенда — перечисление
-`BackendId` (`BACKEND_PLUGIN_LIST` в `pipeline/backend/backend.hpp`; R53 — не по строке). Архитектура компонентов — в `include/<c>/MEMORY.md`
+`BackendId` (`BACKEND_PLUGIN_LIST` в `pipeline/backend/backend.hpp`; [antipatterns.forbidden] — не по строке). Архитектура компонентов — в `include/<c>/MEMORY.md`
 (корень — публичный API и общие правила; internal-подкаталоги — детали реализации); это единственный
 источник истины о компонентах. Пользовательская документация — `docs/content/ru` (первоисточник), `en` —
 синхронный перевод.
 
 ## Facts and invariants
 
-- **⚠ Вывод возврата лямбды (L1) — в `VarTyper::typeLambdaNode`:** из значений всех `@return` (вложенные
+- **⚠ Вывод возврата лямбды (L1) — в `VarTyper::typeLambdaNode`:** из значений всех `return` (вложенные
   лямбды не обходятся); нет value-return → Void; смешение value/void, разные типы, unknown, trust-тип —
   явная ошибка. Материализация — в `FuncDecl::m_type` с inferred-битом (единственный владелец; кодоген
   печатает `-> Ret`).
@@ -73,12 +73,12 @@ host `trustc` не имеет их в DT_NEEDED); `major` = версия ком�
   только `CallableParamInfo::defaultsDecl` (DeclId). Вызов подставляет default в правильный слот
   (`CallExpr::boundArgs` записи `BoundArgument`), кодоген эмитит вызов аксессора в области объявления
   (C++-default = `<accessor>()`); AST в `types` не хранится.
-- **⚠ Роль/вид типа — внутренний факт `TypeId`, а не `.src` (R58):** классификация по группе/виду
+- **⚠ Роль/вид типа — внутренний факт `TypeId`, а не `.src` ([type.role-in-typeid]):** классификация по группе/виду
   (роль контейнера, 1D/ND, символьное семейство) кодируется в `TypeId` (`Group`/`Data`) и НЕ объявляется в
   `.src`. Сравнение с `TypeId` группы допустимо для жёстко привязанных сценариев (авто-каст односимвольной
   строки в `char`, 1D контейнера, N-D тензора) — только через именованный предикат владельца `types`,
   без ad-hoc диспетчеризации по имени/типу в потребителях.
-- **⚠ Целевой стандарт C++ (R37):** уровни — `target/cpp_standard.hpp` (c++11..c++26, единый X-macro),
+- **⚠ Целевой стандарт C++ ([target.facts-owner]):** уровни — `target/cpp_standard.hpp` (c++11..c++26, единый X-macro),
   stored-значение `TargetInfo::cpp_standard`, нейтральная опция `--cpp-standard`. Каталог фич кодогена —
   `target/cpp_features.hpp` (`requireCppFeature`); декларативное требование объявления — `@[cpp_std("c++NN")@]`
   (`requireDeclaredCppStandard`). Конструкция/объявление, невыразимое под целевым стандартом → ошибка
@@ -88,7 +88,7 @@ host `trustc` не имеет их в DT_NEEDED); `major` = версия ком�
   моделей (`@[cpp_std@]`), проверка ДИНАМИЧЕСКИ при загрузке/использовании имени; компилятор-side таблицы
   «заголовок/библиотека → стандарт» нет.**
 
-- **⚠ Единая сущность вызова и идентичность (R68):** свободная функция, метод, оператор, конструктор, лямбда, интринсик, рантайм-символ, tensor-метод, call-operator типа значения и конструктор альтернативы `:Variant` — одна запись `Callable` в едином `CallableRegistry` по `DeclId` (вид: `CallableOverload` либо `BuiltinOp`; синтетические `DeclId` — из нейтрального каталога `analysis/builtin_catalog.hpp` + `builtinCallOperatorDeclId`/`builtinVariantAlternativeDeclId`; коллизия дискриминатора — FAIL). Формат-вызов — обычный вызов выбранной функции (`std::format` — синтетическое объявление, `trust::formatPrintf`/`trust::formatDynamic` — runtime-символы), формат-строка — обычный аргумент 0; tensor-метод, call-operator и variant-конструктор — обычные синтетические `CallableOverload`-объявления (не `BuiltinOp`). Результат выбора на узле вызова (`CallExpr`, `Binary`/`RefTakeExpr`-оператор, конструктор `DictLiteralNode`) — один `CallSelection` (`callee`, `effectiveSignature`, `axes`, `methodOwner` — владелец метода/квалифицированного статического члена); понижение аргументов вызова (print/format/варargs-runtime) — факт записи `Callable` (`argumentLowering`, единый аксессор `CallableRegistry::argumentLoweringOf`), а не форма вызова. Форма вызова — две ортогональные оси `CallAxes`: `CallSyntax` (direct/dot/explicit-instance/qualified-static/explicit-template), `CallCalleeKind` (function/operator/conversion/constructor/aggregate/indirect; метод — `function` с `methodOwner`; ctor включает альтернативу `:Variant`; `indirect` — callee-выражение: call-operator при валидном callee, иначе косвенный); общий доступ к фактам вызова — `CallSiteView`/`callSiteOf` для `CallExpr`/`Binary`/`RefTakeExpr`/`DictLiteralNode`. Категория callee (intrinsic/runtime-символ) читается из записи `BuiltinOp` по `DeclId` (`builtinOpOf`), а не из осей. Единый дескриптор встроенной операции (`BuiltinCallableDescriptor`: вид/имя/`DeclId`/вид сигнатуры/`ArgumentLowering`/проверочный хук) — единственный источник её описания; поиск имени в name resolution материализует идентичность на `IdentName` (`resolvedBuiltin` для builtin, `resolvedStaticOwner` для владельца квалифицированного члена), потребители читают факты по `DeclId` и не разбирают текст callee. Кодоген проецирует C++-имя по `DeclId` (`projectMethodTarget`/`projectFreeFunctionCallee`/`projectCallee`) и не переразрешает метод/имя по тексту; для value-call (`calleeKind=kIndirect`) печатает callee-выражение.
+- **⚠ Единая сущность вызова и идентичность ([call.single-entity-and-axes]):** свободная функция, метод, оператор, конструктор, лямбда, интринсик, рантайм-символ, tensor-метод, call-operator типа значения и конструктор альтернативы `:Variant` — одна запись `Callable` в едином `CallableRegistry` по `DeclId` (вид: `CallableOverload` либо `BuiltinOp`; синтетические `DeclId` — из нейтрального каталога `analysis/builtin_catalog.hpp` + `builtinCallOperatorDeclId`/`builtinVariantAlternativeDeclId`; коллизия дискриминатора — FAIL). Формат-вызов — обычный вызов выбранной функции (`std::format` — синтетическое объявление, `trust::formatPrintf`/`trust::formatDynamic` — runtime-символы), формат-строка — обычный аргумент 0; tensor-метод, call-operator и variant-конструктор — обычные синтетические `CallableOverload`-объявления (не `BuiltinOp`). Результат выбора на узле вызова (`CallExpr`, `Binary`/`RefTakeExpr`-оператор, конструктор `DictLiteralNode`) — один `CallSelection` (`callee`, `effectiveSignature`, `axes`, `methodOwner` — владелец метода/квалифицированного статического члена); понижение аргументов вызова (print/format/варargs-runtime) — факт записи `Callable` (`argumentLowering`, единый аксессор `CallableRegistry::argumentLoweringOf`), а не форма вызова. Форма вызова — две ортогональные оси `CallAxes`: `CallSyntax` (direct/dot/explicit-instance/qualified-static/explicit-template), `CallCalleeKind` (function/operator/conversion/constructor/aggregate/indirect; метод — `function` с `methodOwner`; ctor включает альтернативу `:Variant`; `indirect` — callee-выражение: call-operator при валидном callee, иначе косвенный); общий доступ к фактам вызова — `CallSiteView`/`callSiteOf` для `CallExpr`/`Binary`/`RefTakeExpr`/`DictLiteralNode`. Категория callee (intrinsic/runtime-символ) читается из записи `BuiltinOp` по `DeclId` (`builtinOpOf`), а не из осей. Единый дескриптор встроенной операции (`BuiltinCallableDescriptor`: вид/имя/`DeclId`/вид сигнатуры/`ArgumentLowering`/проверочный хук) — единственный источник её описания; поиск имени в name resolution материализует идентичность на `IdentName` (`resolvedBuiltin` для builtin, `resolvedStaticOwner` для владельца квалифицированного члена), потребители читают факты по `DeclId` и не разбирают текст callee. Кодоген проецирует C++-имя по `DeclId` (`projectMethodTarget`/`projectFreeFunctionCallee`/`projectCallee`) и не переразрешает метод/имя по тексту; для value-call (`calleeKind=kIndirect`) печатает callee-выражение.
 - **⚠ C-enum (`:CEnum`):** отдельный ABI-тип: эмитится `enum <tag> : <integral> { MEMBER = value, ... }` (unscoped, фиксированный underlying), а не `struct : trust::Enum`. `@[export("TAG")@]` на объявлении типа задаёт C-тег ТОЛЬКО для `:CEnum` (на прочих типах — ошибка «does not apply to a type»); владелец тега — `EnumTypeData::cppName`, признак — `EnumTypeData::cAbi`. `:Enum` остаётся C++-обёрткой `trust::Enum` (count/fromName/fromValue), у C-enum хелперов нет.
 
 ## Decisions
@@ -98,35 +98,35 @@ host `trustc` не имеет их в DT_NEEDED); `major` = версия ком�
 - **Пакеты/`.deb`/VSIX — только в `Release`;** provider-пакеты — отдельные `.trust` в `share/trust`.
 - **Пакеты — только исходники; предкомпилированное — кеш прогона.** Версии/зависимости/подписи разрешает
   внешний `trust-pm`; компилятор не гейтит пользовательские пакеты. ABI — только C++/C; числовая
-  раскладка типов — контракт представления, версионируемый вместе с компилятором (R48; кеши и артефакты
+  раскладка типов — контракт представления, версионируемый вместе с компилятором ([representation.versioned-with-compiler]; кеши и артефакты
   действительны только для создавшего их компилятора).
 - **⚠ Версия по режиму сборки:** `TRUST_VERSION` = SHORT (release) / FULL (dev); для deb — отдельный
   `TRUST_DEB_VERSION` (release = SHORT; dev = `X.Y.Z~<date>.<hash>`, ниже релиза) — детали в `cmake/MEMORY.md`.
-- **⚠ Плагины версионируются версией компилятора (R48):** суффикс файла плагина / версионированный каталог /
+- **⚠ Плагины версионируются версией компилятора ([representation.versioned-with-compiler]):** суффикс файла плагина / версионированный каталог /
   ELF SOVERSION = `TRUST_VERSION_MAJOR`; отдельного ABI-счётчика нет, раскладку интерфейса валидирует
   `struct_size` (fingerprint). Раскладка дистрибутива — LLVM-стиль (один версионированный каталог + симлинки
   в предопределённых местах), детали/инвариант чистоты дерева — `cmake/MEMORY.md`.
 - **Граница оптимизации — приоритет, не запрет (Оси A/B):** машинный middle-end отсутствует; языковой
   уровень (T1 → T2 `std::variant` → T3 `:Any`/`trust::Any`) — часть модели (`optimize`, `types`).
 - **Целевая модель включает LLVM-бэкенд:** ABI/layout/mangling делегируются целевому контракту;
-  целевые факты — `target` (`ARCHITECTURE.md` R4/R37/E20).
+  целевые факты — `target` (`ARCHITECTURE.md` [fact.delegated]/[target.facts-owner]/[toolchain.outside-pipeline]).
 - **Конвейер — данные, не `if`:** `PIPELINE_PHASE_LIST`/`BACKEND_STAGE_LIST` (`pipeline`).
 - **Две оси идентичности бэкендов, НЕ один enum:** `BackendId` (загружаемый плагин: `.so`/символ/роль/`BackendOpsKind`) и
   `StageId` (шаг конвейера `Solver/Cpp/Llvm/Verify/Noop`) — разные множества (связь many-to-many: `Smt`-плагин
   обслуживает `Solver` и `Verify`, `Noop` — без плагина); единственная связь — столбец `plugin` строки стадии.
   `BackendAbi::roleOps` — типизированные ролевые таблицы (`CppCodegenOps`/`SmtOps`, доступ `backendOps<T>`/
   `BackendRegistry::requireOps<T>`, без `void*`-каста); `abiFingerprint` строится из `BACKEND_ABI_PAYLOAD_TYPES`;
-  `CppCodegenOps` — единый вход `generatePackage` (C++-вывод/проекция заголовка в плагине, R60); `SmtOps` —
+  `CppCodegenOps` — единый вход `generatePackage` (C++-вывод/проекция заголовка в плагине, [backend.boundary-by-tool]); `SmtOps` —
   `solverRun` + `solverName` (план SMT владеет стадия `Solver`, `Verify` потребляет её артефакт);
-  артефакты пишутся host-сервисами (`saveCppAndEmbedSourceMap`/`writeTextArtifact`, R40).
+  артефакты пишутся host-сервисами (`saveCppAndEmbedSourceMap`/`writeTextArtifact`, [artifacts.source-map]).
 - **Доказательства — слой `verify`:** модель обязательств/`*.trustcert`; решатель — сменный `ProofBackend`.
-- **⚠ Один владелец факта — единственный путь вычисления (R1–R51):** одно хранимое представление и один
+- **⚠ Один владелец факта — единственный путь вычисления:** одно хранимое представление и один
   аксессор владельца; второе хранилище/ordinal coupling запрещены (`ARCHITECTURE.md` §3).
 - **Архитектура ≠ семантика; сборка ≠ проверки:** архитектурные требования проверяются тестами, не
   системой сборки (AGENTS.md §15/§16).
 - **Безопасность — обязательное целевое требование (не «zero-cost»-опция):** принцип C++ «нет
   накладных расходов за неиспользуемое» НЕ применяется к надёжности/отсутствию ошибок; гарантии и
-  safety-проверки (наблюдаемые, R47/R52) не отключаются/не ослабляются ради удобства или
+  safety-проверки (наблюдаемые, [target.executability]/[safety.observability]) не отключаются/не ослабляются ради удобства или
   производительности; понижение требований — только при доказанной безопасности (SMT/контракты).
 
 ## Relations

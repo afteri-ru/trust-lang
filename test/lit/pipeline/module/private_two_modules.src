@@ -10,21 +10,21 @@
 //--- main.src
 \lib_a(fa);
 \lib_b(fb);
-@main():Int32 := { @return fa(1) + fb(1) - 5; };
+@main():Int32 := { return fa(1) + fb(1) - 5; };
 
 //--- lib_a.src
 \lib_a;
 __:: {
-    helper(x:Int32):Int32 := { @return x; };
+    helper(x:Int32):Int32 := { return x; };
 };
-fa(x:Int32):Int32 := { @return helper(x) + 1; };
+fa(x:Int32):Int32 := { return helper(x) + 1; };
 
 //--- lib_b.src
 \lib_b;
 __:: {
-    helper(x:Int32):Int32 := { @return x; };
+    helper(x:Int32):Int32 := { return x; };
 };
-fb(x:Int32):Int32 := { @return helper(x) + 2; };
+fb(x:Int32):Int32 := { return helper(x) + 2; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

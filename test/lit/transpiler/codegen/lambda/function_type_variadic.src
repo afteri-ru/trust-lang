@@ -1,5 +1,5 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # L2: вариативная сигнатура в functional-типе -> C++ `std::function<Ret(Args..., ...)>`.
-var :Function<:Int32, :Int32, :Any...> := [](x : Int32, ...) : Int32 { @return x; };
+var :Function<:Int32, :Int32, :Any...> := [](x : Int32, ...) : Int32 { return x; };
 # CHECK: std::function<int32_t(int32_t, ...)> var

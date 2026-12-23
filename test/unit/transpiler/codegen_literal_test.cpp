@@ -268,7 +268,7 @@ TEST_F(TranspilerTest, GenerateRegularFunctionVoid) {
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(func));
 
-    // Идентичность объявлений (R23) + целевые decl-факты (R1): C++-суффикс пишет семантика в
+    // Идентичность объявлений ([identity.declaration-determinism]) + целевые decl-факты ([fact.owner]): C++-суффикс пишет семантика в
     // `DeclCppFacts` по `DeclId` — как в боевом конвейере (ids назначает владелец до семантики).
     assignDeclarationIds(seq, "codegen_literal_test", &m_ctx.declCppFacts());
 
@@ -366,7 +366,7 @@ TEST_F(TranspilerTest, GenerateToFileSuppressDocument) {
 
     // Подавление комментариев: флаг «comments» выключен (эквивалент -fno-comments).
     m_ctx.opts().setEnabled(transpiler::FlagKind::Comments, false);
-    // Режимы — данные: разрешаются из опций в точке сборки и передаются кодогену (R39).
+    // Режимы — данные: разрешаются из опций в точке сборки и передаются кодогену ([backend.no-reanalysis]).
     const analysis::BehavioralModes modes = codegenModes({}, m_ctx.opts());
 
     SemanticPassRunner runner(m_ctx, *m_types);

@@ -2,6 +2,6 @@
 
 # Тип-член набора должен существовать - иначе явная ошибка.
 x ::= :Int8 + :Nope;
-@main() := { @return 0; }
+@main() := { return 0; }
 
 # CHECK: error: type 'Nope' not found

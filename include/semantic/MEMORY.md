@@ -16,30 +16,30 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
 
 ## Facts and invariants
 
-- **⚠ Перегружаемый `.` (`_dot_`)** — `types/call/operator_registry.hpp` (`Arity::kDot`, `dotFunctionName()`, member-only, `StrChar`), `target` без `operator.` (именованная реализация `_dot_`); разрешение и все ошибки — семантика (`Typer`), кодоген только печатает готовый вызов по `MemberAccess::selection` (единый факт выбора `CallSelection`, R68).
+- **⚠ Перегружаемый `.` (`_dot_`)** — `types/call/operator_registry.hpp` (`Arity::kDot`, `dotFunctionName()`, member-only, `StrChar`), `target` без `operator.` (именованная реализация `_dot_`); разрешение и все ошибки — семантика (`Typer`), кодоген только печатает готовый вызов по `MemberAccess::selection` (единый факт выбора `CallSelection`, [call.single-entity-and-axes]).
 - **⚠ Значение-вариант `:Variant`: единственный путь создания — явный вызов альтернативы `Shape.Member(args)`** (зона `typer/variant_access`, `resolveVariantConstruction(actx, core, n)`); извлечение payload — `v.Member` (тип = payload; кодоген `std::get<I>`); `~`-match по альтернативе — сравнение ИНДЕКСА (`NominalRuntimeMode::kVariantMemberIndex`, паттерн `Shape.Member`). Неявного биндинга нет; ошибочные формы (payload без аргументов, извлечение из bare, константа как конструктор) — диагностика без fallback.
 - **⚠ Единственность фактов проверяется в точке записи:** `verifyTypedAst` видит только корневой AST
-  (`ModuleNode` — без слотов), поэтому инварианты формы импортируемых модулей проверяет писатель (R13).
+  (`ModuleNode` — без слотов), поэтому инварианты формы импортируемых модулей проверяет писатель ([write-point-check]).
 - **⚠ Использование `@[deprecated@]` — единая точка `semantic::reportDeprecatedUse`**
   (`semantic/core/deprecated_use.hpp`): сообщение = текст атрибута, иначе общее; дедупликация по
   (сообщение, range.begin). Хуки — `NameResolutionPass::lookupOrError` (значения/типы) и `doCall` (вызовы);
   кодоген не участвует.
 - **⚠ Снимок реестра в `SemanticModel` действителен только до `TypeSystem::reset()`:** модель запоминает
-  `generation()`, `typeSystem()` сверяет и даёт `EXPECT` при расхождении (R7).
+  `generation()`, `typeSystem()` сверяет и даёт `EXPECT` при расхождении ([fact.lazy-projection]).
 - **⚠ Канон объявления — через `SemanticModel::canonicalDeclOf(node)`:** проекция факта таблицы символов
-  по `DeclId`; нужна потребителям HIR-клона (`optimize`, `pipeline`). Второго хранилища канона нет (R1).
+  по `DeclId`; нужна потребителям HIR-клона (`optimize`, `pipeline`). Второго хранилища канона нет ([fact.owner]).
 - **⚠ C++-доступ к члену класса проверяется ЕДИНОЙ точкой `checkMemberAccess`** (`typer/member_access.hpp`):
   поля — в `AccessResolver`, методы — в `MethodCallTyper`; «текущий класс» — `currentTypeBodyId()`.
   `protected` дополнительно требует, чтобы объект доступа был типа наследника.
 - **⚠ Шаблонная позиция `Name<...>` в СИГНАТУРЕ резолвится ДО site-binding импорта:** `lookupTypeName`
   имеет реестровый фолбэк по уникальному экспортируемому имени, видимость проверяет
   `SymbolTable::findVisibleFromModule` (маска скрытого типа обязана остаться невидимой).
-- **⚠ `verify/representation_checks` — единый владелец контекстной валидности/представимости (R62):** на
+- **⚠ `verify/representation_checks` — единый владелец контекстной валидности/представимости ([codegen.not-validator]):** на
   успешной типизированной AST ДО HIR/кодогена проверяет то, что выразимо в `.src` (область/скоуп блоков,
   rethrow/catch, `Base.field` только в методе, экспорт-имя/C-ABI, `@[comptime@]`-строка, вариадический
   оператор, multi-dim/абстрактный tensor, набор типов как значение/структурная ветка, вложенные
   объявления, атрибуты на нативном классе-проекции, целевой C++-стандарт `CppFeature`/`@[cpp_std@]` на
-  использовании). Кодоген — не валидатор (R55/R56).
+  использовании). Кодоген — не валидатор ([diag.layer-matches-check]/[ice.only-unreachable]).
 - **⚠ `verify/ast_checks` — пост-семантические проверки AST** (`-Wunhandled-attr`, `-Wthrow-not-exception`/
   `-Wempty-throw`, `-Wunchecked-ptr-index`/`-Wfloat-index`): вызываются `SemanticPassRunner` (пост-проход
   `unhandled-attr` также из parse-only пути pipeline).
@@ -106,7 +106,7 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
 
 ## Decisions
 
-- **Единые точки конвейера вызова (R1/R2):** `buildArgumentCasts` (`arg_casts.hpp`) — единственный сборщик целей приведения аргументов (call/DictLiteralNode/альтернатива R67/операторы `_setitem_`/`[]`/`*`; identity-слот хранит сам тип цели); `makeSoleOutcome` (`call_resolver.hpp`) — единственная сборка `CallOutcome` для вырожденного набора; `finalizeCallSite` (`call_resolver.hpp`) — единый финиш разрешённого вызова (`finalizeResolvedCall` + bound-аргументы + non-const ref-проверка) для всех носителей `CallSelection`; `callAritySatisfied` (`overload_call.hpp`) — единственный предикат достаточности арности (variadic учитывается); `symbolHasAnyDefault`/`methodHasAnyDefault` (`call_binding.hpp`) — ввод в binding-стадию; диагностика оператора поддерживает произвольное число операндов (`_setitem_` N индексов + значение; >2 операндов — `SemanticNoMatchingOverloadForWith`/`SemanticCallTo`). `typeTrustFunctionCall` возвращает `true` после обработки (включая `analyzeCallFilling` при многоточии); `typeGenericCallable` финализируется общим `finishCallForm` (производный факт «сигнатура шаблонная» вычисляется по сигнатуре `signatureHasTemplateParams`, не хранится в записи `Callable`; у синтетического call-operator'а без `FuncDecl`-узла `templateArguments` снимаются общим правилом финишера). Многоточие в аргументах static-члена/native-функции/явного template-вызова/альтернативы `:Variant` диагностируется форменно (`SemanticEllipsis`), а не общим пост-проходом; политика многоточия форм — единая классификация `classifyCallEllipsis` (`ellipsis.hpp`). `x.f(y)` — один путь `resolveMemberExtensionCallSite` (`member ∪ type-scope extension`, общий с рантайм-планом R67); `typeExtensionCall` как отдельная реализация устранена. Отказ binding-стадии — типизированный `ArgumentBindingFailure` (текст формирует единый маппинг `formatArgumentBindingFailure` в диагностике, R68).
+- **Единые точки конвейера вызова ([fact.owner]/[fact.single-derivation]):** `buildArgumentCasts` (`arg_casts.hpp`) — единственный сборщик целей приведения аргументов (call/DictLiteralNode/альтернатива [call.runtime-dispatch]/операторы `_setitem_`/`[]`/`*`; identity-слот хранит сам тип цели); `makeSoleOutcome` (`call_resolver.hpp`) — единственная сборка `CallOutcome` для вырожденного набора; `finalizeCallSite` (`call_resolver.hpp`) — единый финиш разрешённого вызова (`finalizeResolvedCall` + bound-аргументы + non-const ref-проверка) для всех носителей `CallSelection`; `callAritySatisfied` (`overload_call.hpp`) — единственный предикат достаточности арности (variadic учитывается); `symbolHasAnyDefault`/`methodHasAnyDefault` (`call_binding.hpp`) — ввод в binding-стадию; диагностика оператора поддерживает произвольное число операндов (`_setitem_` N индексов + значение; >2 операндов — `SemanticNoMatchingOverloadForWith`/`SemanticCallTo`). `typeTrustFunctionCall` возвращает `true` после обработки (включая `analyzeCallFilling` при многоточии); `typeGenericCallable` финализируется общим `finishCallForm` (производный факт «сигнатура шаблонная» вычисляется по сигнатуре `signatureHasTemplateParams`, не хранится в записи `Callable`; у синтетического call-operator'а без `FuncDecl`-узла `templateArguments` снимаются общим правилом финишера). Многоточие в аргументах static-члена/native-функции/явного template-вызова/альтернативы `:Variant` диагностируется форменно (`SemanticEllipsis`), а не общим пост-проходом; политика многоточия форм — единая классификация `classifyCallEllipsis` (`ellipsis.hpp`). `x.f(y)` — один путь `resolveMemberExtensionCallSite` (`member ∪ type-scope extension`, общий с рантайм-планом [call.runtime-dispatch]); `typeExtensionCall` как отдельная реализация устранена. Отказ binding-стадии — типизированный `ArgumentBindingFailure` (текст формирует единый маппинг `formatArgumentBindingFailure` в диагностике, [call.single-entity-and-axes]).
 - **`AnalysisContext` — агрегат без логики:** зона (данные + правила) — отдельный класс
   (`NamespaceScope`/`TypeResolution`/`ExprFacts`/`AnalysisState`).
 - **Многопроходные оптимизации — отдельный MIR/CFG-этап, не semantic.** `QualType` — flow-sensitive

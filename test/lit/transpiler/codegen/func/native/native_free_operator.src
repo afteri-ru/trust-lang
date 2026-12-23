@@ -17,8 +17,8 @@ _eq_(a: @[reftype("ref")@] NStr^, b: @[reftype("ref")@] NStr^): Bool := ...;
     a: NStr := NStr("x");
     b: NStr := NStr("y");
     r := a == b;
-    if (r) { @return 1; };
-    @return 0;
+    if (r) { return 1; };
+    return 0;
 };
 # CHECK-NOT: bool operator==(NStr
 # CHECK-NOT: _eq_

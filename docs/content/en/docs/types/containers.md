@@ -247,7 +247,7 @@ c := count(v, 2); n := count_if(v, [](x: Int8): Bool { return x > 1; });
 all := all_of(v, [](x: Int8): Bool { return x >= 0; });
 ```
 
-The sort is stable (`std::stable_sort`) — the order of equal elements is deterministic (R42).
+The sort is stable (`std::stable_sort`) — the order of equal elements is deterministic ([determinism.reproducibility]).
 
 ## C++ Standard Library Containers
 
@@ -268,7 +268,7 @@ the resulting variable depends on the source, and mutating the source while a li
 
 ### Container template parameters (allocator, functors)
 
-Container template parameters **mirror C++** (R57). Defaults are declared in the stdlib models, and only
+Container template parameters **mirror C++** ([naming.generic-vs-concrete]). Defaults are declared in the stdlib models, and only
 **trailing** arguments may be omitted — exactly as in C++:
 
 - sequences (`std::vector`, `std::deque`, `std::list`, `std::forward_list`) — element + **allocator**

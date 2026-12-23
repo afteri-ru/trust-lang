@@ -9,6 +9,6 @@
     a : IterBidirectional<Int32> := IterBidirectional(c);
     r : IterReverseBidirectional<Int32> := IterReverseBidirectional(c);
     a = r;
-    @return 0;
+    return 0;
 }
 # CHECK: cannot assign 'IterReverseBidirectional<Int32>' to 'IterBidirectional<Int32>'

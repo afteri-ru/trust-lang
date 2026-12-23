@@ -1,6 +1,6 @@
 #pragma once
 
-// Идентичность стадий бэкенд-конвейера: StageId, классификация строки и единый раннер плагина (R60).
+// Идентичность стадий бэкенд-конвейера: StageId, классификация строки и единый раннер плагина ([backend.boundary-by-tool]).
 // Заголовок не зависит от host-таблицы/оркестратора: его включают плагины и value-контракт ABI.
 
 #include "pipeline/backend/backend.hpp"
@@ -9,12 +9,12 @@
 
 namespace trust::backend {
 
-/// Кто исполняет тело стадии (классификация — данные строки, R19/R60).
+/// Кто исполняет тело стадии (классификация — данные строки, [pipeline.declarative]/[backend.boundary-by-tool]).
 enum class StageBodyKind { Instrument, HostDomain, HostStub };
 
 /// Строки таблицы: (Name, label, bodyKind, executor, capability, body, prepare, needsMir, requestedFn).
-/// `capability` — контракт, который запрашивает стадия (поставщик разрешается реестром; R60/R37).
-/// `prepare` — host-подготовка запроса стадии (данные семантики/путей; R19/R39/R40).
+/// `capability` — контракт, который запрашивает стадия (поставщик разрешается реестром; [backend.boundary-by-tool]/[target.facts-owner]).
+/// `prepare` — host-подготовка запроса стадии (данные семантики/путей; [pipeline.declarative]/[backend.no-reanalysis]/[artifacts.source-map]).
 #define BACKEND_STAGE_LIST(M)                                                                                                                                \
     M(Solver, "solver", StageBodyKind::Instrument, BackendId::Smt, BackendCapability::None, runInstrumentStage, nullptr, /*needsMir=*/true, solverRequested) \
     M(Cpp, "cpp", StageBodyKind::Instrument, BackendId::Cpp, BackendCapability::None, runInstrumentStage, prepareCppStage, /*needsMir=*/false,               \

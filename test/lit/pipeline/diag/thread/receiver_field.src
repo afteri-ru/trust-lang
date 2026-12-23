@@ -9,4 +9,4 @@
     m(): Void := { v = 1; };
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

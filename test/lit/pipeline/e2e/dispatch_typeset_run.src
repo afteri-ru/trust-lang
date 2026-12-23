@@ -1,15 +1,15 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 #
-# R67: закрытый рантайм-диспетчер для набора-значения (`:A + :B`): реализации — type-scope
+# [call.runtime-dispatch]: закрытый рантайм-диспетчер для набора-значения (`:A + :B`): реализации — type-scope
 # расширения в областях имени типов-альтернатив; выбор по индексу ветки.
 \std();
 
 Int32:: {
-    m(x: Int32): Int32 := { @return x + 1; };
+    m(x: Int32): Int32 := { return x + 1; };
 };
 Str:: {
-    m(x: StrChar): Int32 := { @return 10; };
+    m(x: StrChar): Int32 := { return 10; };
 };
 
 @main(): Int32 := {
@@ -17,7 +17,7 @@ Str:: {
     @print("{} ", v.m());
     v = "s";
     @print("{}\n", v.m());
-    @return 0;
+    return 0;
 }
 
 # GEN: switch (__td.index())

@@ -6,6 +6,6 @@
 \std();
 @main():Int32 := {
     r := 10..0;
-    @return 0;
+    return 0;
 }
 # CHECK: error: range is empty: with the default ascending step start (10) must be < stop (0)

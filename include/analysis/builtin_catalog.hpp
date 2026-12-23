@@ -1,6 +1,6 @@
 // Нейтральный каталог идентичности встроенных (компиляторных) вызываемых операций.
 //
-// Единое пространство идентичности встроенных операций (R68): intrinsic, runtime-символы
+// Единое пространство идентичности встроенных операций ([call.single-entity-and-axes]): intrinsic, runtime-символы
 // (в т.ч. формат-функции `trust::formatPrintf`/`trust::formatDynamic`), синтетические объявления
 // tensor-методов и целевой функции `std::format`. Каталог — compile-time seed-метаданные
 // (имя/дискриминатор и детерминированный синтетический `DeclId`), аналог `Builtin::Info`/`Builtin::ID`
@@ -8,7 +8,7 @@
 // `BuiltinOp` (intrinsic/runtime-символ) либо синтетический `CallableOverload` (tensor-методы,
 // `std::format`); отдельного «второго владельца» вида операции нет.
 //
-// Целевые C++-факты (C++-символ, include-заголовки) в каталог НЕ входят (R37): они принадлежат
+// Целевые C++-факты (C++-символ, include-заголовки) в каталог НЕ входят ([target.facts-owner]): они принадлежат
 // `target` (`target/runtime_symbols.hpp` и т.п.) и связаны с идентичностью по типизированному id.
 #pragma once
 
@@ -30,7 +30,7 @@ enum class BuiltinOpKind : std::uint8_t {
     kRuntimeSymbol, ///< обычная функция с целевым C++-символом (runtime/стандартная библиотека)
 };
 
-/// Понижение аргументов вызываемой сущности — свойство записи `Callable` (R68): специальная
+/// Понижение аргументов вызываемой сущности — свойство записи `Callable` ([call.single-entity-and-axes]): специальная
 /// обработка аргументов (print/format) выводится из ВЫБРАННОЙ функции, а не из формы вызова.
 /// `kDeclared`: приведения материализует семантика по `effectiveSignature` (`CallResolution::argumentCasts`).
 /// `kPassthrough`/`kPrintFormatArgs`: `argumentCasts` не материализуются (аргументы понижает
@@ -42,7 +42,7 @@ enum class ArgumentLowering : std::uint8_t {
                       ///< (контракт `std::format`/`formatDynamic`: формат-строка — первый аргумент)
 };
 
-/// Вид сигнатуры, материализуемой для встроенной вызываемой операции (единый дескриптор, R68).
+/// Вид сигнатуры, материализуемой для встроенной вызываемой операции (единый дескриптор, [call.single-entity-and-axes]).
 /// `kNone` — компиляторная операция без функции-сигнатуры (intrinsic) либо сигнатура не
 /// материализуется (объявление-цель принадлежит целевому контракту).
 enum class BuiltinSignatureKind : std::uint8_t {
@@ -52,7 +52,7 @@ enum class BuiltinSignatureKind : std::uint8_t {
     kFormatDynamic, ///< `(fmt, Auto...) -> fmt` (runtime-строка, C++20)
 };
 
-/// Проверочный хук встроенной вызываемой операции (единый дескриптор, R68): потребитель
+/// Проверочный хук встроенной вызываемой операции (единый дескриптор, [call.single-entity-and-axes]): потребитель
 /// (типер/верификатор) выбирает проверку по значению, а не по тексту callee.
 enum class BuiltinCheckerKind : std::uint8_t {
     kNone,
@@ -76,7 +76,7 @@ enum class BuiltinCheckerKind : std::uint8_t {
     _(kStackCheckGetReserve, "trust_stack_check_get_reserve", BuiltinSignatureKind::kNone, BuiltinCheckerKind::kNone, "@trust/stack_check.hpp")          \
     _(kStackCheckGetLimit, "trust_stack_check_get_limit", BuiltinSignatureKind::kNone, BuiltinCheckerKind::kNone, "@trust/stack_check.hpp")              \
     _(kStackCheckSetLimit, "trust_stack_check_set_limit", BuiltinSignatureKind::kNone, BuiltinCheckerKind::kNone, "@trust/stack_check.hpp")              \
-    /* Compile-time размер/выравнивание: делегируется целевому C++ (R4/R37), результат UInt64. */                                                        \
+    /* Compile-time размер/выравнивание: делегируется целевому C++ ([fact.delegated]/[target.facts-owner]), результат UInt64. */                         \
     _(kSizeof, "_sizeof_", BuiltinSignatureKind::kNone, BuiltinCheckerKind::kNone, "@trust/type_capabilities.hpp")                                       \
     _(kAlignof, "_alignof_", BuiltinSignatureKind::kNone, BuiltinCheckerKind::kNone, "@trust/type_capabilities.hpp")                                     \
     /* Ленивый условный выбор значения: компиляторно-разворачиваемый в C++ `cond ? a : b`. */                                                            \
@@ -170,7 +170,7 @@ constexpr std::optional<IntrinsicId> findIntrinsicByName(std::string_view name) 
 }
 
 /// Идентичность интринсика (`CallableId`): детерминированный синтетический `DeclId` — владелец
-/// каталог интринсиков (R68/R42).
+/// каталог интринсиков ([call.single-entity-and-axes]/[determinism.reproducibility]).
 [[nodiscard]] inline DeclId intrinsicDeclId(IntrinsicId id) noexcept {
     return syntheticDeclId(builtinSyntheticOwnerHash(), "intrinsic:" + std::string(intrinsicName(id)));
 }
@@ -184,7 +184,7 @@ TRUST_INTRINSICS(INTR_ASSERT)
 
 // ---------------------------------------------------------------------------------------------
 // Runtime-символы: языковая идентичность (имя в trust-коде + `DeclId`). C++-символ и заголовки —
-// целевые факты `target/runtime_symbols.hpp` (ключ — тот же `RuntimeSymbolId`, R37).
+// целевые факты `target/runtime_symbols.hpp` (ключ — тот же `RuntimeSymbolId`, [target.facts-owner]).
 // Инвариант: только не-типовые функции (типы регистрируются через builtin-типы, не здесь).
 // ---------------------------------------------------------------------------------------------
 #define TRUST_RUNTIME_SYMBOL_IDS(_)                                                                                                         \
@@ -286,7 +286,7 @@ constexpr ArgumentLowering runtimeSymbolArgumentLowering(RuntimeSymbolId id) noe
 TRUST_RUNTIME_SYMBOL_IDS(RS_ID_ASSERT)
 #undef RS_ID_ASSERT
 
-/// Единый дескриптор встроенной вызываемой сущности (R68): идентичность и операция (strict
+/// Единый дескриптор встроенной вызываемой сущности ([call.single-entity-and-axes]): идентичность и операция (strict
 /// sum-type). Категория, исходное имя, вид сигнатуры, понижение аргументов и проверочный хук — его
 /// проекции из X-macro каталога; второго описания нет.
 struct BuiltinCallableDescriptor {
@@ -330,7 +330,7 @@ struct BuiltinCallableDescriptor {
     }
 };
 
-/// Дескриптор встроенной операции по детерминированному `DeclId` (R68: категория читается по
+/// Дескриптор встроенной операции по детерминированному `DeclId` ([call.single-entity-and-axes]: категория читается по
 /// идентичности, не по тексту callee). nullopt — id не встроенная операция.
 [[nodiscard]] inline std::optional<BuiltinCallableDescriptor> builtinCallableOfDecl(DeclId decl) {
     if (!decl.isValid()) {
@@ -448,7 +448,7 @@ inline constexpr std::string_view kBuiltinTensorMethodNames[] = {TRUST_BUILTIN_T
     return syntheticDeclId(builtinSyntheticOwnerHash(), "tensor.method." + std::string(name));
 }
 
-/// Обратный lookup: типизированный id встроенного tensor-метода по его `DeclId` (R68: вид
+/// Обратный lookup: типизированный id встроенного tensor-метода по его `DeclId` ([call.single-entity-and-axes]: вид
 /// записи `Callable` читается по идентичности, а не по тексту вызова). nullopt — идентичность
 /// не является tensor-методом.
 [[nodiscard]] inline std::optional<TensorMethodId> tensorMethodIdOfDecl(DeclId decl) noexcept {

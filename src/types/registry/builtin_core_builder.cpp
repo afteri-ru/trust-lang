@@ -34,7 +34,7 @@ namespace trust {
 
 namespace {
 
-/// Сид записей встроенных операций в единый реестр `Callable` (R68): intrinsic и runtime-символы.
+/// Сид записей встроенных операций в единый реестр `Callable` ([call.single-entity-and-axes]): intrinsic и runtime-символы.
 /// Tensor-методы — обычные синтетические объявления методов (`CallableOverload`) с зависимой
 /// сигнатурой. Источник — нейтральный каталог `analysis/builtin_catalog.hpp`.
 void seedBuiltinCallables(CallableRegistry& callables, StructuralInterner& interner, const TypeReadModel& read) {

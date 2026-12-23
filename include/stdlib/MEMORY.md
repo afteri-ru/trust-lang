@@ -2,7 +2,7 @@
 
 > scope: include/stdlib
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -22,13 +22,13 @@
 
 - Пакет = каталог с `trust.toml` в корне. `include/stdlib` пакетом не является; пакеты
   добавляются root CMake после появления target `trustc`.
-- **⚠ R57 — конкретные T-имена и строчные C++-алиасы объявляются в `.src` (НЕ в компиляторе):**
+- **⚠ [naming.generic-vs-concrete] — конкретные T-имена и строчные C++-алиасы объявляются в `.src` (НЕ в компиляторе):**
   builtin-маркер (`Vector`/`Array`/`Str`/`Optional`) — обобщённый (без `T`, авто-вывод); конкретный
   нативный шаблон — ВТОРОЕ ИМЯ того же `TypeId` через `:T ::- :Marker;` (`TVector` в `builtin/vector.src`,
   `TArray`/`array` в `builtin/array.src`, `TString` в `builtin/string.src`, `TOptional`/`optional` в зонте
   `std.src`). Строчный C++-алиас (для контейнеров/std) — `:vector ::- :Vector;` (`stdcpp/vector.src`),
   `:pair ::- :std::pair;`, `:TMap`/`:map`, `:TSet`/`:set`, `:TList`/`:list`, `:TDeque`/`:deque`,
-  `:TTuple`/`:tuple`. `aliasTypeName(target,…)` возвращает САМ `target` ⇒ один `TypeId` (R1). Компилятор
+  `:TTuple`/`:tuple`. `aliasTypeName(target,…)` возвращает САМ `target` ⇒ один `TypeId` ([fact.owner]). Компилятор
   имена НЕ знает — они приходят при импорте `.src` (правки требуют перепаковки stdlib-архива).
 - **⚠ C++-носители, объявленные в `.src` как `trust::…`, носят ведущую `T`:** классы `trust::TString<Elem,Alloc>`
   (строки), `trust::TSeqView<Elem>` (срез), `trust::TIterator<T>`/`trust::TReverseIterator<T>` (курсоры).
@@ -87,7 +87,7 @@
   ДИНАМИЧЕСКАЯ при использовании имени: для функции/метода — на сайте вызова (через
   `RunServices::declNodes()`), для ТИПА — при материализации его C++-имени (`TypeNameResolver`), а НЕ при
   эмиссии объявления/загрузке модуля-владельца. Требование типа материализовано семантикой в целевые факты
-  типа (`CppTypeFacts::minCppStandard`, R37) — как `@[include@]`/`@[link@]`: тип регистрируется ВСЕГДА.
+  типа (`CppTypeFacts::minCppStandard`, [target.facts-owner]) — как `@[include@]`/`@[link@]`: тип регистрируется ВСЕГДА.
 - **⚠ `std::swap` — квалифицированное имя, НЕ keyword-макрос `swap(a,b)`:** объявляется квалифицированным
   именем (`<T> std::swap(…):Void := %std::swap…`, модуль `utility`); keyword-макрос сопоставляется только с
   НЕквалифицированным именем (см. `syntax/MEMORY.md`), поэтому `std::swap(x,y)` — вызов, а `swap(a,b)` —
@@ -106,7 +106,7 @@
   `<stdfloat>`) — `@[cpp_std("c++23")@]`. Модули builtin грузятся зонтичным `\std();` БЕЗУСЛОВНО, а требование
   стандарта ТИПА проверяется при его использовании (include — on-use), поэтому `\std();` под младший
   стандарт чист.
-- **⚠ Окно стандарта у `@[include@]` + авто-вывод `@[cpp_std@]` (R37, `target/cpp_include.hpp`):**
+- **⚠ Окно стандарта у `@[include@]` + авто-вывод `@[cpp_std@]` ([target.facts-owner], `target/cpp_include.hpp`):**
   `@[include("@stdlib/X.hpp", "c++NN"[, "c++MM"])@]` объявляет ОКНО, в котором заголовок ВКЛЮЧАЕТСЯ (эмиссия
   `#include` — только при target ∈ окна); окно объявления/метода ВЫВОДИТСЯ из него же (ручной `@[cpp_std@]`
   перебивает) — дублирование не нужно. Так `\std();` под c++11 не тянет c++20-заголовки (`stdlib/async/*.hpp`),
@@ -122,7 +122,7 @@
   (его собственных конструкций); компилятор-side таблицы «заголовок/библиотека → стандарт» НЕТ. Вариативность
   по стандарту/платформе/ОС — через `@[cpp_std@]` + predef-макросы `@_TARGET_OS_`/`@_TARGET_ARCH_`/
   `@_TARGET_CPP_STANDARD_` и `@_OPTION_SWITCH_`/`@_OPTION_IIF_`.
-- **⚠ stderr — встроенный DSL-макрос `eprint(fmt, args…)` (симметрично `print`):** выводит в
+- **⚠ stderr — встроенный DSL-макрос `@eprint(fmt, args…)` (симметрично `@print`):** выводит в
   `trust::errs()`; рантайм-символ `_eprint_`/`trust::_eprint_` (`io.hpp`). Отдельного модуля нет —
   как у `print`.
 - `core/` — только физическая раскладка исходников; архивные пути и публичное пространство

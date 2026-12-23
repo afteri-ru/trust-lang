@@ -1,7 +1,7 @@
 #pragma once
 
-// Единый конвейер разрешения вызова (R65/R68): кандидаты (CallCandidate — все факты одного
-// кандидата в одной записи, R14) → привязка аргументов (bind named/default как стадия) → один
+// Единый конвейер разрешения вызова ([call.single-resolver]/[call.single-entity-and-axes]): кандидаты (CallCandidate — все факты одного
+// кандидата в одной записи, [fact.no-ordinal-coupling]) → привязка аргументов (bind named/default как стадия) → один
 // билдер `OverloadCandidate` → единственный выбор (`types/call::resolveCall`) → один маппинг
 // `OverloadResolution::Failure → диагностика` → единый формирователь фактов `CallResolution`.
 // Второго входа/резолвера вызова нет.
@@ -79,11 +79,11 @@ struct CallArgs {
 }
 
 /// Один кандидат вызова: сигнатура, метаданные параметров, идентичность, форма, владелец и
-/// уровень предпочтения — в ОДНОЙ записи (R14: без параллельных контейнеров).
+/// уровень предпочтения — в ОДНОЙ записи ([fact.no-ordinal-coupling]: без параллельных контейнеров).
 struct CallCandidate {
     TypeId signature = INVALID_TYPE_ID;
-    DeclId decl{};                        ///< идентичность объявления кандидата (R68); метаданные параметров читаются по нему из `CallableRegistry`
-    CallAxes axes = directFunctionAxes(); ///< ортогональные оси формы выбранного кандидата (R68)
+    DeclId decl{}; ///< идентичность объявления кандидата ([call.single-entity-and-axes]); метаданные параметров читаются по нему из `CallableRegistry`
+    CallAxes axes = directFunctionAxes(); ///< ортогональные оси формы выбранного кандидата ([call.single-entity-and-axes])
     TypeId methodOwner = INVALID_TYPE_ID; ///< владелец member-объявления (делегат на базе)
     OverloadPreference preference = OverloadPreference::kNormal;
     ImplicitObject implicitObject; ///< неявный объект member-формы (ранжирование; НЕ bound-слот)
@@ -108,7 +108,7 @@ struct OperatorFailureInfo {
 };
 
 /// Результат разрешения: выбранный кандидат и производные факты (одно формирование CallResolution).
-/// Поля сайта вызова задаются ЕДИНЫМ builder'ом `makeCallSite` (R2): прямые присваивания полей
+/// Поля сайта вызова задаются ЕДИНЫМ builder'ом `makeCallSite` ([fact.single-derivation]): прямые присваивания полей
 /// невозможны (приватные поля + чтение через аксессоры), поэтому `charSites`/аргументы не теряются
 /// в формах, где сайт собирается из готовых `CallArgs`.
 struct CallSiteSpec {
@@ -123,7 +123,7 @@ struct CallSiteSpec {
 };
 
 /// Сайт вызова: общие факты разрешения (что/где/целевой тип/список аргументов диагностики).
-/// Builder-only (R2): мутирующая сборка — только `makeCallSite`; потребители читают аксессорами.
+/// Builder-only ([fact.single-derivation]): мутирующая сборка — только `makeCallSite`; потребители читают аксессорами.
 class CallSite {
   public:
     [[nodiscard]] MapperRange range() const noexcept { return m_range; }
@@ -148,13 +148,13 @@ class CallSite {
     TypeId m_expectedReturn = INVALID_TYPE_ID;
     const OperatorFailureInfo* m_operatorInfo = nullptr;
     bool m_bindArguments = false;  ///< выполнять стадию binding (named/default/арность) по `raw`
-    bool m_emitDiagnostics = true; ///< false — тихий режим (планировщик R67 диагностирует сам)
+    bool m_emitDiagnostics = true; ///< false — тихий режим (планировщик [call.runtime-dispatch] диагностирует сам)
     std::size_t m_argCount = 0;    ///< явное число аргументов для диагностики (0 — из `m_args`)
     std::vector<CharLiteralArgSite> m_charSites;
     CallArgs m_args;
 };
 
-/// ЕДИНЫЙ (низкоуровневый) builder `CallSite` (R2): все поля задаются ТОЛЬКО здесь.
+/// ЕДИНЫЙ (низкоуровневый) builder `CallSite` ([fact.single-derivation]): все поля задаются ТОЛЬКО здесь.
 [[nodiscard]] inline CallSite makeCallSite(CallSiteSpec spec, CallArgs args, std::vector<CharLiteralArgSite> charSites) {
     CallSite site;
     site.m_range = spec.range;
@@ -210,7 +210,7 @@ class CallSite {
     return makeCallSite(actx, call.m_args ? *call.m_args : kEmpty, std::move(spec));
 }
 
-/// Единственное ВЛАДЕЮЩЕЕ представление сайта для отложенной диагностики (R1): снимок фактов
+/// Единственное ВЛАДЕЮЩЕЕ представление сайта для отложенной диагностики ([fact.owner]): снимок фактов
 /// `CallSite` без висячих `string_view`; преобразуется обратно в `CallSite` одной функцией.
 struct CallSiteData {
     MapperRange range{};
@@ -246,7 +246,7 @@ struct CallOutcome {
     TypeId methodOwner = INVALID_TYPE_ID;
     std::vector<BoundArgument> boundArguments;
     std::vector<TypeId> templateArguments;
-    /// Типизированная причина отказа binding-стадии (R68: без готового текста в пути вызова).
+    /// Типизированная причина отказа binding-стадии ([call.single-entity-and-axes]: без готового текста в пути вызова).
     ArgumentBindingFailure bindingFailure;
     bool hasBoundArguments = false;
     bool anyCandidateBuilt = false;
@@ -258,7 +258,7 @@ struct CallOutcome {
 };
 
 /// Единый результат выбора единственного кандидата (вырожденный набор: ellipsis/одиночная
-/// сигнатура/native single/вызов значения): одна точка заполнения `CallOutcome` (R1/R2) вместо
+/// сигнатура/native single/вызов значения): одна точка заполнения `CallOutcome` ([fact.owner]/[fact.single-derivation]) вместо
 /// ручной сборки в точках вызова (идентичность/сигнатура/форма/владелец задаются вместе).
 /// ⚠ `effectiveSignature` — объявленная/уже инстанцированная сигнатура; вызывающий гарантирует,
 /// что sole-кандидат не требует шаблонной унификации (`templateAware == false`), поэтому
@@ -307,7 +307,7 @@ struct CallOutcome {
     return templateArgs;
 }
 
-/// ЕДИНЫЙ предикат «кандидат требует шаблонной унификации» (R2/R65): типовые параметры
+/// ЕДИНЫЙ предикат «кандидат требует шаблонной унификации» ([fact.single-derivation]/[call.single-resolver]): типовые параметры
 /// сигнатуры, требующие вывода с учётом получателя, ЛИБО шаблонные binders объявления.
 [[nodiscard]] inline bool callableCandidateIsTemplateAware(const TypeReadModel& reg, const CallableRegistry& callables, TypeId signature, TypeId receiverType,
                                                            CallableId id) {
@@ -318,11 +318,11 @@ struct CallOutcome {
     return record != nullptr && !record->binders.empty();
 }
 
-// --- Провайдеры кандидатов (единая абстракция сбора записей из владельцев, R1) -----------------
+// --- Провайдеры кандидатов (единая абстракция сбора записей из владельцев, [fact.owner]) -----------------
 
 namespace call_resolver_detail {
 
-/// ЕДИНЫЙ билдер набора кандидатов (R14): одна запись на позицию набора; `fill` заполняет
+/// ЕДИНЫЙ билдер набора кандидатов ([fact.no-ordinal-coupling]): одна запись на позицию набора; `fill` заполняет
 /// перегрузочно-зависимые поля (сигнатура, параметры, `DeclId`, владелец, предпочтение, template-aware).
 template <typename Fill>
 [[nodiscard]] inline CallCandidateSet buildCallCandidates(std::size_t count, CallAxes axes, const CallArgs* args, Fill&& fill) {
@@ -350,7 +350,7 @@ template <typename Fill>
 /// Кандидаты свободной/статической функции из символа (сигнатуры, параметры, DeclId — из владельца).
 /// `methodOwner` — владелец статического члена (INVALID — свободная функция). Признак template-aware
 /// вычисляется ПРЕДИКАТОМ по кандидату (единый `callableCandidateIsTemplateAware`), не по форме вызова:
-/// набор сигнатур может смешивать шаблонные и не-шаблонные перегрузки (R2).
+/// набор сигнатур может смешивать шаблонные и не-шаблонные перегрузки ([fact.single-derivation]).
 template <typename TemplateAwareOf>
 [[nodiscard]] inline CallCandidateSet symbolCallCandidates(const Symbol& sym, std::span<const TypeId> sigs, TemplateAwareOf&& templateAwareOf,
                                                            CallAxes axes = directFunctionAxes(), const CallArgs* args = nullptr,
@@ -390,7 +390,7 @@ template <typename TemplateAwareOf>
     });
 }
 
-/// Кандидаты free-extension (R65): syntax=dot, calleeKind=function; `kSupersede` — из записи объявления.
+/// Кандидаты free-extension ([call.single-resolver]): syntax=dot, calleeKind=function; `kSupersede` — из записи объявления.
 template <typename TemplateAwareOf>
 [[nodiscard]] inline CallCandidateSet extensionCallCandidates(const ExtensionCandidateSet& set, TemplateAwareOf&& templateAwareOf,
                                                               const CallArgs* args = nullptr) {
@@ -403,7 +403,7 @@ template <typename TemplateAwareOf>
     });
 }
 
-/// Кандидаты free-extension с ЕДИНЫМ предикатом template-aware (R2): без повтора лямбды в точках вызова.
+/// Кандидаты free-extension с ЕДИНЫМ предикатом template-aware ([fact.single-derivation]): без повтора лямбды в точках вызова.
 [[nodiscard]] inline CallCandidateSet extensionCallCandidates(const TypeReadModel& reg, const CallableRegistry& callables, const ExtensionCandidateSet& set,
                                                               const CallArgs* args = nullptr) {
     return extensionCallCandidates(
@@ -414,7 +414,7 @@ template <typename TemplateAwareOf>
         args);
 }
 
-/// Единый набор кандидатов member-формы `x.f(y)` (R65/R2): члены типа ∪ type-scope расширения
+/// Единый набор кандидатов member-формы `x.f(y)` ([call.single-resolver]/[fact.single-derivation]): члены типа ∪ type-scope расширения
 /// (`kSupersede` из записи объявления). Один сборщик для всех потребителей (обычный вызов,
 /// closed-dispatch); `memberArgs`/`extArgs` — позиции аргументов соответствующей формы.
 [[nodiscard]] inline CallCandidateSet memberUnionExtensionCandidates(const TypeReadModel& reg, const MethodRef* methodInfo, std::span<const TypeId> methodSigs,
@@ -443,12 +443,12 @@ template <typename TemplateAwareOf>
     return out;
 }
 
-/// ЕДИНЫЙ маппинг `OverloadResolution::Failure → диагностика` для всех форм вызова (R65/R2).
+/// ЕДИНЫЙ маппинг `OverloadResolution::Failure → диагностика` для всех форм вызова ([call.single-resolver]/[fact.single-derivation]).
 void reportCallFailure(AnalysisContext& actx, const CallSite& site, const OverloadResolution& r, std::span<const CallCandidate> candidates,
                        const ArgumentBindingFailure& bindingFailure = {});
 
 /// Политика записи аргументных фактов `CallResolution`, выведенная из выбранной сущности
-/// (`Callable`) и результата конвейера (R68): типовые аргументы пишутся для шаблонной
+/// (`Callable`) и результата конвейера ([call.single-entity-and-axes]): типовые аргументы пишутся для шаблонной
 /// сущности; явные типовые аргументы требуются native-импорту/шаблонной сущности при
 /// привязке из цели; `nativeOverloadResolved` — выбор среди нескольких сигнатур без
 /// собственных типовых параметров (C++-дедукция не применяется).
@@ -459,7 +459,7 @@ struct CallResolutionFactsPolicy {
 };
 
 [[nodiscard]] CallResolutionFactsPolicy callResolutionFactPolicy(const TypeReadModel& reg, const CallOutcome& out);
-/// ЕДИНЫЙ формирователь фактов `CallResolution` по результату конвейера (R1/R2/R68).
+/// ЕДИНЫЙ формирователь фактов `CallResolution` по результату конвейера ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]).
 void writeCallResolutionFacts(CallResolution& resolution, const CallOutcome& out, const CallResolutionFactsPolicy& policy);
 
 /// Производные факты применённого к узлу результата разрешения: эффективная сигнатура и тип возврата.
@@ -469,11 +469,11 @@ struct FinalizedCall {
 };
 
 /// Перепривязка `IdentName::resolvedDecl`/`moduleRef` именуемой формы callee к выбранному
-/// объявлению (R68); не именуемая форма — no-op.
+/// объявлению ([call.single-entity-and-axes]); не именуемая форма — no-op.
 void bindResolvedCalleeIdent(AnalysisContext& actx, CallExpr& call, DeclId decl, const AstNodeBase* declNodeHint = nullptr);
 
 /// ЕДИНЫЙ финиш разрешённого вызова на узле-носителе `CallSelection`/`CallResolution`
-/// (`CallExpr`/`Binary`/`DictLiteralNode`, R1/R2/R68): запись `CallSelection` (форма и владелец —
+/// (`CallExpr`/`Binary`/`DictLiteralNode`, [fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]): запись `CallSelection` (форма и владелец —
 /// из результата конвейера: единственный источник), аргументных фактов `CallResolution`, привязка
 /// `IdentName::resolvedDecl` (для именуемой формы callee) и возврат типа результата по эффективной
 /// сигнатуре. Инвариант «resolved ⇒ `decl` валиден» проверяется `EXPECT`; нерезолвленный `out` — no-op.
@@ -484,7 +484,7 @@ inline FinalizedCall finalizeResolvedCall(AnalysisContext& actx, Node& node, con
         return result;
     }
     const TypeId effective = out.effectiveSignature();
-    EXPECT(out.decl.isValid() && "finalizeResolvedCall: resolved call must carry a DeclId (R68)");
+    EXPECT(out.decl.isValid() && "finalizeResolvedCall: resolved call must carry a DeclId ([call.single-entity-and-axes])");
     if (!out.decl.isValid()) {
         return result;
     }
@@ -503,7 +503,7 @@ inline FinalizedCall finalizeResolvedCall(AnalysisContext& actx, Node& node, con
     return result;
 }
 
-/// Спецификация единого финиша разрешённого вызова (R3): подсказка узла-объявления для перепривязки
+/// Спецификация единого финиша разрешённого вызова ([fact.identity]): подсказка узла-объявления для перепривязки
 /// `IdentName::resolvedDecl`, запись bound-аргументов (если binding не применялся) и проверка
 /// привязки не-const нативной ссылки по выбранной сигнатуре.
 struct CallFinishingSpec {
@@ -513,7 +513,7 @@ struct CallFinishingSpec {
 };
 
 /// ЕДИНАЯ финализация разрешённого вызова на любом узле-носителе `CallSelection`/`CallResolution`
-/// (R3/R68): `finalizeResolvedCall` + запись bound-аргументов + проверка не-const нативной ссылки.
+/// ([fact.identity]/[call.single-entity-and-axes]): `finalizeResolvedCall` + запись bound-аргументов + проверка не-const нативной ссылки.
 /// `finalizeResolvedCall` остаётся низкоуровневым писателем фактов; формы идут через этот вход.
 template <typename Node>
 inline FinalizedCall finalizeCallSite(AnalysisContext& actx, Node& node, const CallOutcome& out, CallFinishingSpec spec = {}) {
@@ -535,18 +535,18 @@ CallOutcome resolveCallSite(AnalysisContext& actx, const CallSite& site, std::sp
                             const BoundFreeExtensionProvider& freeExtensions);
 
 /// Результат bound-разрешения конструктора record/native-класса. Факты выбора — в `outcome`
-/// (единственный источник, R1); `range`/`what`/`charSites` — сайт для единой диагностики.
+/// (единственный источник, [fact.owner]); `range`/`what`/`charSites` — сайт для единой диагностики.
 struct ResolvedBoundConstructor {
     CallOutcome outcome;
     std::vector<TypeId> candidateSignatures;
-    /// Сайт диагностики в единственном владеющем представлении (R1): без shadow-копий полей.
+    /// Сайт диагностики в единственном владеющем представлении ([fact.owner]): без shadow-копий полей.
     CallSiteData site;
 
     [[nodiscard]] bool resolved() const noexcept { return outcome.resolved(); }
     [[nodiscard]] TypeId signature() const noexcept { return outcome.effectiveSignature(); }
     [[nodiscard]] DeclId decl() const noexcept { return outcome.decl; }
     [[nodiscard]] bool ambiguous() const noexcept { return !outcome.resolution.ambiguous.empty(); }
-    /// Причина отказа (binding/применимость) — производное от `outcome`, не хранится текстом (R1);
+    /// Причина отказа (binding/применимость) — производное от `outcome`, не хранится текстом ([fact.owner]);
     /// false ⟺ разрешён или ambiguous.
     [[nodiscard]] bool hasFailureReason() const noexcept {
         if (outcome.resolved() || ambiguous()) {
@@ -557,9 +557,9 @@ struct ResolvedBoundConstructor {
 };
 
 /// ЕДИНЫЙ финиш bound-резолвера конструктора: результат конвейера → `ResolvedBoundConstructor`.
-/// ЕДИНЫЙ путь разрешения member-формы `x.f(y)` (R65/R2): набор `member ∪ type-scope extension`
+/// ЕДИНЫЙ путь разрешения member-формы `x.f(y)` ([call.single-resolver]/[fact.single-derivation]): набор `member ∪ type-scope extension`
 /// (один сборщик), definition-site провайдер объединённого набора и один `resolveCallSite`.
-/// Общий для обычного вызова метода и рантайм-плана R67 (`closed_dispatch`). `candidateSetEmpty`
+/// Общий для обычного вызова метода и рантайм-плана [call.runtime-dispatch] (`closed_dispatch`). `candidateSetEmpty`
 /// (out) — набор оказался пуст (диагностика при этом не выдаётся: решение за вызывающим).
 [[nodiscard]] inline CallOutcome resolveMemberExtensionCallSite(AnalysisContext& actx, const CallSite& site, const MethodRef* methodInfo,
                                                                 std::span<const TypeId> methodSigs, TypeId memberView, ImplicitObject memberIo,
@@ -579,17 +579,17 @@ struct ResolvedBoundConstructor {
 
 [[nodiscard]] ResolvedBoundConstructor finishConstructorResolution(CallOutcome out, const CallSite& site, std::vector<TypeId> candidateSignatures);
 
-/// ЕДИНЫЙ писатель фактов выбранного конструктора на узел-носитель (`CallExpr`/`DictLiteralNode`, R1/R68).
+/// ЕДИНЫЙ писатель фактов выбранного конструктора на узел-носитель (`CallExpr`/`DictLiteralNode`, [fact.owner]/[call.single-entity-and-axes]).
 template <typename Node>
 inline void applyResolvedConstructor(AnalysisContext& actx, Node& node, const ResolvedBoundConstructor& resolved) {
     EXPECT(resolved.decl().isValid() && resolved.signature() != INVALID_TYPE_ID &&
-           "applyResolvedConstructor: chosen constructor must carry DeclId and effective signature (R68)");
+           "applyResolvedConstructor: chosen constructor must carry DeclId and effective signature ([call.single-entity-and-axes])");
     applyCallSelection(node, resolved.decl(), resolved.signature(), constructorCallAxes());
     const TypeReadModel& reg = actx.registry().read();
     writeCallResolutionFacts(node.callResolution, resolved.outcome, callResolutionFactPolicy(reg, resolved.outcome));
 }
 
-/// Единая диагностика неуспеха bound-конструктора (`reportCallFailure`): без повторного разрешения (R2).
+/// Единая диагностика неуспеха bound-конструктора (`reportCallFailure`): без повторного разрешения ([fact.single-derivation]).
 void reportConstructorFailure(AnalysisContext& actx, const ResolvedBoundConstructor& resolved);
 
 /// ЕДИНЫЙ резолвер конструкторов record/class (через общий конвейер `resolveCallSite`).

@@ -1,5 +1,5 @@
 // Целевые C++-факты ТИПА (C++-имя, целевые `#include`, библиотеки линковки, C++-имя нативного
-// шаблона) — ЕДИНСТВЕННЫЙ владелец (R1/R37). Владелец — per-run `TargetContract` (компонент
+// шаблона) — ЕДИНСТВЕННЫЙ владелец ([fact.owner]/[target.facts-owner]). Владелец — per-run `TargetContract` (компонент
 // `target`), а НЕ языковая модель (`types`). Ключ — КАНОНИЧЕСКИЙ `TypeId` (канонизация — у
 // вызывающего через `TypeStore::cppFactsKeyOf`; `target` не зависит от `types`).
 //
@@ -32,7 +32,7 @@ struct CppTypeFacts {
     std::vector<std::string> preprocIncludes; ///< директивы препроцессора; первый — основной
     std::vector<std::string> libs;            ///< логические библиотеки `@[link("name")@]` (on-use)
     std::string cppTemplate;                  ///< C++-имя нативного шаблона (пусто — не шаблон)
-    /// Требование стандарта из `@[cpp_std("c++NN"[, "removed"])@]` объявления типа (R37, как libs/include).
+    /// Требование стандарта из `@[cpp_std("c++NN"[, "removed"])@]` объявления типа ([target.facts-owner], как libs/include).
     /// Проверяется ON-USE (TypeNameResolver), НЕ на эмиссии объявления: тип регистрируется всегда.
     std::optional<CppStandard> minCppStandard;
     std::optional<CppStandard> removedCppStandard; ///< второй аргумент (`removed`), если задан
@@ -48,7 +48,7 @@ struct BuiltinCppSeedEntry {
 };
 
 /// Целевые C++-факты ВИДА ССЫЛКИ (C++-имя шаблона обёртки и её include). Ключ — `RefType`
-/// (ось представления `trust/type_state.hpp`); владелец — `TypeCppFacts` (R1/R37).
+/// (ось представления `trust/type_state.hpp`); владелец — `TypeCppFacts` ([fact.owner]/[target.facts-owner]).
 struct RefCppFacts {
     std::string cppTemplate;           ///< C++-имя шаблона обёртки (`std::shared_ptr`, …)
     std::vector<std::string> includes; ///< базовые include-директивы вида (без sync-добавки)

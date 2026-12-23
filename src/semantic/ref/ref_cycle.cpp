@@ -95,7 +95,7 @@ void RefCycleHook::finalize() {
     // Диагностика выдаётся на КАЖДОЕ owning-поле-участника цикла (свой диапазон поля), поэтому:
     //   * self-цикл (SCC из 1) -> 1 диагностика (1 локальное подавление);
     //   * перекрёстный/длинный цикл (SCC из N) -> N диагностик (подавлять надо каждый участник).
-    // Порядок диагностик — по диапазонам объявлений (begin->end), R42.
+    // Порядок диагностик — по диапазонам объявлений (begin->end), [determinism.reproducibility].
     {
         const auto sccs = trust::utils::stronglyConnectedComponents(n, adjAll);
         std::vector<int> compOf(static_cast<size_t>(n), -1);
@@ -228,7 +228,7 @@ void RefCycleHook::collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& o
     const TypeReadModel reg = m_actx.ctx().readTypes();
     const TypeId t = getUnqualifiedType(type);
     // Единый контракт ссылки: встроенный вид ИЛИ импортируемый шаблон с `@[ref_contract]`
-    // (напр. `IntrusivePtr`) — один и тот же анализ гарантий (R1/R2).
+    // (напр. `IntrusivePtr`) — один и тот же анализ гарантий ([fact.owner]/[fact.single-derivation]).
     const std::optional<ReferenceContract> contract = resolveReferenceContract(t, reg, m_actx.registry().annotations());
     if (contract.has_value() && contract->isReference()) {
         EdgeKind nk = kind;

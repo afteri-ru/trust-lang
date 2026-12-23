@@ -7,7 +7,7 @@
 fsqrt(x: Float64): Float64 := %sqrt...;
 
 @main(): Int32 := {
-    @return fsqrt();
+    return fsqrt();
 };
 
 # CHECK-NOT: internal compiler error

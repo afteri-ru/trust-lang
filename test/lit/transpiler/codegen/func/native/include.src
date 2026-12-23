@@ -6,7 +6,7 @@
 abort(x:Int32):Void := %abort...;
 
 # Мнемонический макрос @include("<name>") → атрибут @[include("<name>")@] на следующем объявлении
-# (без ';', как @[export@]/@forward). Голое имя → угловой инклуд `#include <vector>`.
+# (без ';', как @[export@]/forward). Голое имя → угловой инклуд `#include <vector>`.
 @include("<vector>")
 mkv(x:Int32):Void := %mkv...;
 

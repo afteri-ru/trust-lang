@@ -43,7 +43,7 @@ which order; a custom surface is provided via `--dsl`/configuration. The same ru
 base-scope and predefined macros are allowed there.
 
 **Reserved names of base DSL macros.** A macro name is expanded before the grammar, so a declaration
-identifier cannot coincide with it. Besides the keywords, the names of the base `@stdlib/dsl` macros are
+identifier cannot coincide with it. Besides the keywords (see [Keywords](/en/docs/syntax/macros/#keywords)), the names of the base `@stdlib/dsl` macros are
 reserved: `class_name`, `print`, `eprint`, `swap`, `move`, `co_return`, `co_yield`, `co_await`,
 `catch`, `finally`, `true`/`false`/`yes`/`no`, `is`, `as`, `has`, `has_only`, `implements`,
 `implements_only`, `as_exact`. A bare coincidence is a `reserved DSL keyword` error; a class
@@ -200,6 +200,16 @@ x := 1;
 Output (a fragment): `prog.src:1: @_DEBUG_: debug messages ENABLED, filter='scope,resolve'`,
 `src/semantic/core/name_resolution.cpp:129: enter FuncDecl depth=3`,
 `prog.src:3: scope: depth=2 names=1`, `prog.src:3:   [1] ModuleDecl \`prog.src\`: x`.
+
+### Keywords {#keywords}
+
+Keywords are macros from the effective `keywords` list (default — `stdlib/core/dsl.src`, overridden
+by `--keywords` and `.trust-format` `Keywords:`); they are written **without** a leading `@`. The
+full effective list is printed by the command:
+
+```sh
+trustc -Whelp-keywords
+```
 
 ### Keyword syntax (DSL): the familiar keyword-based syntax
 

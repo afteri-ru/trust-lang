@@ -214,6 +214,22 @@ int printDslMacroHelp(trust::Context& ctx, const trust::PipelineOpts& opts, bool
     return 0;
 }
 
+// Печать эффективного списка ключевых слов (макросов, допустимых без '@'): значение
+// уважает --keywords, .trust-format и --dsl/--no-dsl (единый владелец — effectiveKeywords).
+int printKeywordsHelp(trust::Context& ctx, const trust::PipelineOpts& opts) {
+    const std::vector<std::string> keywords = trust::effectiveKeywords(ctx, opts);
+    std::ostream& os = trust::outs();
+    if (keywords.empty()) {
+        os << "No keywords.\n";
+        return 0;
+    }
+    os << "Keywords (effective list, used without '@'):\n";
+    for (const std::string& kw : keywords) {
+        os << "  " << kw << "\n";
+    }
+    return 0;
+}
+
 // Печать списка предопределённых макросов вида @_..._ с описанием (из x-macro таблиц).
 int printPredefMacroHelp() {
     std::ostream& os = trust::outs();
@@ -311,7 +327,8 @@ int main(int argc, char* argv[], char* envp[]) {
     // Команды справки печатаются и завершают выполнение:
     //   -Whelp                -> Options::printHelp (диагностики);
     //   -Whelp-dsl            -> список макросов загруженного DSL;
-    //   -Whelp-predef-macros  -> список предопределённых макросов @_..._.
+    //   -Whelp-predef-macros  -> список предопределённых макросов @_..._;
+    //   -Whelp-keywords       -> эффективный список ключевых слов (без '@').
     {
         try {
             trust::applyAnalysisOptions(ctx.opts(), result);
@@ -336,6 +353,8 @@ int main(int argc, char* argv[], char* envp[]) {
                 return trust::printCheckAreasHelp();
             case trust::Options::HelpTopic::ReflectBuiltins:
                 return trust::printReflectBuiltinHelp();
+            case trust::Options::HelpTopic::Keywords:
+                return trust::printKeywordsHelp(ctx, result.opts);
             case trust::Options::HelpTopic::None:
                 break;
             }

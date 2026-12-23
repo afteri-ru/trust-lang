@@ -5,7 +5,7 @@
 # и «шире уже объявленной».
 a ::= :Int64 + :Int32 - :Int8;
 b ::= :Int8 + :Integer;
-@main() := { @return 0; }
+@main() := { return 0; }
 
 # CHECK: error: type set branch 'Int32' overlaps branch 'Int64'; branch heads must be incomparable (from different type chains)
 # CHECK: error: type set branch 'Integer' overlaps branch 'Int8'; branch heads must be incomparable (from different type chains)

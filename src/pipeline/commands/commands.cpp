@@ -11,7 +11,10 @@
 #include "pipeline/paths/paths.hpp"
 #include "pipeline/run/run.hpp"
 #include "pipeline/backend/backend_plugin.hpp"
+#include "semantic/core/behavioral_modes.hpp"
+#include "location/module_name.hpp"
 #include "driver/cli.hpp"
+#include "driver/codegen_args.hpp"
 #include "package/package.hpp"
 #include "semantic/solver.hpp"
 #include "solver/solver.hpp"
@@ -19,6 +22,7 @@
 #include "syntax/term/term.h"
 #include "syntax/genlexer.hpp"
 #include "utils/error.hpp"
+#include "utils/proc/time.hpp"
 #include "utils/utils.hpp"
 
 #include <algorithm>
@@ -189,7 +193,7 @@ int runSolverCommand(Pipeline& pipeline, Context& ctx, const PipelineOpts& opts,
 
 int Pipeline::emitCppToStdout(MapperFile inputFile) {
     // TL-010: `--emit-public-header` относится к сборке библиотеки (`-a`/`-c`) и НЕ применим к
-    // `--emit-cpp` (который печатает одну TU): отказ явный (fail-closed R9), без тихого no-op.
+    // `--emit-cpp` (который печатает одну TU): отказ явный (fail-closed [diag.fail-closed]), без тихого no-op.
     if (!m_opts.emit_public_header_dir.empty()) {
         trust::errs() << "error: --emit-public-header is not applicable to --emit-cpp; "
                          "build a library (-a/-c) to emit public headers\n";
@@ -206,7 +210,61 @@ int Pipeline::emitCppToStdout(MapperFile inputFile) {
     if (!modules.ok) {
         return 1;
     }
-    const std::string unit = m_ctx.source().outputResult(result->artifacts.cpp->index);
+    // `--emit-cpp` печатает одну TU. Одно-модульный пакет печатается самодостаточной TU
+    // (объявления+тела, старый single-TU layout); много-модульный — телом пакетного `.cppt`
+    // (объявления — в пакетном заголовке, который клиент включает). Файловые артефакты всегда
+    // разделены: `.hppt` (объявления один раз) + `.cppt` (`#include "<pkg>.hppt"` + тела).
+    std::size_t programModules = 0;
+    for (const ModuleArtifact& artifact : moduleArtifactSet(loader(), m_opts, result->mainModuleIndex)) {
+        if (!artifact.isStdlib) {
+            ++programModules;
+        }
+    }
+    std::string printed;
+    if (programModules <= 1) {
+        const backend::CppCodegenOps* cppOps = m_registry.tryOps<backend::CppCodegenOps>(backend::BackendId::Cpp);
+        if (cppOps == nullptr) {
+            return 1;
+        }
+        MapperFile printIdx = m_ctx.source().addOutput("emit.cpp", true);
+        if (printIdx.isInvalid()) {
+            return 1;
+        }
+        backend::BackendServices services{m_ctx.runServices(), m_opts, m_ctx.declCppFacts()};
+        const analysis::BehavioralModes modes = semantic::behavioralModesFromOptions(m_ctx.opts());
+        const PackageHeaders headers = packageHeaders(loader(), m_opts, result->mainModuleIndex);
+        const PackageHeaderNameContext headerCtx{&headers, &loader()};
+        const backend::PackageHeaderResolver resolver{&headerCtx, &packageHeaderNameOf};
+        backend::CppPackageUnit unit;
+        unit.module = result->mainModuleIndex;
+        unit.hir = &*result->hirNodes;
+        unit.isMain = true;
+        unit.headerInput = buildCppHeaderInput(loader(), *result->semantics, result->mainModuleIndex, {},
+                                               m_opts.single_file && !moduleHasEntryFunction(loader(), result->mainModuleIndex));
+        std::vector<backend::CppPackageUnit> units;
+        units.push_back(std::move(unit));
+        const backend::StageContext stageCtx{.hir = &*result->hirNodes, .mir = nullptr, .modes = modes, .mainModuleIndex = result->mainModuleIndex};
+        backend::CppPackageRequest request;
+        request.stage = &stageCtx;
+        request.representations = result->representations ? &*result->representations : nullptr;
+        request.packageHeaderOf = &resolver;
+        request.cpptIdx = printIdx;
+        request.units = &units;
+        request.standalone = true;
+        if (m_opts.single_file) {
+            request.entryFunctionName = moduleEntryIdent(loader().moduleLogicalName(result->mainModuleIndex));
+        }
+        m_ctx.source().suppressMapping();
+        cppOps->generatePackage(services, request);
+        m_ctx.source().resumeMapping();
+        if (m_ctx.diag().errorCount() > 0) {
+            return 1;
+        }
+        printed = m_ctx.source().outputResult(printIdx);
+        printed = utils::generatedCppPreamble(TRUST_VERSION_FULL, codegenArgsRecord(m_opts)) + printed;
+    } else {
+        printed = m_ctx.source().outputResult(result->artifacts.cpp->index);
+    }
     // `-o <file>` задан → пишем единицу трансляции в файл; иначе — в stdout (default).
     if (!m_opts.output_file.empty()) {
         std::ofstream out(m_opts.output_file, std::ios::binary);
@@ -214,10 +272,10 @@ int Pipeline::emitCppToStdout(MapperFile inputFile) {
             trust::errs() << "error: cannot open output file: " << m_opts.output_file << "\n";
             return 1;
         }
-        out << unit;
+        out << printed;
         return out ? 0 : 1;
     }
-    trust::outs() << unit;
+    trust::outs() << printed;
     return 0;
 }
 

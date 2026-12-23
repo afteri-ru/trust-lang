@@ -54,7 +54,7 @@ class TypeSystem {
 
     /// Сброс к builtin-состоянию (пользовательские/структурные типы очищаются); вызывается
     /// на каждый запуск семантики. ЕДИНСТВЕННЫЙ вызывающий — прогон семантики; смешение
-    /// «reset() + новый экземпляр» запрещено (E1/R7). Инкрементирует поколение реестра.
+    /// «reset() + новый экземпляр» запрещено ([types.owner-of-form]/[fact.lazy-projection]). Инкрементирует поколение реестра.
     void reset();
 
     /// Поколение реестра: снимок (`SemanticModel`) действителен, пока поколение не изменилось.
@@ -71,7 +71,7 @@ class TypeSystem {
     [[nodiscard]] StructuralInterner& interner() noexcept { return m_interner; }
     [[nodiscard]] MethodTable& methods() noexcept { return m_methods; }
     [[nodiscard]] const MethodTable& methods() const noexcept { return m_methods; }
-    /// Единый реестр записей вызываемых сущностей (R68/D-C2): запись — только через зоны-владельцы
+    /// Единый реестр записей вызываемых сущностей ([call.single-entity-and-axes]/D-C2): запись — только через зоны-владельцы
     /// регистрации (`MethodTable`, `DeclarationRegistry`); чтение — `TypeReadModel::callables()`.
     [[nodiscard]] CallableRegistry& callables() noexcept { return m_callables; }
     [[nodiscard]] const CallableRegistry& callables() const noexcept { return m_callables; }
@@ -117,7 +117,7 @@ class TypeSystem {
     /// у не-шаблонного awaiter-объекта результата нет (`Void`); INVALID — тип не awaitable.
     [[nodiscard]] TypeId awaitedTypeOf(TypeId id) const;
 
-    // ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА record-шаблона (R59): `@[comptime@] <name> := <param> <op> <образец>`.
+    // ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА record-шаблона ([type-param.bound-single-clause]): `@[comptime@] <name> := <param> <op> <образец>`.
     // ЕДИНСТВЕННЫЙ владелец факта (инвалидация — reset()); хранится вне AST (AST импортируемых
     // модулей не входит в корневой), ключ — TypeId абстрактного шаблона.
     void addTemplateCondition(TypeId templateId, TemplateCondition condition);
@@ -158,7 +158,7 @@ class TypeSystem {
     FunctionIdentity m_identity;
     /// Зона создания именованных типов (транзакции reserve→push→bind); ссылается на контекст.
     NamedTypeRegistrar m_registrar;
-    /// Единый реестр записей вызываемых сущностей (R68/D-C2); объявлен до `MethodTable`, который
+    /// Единый реестр записей вызываемых сущностей ([call.single-entity-and-axes]/D-C2); объявлен до `MethodTable`, который
     /// держит ссылку и пишет записи при регистрации методов.
     CallableRegistry m_callables;
     /// Зона методов типа (запись — friend TypeStore/TypeSystem); читает TypeStore и идентичность.
@@ -176,12 +176,12 @@ class TypeSystem {
     /// Frame-тип хранит и протокол: `Sequence` невозможен без frame-метки (одно хранилище).
     std::map<TypeId, FrameProtocol> m_coroutineFrameTypes;
     std::set<TypeId> m_awaitableTypes;
-    /// Условия тела record-шаблонов (R59); ключ — TypeId абстрактного шаблона; очищаются reset().
+    /// Условия тела record-шаблонов ([type-param.bound-single-clause]); ключ — TypeId абстрактного шаблона; очищаются reset().
     std::map<TypeId, std::vector<TemplateCondition>> m_templateConditions;
 
     /// Поколение реестра: инкрементируется КАЖДЫМ `reset()` (единственная точка инвалидации
     /// производных снимков). Читатели снимка (`SemanticModel`) сверяют поколение и падают
-    /// (`EXPECT`) при обращении к устаревшему — молчаливые данные запрещены (R7).
+    /// (`EXPECT`) при обращении к устаревшему — молчаливые данные запрещены ([fact.lazy-projection]).
     std::uint64_t m_generation = 0;
 };
 

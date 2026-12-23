@@ -170,7 +170,7 @@ void DocumentManager::flushPendingTranspile() {
         }
     }
     // Порядок обхода `pendingTranspile_` (unordered_map) в артефакт не попадает: сортировка по
-    // пути делает последовательность пере-транспиляций/публикаций детерминированной (R42).
+    // пути делает последовательность пере-транспиляций/публикаций детерминированной ([determinism.reproducibility]).
     std::sort(due.begin(), due.end());
     for (const auto& path : due) {
         flushDocument(path);
@@ -247,7 +247,7 @@ DocumentManager::CachedReader DocumentManager::getCachedReader(const std::string
     result.cppReaderIdx = it->second.cppReaderIdx;
     if (isCpp) {
         // Запрос из КОНКРЕТНОГО сгенерированного артефакта (`.cppt`/`.hppt`): позиции резолвятся в
-        // ЕГО ReaderFile (карта у артефактов общая, R40).
+        // ЕГО ReaderFile (карта у артефактов общая, [artifacts.source-map]).
         const trust::ReaderFile requested = reader->findFile(std::filesystem::path(filePath).filename().string());
         // Обратный маппинг публикуется только для артефактов ЭТОГО прогона (clearReverseMappingsFor),
         // поэтому отсутствие файла в карте — нарушение инварианта, а не «нет навигации».

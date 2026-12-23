@@ -7,12 +7,12 @@
 \std();
 
 C ::= :Class {
-    .has(k: StrChar): Bool := { @return k == "a"; };
+    .has(k: StrChar): Bool := { return k == "a"; };
 };
 
 @main(): Int32 := {
     c : C := C();
     @print("{}\n", c.has("a"));
-    @return 0;
+    return 0;
 };
 # CHECK-NOT: error

@@ -22,7 +22,7 @@
 
 namespace trust {
 
-/// Единая идентичность вызываемой сущности (R68/D-C1): совпадает с `DeclId` объявления; для
+/// Единая идентичность вызываемой сущности ([call.single-entity-and-axes]/D-C1): совпадает с `DeclId` объявления; для
 /// синтетических/builtin-вызовов — синтетический `DeclId` (зарезервированный диапазон ordinal).
 using CallableId = DeclId;
 
@@ -35,7 +35,7 @@ struct ParamSlot {
 struct CallableParamInfo {
     std::vector<ParamSlot> slots; ///< порядок = порядок объявленных параметров
     /// Объявление-владелец default-выражений (`DeclId`; `INVALID` — defaults отсутствуют либо метаданные
-    /// native/builtin). Только ИДЕНТИЧНОСТЬ: узел AST остаётся собственностью объявления (R1), адресация —
+    /// native/builtin). Только ИДЕНТИЧНОСТЬ: узел AST остаётся собственностью объявления ([fact.owner]), адресация —
     /// через `DeclNodeIndex`. При завершении forward-объявления определением владелец переносится.
     DeclId defaultsDecl{};
 
@@ -60,7 +60,7 @@ struct CallableParamInfo {
     }
 };
 
-/// ОДНА запись вызываемой сущности (R68): свободной функции, метода, оператора, конструктора,
+/// ОДНА запись вызываемой сущности ([call.single-entity-and-axes]): свободной функции, метода, оператора, конструктора,
 /// синтетического/builtin-объявления. Единый элемент `Symbol::overloads` и `MethodRef::entries`.
 /// Идентичность записи — `decl` (`DeclId`, валидна для ВСЕХ вызываемых сущностей, включая
 /// синтетические/builtin); сигнатура — `signature` (`TypeId`); binder-контекст объявления —
@@ -68,7 +68,7 @@ struct CallableParamInfo {
 struct CallableOverload {
     TypeId signature{INVALID_TYPE_ID}; ///< интернированный FunctionTypeData (identity сигнатуры)
     CallableParamInfo params;          ///< имена/defaults (не входят в TypeKey)
-    DeclId decl{};                     ///< единая идентичность вызываемой сущности (R68)
+    DeclId decl{};                     ///< единая идентичность вызываемой сущности ([call.single-entity-and-axes])
     /// C++-доступ МЕТОДА тела класса (Public по умолчанию; у свободных функций/встроенных
     /// методов всегда Public). Ставит семантика из `AstNodeBase::visibility`; читает проверка доступа.
     Visibility access{Visibility::Public};
@@ -76,7 +76,7 @@ struct CallableOverload {
     /// хранится на сигнатуре-перегрузке: проверка `@[override@]` ищет ВИРТУАЛЬНЫЙ метод базы.
     bool isVirtual = false;
     /// Метод объявлен `@[final@]` (C++ `final`): переопределение в производных классах запрещено.
-    /// Хранится рядом с `isVirtual` — перегрузка (вкл. оператор-методы) владеет фактом (R1).
+    /// Хранится рядом с `isVirtual` — перегрузка (вкл. оператор-методы) владеет фактом ([fact.owner]).
     bool isFinal = false;
     /// Свободная функция в области имени типа помечена `@[supersede@]` — явно заменяет
     /// существующее определение члена типа (семантический факт, отличный от `@[override@]`).
@@ -98,20 +98,20 @@ struct CallableOverload {
     /// Сигнатура объявления — зависимая (tensor-метод: вычисляется из статической формы); `signature`
     /// хранит прототип-шаблон, конкретная сигнатура вызова — `CallSelection::effectiveSignature`.
     bool signatureDependent = false;
-    /// Понижение аргументов вызова (R68): print/format-понижение — свойство выбранной функции,
+    /// Понижение аргументов вызова ([call.single-entity-and-axes]): print/format-понижение — свойство выбранной функции,
     /// а не формы вызова (см. `ArgumentLowering`).
     ArgumentLowering argumentLowering{ArgumentLowering::kDeclared};
 };
 
-/// Запись ВСТРОЕННОЙ (компиляторной) вызываемой операции (R68): identity — `decl`, операция —
+/// Запись ВСТРОЕННОЙ (компиляторной) вызываемой операции ([call.single-entity-and-axes]): identity — `decl`, операция —
 /// payload-вариант (intrinsic либо runtime-символ; невалидное/смешанное состояние невозможно
 /// типом). Вид операции (`kind()`) — производный предикат варианта. `argumentLowering` —
 /// ортогональный факт понижения аргументов вызова. Аналог `FunctionDecl` с `BuiltinID` в Clang /
 /// `DefId` с `DefKind` в Rust.
 struct BuiltinOp {
-    DeclId decl{}; ///< единая идентичность вызываемой сущности (R68)
+    DeclId decl{}; ///< единая идентичность вызываемой сущности ([call.single-entity-and-axes])
     std::variant<IntrinsicId, RuntimeSymbolId> operation;
-    /// Понижение аргументов вызова (R68): свойство выбранной операции (не формы вызова).
+    /// Понижение аргументов вызова ([call.single-entity-and-axes]): свойство выбранной операции (не формы вызова).
     ArgumentLowering argumentLowering{ArgumentLowering::kDeclared};
 
     /// Дефолтного payload нет: операция задаётся явно (забытая инициализация не даёт молчаливый assert).

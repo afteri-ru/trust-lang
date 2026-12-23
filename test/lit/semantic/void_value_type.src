@@ -6,15 +6,15 @@
 @main(): Int32 := {
     v : Void := 5;
     # CHECK: error: type 'Void' is a sentinel without a value representation and cannot be used as a value type
-    @return 0;
+    return 0;
 };
 
-f(x : None) : Int32 := { @return 0; };
+f(x : None) : Int32 := { return 0; };
 # CHECK: error: type 'None' is a sentinel without a value representation and cannot be used as a value type
 
-g() : Void := { @return; };
+g() : Void := { return; };
 h() : Int32 := {
     y := g();
     # CHECK: error: type 'Void' is a sentinel without a value representation and cannot be used as a value type
-    @return 0;
+    return 0;
 };

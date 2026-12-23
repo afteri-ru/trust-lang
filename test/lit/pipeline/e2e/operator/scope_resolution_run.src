@@ -26,7 +26,7 @@ _eq_(a: V, b: V): Bool := { return true; };
     b : V := :V(2);
     w : W := :W(0);
     @print("same={} free={}\n", p.same(q), w.eq(a) == w.eq(b));
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

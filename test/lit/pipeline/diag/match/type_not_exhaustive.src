@@ -4,9 +4,9 @@
 # интерфейсные источники и перечислимые варианты — требование default/:Any (fail-closed).
 \std();
 
-:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
+:Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
 :Derived ::= :Base{ };
-:ReqS ::= :Class{ m():Int32 := { @return 1; }; };
+:ReqS ::= :Class{ m():Int32 := { return 1; }; };
 Shape ::= (Circle:Float64, Rect:Float64,):Variant;
 
 @main(): Int32 := {
@@ -47,7 +47,7 @@ Shape ::= (Circle:Float64, Rect:Float64,):Variant;
         [ Shape.Circle ] --> { @print("{}\n", 1); };
     };
 
-    @return 0;
+    return 0;
 }
 # CHECK: error: match on 'Base' with operator '~' is not exhaustive: type(s) Base are possible dynamic types and are not covered
 # CHECK: error: match on 'Any' with operator '~' is not exhaustive: the scrutinee is type-erased ':Any'

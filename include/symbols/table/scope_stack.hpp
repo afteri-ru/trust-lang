@@ -103,7 +103,7 @@ class ScopeStack {
     [[nodiscard]] std::optional<std::size_t> enclosingScopeOf(const AstNodeBase* decl) const;
 
     /// Курсор резолва в заданном узле дерева: на время жизни подменяет «активный путь» для
-    /// read-only резолва имён (определение члена/расширения в области объявления, R66).
+    /// read-only резолва имён (определение члена/расширения в области объявления, [call.scope-aware-bounds]).
     /// Восстанавливает исходный путь в деструкторе; копирование запрещено.
     class LookupCursor {
       public:

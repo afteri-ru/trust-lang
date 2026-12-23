@@ -11,7 +11,7 @@
     n := t.toNarrow();
     u8s := t.toUtf8();
     @print("{} {} {}\n", n, t.size(), u8s.toNarrow());
-    @return 0;
+    return 0;
 };
 # чар16-единиц: ё, ж, пробел, 😀(суррогатная пара) = 5
 

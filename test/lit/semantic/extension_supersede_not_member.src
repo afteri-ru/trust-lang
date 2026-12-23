@@ -1,10 +1,10 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R65: `@[supersede@]` применим только к определению члена типа (свободная функция в области
+# [call.single-resolver]: `@[supersede@]` применим только к определению члена типа (свободная функция в области
 # имени типа-получателя); обычная свободная функция с атрибутом — ошибка.
 \std();
-C ::= :Class { f(n: Int32): Int32 := { @return n + 10; }; };
-@[supersede@] f(v: C, n: Int32): Int32 := { @return n + 1; };
-@main(): Int32 := { @return 0; };
+C ::= :Class { f(n: Int32): Int32 := { return n + 10; }; };
+@[supersede@] f(v: C, n: Int32): Int32 := { return n + 1; };
+@main(): Int32 := { return 0; };
 
 # CHECK: error: '@[supersede@]' applies only to a free function declared in the type's namespace area; 'f' is not a type member definition

@@ -7,13 +7,13 @@
 
 //--- main.src
 \lib(f);
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib.src
 \lib;
 __:: {
     :P ::= :Struct{ x:Int32 := _; };
 };
-f(p:P):Int32 := { @return p.x; };
+f(p:P):Int32 := { return p.x; };
 
 # CHECK: error: exported function 'f' uses file-private type 'P'

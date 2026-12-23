@@ -151,7 +151,7 @@ void AccessResolver::analyzeAccess(Binary& n) {
     // Вызов метода на объекте: obj.method(args) - MemberAccess(left=obj, right=CallExpr).
     if (n.kind() == ParserToken::Kind::MemberAccess && n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
         // Конструирование значения-варианта `Shape.Member(args)`/`Shape.Member` (член-АЛЬТЕРНАТИВА)
-        // обрабатывается ДО общего метода типа (единственный путь создания значения, R1).
+        // обрабатывается ДО общего метода типа (единственный путь создания значения, [fact.owner]).
         if (resolveVariantConstruction(m_actx, m_core, n)) {
             return;
         }
@@ -285,7 +285,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
     }
     // Единый оператор индексации `[]`: `a[i]` (и мульти-индекс тензора `t[i,j]`) обслуживается
     // ОБЪЯВЛЕННЫМ `_getitem_` типа — builtin (Array/Str/Dict/Tensor) так же, как пользовательские
-    // record/native. Форму целевого C++-доступа задаёт native-привязка (R37); компиляторных веток
+    // record/native. Форму целевого C++-доступа задаёт native-привязка ([target.facts-owner]); компиляторных веток
     // по виду контейнера нет.
     if (n.kind() == ParserToken::Kind::ArrayAccess && memberView != INVALID_TYPE_ID &&
         treg.methods().findMethodInfo(memberView, op::indexFunctionName()).has_value()) {
@@ -459,7 +459,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
     if (n.kind() == ParserToken::Kind::MemberAccess && n.m_right && memberView != INVALID_TYPE_ID && treg.store().isRecordType(memberView)) {
         // Статический член record-типа (`Type.CONST`, тип-уровневый доступ): не поле формы, а
         // `static`-данные. Тип — returnType сигнатуры члена; `lhsType` = тип владельца, чтобы кодоген
-        // эмитил `<Cpp>::<member>` (проекция владельца, R37/R53), а не доступ к полю.
+        // эмитил `<Cpp>::<member>` (проекция владельца, [target.facts-owner]/[antipatterns.forbidden]), а не доступ к полю.
         {
             const std::vector<TypeId> statics = treg.methods().findStaticMethod(memberView, requiredText(*n.m_right));
             if (statics.size() == 1) {
@@ -536,7 +536,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
             if (const auto acc = treg.store().findFieldAccess(memberView, memberName)) {
                 checkMemberAccess(m_actx, n.range(), acc->owner, memberView, acc->access, memberName);
                 // Идентичность поля материализуется здесь — единственной точкой, где поле
-                // разрешено через `findFieldAccess` (R1); потребители (`function_attrs` и др.)
+                // разрешено через `findFieldAccess` ([fact.owner]); потребители (`function_attrs` и др.)
                 // читают `IdentName::resolvedDecl`, не полагаясь на его случайное заполнение.
                 if (n.m_right->kind() == ParserToken::Kind::Ident) {
                     if (auto* fieldId = n.m_right->as<IdentName>(); fieldId != nullptr && acc->declId.isValid()) {

@@ -8,7 +8,7 @@
 \shared_export;
 
 @[export("trust_add")@]
-trust_add(a:Int32, b:Int32):Int32 := { @return a + b; };
+trust_add(a:Int32, b:Int32):Int32 := { return a + b; };
 # CHECK: T trust_add
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

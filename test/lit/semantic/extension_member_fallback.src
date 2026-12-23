@@ -3,17 +3,17 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.run 2>&1'
 # RUN: %run-if-full '%FileCheck %s --check-prefix=OUT <%t.run'
 #
-# R65: члены типа и type-scope расширения образуют ОДНУ поверхность; если член с тем же именем
+# [call.single-resolver]: члены типа и type-scope расширения образуют ОДНУ поверхность; если член с тем же именем
 # неприменим по сигнатуре, выбирается type-scope расширение (обычный overload resolution).
 \std();
-C ::= :Class { f(n: Int32): Int32 := { @return n + 10; }; };
+C ::= :Class { f(n: Int32): Int32 := { return n + 10; }; };
 C:: {
-    f(v: C, s: StrChar): Int32 := { @return s.size(); };
+    f(v: C, s: StrChar): Int32 := { return s.size(); };
 };
 @main(): Int32 := {
     c := C();
     @print("{}\n", c.f("abc"));
-    @return 0;
+    return 0;
 };
 # CHECK-NOT: is superseded
 # CHECK-NOT: matches member 'f'

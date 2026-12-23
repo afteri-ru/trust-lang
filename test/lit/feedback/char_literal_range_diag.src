@@ -6,6 +6,6 @@
 
 @main(): Int32 := {
     $c : Char := :Char(0xC3);
-    @return 0;
+    return 0;
 };
 # CHECK: error: integer literal '0xC3' is out of range for type 'Char'

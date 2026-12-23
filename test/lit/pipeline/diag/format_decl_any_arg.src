@@ -7,7 +7,7 @@
 \std();
 
 @[format("printf", 2)@] myp(tag: Int32, fmt: @[reftype(ptr)@] Char^, ...): Int32 := %printf...;
-@[format(2)@] myf(tag: Int32, fmt: StrChar, a: StrChar): StrChar := { @return a; };
+@[format(2)@] myf(tag: Int32, fmt: StrChar, a: StrChar): StrChar := { return a; };
 @[format("printf", 3, 4)@] myp3(x: Int32, y: Int32, fmt: @[reftype(ptr)@] Char^, ...): Int32 := %printf...;
 
 @main(): Int32 := {
@@ -17,7 +17,7 @@
     bad2 := myf(8, "{:d}", "s");
     bad3 := myp(7, "%d %d", 1);
     bad4 := myp3(1, 2, "%d", "s");
-    @return 0;
+    return 0;
 };
 # CHECK: error: format argument 3 expects integer (conversion 'd') but argument has type 'StrChar'
 # CHECK: error: format argument 3 has type 'StrChar' incompatible with format type specifier 'd'

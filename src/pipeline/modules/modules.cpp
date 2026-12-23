@@ -122,7 +122,7 @@ bool addTypeClosure(const TypeReadModel& types, TypeId id, std::set<TypeId>& use
     return true;
 }
 
-/// Провайдер-гейт на уровне ВКЛЮЧЕНИЯ (R1/R37): подавить объявления типов stdlib-модулей, которые
+/// Провайдер-гейт на уровне ВКЛЮЧЕНИЯ ([fact.owner]/[target.facts-owner]): подавить объявления типов stdlib-модулей, которые
 /// НЕ используются программой. Алгоритм — неподвижная точка: тип stdlib-объявления «нужен», если
 /// он в `used` (использованные программой типы + замыкание по type-детям); нужный тип добавляет
 /// своих type-детей, что может «оживить» другие объявления. Подавление — EAGER только для stdlib
@@ -229,7 +229,7 @@ void Pipeline::checkCrossModuleCollisions(const SemanticModel& semantics) {
     }
     // Top-level функция модуля с тем же именем, что видимый импортированный НАТИВНЫЙ C/C++
     // символ, эмитится в глобальную C++-область и может перекрыть C-символ (напр. `round`:
-    // `std::round` внутри вызывает `::round` → рекурсия). Предупреждаем, а не меняем ABI (R21).
+    // `std::round` внутри вызывает `::round` → рекурсия). Предупреждаем, а не меняем ABI ([identity.two-domains]).
     for (std::size_t i = 0; i < loader().moduleCount(); ++i) {
         const ModuleIndex idx{i};
         if (!loader().isLoaded(idx)) {
@@ -269,7 +269,7 @@ void Pipeline::checkCrossModuleCollisions(const SemanticModel& semantics) {
             if (native == nativeNames.end()) {
                 continue;
             }
-            // E2: ошибка (не только предупреждение) + fix-it обёртки в явный namespace `Ns:: { ... }`.
+            // [ast.syntax-only]: ошибка (не только предупреждение) + fix-it обёртки в явный namespace `Ns:: { ... }`.
             const MapperRange declRange = entry.node->range();
             auto* reportEntry = m_ctx.diag().report(Severity::Error, declRange, semantic::DiagId::GlobalNameCollision,
                                                     "top-level function '{}' has the same name as imported native C/C++ symbol '{}'; wrap it in an explicit "
@@ -292,7 +292,7 @@ std::vector<AstNodePtr> Pipeline::buildModuleRoot(ModuleIndex idx) {
     mn->m_body = loader().bodyAst(idx);
     std::vector<AstNodePtr> roots;
     roots.push_back(std::move(mn));
-    // Идентичность объявлений (R23): назначает владелец представления — детерминированно, в порядке
+    // Идентичность объявлений ([identity.declaration-determinism]): назначает владелец представления — детерминированно, в порядке
     // объявлений модуля-владельца (идемпотентно; порядок загрузки независимых модулей на id не влияет).
     assignDeclarationIds(roots, loader().moduleLogicalName(idx), &m_ctx.declCppFacts(), &m_ctx.declNodes());
     return roots;
@@ -368,8 +368,8 @@ Pipeline::ModuleOutputs Pipeline::generateModuleOutputs(ModuleIndex mainModuleIn
     ModuleOutputs out;
     const TypeReadModel readTypes = m_ctx.readTypes();
     // Один `.hppt` + один `.cppt` на ПАКЕТ компиляции: program (main + пользовательские модули) и
-    // stdlib (stdlib-модули). Эмиссию/проекцию выполняет C++-плагин (R60); host готовит данные,
-    // выделяет output-записи и пишет файлы по target-путям (R40).
+    // stdlib (stdlib-модули). Эмиссию/проекцию выполняет C++-плагин ([backend.boundary-by-tool]); host готовит данные,
+    // выделяет output-записи и пишет файлы по target-путям ([artifacts.source-map]).
     const std::filesystem::path programCpptPath = computeCpptPath(m_opts);
     const std::filesystem::path stdlibCpptPath = computeStdlibCpptPath(m_opts);
     const backend::CppCodegenOps* cppOps = m_registry.tryOps<backend::CppCodegenOps>(backend::BackendId::Cpp);
@@ -382,12 +382,11 @@ Pipeline::ModuleOutputs Pipeline::generateModuleOutputs(ModuleIndex mainModuleIn
     const PackageHeaders package_headers = packageHeaders(loader(), m_opts, mainModuleIndex);
     const PackageHeaderNameContext package_header_ctx{&package_headers, &loader()};
     const backend::PackageHeaderResolver packageHeaderResolver{&package_header_ctx, &packageHeaderNameOf};
-    const bool multiModuleProgram = programPackageIsMultiModule(loader(), m_opts, mainModuleIndex);
 
     // Порядок эмиссии модулей пакета — ТОПОЛОГИЧЕСКИЙ по фактическим импортам (зависимость
     // идёт до зависимого). Индекс загрузки не является порядком зависимостей: он лишь порядок
     // обнаружения модулей загрузчиком. Граф импортов берём из существующих AST-узлов импорта
-    // (`ModuleNode::isImport` + `moduleIndices`) — второго хранилища зависимостей нет (R1).
+    // (`ModuleNode::isImport` + `moduleIndices`) — второго хранилища зависимостей нет ([fact.owner]).
     const std::vector<ModuleArtifact> artifacts = moduleArtifactSet(loader(), m_opts, mainModuleIndex);
     std::vector<const ModuleArtifact*> programMods;
     std::vector<const ModuleArtifact*> stdlibMods;
@@ -443,7 +442,6 @@ Pipeline::ModuleOutputs Pipeline::generateModuleOutputs(ModuleIndex mainModuleIn
         const HirModule* mainHir = nullptr;
         ModuleIndex mainModuleIndex{};
         bool moduleBodyPrependsHeader = false;
-        bool suppressMainHeaderMapping = false;
         bool publishCppt = false;
         std::string cpptProgramRecord;
         std::set<TypeId>* collectUsedTypes = nullptr;
@@ -476,9 +474,9 @@ Pipeline::ModuleOutputs Pipeline::generateModuleOutputs(ModuleIndex mainModuleIn
             unit.hir = moduleHir;
             unit.isMain = isMain;
             unit.hasOutOfLine = art->hasOutOfLine;
-            unit.suppressHeaderMapping = art->index == spec.mainModuleIndex && spec.suppressMainHeaderMapping;
             unit.prependSelfInclude = spec.moduleBodyPrependsHeader;
-            unit.headerInput = buildCppHeaderInput(loader(), semantics, art->index, suppressed);
+            const bool scriptMain = isMain && m_opts.single_file && !moduleHasEntryFunction(loader(), spec.mainModuleIndex);
+            unit.headerInput = buildCppHeaderInput(loader(), semantics, art->index, suppressed, scriptMain);
             units.push_back(std::move(unit));
         }
         if (units.empty()) {
@@ -547,7 +545,6 @@ Pipeline::ModuleOutputs Pipeline::generateModuleOutputs(ModuleIndex mainModuleIn
     programPkg.representations = representations;
     programPkg.mainHir = mainHir;
     programPkg.mainModuleIndex = mainModuleIndex;
-    programPkg.suppressMainHeaderMapping = !multiModuleProgram;
     programPkg.collectUsedTypes = &programUsedTypes;
     if (!m_program_cppt_idx.isInvalid()) {
         programPkg.cpptProgramRecord = buildProgramRecord(std::filesystem::path(m_opts.input_file), loader(), mainModuleIndex, m_opts);

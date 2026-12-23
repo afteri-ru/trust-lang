@@ -4,7 +4,7 @@
 # RUN: %run-if-full '$TD/p > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Forward-only вид `IterForward` (std::forward_list): только `*`/`++`; условие — `@while(it)` (bool).
+# Forward-only вид `IterForward` (std::forward_list): только `*`/`++`; условие — `while(it)` (bool).
 \std();
 \\stdcpp\forward_list();
 @main():Int32 := {
@@ -13,12 +13,12 @@
     c.push_front(2);
     it : IterForward<Int32> := IterForward(c);
     n := 0;
-    @while( it ) {
+    while( it ) {
         n += *it;
         ++it;
     };
     @print("n={}\n", n);
-    @return 0;
+    return 0;
 }
 # GEN: #include "stdlib/iterator.hpp"
 # GEN: trust::TIterator<int32_t> it = trust::TIterator<int32_t>(c);

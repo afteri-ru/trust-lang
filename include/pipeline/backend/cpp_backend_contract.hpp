@@ -64,7 +64,7 @@ struct PackageHeaderResolver {
     }
 };
 
-/// Экспортная запись, подготовленная host-семантикой для C++-проекции заголовка (R39):
+/// Экспортная запись, подготовленная host-семантикой для C++-проекции заголовка ([backend.no-reanalysis]):
 /// узел, определение функции и qualified-имя. C++-политику применяет плагин.
 struct CppHeaderExport {
     AstNodePtr node;
@@ -86,7 +86,7 @@ struct CppHeaderInput {
     std::set<DeclId> suppressedDecls;
 };
 
-/// C++-цель/вход стадии: host готовит данные/политику записи (R39/R40), плагин применяет C++-политику.
+/// C++-цель/вход стадии: host готовит данные/политику записи ([backend.no-reanalysis]/[artifacts.source-map]), плагин применяет C++-политику.
 struct CppTarget {
     MapperFile index;
     std::filesystem::path path;
@@ -94,7 +94,9 @@ struct CppTarget {
     const representation::RepresentationTable* representations = nullptr;
     const PackageHeaderResolver* packageHeaderOf = nullptr;
     const CppHeaderInput* mainHeaderInput = nullptr;
-    bool mainModuleIsMultiModule = false;
+    /// Самодостаточная TU без пакетного заголовка (`#include` своего `.hppt` не эмитится,
+    /// объявления и тела в одном `.cppt`): прямой `Pipeline::run(withCpp)`/in-memory LSP.
+    bool selfContained = false;
     std::optional<std::string> entryFunctionName;
     std::string programRecord;
     std::string codegenArgsRecord;
@@ -106,12 +108,11 @@ struct CppPackageUnit {
     const HirModule* hir = nullptr;
     bool isMain = false;
     bool hasOutOfLine = false;
-    bool suppressHeaderMapping = false;
     bool prependSelfInclude = false;
     CppHeaderInput headerInput;
 };
 
-/// Запрос пакетного C++-вывода: один `.hppt` + один `.cppt` на пакет компиляции (R40/R60).
+/// Запрос пакетного C++-вывода: один `.hppt` + один `.cppt` на пакет компиляции ([artifacts.source-map]/[backend.boundary-by-tool]).
 struct CppPackageRequest {
     const StageContext* stage = nullptr;
     const representation::RepresentationTable* representations = nullptr;
@@ -121,6 +122,9 @@ struct CppPackageRequest {
     MapperFile headerIdx{}; ///< валиден — заголовок пакета эмитится пакетной эмиссией
     MapperFile cpptIdx{};   ///< валиден — out-of-line юниты дописываются в `.cppt` пакета
     const std::vector<CppPackageUnit>* units = nullptr;
+    /// `--emit-cpp`: самодостаточная TU (объявления+тела, без пакетного заголовка) в `cpptIdx`.
+    bool standalone = false;
+    std::optional<std::string> entryFunctionName;
 };
 
 struct CppPackageResult {

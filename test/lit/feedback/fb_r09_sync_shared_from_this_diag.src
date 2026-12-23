@@ -6,7 +6,7 @@
 @[enable_shared_from_this@]
 Node ::= :Class {
     v: Int32 := 3;
-    me(): @[reftype("shared", "AccessMutex")@] Node := { @return shared_from_this(); };
+    me(): @[reftype("shared", "AccessMutex")@] Node := { return shared_from_this(); };
 };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: error: cannot convert reference 'shared<Node>' to 'shared<Node, AccessMutex>': access policy/lock differs

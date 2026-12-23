@@ -9,19 +9,19 @@
 Node ::= :Class { id: Int32 := 7; parent: @[reftype("weak")@] Node := _; };
 A ::= :Class {
     nodes: Vector<@[reftype("shared")@] Node> := [,];
-    get(): @[reftype("shared")@] Node := { @return self.nodes[0]; };
+    get(): @[reftype("shared")@] Node := { return self.nodes[0]; };
     p1(): @[reftype("shared")@] Node := {
         &* n := self.get();
-        @return *(*n).parent;
+        return *(*n).parent;
     };
     p2(): Int32 := {
         &* n := self.get();
-        @return (**(*n).parent).id;
+        return (**(*n).parent).id;
     };
     p3(): Int32 := {
         &* n := self.get();
         &* q := *(*n).parent;
-        @return (*q).id;
+        return (*q).id;
     };
 };
 @main(): Int32 := {
@@ -34,7 +34,7 @@ A ::= :Class {
     @print("p1={}\n", (*p).id);
     @print("p2={}\n", (*a).p2());
     @print("p3={}\n", (*a).p3());
-    @return 0;
+    return 0;
 };
 # GEN: trust::lock(
 # CHECK: p1=7

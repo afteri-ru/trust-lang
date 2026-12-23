@@ -41,7 +41,7 @@ TEST(ReflectRegistryTest, UnknownAndClosestHint) {
     EXPECT_TRUE(reflect::closestReflectName("zzzzzzzz").empty());
 }
 
-// Полнота: список для LSP/справки совпадает с таблицей реестра (единый источник, R1).
+// Полнота: список для LSP/справки совпадает с таблицей реестра (единый источник, [fact.owner]).
 TEST(ReflectRegistryTest, BuiltinNamesMatchRegistry) {
     const std::vector<std::string> names = reflect::reflectBuiltinNames();
     EXPECT_EQ(names.size(), reflect::kReflectBuiltinCount);

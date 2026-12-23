@@ -14,7 +14,7 @@ Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
   c:Color := Color.GREEN;
   @print("c={}\n", c);
   @print("byname={}\n", Color.fromName("BLUE"));
-  @return 0;
+  return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

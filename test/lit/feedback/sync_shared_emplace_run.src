@@ -15,14 +15,14 @@ Der ::= :Base {
     Der() := { :Base(9); self.w = 4; };
 };
 
-make_base(): @[reftype("shared", "AccessMutex")@] Base := { @return :Base(5); };
-make_der(): @[reftype("shared", "AccessMutex")@] Base := { @return :Der(); };
+make_base(): @[reftype("shared", "AccessMutex")@] Base := { return :Base(5); };
+make_der(): @[reftype("shared", "AccessMutex")@] Base := { return :Der(); };
 
 @main(): Int32 := {
     b := make_base();
     d := make_der();
     @print("{} {}\n", (*b).v, (*d).v);
-    @return 0;
+    return 0;
 };
 # GEN: ref_from_emplace<trust::AccessShared<Base, trust::AccessMutex>>(
 # GEN: ref_from_emplace_as<trust::AccessShared<Base, trust::AccessMutex>, Der>(

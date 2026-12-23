@@ -15,7 +15,7 @@
 //   - Прочие типы (скаляры, строки, нативные рантайм-типы: Str/Tensor/BigInteger/Rational/Range/
 //     Dict/Any/Nominal) НЕ изменяются и форматируются своим существующим std::formatter.
 //
-// Один владелец факта «как печатать языковой тип» — ADL-точка `printData` (R1); per-type
+// Один владелец факта «как печатать языковой тип» — ADL-точка `printData` ([fact.owner]); per-type
 // std::formatter для языковых типов не генерируется.
 
 #pragma once
@@ -67,7 +67,7 @@ template <class T>
 /// Аргумент печати нативного/скалярного типа — без изменений (форматируется своим std::formatter).
 /// FAIL-CLOSED: тип без printable-формы (ни `printData`, ни `std::formatter`) даёт явную диагностику
 /// компилятора в точке `std::format` (единый владелец предиката печатаемости — система типов C++/формат,
-/// R1: рукописного перечня «что печатается» здесь нет).
+/// [fact.owner]: рукописного перечня «что печатается» здесь нет).
 template <class T>
 [[nodiscard]] const T& printArg(const T& value) noexcept {
     return value;

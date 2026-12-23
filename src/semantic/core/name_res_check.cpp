@@ -60,7 +60,7 @@ void NameResolutionPass::analyzeCheckAreaStmt(AstNodePtr& self) {
         self = nullptr;
         return;
     }
-    // Типизированный доступ без RTTI (R1). Локальный владелец сохраняет узел живым, пока
+    // Типизированный доступ без RTTI ([fact.owner]). Локальный владелец сохраняет узел живым, пока
     // self обнуляется ниже (маркер удаляется из дерева).
     AstNodePtr node = std::move(self);
     auto* st = node->as<CheckAreaStmt>();
@@ -193,7 +193,7 @@ void NameResolutionPass::analyzeDebugStmt(AstNodePtr& self) {
         self = nullptr;
         return;
     }
-    // Типизированный доступ без RTTI (R1); локальный владелец - чтобы узел жил до self = nullptr.
+    // Типизированный доступ без RTTI ([fact.owner]); локальный владелец - чтобы узел жил до self = nullptr.
     AstNodePtr node = std::move(self);
     auto* st = node->as<DebugStmt>();
 
@@ -274,7 +274,7 @@ void NameResolutionPass::analyzeMatchMatcher(MatchStmt& match) {
         return;
     }
     // Результат резолва сохраняется на узле: кодоген читает объявление, а не повторно резолвит
-    // имя по тексту (R53 — без identity-by-text в бэкенде).
+    // имя по тексту ([antipatterns.forbidden] — без identity-by-text в бэкенде).
     match.m_matcherDecl = s->decl;
     const TypeReadModel reg = m_actx.ctx().readTypes();
     const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(s->type.getTypeId());
@@ -463,7 +463,7 @@ void NameResolutionPass::analyzeMatchBindings(MatchStmt& match) {
             }
             const TypeId scrutineeType = m_actx.facts().exprType(*match.m_tempDecl);
             const std::optional<RefType> srcRef = typeRefOf(scrutineeType);
-            // Категория match-binding и её допустимость — из единой таблицы `RefType × операция` (R64).
+            // Категория match-binding и её допустимость — из единой таблицы `RefType × операция` ([reference.operation-contract]).
             const RefOperationRule bindRule = refOperationRule(srcRef, RefOperation::kMatchBind);
             const auto unsupported = [&](std::string_view why) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatchBindingUnsupported, br, why);
@@ -759,7 +759,7 @@ void NameResolutionPass::analyzeMatchPatterns(MatchStmt& match) {
 }
 
 void NameResolutionPass::checkEnumMatchExhaustive(MatchStmt& match) {
-    // `@default` делает match полным — проверять нечего.
+    // `default` делает match полным — проверять нечего.
     if (match.m_default || !match.m_tempDecl || !match.m_value) {
         return;
     }
@@ -780,7 +780,7 @@ void NameResolutionPass::checkEnumMatchExhaustive(MatchStmt& match) {
     // член (вычисляемое значение/чужой тип), покрытие недоказуемо: без default это нарушение
     // требования полноты (fail-closed), а не молчаливый пропуск.
     const auto reportNotExhaustive = [&](std::string_view detail) {
-        m_actx.ctx().report(match.range(), semantic::DiagId::EnumMatchNot, "match on enum '{}' is not exhaustive: {} and no @default branch is present",
+        m_actx.ctx().report(match.range(), semantic::DiagId::EnumMatchNot, "match on enum '{}' is not exhaustive: {} and no default branch is present",
                             reg.printer().typeNameOf(canon), detail);
     };
     std::vector<bool> covered(ed->members.size(), false);

@@ -21,10 +21,10 @@ Scanner (Flex) → Macro → Parser (Bison) → Term-дерево. Раскры�
   `parser.m_prev_emitted == NAMESPACE` до поиска макроса). Так `std::swap` — обращение по `::`
   (нативная функция), а bare `swap(a, b)` раскрывается keyword-макросом `swap` (`:=:`). Правило —
   о КВАЛИФИКАЦИИ имени (лексика/имена), не о «вызовах».
-- **⚠ Парсер не зависит от `session` (R34):** `Parser`/`Macro`/`Scanner`/`PredefMacroResolver`/
+- **⚠ Парсер не зависит от `session` ([component.acyclic-graph]):** `Parser`/`Macro`/`Scanner`/`PredefMacroResolver`/
   `PragmaEvaluator` принимают порт `ParserServices{diag, source, opts, strings, moduleResolver, macro,
   currentParseModule}` (`syntax/parser_services.hpp`), собираемый владельцем. `Parser` делает `strings`
-  АКТИВНЫМ пулом на время существования — доки/тексты разбора принадлежат прогону (E9). Доки макросов
+  АКТИВНЫМ пулом на время существования — доки/тексты разбора принадлежат прогону ([pipeline.process-owner]). Доки макросов
   пишутся через sink-и, регистрация — `recordMacro`-sink. Ребро `syntax→session` запрещено гейтом.
 - **⚠ Имя entry-функции — ЕДИНСТВЕННАЯ формула `moduleEntryIdent(logical)`** (`location/module_name.hpp`):
   её строит DSL-макрос `main`, её же передаёт `Pipeline`; при расхождении `_main.cppt` не найдёт функцию.

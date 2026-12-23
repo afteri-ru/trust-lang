@@ -13,7 +13,7 @@ Node ::= :Class { xs: Vector<Int32> := [,]; };
     @print("{} {}\n", (*n).xs.size(), (*n).xs[0]);
     (*n).xs[0] = 7;
     @print("{}\n", (*n).xs[0]);
-    @return 0;
+    return 0;
 };
 # GEN: (*(trust::lock(n))).xs
 # CHECK: 2 1

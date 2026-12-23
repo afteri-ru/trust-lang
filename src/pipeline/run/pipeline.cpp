@@ -44,7 +44,7 @@ class PipelineIceContext final : public ice::ContextProvider {
                            target.triple.empty() ? "host" : target.triple, target.cpp_standard, TRUST_VERSION);
     }
 
-    /// R31/R32: ICE принадлежит единой модели диагностики. CLI — Fatal (прерывает прогон),
+    /// [diag.single-model]/[diag.ice-and-recovery]: ICE принадлежит единой модели диагностики. CLI — Fatal (прерывает прогон),
     /// LSP (recover) — Error и продолжение с частичным результатом.
     [[nodiscard]] bool publishIce(std::string_view text) const override {
         const Pipeline& p = m_pipeline;
@@ -82,7 +82,7 @@ Pipeline::Pipeline(Context& ctx, const PipelineOpts& opts, const backend::Backen
     m_types = std::make_shared<TypeSystem>(m_ctx.diag(), m_ctx.opts());
     m_ctx.setTypes(m_types.get());
     // Целевой контракт прогона (целевые C++-факты вне языковой модели): владеет Pipeline, порт — Context.
-    // Значения считаются ОДИН раз здесь и хранятся у владельца контракта (R37/E20).
+    // Значения считаются ОДИН раз здесь и хранятся у владельца контракта ([target.facts-owner]/[toolchain.outside-pipeline]).
     m_target = std::make_unique<TargetContract>(targetInfoFromOptions(m_opts));
     m_ctx.setTarget(m_target.get());
     // ICE-контекст прогона: провайдер читает фазу/модуль/target лениво в момент ошибки.
@@ -93,7 +93,7 @@ Pipeline::Pipeline(Context& ctx, const PipelineOpts& opts, const backend::Backen
 
 void Pipeline::seedIntrinsicCppFacts() {
     // Seed целевых C++-фактов встроенных интринсиков (C++-имя/include) из статической таблицы
-    // компонента `target` — единственный источник целевых фактов этих типов (R1/R37). Привязка
+    // компонента `target` — единственный источник целевых фактов этих типов ([fact.owner]/[target.facts-owner]). Привязка
     // «trust-имя → TypeId» — здесь (таблица `target` знает только имена).
     const TypeReadModel types = m_ctx.readTypes();
     for (const BuiltinCppSeedEntry& entry : builtinCppSeed()) {
@@ -107,10 +107,10 @@ void Pipeline::seedIntrinsicCppFacts() {
     }
     // Seed целевых фактов вида ссылки (C++-имя шаблона обёртки и include).
     seedBuiltinRefCppFacts(m_target->typeCppFacts());
-    // R68: целевое C++-имя программных core-методов `shape` (`:Tensor`/`:SparseTensor`).
+    // [call.single-entity-and-axes]: целевое C++-имя программных core-методов `shape` (`:Tensor`/`:SparseTensor`).
     m_target->declCppFacts().setCppName(builtinTensorShapeDeclId(/*sparse=*/false), "shape");
     m_target->declCppFacts().setCppName(builtinTensorShapeDeclId(/*sparse=*/true), "shape");
-    // R68: целевое C++-имя встроенных tensor-методов (идентичность — каталог `types`).
+    // [call.single-entity-and-axes]: целевое C++-имя встроенных tensor-методов (идентичность — каталог `types`).
     for (const std::string_view name : builtinTensorMethodNames()) {
         m_target->declCppFacts().setCppName(builtinTensorMethodDeclId(name), std::string(name));
     }

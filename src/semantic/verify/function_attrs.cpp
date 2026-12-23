@@ -2,7 +2,7 @@
 // Владелец правил чистоты — этот проход; потоковые правила (thread/thread_safe) — semantic/ref.
 // Эффекты считаются summary-based IPA: локальные факты по телу + неподвижная точка по графу
 // вызовов (как GCC ipa-pure-const / LLVM FunctionAttrs). Таблица эффектов — временная (проход),
-// постоянное представление результата — атрибут на узле AST (R1).
+// постоянное представление результата — атрибут на узле AST ([fact.owner]).
 // Классификация «может бросить» — единый предикат `analysis::throwsAtRuntime`, не переизобретается;
 // не-скалярные значения в теле блокируют
 // авто-вывод; виртуальный/generic вызов непрозрачен. Ручной атрибут — код пользователя и НЕ
@@ -54,7 +54,7 @@ namespace trust {
 
 namespace {
 
-/// Ключ канонического объявления — его единственная идентичность `DeclId` (R68/R23).
+/// Ключ канонического объявления — его единственная идентичность `DeclId` ([call.single-entity-and-axes]/[identity.declaration-determinism]).
 
 /// `as<T>()` — ICE при несовпадении kind; анализатор проверяет вид явно.
 template <typename T>
@@ -81,7 +81,7 @@ struct FunctionShape {
     std::unordered_map<std::string_view, const Capture*> captureNode;
 };
 
-/// Ссылочный вид через ЕДИНЫЙ предикат `types::isReferenceType` (R1/R2): здесь только канонизация
+/// Ссылочный вид через ЕДИНЫЙ предикат `types::isReferenceType` ([fact.owner]/[fact.single-derivation]): здесь только канонизация
 /// type id (desugaring).
 bool isRefLikeType(const TypeStore& store, TypeId type) {
     return type != INVALID_TYPE_ID && isReferenceType(store.desugaredTypeId(type));
@@ -166,7 +166,7 @@ struct BlockSite {
 
 /// Структурный анализ путей выхода тела (консервативно): источник noreturn/willreturn.
 struct ReturnFacts {
-    bool mayReturn = false;      ///< есть достижимый `@return`
+    bool mayReturn = false;      ///< есть достижимый `return`
     bool mayFallThrough = false; ///< есть путь до конца тела без терминатора
     bool mayThrowOut = false;    ///< есть путь, покидающий тело необработанным броском
     bool hasLoop = false;        ///< в теле есть цикл (завершение не доказано)
@@ -208,7 +208,7 @@ struct Edge {
     std::vector<bool> argRefLike;
     MapperRange range{};
     /// Ребро, не участвующее в распространении чистоты (ctor: тело не контракт); нужно потоковой
-    /// решётке. Единый список вызовов (R1).
+    /// решётке. Единый список вызовов ([fact.owner]).
     bool purityOpaque = false;
 };
 
@@ -226,7 +226,7 @@ struct FunctionNode {
 };
 
 /// Владелец метода (имя типа-владельца и его TypeId). ЕДИНАЯ запись на каноническое объявление —
-/// в `FunctionRecord` (R14: нет отдельного контейнера methods, ключуемого тем же `FuncDecl*`).
+/// в `FunctionRecord` ([fact.no-ordinal-coupling]: нет отдельного контейнера methods, ключуемого тем же `FuncDecl*`).
 struct MethodOwner {
     std::string name;
     TypeId type{INVALID_TYPE_ID};
@@ -234,7 +234,7 @@ struct MethodOwner {
 
 /// ЕДИНАЯ запись на каноническое объявление: локальные факты эффектов (чистота), рёбра вызовов,
 /// форма (слоты параметров/захваты), владелец метода и потоковые факты. Временная таблица прохода;
-/// постоянный результат — атрибут на узле (R1).
+/// постоянный результат — атрибут на узле ([fact.owner]).
 struct FunctionRecord {
     FunctionNode node;
     Summary summary;
@@ -252,7 +252,7 @@ struct FunctionRecord {
 /// Структурные факты модуля для процедур эффектов и потоковой безопасности.
 struct StructureIndex {
     std::unordered_map<TypeId, std::vector<const VarDecl*>> typeFields;
-    /// Конструкторы по owner type в ПОРЯДКЕ объявления (детерминированный выбор, R42).
+    /// Конструкторы по owner type в ПОРЯДКЕ объявления (детерминированный выбор, [determinism.reproducibility]).
     std::unordered_map<TypeId, std::vector<const FuncDecl*>> ctors;
     std::unordered_set<TypeId> analyzedTypes;
     std::unordered_set<TypeId> typesWithUserBases;
@@ -265,7 +265,7 @@ struct ResolvedCall {
     bool unresolved = false;
     /// Вызов полиморфный (`@[virtual@]`/`@[override@]`): фактическая реализация определяется
     /// динамическим типом объекта, поэтому тело статически выбранного метода НЕ является
-    /// контрактом эффектов (R1: факт виртуальности — `CallableOverload::isVirtual`, `types/call`).
+    /// контрактом эффектов ([fact.owner]: факт виртуальности — `CallableOverload::isVirtual`, `types/call`).
     bool virtualDispatch = false;
 };
 
@@ -412,7 +412,7 @@ void markBlock(Summary& summary, BlockKind kind, MapperRange range) {
 
 /// Множество исходов блока (структурный анализ путей выхода, консервативно).
 struct ExitSet {
-    bool returns = false; ///< есть путь с `@return`
+    bool returns = false; ///< есть путь с `return`
     bool falls = true;    ///< есть путь до конца блока
     bool throws = false;  ///< есть путь с необработанным броском
 };
@@ -849,7 +849,7 @@ void BodyEffects::walkNode(const AstNodeBase& node) {
         return; // вложенная функция/лямбда анализируется отдельным узлом
     }
     if (node.kind() == ParserToken::Kind::ReturnStmt) {
-        // `@return _;` — none-возврат: не значение и не обращение к имени (для Void — пустой return).
+        // `return _;` — none-возврат: не значение и не обращение к имени (для Void — пустой return).
         if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value && !isNoneMarker(jump->m_value.get())) {
             walkNode(*jump->m_value);
         }
@@ -2545,7 +2545,7 @@ void FunctionAttrsPass::reportAndInfer() {
         }
     }
 
-    // Ручной @[noreturn@] опровергается достижимым `@return`. Проваливание опровергает только при
+    // Ручной @[noreturn@] опровергается достижимым `return`. Проваливание опровергает только при
     // ОТСУТСТВИИ вызовов: вызов non-returning callee делает хвост недостижимым (совместное завершение
     // не моделируется) — иначе ложное срабатывание.
     if (noReturnId.has_value()) {

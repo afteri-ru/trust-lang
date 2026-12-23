@@ -2,7 +2,7 @@
 
 # S/R-конфликты 5-6 (`arg: name types •` vs `name types • named_rhs (EQ)`) разрешаются shift'ом:
 # `f(x:Int32 = 3)` — ИМЕНОВАННЫЙ аргумент (имя + тип + значение), `f(5)` — позиционный.
-f(x:Int32):Int32 := { @return x; };
+f(x:Int32):Int32 := { return x; };
 g:Int32 := f(x:Int32 = 3);
 h:Int32 := f(5);
 # CHECK: FuncDecl 'f'

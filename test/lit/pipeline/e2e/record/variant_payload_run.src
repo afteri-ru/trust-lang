@@ -20,15 +20,15 @@ rect:Shape := Shape.Rect(1.5, 2.5);
 w, h := rect.Rect;
 @print("rect w={} h={}\n", w, h);
 
-@match(c) ~ {
-    @case(Shape.Circle) { @print("matched Circle\n"); };
-    @default            { @print("matched other\n"); };
+match(c) ~ {
+    case(Shape.Circle) { @print("matched Circle\n"); };
+    default            { @print("matched other\n"); };
 };
 e:Shape := Shape.Empty;
-@match(e) ~ {
-    @case(Shape.Circle) { @print("matched Circle\n"); };
-    @case(Shape.Empty)  { @print("matched Empty\n"); };
-    @default            { @print("matched other\n"); };
+match(e) ~ {
+    case(Shape.Circle) { @print("matched Circle\n"); };
+    case(Shape.Empty)  { @print("matched Empty\n"); };
+    default            { @print("matched other\n"); };
 };
 
 @print("name={}\n", c);

@@ -111,7 +111,7 @@ bool resolveLinkPlan(const std::filesystem::path& root, const std::filesystem::p
         case ArtifactKind::System:
         case ArtifactKind::Toolchain: {
             // A declared toolchain capability is a DEPLOYMENT fact, not a compiler build
-            // flag (R1: single owner — the toolchain resource set). A kind="toolchain"
+            // flag ([fact.owner]: single owner — the toolchain resource set). A kind="toolchain"
             // artifact that declares capabilities is usable only if its backing toolchain
             // libraries are present next to the compiler; otherwise the requirement is
             // diagnosed BEFORE linking instead of surfacing as a raw "-l..." link error.

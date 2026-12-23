@@ -15,7 +15,7 @@
 
 ## Facts and invariants
 
-- **⚠ `IdentName::resolvedTypeId` — ЕДИНЫЙ вход `materializeResolvedTypeId` (D4/R2):**
+- **⚠ `IdentName::resolvedTypeId` — ЕДИНЫЙ вход `materializeResolvedTypeId` (D4/[fact.single-derivation]):**
   запись факта ровно один раз; повтор с той же identity идемпотентен, с иной/невалидной — ICE.
   Прямые присваивания `resolvedTypeId =` в потребителях запрещены (см. `type_materialization.hpp`).
 
@@ -30,7 +30,7 @@
   `:TypeInfo` и только при доступном приёмнике (символ `$0` в класс-скоупе метода); вне метода —
   ошибка. `$0` сначала синтаксический `ArgRefExpr` (role-unresolved); семантика по контексту понижает
   его до `SelfExpr` (приёмник `(*this)`) или диагностирует недоступность; отличать по Kind, не по тексту.
-- **⚠ Встроенные вызываемые операции и квалифицированный член — идентичность из name resolution (R68):**
+- **⚠ Встроенные вызываемые операции и квалифицированный член — идентичность из name resolution ([call.single-entity-and-axes]):**
   поиск имени материализует `IdentName::resolvedBuiltin` (intrinsic/runtime-символ по единому дескриптору
   `analysis/builtin_catalog.hpp::builtinCallableByName`) и `IdentName::resolvedStaticOwner` (тип-владелец
   `Type::member` — статическая или явная instance-форма; резолв типовой части — `lookupTypeName` +
@@ -62,7 +62,7 @@
   `if`/`while`/`match` — в `m_init` (видит init-объявления); для биндингов `with` — в `m_locks`
   (иначе ссылка среднего операнда на init-переменную/биндинг ломает видимость). Цепочка в условии
   `while`/`do-while` запрещена (переоценка на каждой итерации → `ErrorExpr` + диагностика).
-- **⚠ WRITER-доступ к реестру `types` — capability зоны записи (E1/R12):** `AnalysisContext(ctx, TypeSystem&)`
+- **⚠ WRITER-доступ к реестру `types` — capability зоны записи ([types.owner-of-form]/[layer.owner-transfer]):** `AnalysisContext(ctx, TypeSystem&)`
   и `TypeResolution(ctx, TypeSystem&)` получают `TypeSystem&` (владелец — `Pipeline`) и отдают его через
   `registry()`; фасад `Context` mutable-реестр не предоставляет (`types()` — только `const`). Новые писатели
   берут реестр через `registry()`, а не через `ctx.types()`.
@@ -131,7 +131,7 @@
   рантайме — он обязан быть аргументом запроса. Типовая идентичность — `:MetaInfo` (носитель
   `trust::MetaInfo`; AST-узел `TypeInfoExpr` kind `TypeInfoRef`, кодоген `visit_TypeInfoRef`); атрибуты поля
   record — у AST-объявления члена по `DeclId` (`findFieldAccess`+`declNodes`); атрибуты объявления —
-  `_decl_of_` → `attributeOwnerOf`. Второго поиска поля/объявления нет (R1/R2/R14).
+  `_decl_of_` → `attributeOwnerOf`. Второго поиска поля/объявления нет ([fact.owner]/[fact.single-derivation]/[fact.no-ordinal-coupling]).
   **⚠ Род члена различается по фактам владельца (`Entity::Member`):** константа-enum, альтернатива
   варианта и константа-член варианта — это ТРИ разных рода (`kEnumEnumerator`/`kVariantAlternative`/
   `kVariantConstant`); `is_alternative`/`value_of` контрактно проверяет род (неверный — ошибка, а не

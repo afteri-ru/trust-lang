@@ -99,7 +99,7 @@ smart references (`shared`/`weak`) their views are tracked by a separate analyze
 - a **`with(...)` binding** lives only inside its block (its own scope): after leaving `with` the
   binding's dependency is released;
 - **const methods of native classes** (e.g. `std::string::size^()`/`data^()`/`c_str^()`) must be
-  declared with `^`: only a non-const method is treated as receiver mutation (R6).
+  declared with `^`: only a non-const method is treated as receiver mutation ([layer.syntax-semantics-boundary]).
 
 ## Examples
 
@@ -117,7 +117,7 @@ Returning a view from an immutable global table is allowed; a mutable non-local 
 
 ```trust
 KEYS^ : StrChar := "if";
-key(): StrSpan := { @return strSpanOf(KEYS); };   # OK: KEYS is a const binding
+key(): StrSpan := { return strSpanOf(KEYS); };   # OK: KEYS is a const binding
 ```
 
 The `@[dependent@]` contract can be attached to a variable (explicit dependency), to a class/type

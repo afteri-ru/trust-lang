@@ -18,7 +18,7 @@ class ContainerTyper : public TyperBase {
     void analyzeDictLiteral(Sequence& dict_node);
     void analyzeArrayInit(DictLiteralNode& node);
     void analyzeTensorInit(DictLiteralNode& node, TypeId target);
-    /// ЕДИНСТВЕННЫЙ владелец сведения множества элементов к общему типу (R2): если множество
+    /// ЕДИНСТВЕННЫЙ владелец сведения множества элементов к общему типу ([fact.single-derivation]): если множество
     /// сводится — общий тип, иначе INVALID (нет общего типа). Классификация — по Group.
     /// `literal` — узел ЛИТЕРАЛА коллекции (для диагностики смешения семейств; nullptr — контекст
     /// не литерала: enum/destructuring, где набор значений не является элементами коллекции).

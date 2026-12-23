@@ -77,7 +77,7 @@ void reportUnresolvedEllipsis(AnalysisContext& actx, const std::vector<AstNodePt
 /// `ElementMember::m_value`), иначе - список аргументов вызова.
 void discardEllipsisElements(std::vector<AstNodePtr>& elements, bool arrayElements);
 
-/// Причина отказа формы вызова при наличии многоточия (единая политика форм, R2): именованные/
+/// Причина отказа формы вызова при наличии многоточия (единая политика форм, [fact.single-derivation]): именованные/
 /// default-аргументы, шаблонная форма, набор перегрузок или форма без разворота.
 enum class CallEllipsisRejection {
     kNone,               ///< многоточия нет либо форма допускает его разворот
@@ -87,7 +87,7 @@ enum class CallEllipsisRejection {
     kUnsupportedForm,    ///< форма не поддерживает многоточие в аргументах
 };
 
-/// ЕДИНАЯ классификация допустимости многоточия для формы вызова (R2). Порядок причин:
+/// ЕДИНАЯ классификация допустимости многоточия для формы вызова ([fact.single-derivation]). Порядок причин:
 /// неподдерживаемая форма → named/default → generic → множество сигнатур.
 [[nodiscard]] inline CallEllipsisRejection classifyCallEllipsis(const EllipsisInfo& info, bool formSupports, bool namedOrDefaults, bool generic,
                                                                 std::size_t signatureCount) {
@@ -109,7 +109,7 @@ enum class CallEllipsisRejection {
     return CallEllipsisRejection::kNone;
 }
 
-/// Единая очистка аргументов вызова от многоточия (R2): `call.m_args` (q отсутствует — no-op).
+/// Единая очистка аргументов вызова от многоточия ([fact.single-derivation]): `call.m_args` (q отсутствует — no-op).
 void discardCallEllipsisElements(CallExpr& call);
 /// То же для формы с отдельным списком аргументов (например, `receiver + args`): чистит `args`
 /// и синтаксический `call.m_args`, если это другой контейнер.
