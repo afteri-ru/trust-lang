@@ -171,4 +171,41 @@ ln -s libtrust-tensor-torch-cpu-0.so "${pd}/libtrust-tensor-torch-cpu.so"
 [[ ! -e "${pd}/libtrust_tensor_torch_cpu.so.0.7.0" ]] || fail "prune kept a legacy-named provider artifact"
 echo "PASS: prune removes orphans and keeps the current plugin set"
 
+# -- trust_component_verify_sources: TU выключенного компонента обязаны быть заявлены -------------
+# Условный компонент при опции-гейте OFF не объявляет trust_component (например, trust_import при
+# TRUST_BUILD_IMPORT_TOOL=OFF), но его TU остаются в дереве: без trust_claim_sources конфигурация
+# падает на «ничьих» исходниках. Проверяем оба исхода механизма.
+verify_src="${tmp}/verify_sources_fixture"
+mkdir -p "${verify_src}/demo"
+: > "${verify_src}/demo/impl.cpp"
+cat > "${tmp}/verify_sources.cmake" <<'EOF'
+if(NOT FIXTURE_SRC_DIR OR NOT SOURCE_DIR)
+    message(FATAL_ERROR "FIXTURE_SRC_DIR/SOURCE_DIR are required")
+endif()
+set(TRUST_SRC_DIR "${FIXTURE_SRC_DIR}")
+list(APPEND CMAKE_MODULE_PATH "${SOURCE_DIR}/cmake")
+include("${SOURCE_DIR}/cmake/component.cmake")
+if(CLAIM_SOURCES)
+    trust_claim_sources(demo/impl.cpp)
+endif()
+trust_component_verify_sources()
+EOF
+
+set +e
+"${CMAKE_BIN}" -DSOURCE_DIR="${SOURCE_DIR}" -DFIXTURE_SRC_DIR="${verify_src}" \
+    -DCLAIM_SOURCES=OFF -P "${tmp}/verify_sources.cmake" >"${tmp}/verify_unclaimed.log" 2>&1
+rc=$?
+set -e
+[[ ${rc} -ne 0 ]] || fail "verify_sources accepted an unclaimed component TU"
+grep -q 'не зарегистрированы' "${tmp}/verify_unclaimed.log" \
+    || fail "verify_sources did not report the unclaimed TU: $(cat "${tmp}/verify_unclaimed.log")"
+echo "PASS: unclaimed component TU fails verify_sources"
+
+"${CMAKE_BIN}" -DSOURCE_DIR="${SOURCE_DIR}" -DFIXTURE_SRC_DIR="${verify_src}" \
+    -DCLAIM_SOURCES=ON -P "${tmp}/verify_sources.cmake" >"${tmp}/verify_claimed.log" 2>&1 \
+    || fail "verify_sources rejected a claimed component TU: $(cat "${tmp}/verify_claimed.log")"
+grep -q 'trust_component_verify_sources: OK' "${tmp}/verify_claimed.log" \
+    || fail "verify_sources did not confirm the claimed TU: $(cat "${tmp}/verify_claimed.log")"
+echo "PASS: claimed component TU passes verify_sources"
+
 echo "build_config_tests: OK"

@@ -86,4 +86,18 @@ if(TRUST_BUILD_IMPORT_TOOL)
         TRUST_IMPORT_LLVM_LIBRARY_DIR="${_trust_import_llvm_library_dir}"
         TRUST_IMPORT_CLANG_RESOURCE_DIR="${_trust_import_clang_resource_dir}"
     )
+else()
+    # TRUST_BUILD_IMPORT_TOOL=OFF: манифест не объявляется, но TU компонента существуют в дереве.
+    # Заявляем их явно (как условные TU trust-dap / solver_z3): иначе trust_component_verify_sources
+    # считает их сиротами и configure падает в dev-сборке (дефолт опции OFF).
+    trust_claim_sources(
+        trust_import/app/main.cpp
+        trust_import/core/attributes.cpp
+        trust_import/core/emit.cpp
+        trust_import/core/extract.cpp
+        trust_import/core/merge.cpp
+        trust_import/core/naming.cpp
+        trust_import/core/standards.cpp
+        trust_import/core/types.cpp
+    )
 endif()

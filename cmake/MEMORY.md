@@ -2,7 +2,7 @@
 
 > scope: cmake
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -69,6 +69,10 @@
   модули вводятся только штатным CMake-механизмом при реальном потребителе.
 - **⚠ Манифест объявляется ОДИН раз — `trust_component(...)`**, разбирается `trust_manifest_parse`. Ловушки:
   file(READ)+резать комменты (file(STRINGS) рвёт кириллицу); в MATCHES нет `[[:space:]]`.
+- **⚠ CMake-гейт `trust_component_verify_sources` требует заявить TU и у ВЫКЛЮЧЕННЫХ компонентов:**
+  при опции-гейте OFF (дефолт dev: `TRUST_BUILD_IMPORT_TOOL`, `TRUST_BUILD_LLVM_BACKEND`,
+  `TRUST_BUILD_SMT_BACKEND`, `TRUST_BUILD_DAP`) условные TU заявляются `trust_claim_sources(...)`
+  безусловно/в else-ветке, иначе configure падает на «ничьих» исходниках.
 - **⚠ Физическая видимость include — `cmake/header_view.cmake`** (единственный владелец): у каждой цели
   `PRIVATE <build>/view/<c>` (своё дерево + публичные виды деп) и `INTERFACE <build>/public/<c>`, где
   `public/<c>/<c>/…` — только `PUBLIC_HEADERS`+`PUBLIC_DIRS`. Включение чужого internal-заголовка или

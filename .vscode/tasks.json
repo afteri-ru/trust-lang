@@ -10,6 +10,7 @@
                 "_build",
                 "-G",
                 "Unix Makefiles",
+                "-DTRUST_LIT_FULL=OFF",
                 "-DTRUST_BUILD_PACKAGE=ON",
                 "-DCMAKE_BUILD_TYPE=Debug",
                 "-DTRUST_BUILD_VSIX=ON",
@@ -31,6 +32,7 @@
                 "_build",
                 "-G",
                 "Unix Makefiles",
+                "-DTRUST_LIT_FULL=ON",
                 "-DTRUST_BUILD_VSIX=ON",
                 "-DTRUST_BUILD_PACKAGE=ON",
                 "-DCMAKE_BUILD_TYPE=Release"
