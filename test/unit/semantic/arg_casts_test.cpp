@@ -11,6 +11,7 @@
 #include "ast/binary_op.hpp"
 #include "diag/diag.hpp"
 #include "session/context.hpp"
+#include "types/type/data_payload.hpp"
 #include "types/type_system.hpp"
 #include "types/names.hpp"
 
@@ -127,13 +128,36 @@ TEST_F(ArgCastsTest, ExplicitInstanceReceiverIsSeparateFromBoundArguments) {
     EXPECT_EQ(ast::explicitInstanceReceiver(*call), nullptr);
 }
 
+TEST_F(ArgCastsTest, BuildArgumentCastsUnifiesIdentityAndVariadic) {
+    TypeSystem& reg = *m_types;
+    const TypeId ret = reg.read().getType(type::Void);
+    const TypeId i32 = reg.read().getType(type::Int32);
+    const TypeId i64 = reg.read().getType(type::Int64);
+    const TypeId sig = reg.interner().getOrCreateFunctionType(ret, {i32, i64}, reg.read().getType(type_generic::Auto));
+    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(sig);
+    ASSERT_NE(fd, nullptr);
+
+    // Identity-слот хранит сам тип параметра (единое представление для call/альтернатив R67).
+    const std::vector<TypeId> casts = buildArgumentCasts(reg.read(), *fd, 3);
+    ASSERT_EQ(casts.size(), 3u);
+    EXPECT_EQ(casts[0], i32);
+    EXPECT_EQ(casts[1], i64);
+    EXPECT_EQ(casts[2], INVALID_TYPE_ID); // variadic-хвост `Auto` — без приведения
+
+    // Сдвиг параметров (free-extension: получатель — параметр 0 сигнатуры).
+    const std::vector<TypeId> offsetCasts = buildArgumentCasts(reg.read(), *fd, 2, /*paramOffset=*/1);
+    ASSERT_EQ(offsetCasts.size(), 2u);
+    EXPECT_EQ(offsetCasts[0], i64);
+    EXPECT_EQ(offsetCasts[1], INVALID_TYPE_ID);
+}
+
 TEST_F(ArgCastsTest, CallCandidateSetKeepsOneRecordPerCandidate) {
     const TypeId sigs[] = {INVALID_TYPE_ID, INVALID_TYPE_ID};
     const CallCandidateSet set = callCandidatesFromSignatures(std::span<const TypeId>(sigs), /*templateAware=*/true);
-    ASSERT_EQ(set.entries.size(), 2u);
+    EXPECT_EQ(set.entries.size(), 2u);
     EXPECT_TRUE(set.entries[1].templateAware);
-    EXPECT_EQ(set.entries[0].sourceIndex, 0u);
-    EXPECT_EQ(set.entries[1].sourceIndex, 1u);
+    EXPECT_EQ(set.entries[0].signature, INVALID_TYPE_ID);
+    EXPECT_EQ(set.entries[1].signature, INVALID_TYPE_ID);
 }
 
 } // namespace trust

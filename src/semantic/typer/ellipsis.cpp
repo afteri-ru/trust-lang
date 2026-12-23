@@ -314,4 +314,17 @@ void discardEllipsisElements(std::vector<AstNodePtr>& elements, bool arrayElemen
         elements.end());
 }
 
+void discardCallEllipsisElements(CallExpr& call) {
+    if (call.m_args) {
+        discardEllipsisElements(*call.m_args, false);
+    }
+}
+
+void discardCallEllipsisElements(std::vector<AstNodePtr>& args, CallExpr& call) {
+    discardEllipsisElements(args, false);
+    if (call.m_args && &*call.m_args != &args) {
+        discardEllipsisElements(*call.m_args, false);
+    }
+}
+
 } // namespace trust

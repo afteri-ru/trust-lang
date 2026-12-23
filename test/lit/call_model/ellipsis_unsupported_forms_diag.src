@@ -1,0 +1,26 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Многоточие в аргументах форм без разворота (static-член, нативная функция, явный
+# template-вызов, альтернатива :Variant) диагностируется форменно (SemanticEllipsis),
+# а не общим пост-проходом `reportUnresolvedEllipsis`.
+\std();
+f1(x: Int32): Int32 := %stub::f1...;
+<T> genid(x: T): T := { @return x; };
+C ::= :Class{
+    @::take(x: Int32): Int32 := { @return x; };
+};
+Shape ::= (None, Some:Int32,):Variant;
+@main(): Int32 := {
+    a := C::take(... 5 ...);
+    b := f1(... 5 ...);
+    c : Int32 := :genid<:Int32>(... 5 ...);
+    d : Shape := Shape.Some(... 5 ...);
+    @print("{} {} {} {}\n", a, b, c, d);
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error: ellipsis in arguments is not supported for a static member call
+# CHECK: error: ellipsis in arguments is not supported for a native function
+# CHECK: error: ellipsis in arguments is not supported for a call with explicit template arguments
+# CHECK: error: ellipsis in arguments is not supported for a variant alternative constructor

@@ -706,6 +706,10 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                 if (!semantic::registerMethodSignature(m_actx, cls, ikey, f, memberBinders, "method", bare, isVirtual)) {
                     continue;
                 }
+                if (bare == ctorName) {
+                    // Индекс конструкторов владельца (R4): native ctor регистрируется по TypeId.
+                    m_actx.registry().methods().addConstructor(cls, f.declId());
+                }
             }
             semantic::applyMethodAnalyticAttrs(m_actx, f, bare);
             if (!f.hasBody()) {

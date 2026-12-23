@@ -818,6 +818,7 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
             const TypeId ctorSig = m_actx.types().buildFuncType(f);
             if (ctorSig != INVALID_TYPE_ID) {
                 m_actx.registry().methods().addBuiltinMethod(*type_id, methodKey, ctorSig, callableParamInfo(f), f.declId());
+                m_actx.registry().methods().addConstructor(*type_id, f.declId());
             }
             analyzeCallableDefaults(f);
             continue;

@@ -62,6 +62,44 @@ struct CallAxes {
     [[nodiscard]] bool operator==(const CallAxes&) const noexcept = default;
 };
 
+/// Фабрики ортогональных осей формы вызова (R68): именованные комбинации вместо ручных литералов.
+[[nodiscard]] constexpr CallAxes directFunctionAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kFunction};
+}
+[[nodiscard]] constexpr CallAxes dotFunctionAxes() noexcept {
+    return {CallSyntax::kDot, CallCalleeKind::kFunction};
+}
+[[nodiscard]] constexpr CallAxes explicitInstanceAxes() noexcept {
+    return {CallSyntax::kExplicitInstance, CallCalleeKind::kFunction};
+}
+[[nodiscard]] constexpr CallAxes qualifiedStaticAxes() noexcept {
+    return {CallSyntax::kQualifiedStatic, CallCalleeKind::kFunction};
+}
+[[nodiscard]] constexpr CallAxes explicitTemplateAxes() noexcept {
+    return {CallSyntax::kExplicitTemplate, CallCalleeKind::kFunction};
+}
+[[nodiscard]] constexpr CallAxes operatorCallAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kOperator};
+}
+[[nodiscard]] constexpr CallAxes conversionCallAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kConversion};
+}
+[[nodiscard]] constexpr CallAxes constructorCallAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kConstructor};
+}
+[[nodiscard]] constexpr CallAxes aggregateCallAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kAggregate};
+}
+[[nodiscard]] constexpr CallAxes indirectCallAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kIndirect};
+}
+
+/// Допустимая комбинация осей (R68): не-именуемые формы (оператор/конверсия/конструктор/агрегат/
+/// значение) существуют только в прямой синтаксической форме; `kFunction` допускает все syntax.
+[[nodiscard]] constexpr bool isValidCallAxes(const CallAxes& axes) noexcept {
+    return axes.calleeKind == CallCalleeKind::kFunction || axes.syntax == CallSyntax::kDirect;
+}
+
 [[nodiscard]] inline bool isOperatorCall(const CallAxes& axes) noexcept {
     return axes.calleeKind == CallCalleeKind::kOperator;
 }
@@ -106,7 +144,7 @@ struct CallSelection {
     TypeId effectiveSignature{INVALID_TYPE_ID};
     /// Тип-владелец объявления метода (`MethodRef::owner`); INVALID — не метод/владелец не определён.
     TypeId methodOwner{INVALID_TYPE_ID};
-    CallAxes axes{};
+    CallAxes axes = directFunctionAxes();
 };
 
 [[nodiscard]] inline bool isFreeExtensionCall(const CallSelection& selection) noexcept {
@@ -139,13 +177,13 @@ inline void applyCallSelection(Node& node, DeclId callee, TypeId effectiveSignat
 /// Агрегатная конструкция без callable (R68: `kAggregate`, `callee` невалиден).
 template <typename Node>
 inline void applyAggregateSelection(Node& node) {
-    node.selection = CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, CallAxes{CallSyntax::kDirect, CallCalleeKind::kAggregate}};
+    node.selection = CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, aggregateCallAxes()};
 }
 
 /// Вызов через значение без объявленного call-operator'а (R68: `kIndirect`, `callee` невалиден).
 template <typename Node>
 inline void applyIndirectSelection(Node& node) {
-    node.selection = CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, CallAxes{CallSyntax::kDirect, CallCalleeKind::kIndirect}};
+    node.selection = CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, indirectCallAxes()};
 }
 
 /// Форма логического приведения операнда унарного `!` (семантика — единственный писатель, кодоген
@@ -694,7 +732,7 @@ struct RuntimeDispatchAlternative {
     std::uint32_t alternativeIndex{0};
     TypeId signature{INVALID_TYPE_ID};
     /// Оси формы вызова альтернативы — тот же единый факт `CallAxes` (R65/R67), не отдельный bool.
-    CallAxes axes{};
+    CallAxes axes = directFunctionAxes();
     DeclId decl{};                       ///< объявление выбранной реализации (идентичность; C++-имя проецируется по DeclId)
     TypeId methodOwner{INVALID_TYPE_ID}; ///< тип-владелец объявления метода (наследованный метод на базе)
     /// Аргументные факты альтернативы (`argumentCasts`/`templateArguments`/`isExplicitTemplateArgsRequired`)

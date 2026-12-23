@@ -113,9 +113,6 @@ struct OverloadCandidate {
     bool templateAware = false;
     /// Разрешить хвостовые default-параметры (bound-путь).
     bool allowDefaults = false;
-    /// Исходный индекс объявления в наборе вызывающего (до фильтрации кандидатов binding'ом):
-    /// `OverloadResolution::chosenIndex` индексирует поданный массив кандидатов, а не владельца.
-    std::size_t sourceIndex = 0;
     /// Неявный объект member-формы: отдельный компонент ранжирования (не `arguments[0]`).
     /// INVALID(receiver)/`present()==false` — кандидат без неявного объекта (free-форма).
     ImplicitObject implicitObject;
@@ -335,9 +332,7 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                     ranks.push_back(k);
                 }
             }
-            // Read-only: реестр здесь не мутируется, но поля держим в локальных копиях как
-            // защиту от будущего интернирования (дескрипторы живут в deque - адреса стабильны).
-            const std::vector<TypeId> paramTypes = fd->paramTypes;
+            const std::vector<TypeId>& paramTypes = fd->paramTypes;
             const TypeId variadicType = fd->variadicType;
             const bool hasPack = fd->paramPackType != INVALID_TYPE_ID;
             const std::size_t fixed = paramTypes.size();

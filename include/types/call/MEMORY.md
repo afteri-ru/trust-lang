@@ -2,7 +2,7 @@
 
 > scope: include/types/call (+ src/types)
 > role: persistent-memory
-> last_reviewed: 2026-12-22
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -99,6 +99,7 @@
   closure↔closure — только тот же TypeId; `callableSignatureOf` closure НЕ отдаёт; closure→`:Any`
   запрещён. Кодоген: именованный closure-класс `__trust_lambda_<DeclId>` (без `auto`), значение —
   конструктор этого класса.
+- **⚠ Производные факты записи `Callable` НЕ хранятся вторым полем (R1/R2):** «сигнатура содержит типовые параметры» вычисляется `signatureHasTemplateParams(reg, signature)` (`types/call/method_signatures.hpp`), число обязательных параметров — `CallableParamInfo::requiredCount()`; в `CallableOverload` этих полей нет (единый владелец вычисления — `types`).
 - **⚠ `CallableParamInfo` (имена/default) НЕ входят в `TypeKey`/C++-суффикс:** сигнатура — только типы
   параметров; `CallableOverload` (объявленная перегрузка) и `BuiltinOp` (встроенная операция) — два вида единой
   записи вызываемой сущности `Callable` (R68, один контейнер `CallableRegistry` с ключом `DeclId`;

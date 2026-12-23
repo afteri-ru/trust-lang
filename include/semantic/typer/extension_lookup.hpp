@@ -39,7 +39,10 @@ class DeclNodeIndex;
 [[nodiscard]] std::string typeScopeNamespaceOf(const TypeReadModel& reg, TypeId type);
 
 /// Резолв имени в выбранной лексической области: возвращает символ (nullptr — нет).
-using ExtensionNameResolver = const Symbol* (*)(void* ctx, std::string_view name);
+/// `ownerDecl` — узел-объявление типа-владельца (область объявления типа для type-scope поиска);
+/// `typeScopeNamespace`/`name` — область имени типа-владельца и короткое имя члена (кодек ключа
+/// `<область>::<имя>` принадлежит вызывающему резолверу, не этому модулю).
+using ExtensionNameResolver = const Symbol* (*)(void* ctx, const AstNodeBase* ownerDecl, std::string_view typeScopeNamespace, std::string_view name);
 
 /// Один кандидат-расширение: проекция перегрузки владельца (`CallableOverload`) + производные
 /// сигнатура/область/trust-имя в ОДНОЙ записи (R14: без параллельных контейнеров). Кандидат — член

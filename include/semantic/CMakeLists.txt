@@ -20,7 +20,7 @@ trust_component(semantic
         ref/definite_assignment.cpp ref/stack_check_infer.cpp ref/nativeref.cpp
         ref/dependent_flow.cpp ref/ref_cycle.cpp ref/thread_check.cpp
         typer/arg_casts.cpp typer/type_set.cpp typer/template_param.cpp typer/expr_typer.cpp typer/typer_base.cpp
-        typer/binary_typer.cpp typer/container_typer.cpp typer/var_typer.cpp typer/call_typer.cpp
+        typer/binary_typer.cpp typer/container_typer.cpp typer/var_typer.cpp typer/call_typer.cpp typer/call_resolver.cpp
         typer/method_call_typer.cpp typer/ellipsis.cpp typer/ref_typer.cpp typer/access_resolver.cpp
         typer/extension_lookup.cpp typer/variant_access.cpp typer/bound_extensions.cpp typer/closed_dispatch.cpp
         typer/operator_check.cpp typer/operator_resolve.cpp typer/tensor_method_signature.cpp

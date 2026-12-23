@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Единственная сигнатура нативной функции проверяет арность единым предикатом
+# (а не отдаёт ошибку только целевому C++).
+\std();
+@include("<cmath>")
+fsqrt(x: Float64): Float64 := %sqrt...;
+
+@main(): Int32 := {
+    @return fsqrt();
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error: no matching overload for native function 'fsqrt' with 0 argument(s)

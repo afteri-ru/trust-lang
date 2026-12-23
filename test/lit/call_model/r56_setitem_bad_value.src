@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R56 (краш-регресс call-model): `_setitem_` имеет произвольное число операндов (получатель +
+# индексы + значение); несовпадение типа значения — семантическая диагностика, а не ICE на
+# ограничении диагностики двумя операндами.
+\std();
+@main(): Int32 := {
+    m : OrderedMap<StrChar, Int32> := :OrderedMap<StrChar, Int32>();
+    m["a"] = "bad";
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error:
+# CHECK: no matching overload for operator '[]:='

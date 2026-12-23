@@ -46,13 +46,17 @@ optional definition) with the receiver in the first slot; `x.f(y)` calls a membe
 - `x.f` without a call — only a field/member; no bound "method value" is created from an extension;
 - **named arguments** (`.name = value`) are supported in ordinary calls of functions, methods and
   constructors (record/native), but not in the explicit-template-argument form `:f<:T>(...)` or in the
-  `:Variant` alternative constructor — these forms require positional arguments (explicit diagnostic).
+  `:Variant` alternative constructor — these forms require positional arguments (explicit diagnostic);
+- **template constructor:** class-template arguments are fixed by the target type (without a concrete
+  target, named constructor arguments produce an explicit fail-closed diagnostic), while the constructor's
+  own type parameters (`<U> C(...)`) are deduced from the call arguments.
 
 ## Type namespace area {#lookup}
 
 Type-scope extensions are declared **only in the receiver type's namespace area** (`Type:: { ... }`),
 including the namespace areas of the receiver's base types; template instances use the owner's name.
-Lookup is lexical, with no ADL: importing the type alone does not bring an extension; the extension
+Lookup is lexical, in the declaration scope of the owner type (not in an arbitrary scope of the call site),
+with no ADL: importing the type alone does not bring an extension; the extension
 declaration must be visible.
 
 - `A::f` and `B::f` for different types do not conflict; the extension surface is limited to the type;

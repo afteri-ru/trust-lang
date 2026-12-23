@@ -1453,6 +1453,9 @@ Symbol* NameResolutionPass::resolveSimple(AstNodeBase* node, std::string_view na
     }
     // как есть (глобальная/параметр/квалифицированная/сигилная).
     if (Symbol* s = m_actx.symbols().resolveMutable(name)) {
+        if (s->decl != nullptr && s->decl->is<FuncDecl>() && m_actx.types().injectedClassNameType(name).has_value()) {
+            return nullptr; // injected-class-name: конструктор не затеняет имя типа
+        }
         normalizeResolvedRef(node, *s);
         return s;
     }
@@ -1496,6 +1499,9 @@ Symbol* NameResolutionPass::resolveSimple(AstNodeBase* node, std::string_view na
         if (!path.empty()) {
             const std::string qualified = utils::qualifyTrustName(path, name);
             if (Symbol* s = m_actx.symbols().resolveMutable(qualified)) {
+                if (s->decl != nullptr && s->decl->is<FuncDecl>() && m_actx.types().injectedClassNameType(name).has_value()) {
+                    return nullptr; // injected-class-name: конструктор не затеняет имя типа
+                }
                 // Кодоген адресует статический член по квалифицированному имени (`C::N`).
                 if (node != nullptr && node->kind() == ParserToken::Kind::Ident) {
                     HasText* text = node->as_text();

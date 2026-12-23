@@ -299,6 +299,7 @@ Implemented:
 | comparison `== != < > <= >=` | `_eq_` `_ne_` `_lt_` `_gt_` `_le_` `_ge_` | member and free |
 | strict comparison `=== !==` | `_eqexact_` `_neexact_` | member and free; no `operator…` (no C++ counterpart) |
 | call/index `()` / `[]` | `_call_` / `_getitem_` | member only; `[]` is variadic (1..N indices, `t[i,j]`) |
+| subscript assignment `lhs[k] = v` | `_setitem_` | member only; N indices + value (insert-on-write); no `operator…` (named implementation) |
 | member access `.` | `_dot_` | member only; form `_dot_(name: StrChar): T`; no `operator…` (C++ has no `operator.`), the call is the named function `_dot_` |
 | arithmetic `+ - * / %` | `_add_` `_sub_` `_mul_` `_div_` `_mod_` | member and free |
 | integer division `//` `//=` | `_floordiv_` `_ifloordiv_` | member and free; no `operator…` (no C++ counterpart) |

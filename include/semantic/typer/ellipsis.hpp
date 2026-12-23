@@ -77,4 +77,42 @@ void reportUnresolvedEllipsis(AnalysisContext& actx, const std::vector<AstNodePt
 /// `ElementMember::m_value`), иначе - список аргументов вызова.
 void discardEllipsisElements(std::vector<AstNodePtr>& elements, bool arrayElements);
 
+/// Причина отказа формы вызова при наличии многоточия (единая политика форм, R2): именованные/
+/// default-аргументы, шаблонная форма, набор перегрузок или форма без разворота.
+enum class CallEllipsisRejection {
+    kNone,               ///< многоточия нет либо форма допускает его разворот
+    kNamedOrDefaults,    ///< именованные/default-аргументы несовместимы с многоточием
+    kGeneric,            ///< шаблонная (generic) форма — разворот невозможен
+    kMultipleSignatures, ///< набор перегрузок — единственную сигнатуру не выбрать
+    kUnsupportedForm,    ///< форма не поддерживает многоточие в аргументах
+};
+
+/// ЕДИНАЯ классификация допустимости многоточия для формы вызова (R2). Порядок причин:
+/// неподдерживаемая форма → named/default → generic → множество сигнатур.
+[[nodiscard]] inline CallEllipsisRejection classifyCallEllipsis(const EllipsisInfo& info, bool formSupports, bool namedOrDefaults, bool generic,
+                                                                std::size_t signatureCount) {
+    if (info.form == EllipsisForm::None) {
+        return CallEllipsisRejection::kNone;
+    }
+    if (!formSupports) {
+        return CallEllipsisRejection::kUnsupportedForm;
+    }
+    if (namedOrDefaults) {
+        return CallEllipsisRejection::kNamedOrDefaults;
+    }
+    if (generic) {
+        return CallEllipsisRejection::kGeneric;
+    }
+    if (signatureCount != 1) {
+        return CallEllipsisRejection::kMultipleSignatures;
+    }
+    return CallEllipsisRejection::kNone;
+}
+
+/// Единая очистка аргументов вызова от многоточия (R2): `call.m_args` (q отсутствует — no-op).
+void discardCallEllipsisElements(CallExpr& call);
+/// То же для формы с отдельным списком аргументов (например, `receiver + args`): чистит `args`
+/// и синтаксический `call.m_args`, если это другой контейнер.
+void discardCallEllipsisElements(std::vector<AstNodePtr>& args, CallExpr& call);
+
 } // namespace trust

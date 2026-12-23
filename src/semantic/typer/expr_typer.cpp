@@ -37,7 +37,7 @@ ExprTyper::ExprTyper(AnalysisContext& actx, NameResolutionPass& core)
 , m_container(std::make_unique<ContainerTyper>(actx, core))
 , m_var(std::make_unique<VarTyper>(actx, core, *m_container))
 , m_call(std::make_unique<CallTyper>(actx, core, *m_container))
-, m_method_call(std::make_unique<MethodCallTyper>(actx, core, *m_container, *m_call))
+, m_method_call(std::make_unique<MethodCallTyper>(actx, core, *m_call))
 , m_ref(std::make_unique<RefTyper>(actx, core))
 , m_binary(std::make_unique<BinaryTyper>(actx, core, *m_container)) {
 }

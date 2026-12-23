@@ -9,6 +9,7 @@
 #include "location/decl_id.hpp"
 #include "location/location.hpp"
 #include "semantic/core/pass.hpp"
+#include "semantic/typer/overload_call.hpp"
 #include "utils/error.hpp"
 #include "types/call.hpp"
 #include "types/type_id.hpp"
@@ -20,9 +21,6 @@
 namespace trust {
 
 class TypeSystem;
-
-/// Формы-специфичные тексты неуспеха разрешения (`[]`/`()`); определение — `typer/overload_call.hpp`.
-struct CallFailureText;
 
 } // namespace trust
 
@@ -46,18 +44,18 @@ struct ResolvedUserOperator {
 template <typename Node>
 inline void applyResolvedOperator(Node& node, const ResolvedUserOperator& resolved) {
     EXPECT(resolved.decl.isValid() && "applyResolvedOperator: chosen operator has no DeclId (R68)");
-    applyCallSelection(node, resolved.decl, resolved.signature, CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator},
-                       resolved.member ? resolved.methodOwner : INVALID_TYPE_ID);
+    applyCallSelection(node, resolved.decl, resolved.signature, operatorCallAxes(), resolved.member ? resolved.methodOwner : INVALID_TYPE_ID);
 }
 
 /// Разрешает объявленный оператор symbol (символ+арность) для операндов operands (получатель
-/// первый, `operands[0]`). `postfix` - только для `++`/`--`. `failure` — формы-специфичные тексты
-/// неуспеха (`[]`/`()`); `what` — описание вызываемого для диагностик вывода типовых параметров.
+/// первый, `operands[0]`). `postfix` - только для `++`/`--`. `form`/`owner`/`ownerStyle` —
+/// типизированная форменная диагностика (`[]`/`()` → `kOperatorMember` с типом-владельцем).
 /// При отсутствии/неоднозначности выдаёт диагностику и возвращает nullopt; для не-user типов без
 /// объявленного оператора - nullopt без диагностики (решает вызывающий путь).
 [[nodiscard]] std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, std::string_view symbol, op::Arity arity,
                                                                       std::span<const TypeId> operands, bool postfix, MapperRange range,
-                                                                      const CallFailureText* failure = nullptr, std::string_view what = {});
+                                                                      CallDiagnosticForm form = CallDiagnosticForm::kOperator, std::string_view owner = {},
+                                                                      CallOwnerStyle ownerStyle = CallOwnerStyle::kOfType);
 
 /// Состояние разрешения перегружаемого `.` (`_dot_(name: StrChar): T`) для получателя-типа:
 /// `kNotDeclared` — тип не объявляет `_dot_`; `kFailed` — диагностика уже выдана (нет подходящей

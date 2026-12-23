@@ -78,6 +78,10 @@
 - **⚠ `CallExpr::selection.effectiveSignature` — ЭФФЕКТИВНАЯ сигнатура вызова** (подставленные типы, пак развёрнут):
   авторитетна для арности/типизации и — через `argumentCasts` — для приведения аргументов. Ставится и для
   МЕТОДОВ; `boundArguments` — элементы `CallArgument::m_value` в порядке параметров (кодоген читает `boundArguments`).
+- **⚠ Оси формы вызова `CallAxes` — валидность комбинации (R68):** `isValidCallAxes(axes)` — не-именуемые формы
+  (operator/conversion/constructor/aggregate/indirect) существуют ТОЛЬКО с `CallSyntax::kDirect`; `kFunction`
+  допускает все syntax. Оси строятся ТОЛЬКО именованными фабриками (`directFunctionAxes`/`dotFunctionAxes`/
+  `operatorCallAxes`/…); `verifyTypedAst` проверяет валидность.
 - **⚠ `CallResolution::argumentCasts` (CallExpr/Binary/DictLiteralNode/RefTakeExpr/RuntimeDispatchAlternative) — материализованные цели неявных конверсий** (`materializeArgCasts`); эмиттеры печатают строго по слотам.
 - **⚠ Оператор-объявление — `FuncDecl` с `m_isOperator`;** отдельных kind/классов нет, идентичность —
   системное имя. `_..._` зарезервировано. Факт «выбранный оператор» — единый факт выбора `CallSelection`

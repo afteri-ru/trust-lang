@@ -8,6 +8,7 @@
 #include "ast/token_base.hpp"
 #include "ast/value_slots.hpp"
 #include "support/analyzed_hir_fixture.hpp"
+#include "semantic/typer/call_resolver.hpp"
 #include "types/call/callable_info.hpp"
 #include "types/group.hpp"
 #include "types/names/type_names.hpp"
@@ -290,6 +291,41 @@ TEST(CallModelSelection, ImplicitMemberCallInTypeBodyHidesFreeFunction) {
     EXPECT_TRUE(fd->paramTypes.empty()); // метод `m()`, а не свободная `m(x)`
 }
 
+TEST(CallModelSelection, CallAritySatisfiedHandlesVariadicTail) {
+    // Единый предикат достаточности арности — variadic допускает хвост аргументов,
+    // фиксированная форма требует точного совпадения. (Вариадический оператор `()` сам по себе
+    // отклоняется representation-check как невыразимый в C++; предикат общий для всех форм.)
+    FunctionTypeData fd;
+    fd.paramTypes = {TypeId::fromRaw(1)};
+    fd.variadicType = TypeId::fromRaw(2);
+    EXPECT_TRUE(callAritySatisfied(fd, 1));
+    EXPECT_TRUE(callAritySatisfied(fd, 3));
+    EXPECT_FALSE(callAritySatisfied(fd, 0));
+    fd.variadicType = INVALID_TYPE_ID;
+    EXPECT_TRUE(callAritySatisfied(fd, 1));
+    EXPECT_FALSE(callAritySatisfied(fd, 2));
+}
+
+TEST(CallModelSelection, ImplicitMemberCallInTypeBodyIgnoresSupersedeExtension) {
+    // R65: неявный вызов `m(args)` в теле типа разрешается только по поверхности членов типа.
+    // Type-scope расширение требует получателя-аргумента (узла получателя нет) и не может
+    // подменить член в неявной форме, даже с `@[supersede@]`.
+    AnalyzedHir analyzed("C ::= :Class {\n"
+                         "    m(x: Int32): Int32 := { return x; };\n"
+                         "    h(): Int32 := { return m(1); };\n"
+                         "};\n"
+                         "C:: { @[supersede@] m(recv: C, x: Int32): Int32 := { @return 2; }; };\n");
+    ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
+    const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
+    const CallExpr* call = findCallByCalleeText(calls, "m");
+    ASSERT_NE(call, nullptr);
+    EXPECT_TRUE(isImplicitMemberCall(call->selection));
+    EXPECT_TRUE(call->selection.methodOwner != INVALID_TYPE_ID);
+    EXPECT_FALSE(isFreeExtensionCall(call->selection));
+    ASSERT_TRUE(call->selection.callee.isValid());
+    EXPECT_TRUE(analyzed.context().readTypes().callables().containsOverload(call->selection.callee));
+}
+
 TEST(CallModelSelection, MemberNameNonViableFallsBackToTypeExtension) {
     AnalyzedHir analyzed("C ::= :Class { f(n: Int32): Int32 := { return n + 10; }; };\n"
                          "C:: { f(v: C, s: StrChar): Int32 := { @return 1; }; };\n"
@@ -319,6 +355,58 @@ TEST(CallModelSelection, VariantAlternativeSelectsSyntheticDeclaration) {
     const CallableOverload* record = reg.callables().find(call->selection.callee);
     ASSERT_NE(record, nullptr);
     EXPECT_EQ(record->signature, call->selection.effectiveSignature);
+}
+
+TEST(CallModelSelection, MixedGenericOverloadNamedArgumentsSelectsTemplateCandidate) {
+    // 2.1/R2: признак template-aware — по КАНДИДАТУ, а не по представителю символа и не по форме
+    // вызова. Набор смешивает не-шаблонную и шаблонную перегрузки; named-аргументы делают
+    // жизнеспособной только шаблонную — она обязана быть унифицирована и инстанцирована.
+    AnalyzedHir analyzed("f(x: Int32): Int32 := { @return x; };\n"
+                         "<T> f(x: T, y: T): T := { @return x; };\n"
+                         "g(): Int32 := { @return f(.x = 1, .y = 2); };\n");
+    ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
+    const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
+    const CallExpr* call = findCallByCalleeText(calls, "f");
+    ASSERT_NE(call, nullptr);
+    ASSERT_TRUE(call->selection.callee.isValid());
+    ASSERT_TRUE(call->selection.effectiveSignature != INVALID_TYPE_ID);
+    const std::vector<const FuncDecl*> decls = collectNodes<FuncDecl>(analyzed);
+    const FuncDecl* generic = nullptr;
+    for (const FuncDecl* fn : decls) {
+        if (requiredText(*fn) == "f" && fn->m_templateParams.has_value()) {
+            generic = fn;
+        }
+    }
+    ASSERT_NE(generic, nullptr);
+    EXPECT_EQ(call->selection.callee, generic->declId());
+    const TypeReadModel& reg = analyzed.context().readTypes();
+    const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(call->selection.effectiveSignature);
+    ASSERT_NE(fd, nullptr);
+    EXPECT_EQ(reg.store().desugaredTypeId(fd->returnType), reg.store().desugaredTypeId(reg.getType(type::Int32)));
+}
+
+TEST(CallModelAxes, CallSubjectFormatsByExplicitForm) {
+    using enum CallDiagnosticForm;
+    EXPECT_EQ((CallSubject{kFunction, "f"}.format()), "function 'f'");
+    EXPECT_EQ((CallSubject{kMethod, "m", "C"}.format()), "method 'm' of type 'C'");
+    EXPECT_EQ((CallSubject{kStaticMember, "s"}.format()), "static member 's'");
+    EXPECT_EQ((CallSubject{kNativeFunction, "n"}.format()), "native function 'n'");
+    EXPECT_EQ((CallSubject{kOperator, "+"}.format()), "operator '+'");
+    EXPECT_EQ((CallSubject{kConstructor, {}, "C"}.format()), "constructor of 'C'");
+    EXPECT_EQ((CallSubject{kVariantAlternative, "A", "V"}.format()), "variant alternative 'V.A'");
+    EXPECT_EQ((CallSubject{kGenericLambda}.format()), "generic lambda");
+    EXPECT_EQ((CallSubject{kGenericValue}.format()), "generic function value");
+    EXPECT_EQ((CallSubject{kOperatorMember, "[]", "X", CallOwnerStyle::kOf}.format()), "operator '[]' of 'X'");
+    EXPECT_EQ((CallSubject{kOperatorMember, "()", "X", CallOwnerStyle::kOfType}.format()), "operator '()' of type 'X'");
+    EXPECT_TRUE(isValidCallAxes(directFunctionAxes()));
+    EXPECT_TRUE(isValidCallAxes(dotFunctionAxes()));
+    EXPECT_TRUE(isValidCallAxes(explicitInstanceAxes()));
+    EXPECT_TRUE(isValidCallAxes(qualifiedStaticAxes()));
+    EXPECT_TRUE(isValidCallAxes(explicitTemplateAxes()));
+    EXPECT_TRUE(isValidCallAxes(operatorCallAxes()));
+    EXPECT_TRUE(isValidCallAxes(constructorCallAxes()));
+    EXPECT_TRUE(isValidCallAxes(aggregateCallAxes()));
+    EXPECT_FALSE(isValidCallAxes(CallAxes{CallSyntax::kDot, CallCalleeKind::kOperator}));
 }
 
 TEST(CallModelAxes, KindPredicatesMatchCalleeKinds) {
@@ -399,6 +487,22 @@ TEST(CallModelAxes, WriterApiIsTheOnlyWayToSetSelection) {
     EXPECT_FALSE(indirect.selection.callee.isValid());
     EXPECT_EQ(indirect.selection.effectiveSignature, INVALID_TYPE_ID);
     EXPECT_TRUE(isValueCalleeCall(indirect.selection.axes));
+}
+
+TEST(CallModelAxes, MakeSoleOutcomeFillsAllSelectionFacts) {
+    const DeclId decl = DeclId::fromParts(9u, 2u);
+    const TypeId sig = TypeId::fromRaw(21);
+    const TypeId owner = TypeId::fromRaw(5);
+    const CallOutcome out = makeSoleOutcome(decl, sig, CallAxes{CallSyntax::kQualifiedStatic, CallCalleeKind::kFunction}, owner, /*candidateCount=*/4);
+    EXPECT_TRUE(out.chosen());
+    EXPECT_TRUE(out.resolved());
+    EXPECT_EQ(out.decl, decl);
+    EXPECT_EQ(out.effectiveSignature(), sig);
+    EXPECT_EQ(out.methodOwner, owner);
+    EXPECT_EQ(out.axes, (CallAxes{CallSyntax::kQualifiedStatic, CallCalleeKind::kFunction}));
+    EXPECT_EQ(out.candidateCount, 4u);
+    EXPECT_TRUE(out.anyCandidateBuilt);
+    EXPECT_FALSE(out.hasBoundArguments);
 }
 
 TEST(CallModelAxes, CallSiteViewExposesSelectionAndResolutionForAllCarriers) {
@@ -515,6 +619,74 @@ TEST(CallModelSelection, ConstructorCallWritesResolutionFacts) {
     EXPECT_TRUE(constructorCall->selection.effectiveSignature != INVALID_TYPE_ID);
     EXPECT_TRUE(constructorCall->callResolution.hasBoundArguments());
     EXPECT_EQ(constructorCall->callResolution.boundArgumentCount(), 1u);
+}
+
+TEST(CallModelSelection, RecordConstructorNamedArgumentsUseRegisteredMetadata) {
+    // Метаданные параметров конструктора читаются по DeclId из CallableRegistry (в кандидате нет
+    // raw `params`): named-аргументы и default-слоты связываются по зарегистрированной записи.
+    AnalyzedHir analyzed("C ::= :Class{\n"
+                         "    a: Int32 := _;\n"
+                         "    b: Int32 := _;\n"
+                         "    C(x: Int32, y: Int32 = 0) := { a = x; b = y; };\n"
+                         "};\n"
+                         "@main(): Int32 := { c := C(.x = 3, .y = 4); @return c.a + c.b; };\n");
+    ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
+    const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
+    const CallExpr* constructorCall = nullptr;
+    for (const CallExpr* call : calls) {
+        if (call->selection.axes.calleeKind == CallCalleeKind::kConstructor) {
+            constructorCall = call;
+            break;
+        }
+    }
+    ASSERT_NE(constructorCall, nullptr);
+    EXPECT_TRUE(constructorCall->selection.callee.isValid());
+    EXPECT_TRUE(constructorCall->callResolution.hasBoundArguments());
+    EXPECT_EQ(constructorCall->callResolution.boundArgumentCount(), 2u);
+}
+
+TEST(CallModelAxes, CallSiteBuilderDerivesCharSitesFromCallArgs) {
+    AnalyzedHir analyzed("f(x: StrChar): Int32 := { @return 0; };\n"
+                         "g(): Int32 := { @return f(\"c\"); };\n");
+    ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
+    const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
+    const CallExpr* call = findCallByCalleeText(calls, "f");
+    ASSERT_NE(call, nullptr);
+    ASSERT_TRUE(call->m_args && !call->m_args->empty());
+    const AstNodeBase* literal = call->m_args->front().get();
+    if (literal != nullptr && literal->is<CallArgument>()) {
+        literal = literal->as<CallArgument>()->m_value.get();
+    }
+    ASSERT_NE(literal, nullptr);
+    CallArgs args;
+    args.args.push_back(CallArgSite{INVALID_TYPE_ID, literal, TypeId::fromRaw(77)});
+    const CallSite site = makeCallSite(std::move(args), CallSiteSpec{call->range(), CallSubject{CallDiagnosticForm::kFunction, "f"}});
+    ASSERT_EQ(site.charSites().size(), 1u);
+    EXPECT_TRUE(site.charSites().front().hasValue);
+    EXPECT_EQ(site.charSites().front().element, TypeId::fromRaw(77));
+    EXPECT_FALSE(site.charSites().front().literalText.empty());
+}
+
+TEST(CallModelSelection, ConstructorInOwnTypeBodyResolvesByCalleeType) {
+    AnalyzedHir analyzed("C ::= :Class{\n"
+                         "    a: Int32 := _;\n"
+                         "    C(x: Int32) := { a = x; };\n"
+                         "    make(): Int32 := { c := C(3); @return c.a; };\n"
+                         "};\n"
+                         "@main(): Int32 := { @return 0; };\n");
+    ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
+    const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
+    const CallExpr* constructorCall = nullptr;
+    for (const CallExpr* call : calls) {
+        if (call->selection.axes.calleeKind == CallCalleeKind::kConstructor) {
+            constructorCall = call;
+            break;
+        }
+    }
+    ASSERT_NE(constructorCall, nullptr);
+    EXPECT_TRUE(constructorCall->selection.callee.isValid());
+    EXPECT_TRUE(constructorCall->selection.effectiveSignature != INVALID_TYPE_ID);
+    EXPECT_TRUE(constructorCall->callResolution.hasBoundArguments());
 }
 
 } // namespace

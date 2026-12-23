@@ -1,0 +1,18 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Неуспех конструктора идёт через единый маппинг `Failure → диагностика`
+# (шаблонная проверка/вывод — конкретная диагностика, а не только общий текст binding).
+\std();
+<T> :Box ::= :Class{
+    v: T := _;
+    <U> Box(a: T, b: U, c: U) := { self.v = a; };
+};
+
+@main(): Int32 := {
+    b : Box<Int32> := Box(1, 2, "x");
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error: cannot deduce template parameter for constructor of 'Box': conflicting deductions
+# CHECK: note: candidate constructor of 'Box':

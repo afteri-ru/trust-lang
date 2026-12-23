@@ -19,9 +19,34 @@ disabled: true
 - When updating `.tasklog/<taskid>.md`, send it at the start of a new turn, not mid-conversation.
 - In long sessions, periodically re-send static blocks (`AGENTS.md`, `README.md`, etc.) to prevent cache eviction.
 
+## Stage completion ledger (anti-partial completion)
+
+**Каждый пункт согласованного скоупа имеет проверяемый статус; «зелёная» сборка не заменяет полноту.**
+
+- Согласованный скоуп в `.tasklog/<taskid>.md` ведётся как нумерованный checklist: один пункт —
+  один проверяемый результат (код + тест/проверка). Нельзя заменять пункт общим описанием этапа.
+- После выполнения каждого пункта/этапа дописывай в `.tasklog/<taskid>.md` его статус:
+  `DONE` (с доказательством: файлы/символы/тест/команда), `REJECTED` (только по явному решению
+  пользователя с причиной) или `OPEN` (с причиной и что осталось). Ledger — источник истины о
+  полноте; старые записи не переписывай.
+- Definition of Done этапа закрыт только когда ВСЕ его пункты `DONE` (или явно `REJECTED`
+  пользователем). Частично реализованный этап имеет `OPEN`-пункты и НЕ может числиться
+  выполненным — ни в tasklog, ни в backlog, ни в итоговом отчёте.
+- **Задача НЕ завершена, если в согласованном скоупе остался хотя бы один `OPEN`-пункт.**
+  Зелёные `_build/trust-build.sh` и `run_tests` — необходимое, но недостаточное условие:
+  они не доказывают, что реализованы все пункты скоупа.
+- Обнаруженный при проверке остаток нельзя молча исключить, переформулировать как «выполнено»
+  или отложить в backlog без явного согласия пользователя. Его нужно либо устранить, либо
+  переоткрыть задачу/пункт (`OPEN`) и зафиксировать остаток в `.tasklog/<taskid>.md`.
+- Перед завершением задачи выполни FINAL-аудит по каждому пункту checklist отдельно:
+  сверить заявленное с фактическим кодом и тестами, а не с текстом плана. Наличие остатка
+  переводит пункт в `OPEN` и блокирует завершение задачи.
+
 ## Before plan complete and stop task execution
 
 - Re-Read `.tasklog/<taskid>.md` and review the original plan for completeness and append any items not completed and the reasons why they were not completed.
+- Сверь каждый пункт согласованного скоупа со статусом в ledger (`DONE`/`REJECTED`/`OPEN`):
+  незакрытые пункты обязаны быть `OPEN` с причиной; итоговый отчёт содержит статус каждого пункта.
 - Systematize the errors that occurred during the tasks plan and suggest improvements to prevent them in the future.
 - **Append all results** of the plan execution in the `.tasklog/<taskid>.md` file with a brief description of the results.
 

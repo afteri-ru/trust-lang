@@ -1,6 +1,7 @@
 // Зона методов типа: наборы сигнатур, алиасы имён, статические члены.
 #include "types/registry/method_table.hpp"
 
+#include "types/call/method_signatures.hpp"
 #include "types/func/fn_identity.hpp"
 #include "types/registry/builtin_registry.hpp"
 #include "types/registry/structural_interner.hpp"
@@ -72,7 +73,7 @@ namespace {
 /// overlay встроенного): проверки формы ключа, добавление перегрузки и алиасов. ЕДИНАЯ точка для
 /// addMethodImpl и addBuiltinMethod (без дублирования правил).
 void registerMethodIntoDescriptor(TypeDescriptor& desc, MethodKey key, bool isNative, CallableOverload record, std::vector<MethodKey> aliases,
-                                  const FunctionIdentity& identity, CallableRegistry& callables) {
+                                  const FunctionIdentity& identity, const TypeStore& store, CallableRegistry& callables) {
     const TypeId funcType = record.signature;
     EXPECT(isUnqualifiedType(funcType) && "addMethod: function type id must not carry type-state flags");
     EXPECT(!key.name.empty() && "addMethod: empty method name");
@@ -143,7 +144,7 @@ void MethodTable::addMethodImpl(TypeId type, MethodKey key, bool isNative, Calla
     const TypeId canonical = m_store.desugaredTypeId(type);
     TypeDescriptor* desc = m_store.writableDescriptor(canonical);
     EXPECT(desc != nullptr && "addMethod: unknown type (methods can only be added to user-defined types)");
-    registerMethodIntoDescriptor(*desc, std::move(key), isNative, std::move(record), std::move(aliases), m_identity, m_callables);
+    registerMethodIntoDescriptor(*desc, std::move(key), isNative, std::move(record), std::move(aliases), m_identity, m_store, m_callables);
 }
 
 TypeId MethodTable::effectiveSignatureFor(TypeId objectType, TypeId declaredSignature) const {
@@ -171,7 +172,7 @@ void MethodTable::addBuiltinMethod(TypeId type, MethodKey key, TypeId funcType, 
     EXPECT(m_store.isBuiltinType(canonical) && "addBuiltinMethod: methods are only allowed on built-in types");
     TypeDescriptor& desc = m_builtinMethods[canonical];
     CallableOverload record{funcType, std::move(params), decl, Visibility::Public, /*isVirtual=*/false, /*isFinal=*/false};
-    registerMethodIntoDescriptor(desc, std::move(key), /*isNative=*/false, std::move(record), /*aliases=*/{}, m_identity, m_callables);
+    registerMethodIntoDescriptor(desc, std::move(key), /*isNative=*/false, std::move(record), /*aliases=*/{}, m_identity, m_store, m_callables);
 }
 
 void MethodTable::clearBuiltinMethods() noexcept {
@@ -188,6 +189,7 @@ void MethodTable::clearBuiltinMethods() noexcept {
     }
     m_builtinMethods.clear();
     m_typeOperators.clear();
+    m_constructors.clear();
 }
 
 void MethodTable::addTypeOperator(TypeId owner, std::string name) {
@@ -217,6 +219,25 @@ void MethodTable::addMemberType(TypeId owner, std::string name, TypeId declaredT
     TypeDescriptor* desc = m_store.writableDescriptor(canonical);
     EXPECT(desc != nullptr && "addMemberType: unknown owner type");
     desc->memberTypes[std::move(name)] = declaredType;
+}
+
+void MethodTable::addConstructor(TypeId type, CallableId decl) {
+    EXPECT(decl.isValid() && "addConstructor: constructor identity (DeclId) is required (R68)");
+    const TypeId canonical = m_store.desugaredTypeId(type);
+    EXPECT(canonical != INVALID_TYPE_ID && "addConstructor: unknown owner type");
+    if (canonical == INVALID_TYPE_ID) {
+        return;
+    }
+    std::vector<CallableId>& constructors = m_constructors[canonical];
+    if (std::find(constructors.begin(), constructors.end(), decl) == constructors.end()) {
+        constructors.push_back(decl);
+    }
+}
+
+std::vector<CallableId> MethodTable::constructorDecls(TypeId type) const {
+    const TypeId canonical = m_store.desugaredTypeId(type);
+    const auto it = canonical != INVALID_TYPE_ID ? m_constructors.find(canonical) : m_constructors.end();
+    return it != m_constructors.end() ? it->second : std::vector<CallableId>{};
 }
 
 namespace {

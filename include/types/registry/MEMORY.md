@@ -2,7 +2,7 @@
 
 > scope: include/types/registry
 > role: persistent-memory
-> last_reviewed: 2026-12-22
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -237,16 +237,21 @@
   default-конструируемости:** пишется `NamedTypeRegistrar::setDefaultConstructibility` (semantic/decl),
   читается `TypeStore::defaultConstructibilityOf`; нативные/шаблонные — Unknown (вердикт C++).
 - **⚠ `TypeDescriptor::typeDeclaration` (`DeclId`) — якорь узла-объявления типа (R66):** пишется
-  `NamedTypeRegistrar::setTypeDeclaration` из привязки имени типа (`bindTypeName`/`completeForwardTypeName`),
-  читается `TypeStore::typeDeclarationId` → `Context::declNodes()` для definition-site области объявления
-  шаблона; невалиден у builtin/синтетических типов (тогда явная type-keyed область).
+  `NamedTypeRegistrar::setTypeDeclaration` из привязки имени типа (`bindTypeName`/`completeForwardTypeName`)
+  и при регистрации record ДО анализа тел методов (`record_decl_analyzer`, иначе конструктор по
+  injected-class-name внутри собственного метода не находит объявление по `TypeId`), читается
+  `TypeStore::typeDeclarationId` → `Context::declNodes()`; невалиден у builtin/синтетических типов
+  (тогда явная type-keyed область).
 - **⚠ Завершение forward-метода:** `MethodTable::findOwnMethodOverloadIndex/ownMethodOverload/completeMethodOverload`;
   перегрузка заменяется определением (params/decl/access/isVirtual), число сигнатур не меняется;
   `forwardDeclared` записи сбрасывается в `false` (иначе DeclRegistry видит «definition как forward» и выдаёт Duplicate).
 - **⚠ `CallableRegistry` — ЕДИНОЕ хранилище записей вызываемых сущностей (R68):** ключ — `CallableId` = `DeclId`;
   запись тегирования: `CallableOverload` (объявленная перегрузка, включая синтетические методы/конструкторы)
   либо `BuiltinOp` (встроенная операция, `addBuiltin`; коллизия дискриминатора под тем же `DeclId` — FAIL,
-  не слияние). `ensureOverload` — идемпотентная регистрация синтетических `CallableOverload` (совпадение
+  не слияние). Конструктор record не является методом `MethodTable`, но его запись `Callable` регистрируется
+  при объявлении типа (`record_decl_analyzer`, фаза 1): метаданные параметров (names/defaults) читаются
+  bound-резолвером по `DeclId` до анализа тела конструктора (R1/R68). `CallCandidate` метаданные НЕ хранит.
+  `ensureOverload` — идемпотентная регистрация синтетических `CallableOverload` (совпадение
   сигнатуры/`signatureDependent` — no-op, коллизия с builtin — FAIL). `add` fail-closed на уже
   зарегистрированный `DeclId` (изменения — `update`/`replace`); `contains` — любая запись,
   `containsOverload`/`get`/`find` — только объявленная перегрузка, `builtinOpOf` — только builtin-запись;

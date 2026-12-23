@@ -282,6 +282,14 @@ const Symbol* SymbolTable::resolveInDeclarationScope(const AstNodeBase* decl, st
     return nullptr;
 }
 
+const Symbol* SymbolTable::resolveTypeScopeMember(const AstNodeBase* ownerDecl, std::string_view typeScopeNamespace, std::string_view memberName) const {
+    if (typeScopeNamespace.empty() || memberName.empty()) {
+        return nullptr;
+    }
+    const std::string qualified = utils::qualifyTrustName(typeScopeNamespace, memberName);
+    return ownerDecl != nullptr ? resolveInDeclarationScope(ownerDecl, qualified) : resolve(qualified);
+}
+
 Symbol* SymbolTable::resolveMutable(std::string_view name) {
     return m_names.resolveBinding(name);
 }

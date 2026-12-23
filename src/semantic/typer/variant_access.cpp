@@ -5,6 +5,7 @@
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/typer/bound_extensions.hpp"
 #include "semantic/typer/call_resolver.hpp"
+#include "semantic/typer/ellipsis.hpp"
 #include "semantic/typer/overload_call.hpp"
 #include "ast/value_slots.hpp"
 #include "types/call.hpp"
@@ -68,6 +69,15 @@ bool resolveVariantConstruction(AnalysisContext& actx, NameResolutionPass& core,
         actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return true;
     }
+    if (scanCallEllipsis(call).form != EllipsisForm::None) {
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEllipsis, call.range(), "variant alternative constructor");
+        if (call.m_args) {
+            discardEllipsisElements(*call.m_args, false);
+        }
+        n.resultType = n.commonType = QualType{};
+        actx.facts().setExprType(&n, INVALID_TYPE_ID);
+        return true;
+    }
     // Параметры конструктора: элементы Tuple-payload, сам payload (скаляр) либо пусто (bare).
     std::vector<TypeId> params;
     if (member->type != INVALID_TYPE_ID) {
@@ -82,9 +92,7 @@ bool resolveVariantConstruction(AnalysisContext& actx, NameResolutionPass& core,
     }
     TypeSystem& typeReg = actx.registry();
     const TypeId sig = typeReg.interner().getOrCreateFunctionType(vtype, params);
-    const std::vector<TypeId> argTypes = callArgTypes(actx, call);
     const std::string vname(reg.printer().typeNameOf(vtype));
-    const std::string what = std::format("variant alternative '{}.{}'", vname, mname);
     BoundExtensionScope variantScope = BoundExtensionScope::none(actx);
     const BoundFreeExtensionProvider variantProvider = variantScope.provider();
     // Синтетическое объявление конструктора альтернативы `:Variant` (идентичность
@@ -94,12 +102,9 @@ bool resolveVariantConstruction(AnalysisContext& actx, NameResolutionPass& core,
     CallCandidate candidate;
     candidate.signature = sig;
     candidate.decl = altDecl;
-    candidate.axes = CallAxes{CallSyntax::kDirect, CallCalleeKind::kConstructor};
+    candidate.axes = constructorCallAxes();
     candidates.entries.push_back(candidate);
-    CallSite site;
-    site.range = call.range();
-    site.what = what;
-    site.args = positionalCallArgs(std::span<const TypeId>(argTypes));
+    const CallSite site = makeCallSite(actx, call, CallSiteSpec{call.range(), CallSubject{CallDiagnosticForm::kVariantAlternative, mname, vname}});
     const CallOutcome out = resolveCallSite(actx, site, candidates.entries, variantProvider);
     if (!out.resolved()) {
         n.resultType = n.commonType = QualType{};
@@ -110,7 +115,7 @@ bool resolveVariantConstruction(AnalysisContext& actx, NameResolutionPass& core,
     altRecord.decl = altDecl;
     altRecord.signature = out.effectiveSignature();
     typeReg.callables().ensureOverload(std::move(altRecord));
-    const FinalizedCall finalized = finalizeResolvedCall(actx, call, out);
+    const FinalizedCall finalized = finalizeCallSite(actx, call, out);
     EXPECT(finalized.effectiveSignature != INVALID_TYPE_ID && "variant alternative: effective signature must be materialized");
     n.resultType = n.commonType = QualType::fromTypeId(vtype);
     actx.facts().setExprType(&n, vtype);

@@ -19,15 +19,26 @@ struct DeclarationLookup {
     const SymbolTable* symbols = nullptr;
     const AstNodeBase* decl = nullptr;
 
-    const Symbol* operator()(std::string_view name) const { return symbols->resolveInDeclarationScope(decl, name); }
+    const Symbol* operator()(const AstNodeBase* ownerDecl, std::string_view typeScopeNamespace, std::string_view name) const {
+        (void)ownerDecl; // область — объявление ограниченной сущности (R66), не владельца типа
+        return symbols->resolveTypeScopeMember(decl, typeScopeNamespace, name);
+    }
 };
 
-const Symbol* resolveInDeclarationScope(void* ctx, std::string_view name) {
-    return (*static_cast<DeclarationLookup*>(ctx))(name);
+const Symbol* resolveInDeclarationScope(void* ctx, const AstNodeBase* ownerDecl, std::string_view typeScopeNamespace, std::string_view name) {
+    return (*static_cast<DeclarationLookup*>(ctx))(ownerDecl, typeScopeNamespace, name);
 }
 
 std::vector<BoundFreeExtension> boundFreeExtensionCandidates(void* ctx, TypeId candidate, std::string_view memberName) {
     return static_cast<BoundExtensionScope*>(ctx)->candidates(candidate, memberName);
+}
+
+/// Дополняет список объявлений-владельцев type-scope расширений (единый сборщик для фабрик).
+void appendExtensionDeclarations(const ExtensionCandidateSet& set, std::vector<const AstNodeBase*>& out) {
+    out.reserve(out.size() + set.entries.size());
+    for (const ExtensionCandidate& candidate : set.entries) {
+        out.push_back(candidate.declarationScope);
+    }
 }
 
 } // namespace
@@ -88,10 +99,16 @@ BoundExtensionScope BoundExtensionScope::forMethod(AnalysisContext& actx, const 
 
 BoundExtensionScope BoundExtensionScope::forCandidates(AnalysisContext& actx, const ExtensionCandidateSet& set) {
     std::vector<const AstNodeBase*> decls;
-    decls.reserve(set.entries.size());
-    for (const ExtensionCandidate& candidate : set.entries) {
-        decls.push_back(candidate.declarationScope);
+    appendExtensionDeclarations(set, decls);
+    return BoundExtensionScope(actx, std::move(decls));
+}
+
+BoundExtensionScope BoundExtensionScope::forMemberAndExtensions(AnalysisContext& actx, const MethodRef* method, const ExtensionCandidateSet& set) {
+    std::vector<const AstNodeBase*> decls;
+    if (method != nullptr) {
+        appendBoundDeclarations(actx, *method, decls);
     }
+    appendExtensionDeclarations(set, decls);
     return BoundExtensionScope(actx, std::move(decls));
 }
 

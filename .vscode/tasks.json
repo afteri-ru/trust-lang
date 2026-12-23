@@ -11,6 +11,7 @@
                 "-G",
                 "Unix Makefiles",
                 "-DTRUST_LIT_FULL=OFF",
+                "-DTRUST_BUILD_IMPORT_TOOL=ON",
                 "-DTRUST_BUILD_PACKAGE=ON",
                 "-DCMAKE_BUILD_TYPE=Debug",
                 "-DTRUST_BUILD_VSIX=ON",

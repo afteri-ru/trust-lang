@@ -53,6 +53,9 @@ class TypeResolution {
     [[nodiscard]] std::optional<TypeId> resolveTypeRef(const AstNodeBase& type_node, TypeId* deleterOutsideType = nullptr) const;
     /// Поиск типа по имени: скоуп-стек (алиасы/shadowing), затем реестр типов.
     [[nodiscard]] std::optional<TypeId> lookupTypeName(std::string_view name) const;
+    /// Injected-class-name: короткое имя текущего типа внутри его тела (C++-правило; не зависит от
+    /// символа конструктора с тем же именем).
+    [[nodiscard]] std::optional<TypeId> injectedClassNameType(std::string_view name) const;
     /// Поиск типа ТОЛЬКО в реестре (те же ключи видимости). Фолбэк для шаблонной позиции: symbol-
     /// резолв мог вернуть предобъявление non-template, затеняющее зарегистрированный шаблон
     /// (provider-интерфейс импортируется позже, чем резолвится сигнатура). Не второй путь

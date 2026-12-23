@@ -196,6 +196,12 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     // DictLiteralNode с `m_type = IdentType(f<...>)` (tmpl_ctor). Если `f` — ФУНКЦИЯ (не тип), это
     // вызов с явными типовыми аргументами: они подставляются в сигнатуру вместо вывода.
     if (explicitFunctionCallForm) {
+        if (scanArrayEllipsis(dl).form != EllipsisForm::None) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEllipsis, dl.range(), "call with explicit template arguments");
+            discardEllipsisElements(dl.m_body, true);
+            m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+            return;
+        }
         const auto* typeIdent = explicitCallIdent;
         const std::string& fname = explicitCallName;
         const Symbol* sym = explicitCallSymbol;
@@ -208,11 +214,13 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                 return;
             }
         }
-        std::vector<TypeId> argTypes;
+        CallArgs callArgs;
         for (const auto& el : dl.m_body) {
             if (el && el->is<ElementMember>()) {
                 const auto& an = static_cast<const ElementMember&>(*el);
-                argTypes.push_back(an.m_value ? m_actx.facts().exprType(*an.m_value) : INVALID_TYPE_ID);
+                const AstNodeBase* node = an.m_value.get();
+                const TypeId argType = an.m_value ? m_actx.facts().exprType(*an.m_value) : INVALID_TYPE_ID;
+                callArgs.args.push_back(CallArgSite{argType, node, singleCharLiteralElementOfArg(m_actx, node)});
             }
         }
         // Явные шаблонные аргументы — единым разбором по биндерам (value-аргументы остаются в AST
@@ -235,14 +243,11 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         if (!concrete.empty()) {
             BoundExtensionScope explicitCallScope = BoundExtensionScope::forSymbol(m_actx, *sym);
             const BoundFreeExtensionProvider explicitCallProvider = explicitCallScope.provider();
-            const CallCandidateSet candidateSet = symbolCallCandidates(m_actx.ctx().readTypes().callables(), *sym, concrete, /*templateAware=*/false,
-                                                                       CallAxes{CallSyntax::kExplicitTemplate, CallCalleeKind::kFunction});
-            CallSite site;
-            site.range = dl.range();
-            site.what = std::format("function '{}'", fname);
-            site.args = positionalCallArgs(std::span<const TypeId>(argTypes));
+            const CallCandidateSet candidateSet =
+                symbolCallCandidates(reg.read(), m_actx.ctx().readTypes().callables(), *sym, concrete, explicitTemplateAxes());
+            const CallSite site = makeCallSite(std::move(callArgs), CallSiteSpec{dl.range(), CallSubject{CallDiagnosticForm::kFunction, fname}});
             const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, explicitCallProvider);
-            const FinalizedCall finalized = finalizeResolvedCall(m_actx, dl, out);
+            const FinalizedCall finalized = finalizeCallSite(m_actx, dl, out);
             m_actx.facts().setExprType(&dl, finalized.effectiveSignature != INVALID_TYPE_ID ? finalized.returnType : INVALID_TYPE_ID);
             return;
         }
@@ -318,8 +323,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                             EXPECT(member->entries.size() == 1 && member->entries.front().decl.isValid() &&
                                    "declared conversion: chosen member has no DeclId (R68)");
                             if (member->entries.size() == 1 && member->entries.front().decl.isValid()) {
-                                applyCallSelection(dl, member->entries.front().decl, getUnqualifiedType(sigs.front()),
-                                                   CallAxes{CallSyntax::kDirect, CallCalleeKind::kConversion}, member->owner);
+                                applyCallSelection(dl, member->entries.front().decl, getUnqualifiedType(sigs.front()), conversionCallAxes(), member->owner);
                             }
                         }
                     }
@@ -401,10 +405,15 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         const AstNodeBase* recordDeclNode = (typeSym != nullptr && typeSym->decl != nullptr) ? reflect_internal::recordNodeOf(*typeSym->decl) : nullptr;
         if (recordDeclNode != nullptr && recordDeclNode->kind() == ParserToken::Kind::StructDecl) {
             const std::vector<AstNodePtr> rawArgs = collectCtorRawArgs(nullptr);
-            const auto& rec = static_cast<const RecordDecl&>(*recordDeclNode);
-            const ResolvedBoundConstructor resolved = resolveRecordConstructorBound(m_actx, rec, rawArgs, dl.range(), target);
+            const TypeStore& store = reg.read().store();
+            TypeId ownerType = store.desugaredTypeId(target);
+            if (const auto inst = store.instanceOf(ownerType); inst.has_value()) {
+                ownerType = inst->templateOf;
+            }
+            const ResolvedBoundConstructor resolved = resolveRecordConstructorBound(m_actx, ownerType, rawArgs, dl.range(), target);
             if (resolved.resolved()) {
                 applyResolvedConstructor(m_actx, dl, resolved);
+                checkNonConstNativeRefArguments(m_actx, dl, resolved.signature());
                 constructorHandled = true;
             } else if (!resolved.candidateSignatures.empty()) {
                 reportConstructorFailure(m_actx, resolved);
@@ -421,6 +430,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         const ResolvedBoundConstructor resolved = resolveNativeConstructorBound(m_actx, td, rawArgs, dl.range());
         if (resolved.resolved()) {
             applyResolvedConstructor(m_actx, dl, resolved);
+            checkNonConstNativeRefArguments(m_actx, dl, resolved.signature());
             constructorHandled = true;
         } else if (hasNamed && !resolved.candidateSignatures.empty()) {
             reportConstructorFailure(m_actx, resolved);

@@ -65,6 +65,12 @@ class MethodTable {
     /// чтение — `TypeStore::declaredMemberTypeOf`/`memberTypeNamesOf`.
     void addMemberType(TypeId owner, std::string name, TypeId declaredType);
 
+    /// Регистрация КОНСТРУКТОРА типа: единственный писатель индекса владельца
+    /// (`MethodTable::m_constructors`); чтение — `constructorDecls`.
+    void addConstructor(TypeId type, CallableId decl);
+    /// Набор конструкторов, объявленных на типе (порядок объявления); пусто — конструкторов нет.
+    [[nodiscard]] std::vector<CallableId> constructorDecls(TypeId type) const;
+
     /// Регистрация того, что ТИП предоставляет оператор (системное dunder-имя `_lt_`/`_eq_`/…):
     /// member- или СВОБОДНЫЙ оператор, объявленный на этом типе-операнде. Тип-ключевой факт
     /// (владелец `types`), читается scope-независимо проверкой интерфейсной границы (`<~`).
@@ -154,6 +160,9 @@ class MethodTable {
     /// Операторы, объявленные НА типе-операнде (member и free): тип → множество dunder-имён.
     /// Тип-ключевой факт (R58/R1): не зависит от области видимости места проверки.
     std::unordered_map<TypeId, std::unordered_set<std::string>> m_typeOperators;
+    /// Индекс конструкторов объявления: `TypeId` владельца → `DeclId` конструкторов в
+    /// порядке объявления. Единственный источник набора конструкторов; очищается reset().
+    std::unordered_map<TypeId, std::vector<CallableId>> m_constructors;
 };
 
 } // namespace trust

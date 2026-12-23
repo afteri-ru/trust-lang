@@ -176,6 +176,10 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
         //    приведений и типовые аргументы должны быть валидны и согласованы по арности.
         if (node.kind() == ParserToken::Kind::CallExpr) {
             const auto& call = static_cast<const CallExpr&>(node);
+            if (!isValidCallAxes(call.selection.axes)) {
+                fail("CallExpr::selection.axes is an invalid syntax/callee-kind combination (R68)");
+                return;
+            }
             if (call.selection.effectiveSignature != INVALID_TYPE_ID &&
                 types.store().getTypeDataAs<FunctionTypeData>(call.selection.effectiveSignature) == nullptr) {
                 fail("CallExpr::selection.effectiveSignature is not an interned function type");
@@ -301,6 +305,10 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
         //     конверсия идентифицируются `selection.callee` (R68).
         if (node.is<DictLiteralNode>()) {
             const auto& dict = *node.as<DictLiteralNode>();
+            if (!isValidCallAxes(dict.selection.axes)) {
+                fail("DictLiteralNode::selection.axes is an invalid syntax/callee-kind combination (R68)");
+                return;
+            }
             const bool chosen = isExplicitTemplateCall(dict.selection.axes) || isMemberConversionCall(dict.selection.axes) ||
                                 dict.selection.effectiveSignature != INVALID_TYPE_ID;
             if (chosen && !dict.selection.callee.isValid()) {

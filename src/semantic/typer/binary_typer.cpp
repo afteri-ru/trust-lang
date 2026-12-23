@@ -1356,7 +1356,7 @@ TypeId BinaryTyper::typeLogicalNot(Binary& b) {
     if (const std::optional<LogicalConversionResolution> res = resolveLogicalConversion(m_actx, rt)) {
         if (res->form == LogicalConversion::UserConversion) {
             // R68: вызов объявленной конверсии идентифицируется `DeclId` члена-конверсии.
-            applyCallSelection(b, res->decl, res->signature, CallAxes{CallSyntax::kDirect, CallCalleeKind::kConversion}, res->methodOwner);
+            applyCallSelection(b, res->decl, res->signature, conversionCallAxes(), res->methodOwner);
         }
         return succeed(res->form);
     }

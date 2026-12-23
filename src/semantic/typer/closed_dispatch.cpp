@@ -26,21 +26,6 @@ namespace trust::semantic {
 
 namespace {
 
-std::vector<TypeId> castsFor(const TypeReadModel& reg, std::span<const CallArgSite> argSites, const FunctionTypeData& fd, std::size_t paramOffset) {
-    std::vector<TypeId> casts;
-    casts.reserve(argSites.size());
-    for (std::size_t i = 0; i < argSites.size(); ++i) {
-        const std::size_t pi = paramOffset + i;
-        const TypeId param = pi < fd.paramTypes.size() ? fd.paramTypes[pi] : fd.variadicType;
-        if (param == INVALID_TYPE_ID || argSites[i].type == INVALID_TYPE_ID || reg.identity().sameSemanticType(argSites[i].type, param)) {
-            casts.push_back(INVALID_TYPE_ID);
-        } else {
-            casts.push_back(callArgCastTarget(reg, param));
-        }
-    }
-    return casts;
-}
-
 /// Разрешить реализацию (член типа либо type-scope расширение) для типа-альтернативы тем же
 /// `resolveCall` (без диагностик — решение принимает планировщик). Кандидаты — один набор:
 /// члены типа и видимые type-scope расширения; `@[supersede@]` побеждает заменяемый член.
@@ -61,32 +46,20 @@ std::optional<RuntimeDispatchAlternative> resolveAlternative(AnalysisContext& ac
     CallArgs memberArgs;
     memberArgs.args.assign(argSites.begin(), argSites.end());
     std::vector<TypeId> methodSigs;
-    MethodRef methodRef{};
     if (haveMethod) {
         methodSigs = effectiveMethodSignatures(tsys, alt, *info);
-        methodRef = *info;
     }
-    CallCandidateSet candidateSet =
-        memberUnionExtensionCandidates(reg, haveMethod ? &methodRef : nullptr, methodSigs, reg.store().desugaredTypeId(alt),
-                                       haveMethod ? methodImplicitObject(reg, info->owner, reg.store().desugaredTypeId(alt)) : ImplicitObject{},
-                                       CallAxes{CallSyntax::kDot, CallCalleeKind::kFunction}, haveMethod ? &memberArgs : nullptr, extSet, /*extArgs=*/nullptr);
-    if (candidateSet.empty()) {
-        return std::nullopt;
-    }
-    std::vector<const AstNodeBase*> boundDecls;
-    if (haveMethod) {
-        appendBoundDeclarations(actx, *info, boundDecls);
-    }
-    for (const ExtensionCandidate& candidate : extSet.entries) {
-        boundDecls.push_back(candidate.declarationScope);
-    }
-    BoundExtensionScope scope(actx, std::move(boundDecls));
-    const BoundFreeExtensionProvider provider = scope.provider();
-    CallSite site;
-    site.expectedReturn = expectedReturn;
-    site.args.args = fullArgs;
-    site.emitDiagnostics = false;
-    const CallOutcome outcome = resolveCallSite(actx, site, candidateSet.entries, provider);
+    CallArgs fullCallArgs;
+    fullCallArgs.args = fullArgs;
+    const CallSite site =
+        makeCallSite(std::move(fullCallArgs), CallSiteSpec{MapperRange{}, {}, expectedReturn, nullptr, /*bindArguments=*/false, /*emitDiagnostics=*/false});
+    const MethodRef* method = haveMethod ? &*info : nullptr;
+    const std::span<const TypeId> methodSigSpan = haveMethod ? std::span<const TypeId>(methodSigs) : std::span<const TypeId>{};
+    const ImplicitObject implicitObject = haveMethod ? methodImplicitObject(reg, info->owner, reg.store().desugaredTypeId(alt)) : ImplicitObject{};
+    // ЕДИНЫЙ путь member-формы (R65/R2): тот же сборщик набора `member ∪ extension` и тот же
+    // definition-site провайдер, что у обычного вызова метода.
+    const CallOutcome outcome = resolveMemberExtensionCallSite(actx, site, method, methodSigSpan, reg.store().desugaredTypeId(alt), implicitObject,
+                                                               dotFunctionAxes(), haveMethod ? &memberArgs : nullptr, extSet, /*extArgs=*/nullptr);
     if (!outcome.resolved()) {
         return std::nullopt;
     }
@@ -95,23 +68,28 @@ std::optional<RuntimeDispatchAlternative> resolveAlternative(AnalysisContext& ac
     if (fd == nullptr) {
         return std::nullopt;
     }
+    // Не-const нативная ссылка в параметре альтернативы: декларированные параметры идут с 0
+    // (member) либо с 1 (free-extension: получатель — параметр 0).
+    const bool memberChosen = outcome.methodOwner != INVALID_TYPE_ID;
+    checkNonConstNativeRefArgumentsFrom(actx, chosen, memberChosen ? 0u : 1u, argSites.size(),
+                                        [&](std::size_t i) -> const AstNodeBase* { return i < argSites.size() ? argSites[i].node : nullptr; });
     RuntimeDispatchAlternative out;
     out.alternative = alt;
     out.signature = chosen;
-    out.axes = CallAxes{CallSyntax::kDot, CallCalleeKind::kFunction};
+    out.axes = outcome.axes;
     if (outcome.methodOwner != INVALID_TYPE_ID) {
-        out.methodOwner = info->owner;
+        out.methodOwner = outcome.methodOwner;
         out.decl = outcome.decl;
-        out.resolution.setArgumentCasts(castsFor(reg, argSites, *fd, /*paramOffset=*/0));
+        out.resolution.setArgumentCasts(buildArgumentCasts(reg, *fd, argSites.size(), /*paramOffset=*/0));
     } else {
         out.decl = outcome.decl;
-        out.resolution.setArgumentCasts(castsFor(reg, argSites, *fd, /*paramOffset=*/1));
+        out.resolution.setArgumentCasts(buildArgumentCasts(reg, *fd, argSites.size(), /*paramOffset=*/1));
     }
     EXPECT(out.decl.isValid() && "runtime dispatch alternative: declaration identity is missing");
     if (!out.decl.isValid()) {
         return std::nullopt;
     }
-    writeCallResolutionFacts(out.resolution, outcome, callResolutionFactPolicy(reg, reg.callables(), outcome));
+    writeCallResolutionFacts(out.resolution, outcome, callResolutionFactPolicy(reg, outcome));
     return out;
 }
 

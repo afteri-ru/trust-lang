@@ -12,6 +12,7 @@
 #include "semantic/decl/exported_signature_check.hpp"
 #include "semantic/typer/call_binding.hpp"
 #include "semantic/typer/operator_check.hpp"
+#include "types/call/method_signatures.hpp"
 #include "session/context.hpp"
 #include "ast/token.hpp"
 #include "types/types.hpp"

@@ -186,6 +186,12 @@ class SymbolTable {
     /// прогоне — экспорт-поверхность модуля объявления.
     const Symbol* resolveInDeclarationScope(const AstNodeBase* decl, std::string_view name) const;
 
+    /// Член type-scope области типа (`Type:: { f(...) }`, R65): ЕДИНЫЙ владелец кодека ключа
+    /// `<typeScopeNamespace>::<memberName>`. Резолв идёт в области объявления типа-владельца
+    /// (`ownerDecl`); без узла объявления (импортированный тип) — в активной области по
+    /// квалифицированному ключу. Потребители не склеивают квалифицированное имя сами.
+    const Symbol* resolveTypeScopeMember(const AstNodeBase* ownerDecl, std::string_view typeScopeNamespace, std::string_view memberName) const;
+
     /// Найти имя так, как его связал сайт импорта модуля @p module: имя обязано быть
     /// экспортом ЭТОГО модуля и видимым на текущем сайте (маски, M1). `maskBypass=true`
     /// дополнительно находит имена, скрытые маской сайта — ТОЛЬКО для точной диагностики,

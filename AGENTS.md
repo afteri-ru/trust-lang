@@ -207,6 +207,23 @@ Rules: the switch is TEMPORARY and explicit — leaving it ON in a finished stag
 a permanent "skip tests" default is forbidden (§10). Intermediate red build/test is allowed
 only inside the stage boundaries (see the consistency-break exception in `.clinerules/TASK.md`).
 
+#### 10.2 No partial stage completion (ledger полноты согласованного скоупа)
+
+**Согласованный скоуп закрывается по пунктам, а не по факту зелёной сборки.**
+
+- Согласованный скоуп в `.tasklog/<taskid>.md` — нумерованный checklist проверяемых пунктов.
+  Для каждого пункта ведётся статус `DONE` (с доказательством: файл/символ/тест/команда),
+  `REJECTED` (только явное решение пользователя) или `OPEN` (что осталось и почему).
+- Definition of Done этапа закрыт только когда ВСЕ его пункты `DONE`/`REJECTED`;
+  частично реализованный этап имеет `OPEN` и не числится выполненным.
+- Задача НЕ завершена при наличии `OPEN`-пункта в согласованном скоупе. Зелёные
+  `_build/trust-build.sh` и `run_tests` — необходимое, но недостаточное условие.
+- Остаток нельзя молча исключить, переформулировать как выполненное или отложить в backlog
+  без явного согласия пользователя: он либо устраняется, либо пункт переоткрывается (`OPEN`).
+- FINAL-аудит проверяет каждый пункт по фактическому коду и тестам, а не по тексту плана;
+  найденный остаток блокирует завершение задачи. AUTONOMY не отменяет полноту согласованного
+  скоупа: автономные решения касаются способа выполнения, а не подмены/отбрасывания пунктов.
+
 - Tests **MUST** never be silently skipped - missing test infrastructure (GTest, lit, python3, etc.) is a **BUILD FAILURE, not a silent skip or GTEST_SKIP()**.
 - Do not delete generated/output files unless asked.
 - All tests **MUST** be executed with a timeout (e.g., via `timeout` command) to prevent infinite loops or resource exhaustion.

@@ -22,6 +22,7 @@
 - **⚠ `ScopeStack` persistent:** `pop()` закрывает скоуп, но не удаляет объявления; `Symbol*` переживает
   `pop()`/move. Вход/выход — только `enterScope`/`exitScope`.
 - **⚠ Definition-site резолв (R66):** `SymbolTable::resolveInDeclarationScope(decl, name)` — направленный read-only резолв в лексической области объявления: `ScopeStack::enclosingScopeOf` (родитель скоупа-создателя `decl`, иначе узел символа) + `LookupCursor` (временный путь в `ScopeStack::m_lookupOverride`; `lookupDepth/lookupAt/lookupNodeAt`), для импортированного объявления без скоупа в прогоне — экспорт-поверхность модуля объявления. Второго резолвера/хранилища нет.
+- **⚠ Ключ type-scope члена (`Type:: { f(...) }`, R65/R5):** `<typeScopeNamespace>::<memberName>` кодирует ЕДИНЫЙ владелец `SymbolTable::resolveTypeScopeMember(ownerDecl, typeScopeNamespace, memberName)` (область объявления типа-владельца; без узла — активная область). Потребители (`extension_lookup`, `bound_extensions`) передают область+короткое имя, а не склеивают квалифицированное имя (R1).
 - **⚠ Экспорт-поверхность, forward→определение и канон объявления — `decl/MEMORY.md`;** привязка сайта
   импорта, `ImportSite`, `using`, namespace-алиасы и неоднозначность — `import/MEMORY.md`. Правило
   видимости — `types/names.hpp`; перегрузка — `types/call.hpp`.

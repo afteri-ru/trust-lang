@@ -411,7 +411,6 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticError6, 12171, "{}")                                                                                                                             \
     M(SemanticError7, 12172, "{}")                                                                                                                             \
     M(SemanticError8, 12173, "{}")                                                                                                                             \
-    M(SemanticError9, 12174, "{}")                                                                                                                             \
     M(SemanticExpansion, 12175, "expansion of '... <source>' is not implemented in this position")                                                             \
     M(SemanticExported, 12176, "exported {} uses file-private type '{}'")                                                                                      \
     M(SemanticExtended, 12177, "extended name search cannot be cancelled: it ends with the current scope; use a nested block to limit it")                     \
@@ -764,10 +763,8 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticCannotDeduceTemplateParametersFor, 12488, "cannot deduce template parameters for {} from the call arguments")                                    \
     M(SemanticCannotDeduceThe, 12489, "cannot deduce the parameter type from the type set bound of {} (the argument's type is not fixed)")                     \
     M(SemanticCannotInstantiate, 12490, "cannot instantiate the result of {}: a type parameter pack is not allowed in a single-type position")                 \
-    M(SemanticError1, 12491, "{}")                                                                                                                             \
     M(SemanticImplementationClass, 12492, "implementation class is only valid for reference kinds 'shared'/'weak', got '{}'")                                  \
     M(SemanticImplementationClassRequires, 12493, "implementation class requires an explicit access policy (2nd argument), got kind '{}'")                     \
-    M(SemanticMatching, 12494, "{}: {} matching candidates")                                                                                                   \
     M(SemanticMemberOf, 12495, "member '{}' of '{}' is {}")                                                                                                    \
     M(SemanticNoMatchingOverloadFor, 12496, "no matching overload for {} after argument binding")                                                              \
     M(SemanticNoMatchingOverloadForWith, 12497, "no matching overload for {} with {} argument(s)")                                                             \

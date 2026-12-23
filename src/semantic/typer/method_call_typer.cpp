@@ -4,7 +4,6 @@
 #include "semantic/typer/bound_extensions.hpp"
 #include "semantic/typer/closed_dispatch.hpp"
 #include "semantic/typer/call_typer.hpp"
-#include "semantic/typer/container_typer.hpp"
 #include "semantic/typer/member_access.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/typer/ellipsis.hpp"
@@ -68,17 +67,14 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
     const TypeId objType = leftIsTypeName ? reg.read().store().desugaredTypeId(leftIdent->resolvedTypeId)
                                           : (n.m_left ? reg.read().store().desugaredTypeId(m_actx.facts().exprType(*n.m_left)) : INVALID_TYPE_ID);
     if (objType == INVALID_TYPE_ID) {
-        // Тип объекта неизвестен (напр. Any) - сигнатуру метода получить нельзя; многоточие не может
-        // быть раскрыто (кодогенерация не должна получить нераскрытое многоточие).
+        // Тип объекта неизвестен (ошибка уже диагностирована выше): fail-closed — результат
+        // INVALID (R9), без тихого `Any`; многоточие не может быть раскрыто.
         if (einfo.form != EllipsisForm::None) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallArgumentsNumber, call.range());
-            discardEllipsisElements(*call.m_args, false);
-            m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
-            return;
+            discardCallEllipsisElements(call);
         }
-        // Не можем проверить метод; типизируем как Any.
-        n.resultType = n.commonType = QualType::fromTypeId(m_actx.ctx().readTypes().getType(type_generic::Any));
-        m_actx.facts().setExprState(&n, n.resultType);
+        n.resultType = n.commonType = QualType{};
+        m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
     }
     // Тип объекта сохраняем в lhsType (для кодгена: нативное имя метода через findMethodInfo и
@@ -89,9 +85,7 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
     if (isUnionBoundParam(reg.read(), objType)) {
         // Объединение веток: единственного источника членов нет (и в C++ его не выразить).
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannot, n.range(), std::string(reg.read().printer().typeNameOf(objType)));
-        if (call.m_args) {
-            discardEllipsisElements(*call.m_args, false);
-        }
+        discardCallEllipsisElements(call);
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
     }
@@ -115,11 +109,13 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
         methodInfo = reg.read().methods().findMethodInfo(memberView, mname);
     }
     ExtensionReceiverRejection receiverRejection;
-    if (!methodInfo && !leftIsTypeName) {
-        // Свободная функция/расширение через `.`: лексический поиск (R65), до `_dot_`-fallback.
-        const CallTyper::ExtensionCallState ext = m_call.typeExtensionCall(n, call, mname, objType, expectedReturn, &receiverRejection);
-        if (ext == CallTyper::ExtensionCallState::kResolved) {
-            const TypeId extResult = m_actx.facts().exprType(call);
+    if (!methodInfo) {
+        // R65: свободное расширение через `.` — тот же единый путь (member-набор пуст), до `_dot_`.
+        ExtensionCandidateSet extensionSet{};
+        const bool hasExtension = !leftIsTypeName && collectExtensionCandidates(m_actx, mname, objType, extensionSet, &receiverRejection);
+        if (hasExtension) {
+            const TypeId extResult = resolveInstanceMethodFacts(call, n.m_left.get(), objType, nullptr, mname, /*staticAccess=*/false, dotFunctionAxes(),
+                                                                expectedReturn, n.m_left, &einfo, &extensionSet);
             if (extResult == INVALID_TYPE_ID) {
                 m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
                 return;
@@ -128,56 +124,48 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
             m_actx.facts().setExprType(&n, extResult);
             return;
         }
-        if (ext == CallTyper::ExtensionCallState::kFailed) {
-            m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
-            return;
-        }
-        // Fallback перегружаемого `.`: `_dot_(name: StrChar): T` при отсутствии обычного метода.
-        const semantic::DotOperatorResolution dot = semantic::resolveDotOperator(m_actx, objType, mname, n.range());
-        if (dot.state != semantic::DotOperatorState::kNotDeclared) {
-            if (dot.state != semantic::DotOperatorState::kResolved) {
-                if (call.m_args) {
-                    discardEllipsisElements(*call.m_args, false);
+        if (!leftIsTypeName) {
+            // Fallback перегружаемого `.`: `_dot_(name: StrChar): T` при отсутствии обычного метода.
+            const semantic::DotOperatorResolution dot = semantic::resolveDotOperator(m_actx, objType, mname, n.range());
+            if (dot.state != semantic::DotOperatorState::kNotDeclared) {
+                if (dot.state != semantic::DotOperatorState::kResolved) {
+                    discardCallEllipsisElements(call);
+                    m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+                    return;
                 }
-                m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
-                return;
-            }
-            const TypeReadModel& dotRead = m_actx.ctx().readTypes();
-            const TypeId dotResultC = dotRead.store().desugaredTypeId(dot.resolved.returnType);
-            const auto* dotFd = dotRead.store().getTypeDataAs<FunctionTypeData>(dotResultC);
-            if (dotFd == nullptr) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDotOperatorNotCallable, n.range(),
-                                                std::string(dotRead.printer().typeNameOf(objType)), std::string(dotRead.printer().typeNameOf(dotResultC)),
-                                                mname);
-                if (call.m_args) {
-                    discardEllipsisElements(*call.m_args, false);
+                const TypeReadModel& dotRead = m_actx.ctx().readTypes();
+                const TypeId dotResultC = dotRead.store().desugaredTypeId(dot.resolved.returnType);
+                const auto* dotFd = dotRead.store().getTypeDataAs<FunctionTypeData>(dotResultC);
+                if (dotFd == nullptr) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDotOperatorNotCallable, n.range(),
+                                                    std::string(dotRead.printer().typeNameOf(objType)), std::string(dotRead.printer().typeNameOf(dotResultC)),
+                                                    mname);
+                    discardCallEllipsisElements(call);
+                    m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+                    return;
                 }
-                m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+                if (einfo.form != EllipsisForm::None) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEllipsis, call.range(), "call of operator '.' result");
+                    discardCallEllipsisElements(call);
+                    m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+                    return;
+                }
+                semantic::applyResolvedOperator(n, dot.resolved);
+                n.lhsType = QualType::fromTypeId(objType);
+                // Вызов результата `_dot_` — вызов синтетического call-operator'а функционального типа
+                // (`:Function`): идентичность — детерминированный id сигнатуры.
+                const DeclId dotCallOp = builtinCallOperatorDeclId(dotRead.identity(), dotResultC);
+                m_call.typeFunctionValueCall(call, *dotFd, nullptr, dotCallOp, dotResultC);
+                const TypeId callResult = m_actx.facts().exprType(call);
+                if (callResult == INVALID_TYPE_ID) {
+                    m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+                    return;
+                }
+                n.resultType = n.commonType = QualType::fromTypeId(callResult);
+                m_actx.facts().setExprType(&n, callResult);
                 return;
             }
-            if (einfo.form != EllipsisForm::None) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEllipsis, call.range(), "call of operator '.' result");
-                discardEllipsisElements(*call.m_args, false);
-                m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
-                return;
-            }
-            semantic::applyResolvedOperator(n, dot.resolved);
-            n.lhsType = QualType::fromTypeId(objType);
-            // Вызов результата `_dot_` — вызов синтетического call-operator'а функционального типа
-            // (`:Function`): идентичность — детерминированный id сигнатуры.
-            const DeclId dotCallOp = builtinCallOperatorDeclId(dotRead.identity(), dotResultC);
-            m_call.typeFunctionValueCall(call, *dotFd, nullptr, dotCallOp, dotResultC);
-            const TypeId callResult = m_actx.facts().exprType(call);
-            if (callResult == INVALID_TYPE_ID) {
-                m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
-                return;
-            }
-            n.resultType = n.commonType = QualType::fromTypeId(callResult);
-            m_actx.facts().setExprType(&n, callResult);
-            return;
         }
-    }
-    if (!methodInfo) {
         // R67: статическая неопределённость типа получателя. Закрытое множество (Variant,
         // набор-значение, замкнутая trust-иерархия) — план выбора по индексу/динамическому типу;
         // открытое (:Any/типовой параметр) — fail-closed диагностика с отсылкой к `match`/касту.
@@ -189,9 +177,7 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
             return;
         }
         if (dispatch.status == semantic::ClosedDispatchStatus::kFailed) {
-            if (call.m_args) {
-                discardEllipsisElements(*call.m_args, false);
-            }
+            discardCallEllipsisElements(call);
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return;
         }
@@ -204,15 +190,13 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
             const std::string tname = std::string(reg.read().printer().typeNameOf(objType));
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeHasNo, n.range(), tname, mname);
         }
-        if (call.m_args) {
-            discardEllipsisElements(*call.m_args, false);
-        }
+        discardCallEllipsisElements(call);
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
     }
-    const CallAxes methodAxes =
-        staticAccess ? CallAxes{CallSyntax::kQualifiedStatic, CallCalleeKind::kFunction} : CallAxes{CallSyntax::kDot, CallCalleeKind::kFunction};
-    const TypeId resultType = resolveInstanceMethodFacts(call, n.m_left.get(), objType, *methodInfo, mname, staticAccess, methodAxes, expectedReturn, n.m_left);
+    const CallAxes methodAxes = staticAccess ? qualifiedStaticAxes() : dotFunctionAxes();
+    const TypeId resultType =
+        resolveInstanceMethodFacts(call, n.m_left.get(), objType, &*methodInfo, mname, staticAccess, methodAxes, expectedReturn, n.m_left, &einfo);
     if (resultType == INVALID_TYPE_ID) {
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
@@ -223,8 +207,8 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
 
 void MethodCallTyper::typeImplicitMemberCall(CallExpr& call, TypeId owner, const MethodRef& methodInfo, TypeId expectedReturn) {
     const std::string mname(methodInfo.key.name);
-    const TypeId resultType = resolveInstanceMethodFacts(call, /*receiverNode=*/nullptr, owner, methodInfo, mname,
-                                                         /*staticAccess=*/false, CallAxes{CallSyntax::kDirect, CallCalleeKind::kFunction}, expectedReturn);
+    const TypeId resultType = resolveInstanceMethodFacts(call, /*receiverNode=*/nullptr, owner, &methodInfo, mname,
+                                                         /*staticAccess=*/false, directFunctionAxes(), expectedReturn);
     if (resultType == INVALID_TYPE_ID) {
         m_actx.facts().setExprType(&call, INVALID_TYPE_ID);
         return;
@@ -241,9 +225,8 @@ void MethodCallTyper::typeExplicitInstanceCall(CallExpr& call, const AstNodeBase
         return;
     }
     const std::string mname(methodInfo.key.name);
-    const TypeId resultType =
-        resolveInstanceMethodFacts(call, receiverNode, receiverCanon, methodInfo, mname,
-                                   /*staticAccess=*/false, CallAxes{CallSyntax::kExplicitInstance, CallCalleeKind::kFunction}, expectedReturn);
+    const TypeId resultType = resolveInstanceMethodFacts(call, receiverNode, receiverCanon, &methodInfo, mname,
+                                                         /*staticAccess=*/false, explicitInstanceAxes(), expectedReturn);
     if (resultType == INVALID_TYPE_ID) {
         m_actx.facts().setExprType(&call, INVALID_TYPE_ID);
         return;
@@ -251,13 +234,15 @@ void MethodCallTyper::typeExplicitInstanceCall(CallExpr& call, const AstNodeBase
     m_actx.facts().setExprType(&call, resultType);
 }
 
-TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNodeBase* receiverNode, TypeId receiverType, const MethodRef& methodInfo,
+TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNodeBase* receiverNode, TypeId receiverType, const MethodRef* methodInfoPtr,
                                                    std::string_view mname, bool staticAccess, CallAxes callerAxes, TypeId expectedReturn,
-                                                   const AstNodePtr& receiverOwner) {
+                                                   const AstNodePtr& receiverOwner, const EllipsisInfo* precomputedEllipsis,
+                                                   const ExtensionCandidateSet* precomputedExtensions) {
     TypeSystem& reg = m_actx.registry();
-    const TypeId memberView = boundViewOf(reg.read(), receiverType);
+    const TypeReadModel& read = reg.read();
+    const TypeId memberView = boundViewOf(read, receiverType);
     const std::string mnameStr(mname);
-    const std::string typeLabel = std::string(reg.read().printer().typeNameOf(receiverType));
+    const std::string typeLabel = std::string(read.printer().typeNameOf(receiverType));
     // Явная instance-форма `X::m(x, args)`: получатель — синтаксический аргумент 0
     // (`explicitInstanceReceiver`), НЕ входит в объявленные параметры; они идут с позиции 0.
     const bool explicitReceiver = callerAxes.syntax == CallSyntax::kExplicitInstance && call.m_args.has_value() && !call.m_args->empty();
@@ -270,231 +255,270 @@ TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNode
         }
     }
     std::vector<AstNodePtr>& rawArgs = explicitReceiver ? declaredArgs : (call.m_args ? *call.m_args : emptyArgs);
-    const EllipsisInfo einfo = scanCallEllipsis(rawArgs);
-    // Неявный объект member-формы — единый компонент ранжирования (не slot 0 `arguments`).
-    const ImplicitObject methodIo = methodImplicitObject(reg.read(), methodInfo.owner, memberView);
-    // C++-доступ: private/protected метод доступен только из тела владельца (protected — и его
-    // наследников). Перегрузки одного имени делят уровень объявления — берём первый слот.
-    if (!methodInfo.entries.empty()) {
-        checkMemberAccess(m_actx, call.range(), methodInfo.owner, receiverType, methodInfo.entries.front().access, mname);
-    }
-    // Const-корректность (11.0b): мутирующий (не-const) МЕТОД TRUST-типа на const-получателе
-    // невыразим в C++ (эмитировалось `(a).bump()` от const-объекта = невалидный C++). Нативные
-    // методы не проверяем: trust-интерфейс может не нести `^`, а фактический C++-метод — const.
-    if (!staticAccess && !methodInfo.isNative && receiverNode != nullptr && !methodInfo.key.isConst && m_actx.facts().exprState(*receiverNode).isConst()) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConstMethodMutatingCall, call.range(), mnameStr);
-    }
-    // МЕТОД - НАБОР сигнатур (перегрузки). Эффективные сигнатуры (подстановка T→Elem для
-    // контейнеров и типовых аргументов native-template) строит ЕДИНЫЙ примитив слоя types.
-    // C++-суффикс метода берётся из methodInfo->entries по индексу кандидата: у инстанса
-    // record-шаблона suffixes скопированы с шаблона (методы - те же объявления), поэтому
-    // совпадают с именем члена в C++.
-    const TypeId canonicalObj = reg.read().store().desugaredTypeId(receiverType);
-    if (const auto instance = reg.read().store().instanceOf(canonicalObj); instance.has_value()) {
-        const auto tmplMethods = reg.read().methods().findMethodInfo(instance->templateOf, mnameStr);
-        EXPECT(tmplMethods.has_value() && tmplMethods->entries.size() == methodInfo.entries.size() &&
-               "method set of a record template instance must be declared on its template");
-    }
-    std::vector<TypeId> sigs = effectiveMethodSignatures(reg, memberView, methodInfo);
-    // Shape-зависимые tensor-методы (R68: запись `Callable` с `signatureDependent`): конкретную
-    // сигнатуру вычисляет единый вычислитель по статической форме получателя и аргументам.
-    // Выбор кандидата и запись `CallSelection` — общий путь ниже (`resolveCall`).
-    {
-        const std::vector<CallArgSite> methodArgSites = collectCallArgSites(m_actx, rawArgs);
-        std::vector<TypeId> methodArgTypes;
-        methodArgTypes.reserve(methodArgSites.size());
-        std::vector<const AstNodeBase*> methodArgNodes;
-        methodArgNodes.reserve(methodArgSites.size());
-        for (const CallArgSite& arg : methodArgSites) {
-            methodArgTypes.push_back(arg.type);
-            methodArgNodes.push_back(arg.node);
+    const bool memberPresent = methodInfoPtr != nullptr;
+    std::vector<TypeId> sigs;
+    ImplicitObject methodIo{};
+    if (memberPresent) {
+        const MethodRef& methodInfo = *methodInfoPtr;
+        methodIo = methodImplicitObject(read, methodInfo.owner, memberView);
+        // C++-доступ: private/protected метод доступен только из тела владельца (protected — и его
+        // наследников). Перегрузки одного имени делят уровень объявления — берём первый слот.
+        if (!methodInfo.entries.empty()) {
+            checkMemberAccess(m_actx, call.range(), methodInfo.owner, receiverType, methodInfo.entries.front().access, mname);
         }
-        for (std::size_t i = 0; i < methodInfo.entries.size() && i < sigs.size(); ++i) {
-            if (!methodInfo.entries[i].signatureDependent) {
-                continue;
+        // Const-корректность: мутирующий (не-const) МЕТОД TRUST-типа на const-получателе невыразим в C++.
+        // Нативные методы не проверяем: trust-интерфейс может не нести `^`, а фактический C++-метод — const.
+        if (!staticAccess && !methodInfo.isNative && receiverNode != nullptr && !methodInfo.key.isConst && m_actx.facts().exprState(*receiverNode).isConst()) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConstMethodMutatingCall, call.range(), mnameStr);
+        }
+        // МЕТОД - НАБОР сигнатур (перегрузки). Эффективные сигнатуры строит ЕДИНЫЙ примитив слоя types.
+        const TypeId canonicalObj = read.store().desugaredTypeId(receiverType);
+        if (const auto instance = read.store().instanceOf(canonicalObj); instance.has_value()) {
+            const auto tmplMethods = read.methods().findMethodInfo(instance->templateOf, mnameStr);
+            EXPECT(tmplMethods.has_value() && tmplMethods->entries.size() == methodInfo.entries.size() &&
+                   "method set of a record template instance must be declared on its template");
+        }
+        sigs = effectiveMethodSignatures(reg, memberView, methodInfo);
+        // Shape-зависимые tensor-методы (R68: запись `Callable` с `signatureDependent`): конкретную
+        // сигнатуру вычисляет единый вычислитель по статической форме получателя и аргументам.
+        {
+            const std::vector<CallArgSite> methodArgSites = collectCallArgSites(m_actx, rawArgs);
+            std::vector<TypeId> methodArgTypes;
+            methodArgTypes.reserve(methodArgSites.size());
+            std::vector<const AstNodeBase*> methodArgNodes;
+            methodArgNodes.reserve(methodArgSites.size());
+            for (const CallArgSite& arg : methodArgSites) {
+                methodArgTypes.push_back(arg.type);
+                methodArgNodes.push_back(arg.node);
             }
-            const std::optional<TensorMethodId> tensorMethod = tensorMethodIdOfDecl(methodInfo.entries[i].decl);
-            EXPECT(tensorMethod.has_value() && "signature-dependent method declaration must be a catalogued tensor method (R68)");
-            if (!tensorMethod.has_value()) {
-                return INVALID_TYPE_ID;
+            for (std::size_t i = 0; i < methodInfo.entries.size() && i < sigs.size(); ++i) {
+                if (!methodInfo.entries[i].signatureDependent) {
+                    continue;
+                }
+                const std::optional<TensorMethodId> tensorMethod = tensorMethodIdOfDecl(methodInfo.entries[i].decl);
+                EXPECT(tensorMethod.has_value() && "signature-dependent method declaration must be a catalogued tensor method (R68)");
+                if (!tensorMethod.has_value()) {
+                    return INVALID_TYPE_ID;
+                }
+                const TensorMethodSignatureResult computed =
+                    resolveTensorMethodSignature(m_actx, call, receiverType, *tensorMethod, methodArgTypes, methodArgNodes);
+                if (!computed.ok()) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError5, computed.errorRange, computed.errorText);
+                    return INVALID_TYPE_ID;
+                }
+                sigs[i] = computed.effectiveSignature;
             }
-            const TensorMethodSignatureResult computed =
-                resolveTensorMethodSignature(m_actx, call, receiverType, *tensorMethod, methodArgTypes, methodArgNodes);
-            if (!computed.ok()) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError5, computed.errorRange, computed.errorText);
-                return INVALID_TYPE_ID;
-            }
-            sigs[i] = computed.effectiveSignature;
+        }
+        if (read.store().isNativeTemplateType(receiverType) && std::find(sigs.begin(), sigs.end(), INVALID_TYPE_ID) != sigs.end()) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOf, call.range(), mnameStr, typeLabel);
+            return INVALID_TYPE_ID;
         }
     }
-    if (reg.read().store().isNativeTemplateType(receiverType) && std::find(sigs.begin(), sigs.end(), INVALID_TYPE_ID) != sigs.end()) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOf, call.range(), mnameStr, typeLabel);
-        return INVALID_TYPE_ID;
+    // R65: type-scope расширения — часть ЕДИНОГО набора кандидатов `x.f(y)` (member ∪ extension).
+    ExtensionCandidateSet extSet{};
+    if (precomputedExtensions != nullptr) {
+        extSet = *precomputedExtensions;
+    } else if (!staticAccess && !explicitReceiver && receiverOwner != nullptr) {
+        (void)collectExtensionCandidates(m_actx, mnameStr, receiverType, extSet);
     }
-    // R66: кандидаты type-scope расширений для границ типовых параметров метода — из лексической
-    // области объявления ограниченной сущности (definition-site).
-    BoundExtensionScope boundScope = BoundExtensionScope::forMethod(m_actx, methodInfo);
-    const BoundFreeExtensionProvider boundFreeExtensions = boundScope.provider();
-    const auto discardArgsEllipsis = [&]() {
-        discardEllipsisElements(rawArgs, false);
-        if (explicitReceiver && call.m_args) {
-            discardEllipsisElements(*call.m_args, false);
-        }
-    };
-    const bool hasEllipsis = (einfo.form != EllipsisForm::None);
-    TypeId funcType = INVALID_TYPE_ID;
-    bool bindingDone = false;
-    bool anyDefaults = false;
-    for (std::size_t i = 0; i < sigs.size(); ++i) {
-        if (const CallableParamInfo* info = methodParamInfoAt(methodInfo, i); info != nullptr && info->hasAnyDefault()) {
+    const bool extPresent = !extSet.entries.empty();
+    const EllipsisInfo einfo = precomputedEllipsis != nullptr ? *precomputedEllipsis : scanCallEllipsis(rawArgs);
+    const bool hasEllipsis = einfo.form != EllipsisForm::None;
+    const auto discardRawEllipsis = [&]() { discardCallEllipsisElements(rawArgs, call); };
+    bool anyDefaults = memberPresent && methodHasAnyDefault(*methodInfoPtr);
+    for (const ExtensionCandidate& entry : extSet.entries) {
+        if (entry.overload != nullptr && entry.overload->params.hasAnyDefault()) {
             anyDefaults = true;
             break;
         }
     }
     const bool named = ast::hasNamedArguments(rawArgs);
-    std::optional<std::size_t> chosenSourceIndex;
-    bool selectionWritten = false;
-    // R65 (единый набор кандидатов `x.f(y)` = члены типа ∪ type-scope расширения из области имени
-    // типа). Обычные свободные функции через точку не вызываются. Явное расширение с `@[supersede@]`
-    // получает уровень `kSupersede` и побеждает заменяемый член; прочие кандидаты ранжируются
-    // обычным overload resolution. Только точечная форма без ellipsis.
-    if (!staticAccess && !explicitReceiver && !hasEllipsis) {
-        ExtensionCandidateSet extSet{};
-        if (collectExtensionCandidates(m_actx, mnameStr, receiverType, extSet)) {
-            std::vector<const AstNodeBase*> boundDecls;
-            appendBoundDeclarations(m_actx, methodInfo, boundDecls);
-            for (const ExtensionCandidate& candidate : extSet.entries) {
-                boundDecls.push_back(candidate.declarationScope);
-            }
-            BoundExtensionScope unifiedBoundScope(m_actx, std::move(boundDecls));
-            const BoundFreeExtensionProvider unifiedProvider = unifiedBoundScope.provider();
-            const std::string whatMember = std::format("method '{}' of type '{}'", mnameStr, typeLabel);
-            const std::string whatExt = std::format("function '{}'", mnameStr);
-            const std::vector<CallArgSite> argSites = collectCallArgSites(m_actx, rawArgs);
-            std::vector<AstNodePtr> fullRawArgs;
-            fullRawArgs.reserve(1 + rawArgs.size());
-            if (receiverOwner != nullptr) {
-                fullRawArgs.push_back(receiverOwner);
-            }
-            for (const AstNodePtr& a : rawArgs) {
-                fullRawArgs.push_back(a);
-            }
-            CallArgs memberArgs;
-            memberArgs.raw = &rawArgs;
-            memberArgs.args = argSites;
-            CallArgs fullArgs;
-            fullArgs.raw = &fullRawArgs;
-            fullArgs.args.reserve(1 + argSites.size());
-            fullArgs.args.push_back(CallArgSite{receiverType, receiverNode, INVALID_TYPE_ID});
-            fullArgs.args.insert(fullArgs.args.end(), argSites.begin(), argSites.end());
-            CallCandidateSet all =
-                memberUnionExtensionCandidates(reg.read(), &methodInfo, sigs, memberView, methodIo, callerAxes, &memberArgs, extSet, &fullArgs);
-            const bool memberCandidatesPresent = !sigs.empty() && !methodInfo.entries.empty();
-            CallSite site;
-            site.range = call.range();
-            site.what = !memberCandidatesPresent ? whatExt : whatMember;
-            site.args = !memberCandidatesPresent ? fullArgs : memberArgs;
-            site.charSites = callArgCharLiteralSites(m_actx, rawArgs);
-            site.bindArguments = named || anyDefaults;
-            const CallOutcome out = resolveCallSite(m_actx, site, all.entries, unifiedProvider);
-            if (!out.resolved()) {
-                return INVALID_TYPE_ID;
-            }
-            const bool chosenMember = out.methodOwner != INVALID_TYPE_ID;
-            if (chosenMember) {
-                funcType = out.effectiveSignature();
-                chosenSourceIndex = out.sourceIndex;
-                const FinalizedCall finalized = finalizeResolvedCall(m_actx, call, out);
-                if (finalized.effectiveSignature == INVALID_TYPE_ID) {
-                    return INVALID_TYPE_ID;
-                }
-                selectionWritten = true;
-                bindingDone = true;
-            } else {
-                std::vector<BoundArgument> bound;
-                bound.reserve(fullArgs.args.size());
-                for (const CallArgSite& arg : fullArgs.args) {
-                    if (arg.node != nullptr) {
-                        bound.push_back(BoundArgument{arg.node, DeclId{}});
-                    }
-                }
-                const TypeId resultType = m_call.finishCall(call, out, std::move(bound));
-                if (resultType == INVALID_TYPE_ID) {
-                    return INVALID_TYPE_ID;
-                }
-                return resultType;
+    TypeId funcType = INVALID_TYPE_ID;
+    bool bindingDone = false;
+    DeclId chosenDecl{};
+    std::optional<CallOutcome> finishOutcome;
+    if (hasEllipsis && !memberPresent && extPresent) {
+        // Extension-only многоточие: единая политика (named/default → generic → множество →
+        // единственная сигнатура), затем разворот списка `receiver + args` по сигнатуре.
+        bool extGeneric = false;
+        for (const ExtensionCandidate& entry : extSet.entries) {
+            if (entry.overload != nullptr && callableCandidateIsTemplateAware(read, read.callables(), entry.signature, INVALID_TYPE_ID, entry.overload->decl)) {
+                extGeneric = true;
+                break;
             }
         }
+        std::vector<AstNodePtr> fullRaw;
+        fullRaw.reserve(1 + rawArgs.size());
+        if (receiverOwner != nullptr) {
+            fullRaw.push_back(receiverOwner);
+        }
+        for (const AstNodePtr& a : rawArgs) {
+            fullRaw.push_back(a);
+        }
+        const EllipsisInfo extInfo = scanCallEllipsis(fullRaw);
+        const CallEllipsisRejection extRejection =
+            classifyCallEllipsis(extInfo, /*formSupports=*/true, named || anyDefaults, extGeneric, extSet.entries.size());
+        if (extRejection != CallEllipsisRejection::kNone) {
+            switch (extRejection) {
+            case CallEllipsisRejection::kNamedOrDefaults:
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefaultArgumentsAre, call.range(), mname);
+                break;
+            case CallEllipsisRejection::kGeneric:
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEllipsisIn, call.range(), mname);
+                break;
+            case CallEllipsisRejection::kMultipleSignatures:
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionIs, call.range(), mname);
+                break;
+            case CallEllipsisRejection::kUnsupportedForm:
+            case CallEllipsisRejection::kNone:
+                break;
+            }
+            discardRawEllipsis();
+            return INVALID_TYPE_ID;
+        }
+        const ExtensionCandidate& sole = extSet.entries.front();
+        const DeclId soleDecl = sole.overload != nullptr ? sole.overload->decl : DeclId{};
+        const auto* soleFd = read.store().getTypeDataAs<FunctionTypeData>(read.store().desugaredTypeId(sole.signature));
+        EXPECT(soleFd != nullptr && "extension ellipsis: signature must be a function type");
+        if (soleFd == nullptr) {
+            return INVALID_TYPE_ID;
+        }
+        if (!validateEllipsis(extInfo, call, m_actx, "call arguments")) {
+            discardRawEllipsis();
+            return INVALID_TYPE_ID;
+        }
+        if (!expandCallEllipsisList(fullRaw, m_actx, extInfo, soleFd->paramTypes, soleFd->variadicType != INVALID_TYPE_ID, call)) {
+            discardRawEllipsis();
+            return INVALID_TYPE_ID;
+        }
+        if (call.m_args) {
+            std::vector<AstNodePtr> rebuilt;
+            if (fullRaw.size() > 1) {
+                rebuilt.reserve(fullRaw.size() - 1);
+            }
+            for (std::size_t i = 1; i < fullRaw.size(); ++i) {
+                rebuilt.push_back(fullRaw[i]);
+            }
+            *call.m_args = std::move(rebuilt);
+        }
+        std::vector<BoundArgument> bound;
+        bound.reserve(fullRaw.size());
+        for (const AstNodePtr& a : fullRaw) {
+            const AstNodeBase* value = a.get();
+            if (value != nullptr && value->is<CallArgument>()) {
+                value = value->as<CallArgument>()->m_value.get();
+            }
+            if (value != nullptr) {
+                bound.push_back(BoundArgument{value, DeclId{}});
+            }
+        }
+        const CallOutcome out = makeSoleOutcome(soleDecl, sole.signature, dotFunctionAxes(), INVALID_TYPE_ID, extSet.entries.size());
+        return m_call.finishCall(call, out, std::move(bound));
     }
-    if (!bindingDone) {
-        if (hasEllipsis) {
-            if (named || anyDefaults) {
+    if (hasEllipsis) {
+        // Member-форма (extension-набор при многоточии не участвует): политика единая с остальными
+        // формами вызова; допустима только единственная сигнатура.
+        const CallEllipsisRejection memberRejection = classifyCallEllipsis(einfo, /*formSupports=*/true, named || anyDefaults, /*generic=*/false, sigs.size());
+        if (memberRejection != CallEllipsisRejection::kNone) {
+            if (memberRejection == CallEllipsisRejection::kNamedOrDefaults) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefaultArgumentsAreNot, call.range(), mnameStr);
-            } else if (sigs.size() != 1) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOfTypeIs, call.range(), mnameStr, typeLabel);
             } else {
-                funcType = sigs.front();
-                chosenSourceIndex = 0;
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOfTypeIs, call.range(), mnameStr, typeLabel);
             }
-            if ((named || anyDefaults) || sigs.size() != 1) {
-                discardArgsEllipsis();
-                return INVALID_TYPE_ID;
-            }
-        } else {
-            const std::string what = std::format("method '{}' of type '{}'", mnameStr, typeLabel);
-            const bool bindNamedOrDefaults = named || anyDefaults;
-            CallCandidateSet candidateSet = methodCallCandidates(
-                methodInfo, sigs,
-                [&](TypeId sig, std::size_t i) {
-                    return i < methodInfo.entries.size() &&
-                           callableCandidateIsTemplateAware(reg.read(), reg.read().callables(), sig, memberView, methodInfo.entries[i].decl);
-                },
-                /*args=*/nullptr, methodIo, callerAxes);
-            CallSite site = makeCallSite(m_actx, rawArgs, CallSiteSpec{call.range(), what, expectedReturn, nullptr, nullptr, bindNamedOrDefaults});
-            const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, boundFreeExtensions);
-            if (!out.resolved()) {
-                return INVALID_TYPE_ID;
-            }
+            discardRawEllipsis();
+            return INVALID_TYPE_ID;
+        }
+        funcType = sigs.front();
+        chosenDecl = methodInfoPtr->entries.empty() ? DeclId{} : methodInfoPtr->entries.front().decl;
+    } else if (!staticAccess && !explicitReceiver && receiverOwner != nullptr) {
+        // ЕДИНЫЙ набор `member ∪ type-scope extension` (R65/R2): один сборщик, одно ранжирование,
+        // один финиш (methodInfo == nullptr — extension-only форма).
+        const std::vector<CallArgSite> argSites = collectCallArgSites(m_actx, rawArgs);
+        std::vector<AstNodePtr> fullRawArgs;
+        fullRawArgs.reserve(1 + rawArgs.size());
+        if (receiverOwner != nullptr) {
+            fullRawArgs.push_back(receiverOwner);
+        }
+        for (const AstNodePtr& a : rawArgs) {
+            fullRawArgs.push_back(a);
+        }
+        CallArgs memberArgs;
+        memberArgs.raw = &rawArgs;
+        memberArgs.args = argSites;
+        CallArgs fullArgs;
+        fullArgs.raw = &fullRawArgs;
+        fullArgs.args.reserve(1 + argSites.size());
+        fullArgs.args.push_back(CallArgSite{receiverType, receiverNode, INVALID_TYPE_ID});
+        fullArgs.args.insert(fullArgs.args.end(), argSites.begin(), argSites.end());
+        const bool memberCandidatesPresent = memberPresent && !sigs.empty() && !methodInfoPtr->entries.empty();
+        const CallArgs siteArgs = !memberCandidatesPresent ? fullArgs : memberArgs;
+        const CallSubject subjectMember{CallDiagnosticForm::kMethod, mnameStr, typeLabel};
+        const CallSubject subjectExt{CallDiagnosticForm::kFunction, mname};
+        const CallSubject subject = !memberCandidatesPresent ? subjectExt : subjectMember;
+        const CallSite site =
+            makeCallSite(siteArgs, CallSiteSpec{call.range(), subject, expectedReturn, nullptr, named || anyDefaults, /*emitDiagnostics=*/true});
+        bool emptySet = false;
+        const CallOutcome out = resolveMemberExtensionCallSite(m_actx, site, memberPresent ? methodInfoPtr : nullptr,
+                                                               memberPresent ? std::span<const TypeId>(sigs) : std::span<const TypeId>{}, memberView, methodIo,
+                                                               callerAxes, &memberArgs, extSet, &fullArgs, &emptySet);
+        if (emptySet || !out.resolved()) {
+            return INVALID_TYPE_ID;
+        }
+        if (out.methodOwner != INVALID_TYPE_ID) {
             funcType = out.effectiveSignature();
-            chosenSourceIndex = out.sourceIndex;
-            const FinalizedCall finalized = finalizeResolvedCall(m_actx, call, out);
-            if (finalized.effectiveSignature == INVALID_TYPE_ID) {
-                return INVALID_TYPE_ID;
+            chosenDecl = out.decl;
+            finishOutcome = out;
+            bindingDone = true;
+        } else {
+            std::vector<BoundArgument> bound;
+            bound.reserve(fullArgs.args.size());
+            for (const CallArgSite& arg : fullArgs.args) {
+                if (arg.node != nullptr) {
+                    bound.push_back(BoundArgument{arg.node, DeclId{}});
+                }
             }
-            selectionWritten = true;
-            if (bindNamedOrDefaults) {
-                bindingDone = true;
-            }
+            return m_call.finishCall(call, out, std::move(bound));
+        }
+    } else if (!bindingDone) {
+        if (!memberPresent) {
+            return INVALID_TYPE_ID;
+        }
+        const CallSubject subject{CallDiagnosticForm::kMethod, mnameStr, typeLabel};
+        const bool bindNamedOrDefaults = named || anyDefaults;
+        CallCandidateSet candidateSet = methodCallCandidates(
+            *methodInfoPtr, sigs,
+            [&](TypeId sig, std::size_t i) {
+                return i < methodInfoPtr->entries.size() &&
+                       callableCandidateIsTemplateAware(read, read.callables(), sig, memberView, methodInfoPtr->entries[i].decl);
+            },
+            /*args=*/nullptr, methodIo, callerAxes);
+        CallSite site = makeCallSite(m_actx, rawArgs, CallSiteSpec{call.range(), subject, expectedReturn, nullptr, bindNamedOrDefaults});
+        BoundExtensionScope boundScope = BoundExtensionScope::forMethod(m_actx, *methodInfoPtr);
+        const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, boundScope.provider());
+        if (!out.resolved()) {
+            return INVALID_TYPE_ID;
+        }
+        funcType = out.effectiveSignature();
+        chosenDecl = out.decl;
+        finishOutcome = out;
+        if (bindNamedOrDefaults) {
+            bindingDone = true;
         }
     }
     if (funcType == INVALID_TYPE_ID) {
         return INVALID_TYPE_ID;
     }
-    EXPECT(chosenSourceIndex.has_value() && *chosenSourceIndex < methodInfo.entries.size() && "method call: chosen overload index is out of range");
-    if (!selectionWritten) {
+    if (!finishOutcome.has_value()) {
         // Единственная сигнатура с многоточием: выбор перегрузки не требовался, но факт выбора
-        // (идентичность/сигнатура/форма) материализуется тем же финишером (R1/R68).
-        if (chosenSourceIndex.has_value() && *chosenSourceIndex < methodInfo.entries.size()) {
-            const DeclId chosenDecl = methodInfo.entries[*chosenSourceIndex].decl;
-            EXPECT(chosenDecl.isValid() && "method call: chosen method has no DeclId (R68)");
-            CallOutcome out;
-            out.resolution.chosen = funcType;
-            out.resolution.effectiveSig = funcType;
-            out.decl = chosenDecl;
-            out.axes = callerAxes;
-            out.methodOwner = methodInfo.owner;
-            out.sourceIndex = *chosenSourceIndex;
-            out.candidateCount = sigs.size();
-            const FinalizedCall finalized = finalizeResolvedCall(m_actx, call, out);
-            if (finalized.effectiveSignature == INVALID_TYPE_ID) {
-                return INVALID_TYPE_ID;
-            }
-        }
+        // (идентичность/сигнатура/форма) материализуется тем же финишем (R1/R68).
+        EXPECT(chosenDecl.isValid() && "method call: chosen method has no DeclId (R68)");
+        finishOutcome = makeSoleOutcome(chosenDecl, funcType, callerAxes, memberPresent ? methodInfoPtr->owner : INVALID_TYPE_ID, sigs.size());
     }
-    const auto* resolvedFd = reg.read().store().getTypeDataAs<FunctionTypeData>(funcType);
+    const auto* resolvedFd = read.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(funcType));
+    EXPECT(resolvedFd != nullptr && "method call: chosen signature must be a function type");
     if (einfo.form != EllipsisForm::None) {
         if (!validateEllipsis(einfo, call, m_actx, "call arguments")) {
-            discardArgsEllipsis();
+            discardRawEllipsis();
             return INVALID_TYPE_ID;
         }
         if (!explicitReceiver) {
@@ -503,7 +527,7 @@ TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNode
             }
         } else {
             if (!expandCallEllipsisList(declaredArgs, m_actx, einfo, resolvedFd->paramTypes, resolvedFd->variadicType != INVALID_TYPE_ID, call)) {
-                discardArgsEllipsis();
+                discardRawEllipsis();
                 return INVALID_TYPE_ID;
             }
             if (call.m_args && !call.m_args->empty()) {
@@ -515,7 +539,7 @@ TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNode
             }
         }
     }
-    if (explicitReceiver && !call.callResolution.hasBoundArguments()) {
+    if (explicitReceiver && !call.callResolution.hasBoundArguments() && finishOutcome.has_value() && !finishOutcome->hasBoundArguments) {
         std::vector<BoundArgument> nodes;
         nodes.reserve(rawArgs.size());
         for (const AstNodePtr& a : rawArgs) {
@@ -529,19 +553,18 @@ TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNode
         }
         call.callResolution.setBoundArguments(std::move(nodes));
     }
-    m_container.materializeCallArrayLiterals(call, funcType);
-    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(funcType);
-    EXPECT(fd && "handleMethodCall: method signature is not a function type");
-    if (!bindingDone && einfo.form == EllipsisForm::None && sigs.size() == 1) {
-        const std::size_t nargs = rawArgs.size();
-        const bool variadic = fd->variadicType != INVALID_TYPE_ID;
-        const bool arityOk = variadic ? nargs >= fd->paramTypes.size() : nargs == fd->paramTypes.size();
-        if (!arityOk) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOfType, call.range(), mnameStr, typeLabel, fd->paramTypes.size(), nargs);
-            return INVALID_TYPE_ID;
-        }
+    // ЕДИНЫЙ финиш разрешённого вызова (R3): выбор/факты/тип/array-литералы/ref-check одним входом.
+    if (finishOutcome.has_value() && m_call.finishCallForm(call, *finishOutcome) == INVALID_TYPE_ID) {
+        return INVALID_TYPE_ID;
     }
-    checkNonConstNativeRefArguments(m_actx, call, funcType);
+    const auto* fd = read.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(funcType));
+    EXPECT(fd && "handleMethodCall: method signature is not a function type");
+    const std::size_t nargs = rawArgs.size();
+    const bool arityOk = callAritySatisfied(*fd, nargs);
+    if (!bindingDone && einfo.form == EllipsisForm::None && sigs.size() == 1 && !arityOk) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOfType, call.range(), mnameStr, typeLabel, fd->paramTypes.size(), nargs);
+        return INVALID_TYPE_ID;
+    }
     return fd->returnType;
 }
 

@@ -87,8 +87,9 @@ bool extensionReceiverAllowed(const TypeReadModel& reg, TypeId receiver, TypeId 
 
 namespace {
 
-const Symbol* resolveInActiveScope(void* ctx, std::string_view name) {
-    return static_cast<AnalysisContext*>(ctx)->symbols().resolve(name);
+const Symbol* resolveInTypeScope(void* ctx, const AstNodeBase* ownerDecl, std::string_view typeScopeNamespace, std::string_view name) {
+    const auto& actx = *static_cast<AnalysisContext*>(ctx);
+    return actx.symbols().resolveTypeScopeMember(ownerDecl, typeScopeNamespace, name);
 }
 
 } // namespace
@@ -142,7 +143,6 @@ bool collectExtensionCandidates(const TypeReadModel& reg, std::string_view name,
     // базовых типов получателя (наследуемые type-scope расширения). Простое имя `name` НЕ ищется:
     // обычная свободная функция не является членом типа и через точку не вызывается.
     const TypeId namedOwner = reg.store().desugaredTypeId(boundViewOf(reg, receiverCanon));
-    std::vector<std::string> candidateNames;
     std::vector<TypeId> owners;
     const auto enqueueOwner = [&](TypeId owner, auto&& self) -> void {
         const TypeId canon = reg.store().desugaredTypeId(owner);
@@ -163,19 +163,17 @@ bool collectExtensionCandidates(const TypeReadModel& reg, std::string_view name,
         if (typeName.empty()) {
             continue;
         }
-        const auto addCandidateName = [&](std::string qualified) {
-            if (std::find(candidateNames.begin(), candidateNames.end(), qualified) == candidateNames.end()) {
-                candidateNames.push_back(std::move(qualified));
-            }
-        };
-        addCandidateName(typeName + "::" + std::string(name));
-        const std::string shortName(utils::shortNameOf(typeName));
-        if (!shortName.empty() && shortName != typeName) {
-            addCandidateName(shortName + "::" + std::string(name));
+        // Область объявления типа-владельца: расширение ищется в лексической области самого
+        // объявления типа (R5), а не в произвольной активной области точки вызова.
+        TypeId declType = reg.store().desugaredTypeId(owner);
+        if (const auto inst = reg.store().instanceOf(declType); inst.has_value()) {
+            declType = inst->templateOf;
+        } else if (reg.store().isNativeTemplateType(declType)) {
+            declType = reg.store().nativeTemplateOwner(declType);
         }
-    }
-    for (const std::string& cand : candidateNames) {
-        const Symbol* s = resolveName(resolverCtx, cand);
+        const DeclId declId = declType != INVALID_TYPE_ID ? reg.store().typeDeclarationId(declType) : DeclId{};
+        const AstNodeBase* ownerDecl = declNodes != nullptr && declId.isValid() ? declNodes->find(declId) : nullptr;
+        const Symbol* s = resolveName(resolverCtx, ownerDecl, typeName, name);
         if (s == nullptr || s->decl == nullptr || !s->decl->is<FuncDecl>()) {
             continue;
         }
@@ -224,7 +222,7 @@ bool collectExtensionCandidates(AnalysisContext& actx, std::string_view name, Ty
 
 bool collectExtensionCandidates(AnalysisContext& actx, std::string_view name, TypeId receiverType, ExtensionCandidateSet& out,
                                 ExtensionReceiverRejection* rejection) {
-    return collectExtensionCandidates(actx.registry().read(), name, receiverType, &resolveInActiveScope, &actx, &actx.ctx().declNodes(), out, rejection);
+    return collectExtensionCandidates(actx.registry().read(), name, receiverType, &resolveInTypeScope, &actx, &actx.ctx().declNodes(), out, rejection);
 }
 
 } // namespace trust

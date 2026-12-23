@@ -12,7 +12,6 @@
 namespace trust {
 
 struct FunctionTypeData;
-struct ExtensionReceiverRejection;
 struct ExtensionCandidateSet;
 struct CallOutcome;
 class ContainerTyper;
@@ -25,26 +24,21 @@ class CallTyper : public TyperBase {
 
     void typeCallNode(CallExpr& call, TypeId expectedReturn = INVALID_TYPE_ID);
 
-    /// Результат попытки разрешить `x.f(y)` как вызов свободной функции/расширения (R65).
-    enum class ExtensionCallState : std::uint8_t { kNoCandidate, kFailed, kResolved };
-    /// Лексический поиск свободной функции `memberName` (включая namespace-суженное имя
-    /// `<Type>::memberName`, если оно видимо) с получателем в первом параметре. При успехе
-    /// материализует единственный факт формы вызова на `call` (freeExtension*) и факты
-    /// сигнатуры/аргументов; при неуспехе либо не находит кандидата, либо выдаёт диагностику.
-    /// `receiverRejection` (out): видимый кандидат, отклонённый только конверсией получателя —
-    /// диагностируется вызывающим ПОСЛЕ fallback'ов (`_dot_`, рантайм-выбор R67).
-    ExtensionCallState typeExtensionCall(Binary& memberCall, CallExpr& call, std::string_view memberName, TypeId receiverType, TypeId expectedReturn,
-                                         ExtensionReceiverRejection* receiverRejection);
     /// Заполнить факт выбора свободного расширения (R65/R68): выбор уже сделан (identity/effective
     /// сигнатура/bindings). Единая точка заполнения для extension-only пути и единого резолва
     /// `x.f(y)` (member ∪ extension). Возвращает тип результата (INVALID — не материализован).
     TypeId finishCall(CallExpr& call, const CallOutcome& out, std::vector<BoundArgument> boundNodes);
+    /// ЕДИНЫЙ финишер разрешённого вызова именуемой/нативной/операторной формы: `finalizeResolvedCall`
+    /// (`CallSelection`/`CallResolution`/тип результата) + материализация array-литералов +
+    /// проверка привязки не-const нативной ссылки + `setExprType`. INVALID — вызов не разрешён.
+    TypeId finishCallForm(CallExpr& call, const CallOutcome& out, const AstNodeBase* declNodeHint = nullptr, std::vector<BoundArgument> boundNodes = {},
+                          bool checkNativeRefs = true);
 
     /// Конструктор record-класса (`C(args)`): разрешается ЕДИНЫМ резолвером перегрузок, включая
     /// односимвольные литералы (`C("Z")` → ctor-`Char`) и ковариантность ссылок; выбранная
     /// сигнатура задаёт приведение аргументов (`materializeArgCasts`). Нет подходящего
     /// конструктора — решение остаётся за C++.
-    void resolveConstructorCall(CallExpr& call, const Symbol& symbol, TypeId denotedCanonical, TypeId targetType = INVALID_TYPE_ID);
+    void resolveConstructorCall(CallExpr& call, TypeId denotedCanonical, TypeId targetType = INVALID_TYPE_ID);
     /// Вызов значения функционального типа (`f(...)` где `f` — переменная/параметр/результат
     /// перегружаемого `.`): арность/типы/`...` проверяются анализатором по FunctionTypeData.
     /// `directLambda` — немедленный inline-вызов `( lambda )(args)`: его default-значения
@@ -75,9 +69,9 @@ class CallTyper : public TyperBase {
     /// true — вызов обработан.
     bool typeImplicitMemberCallIfAny(CallExpr& call, TypeId expectedReturn);
     /// Вызов TrustLang-функции по имени: набор перегрузок, named/default binding, многоточие,
-    /// generic-унификация и метаданные узла. true - вызов обработан (успех или диагностика),
-    /// вызывающему нужно вернуться; false - это не вызов TrustLang-функции.
-    bool typeTrustFunctionCall(CallExpr& call, const Symbol& symbol, const FuncDecl* decl, TypeId expectedReturn = INVALID_TYPE_ID);
+    /// generic-унификация и метаданные узла. true — вызов обработан (успех или диагностика),
+    /// включая раскрытие многоточия (`analyzeCallFilling`); вызывающему нужно вернуться.
+    bool typeTrustFunctionCall(CallExpr& call, const Symbol& symbol, TypeId expectedReturn = INVALID_TYPE_ID);
     /// Вызов значения record/native-класса с объявленным `()` (арность/многоточие как у метода).
     /// true - обработка прервана диагностикой; false - оператора нет либо типизация успешна
     /// (общие проверки аргументов выполняются ниже).

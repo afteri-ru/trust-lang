@@ -8,6 +8,7 @@
 #include "types/type_read.hpp"
 #include "types/type_id.hpp"
 
+#include <cstddef>
 #include <vector>
 
 namespace trust {
@@ -19,6 +20,12 @@ struct FunctionTypeData;
 /// рантайм-выбора): параметр `:Any` сохраняется (носитель с точным trust-тегом), `Auto` (внутренний
 /// sentinel «не выведен»), тип замыкания и невалидный параметр — без приведения (INVALID).
 [[nodiscard]] TypeId callArgCastTarget(const TypeReadModel& reg, TypeId param);
+
+/// Единый сборщик целей приведения аргументов сайта вызова по выбранной сигнатуре (R2):
+/// слот i (позиция аргумента) берёт параметр `paramOffset + i` (хвост — `variadicType`);
+/// цель — `callArgCastTarget`. Один владелец правила для `CallExpr`/`DictLiteralNode` и
+/// альтернатив рантайм-плана; представление identity-слота (сам тип цели) едино.
+[[nodiscard]] std::vector<TypeId> buildArgumentCasts(const TypeReadModel& reg, const FunctionTypeData& fd, std::size_t argCount, std::size_t paramOffset = 0);
 
 /// Кросс-семейный аргумент вызова (Char/Str<Element>) при РАЗРЕШЁННОЙ сигнатуре — ошибка типа:
 /// семейства одной группы (`kChars`/`kStrings`) не преобразуются неявно. Позиция проверки — слот

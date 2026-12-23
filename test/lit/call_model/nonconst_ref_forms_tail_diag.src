@@ -1,0 +1,20 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Привязка не-const нативной ссылки проверяется семантически и на формах, ранее шедших
+# только через `finalizeResolvedCall`: конструктор и явный template-вызов.
+\std();
+<T> genid(x: @[reftype("ref")@] T): T := { @return x; };
+C ::= :Class{
+    v: Int32 := 0;
+    C(x: @[reftype("ref")@] Int8) := { v = 1; };
+};
+@main(): Int32 := {
+    a := C(5);
+    b : Int8 := :genid<:Int8>(5);
+    @print("{} {}\n", a, b);
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error: non-const reference parameter 'Int8' cannot bind to a temporary or const value
+# CHECK: error: non-const reference parameter 'Int8' cannot bind to a temporary or const value

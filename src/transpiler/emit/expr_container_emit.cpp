@@ -280,31 +280,18 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
         break;
     }
 }
-// `X[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_` (insert-on-write): member-вызов по привязке
-// объявления (R37), как `[]`→`_getitem_`. Приведения индексов берём из анализа подписки
-// (`CallResolution::argumentCasts`); значение — без приведения (тип согласован семантикой).
+// `X[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_` (insert-on-write): member-вызов по выбранной
+// идентичности (R68/R37): C++-имя проецирует `projectMethodTarget` по `CallSelection.callee`
+// (trust-метод `_setitem_` и native-делегат `%put` — один путь; поиска привязки по владельцу нет).
+// Приведения индексов/значения берём из `CallResolution::argumentCasts` (материализованы семантикой).
 void ExprEmitter::emitDeclaredSetItem(const Binary& n) {
     const auto& sub = static_cast<const Binary&>(*n.m_left);
-    const TypeReadModel& reg = m_ectx.m_services.readTypes();
-    const TypeId canonical = reg.store().desugaredTypeId(sub.lhsType.getTypeId());
-    const MethodDelegates& delegates = m_ectx.m_services.target().methodDelegates();
-    TypeId owner = canonical;
-    const std::string* member = delegates.findByOwner(owner, op::setItemFunctionName());
-    if (member == nullptr) {
-        const TypeId abstractId = reg.builtins().abstractBuiltinOf(canonical);
-        if (abstractId != INVALID_TYPE_ID) {
-            owner = abstractId;
-            member = delegates.findByOwner(owner, op::setItemFunctionName());
-        }
-    }
-    if (member == nullptr && reg.store().isNativeTemplateType(canonical)) {
-        const TypeId tmpl = reg.store().nativeTemplateOwner(canonical);
-        if (tmpl != INVALID_TYPE_ID) {
-            owner = tmpl;
-            member = delegates.findByOwner(owner, op::setItemFunctionName());
-        }
-    }
-    EXPECT(member != nullptr && "assignment by subscript: declared operator '_setitem_' must carry a C++ binding");
+    const TypeId canonical = m_ectx.m_services.readTypes().store().desugaredTypeId(sub.lhsType.getTypeId());
+    EXPECT(canonical != INVALID_TYPE_ID && "assignment by subscript: object type must be materialized (R68)");
+    EXPECT(n.selection.callee.isValid() && "assignment by subscript: resolved operator '_setitem_' has no DeclId (R68)");
+    const MethodTargetProjection target = projectMethodTarget(canonical, n.selection.callee, n.selection.methodOwner);
+    EXPECT(!target.freeForm && "assignment by subscript: declared operator '_setitem_' must be a member call");
+    const std::string& member = target.callee;
     std::vector<const AstNodeBase*> indices;
     if (!sub.m_indices.empty()) {
         for (const auto& idx : sub.m_indices) {
@@ -320,7 +307,7 @@ void ExprEmitter::emitDeclaredSetItem(const Binary& n) {
     if (sub.m_left) {
         m_driver.emitExpr(sub.m_left.get());
     }
-    m_ectx.append(")." + *member + "(");
+    m_ectx.append(")." + member + "(");
     bool first = true;
     for (size_t i = 0; i < indices.size(); ++i) {
         if (!first) {

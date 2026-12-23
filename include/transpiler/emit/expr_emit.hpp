@@ -194,7 +194,9 @@ class ExprEmitter {
     /// объявления (R37) — без выбора по виду контейнера.
     void emitDeclaredAppend(const Binary& n);
 
-    /// `X[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_`: member-вызов `(X).<binding>(k…, v)` по
+    /// `X[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_`: member-вызов `(X).<member>(k…, v)`, где
+    /// `<member>` проецируется `projectMethodTarget` по `CallSelection.callee` (trust-метод или
+    /// native-делегат — один путь; привязка по владельцу не ищется).
     /// привязке объявления (R37) — insert-on-write без возврата ссылки во внутреннее хранилище.
     void emitDeclaredSetItem(const Binary& n);
     void emitCastOperand(const AstNodeBase* operand, TypeId paramType);

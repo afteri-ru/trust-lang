@@ -107,7 +107,7 @@ bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg, Templ
 bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::span<const TypeId> argTypes, TemplateDeduction& ded,
                             TypeId expectedReturn = INVALID_TYPE_ID, std::span<const std::uint8_t> deduceSlots = {});
 
-inline void collectTemplateParams(const TypeReadModel& reg, TypeId type, std::vector<TypeId>& out) {
+inline void collectTemplateParamsFromStore(const TypeStore& store, TypeId type, std::vector<TypeId>& out) {
     if (type == INVALID_TYPE_ID) {
         return;
     }
@@ -119,7 +119,7 @@ inline void collectTemplateParams(const TypeReadModel& reg, TypeId type, std::ve
         if (raw == INVALID_TYPE_ID) {
             continue;
         }
-        const TypeId t = reg.store().identityOf(raw, TypeIdentityScope::kCanonical);
+        const TypeId t = store.identityOf(raw, TypeIdentityScope::kCanonical);
         bool already = false;
         for (const TypeId s : seen) {
             if (s == t) {
@@ -136,13 +136,13 @@ inline void collectTemplateParams(const TypeReadModel& reg, TypeId type, std::ve
         // поля - отдельные type-дети (для fast-path бита RefTypeData нет — общий обход ниже его
         // не увидел бы, поэтому pointee берётся здесь).
         if (typeRefOf(t).has_value()) {
-            stack.push_back(reg.store().getPointeeType(t));
-            if (const auto* rd = reg.store().getTypeDataAs<RefTypeData>(t); rd != nullptr) {
+            stack.push_back(store.getPointeeType(t));
+            if (const auto* rd = store.getTypeDataAs<RefTypeData>(t); rd != nullptr) {
                 forEachRefModifier(*rd, [&](RefModifierAxis, TypeId modifier) { stack.push_back(modifier); });
             }
             continue;
         }
-        if (reg.store().isTemplateParamType(t)) {
+        if (store.isTemplateParamType(t)) {
             bool dup = false;
             for (const TypeId p : out) {
                 if (p == t) {
@@ -157,16 +157,24 @@ inline void collectTemplateParams(const TypeReadModel& reg, TypeId type, std::ve
         }
         // Тип замыкания — ОПАКЕН: его собственные типовые параметры связаны внутри значения и НЕ
         // являются свободными переменными вывода (иначе closure-аргумент дал бы ложный Unbound).
-        if (reg.store().isClosureType(t)) {
+        if (store.isClosureType(t)) {
             continue;
         }
         // Все остальные type-поля - ЕДИНЫЙ исчерпывающий обход (types/type_traversal.hpp):
         // PackExpansion, NativeTemplate, Array, Tensor, Tuple, Range, Record, Function и т.д.
-        const std::optional<TypeData>& data = reg.store().getTypeData(t);
+        const std::optional<TypeData>& data = store.getTypeData(t);
         if (data.has_value()) {
             forEachTypeChild(*data, [&](TypeId child) { stack.push_back(child); });
         }
     }
+}
+
+inline void collectTemplateParams(const TypeReadModel& reg, TypeId type, std::vector<TypeId>& out) {
+    collectTemplateParamsFromStore(reg.store(), type, out);
+}
+
+inline void collectTemplateParams(const TypeStore& store, TypeId type, std::vector<TypeId>& out) {
+    collectTemplateParamsFromStore(store, type, out);
 }
 inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg, TemplateDeduction& ded) {
     // Нетипизированный параметр = Any-подобный (существующая модель перегрузки): не блокирует.

@@ -1,0 +1,24 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Форменные диагностики оператора `()` и static-члена строятся из типизированного
+# субъекта (CallDiagnosticForm + имя/владелец) единым маппингом `Failure → диагностика`,
+# без второго текстового канала.
+\std();
+C ::= :Class{
+    _call_(a: Int32, b: Int64): Int32 := { @return 1; };
+    _call_(a: Int64, b: Int32): Int32 := { @return 2; };
+    @::pick(a: Int32): Int32 := { @return 3; };
+};
+@main(): Int32 := {
+    c := C();
+    x : Int8 := 3;
+    y : Int8 := 4;
+    a := c(x, y);
+    b := C::pick();
+    @print("{} {}\n", a, b);
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error: call to overloaded operator '()' of type 'C' is ambiguous: 2 matching candidates
+# CHECK: error: no matching overload for static member 'C::pick' with 0 argument(s)

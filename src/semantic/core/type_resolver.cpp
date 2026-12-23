@@ -423,18 +423,25 @@ std::optional<TypeId> TypeResolution::lookupTypeNameInRegistry(std::string_view 
     return std::nullopt;
 }
 
+std::optional<TypeId> TypeResolution::injectedClassNameType(std::string_view name) const {
+    if (name.empty() || name.find("::") != std::string_view::npos || !m_namespaces.insideTypeBody()) {
+        return std::nullopt;
+    }
+    const TypeId selfId = m_namespaces.currentTypeBodyId();
+    const std::string path = m_namespaces.namespacePath();
+    const std::size_t sep = path.rfind("::");
+    const std::string_view shortSelf = (sep == std::string::npos) ? std::string_view(path) : std::string_view(path).substr(sep + 2);
+    if (selfId != INVALID_TYPE_ID && name == shortSelf) {
+        return selfId;
+    }
+    return std::nullopt;
+}
+
 std::optional<TypeId> TypeResolution::lookupTypeName(std::string_view name) const {
     // Injected-class-name (C++): внутри тела типа имя САМОГО типа доступно как тип, даже если
-    // конструктор/член с тем же именем занял плоскую привязку (I-006). Короткое имя
-    // текущего типа — последний сегмент namespace-пути (creator-класс/record вносит его в путь).
-    if (!name.empty() && name.find("::") == std::string_view::npos && m_namespaces.insideTypeBody()) {
-        const TypeId selfId = m_namespaces.currentTypeBodyId();
-        const std::string path = m_namespaces.namespacePath();
-        const std::size_t sep = path.rfind("::");
-        const std::string_view shortSelf = (sep == std::string::npos) ? std::string_view(path) : std::string_view(path).substr(sep + 2);
-        if (selfId != INVALID_TYPE_ID && name == shortSelf) {
-            return selfId;
-        }
+    // конструктор/член с тем же именем занял плоскую привязку (I-006).
+    if (const auto selfId = injectedClassNameType(name); selfId.has_value()) {
+        return selfId;
     }
     if (const Symbol* s = m_symbols.resolve(name);
         s != nullptr && s->decl != nullptr && isTypeDeclKind(s->decl->kind()) && s->type.getTypeId() != INVALID_TYPE_ID) {

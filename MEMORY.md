@@ -36,7 +36,7 @@ host `trustc` не имеет их в DT_NEEDED); `major` = версия ком�
   полная арность через значение, опущение — только inline-IIFE; арность/типы IIFE проверяет анализатор.
 - **⚠ Функциональный тип `:Function<...>`:** return-first; резолв/построение — `TypeResolution` +
   `getOrCreateFunctionType`; совместимость — `functionValueTypesCompatible` (`types/call`); вызов значения
-  проверяет арность/типы (`CallTyper::checkFunctionValueCall`), default-аргументы доступны только у
+  проверяет арность/типы (`CallTyper::typeFunctionValueCall`), default-аргументы доступны только у
   непосредственно объявленной lambda-переменной.
 - **⚠ Generic-лямбда / closure-модель:** generic-лямбда имеет собственный НОМИНАЛЬНЫЙ closure-тип
   (`ClosureTypeData{signature, DeclId}`); в C++ он эмитится **именованным closure-классом** с шаблонным

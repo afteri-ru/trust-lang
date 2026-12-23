@@ -18,6 +18,7 @@
 #include "semantic/decl/func_signature_check.hpp"
 #include "semantic/ref/thread_check.hpp"
 #include "diag/diag.hpp"
+#include "ast/declaration_ids.hpp"
 #include "ast/token.hpp"
 #include "ast/binary_op.hpp"
 #include "ast/token_base.hpp"
@@ -25,6 +26,7 @@
 #include "ast/ref_syntax.hpp"
 #include "types/group.hpp"
 #include "types/type_system.hpp"
+#include "types/call/method_signatures.hpp"
 #include "types/type_id.hpp"
 #include "types/call.hpp"
 #include "types/type/reference_contract.hpp"
@@ -348,6 +350,9 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
     // контекста тела класса (`NamespaceScope::currentTypeBodyId`).
     materializeResolvedTypeId(rec, rec_id);
     if (rec_id != INVALID_TYPE_ID) {
+        // Якорь объявления доступен уже в теле типа: конструктор по injected-class-name резолвится
+        // внутри собственных методов до завершения регистрации имени (completeForwardTypeName).
+        reg.registrar().setTypeDeclaration(rec_id, declarationIdOf(rec));
         reg.registrar().setScopeRoles(rec_id, declarationRoles);
     }
     // `@[final@]` на типе — семантический факт (наследование запрещено); читается проверкой баз.
@@ -828,8 +833,22 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         const std::string bare = methodKey.name;
         // Конструктор (член с именем КЛАССА) и деструктор (`~Имя`): не обычные вызываемые члены —
         // в таблицу методов не попадают; C++-ctor/dtor эмитит кодоген по имени владельца. Их
-        // валидация — в фазе 2 (узловые проверки).
+        // валидация — в фазе 2 (узловые проверки). Вызываемая запись конструктора (`Callable` по
+        // `DeclId`) регистрируется сразу — иначе метаданные параметров (names/defaults) не были бы
+        // доступны разрешению вызова до анализа тела конструктора в фазе 2 (R1/R68).
         if (bare == rec_name || bare == "~" + rec_name) {
+            if (bare == rec_name) {
+                const TypeId ctorSig = m_actx.types().buildFuncType(f);
+                if (ctorSig != INVALID_TYPE_ID) {
+                    CallableOverload record = semantic::callableRecordOfFuncDecl(m_actx.ctx().attrs(), f, ctorSig);
+                    const DeclId ctorDecl = record.decl;
+                    if (!m_actx.registry().callables().contains(ctorDecl)) {
+                        m_actx.registry().callables().add(std::move(record));
+                    }
+                    // Индекс конструкторов владельца (R4): bound-резолвер читает набор по TypeId.
+                    m_actx.registry().methods().addConstructor(rec_id, ctorDecl);
+                }
+            }
             continue;
         }
         // Логическая конверсия `Bool(): Bool` (member, без параметров) — разрешает `!x`/`!!x`

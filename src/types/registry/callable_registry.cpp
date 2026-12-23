@@ -148,7 +148,7 @@ void CallableRegistry::setNamespacePathIfEmpty(CallableId id, std::string_view p
     CallableOverload* overload = it != m_records.end() ? std::get_if<CallableOverload>(&it->second) : nullptr;
     EXPECT(overload != nullptr && "CallableRegistry::setNamespacePathIfEmpty: callable is not registered");
     if (overload != nullptr && overload->namespacePath.empty()) {
-        overload->namespacePath = path;
+        overload->namespacePath = std::string(path);
     }
 }
 

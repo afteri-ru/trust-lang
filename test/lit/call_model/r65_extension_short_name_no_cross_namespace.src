@@ -1,0 +1,22 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R65: type-scope расширение ищется ТОЛЬКО в области имени типа-получателя. Одинаковые короткие
+# имена типов в разных namespaces не подменяют друг друга (short-name fallback запрещён).
+\std();
+A:: {
+    C ::= :Class{ };
+    C:: {
+        f(x: C): Int32 := { @return 10; };
+    };
+};
+B:: {
+    C ::= :Class{ };
+};
+@main(): Int32 := {
+    b := B::C();
+    @print("{}\n", b.f());
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: has no method 'f'

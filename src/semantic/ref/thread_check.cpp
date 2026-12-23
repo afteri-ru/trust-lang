@@ -176,8 +176,8 @@ void checkThreadCallArgs(AnalysisContext& actx, const CallExpr& call) {
             variadic = true;
         }
     }
-    std::string bindError;
-    const auto bound = bindCallArguments(actx, *call.m_args, callableParamInfo(fn), variadic, "call", &bindError);
+    auto bindFailure = ArgumentBindingFailure{};
+    const auto bound = bindCallArguments(actx, *call.m_args, callableParamInfo(fn), variadic, &bindFailure);
     if (!bound) {
         return; // привязка аргументов уже диагностирована вызывающим типером
     }

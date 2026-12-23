@@ -1,0 +1,23 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R56 (краш-регресс call-model): неоднозначный `_setitem_` (две несравнимые перегрузки, операндов
+# > 2: получатель + индекс + значение) — семантическая диагностика неоднозначности, а не ICE.
+\std();
+Base ::= :Class{ x: Int32 := 0; };
+Der ::= :Base{ y: Int32 := 0; };
+M ::= :Class{
+    _getitem_(i: Base): Int32 := { return i.x; };
+    _setitem_(a: Der, b: Base): Void := { };
+    _setitem_(a: Base, b: Der): Void := { };
+};
+@main(): Int32 := {
+    m := M();
+    d : Der := :Der();
+    m[d] = d;
+    @return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error:
+# CHECK: call to overloaded operator '[]:='
+# CHECK: is ambiguous

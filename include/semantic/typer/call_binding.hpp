@@ -70,31 +70,84 @@ struct BoundCallArguments {
 /// Template binders of a declaration in DECLARATION ORDER are provided by
 /// analysis/decl_binders.hpp (single extractor for SymbolTable and semantic).
 
-/// Метаданные параметров ОБЪЯВЛЕНИЯ по индексу в наборе. Индекс (а не TypeId) - единственный
-/// корректный ключ: два разных объявления могут делить один TypeId (позиционная identity).
-/// nullptr - у символа нет вызываемых перегрузок (не-функция) либо метаданные неизвестны.
-[[nodiscard]] inline const CallableParamInfo* overloadParamInfoAt(const CallableRegistry& callables, const Symbol& sym, std::size_t index) {
-    if (sym.overloads.empty()) {
-        EXPECT(index == 0 && "overloadParamInfoAt: a non-callable symbol has only index 0");
-        return nullptr;
-    }
-    EXPECT(index < sym.overloads.size() && "overloadParamInfoAt: index is out of range");
-    return &callables.get(sym.overloads[index]).params;
-}
-
 /// Метаданные параметров метода по индексу в наборе (nullptr - метаданные неизвестны:
 /// native/builtin; это законный случай, не ошибка).
 [[nodiscard]] inline const CallableParamInfo* methodParamInfoAt(const ::trust::MethodRef& method, std::size_t index) {
     return index < method.entries.size() ? &method.entries[index].params : nullptr;
 }
 
-/// Привязать сырые аргументы вызова к слотам параметров. nullopt - ошибка (error заполнен).
+/// Единый предикат «у набора перегрузок есть default-параметр» (R2): ввод в binding-стадию
+/// (named/default) решается одним местом, а не повтором циклов в точках вызова.
+[[nodiscard]] inline bool symbolHasAnyDefault(const CallableRegistry& callables, const Symbol& symbol) {
+    for (const CallableId id : symbol.overloads) {
+        if (id.isValid() && callables.get(id).params.hasAnyDefault()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+[[nodiscard]] inline bool methodHasAnyDefault(const ::trust::MethodRef& method) {
+    return std::any_of(method.entries.begin(), method.entries.end(), [](const CallableOverload& entry) { return entry.params.hasAnyDefault(); });
+}
+
+/// Причина отказа binding-стадии (R68): типизированное значение вместо готового текста;
+/// текст формируется ЕДИНЫМ маппингом `formatArgumentBindingFailure` в диагностическом слое.
+enum class ArgumentBindingFailureKind : std::uint8_t {
+    kNone,
+    kNullArgument,
+    kNoValue,
+    kUnknownNamed,
+    kDuplicateNamed,
+    kMissingRequired,
+    kOptionalBeforeRequired,
+    kTooMany,
+    kNamedWithoutMetadata,
+    kSignatureNotInstantiable,
+};
+
+struct ArgumentBindingFailure {
+    ArgumentBindingFailureKind kind = ArgumentBindingFailureKind::kNone;
+    std::string name; ///< имя аргумента/параметра (для named/missing) — данные, не текст
+
+    [[nodiscard]] bool failed() const noexcept { return kind != ArgumentBindingFailureKind::kNone; }
+};
+
+/// ЕДИНЫЙ текст причины binding-отказа (`Failure → диагностика`, R68).
+[[nodiscard]] inline std::string formatArgumentBindingFailure(const ArgumentBindingFailure& failure, std::string_view what) {
+    const std::string subject(what);
+    switch (failure.kind) {
+    case ArgumentBindingFailureKind::kNone:
+        return {};
+    case ArgumentBindingFailureKind::kNullArgument:
+        return "null argument node for " + subject;
+    case ArgumentBindingFailureKind::kNoValue:
+        return "argument '" + failure.name + "' has no value";
+    case ArgumentBindingFailureKind::kUnknownNamed:
+        return "unknown named argument '." + failure.name + "' for " + subject;
+    case ArgumentBindingFailureKind::kDuplicateNamed:
+        return "duplicate argument '." + failure.name + "' for " + subject;
+    case ArgumentBindingFailureKind::kMissingRequired:
+        return "missing required argument '" + failure.name + "' for " + subject;
+    case ArgumentBindingFailureKind::kOptionalBeforeRequired:
+        return "optional parameter before a required parameter";
+    case ArgumentBindingFailureKind::kTooMany:
+        return "too many arguments for " + subject;
+    case ArgumentBindingFailureKind::kNamedWithoutMetadata:
+        return "named arguments require parameter metadata for a callable candidate";
+    case ArgumentBindingFailureKind::kSignatureNotInstantiable:
+        return "constructor signature cannot be instantiated";
+    }
+    return {};
+}
+
+/// Привязать сырые аргументы вызова к слотам параметров. nullopt - ошибка (failure заполнен).
 [[nodiscard]] inline std::optional<BoundCallArguments> bindCallArguments(AnalysisContext& actx, const std::vector<AstNodePtr>& raw,
-                                                                         const CallableParamInfo& info, bool variadic, std::string_view what,
-                                                                         std::string* error) {
-    const auto fail = [&](std::string message) -> std::optional<BoundCallArguments> {
-        if (error != nullptr) {
-            *error = std::move(message);
+                                                                         const CallableParamInfo& info, bool variadic, ArgumentBindingFailure* failure) {
+    const auto fail = [&](ArgumentBindingFailureKind kind, std::string name = {}) -> std::optional<BoundCallArguments> {
+        if (failure != nullptr) {
+            failure->kind = kind;
+            failure->name = std::move(name);
         }
         return std::nullopt;
     };
@@ -103,7 +156,7 @@ struct BoundCallArguments {
         if (slot.hasDefault) {
             seenDefault = true;
         } else if (seenDefault) {
-            return fail("optional parameter before a required parameter");
+            return fail(ArgumentBindingFailureKind::kOptionalBeforeRequired);
         }
     }
     const std::size_t n = info.slots.size();
@@ -124,7 +177,7 @@ struct BoundCallArguments {
 
     for (const auto& arg : raw) {
         if (!arg) {
-            return fail("null argument node for " + std::string(what));
+            return fail(ArgumentBindingFailureKind::kNullArgument);
         }
         std::string name;
         const AstNodeBase* value = arg.get();
@@ -133,7 +186,7 @@ struct BoundCallArguments {
             name = std::string(an.text());
             value = an.m_value.get();
             if (value == nullptr) {
-                return fail("argument '" + name + "' has no value");
+                return fail(ArgumentBindingFailureKind::kNoValue, name);
             }
         }
         if (!name.empty()) {
@@ -145,10 +198,10 @@ struct BoundCallArguments {
                 }
             }
             if (idx == n) {
-                return fail("unknown named argument '." + name + "' for " + std::string(what));
+                return fail(ArgumentBindingFailureKind::kUnknownNamed, name);
             }
             if (bound[idx]) {
-                return fail("duplicate argument '." + name + "' for " + std::string(what));
+                return fail(ArgumentBindingFailureKind::kDuplicateNamed, name);
             }
             slots[idx] = value;
             bound[idx] = true;
@@ -169,7 +222,7 @@ struct BoundCallArguments {
     const std::size_t required = info.requiredCount();
     for (std::size_t i = 0; i < required; ++i) {
         if (!bound[i]) {
-            return fail("missing required argument '" + info.slots[i].name + "' for " + std::string(what));
+            return fail(ArgumentBindingFailureKind::kMissingRequired, info.slots[i].name);
         }
     }
     // Подстановка defaults в ПРАВИЛЬНУЮ позицию: опущенный слот с default получает выражение
@@ -179,7 +232,7 @@ struct BoundCallArguments {
             continue;
         }
         if (!info.slots[i].hasDefault) {
-            return fail("missing required argument '" + info.slots[i].name + "' for " + std::string(what));
+            return fail(ArgumentBindingFailureKind::kMissingRequired, info.slots[i].name);
         }
         EXPECT(i < defaultParams.size() && defaultParams[i] != nullptr && defaultParams[i]->m_value != nullptr &&
                "declared default parameter must own a default expression");
@@ -188,7 +241,7 @@ struct BoundCallArguments {
         fromDefault[i] = true;
     }
     if (!extras.empty() && !variadic) {
-        return fail("too many arguments for " + std::string(what));
+        return fail(ArgumentBindingFailureKind::kTooMany);
     }
 
     BoundCallArguments out;

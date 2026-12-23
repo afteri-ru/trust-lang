@@ -8,15 +8,15 @@
 
 namespace trust {
 
-class ContainerTyper;
+class MethodRef;
 class CallTyper;
-struct MethodRef;
+struct EllipsisInfo;
+struct ExtensionCandidateSet;
 
 class MethodCallTyper : public TyperBase {
   public:
-    MethodCallTyper(AnalysisContext& actx, NameResolutionPass& core, ContainerTyper& container, CallTyper& call)
+    MethodCallTyper(AnalysisContext& actx, NameResolutionPass& core, CallTyper& call)
     : TyperBase(actx, core)
-    , m_container(container)
     , m_call(call) {}
 
     void typeMethodCall(Binary& n, TypeId expectedReturn = INVALID_TYPE_ID);
@@ -33,15 +33,14 @@ class MethodCallTyper : public TyperBase {
                                   TypeId expectedReturn = INVALID_TYPE_ID);
 
   private:
-    /// Разрешение уже найденного instance-метода. Явная форма (`axes.syntax=kExplicitInstance`)
-    /// хранит получателя отдельно (`explicitInstanceReceiver`), объявленные аргументы — с позиции 0;
-    /// неявный объект ранжируется отдельным компонентом (`methodImplicitObject`). `callerAxes` —
-    /// синтаксическая форма сайта (вход разрешения; в `CallSelection` попадает только из выбора
-    /// кандидата). Возвращает тип результата (INVALID — вызов не разрешён/диагностирован).
-    TypeId resolveInstanceMethodFacts(CallExpr& call, const AstNodeBase* receiverNode, TypeId receiverType, const MethodRef& methodInfo, std::string_view mname,
-                                      bool staticAccess, CallAxes callerAxes, TypeId expectedReturn, const AstNodePtr& receiverOwner = AstNodePtr{});
+    /// ЕДИНЫЙ путь `x.f(y)` (R65/R2): члены типа (если `methodInfo != nullptr`) ∪ type-scope
+    /// расширения — один набор кандидатов, одно ранжирование, один финиш. `methodInfo == nullptr`
+    /// обслуживает extension-only форму (ранее — отдельный `typeExtensionCall`); fallback `_dot_`
+    /// и рантайм-выбор остаются за вызывающим (`typeMethodCall`) при пустом наборе.
+    TypeId resolveInstanceMethodFacts(CallExpr& call, const AstNodeBase* receiverNode, TypeId receiverType, const MethodRef* methodInfo, std::string_view mname,
+                                      bool staticAccess, CallAxes callerAxes, TypeId expectedReturn, const AstNodePtr& receiverOwner = AstNodePtr{},
+                                      const EllipsisInfo* precomputedEllipsis = nullptr, const ExtensionCandidateSet* precomputedExtensions = nullptr);
 
-    ContainerTyper& m_container;
     CallTyper& m_call;
 };
 

@@ -69,7 +69,7 @@ void ExprEmitter::visit_RefMakeExpr(const RefMakeExpr& n) {
                "function address requires an identifier resolving to a function declaration");
         const AstNodeBase* fnDecl = ident->resolvedDecl;
         EXPECT(fnDecl != nullptr && fnDecl->is<FuncDecl>() && "function address requires an identifier resolving to a function declaration");
-        const CallSelection selection{declarationIdOf(*fnDecl), INVALID_TYPE_ID, INVALID_TYPE_ID, CallAxes{}};
+        const CallSelection selection{declarationIdOf(*fnDecl), INVALID_TYPE_ID, INVALID_TYPE_ID, directFunctionAxes()};
         const CalleeProjection projection = projectCallee(selection);
         if (projection.cppName.empty()) {
             return;

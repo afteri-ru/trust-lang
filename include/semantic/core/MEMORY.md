@@ -146,7 +146,7 @@
   материализуется как `valueType`/`exprType` и `IdentName::resolvedStaticOwner` — кодоген печатает
   `<C++-тип получателя>::<member>`; плоская регистрация `Str::member` для алиасов (`StrChar` и т.п.)
   не сработала бы.
-- **⚠ Injected-class-name (C++): в теле типа имя САМОГО типа доступно как тип** — `lookupTypeName` при `insideTypeBody()` и совпадении имени с последним сегментом `namespacePath()` возвращает `currentTypeBodyId()` РАНЬШЕ symbol-резолва. Иначе конструктор (`C(...)`) с тем же именем затеняет символ типа в класс-скоупе → `type 'C' not found` в методах, объявленных ПОСЛЕ конструктора (I-006).
+- **⚠ Injected-class-name (C++): в теле типа имя САМОГО типа доступно как тип** — `lookupTypeName`/`injectedClassNameType` при `insideTypeBody()` и совпадении имени с последним сегментом `namespacePath()` возвращает `currentTypeBodyId()` РАНЬШЕ symbol-резолва; `resolveSimple` не возвращает конструктор-`FuncDecl` с тем же именем как значение. Иначе конструктор (`C(...)`) с тем же именем затеняет символ типа в класс-скоупе → `type 'C' not found` в методах, объявленных ПОСЛЕ конструктора (I-006), и `c := C(3)` в теле C типизируется как `Any`.
 
 - **⚠ Recovery невалидной сигнатуры (N4):** `AnalysisState::invalidSignatures` (факт прогона) + `Symbol::declaredInvalid`;
   `func_decl_analyzer` помечает объявление при фатальной ошибке сигнатуры, `analyzeFuncDeclNode` не анализирует

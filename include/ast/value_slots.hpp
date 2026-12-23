@@ -11,6 +11,7 @@
 #include "ast/nodes/expr_nodes.hpp"
 
 #include <cstddef>
+#include <string_view>
 #include <vector>
 
 namespace trust::ast {
@@ -22,6 +23,39 @@ namespace trust::ast {
 /// Число аргументов вызова в каноническом порядке (binding либо синтаксис).
 [[nodiscard]] inline std::size_t argumentCount(const CallExpr& call) noexcept {
     return call.callResolution.hasBoundArguments() ? call.callResolution.boundArgumentCount() : (call.m_args.has_value() ? call.m_args->size() : 0);
+}
+
+/// Значение слота аргумента без обёртки `CallArgument` (nullptr — слота/значения нет).
+[[nodiscard]] inline const AstNodeBase* callArgumentValueOf(const AstNodeBase* node) noexcept {
+    if (node == nullptr) {
+        return nullptr;
+    }
+    if (node->is<CallArgument>()) {
+        return static_cast<const CallArgument*>(node)->m_value.get();
+    }
+    return node;
+}
+
+/// Проекция синтаксического аргумента: значение + имя (`.name=` → имя, иначе пусто). ЕДИНЫЙ
+/// разворот обёртки `CallArgument` для сбора аргументов (R1/R12).
+struct SyntaxArgumentView {
+    const AstNodeBase* value = nullptr;
+    std::string_view name;
+};
+
+[[nodiscard]] inline SyntaxArgumentView syntaxArgumentViewOf(const AstNodePtr& node) noexcept {
+    SyntaxArgumentView view;
+    if (node == nullptr) {
+        return view;
+    }
+    if (node->is<CallArgument>()) {
+        const CallArgument& argument = static_cast<const CallArgument&>(*node);
+        view.name = argument.text();
+        view.value = argument.m_value.get();
+        return view;
+    }
+    view.value = node.get();
+    return view;
 }
 
 /// Есть именованные аргументы (`.name=`): синтаксическая проекция списка узлов (binding ещё не

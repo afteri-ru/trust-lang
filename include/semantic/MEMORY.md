@@ -2,7 +2,7 @@
 
 > scope: include/semantic (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-21
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -106,6 +106,7 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
 
 ## Decisions
 
+- **Единые точки конвейера вызова (R1/R2):** `buildArgumentCasts` (`arg_casts.hpp`) — единственный сборщик целей приведения аргументов (call/DictLiteralNode/альтернатива R67/операторы `_setitem_`/`[]`/`*`; identity-слот хранит сам тип цели); `makeSoleOutcome` (`call_resolver.hpp`) — единственная сборка `CallOutcome` для вырожденного набора; `finalizeCallSite` (`call_resolver.hpp`) — единый финиш разрешённого вызова (`finalizeResolvedCall` + bound-аргументы + non-const ref-проверка) для всех носителей `CallSelection`; `callAritySatisfied` (`overload_call.hpp`) — единственный предикат достаточности арности (variadic учитывается); `symbolHasAnyDefault`/`methodHasAnyDefault` (`call_binding.hpp`) — ввод в binding-стадию; диагностика оператора поддерживает произвольное число операндов (`_setitem_` N индексов + значение; >2 операндов — `SemanticNoMatchingOverloadForWith`/`SemanticCallTo`). `typeTrustFunctionCall` возвращает `true` после обработки (включая `analyzeCallFilling` при многоточии); `typeGenericCallable` финализируется общим `finishCallForm` (производный факт «сигнатура шаблонная» вычисляется по сигнатуре `signatureHasTemplateParams`, не хранится в записи `Callable`; у синтетического call-operator'а без `FuncDecl`-узла `templateArguments` снимаются общим правилом финишера). Многоточие в аргументах static-члена/native-функции/явного template-вызова/альтернативы `:Variant` диагностируется форменно (`SemanticEllipsis`), а не общим пост-проходом; политика многоточия форм — единая классификация `classifyCallEllipsis` (`ellipsis.hpp`). `x.f(y)` — один путь `resolveMemberExtensionCallSite` (`member ∪ type-scope extension`, общий с рантайм-планом R67); `typeExtensionCall` как отдельная реализация устранена. Отказ binding-стадии — типизированный `ArgumentBindingFailure` (текст формирует единый маппинг `formatArgumentBindingFailure` в диагностике, R68).
 - **`AnalysisContext` — агрегат без логики:** зона (данные + правила) — отдельный класс
   (`NamespaceScope`/`TypeResolution`/`ExprFacts`/`AnalysisState`).
 - **Многопроходные оптимизации — отдельный MIR/CFG-этап, не semantic.** `QualType` — flow-sensitive

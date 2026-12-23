@@ -2161,8 +2161,8 @@ void FunctionAttrsPass::analyzeThreadSafety(const std::vector<std::vector<std::s
                     variadic = true;
                 }
             }
-            std::string bindError;
-            const auto bound = bindCallArguments(m_actx, *call->m_args, callableParamInfo(callee), variadic, "call", &bindError);
+            auto failure = ArgumentBindingFailure{};
+            const auto bound = bindCallArguments(m_actx, *call->m_args, callableParamInfo(callee), variadic, &failure);
             if (!bound) {
                 return;
             }

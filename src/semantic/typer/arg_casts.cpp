@@ -20,6 +20,7 @@
 #include "types/names.hpp"
 #include "sourcemap/writer.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <format>
 #include <string>
@@ -56,14 +57,7 @@ void fillCall(CallExpr& call, Context& ctx) {
     const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(signature);
     EXPECT(fd != nullptr && "materializeArgCasts: resolved signature must be a function type");
     checkArgumentFamilyMismatch(ctx, call, *fd);
-    const std::size_t count = ast::argumentCount(call);
-    std::vector<TypeId> casts;
-    casts.reserve(count);
-    for (std::size_t i = 0; i < count; ++i) {
-        const TypeId param = i < fd->paramTypes.size() ? fd->paramTypes[i] : fd->variadicType;
-        casts.push_back(callArgCastTarget(reg, param));
-    }
-    call.callResolution.setArgumentCasts(std::move(casts));
+    call.callResolution.setArgumentCasts(buildArgumentCasts(reg, *fd, ast::argumentCount(call)));
 }
 
 void fillDict(DictLiteralNode& dict, Context& ctx) {
@@ -74,13 +68,7 @@ void fillDict(DictLiteralNode& dict, Context& ctx) {
     const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(dict.selection.effectiveSignature);
     EXPECT(fd != nullptr && "materializeArgCasts: constructor signature must be a function type");
     const std::size_t count = dict.callResolution.hasBoundArguments() ? dict.callResolution.boundArgumentCount() : dict.m_body.size();
-    std::vector<TypeId> casts;
-    casts.reserve(count);
-    for (std::size_t i = 0; i < count; ++i) {
-        const TypeId param = i < fd->paramTypes.size() ? fd->paramTypes[i] : fd->variadicType;
-        casts.push_back(callArgCastTarget(reg, param));
-    }
-    dict.callResolution.setArgumentCasts(std::move(casts));
+    dict.callResolution.setArgumentCasts(buildArgumentCasts(reg, *fd, count));
     for (std::size_t i = 0; i < count; ++i) {
         const AstNodeBase* value = nullptr;
         bool fromDefault = false;
@@ -109,9 +97,9 @@ void fillBinary(Binary& binary, const TypeReadModel& reg) {
     EXPECT(fd != nullptr && "materializeArgCasts: operator signature must be a function type");
     // Запись по подписке `lhs[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_`: форма — member-вызов
     // с параметрами (индексы…, значение); цели приведения — РОВНО параметры выбранной перегрузки
-    // (`fd->paramTypes`, как у call). Индексные узлы `[]` несут собственную форму `_getitem_`.
+    // (`fd->paramTypes`, как у call) через единый сборщик `buildArgumentCasts`.
     if (binary.kind() == ParserToken::Kind::AssignOp && binary.m_left && binary.m_left->kind() == ParserToken::Kind::ArrayAccess) {
-        binary.callResolution.setArgumentCasts(std::vector<TypeId>(fd->paramTypes.begin(), fd->paramTypes.end()));
+        binary.callResolution.setArgumentCasts(buildArgumentCasts(reg, *fd, fd->paramTypes.size()));
         return;
     }
     // `[]`: ЕДИНЫЙ владелец целей приведения ИНДЕКСОВ (как у call/deref) — кодоген читает `argumentCasts`.
@@ -121,34 +109,30 @@ void fillBinary(Binary& binary, const TypeReadModel& reg) {
         const std::size_t count = binary.callResolution.hasBoundArguments()
                                       ? binary.callResolution.boundArgumentCount()
                                       : (!binary.m_indices.empty() ? binary.m_indices.size() : (binary.m_right ? 1u : 0u));
-        std::vector<TypeId> casts;
-        casts.reserve(count);
-        for (std::size_t i = 0; i < count; ++i) {
-            casts.push_back(i < fd->paramTypes.size() ? fd->paramTypes[i] : INVALID_TYPE_ID);
-        }
+        std::vector<TypeId> casts = buildArgumentCasts(reg, *fd, std::min(count, fd->paramTypes.size()));
+        casts.resize(count, INVALID_TYPE_ID);
         binary.callResolution.setArgumentCasts(std::move(casts));
         return;
     }
     // Унарный пользовательский оператор (`-x`/`.~.x`): операнд в m_right, m_left пуст. member — 0
     // параметров (получатель = операнд), free — 1; cast-цель — сам операнд.
     const bool unary = (binary.m_left == nullptr);
-    std::vector<TypeId> casts;
+    std::size_t castCount = 0;
     if (isMemberOperatorCall(binary.selection)) {
         if (unary) {
             EXPECT(fd->paramTypes.empty() && "materializeArgCasts: member unary operator takes no parameter");
         } else {
             EXPECT(fd->paramTypes.size() == 1 && "materializeArgCasts: member operator must have one parameter");
-            casts.push_back(fd->paramTypes[0]); // правый операнд; получатель - левый
+            castCount = 1; // правый операнд; получатель - левый
         }
     } else if (unary) {
         EXPECT(fd->paramTypes.size() == 1 && "materializeArgCasts: free unary operator must have one parameter");
-        casts.push_back(fd->paramTypes[0]);
+        castCount = 1;
     } else {
         EXPECT(fd->paramTypes.size() == 2 && "materializeArgCasts: free operator must have two parameters");
-        casts.push_back(fd->paramTypes[0]);
-        casts.push_back(fd->paramTypes[1]);
+        castCount = 2;
     }
-    binary.callResolution.setArgumentCasts(std::move(casts));
+    binary.callResolution.setArgumentCasts(buildArgumentCasts(reg, *fd, castCount));
 }
 
 void fillRefTake(RefTakeExpr& ref, const TypeReadModel& reg) {
@@ -157,12 +141,11 @@ void fillRefTake(RefTakeExpr& ref, const TypeReadModel& reg) {
     }
     const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(ref.selection.effectiveSignature);
     EXPECT(fd != nullptr && "materializeArgCasts: user operator '*' signature must be a function type");
-    std::vector<TypeId> casts;
-    if (isFreeOperatorCall(ref.selection)) {
+    const bool freeCall = isFreeOperatorCall(ref.selection);
+    if (freeCall) {
         EXPECT(fd->paramTypes.size() == 1 && "materializeArgCasts: free operator '*' must have one parameter");
-        casts.push_back(fd->paramTypes[0]);
     }
-    ref.callResolution.setArgumentCasts(std::move(casts));
+    ref.callResolution.setArgumentCasts(buildArgumentCasts(reg, *fd, freeCall ? 1u : 0u));
 }
 
 void walk(AstNodePtr& node, Context& ctx, std::unordered_set<const std::vector<AstNodePtr>*>& visitedBodies) {
@@ -215,6 +198,17 @@ TypeId callArgCastTarget(const TypeReadModel& reg, TypeId param) {
         return INVALID_TYPE_ID;
     }
     return param;
+}
+
+std::vector<TypeId> buildArgumentCasts(const TypeReadModel& reg, const FunctionTypeData& fd, std::size_t argCount, std::size_t paramOffset) {
+    std::vector<TypeId> casts;
+    casts.reserve(argCount);
+    for (std::size_t i = 0; i < argCount; ++i) {
+        const std::size_t pi = paramOffset + i;
+        const TypeId param = pi < fd.paramTypes.size() ? fd.paramTypes[pi] : fd.variadicType;
+        casts.push_back(callArgCastTarget(reg, param));
+    }
+    return casts;
 }
 
 void checkArgumentFamilyMismatchForValue(Context& ctx, const AstNodeBase* value, TypeId param, std::size_t argNumber, bool fromDefault) {

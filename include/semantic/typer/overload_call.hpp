@@ -7,6 +7,7 @@
 
 #include "ast/ast_nodes.hpp"
 #include "ast/value_slots.hpp"
+#include "ast/value_state.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
 #include "semantic/core/pass.hpp"
@@ -19,6 +20,7 @@
 #include "utils/strings.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <format>
 #include <optional>
 #include <span>
@@ -64,21 +66,16 @@ struct CallArgSite {
     TypeId type = INVALID_TYPE_ID;
     const AstNodeBase* node = nullptr;
     TypeId charLiteral = INVALID_TYPE_ID;
+    std::string_view name; ///< имя `.name=` (пусто — позиционный)
 };
 
 /// Элемент-тип односимвольного строкового литерала в позиции аргумента (INVALID — не такой литерал).
 /// Единый владелец факта для tie-break'а Char/StrChar в ранжировании перегрузки; узел `CallArgument`
 /// разворачивается в значение.
 inline TypeId singleCharLiteralElementOfArg(AnalysisContext& actx, const AstNodeBase* node) {
-    if (node == nullptr) {
+    const AstNodeBase* value = ast::callArgumentValueOf(node);
+    if (value == nullptr) {
         return INVALID_TYPE_ID;
-    }
-    const AstNodeBase* value = node;
-    if (value->is<CallArgument>()) {
-        value = static_cast<const CallArgument&>(*value).m_value.get();
-        if (value == nullptr) {
-            return INVALID_TYPE_ID;
-        }
     }
     if (!is_string_literal_kind(value->kind())) {
         return INVALID_TYPE_ID;
@@ -91,21 +88,24 @@ inline TypeId singleCharLiteralElementOfArg(AnalysisContext& actx, const AstNode
 }
 
 /// ЕДИНЫЙ сборщик аргументов сайта вызова (R14): одна запись на позицию; `CallArgument`
-/// разворачивается в значение, отсутствующий узел → INVALID (any-подобный).
+/// разворачивается в значение (`ast::syntaxArgumentViewOf`), отсутствующий узел → INVALID
+/// (any-подобный). Тип — `exprType` с фолбэком на материализованный тип слота (единая проекция
+/// для семантики и формат-проверки, R2).
 [[nodiscard]] inline std::vector<CallArgSite> collectCallArgSites(AnalysisContext& actx, const std::vector<AstNodePtr>& raw) {
     std::vector<CallArgSite> out;
     out.reserve(raw.size());
     for (const auto& a : raw) {
         CallArgSite site;
-        const AstNodeBase* node = a.get();
-        if (node != nullptr) {
-            const AstNodeBase* value = node;
-            if (value->is<CallArgument>()) {
-                value = static_cast<const CallArgument&>(*value).m_value.get();
+        const ast::SyntaxArgumentView view = ast::syntaxArgumentViewOf(a);
+        site.node = view.value;
+        site.name = view.name;
+        if (site.node != nullptr) {
+            TypeId t = actx.facts().exprType(*site.node);
+            if (t == INVALID_TYPE_ID) {
+                t = ast::materializedValueType(*site.node).getTypeId();
             }
-            site.node = value;
-            site.type = value != nullptr ? nativeRefOperandValue(actx.registry(), actx.facts().exprType(*value)) : INVALID_TYPE_ID;
-            site.charLiteral = singleCharLiteralElementOfArg(actx, value);
+            site.type = nativeRefOperandValue(actx.registry(), t);
+            site.charLiteral = singleCharLiteralElementOfArg(actx, site.node);
         }
         out.push_back(site);
     }
@@ -171,9 +171,12 @@ inline bool isLvalueArgumentNode(const AstNodeBase* node) {
     }
 }
 
-/// Проверка привязки не-const нативной ссылки (`@[reftype("ref")@] T`): временный/const
-/// аргумент запрещён семантически (C++-ошибка не должна всплывать только в целевом C++).
-inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const CallExpr& call, TypeId signature) {
+/// Ядро проверки привязки не-const нативной ссылки (`@[reftype("ref")@] T`): временный/const
+/// аргумент запрещён семантически (C++-ошибка не должна всплывать только в целевом C++). Аргумент
+/// позиции i сопоставляется параметру `paramOffset + i`; `valueAt(i)` — значение позиции
+/// (nullptr — позиции нет / подставлен default). ЕДИНАЯ реализация для всех узлов-носителей вызова.
+template <typename ValueAt>
+inline void checkNonConstNativeRefArgumentsFrom(AnalysisContext& actx, TypeId signature, std::size_t paramOffset, std::size_t count, ValueAt&& valueAt) {
     if (signature == INVALID_TYPE_ID) {
         return;
     }
@@ -182,33 +185,14 @@ inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const CallExp
     if (fd == nullptr) {
         return;
     }
-    // Канонический порядок аргументов: `boundArguments` (binding именованных/default-аргументов уже
-    // применён) либо синтаксический `m_args`, если binding не применялся. Параметры объявления
-    // идут с позиции 0 (неявный объект в `boundArguments` не входит).
-    const std::size_t argCount = ast::argumentCount(call);
-    const std::size_t count = std::min(fd->paramTypes.size(), argCount);
     for (std::size_t i = 0; i < count; ++i) {
-        const TypeId pt = reg.store().desugaredTypeId(fd->paramTypes[i]);
+        const std::size_t pi = paramOffset + i;
+        const TypeId pt = reg.store().desugaredTypeId(pi < fd->paramTypes.size() ? fd->paramTypes[pi] : fd->variadicType);
         const std::optional<RefType> paramRef = typeRefOf(pt);
         if (!paramRef.has_value() || !isLvalueNativeRefKind(*paramRef) || hasPointeeConstFlag(getTypeKind(pt))) {
             continue;
         }
-        const std::size_t slot = i;
-        const AstNodeBase* value = nullptr;
-        const BoundArgument* bound = ast::boundArgumentAt(call, slot);
-        if (bound != nullptr) {
-            if (bound->defaultDecl.isValid()) {
-                continue;
-            }
-            value = bound->value;
-        } else if (call.m_args && i < call.m_args->size()) {
-            const AstNodeBase* node = (*call.m_args)[i].get();
-            if (node != nullptr && node->is<CallArgument>()) {
-                value = static_cast<const CallArgument&>(*node).m_value.get();
-            } else {
-                value = node;
-            }
-        }
+        const AstNodeBase* value = valueAt(i);
         if (value == nullptr) {
             continue;
         }
@@ -221,6 +205,67 @@ inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const CallExp
         const std::string typeLabel = std::string(reg.printer().typeNameOf(pointee.isValid() ? pointee.getTypeId() : pt));
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNonConstRefTemporary, value->range(), typeLabel);
     }
+}
+
+/// Проверка привязки не-const нативной ссылки на узле `CallExpr`: канонический порядок аргументов
+/// (`boundArguments` при применённом binding либо синтаксический `m_args`); параметры — с позиции 0.
+inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const CallExpr& call, TypeId signature) {
+    const std::size_t count = std::min(ast::argumentCount(call), call.callResolution.hasBoundArguments() ? call.callResolution.boundArgumentCount()
+                                                                                                         : (call.m_args ? call.m_args->size() : 0u));
+    checkNonConstNativeRefArgumentsFrom(actx, signature, 0, count, [&](std::size_t slot) -> const AstNodeBase* {
+        if (const BoundArgument* bound = ast::boundArgumentAt(call, slot)) {
+            return bound->defaultDecl.isValid() ? nullptr : bound->value;
+        }
+        return ast::syntaxArgumentValueAt(call, slot);
+    });
+}
+
+/// Проверка привязки не-const нативной ссылки на узле `DictLiteralNode` (`:T(args)`/`:f<:T>(args)`):
+/// значения элементов в каноническом порядке (binding либо `m_body`).
+inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const DictLiteralNode& dict, TypeId signature, std::size_t paramOffset = 0) {
+    const bool bound = dict.callResolution.hasBoundArguments();
+    const std::size_t count = bound ? dict.callResolution.boundArgumentCount() : dict.m_body.size();
+    checkNonConstNativeRefArgumentsFrom(actx, signature, paramOffset, count, [&](std::size_t i) -> const AstNodeBase* {
+        if (bound) {
+            const BoundArgument* entry = dict.callResolution.boundArgumentAt(i);
+            return entry != nullptr && !entry->defaultDecl.isValid() ? entry->value : nullptr;
+        }
+        if (i < dict.m_body.size() && dict.m_body[i] && dict.m_body[i]->is<ElementMember>()) {
+            return dict.m_body[i]->as<ElementMember>()->m_value.get();
+        }
+        return nullptr;
+    });
+}
+
+/// Проверка привязки не-const нативной ссылки для оператора подписки `[]` (member-only, индексы —
+/// объявленные параметры с позиции 0). Прочие `Binary`-формы (бинарные/унарные операторы) не входят:
+/// их операнды — неявный получатель/выражения, а не список объявленных аргументов.
+inline void checkNonConstNativeRefArguments(AnalysisContext& actx, const Binary& node, TypeId signature) {
+    if (node.kind() != ParserToken::Kind::ArrayAccess) {
+        return;
+    }
+    const bool bound = node.callResolution.hasBoundArguments();
+    const std::size_t count = bound ? node.callResolution.boundArgumentCount() : (!node.m_indices.empty() ? node.m_indices.size() : (node.m_right ? 1u : 0u));
+    checkNonConstNativeRefArgumentsFrom(actx, signature, 0, count, [&](std::size_t i) -> const AstNodeBase* {
+        if (bound) {
+            const BoundArgument* entry = node.callResolution.boundArgumentAt(i);
+            return entry != nullptr && !entry->defaultDecl.isValid() ? entry->value : nullptr;
+        }
+        const AstNodePtr* slot = nullptr;
+        if (!node.m_indices.empty()) {
+            slot = i < node.m_indices.size() ? &node.m_indices[i] : nullptr;
+        } else if (i == 0) {
+            slot = &node.m_right;
+        }
+        if (slot == nullptr || !*slot) {
+            return nullptr;
+        }
+        const AstNodeBase* value = slot->get();
+        if (value->is<CallArgument>()) {
+            return static_cast<const CallArgument*>(value)->m_value.get();
+        }
+        return value;
+    });
 }
 
 /// Типы аргументов для КОНКРЕТНОГО кандидата: литерал-массив, совместимый с целевым контейнерным
@@ -284,6 +329,30 @@ inline std::vector<CharLiteralArgSite> callArgCharLiteralSites(AnalysisContext& 
 inline std::vector<CharLiteralArgSite> callArgCharLiteralSites(AnalysisContext& actx, const CallExpr& call) {
     static const std::vector<AstNodePtr> kEmpty;
     return callArgCharLiteralSites(actx, call.m_args ? *call.m_args : kEmpty);
+}
+
+/// Единое правило достаточности арности вызова по сигнатуре (R2): variadic допускает хвост,
+/// фиксированная форма требует точного совпадения. Один предикат для всех проверок арности.
+[[nodiscard]] inline bool callAritySatisfied(const FunctionTypeData& fd, std::size_t nargs) {
+    return fd.variadicType != INVALID_TYPE_ID ? nargs >= fd.paramTypes.size() : nargs == fd.paramTypes.size();
+}
+
+/// Минимально требуемое число аргументов значения функционального типа (R2): у `std::function`
+/// default-значения стёрты (полная арность), у немедленной inline-лямбды (`directLambda`)
+/// объявленные defaults сохраняются — считаем обязательные слоты через `ast::parameterSlotsOf`
+/// (без variadic-маркера/type-pack).
+[[nodiscard]] inline std::size_t functionValueRequiredArgs(const FunctionTypeData& fd, const FuncDecl* directLambda) {
+    std::size_t required = fd.paramTypes.size();
+    if (directLambda != nullptr) {
+        std::size_t directRequired = 0;
+        for (const Parameter* p : ast::parameterSlotsOf(*directLambda)) {
+            if (p != nullptr && p->m_value == nullptr) {
+                ++directRequired;
+            }
+        }
+        required = std::min(required, directRequired);
+    }
+    return required;
 }
 
 /// Единый список кандидатов перегрузки в диагностику (notes): формат и перечень — ОДИН владелец
@@ -382,14 +451,63 @@ inline void attachCharLiteralAmbiguityFixits(AnalysisContext& actx, DiagnosticEn
     }
 }
 
-/// Тексты неуспеха принадлежат ФОРМЕ вызова (`[]`, `()`, статический член); разрешение общее.
-/// `uninstantiable` - набор содержит неинстанцируемую сигнатуру (native-template с несколькими
-/// типовыми параметрами). `ambiguousCount` - к тексту амбигуа дописывается число кандидатов.
-struct CallFailureText {
-    std::string ambiguous;
-    std::string noMatch;
-    std::string uninstantiable;
-    bool ambiguousCount = false;
+/// Явная форма диагностики вызова (R1/R2): НЕ выводится из комбинации полей и не несёт
+/// готовых строк. Тексты форменных сообщений строятся ЕДИНЫМ маппингом `Failure → диагностика`
+/// из типизированного субъекта (`CallSubject`). `kOperatorMember` — member-only операторная
+/// форма (`[]`/`()`): её сообщения называют оператор и тип-владелец.
+enum class CallDiagnosticForm : std::uint8_t {
+    kFunction,
+    kMethod,
+    kStaticMember,
+    kNativeFunction,
+    kOperator,
+    kOperatorMember,
+    kConstructor,
+    kVariantAlternative,
+    kGenericLambda,
+    kGenericValue,
+};
+
+/// Стиль фразы владельца в операторном субъекте (`operator '[]' of 'T'` / `of type 'T'`).
+enum class CallOwnerStyle : std::uint8_t { kOf, kOfType };
+
+/// Субъект диагностики вызова: типизированное описание (форма + имя/владелец) с ЛЕНИВЫМ
+/// форматированием (строка строится только при неуспехе).
+struct CallSubject {
+    CallDiagnosticForm form = CallDiagnosticForm::kFunction;
+    std::string_view name;
+    std::string_view owner;
+    CallOwnerStyle ownerStyle = CallOwnerStyle::kOfType;
+
+    [[nodiscard]] std::string format() const {
+        switch (form) {
+        case CallDiagnosticForm::kFunction:
+            return std::format("function '{}'", name);
+        case CallDiagnosticForm::kMethod:
+            return std::format("method '{}' of type '{}'", name, owner);
+        case CallDiagnosticForm::kStaticMember:
+            return std::format("static member '{}'", name);
+        case CallDiagnosticForm::kNativeFunction:
+            return std::format("native function '{}'", name);
+        case CallDiagnosticForm::kOperator:
+            return owner.empty() ? std::format("operator '{}'", name) : std::format("operator '{}' of type '{}'", name, owner);
+        case CallDiagnosticForm::kOperatorMember:
+            if (owner.empty()) {
+                return std::format("operator '{}'", name);
+            }
+            return ownerStyle == CallOwnerStyle::kOf ? std::format("operator '{}' of '{}'", name, owner)
+                                                     : std::format("operator '{}' of type '{}'", name, owner);
+        case CallDiagnosticForm::kConstructor:
+            return std::format("constructor of '{}'", owner);
+        case CallDiagnosticForm::kVariantAlternative:
+            return std::format("variant alternative '{}.{}'", owner, name);
+        case CallDiagnosticForm::kGenericLambda:
+            return "generic lambda";
+        case CallDiagnosticForm::kGenericValue:
+            return "generic function value";
+        }
+        return {};
+    }
 };
 
 } // namespace trust

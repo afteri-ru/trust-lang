@@ -33,7 +33,8 @@ bool isUserOperatorType(const TypeReadModel& reg, TypeId type) {
 }
 
 std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, std::string_view symbol, op::Arity arity, std::span<const TypeId> operands,
-                                                        bool postfix, MapperRange range, const CallFailureText* failure, std::string_view what) {
+                                                        bool postfix, MapperRange range, CallDiagnosticForm form, std::string_view owner,
+                                                        CallOwnerStyle ownerStyle) {
     EXPECT(!operands.empty() && "resolveUserOperator: at least one operand is required");
     TypeSystem& reg = actx.registry();
     // Системное имя по СИМВОЛУ И АРНОСТИ: различает совпадающие по глифу операторы (`*` mul/deref,
@@ -95,11 +96,7 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
         appendBoundDeclarations(actx, *member, declarationScopes);
         const std::vector<TypeId> memberSigs = effectiveMethodSignatures(reg, receiver, *member);
         if (std::find(memberSigs.begin(), memberSigs.end(), INVALID_TYPE_ID) != memberSigs.end()) {
-            if (failure != nullptr) {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError9, range, failure->uninstantiable);
-            } else {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfNative, range, symbol, reg.read().printer().typeNameOf(receiver));
-            }
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfNative, range, symbol, reg.read().printer().typeNameOf(receiver));
             return std::nullopt;
         }
         const ImplicitObject implicitObject = methodImplicitObject(reg.read(), member->owner, receiver);
@@ -118,11 +115,8 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
     if (freeSym != nullptr) {
         appendBoundDeclarations(actx, *freeSym, declarationScopes);
         const std::vector<TypeId> sigs = overloadSignatures(actx.ctx().readTypes().callables(), *freeSym);
-        CallCandidateSet freeCandidates = symbolCallCandidates(actx.ctx().readTypes().callables(), *freeSym, sigs, /*templateAware=*/false,
-                                                               CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator});
+        CallCandidateSet freeCandidates = symbolCallCandidates(reg.read(), actx.ctx().readTypes().callables(), *freeSym, sigs, operatorCallAxes());
         for (CallCandidate& candidate : freeCandidates.entries) {
-            candidate.templateAware =
-                callableCandidateIsTemplateAware(reg.read(), reg.read().callables(), candidate.signature, INVALID_TYPE_ID, candidate.decl);
             candidateSet.entries.push_back(std::move(candidate));
         }
     }
@@ -131,14 +125,10 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
     // (definition-site); провайдер даёт лексически видимые свободные функции/расширения.
     BoundExtensionScope boundScope(actx, std::move(declarationScopes));
     const BoundFreeExtensionProvider boundFreeExtensions = boundScope.provider();
-    const std::string opWhat = what.empty() ? std::format("operator '{}'", symbol) : std::string(what);
     OperatorFailureInfo opFailure{symbol, operands, receiver};
-    CallSite site;
-    site.range = range;
-    site.what = opWhat;
-    site.failureText = failure;
-    site.operatorInfo = &opFailure;
-    site.args = positionalCallArgs(std::span<const TypeId>(siteArgs));
+    const CallSubject subject{form, symbol, owner, ownerStyle};
+    const CallSite site = makeCallSite(positionalCallArgs(std::span<const TypeId>(siteArgs)),
+                                       CallSiteSpec{range, subject, INVALID_TYPE_ID, &opFailure, /*bindArguments=*/false, /*emitDiagnostics=*/true});
     const CallOutcome out = resolveCallSite(actx, site, candidateSet.entries, boundFreeExtensions);
     if (!out.resolved()) {
         return std::nullopt;

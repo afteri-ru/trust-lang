@@ -38,6 +38,7 @@
 #include "symbols/symbol_table.hpp"
 #include "module_api/module_resolver.hpp"
 #include "types/call.hpp"
+#include "types/call/method_signatures.hpp"
 #include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_pool.hpp"

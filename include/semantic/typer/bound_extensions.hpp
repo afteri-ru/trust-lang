@@ -39,6 +39,9 @@ class BoundExtensionScope {
     [[nodiscard]] static BoundExtensionScope forSymbol(AnalysisContext& actx, const Symbol& symbol);
     [[nodiscard]] static BoundExtensionScope forMethod(AnalysisContext& actx, const MethodRef& method);
     [[nodiscard]] static BoundExtensionScope forCandidates(AnalysisContext& actx, const ExtensionCandidateSet& set);
+    /// Definition-site область объединённого набора `member ∪ extension` (R65/R66): объявления
+    /// перегрузок метода (если задан) плюс объявления-владельцы видимых type-scope расширений.
+    [[nodiscard]] static BoundExtensionScope forMemberAndExtensions(AnalysisContext& actx, const MethodRef* method, const ExtensionCandidateSet& set);
     [[nodiscard]] static BoundExtensionScope none(AnalysisContext& actx);
 
     [[nodiscard]] BoundFreeExtensionProvider provider() noexcept;

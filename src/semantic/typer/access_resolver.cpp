@@ -935,7 +935,7 @@ void AccessResolver::resolveSubscriptOperatorAccess(Binary& n, TypeId objType) {
         }
     }
     const std::string objName = std::string(reg.printer().typeNameOf(objType));
-    const std::string what = std::format("operator '[]' of '{}'", objName);
+    const CallSubject operatorSubject{CallDiagnosticForm::kOperatorMember, "[]", objName, CallOwnerStyle::kOf};
     if (hasNamed || anyDefaults) {
         const std::vector<TypeId> opSigs = effectiveMethodSignatures(reg, objType, *info);
         if (std::find(opSigs.begin(), opSigs.end(), INVALID_TYPE_ID) == opSigs.end()) {
@@ -949,15 +949,15 @@ void AccessResolver::resolveSubscriptOperatorAccess(Binary& n, TypeId objType) {
                     return i < info->entries.size() &&
                            callableCandidateIsTemplateAware(subRead, subRead.callables(), sig, receiverCanon, info->entries[i].decl);
                 },
-                /*args=*/nullptr, methodImplicitObject(subRead, info->owner, receiverCanon), CallAxes{CallSyntax::kDirect, CallCalleeKind::kOperator});
-            CallSite site = makeCallSite(m_actx, rawArgs, CallSiteSpec{n.range(), what, INVALID_TYPE_ID, nullptr, nullptr, /*bindArguments=*/true});
+                /*args=*/nullptr, methodImplicitObject(subRead, info->owner, receiverCanon), operatorCallAxes());
+            CallSite site = makeCallSite(m_actx, rawArgs, CallSiteSpec{n.range(), operatorSubject, INVALID_TYPE_ID, nullptr, /*bindArguments=*/true});
             const CallOutcome out = resolveCallSite(m_actx, site, candidateSet.entries, subscriptProvider);
             if (!out.resolved()) {
                 n.resultType = n.commonType = QualType{};
                 m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
                 return;
             }
-            const FinalizedCall finalized = finalizeResolvedCall(m_actx, n, out);
+            const FinalizedCall finalized = finalizeCallSite(m_actx, n, out);
             if (finalized.effectiveSignature == INVALID_TYPE_ID) {
                 n.resultType = n.commonType = QualType{};
                 m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
@@ -989,11 +989,8 @@ void AccessResolver::resolveSubscriptOperatorAccess(Binary& n, TypeId objType) {
     if (operands.size() == 1u && n.m_right) {
         operands.push_back(m_actx.facts().exprType(*n.m_right));
     }
-    const CallFailureText failure{std::format("call to overloaded operator '[]' of '{}' is ambiguous", objName),
-                                  std::format("no matching overload for operator '[]' of '{}'", objName),
-                                  std::format("operator '[]' of native template '{}' cannot be instantiated", objName)};
-    const auto resolved = semantic::resolveUserOperator(m_actx, op::symbolOfFunction(op::indexFunctionName()), op::Arity::kIndex, operands, /*postfix=*/false,
-                                                        n.range(), &failure, what);
+    const auto resolved = semantic::resolveUserOperator(m_actx, op::symbolOfFunction(op::indexFunctionName()), op::Arity::kIndex, operands,
+                                                        /*postfix=*/false, n.range(), CallDiagnosticForm::kOperatorMember, objName, CallOwnerStyle::kOf);
     if (!resolved.has_value()) {
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);

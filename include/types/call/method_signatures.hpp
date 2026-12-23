@@ -5,6 +5,7 @@
 // трансформации для всех форм вызова (метод, `[]`, `()`, объявленные операторы, доступ к полю).
 
 #include "types/type_system.hpp"
+#include "types/call/template_unify.hpp"
 #include "types/type_id.hpp"
 #include "types/names/type_names.hpp"
 #include "types/typekind.hpp"
@@ -12,6 +13,18 @@
 #include <vector>
 
 namespace trust {
+
+/// Признак шаблонной сигнатуры (есть собственные типовые параметры) — ЕДИНЫЙ предикат слоя
+/// `types` (по готовому store; без пересчёта на каждый вызов потребителями — R6).
+[[nodiscard]] inline bool signatureHasTemplateParams(const TypeStore& store, TypeId sig) {
+    std::vector<TypeId> tparams;
+    collectTemplateParams(store, sig, tparams);
+    return !tparams.empty();
+}
+
+[[nodiscard]] inline bool signatureHasTemplateParams(const TypeReadModel& reg, TypeId sig) {
+    return signatureHasTemplateParams(reg.store(), sig);
+}
 
 /// Сигнатуры в порядке исходного набора (индексы выровнены с `MethodRef::entries` - на этом
 /// держится выбор C++-суффикса по `chosenIndex`).
