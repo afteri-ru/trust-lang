@@ -19,6 +19,7 @@
 #include "transpiler/emit/expr_emit_util.hpp"
 #include "types/call.hpp"
 #include "types/visibility.hpp"
+#include "types/type/scope_role.hpp"
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
@@ -497,6 +498,20 @@ inline std::string cppGnuAttrAligned(const CppAttrSource& src) {
     return out;
 }
 
+/// Атрибуты перечислителя CPlain-`:Enum` (позиция ПОСЛЕ имени): только применимые к C++
+/// enumerator (deprecated/maybe_unused/unused/visibility/aligned); `section`/`used` — свойства
+/// переменной и на перечислителе невыразимы (семантика диагностирует `-Wenum-member-attr`).
+[[nodiscard]] inline std::string cppEnumMemberAttrPrefix(const AttrPool& pool, const AstNodeAttr& node) {
+    const CppAttrSource src{&pool, &node};
+    std::string out;
+    out += cppStdAttr(src, attr::Deprecated, "deprecated");
+    out += cppStdAttr(src, attr::MaybeUnused, "maybe_unused");
+    out += cppGnuAttr(src, attr::Unused, "unused");
+    out += cppGnuAttrString(src, attr::Visibility, "visibility");
+    out += cppGnuAttrAligned(src);
+    return out;
+}
+
 /// Атрибут, который C++ принимает только на ОПРЕДЕЛЕНИИ static-члена (`[[gnu::used]]`):
 /// на не-определяющей декларации clang игнорирует его (warning-as-error).
 [[nodiscard]] inline std::string cppMemberDefinitionAttrPrefix(const AttrPool& pool, const AstNodeAttr& node) {
@@ -651,6 +666,31 @@ inline std::string cppName(const TypeReadModel& reg, std::string_view trustName,
 [[nodiscard]] inline std::string defaultAccessorName(DeclId decl, std::uint32_t slot) {
     EXPECT(decl.isValid() && "default accessor requires a declaration identity");
     return "trust_default_" + std::to_string(decl.ownerHash()) + "_" + std::to_string(decl.ordinal()) + "_" + std::to_string(slot);
+}
+
+/// Тип вложен в тело класса/record-владельца (последний сегмент namespacePath — TypeScope).
+[[nodiscard]] inline bool isNestedTypeInOwner(const TypeReadModel& reg, TypeId id) noexcept {
+    const auto& roles = reg.store().scopeRoles(reg.store().desugaredTypeId(id));
+    return !roles.empty() && roles.back() == TypeScopeRole::kTypeScope;
+}
+
+/// Имя синтетического helper-метода перечисления (`count`/`fromName`/`fromValue`).
+[[nodiscard]] inline bool isEnumHelperMethodName(std::string_view name) noexcept {
+    return name == enum_helper::Count || name == enum_helper::FromName || name == enum_helper::FromValue;
+}
+
+/// C++-имя helper-функции C-представления перечисления (`count`/`fromName`/`fromValue`):
+/// верхний уровень — свободная функция в области имени enum (`<EnumCpp>$::<helper>`), вложенный —
+/// статический член класса-владельца (`<OwnerCpp>::<EnumShort>_<helper>`).
+[[nodiscard]] inline std::string cEnumHelperCpp(const std::string& enumCpp, bool nested, std::string_view helperName) {
+    if (!nested) {
+        return enumCpp + "$::" + std::string(helperName);
+    }
+    const std::size_t sep = enumCpp.rfind("::");
+    EXPECT(sep != std::string::npos && "nested enum C++ name must be qualified");
+    const std::string owner = enumCpp.substr(0, sep);
+    const std::string shortName = enumCpp.substr(sep + 2);
+    return owner + "::" + shortName + "_" + std::string(helperName);
 }
 
 } // namespace trust

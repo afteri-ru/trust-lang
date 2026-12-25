@@ -100,7 +100,7 @@ weight: 35
 | `_is_enum_(entity)` | `:Bool` | тип — перечисление |
 | `_is_variant_(entity)` | `:Bool` | тип — вариант |
 | `_is_template_(entity)` | `:Bool` | тип — шаблон (есть типовые параметры) |
-| `_is_scoped_enum_(entity)` | `:Bool` | тип — scoped enum (`:Enum`, не C-ABI `:CEnum`) |
+| `_is_scoped_enum_(entity)` | `:Bool` | тип — scoped/wrapped enum (`:Enum` с нецелым типом значений, C++-обёртка `trust::Enum`; у целочисленного C-представления — `false`) |
 | `_is_complete_type_(entity)` | `:Bool` | тип сущности завершён (форма record материализована, не предварительное объявление) |
 | `_is_field_(entity)` | `:Bool` | член — поле данных record |
 | `_is_method_(entity)` | `:Bool` | член — метод record |

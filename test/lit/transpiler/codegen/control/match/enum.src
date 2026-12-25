@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Значение типа перечисления в match → C++ switch по лежащему целочисленному значению
-# (switch (_matchN.value)); шаблоны - члены enum (Color.RED) резолвятся в скалярные case-метки.
+# Значение типа перечисления в match → C++ switch по значению enum (switch (_matchN));
+# шаблоны - члены enum (Color.RED) → символьные case-метки (Color::RED).
 # Несколько членов одного условия (case(Color.GREEN, Color.BLUE)) → несколько case-меток ветки.
 Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 c:Color := Color.GREEN;
@@ -11,13 +11,13 @@ match(c) == {
     default { y := 0; };
 };
 # CHECK: const Color _match1 = c;
-# CHECK-NEXT: switch (_match1.value) {
-# CHECK-NEXT:     case 1: {
+# CHECK-NEXT: switch (_match1) {
+# CHECK-NEXT:     case Color::RED: {
 # CHECK-NEXT:         int8_t y = 1;
 # CHECK-NEXT:     }
 # CHECK-NEXT:     break;
-# CHECK-NEXT:     case 2:
-# CHECK-NEXT:     case 3: {
+# CHECK-NEXT:     case Color::GREEN:
+# CHECK-NEXT:     case Color::BLUE: {
 # CHECK-NEXT:         int8_t y = 2;
 # CHECK-NEXT:     }
 # CHECK-NEXT:     break;

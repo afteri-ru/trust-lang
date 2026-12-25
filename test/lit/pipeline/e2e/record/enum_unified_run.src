@@ -1,0 +1,22 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+#
+# Единый `:Enum` (CPlain для целочисленных значений): unsigned-underlying (UInt16) + C-тег
+# `@[export("TAG")@]` + helper-функции в области имени enum (`Kind$`) + печать/конверсия.
+\std();
+
+@[export("ExtKind")@] Kind ::= (Low:UInt16=0, High:UInt16=65000,):Enum;
+
+@main(): Int32 := {
+    @print("{} {} {}\n", Kind.count(), Kind.fromName("High"), Kind.fromValue(0));
+    @print("{} {}\n", Kind.High, :Int32(Kind.High));
+    return 0;
+};
+
+# GEN: enum ExtKind : uint16_t {Low = 0, High = 65000};
+# GEN: namespace ExtKind$ {
+# GEN: inline constexpr trust::EnumMember<uint16_t> kMembers[2] =
+# GEN: inline int64_t count() { return trust::enumCount(kMembers); }
+# CHECK: 2 High Low
+# CHECK: High 65000

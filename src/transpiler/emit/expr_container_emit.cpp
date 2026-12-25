@@ -815,14 +815,14 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
                 }
             }
         }
-        // Enum (`:Enum` → trust::Enum) в числовую цель: у trust::Enum нет conversion-оператора,
+        // Enum (`:Enum`) в числовую цель: у Wrapped (нецелый тип значений) нет conversion-оператора,
         // поэтому `checked_cast<int32_t>(k)` несобираем; значение члена — публичное поле `.value`.
-        // `:CEnum` (cAbi) — обычный C++ enum: static_cast работает, ветку не применяем ([target.executability]).
+        // CPlain — обычный C++ enum: static_cast работает, ветку не применяем ([target.executability]).
         if (annotationId != INVALID_TYPE_ID && operand != nullptr && n.castSourceType.getTypeId() != INVALID_TYPE_ID) {
             const TypeId srcEnumD = reg.store().desugaredTypeId(n.castSourceType.getTypeId());
             const TypeId tgtEnumD = reg.store().desugaredTypeId(annotationId);
             const auto* srcEnumData = reg.store().getTypeDataAs<EnumTypeData>(srcEnumD);
-            if (srcEnumData != nullptr && !srcEnumData->cAbi && isNumericGroup(reg.groupOf(tgtEnumD))) {
+            if (srcEnumData != nullptr && !isCRepresentationEnum(srcEnumD, reg) && isNumericGroup(reg.groupOf(tgtEnumD))) {
                 m_ectx.append("static_cast<" + typeCpp + ">(");
                 m_driver.emitExpr(operand);
                 m_ectx.append(".value)");

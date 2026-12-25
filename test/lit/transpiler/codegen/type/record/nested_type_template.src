@@ -1,15 +1,14 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Вложенный тип в классе-ШАБЛОНЕ поддержан: определение типа — ВНУТРИ тела владельца; out-of-class
-# определения членов вложенного типа получают `template <...>`-шапку и квалификацию `Box<T>::Type::`.
+# Вложенный тип в классе-ШАБЛОНЕ поддержан: определение типа — ВНУТРИ тела владельца; вложенный
+# CPlain-enum — обычный C++ `enum` + статические helper-функции владельца.
 \std();
 <T> :Box ::= :Class{ :Type ::= (X=0, Y=1,):Enum; };
 # CHECK: template <typename T>
 # CHECK-NEXT: struct Box {
-# CHECK-NEXT: struct Type : trust::Enum<int8_t, 2, Type> {
-# CHECK: static const Type X;
-# CHECK: template <typename T>
-# CHECK: const Box<T>::Type Box<T>::Type::X{0, 0};
-# CHECK: template <typename T>
-# CHECK: const Box<T>::Type Box<T>::Type::Y{1, 1};
+# CHECK-NEXT: enum Type : int8_t {X = 0, Y = 1};
+# CHECK: static inline constexpr trust::EnumMember<int8_t> Type_members[2] =
+# CHECK: static int64_t Type_count() { return trust::enumCount(Type_members); }
+# CHECK: static Type Type_fromName(const std::string& name)
+# CHECK: friend std::string printData(Type v)
 @main():Int32 := { return 0; }

@@ -46,7 +46,7 @@ At the bottom of the page a permanent indicator of the connection with the balan
 You can help the project and run your own execution node in a few minutes. To do this you need:
 
 - A Linux server (VPS) with `systemd` and the ability for an outgoing TCP connection to the balancer (ordinary internet).
-- The `trust-lang-*.tar.gz` distribution or the `deb` package (contains `trust-playground` and `trust-lsp`).
+- The `trust-lang-*.tar.gz` distribution or the `deb` packages `trust-lang-<major>` + `trust-playground-<major>` (the node and `trust-lsp`).
 - A worker token (64 hex characters) — issued by the administrator.
 
 ## The playground works on a three-tier scheme
@@ -76,23 +76,28 @@ Key features:
 
 1. **Obtain an access token** from the project administrator (<admin@trust-lang.net>). The worker authenticates with this token.
 
-2. **Copy or build the distribution**:
-   ```sh
-   cmake -B _build && cmake --build _build --target trust-playground trust-lsp
-   cmake --build _build --target package
-   ```
+2. **Install the distribution**:
+   - from the `.deb` packages (the execution node ships as the separate `trust-playground-<major>` package):
+     ```sh
+     sudo apt install ./trust-lang-<major>_*.deb ./trust-playground-<major>_*.deb
+     ```
+     then set the token in `/etc/trust-playground/trust-playground.conf` (`worker.token=...`) and enable the service:
+     ```sh
+     sudo systemctl enable --now trust-playground
+     ```
+   - or from the `trust-lang-*.tar.gz` archive: unpack it and run the script shipped in the
+     distribution (it configures the `trust-playground` systemd service using the distribution
+     binaries without copying anything):
+     ```sh
+     sudo <unpacked>/lib/trust-lang-<major>/share/playground/trust-playground-service.sh --token <TOKEN>
+     ```
+     Service logs: `journalctl -u trust-playground -f`. Removal: the same script with `--uninstall`
+     (preview without changes: `--dry-run`).
 
-3. **Start the worker directly** (without root and without an installation script). It reads the settings from `trust-playground.conf` next to the binary or via command-line options:
+3. **Or run without a service** (no root, for a local check): the binary reads the settings from
+   `trust-playground.conf` next to itself or from command-line options:
    ```sh
    ./trust-playground --token <TOKEN> --lsp /path/to/trust-lsp
    ```
-   After that, the message `settings saved to ./trust-playground.conf as defaults` appears in the console
-   and the worker starts with real-time operation statistics, and the next time it will be enough to run:
-   ```sh
-   ./trust-playground
-   ```
-   Or to run **in the background**:
-   ```sh
-   nohup ./trust-playground >> trust-playground-worker.log 2>&1 &
-   ```
-   Stopping in the background: `pkill -f trust-playground`.
+   After that the message `settings saved to ./trust-playground.conf as defaults` appears, and
+   next time `./trust-playground` is enough.

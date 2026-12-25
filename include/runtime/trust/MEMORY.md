@@ -2,7 +2,7 @@
 
 > scope: include/runtime/trust
 > role: persistent-memory
-> last_reviewed: 2026-12-20
+> last_reviewed: 2026-12-25
 > review_period: 30
 
 ## Architecture
@@ -30,10 +30,10 @@
   `trust::Enum`): `Storage value` (std::variant), `make<I>(args...)` — единственный путь создания
   альтернативы, `index()` — активная альтернатива (для `~`/match без RTTI). Bare-альтернативы → `trust::None`.
 
-- **⚠ `enum.hpp`: множество значений `:Enum` ЗАМКНУТО на члены:** `fromName`/`fromValue` при промахе бросают
-  `trust::Error` (перехват `{| ... |}`), тихого default нет. `ordinal` — позиция члена (граница `N`
-  из типа); имя члена при печати адресуется ПО ПОЗИЦИИ (`kMembers[ordinal].name`): при равных значениях
-  членов-алиасов имя — по идентичности члена, а не по первому совпадению значения.
+- **⚠ `enum.hpp`: целочисленный `Value` даёт неявное `constexpr operator Value()`** (SFINAE по
+  `std::is_integral`) — иначе член enum не годен как константная метка `case Enum::MEMBER:`; для
+  нелитеральных `Value` (строки/Rational) оператора нет.
+- **⚠ `enum.hpp`: носитель `Wrapped`-`:Enum` (НЕЦЕЛЫЙ тип значений: Bool/строки/Rational/Any):** целочисленные `:Enum` (CPlain) эмитятся обычным C++ `enum`; их helpers — однострочные обёртки, делегирующие в общие примитивы этого заголовка (`enumCount`/`enumFromName`/`enumFromValue`/`enumNameOf` по таблице `trust::EnumMember`; поиск/сравнение — ЕДИН расчёт `enumMemberIndexByName/ByValue`, общий с `trust::Enum`). Для `Wrapped` множество значений ЗАМКНУТО на члены: `fromName`/`fromValue` при промахе бросают `trust::Error` (перехват `{| ... |}`), тихого default нет; `ordinal` — позиция члена (граница `N` из типа), имя при печати адресуется ПО ПОЗИЦИИ (`kMembers[ordinal].name`): при равных значениях алиасов имя — по идентичности члена, а не по первому совпадению значения.
 
 - **⚠ `string_support.hpp` — КЛАСС-ШАБЛОН `String<Elem, Alloc>` + primitives/aliases:** класс
   определён ЗДЕСЬ (как у прочих встроенных типов — реализация ИМПОРТИРУЕТСЯ `string.src` формой

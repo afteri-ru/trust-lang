@@ -36,26 +36,58 @@ set(TRUST_DIST_VARIANTS "@TRUST_TORCH_VARIANTS@")
 
 include("@CMAKE_SOURCE_DIR@/cmake/manual.cmake")
 
-# trust_stage_dist_tree(<build_dir> <prefix_root>)
+# trust_stage_dist_tree(<build_dir> <prefix_root> [all|main|playground])
 # Stages the versioned payload tree and the standard-location symlinks under <prefix_root> (a prefix,
-# e.g. an install root or a tarball staging dir). Fail-closed: a required artifact that is missing is
-# a packaging error (never a silently incomplete distribution).
+# e.g. an install root or a tarball staging dir). SELECT partitions the payload between the artifacts:
+#   all        - the full distribution payload (tarball);
+#   main       - the toolchain .deb payload (everything except trust-playground);
+#   playground - the trust-playground .deb payload (the executable and its versioned symlink).
+# Fail-closed: a required artifact that is missing is a packaging error (never a silently incomplete
+# distribution).
 function(trust_stage_dist_tree _build_dir _prefix)
+    set(_select "all")
+    if(ARGC GREATER 2)
+        set(_select "${ARGV2}")
+    endif()
+    if(NOT _select STREQUAL "all" AND NOT _select STREQUAL "main" AND NOT _select STREQUAL "playground")
+        message(FATAL_ERROR "distribution: unknown payload selection '${_select}' (expected all|main|playground)")
+    endif()
     set(_v "${_prefix}/${TRUST_DIST_VERSIONED_DIR}")
-    file(MAKE_DIRECTORY
-        "${_v}/bin" "${_v}/lib" "${_v}/share/trust"
-        "${_v}/share/bash-completion/completions"
-        "${_v}/share/doc/${TRUST_DIST_VERSIONED_NAME}/manual"
-        "${_prefix}/bin" "${_prefix}/share/bash-completion/completions" "${_prefix}/share/doc")
+    set(_with_main TRUE)
+    set(_with_playground TRUE)
+    if(_select STREQUAL "main")
+        set(_with_playground FALSE)
+    elseif(_select STREQUAL "playground")
+        set(_with_main FALSE)
+    endif()
+
+    set(_exes "")
+    if(_with_main)
+        list(APPEND _exes trustc trust-lsp trust-import)
+    endif()
+    if(_with_playground)
+        list(APPEND _exes trust-playground)
+    endif()
+
+    if(_with_main)
+        file(MAKE_DIRECTORY
+            "${_v}/bin" "${_v}/lib" "${_v}/share/trust"
+            "${_v}/share/bash-completion/completions"
+            "${_v}/share/doc/${TRUST_DIST_VERSIONED_NAME}/manual"
+            "${_prefix}/bin" "${_prefix}/share/bash-completion/completions" "${_prefix}/share/doc")
+    else()
+        file(MAKE_DIRECTORY "${_v}/bin" "${_prefix}/bin")
+    endif()
 
     # -- Executables (real files inside the versioned bin) --
-    foreach(_exe trustc trust-lsp trust-playground trust-import)
+    foreach(_exe IN LISTS _exes)
         if(NOT EXISTS "${_build_dir}/${_exe}")
             message(FATAL_ERROR "distribution: executable '${_exe}' missing in ${_build_dir}")
         endif()
         file(COPY "${_build_dir}/${_exe}" DESTINATION "${_v}/bin")
     endforeach()
 
+    if(_with_main)
     # -- Runtime libraries (shared + static) --
     # The shared library is versioned: the real file carries the full version, the SONAME / link name
     # the release series. Copy the EXACT current set (never a glob — a stale file of another version
@@ -114,21 +146,39 @@ function(trust_stage_dist_tree _build_dir _prefix)
 
     # -- Manual (post-install documentation; single source: cmake/manual.cmake) --
     trust_copy_manual("@CMAKE_SOURCE_DIR@" "${_v}/share/doc/${TRUST_DIST_VERSIONED_NAME}")
+    endif()
+
+    # -- Service deployment files (tarball only: the .deb ships the unit in /usr/lib/systemd/system) --
+    if(_select STREQUAL "all")
+        file(MAKE_DIRECTORY "${_v}/share/playground")
+        file(COPY "@CMAKE_SOURCE_DIR@/src/playground/deploy/trust-playground-service.sh"
+                  "@CMAKE_SOURCE_DIR@/src/playground/deploy/trust-playground.service.in"
+                  "@CMAKE_SOURCE_DIR@/src/playground/deploy/README.md"
+             DESTINATION "${_v}/share/playground")
+        file(CHMOD "${_v}/share/playground/trust-playground-service.sh"
+             PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+        file(CHMOD "${_v}/share/playground/trust-playground.service.in"
+             PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
+        file(CHMOD "${_v}/share/playground/README.md"
+             PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
+    endif()
 
     # -- Symlinks in the predefined locations (Debian/LLVM convention: the name carries the SERIES;
     #    unversioned entry points are created by the packaging system (update-alternatives), not
     #    shipped as files) --
-    foreach(_exe trustc trust-lsp trust-playground trust-import)
+    foreach(_exe IN LISTS _exes)
         file(CREATE_LINK "../${TRUST_DIST_VERSIONED_DIR}/bin/${_exe}"
              "${_prefix}/bin/${_exe}-${TRUST_DIST_SERIES}" SYMBOLIC)
     endforeach()
-    file(CREATE_LINK "../../../${TRUST_DIST_VERSIONED_DIR}/share/bash-completion/completions/trustc"
-         "${_prefix}/share/bash-completion/completions/trustc-${TRUST_DIST_SERIES}" SYMBOLIC)
-    # Documentation directory of the PACKAGE (Debian policy §12.5: a REAL directory, not a symlink);
-    # the payload is reached through symlinks.
-    file(MAKE_DIRECTORY "${_prefix}/share/doc/${TRUST_DIST_VERSIONED_NAME}")
-    file(CREATE_LINK "../../../${TRUST_DIST_VERSIONED_DIR}/LICENSE"
-         "${_prefix}/share/doc/${TRUST_DIST_VERSIONED_NAME}/copyright" SYMBOLIC)
-    file(CREATE_LINK "../../../${TRUST_DIST_VERSIONED_DIR}/share/doc/${TRUST_DIST_VERSIONED_NAME}/manual"
-         "${_prefix}/share/doc/${TRUST_DIST_VERSIONED_NAME}/manual" SYMBOLIC)
+    if(_with_main)
+        file(CREATE_LINK "../../../${TRUST_DIST_VERSIONED_DIR}/share/bash-completion/completions/trustc"
+             "${_prefix}/share/bash-completion/completions/trustc-${TRUST_DIST_SERIES}" SYMBOLIC)
+        # Documentation directory of the PACKAGE (Debian policy §12.5: a REAL directory, not a symlink);
+        # the payload is reached through symlinks.
+        file(MAKE_DIRECTORY "${_prefix}/share/doc/${TRUST_DIST_VERSIONED_NAME}")
+        file(CREATE_LINK "../../../${TRUST_DIST_VERSIONED_DIR}/LICENSE"
+             "${_prefix}/share/doc/${TRUST_DIST_VERSIONED_NAME}/copyright" SYMBOLIC)
+        file(CREATE_LINK "../../../${TRUST_DIST_VERSIONED_DIR}/share/doc/${TRUST_DIST_VERSIONED_NAME}/manual"
+             "${_prefix}/share/doc/${TRUST_DIST_VERSIONED_NAME}/manual" SYMBOLIC)
+    endif()
 endfunction()

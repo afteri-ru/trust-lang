@@ -66,7 +66,7 @@
     X(IsConstantMember, "is_constant_member", ReflectArgKind::kEntity,                                                                                      \
       ("Whether a variant member is a constant member (has a value), rather than a value alternative: is_constant_member(member_of(:V, \"m\")) -> Bool"))   \
     X(IsScopedEnum, "is_scoped_enum", ReflectArgKind::kEntity,                                                                                              \
-      ("Whether the entity's type is a scoped enum (:Enum, not the C-ABI :CEnum): is_scoped_enum(:E) -> Bool"))                                             \
+      ("Whether the entity's type is a scoped/wrapped enum (:Enum with non-integer value type): is_scoped_enum(:E) -> Bool"))                               \
     X(IsCompleteType, "is_complete_type", ReflectArgKind::kEntity,                                                                                          \
       ("Whether the entity's type is complete (record shape materialized; a forward declaration is incomplete): is_complete_type(:T) -> Bool"))             \
     X(ParentOf, "parent_of", ReflectArgKind::kEntity,                                                                                                       \

@@ -2,7 +2,7 @@
 
 > scope: docs (сайт и пользовательская документация trust-lang.net)
 > role: persistent-memory
-> last_reviewed: 2026-12-24
+> last_reviewed: 2026-12-25
 > review_period: 30
 
 ## Architecture
@@ -42,7 +42,9 @@
   комментарии (в т.ч. документирующие `///`/`///<`) — `syntax/comments.md`;
   типы — `types/_index.md`; C/C++ — `types/native.md`; расширение классов без изменения исходного
   определения — раздел `types/class.md#class-extension`; файлы/группы/пакеты — `syntax/hierarchy.md`;
-  верификация — `safety/verification.md`; инструменты — `sandbox.md`; статус — `status.md`.
+  верификация — `safety/verification.md`; инструменты — `sandbox.md`; статус — `status.md`;
+  операторы проверки/приведения типов и типовые ограничения (bounds, наборы типов, интерфейсы,
+  проекция в C++) — `types/constraints.md` (единый источник; прочие страницы — выжимка + ссылка).
 - **Пользовательские страницы — только возможности и примеры; детали реализации — в `ARCHITECTURE.md`
   и `MEMORY.md` компонентов.** `architecture.md` — краткий пользовательский обзор этапов компиляции.
 - **Нет категории «итераторы»:** перебор — цикл с деструктуризацией элемента.

@@ -329,6 +329,7 @@ AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, Conver
 template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::TypeDecl>(const trust::TermPtr& term, ConvertServices& ctx);
 template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::MathOp>(const trust::TermPtr& term, ConvertServices& ctx);
 template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::AssignOp>(const trust::TermPtr& term, ConvertServices& ctx);
+template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::RefTakeExpr>(const trust::TermPtr& term, ConvertServices& ctx);
 
 #define TRUST_TVD_DEF_NOCASE(name)
 #define TRUST_TVD_DEF_GENCASE(name, kind)                                                           \

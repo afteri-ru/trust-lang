@@ -1,16 +1,14 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
-# Печать значения enum — единый механизм печати языковых типов (trust/print_arg.hpp): значение отдаёт
-# текстовую форму членом toString() по таблице kMembers; per-type std::formatter НЕ генерируется (C++-имя
-# типа в печати не участвует — поэтому работает и для вложенного типа шаблон-владельца, см. print_arg.src).
+# Печать значения enum — единый механизм печати языковых типов (trust/print_arg.hpp): ADL-точка
+# `printData(value)`, генерируемая рядом с CPlain-enum (per-type std::formatter НЕ генерируется;
+# C++-имя типа в печати не участвует — поэтому работает и для вложенного типа шаблон-владельца).
 \std();
 Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 # CHECK-NOT: formatter
 # CHECK-NOT: trustEnumNameOf
-# CHECK: struct Color : trust::Enum<int8_t, 3, Color>
-# CHECK: kMembers[3] =
-# CHECK: "RED"
-# CHECK: "GREEN"
-# CHECK: "BLUE"
+# CHECK: enum Color : int8_t {RED = 1, GREEN = 2, BLUE = 3};
+# CHECK: inline constexpr trust::EnumMember<int8_t> kMembers[3] =
+# CHECK: inline std::string printData(Color v) { return trust::enumNameOf<Color>(Color$::kMembers, v, "Color"); }
 
 

@@ -3,9 +3,9 @@
 # Stages a Debian package tree and packs it into a .deb for automatic
 # installation (`sudo apt install ./<name>.deb` or `sudo dpkg -i <name>.deb`).
 
-set(_stem "@TRUST_PKG_NAME@_@TRUST_DEB_VERSION@_@TRUST_DEB_ARCH@")
+set(_stem "@TRUST_PKG_DEB_STEM@")
 set(_root "@CMAKE_BINARY_DIR@/deb/${_stem}")
-set(_deb "@CMAKE_BINARY_DIR@/dist/${_stem}.deb")
+set(_deb "@TRUST_PKG_DEB@")
 
 file(REMOVE_RECURSE "${_root}")
 file(MAKE_DIRECTORY "${_root}/DEBIAN")
@@ -20,20 +20,21 @@ file(WRITE "${_shlibs_dir}/debian/control" "Source: trust-lang\nBinary: trust-la
 
 # -- Versioned payload + standard-location symlinks (SINGLE OWNER: cmake/dist_layout.cmake) --
 include("@CMAKE_BINARY_DIR@/cmake/dist_layout.cmake")
-trust_stage_dist_tree("@CMAKE_BINARY_DIR@" "${_root}/usr")
+trust_stage_dist_tree("@CMAKE_BINARY_DIR@" "${_root}/usr" main)
 
 # -- Unversioned entry points via update-alternatives (Debian/LLVM convention) --
 # The package ships ONLY the versioned names (bin/<exe>-<series>); /usr/bin/<exe> is a managed
-# alternative, so two series never conflict over the same path.
+# alternative, so two series never conflict over the same path. trust-playground is owned by the
+# separate trust-playground package (its own alternatives entry, see make_deb_playground).
 set(_postinst "#!/bin/sh\nset -e\n")
-string(APPEND _postinst "for _n in trustc trust-lsp trust-playground trust-import; do\n")
+string(APPEND _postinst "for _n in trustc trust-lsp trust-import; do\n")
 string(APPEND _postinst
     "    update-alternatives --install \"/usr/bin/$_n\" \"$_n\" \"/usr/${TRUST_DIST_VERSIONED_DIR}/bin/$_n\" @TRUST_PKG_ALT_PRIORITY@\n")
 string(APPEND _postinst "done\n")
 file(WRITE "${_root}/DEBIAN/postinst" "${_postinst}")
 set(_prerm "#!/bin/sh\nset -e\n")
 string(APPEND _prerm "if [ \"$1\" = remove ] || [ \"$1\" = deconfigure ]; then\n")
-string(APPEND _prerm "    for _n in trustc trust-lsp trust-playground trust-import; do\n")
+string(APPEND _prerm "    for _n in trustc trust-lsp trust-import; do\n")
 string(APPEND _prerm
     "        update-alternatives --remove \"$_n\" \"/usr/${TRUST_DIST_VERSIONED_DIR}/bin/$_n\"\n")
 string(APPEND _prerm "    done\n")
@@ -62,7 +63,7 @@ Libs: -L${libdir} -ltrust-runtime -lgmp -lpthread
 ]])
 
 # Ensure the executables carry the executable bit inside the package.
-foreach(_bin trustc trust-lsp trust-playground trust-import)
+foreach(_bin trustc trust-lsp trust-import)
     file(CHMOD "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/${_bin}"
          PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
                      GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
@@ -76,7 +77,6 @@ set(_deps "")
 set(_shlib_host
     "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trustc"
     "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trust-lsp"
-    "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trust-playground"
     "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trust-import"
     "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/lib/trust-runtime.so"
 )
@@ -124,8 +124,8 @@ string(APPEND _control "Homepage: @TRUST_PKG_HOMEPAGE@\n")
 string(APPEND _control "Description: Trust programming language compiler toolchain\n")
 string(APPEND _control " A compiler and language server for the Trust programming language.\n")
 string(APPEND _control " Installs the trust compiler (trustc), language server (trust-lsp),\n")
-string(APPEND _control " playground (trust-playground), C++ header importer (trust-import), the runtime\n")
-string(APPEND _control " libraries and bash completion for the trustc CLI.\n")
+string(APPEND _control " C++ header importer (trust-import), the runtime libraries and bash completion\n")
+string(APPEND _control " for the trustc CLI. The playground service is the separate trust-playground package.\n")
 file(WRITE "${_root}/DEBIAN/control" "${_control}")
 
 # -- md5sums -- (regular files only: dpkg's convention excludes symlinks and directories; the
@@ -155,3 +155,7 @@ endif()
 file(SHA256 "${_deb}" _sha)
 message(STATUS "Deb package created: ${_deb}")
 message(STATUS "  sha256: ${_sha}")
+
+# -- Separate trust-playground service package (own script, run in the same `cmake -P` invocation:
+#    the artifact target has a single COMMAND) --
+include("@CMAKE_BINARY_DIR@/cmake/make_deb_playground.cmake")

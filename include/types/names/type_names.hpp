@@ -145,8 +145,6 @@ namespace trust::type_category {
 
 inline constexpr std::string_view Struct = "Struct";
 inline constexpr std::string_view Enum = "Enum";
-// C-ABI перечисление: эмитится как C/C++ `enum` (фиксированный underlying), не `struct : trust::Enum`.
-inline constexpr std::string_view CEnum = "CEnum";
 inline constexpr std::string_view Variant = "Variant";
 inline constexpr std::string_view Tuple = "Tuple";
 inline constexpr std::string_view Optional = "Optional";
@@ -198,3 +196,12 @@ inline constexpr std::string_view Native = "Native";
 inline constexpr std::string_view TemplateParam = "TemplateParam";
 
 } // namespace trust::type_category
+
+namespace trust::enum_helper {
+
+// Синтетические методы перечисления (единый источник имён для семантики и кодогена).
+inline constexpr std::string_view Count = "count";
+inline constexpr std::string_view FromName = "fromName";
+inline constexpr std::string_view FromValue = "fromValue";
+
+} // namespace trust::enum_helper

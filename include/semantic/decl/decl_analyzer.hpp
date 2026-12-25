@@ -30,7 +30,7 @@ class DeclAnalyzer {
     void analyzeTypeDecl(Binary& binary_node);
     /// Определение ранее объявленного типа `Name = %cpp { ... };` (TermID::TYPE_DEFINE).
     void analyzeTypeDefine(Binary& binary_node);
-    void analyzeEnumDecl(Binary& binary_node, bool cAbi = false);
+    void analyzeEnumDecl(Binary& binary_node);
     void analyzeVariantDecl(Binary& binary_node);
     void analyzeRecordDecl(Binary& binary_node);
     void analyzeFuncDecl(FuncDecl& func_node);

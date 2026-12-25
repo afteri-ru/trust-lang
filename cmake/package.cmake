@@ -60,21 +60,53 @@ else()
     string(TOLOWER "${_pkg_arch}" TRUST_PKG_ARCH)
 endif()
 
-# -- Archive identity --
-# Name uses the EFFECTIVE version (TRUST_VERSION): on a release build that is the clean
-# short version (no git hash), which is exactly the release artifact naming we want.
-# The git hash remains traceable via the manifest inside the archive (VersionFull/GitHash).
-set(TRUST_PKG_STEM "trust-lang-${TRUST_VERSION}-${TRUST_PKG_OS}-${TRUST_PKG_ARCH}")
 # -- Debian package identity -- (Debian/LLVM convention: the package name carries the release SERIES,
 # so several series are co-installable; the version lives in the `Version:` field.)
 set(TRUST_PKG_NAME "trust-lang-${TRUST_VERSION_MAJOR}")
+# The playground service is a separate package: installing the toolchain must not install/enable a
+# network daemon. It ships trust-playground (the executor mode is the default) and depends on the
+# toolchain package for trust-lsp and the runtime libraries.
+set(TRUST_PKG_PLAYGROUND_NAME "trust-playground-${TRUST_VERSION_MAJOR}")
 # update-alternatives priority for the unversioned entry points (/usr/bin/trustc): a later series wins.
 math(EXPR TRUST_PKG_ALT_PRIORITY "${TRUST_VERSION_MAJOR} + 1")
-# Distribution artifacts (tarball + .vsix) live in a dedicated _build/dist directory.
+
+# Deb architecture names differ from our normalized arch tag.
+if(TRUST_PKG_ARCH STREQUAL "x86_64")
+    set(TRUST_DEB_ARCH "amd64")
+elseif(TRUST_PKG_ARCH STREQUAL "aarch64")
+    set(TRUST_DEB_ARCH "arm64")
+else()
+    set(TRUST_DEB_ARCH "${TRUST_PKG_ARCH}")
+endif()
+
+# -- Distribution artifact naming (SINGLE OWNER: this file) --
+# Each artifact FORMAT follows its own ecosystem convention; every name is derived here:
+#   .deb    (Debian Policy, clang/LLVM scheme — the package name carries the release SERIES):
+#             <package>_<version>_<arch>.deb
+#             package = trust-lang-<major> | trust-playground-<major>,
+#             version = TRUST_DEB_VERSION (release: X.Y.Z; dev: X.Y.Z~<YYYYMMDD>.<hash>, sorts below release),
+#             arch    = TRUST_DEB_ARCH (amd64 | arm64 | ...) — same identity as the .deb control fields;
+#   .tar.gz (binary distribution, Go/Prometheus/LLVM scheme):
+#             <name>-<version>-<os>-<arch>.tar.gz
+#             version = TRUST_VERSION (release: clean X.Y.Z; dev: X.Y.Z-<git_hash>), os/arch = TRUST_PKG_OS/ARCH;
+#   .vsix   (VS Code extension, vsce scheme; the extension is portable JS — no platform suffix):
+#             <name>-<version>.vsix — version = TRUST_VERSION (semver, equal to the embedded extension version).
+# Consumers take the configured stems/paths from here; no .cmake.in re-derives the formula.
+function(trust_deb_stem _out _package)
+    set(${_out} "${_package}_${TRUST_DEB_VERSION}_${TRUST_DEB_ARCH}" PARENT_SCOPE)
+endfunction()
+
+# Distribution artifacts (tarball, .deb, .vsix) live in a dedicated _build/dist directory.
 set(TRUST_PKG_DIST_DIR "${CMAKE_BINARY_DIR}/dist")
 file(MAKE_DIRECTORY "${TRUST_PKG_DIST_DIR}")
+trust_deb_stem(TRUST_PKG_DEB_STEM "${TRUST_PKG_NAME}")
+trust_deb_stem(TRUST_PKG_PLAYGROUND_DEB_STEM "${TRUST_PKG_PLAYGROUND_NAME}")
+set(TRUST_PKG_DEB "${TRUST_PKG_DIST_DIR}/${TRUST_PKG_DEB_STEM}.deb")
+set(TRUST_PKG_PLAYGROUND_DEB "${TRUST_PKG_DIST_DIR}/${TRUST_PKG_PLAYGROUND_DEB_STEM}.deb")
+set(TRUST_PKG_STEM "trust-lang-${TRUST_VERSION}-${TRUST_PKG_OS}-${TRUST_PKG_ARCH}")
 set(TRUST_PKG_ARCHIVE "${TRUST_PKG_DIST_DIR}/${TRUST_PKG_STEM}.tar.gz")
 set(TRUST_PKG_STAGING "${CMAKE_BINARY_DIR}/package/${TRUST_PKG_STEM}")
+set(TRUST_VSIX_STEM "trust-lang-${TRUST_VERSION}")
 
 message(STATUS "Package stem:  ${TRUST_PKG_STEM}")
 message(STATUS "Package arch:  ${TRUST_PKG_ARCHIVE}")
@@ -123,14 +155,6 @@ configure_file(
 find_program(DPKG_DEB_EXECUTABLE NAMES dpkg-deb)
 find_program(DPKG_SHLIBDEPS_EXECUTABLE NAMES dpkg-shlibdeps)
 
-# Deb architecture names differ from our normalized arch tag.
-if(TRUST_PKG_ARCH STREQUAL "x86_64")
-    set(TRUST_DEB_ARCH "amd64")
-elseif(TRUST_PKG_ARCH STREQUAL "aarch64")
-    set(TRUST_DEB_ARCH "arm64")
-else()
-    set(TRUST_DEB_ARCH "${TRUST_PKG_ARCH}")
-endif()
 set(TRUST_PKG_MAINTAINER "Trust Language Developers")
 set(TRUST_PKG_HOMEPAGE "https://github.com/afteri-ru/trust-lang")
 
@@ -140,8 +164,18 @@ configure_file(
     @ONLY
 )
 configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/make_deb_playground.cmake.in
+    ${CMAKE_BINARY_DIR}/cmake/make_deb_playground.cmake
+    @ONLY
+)
+configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_deb.cmake.in
     ${CMAKE_BINARY_DIR}/cmake/check_deb.cmake
+    @ONLY
+)
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_playground_service.cmake.in
+    ${CMAKE_BINARY_DIR}/cmake/check_playground_service.cmake
     @ONLY
 )
 
@@ -150,7 +184,7 @@ if(TRUST_BUILD_PACKAGE)
         # `ALL` only when dpkg tooling is present; otherwise a normal build must not
         # depend on Debian-only tools. Clean-tree pre-check — в общем helper.
         trust_artifact_target(deb ALL
-            COMMENT "Building Debian package (${TRUST_PKG_NAME}_${TRUST_DEB_VERSION}_${TRUST_DEB_ARCH}.deb)"
+            COMMENT "Building Debian packages (${TRUST_PKG_NAME}, ${TRUST_PKG_PLAYGROUND_NAME})"
             COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/make_deb.cmake
             DEPENDS ${TRUST_DIST_DEPENDS}
         )

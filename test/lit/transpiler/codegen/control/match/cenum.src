@@ -1,9 +1,9 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
-# Полнота match по `:CEnum` без `default` выполняется: все члены покрыты → ошибки нет,
+# Полнота match по `:Enum` без `default` выполняется: все члены покрыты → ошибки нет,
 # эмитится C++ switch без default-ветки.
 @[export("SassValueKind")@]
-Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
+Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):Enum;
 
 g(k:Kind):Int32 := {
     y := 0;
@@ -16,7 +16,7 @@ g(k:Kind):Int32 := {
 };
 
 @main():Int32 := { return g(Kind.Bool); };
-# CHECK: switch ({{.*}}.value) {
-# CHECK-NEXT:     case 0: {
-# CHECK:     case 1: {
-# CHECK:     case 2: {
+# CHECK: switch ({{.*}}) {
+# CHECK-NEXT:     case SassValueKind::Null: {
+# CHECK:     case SassValueKind::Bool: {
+# CHECK:     case SassValueKind::Number: {

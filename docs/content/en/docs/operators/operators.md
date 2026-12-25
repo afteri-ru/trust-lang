@@ -116,114 +116,25 @@ also allow comparing composite values.
 
 ## Type comparison
 
-The check operators return `Bool()`. The **family** determines the subject, the number of tildes — the
-strength; nominal inheritance is a separate operator:
-
-| Operator | Subject | Meaning |
-|---|---|---|
-| `~` | nominal | the type of the left operand matches the right one **or is its descendant** (inheritance) |
-| `~~` | fields | the left operand has **all** fields of the pattern (extra fields are allowed) |
-| `~~~` | fields | the left operand has **exactly** these fields (no extras; exact field types) |
-| `<~` | interface | the left operand has **all** public methods of the sample (extra methods are allowed) |
-| `<~~` | interface | the left operand has **exactly** these methods (exact signatures) |
-
-The right operand is a type name (`:Class`) for `~`/`<~`/`<~~` and a field-pattern dictionary
-(`(field1=_, field2=0,)`; empty — `(,)`) for `~~`/`~~~` (the field operators also accept a type name —
-then the requirements are taken from its fields). Only the field NAME matters in a pattern (the
-value after `=`, `_` included, is not checked); an element that yields no name (a `...` spread, a nested
-pattern) is an error rather than a silent skip. The left operand is a value (its type is checked) or a
-type name (`:Dog ~ :Animal`).
+Type check operators return `Bool()`: `~` (nominal inheritance), `~~` / `~~~` (fields), `<~` / `<~~`
+(interface, public methods). The full table, prototype rules, static/dynamic checking and keyword forms
+(`is`/`has`/`has_only`/`implements`/`implements_only`) are in
+[Type constraints](../types/constraints/#comparison) (single source of truth).
 
 ```python
-dog ~ :Animal;              # type of dog is Animal or its descendant (inheritance)
-:Dog ~ :Animal;             # Dog is a descendant of Animal (compile-time check)
-:Animal ~ :Dog;             # false (the reverse relation — by swapping the operands)
-d ~~ (field1=_,);           # d has the field field1
-d ~~~ (field1=_, field2=0,);# exactly these fields
-d <~ :IView;                # d has all public methods of IView
-d <~~ :IView;               # exactly the methods of IView (exact signatures)
+dog ~ :Animal;       # Animal or a descendant
+:Animal ~ :Dog;      # false (the reverse relation — swap the operands)
+d ~~ (field1=_,);    # d has a field field1
 ```
-
-`~~`/`~~~` declare FIELD requirements: `( n, )` — a field “exists” (presence only),
-`( n: Int32, )` — a field with an EXACT type; `~~~` additionally requires exactly this field set.
-The member kind is strict: a field is not satisfied by a same-named method and vice versa (the
-diagnostic names the kind). `<~`/`<~~` (interface) work with a **class sample** and check its PUBLIC
-METHODS: fields are not part of an interface — they are expressed by the field operators. An empty
-sample is **admissible** (a type may have no public fields/methods): the loose `~~`/`<~` are true for an
-empty sample (no requirements), the strict `~~~`/`<~~` are true when there are exactly no members. A
-non-empty literal on the right of `~`/`<~`/`<~~` is an error; the empty `(,)` is admissible for
-`~~`/`~~~`/`<~`/`<~~` (but not for the nominal `~`).
-
-`~~`/`~~~` are **compile-time only**: if the static type of the left operand is polymorphic, erased
-(`Any`/a dictionary element), or not inferred, a compilation error is issued; there is no runtime
-field check. `<~`/`<~~` are checked statically via `MethodTable`; the dynamic form (polymorphic/erased
-type) requires a runtime method table and is a compilation error without it.
-
-These operators have no negations — the `Bool()` result is checked as usual: the `else` branch
-in `if`/`match`, or a comparison with `false`.
-
-**Keyword forms (DSL, no `@`).** The same operations also have keywords: `is`(`~`), `has`(`~~`),
-`has_only`(`~~~`), `implements`(`<~`), `implements_only`(`<~~`); for casts — `as`(`~>`),
-`as?`(`~>?`), `as_exact`(`~~>`), `as_exact?`(`~~>?`). Examples: `d is :Base`, `d has (f=_,)`,
-`d implements :IView`, `d as :Base`, `d as? :Base`, `d as_exact :Dog`.
-
-### Static and dynamic checking
-
-- **Static (the main path):** if the type of the left operand is inferred at compile time, the result
-  is folded into the constant `true`/`false` (inheritance — by the type registry). Zero cost
-  in the generated code.
-- **Dynamic:** `~~`/`~~~` have no dynamic form. `<~`/`<~~` on a polymorphic/erased type are checked at
-  runtime via a method/witness table (generated for nominal trust types and `:Any`); native/unsupported
-  types are an explicit error. `~` on a polymorphic/native C++ type is checked at runtime
-  (`dynamic_cast`, subtypes; for a `ptr` operand — a null-safe pointer check, for `shared` —
-  `dynamic_pointer_cast`), while on an erased `Any` — by `typeid` for a builtin target without
-  subtypes, or by the runtime descriptor of a nominal target (subtype). A native/class-like target in
-  `Any ~` without a runtime descriptor is an **explicit error**, not `false`. The same check plan is
-  used in expressions and in `match`. The runtime form generates a disableable warning
-  `-Wdynamic-type-check` (`=ignore|warning|error`). `-fno-runtime-type-info` forbids dynamic `~`
-  (and the dynamic interface check that uses `typeid`); `-fno-method-tables` forbids dynamic
-  `<~`/`<~~`. A type name from a string **variable** is an opt-in `-freflection` feature (descriptor
-  name-index with canonical namespace-qualified names); without the flag it is an explicit compilation
-  error.
 
 ## Dynamic cast `~>` {#cast}
 
-`x ~> :T` is a dynamic (nominal) cast: it converts a value to type `T` along the inheritance relation.
-Unlike the `~` checks, it returns not `Bool()` but a value of type `T`.
-
-- If the relation is **statically provable** (upcast/identity: the static type of `x` is `T` or its subtype),
-  the check is elided and `static_cast` is generated (zero cost). The result keeps the reference kind for
-  covariant kinds (`ptr`/`shared`/`weak` — unguarded form); for other sources (value / native reference)
-  the result is the VALUE `T`.
-- **Downcast** (the static type of `x` is a base and `T` is its descendant): `dynamic_cast` is generated — a
-  runtime check (`b: Base&; b ~> :Derived` yields a `Derived()` value; `p: ptr Base; p ~> :Derived` — `Derived*`);
-  on failure — the `Error` outcome for `~>` and the empty `_` for `~>?`.
-- A source of `:Any`: a runtime subtype check against the trust tag (`anyTypeMatches`) followed by typed
-  extraction (`getAs`); on failure — the `Error` outcome.
-- **`(*s) ~> :T` copies the value instead of casting the handle.** If `s: shared<Base>` (or
-  `weak`/`unique`), `(*s) ~> :T` dereferences and casts the pointee VALUE: mutations are lost and an
-  upcast of the copy slices its dynamic type. Such a pattern is reported with the warning
-  `-Wshared-value-cast` (`=ignore|warning|error`); the right recipe is to cast the handle itself:
-  `s ~> :Der` (the control block and dynamic type are preserved).
-- **The source pointee-const is preserved:** `shared<const Base> ~> :Der` yields `shared<const Der>`
-  (and `ptr<const Base> ~> :Der` yields `ptr<const Der>`); dropping const is forbidden (`reference pointee mismatch`).
-- A source unrelated to `T` by inheritance (neither upcast nor downcast) and not `:Any`. If the hierarchy
-  is **closed** (both types are trust types declared in `.src`), it is a compile error. If the hierarchy is
-  **not visible** to the compiler — a native `::-` import or a not-yet-resolved type parameter (`CRTP`) —
-  a runtime check (`dynamic_cast`) is generated together with the suppressible warning
-  `-Wunproven-downcast` (`=ignore|warning|error`) recommending that the parents be declared/imported (for a
-  native class — add its base classes to the `::-` import). With a known hierarchy there is no warning.
-
-> **`:T(...)` for `:Any`→class is forbidden.** Casting an erased `:Any` value to a class/record type
-> via `:T(x)` is a nominal cast; use `~> :T` (dynamic) or `~>? :T` (safe). Numeric/string conversions
-> and construction from a dictionary (`:T(dict)`) are not affected.
-
-`x ~>? :T` is a safe cast: it returns `Optional<T>` — the value on success or the empty `_` on
-failure (no exception). The statically proven case always yields a non-empty `Optional<T>`.
+`x ~> :T` is a dynamic (nominal) cast: a statically proven upcast/identity is elided to `static_cast`,
+downcast and `:Any` use a runtime check; failure — the `Error` outcome; the safe form `x ~>? :T` returns
+`Optional<T>`. Reference kinds, pointee const, `-Wshared-value-cast`/`-Wunproven-downcast` and the ban on
+`:T(x)` for `:Any`→class — in [Type constraints](../types/constraints/#cast).
 
 ```trust
-:Animal ::= :Class{ age:Int32 := _; };
-:Dog ::= :Animal{ breed:Int32 := _; };
 up(x:Dog):Animal := { return x ~> :Animal; };   # static_cast (proven)
 a:Any := 5;
 n := a ~> :Int32;                              # runtime check + getAs; failure -> Error
@@ -231,32 +142,16 @@ n := a ~> :Int32;                              # runtime check + getAs; failure 
 
 ## Exact cast `~~>` {#cast-exact}
 
-`x ~~> :T` is an **exact** dynamic cast: it converts to `T` only if the dynamic type of `x` is
-**exactly** `T` (not a descendant). It is the strict form of the `~>` cast in the same family:
-`~>` matches by subtype, `~~>` by equality (analogous to `typeid(x) == typeid(T)`, like `downcast`
-in Rust and `x.(T)` for a concrete `T` in Go).
-
-- **Identity** (static type of `x` is exactly `T`): resolved statically, generates `static_cast`.
-- **Downcast is possible** (`ptr`/reference to a base, `T` is a descendant): runtime `typeid`-identity
-  check (`typeid(x) == typeid(T)`); the result is `T*` for a `ptr` source, otherwise the VALUE `T`
-  (a copy).
-- Source `:Any`: runtime **exact** trust-tag check (`anyTypeMatchesExactly`).
-- On failure — the `Error` outcome (`~~>`) or the empty `_` (`~~>?`).
-- Upcast-only (target is a base of the source), unrelated types and a by-value source in a downcast
-  are a **compile error** (an exact dynamic-type match is impossible).
-- It is **not** a `match` operator: a cast is an action (a value), whereas `match` operators are
-  `Bool()` predicates. It is available as an ordinary expression inside a `case` body.
+`x ~~>` converts to `T` only on an **exact** match of the dynamic type (not a descendant); `~~>?` is the safe
+form (`Optional<T>`). Identity — statically, downcast via `ptr`/ref — `typeid`-identity, `:Any` — exact trust
+tag; full rules — [Type constraints](../types/constraints/#cast-exact).
 
 ```trust
 d := Derived();
-q := d ~~> :Derived;                    # identity -> Derived (static_cast)
-p : @[reftype("ptr")@] Base := ...;     # pointer to a base
-b := p ~~> :Derived;                    # typeid-identity -> Derived* (failure -> outcome)
-a:Any := Derived();
-o : Optional<Derived> := a ~~>? :Derived;   # Optional on an EXACT match
+q := d ~~> :Derived;                    # identity → Derived (static_cast)
+b := p ~~> :Derived;                    # typeid-identity → Derived* (failure → outcome)
 ```
 
-Keyword forms: `as_exact`(`~~>`), `as_exact?`(`~~>?`).
 
 ## Safe navigation `?.` {#safe-nav}
 

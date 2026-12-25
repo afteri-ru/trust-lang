@@ -2,7 +2,7 @@
 
 > scope: include/attrs
 > role: persistent-memory
-> last_reviewed: 2026-12-21
+> last_reviewed: 2026-12-25
 > review_period: 30
 
 ## Architecture
@@ -82,9 +82,12 @@
   требуют non-local storage, `visibility` у локальной игнорируется — эти сочетания отвергаются.
   `aligned(N)` ограничен 2^28 (предел объектного файла второго компилятора целевой матрицы).
   Цели `a, b := ...` — те же локальные переменные; skip `_`, `a, b = ...` и rest-мутация — не объявления (`DestructureNonDeclarationTarget`).
-- **⚠ Члены `:Enum`/`:Variant` — отдельный носитель `EnumMember`:** выразимы `deprecated`/`maybe_unused`/
-  `unused`/`visibility`/`aligned`/`section` (атрибуты на `static const` объявлении члена) и `used` —
-  ТОЛЬКО на out-of-class определении (clang игнорирует его на не-определяющей декларации).
+- **⚠ Члены `:Enum`/`:Variant` — отдельный носитель `EnumMember`:** для `Wrapped :Enum` (нецелый тип
+  значений) и `:Variant` выразимы `deprecated`/`maybe_unused`/`unused`/`visibility`/`aligned`/`section`
+  (атрибуты на `static const` объявлении члена) и `used` — ТОЛЬКО на out-of-class определении (clang
+  игнорирует его на не-определяющей декларации). Для целочисленного `:Enum` (CPlain, члены —
+  перечислители C++ `enum`) атрибуты генерируются ПОСЛЕ имени перечислителя; `used`/`section`
+  (свойства переменной) невыразимы — конфигурируемая `EnumMemberAttr` (`-Wenum-member-attr=ignore`).
   Атрибуты элемента переносятся в AST при конверсии словаря (`appendDictElementsFromArgs`).
 - **⚠ `comptime` на ветви `if` → C++ `if constexpr`:** `@[comptime@]` (и его keyword-алиас `constexpr`)
   применим к носителю `IfStatement` (матрица `semantic/decl/attr_applicability`); кодоген печатает

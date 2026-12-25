@@ -298,7 +298,7 @@ all := all_of(v, [](x: Int8): Bool { return x >= 0; });
 ### Ограничения ключа и интерфейс хеширования
 
 Ключ ассоциативных контейнеров проверяется границами типового параметра в точке инстанциации
-(ошибка компилятора, fail-closed):
+(ошибка компилятора, fail-closed; механизм границ — [Типовые ограничения](constraints/#builtin-interfaces)):
 
 - `map`/`multimap`/`set`/`multiset` — ключ **сравним** (`:IComparable`, C++ `std::less<K>`);
 - `unordered_map`/`unordered_set`/… — ключ **хешируем и сравним на равенство**: конъюнкция `(:IEquatable, :IHashable)`

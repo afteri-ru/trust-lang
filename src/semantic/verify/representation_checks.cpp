@@ -70,10 +70,10 @@ namespace {
         return !store.nativeTemplateArgs(canon).empty();
     }
     if (const auto* enumData = store.getTypeDataAs<EnumTypeData>(canon)) {
-        if (enumData->cAbi && !enumData->cppName.empty()) {
-            return requiresCppLinkage(enumData->cppName);
+        if (enumData->cppName.empty()) {
+            return !store.namespacePath(canon).empty() || store.instanceOf(canon).has_value();
         }
-        return !store.namespacePath(canon).empty() || store.instanceOf(canon).has_value();
+        return requiresCppLinkage(enumData->cppName);
     }
     if (store.isRecordType(canon) || store.getTypeDataAs<VariantTypeData>(canon) != nullptr) {
         return !store.namespacePath(canon).empty() || store.instanceOf(canon).has_value();

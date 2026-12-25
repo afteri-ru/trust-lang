@@ -251,7 +251,7 @@ void StmtEmitter::generateMatchToFile(const MatchStmt& node, MapperFile output_i
     const bool useMatcher = !matcherCpp.empty();
 
     if (!typeMatch && !useMatcher && canEmitMatchSwitch(node)) {
-        emitMatchSwitch(node, tmp, vt, output_idx);
+        emitMatchSwitch(node, tmp, output_idx);
     } else {
         emitMatchIfElse(node, tmp, typeMatch, matcherCpp, output_idx);
     }
@@ -346,14 +346,6 @@ void StmtEmitter::emitMatchIfElse(const MatchStmt& node, const std::string& tmp,
     }
 }
 
-bool StmtEmitter::isIntegralTypeId(TypeId tid) const {
-    if (tid == INVALID_TYPE_ID) {
-        return false;
-    }
-    const Group g = m_ectx.m_services.readTypes().groupOf(tid);
-    return isIntegralGroup(g);
-}
-
 bool StmtEmitter::canEmitMatchSwitch(const MatchStmt& node) const {
     if (!node.m_tempDecl || node.m_tempDecl->kind() != ParserToken::Kind::VarDecl) {
         return false;
@@ -381,11 +373,11 @@ bool StmtEmitter::canEmitMatchSwitch(const MatchStmt& node) const {
         return true;
     }
 
-    // Enum → switch по tmp.value (лежащий целочисленный тип значений): каждый шаблон обязан быть
-    // членом enum, разрешимым в статическую константу. Иначе - fallback на if/else.
+    // Enum (CPlain — обычный C++ enum) → switch по значению: каждый шаблон обязан быть членом
+    // enum, разрешимым в статическую константу. Wrapped/не-член → fallback на if/else.
     if (g == Group::kEnums) {
         const auto* ed = m_ectx.m_services.readTypes().store().getTypeDataAs<EnumTypeData>(canonical);
-        if (!ed || !isIntegralTypeId(ed->valueType)) {
+        if (!ed || !isCRepresentationEnum(canonical, m_ectx.m_services.readTypes())) {
             return false;
         }
         for (const auto& c : node.m_cases) {
@@ -424,20 +416,22 @@ std::optional<std::string> StmtEmitter::enumMemberConstant(const AstNodeBase* pa
     }
     const std::string memberName = std::string(requiredText(*ma.m_right));
     const EnumMemberData* member = ed->findMember(memberName);
-    if (member == nullptr || member->value.empty()) {
-        return std::nullopt; // нет такого члена либо значение не нормализовано - не статическая константа
+    if (member == nullptr) {
+        return std::nullopt; // нет такого члена
     }
-    return memberValueCpp(m_ectx.m_services.readTypes(), m_ectx.cppFactsView(), ed->valueType, member->value);
+    // Символьная константа члена (`Color::RED`) — читаемая метка case вместо числового значения;
+    // для trust::Enum константность обеспечивает `constexpr`-определение члена + conversion-оператор.
+    auto enumCpp = m_driver.m_names.emitTypeName(lhsType);
+    if (!enumCpp) {
+        return std::nullopt;
+    }
+    return *enumCpp + "::" + utils::cppIdent(memberName);
 }
 
-void StmtEmitter::emitMatchSwitch(const MatchStmt& node, const std::string& tmp, TypeId valueType, MapperFile output_idx) {
-    // Scrutivee-временная уже эмитирована выше (m_tempDecl). Enum-значение - структура
-    // trust::Enum<Value,N,Self>; switch по её лежащему целочисленному полю `value` (case-метки -
-    // скалярные константы членов).
-    const bool enumValue =
-        valueType != INVALID_TYPE_ID && isEnumType(m_ectx.m_services.readTypes().store().desugaredTypeId(valueType), m_ectx.m_services.readTypes());
-
-    m_ectx.appendTo(output_idx, "switch (" + tmp + (enumValue ? ".value" : "") + ") {");
+void StmtEmitter::emitMatchSwitch(const MatchStmt& node, const std::string& tmp, MapperFile output_idx) {
+    // Scrutinee-временная уже эмитирована выше (m_tempDecl). CPlain-перечисление — обычный C++ enum:
+    // switch по самому значению; case-метки — скалярные константы членов (`Enum::MEMBER`).
+    m_ectx.appendTo(output_idx, "switch (" + tmp + ") {");
     m_ectx.appendTo(output_idx, "\n");
     m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
 
@@ -447,8 +441,8 @@ void StmtEmitter::emitMatchSwitch(const MatchStmt& node, const std::string& tmp,
         for (size_t j = 0; j < c.patterns.size(); ++j) {
             m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
             m_ectx.appendTo(output_idx, "case ");
-            if (enumValue) {
-                m_ectx.appendTo(output_idx, *enumMemberConstant(c.patterns[j].node.get()));
+            if (const std::optional<std::string> constant = enumMemberConstant(c.patterns[j].node.get())) {
+                m_ectx.appendTo(output_idx, *constant);
             } else {
                 m_driver.emitExpr(c.patterns[j].node.get());
             }

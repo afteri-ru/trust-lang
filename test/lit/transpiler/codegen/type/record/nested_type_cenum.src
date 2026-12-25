@@ -1,9 +1,9 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Вложенный `:CEnum` (`:Type ::= (...):CEnum;`): истинное вложение C++ — `enum` внутри тела
+# Вложенный `:Enum` (`:Type ::= (...):Enum;`): истинное вложение C++ — `enum` внутри тела
 # владельца, адрес `A::K`, фиксированный underlying.
 \std();
-:A ::= :Class{ :K ::= (X:Int32=0, Y:Int32=1,):CEnum; };
+:A ::= :Class{ :K ::= (X:Int32=0, Y:Int32=1,):Enum; };
 @main():Int32 := { return 0; }
 # CHECK: struct A {
 # CHECK-NEXT: enum K : int32_t {X = 0, Y = 1};

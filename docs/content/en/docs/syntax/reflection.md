@@ -102,7 +102,7 @@ in `@print`).
 | `_is_enum_(entity)` | `:Bool` | the type is an enumeration |
 | `_is_variant_(entity)` | `:Bool` | the type is a variant |
 | `_is_template_(entity)` | `:Bool` | the type is a template (has template parameters) |
-| `_is_scoped_enum_(entity)` | `:Bool` | the type is a scoped enum (`:Enum`, not the C-ABI `:CEnum`) |
+| `_is_scoped_enum_(entity)` | `:Bool` | the type is a scoped/wrapped enum (`:Enum` with a non-integer value type, the `trust::Enum` wrapper; `false` for the integer C representation) |
 | `_is_complete_type_(entity)` | `:Bool` | the entity's type is complete (record shape materialized, not a forward declaration) |
 | `_is_field_(entity)` | `:Bool` | the member is a record data field |
 | `_is_method_(entity)` | `:Bool` | the member is a record method |

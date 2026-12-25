@@ -204,7 +204,7 @@ operator:
 These are the same glyphs as in expressions: one "subject × strength" family. The value is always written
 in `[...]`. The `!=`, `!==`, `<=` operators are forbidden in `match`.
 
-For an enumeration (`:Enum`/`:CEnum`), a value `match` (`==`/`===`) **without a `default` branch** that
+For an enumeration (`:Enum`), a value `match` (`==`/`===`) **without a `default` branch** that
 does not cover all members produces an **error** (diagnostic `-Wenum-match-not-exhaustive`, enabled by
 default, silenced with `-Wenum-match-not-exhaustive=ignore`); the message lists the uncovered members.
 If any branch is not a direct enum member (a computed value), completeness is not provable and the missing
@@ -225,24 +225,13 @@ match( d ) ~~ {
 };
 ```
 
-For `~~`/`~~~` the requirements are taken from the FIELDS of the sample: either a type sample (`[:Dog]`)
-or a dictionary sample (`[ (age=_,) ]`, `[ (n: Int32,) ]`). `~~`/`~~~` are **compile-time only**: on a
-polymorphic/erased type an explicit compilation error is issued (there are no runtime fields). `<~`/`<~~`
-are folded statically via `MethodTable`; the dynamic form (polymorphic/erased type) uses a generated
-method/witness table (nominal trust types and `:Any`); native/unsupported types are an error;
-`-fno-method-tables` disables the dynamic form. `~` on a non-polymorphic static type is folded
-statically; on a polymorphic/native C++ type it is checked at runtime (`dynamic_cast`, subtypes), and when
-the static type is already a descendant of the sample the branch is statically true. **On a value
-(`std::variant`): for a set-value (see [Sets of allowed types](../types/funcs/#type-set-value)) it uses
-`std::holds_alternative<T>`, for a `:Variant` value it compares the active alternative index
-(`std::variant::index`)** — no RTTI and no overhead. **On an `:Any` value** the carrier remembers the
-**trust type of the assigned value** and `~` checks exactly that type: numbers by width (`Int8` matches `:Int32`,
-but not the other way round), nominal types by subtyping; C++ `typeid` is not used. When the trust type of the
-value was not recorded (the value came from the runtime/foreign code), the check falls back to the dynamic C++
-type. `match` uses the
-same check plan as expressions: statically folded branches emit no runtime code, dynamic branches use the
-same runtime check. A type name from a string variable is an opt-in `-freflection` feature (canonical
-full name).
+For `~~`/`~~~` the requirements are taken from the FIELDS of the sample: either a type sample (`[:Dog]`) or a
+dictionary sample (`[ (age=_,) ]`, `[ (n: Int32,) ]`). Prototype rules, the check-operator families
+(`~`/`~~`/`~~~`/`<~`/`<~~`), static and dynamic checking, set-value and `:Any` behaviour, and the
+`-Wdynamic-type-check`/`-fno-*`/`-freflection` flags — in [Type constraints](../types/constraints/#comparison)
+and [dynamic checking](../types/constraints/#dynamic-check) (single source of truth). `match` uses the same
+check plan as expressions: statically folded branches emit no runtime code, dynamic branches use the same
+runtime check.
 
 ### Narrowing in a `case(x:T)` branch and type-match exhaustiveness
 

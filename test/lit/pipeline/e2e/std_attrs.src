@@ -34,8 +34,8 @@ pm(@[maybe_unused@] a:Int32, @[unused@] b:Int32):Int32 := { return a; };
     @[unused@] d:Int32 := _;
 };
 @[maybe_unused@] MyInt ::= :Int32;
-@[nodiscard@] Color ::= (@[deprecated@] RED = 1, @[maybe_unused@] GREEN = 2, @[unused@] BLUE = 3, @[used@] WHITE = 4,):Enum;
-V ::= (@[deprecated@] A = 1, @[maybe_unused@] B = 2,):Variant;
+@[nodiscard@] Color ::= (@[deprecated@] RED = 1, @[maybe_unused@] GREEN = 2, @[unused@] BLUE = 3, @[aligned(8)@] WHITE = 4,):Enum;
+V ::= (@[deprecated@] A = 1, @[used@] B = 2,):Variant;
 
 # Атрибуты методов: лидирующая позиция перед virtual/override/типом возврата.
 :Base ::= :Class{ @[virtual@] hook():Int32 := { return 1; }; };
@@ -55,8 +55,8 @@ main() := {
 # GEN: {{\[\[}}nodiscard{{\]\]}} {{.*}}int32_t calc(int32_t x)
 # GEN: {{\[\[}}gnu::packed{{\]\]}} Packed
 # GEN: {{\[\[}}gnu::aligned(8){{\]\]}} extern const int32_t g_const = 8;
-# GEN: {{\[\[}}deprecated{{\]\]}} static const Color RED
-# GEN: {{\[\[}}gnu::used{{\]\]}} const Color Color::WHITE
+# GEN: RED {{\[\[}}deprecated{{\]\]}} = 1
+# GEN: {{\[\[}}gnu::used{{\]\]}} {{.*}}V::B{2};
 # GEN: if (y == 42) {{\[\[}}likely{{\]\]}} {
 
 # CHECK: ok=42

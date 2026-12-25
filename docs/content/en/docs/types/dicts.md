@@ -48,6 +48,12 @@ If there are no explicit values, the value type is the minimal signed integer by
 `name:Type` forces the value type (it must be the same for all members). Comparison of
 members is performed **by value**, not by position.
 
+The C++ representation of an enumeration is determined by its value type: an **integer** value type
+(a signed/unsigned machine integer) → a plain C++ `enum TAG : underlying` (C-compatible; the tag is the
+Trust name or `@[export("TAG")@]`); a **non-integer** one (`Bool`, strings, `Rational`, …) → the
+`trust::Enum` wrapper struct. The `count()`/`fromName()`/`fromValue()` helpers and printing exist for
+both representations.
+
 Access to a member — through the type name: `Status.OK`. Classic methods (through the type name):
 `count()` (the number of members), `fromName(name)` (a member by name), `fromValue(value)` (a member by value).
 `fromName()`/`fromValue()` raise an **exception** (`trust::Error`) when no member matches — catchable

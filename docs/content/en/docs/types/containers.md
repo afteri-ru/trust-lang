@@ -303,7 +303,7 @@ dynamic storage) — `Array<Elem, [N]>` takes no allocator parameter.
 ### Key constraints and the hashing interface
 
 The key of an associative container is checked by type-parameter bounds at the instantiation site
-(compiler error, fail-closed):
+(compiler error, fail-closed; the bound mechanism — [Type constraints](constraints/#builtin-interfaces)):
 
 - `map`/`multimap`/`set`/`multiset` — the key is **comparable** (`:IComparable`, C++ `std::less<K>`);
 - `unordered_map`/`unordered_set`/… — the key is **hashable and equality-comparable**: the conjunction

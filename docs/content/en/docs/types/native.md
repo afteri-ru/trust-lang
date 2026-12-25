@@ -105,16 +105,23 @@ fd = open("foo.txt", 0);   # trust-name call; the implementation is an external 
 
 The user-defined types `Enum`/`Variant`/`Tuple` are described in [Dictionaries and sets](../types/dicts/).
 
-### C-enum (`:CEnum`) {#cenum}
+### C-compatible enumeration (`:Enum` + `@[export("TAG")@]`) {#cenum}
 
-A C-ABI enumeration is declared with the `:CEnum` postfix; the C tag is set by the `@[export("TAG")@]`
-attribute (on a type declaration `@[export@]` applies only to `:CEnum`). It is generated as
-`enum TAG : <integral> { MEMBER = value, ... };` with a fixed underlying type (`valueType` must be
-integral). C-enums have no `:Enum` helpers (`count`/`fromName`/`fromValue`) — it is a plain `enum`;
-the regular `:Enum` remains the `trust::Enum` C++ wrapper.
+The C representation of an enumeration is not a separate type: an `:Enum` with an **integer** value type
+(a signed/unsigned machine integer) is emitted as a plain C++ `enum`:
+`enum TAG : <underlying> { MEMBER = value, ... };` (unscoped, fixed underlying — deterministic ABI).
+The exact C tag is set by `@[export("TAG")@]` (a plain name without `::`); without it the tag is derived
+from the Trust name. `@[export("TAG")@]` on an `:Enum` with a non-integer value type is a severity
+error (`requires an integer value type`, Error by default; `-Wenum-export-integral=ignore` ignores the
+tag and keeps the enum Wrapped).
+
+The `count`/`fromName`/`fromValue` helpers exist for both representations: for the C representation they
+are free functions in the enum name scope (`TAG$::count()`, `TAG$::fromName(...)`,
+`TAG$::fromValue(...)`), and printing is the `printData` ADL point next to the enum. An `:Enum` with a
+non-integer value type (`Bool`, strings, `Rational`, …) remains the `trust::Enum` C++ wrapper.
 
 ```trust
-@[export("SassValueKind")@] Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
+@[export("SassValueKind")@] Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):Enum;
 # -> enum SassValueKind : int32_t {Null = 0, Bool = 1, Number = 2};
 ```
 
@@ -419,7 +426,7 @@ from C++.
 Ready, runnable examples — in the playground: [native functions](/en/playground/?file=native_functions),
 [native linking](/en/playground/?file=native_link).
 
-## Import and export: `@[export("…")@]` / `forward`
+## Import and export: `@[export("…")@]` / `forward` {#export}
 
 ```trust
 abs(x:Int32):Int32 := %abs ...;        # import: implementation is the external C symbol abs

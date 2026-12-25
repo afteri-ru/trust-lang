@@ -176,9 +176,9 @@ TypeNameResolver::CppTypeName TypeNameResolver::resolveCppTypeId(QualType state)
             } else if constexpr (std::is_same_v<D, TupleTypeData>) {
                 return renderTuple(state, canonical, refKind);
             } else if constexpr (std::is_same_v<D, EnumTypeData>) {
-                // C-ABI-перечисление с заданным тегом: имя типа = C-тег. Единственный владелец имени —
+                // C-представление с заданным тегом: имя типа = C-тег. Единственный владелец имени —
                 // CppTypeRenderer (printCppName), поэтому идём через общий печатник (не собираем имя тут).
-                if (d.cAbi && !d.cppName.empty()) {
+                if (isCRepresentationEnum(canonical, m_ectx.m_services.readTypes()) && !d.cppName.empty()) {
                     return resolveViaPrinter(state, type_id, canonical, refKind);
                 }
                 return renderNominal(state, canonical);

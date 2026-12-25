@@ -5,9 +5,9 @@
 # name identifies OS, architecture and the effective version (clean in release builds).
 # The git hash is recorded in the archive manifest (VersionFull / GitHash).
 
-set(_stem "trust-lang-@TRUST_VERSION@-@TRUST_PKG_OS@-@TRUST_PKG_ARCH@")
+set(_stem "@TRUST_PKG_STEM@")
 set(_staging "@CMAKE_BINARY_DIR@/package/${_stem}")
-set(_archive "@CMAKE_BINARY_DIR@/dist/${_stem}.tar.gz")
+set(_archive "@TRUST_PKG_ARCHIVE@")
 
 # Ensure the distribution directory exists.
 file(MAKE_DIRECTORY "@CMAKE_BINARY_DIR@/dist")

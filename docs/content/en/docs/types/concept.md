@@ -33,6 +33,8 @@ corresponding pages of the section):
 | Ranges and arrays | `:Range`, `:Array` (one-dimensional, `std::vector`) | [Ranges, arrays and tensors](containers/) |
 | Dictionaries | `:Dictionary` (positional and named elements) | [Dictionaries and sets](dicts/) |
 | User-defined | enumerations `:Enum`, variants `:Variant`, tuples `:Tuple`, aliases `::=` (new type) and `::-` (second name of an existing one) | [Dictionaries and sets](dicts/) |
+| Classes and records | `:Struct` (strictly POD), `:Class` (inheritance, visibility, nested types, virtual methods), class extension | [Classes](class/) |
+| Functions | free functions and methods, named/optional parameters, purity attributes, type sets, lambdas, coroutines, overloading | [Functions](funcs/) |
 | Native | import and forward declaration of C/C++ types and templates | [Native types](native/) |
 
 Variables can store a value directly or be **reference** variables (strong/weak references,
@@ -48,13 +50,8 @@ in this case an explicit qualification of the name is required when calling the 
 
 ## Implementation status
 
-Of the "object-oriented" capabilities, the basic `:Struct`/`:Class` (fields, methods,
-inheritance), the types `Enum`/`Variant`/`Tuple` and the forward declaration of native classes
-are implemented (see [Classes](class/)). Complex numbers (`:Complex16/32/64`), multidimensional tensors (full-fledged
-`:Tensor`), virtual methods/`@[override@]` (full-fledged OOP) are implemented; automatic purity
-checking (`@[func_const@]`/`@[func_pure@]`) is implemented — see
-[Functions](../types/funcs/#pure) and [Implementation status and limitations](../status/). Coroutines and awaitable types
-are implemented (see [Functions](../types/funcs/#coro) and [Multithreading and asynchrony](../safety/concurrency/)).
+The current implementation status and the language limitations — in
+[Implementation status and limitations](../status/).
 
 ## Type conversion
 
@@ -91,3 +88,6 @@ The rules and examples of conversions for specific categories are described toge
 - strings and their formatting — [Character strings](strings/);
 - ranges/arrays and changing dimensionality — [Ranges, arrays and tensors](containers/);
 - native C/C++ types — [Native types](native/).
+
+Type checking and casting (`~`, `~~`, `~~~`, `<~`, `<~~`, `~>`, `~~>`) and type constraints (bounds) of type
+parameters of functions, methods and type declarations — in [Type constraints](constraints/).

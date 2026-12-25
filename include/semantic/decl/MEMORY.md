@@ -2,7 +2,7 @@
 
 > scope: include/semantic/decl
 > role: persistent-memory
-> last_reviewed: 2026-12-24
+> last_reviewed: 2026-12-25
 > review_period: 30
 
 ## Architecture
@@ -209,10 +209,12 @@ type-объявления разделены по зонам ответстве�
   из тела (как статический член, `declareGlobal`); `Symbol::decl` — узел-`TypeDecl` (иначе
   `typeNameOfSymbol` не классифицирует символ как тип и `Type.MEMBER` уходит в словарный путь `.at()`).
   **⚠ Кодоген поддержан для ВСЕХ видов объявления** (в т.ч. владелец-ШАБЛОН `<T> Box::Type`):
-  `:Enum`/`:Variant`/`:CEnum`, вложенный record/класс (`:Type ::= :Class{ … };`) и вложенный алиас
+  `:Enum` (CPlain-`enum` и `Wrapped`-`trust::Enum`), `:Variant`, вложенный record/класс
+  (`:Type ::= :Class{ … };`) и вложенный алиас
   (`::=` — `using …trust::Nominal…`; `::-` — второе имя, `using …`). Не поддержаны только вложенный
   record СО СВОИМ списком типовых параметров и внешняя адресация вложенного типа шаблон-владельца
   (`Box<Int32>::Kind`) — это фронтенд (парсер/резолв), не кодоген. См. `docs/content/ru/docs/types/class.md`.
+- **⚠ `@[export("TAG")@]` на `:Enum` — конфигурируемые диагностики (default Error):** `EnumExportIntegral` (`-Wenum-export-integral=ignore`: тег на нецелом enum игнорируется, enum остаётся Wrapped), `EnumExportTag` (нет аргумента, `-Wenum-export-tag=ignore`), `EnumExportTagIs` (`::` в теге, `-Wenum-export-tag-is=ignore`), `EnumMemberAttr` (`used`/`section` на перечислителе CPlain, `-Wenum-member-attr=ignore`). Все — записи `SEMANTIC_DIAG_LIST` (`DiagId`, не `ErrorId`), выдаются через `ctx().report`; при ignore конструкция деградирует до валидной (Wrapped/тег по trust-имени/без variable-only атрибутов).
 
 - **⚠ Виртуальные базы и повторное наследование (две РАЗНЫЕ диагностики):** база-тип может нести `@[virtual@]`
   (`RecordDecl`/`ClassDecl` → `TypeBase::isVirtual` → `BaseClass::isVirtual`); применимость атрибута на базе —

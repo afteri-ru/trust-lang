@@ -152,9 +152,9 @@ struct EnumMemberData {
 struct EnumTypeData {
     TypeId valueType;                    // тип значений членов (Color.Value)
     std::vector<EnumMemberData> members; // члены в порядке объявления (ordinal)
-    /// C-ABI-перечисление: эмитится как `enum`, а не `struct : trust::Enum`; `valueType` обязан быть целым.
-    bool cAbi{false};
     /// Заданный C-тег (владелец — здесь, [fact.owner]); пусто — тег берётся codec-ом от trust-имени.
+    /// Допустим только для C-представления (целочисленный valueType); представление — производный
+    /// факт `enumRepresentationOf`, не хранится.
     std::string cppName;
 
     /// Член enum по имени (nullptr — нет). ЕДИНЫЙ поиск члена (семантика и кодоген).

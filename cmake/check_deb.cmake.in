@@ -3,8 +3,7 @@
 #
 # Проект здесь НЕ пересобирается: `deb` входит в обычную сборку (ALL) при наличии dpkg-инструментов.
 
-set(_stem "@TRUST_PKG_NAME@_@TRUST_DEB_VERSION@_@TRUST_DEB_ARCH@")
-set(_deb "@CMAKE_BINARY_DIR@/dist/${_stem}.deb")
+set(_deb "@TRUST_PKG_DEB@")
 # Набор провайдер-плагинов — ИЗ СБОРКИ (единственный источник; второй список не ведётся).
 file(GLOB _provider_paths "${CMAKE_BINARY_DIR}/libtrust-tensor-torch-*-@TRUST_VERSION_MAJOR@.so")
 set(_expected_plugins "")
@@ -65,7 +64,6 @@ set(_required
     "usr/bin/trust-import-@TRUST_VERSION_MAJOR@" # versioned entry point
     "usr/${_v}/bin/trustc"                        # the real executable
     "usr/${_v}/bin/trust-lsp"
-    "usr/${_v}/bin/trust-playground"
     "usr/${_v}/bin/trust-import"
     "usr/${_v}/lib/trust-runtime.a"
     "usr/${_v}/lib/trust-runtime.so"
@@ -82,6 +80,12 @@ foreach(_need IN LISTS _required)
         message(FATAL_ERROR "deb missing member: ${_need}")
     endif()
 endforeach()
+
+# trust-playground belongs to the separate service package (@TRUST_PKG_PLAYGROUND_NAME@), not here.
+string(FIND "${_list}" "bin/trust-playground" _pg_in_main)
+if(NOT _pg_in_main EQUAL -1)
+    message(FATAL_ERROR "toolchain deb must not ship trust-playground (separate package @TRUST_PKG_PLAYGROUND_NAME@)")
+endif()
 
 # Manual (post-install documentation) must be present, exactly as in the distribution archive.
 include("@CMAKE_SOURCE_DIR@/cmake/manual.cmake")
@@ -158,4 +162,132 @@ foreach(_pkg IN LISTS _packages)
     endif()
 endforeach()
 
+# -- trust-playground package (separate service package) --
+set(_pg_deb "@TRUST_PKG_PLAYGROUND_DEB@")
+if(NOT EXISTS "${_pg_deb}")
+    message(FATAL_ERROR
+        "debian package not found: ${_pg_deb}\n"
+        "Build it first:  _build/trust-build.sh --target deb")
+endif()
+
+execute_process(
+    COMMAND "@DPKG_DEB_EXECUTABLE@" -f "${_pg_deb}" Package
+    OUTPUT_VARIABLE _pg_pkg OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE _pg_pkg_res
+)
+if(NOT _pg_pkg_res EQUAL 0 OR NOT _pg_pkg STREQUAL "@TRUST_PKG_PLAYGROUND_NAME@")
+    message(FATAL_ERROR "bad playground deb Package: '${_pg_pkg}' (expected @TRUST_PKG_PLAYGROUND_NAME@)")
+endif()
+
+execute_process(
+    COMMAND "@DPKG_DEB_EXECUTABLE@" -f "${_pg_deb}" Version
+    OUTPUT_VARIABLE _pg_ver OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE _pg_ver_res
+)
+if(NOT _pg_ver_res EQUAL 0 OR NOT _pg_ver STREQUAL "@TRUST_DEB_VERSION@")
+    message(FATAL_ERROR "bad playground deb Version: '${_pg_ver}' (expected @TRUST_DEB_VERSION@)")
+endif()
+
+execute_process(
+    COMMAND "@DPKG_DEB_EXECUTABLE@" -f "${_pg_deb}" Architecture
+    OUTPUT_VARIABLE _pg_arch OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE _pg_arch_res
+)
+if(NOT _pg_arch_res EQUAL 0 OR NOT _pg_arch STREQUAL "@TRUST_DEB_ARCH@")
+    message(FATAL_ERROR "bad playground deb Architecture: '${_pg_arch}' (expected @TRUST_DEB_ARCH@)")
+endif()
+
+execute_process(
+    COMMAND "@DPKG_DEB_EXECUTABLE@" -f "${_pg_deb}" Depends
+    OUTPUT_VARIABLE _pg_deps OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE _pg_deps_res
+)
+if(NOT _pg_deps_res EQUAL 0)
+    message(FATAL_ERROR "cannot read playground deb Depends")
+endif()
+string(FIND "${_pg_deps}" "trust-lang-@TRUST_VERSION_MAJOR@ (= @TRUST_DEB_VERSION@)" _pg_dep_pos)
+if(_pg_dep_pos EQUAL -1)
+    message(FATAL_ERROR "playground deb must depend on trust-lang-@TRUST_VERSION_MAJOR@ (= @TRUST_DEB_VERSION@), got: ${_pg_deps}")
+endif()
+
+execute_process(
+    COMMAND "@DPKG_DEB_EXECUTABLE@" -c "${_pg_deb}"
+    OUTPUT_VARIABLE _pg_list
+    RESULT_VARIABLE _pg_c_res
+)
+if(NOT _pg_c_res EQUAL 0)
+    message(FATAL_ERROR "dpkg-deb -c failed on ${_pg_deb}")
+endif()
+set(_pg_required
+    "usr/bin/trust-playground-@TRUST_VERSION_MAJOR@"
+    "usr/${_v}/bin/trust-playground"
+    "usr/lib/systemd/system/trust-playground.service"
+    "etc/trust-playground/trust-playground.conf"
+    "usr/share/doc/@TRUST_PKG_PLAYGROUND_NAME@"
+    "usr/share/doc/@TRUST_PKG_PLAYGROUND_NAME@/README.md"
+)
+foreach(_need IN LISTS _pg_required)
+    if(NOT _pg_list MATCHES "${_need}")
+        message(FATAL_ERROR "playground deb missing member: ${_need}")
+    endif()
+endforeach()
+
+# Control scripts (postinst/prerm/postrm, conffiles) + unit/config content.
+set(_pg_ctl "@CMAKE_BINARY_DIR@/pkg-check-deb-pg-ctl")
+file(REMOVE_RECURSE "${_pg_ctl}")
+file(MAKE_DIRECTORY "${_pg_ctl}")
+execute_process(
+    COMMAND "@DPKG_DEB_EXECUTABLE@" -e "${_pg_deb}" "${_pg_ctl}"
+    RESULT_VARIABLE _pg_e_res
+)
+if(NOT _pg_e_res EQUAL 0)
+    message(FATAL_ERROR "dpkg-deb -e failed on ${_pg_deb}")
+endif()
+foreach(_script postinst prerm postrm conffiles)
+    if(NOT EXISTS "${_pg_ctl}/${_script}")
+        message(FATAL_ERROR "playground deb missing DEBIAN/${_script}")
+    endif()
+endforeach()
+file(READ "${_pg_ctl}/conffiles" _pg_conffiles)
+if(NOT _pg_conffiles MATCHES "/etc/trust-playground/trust-playground\\.conf")
+    message(FATAL_ERROR "playground deb conffiles must list /etc/trust-playground/trust-playground.conf")
+endif()
+file(REMOVE_RECURSE "${_pg_ctl}")
+
+set(_pg_root "@CMAKE_BINARY_DIR@/pkg-check-deb-pg-root")
+file(REMOVE_RECURSE "${_pg_root}")
+file(MAKE_DIRECTORY "${_pg_root}")
+execute_process(
+    COMMAND "@DPKG_DEB_EXECUTABLE@" -x "${_pg_deb}" "${_pg_root}"
+    RESULT_VARIABLE _pg_x_res
+)
+if(NOT _pg_x_res EQUAL 0)
+    message(FATAL_ERROR "dpkg-deb -x failed on ${_pg_deb}")
+endif()
+file(READ "${_pg_root}/usr/lib/systemd/system/trust-playground.service" _pg_unit)
+foreach(_frag
+        "ExecStart=/usr/bin/trust-playground --config /etc/trust-playground/trust-playground.conf"
+        "User=trust-playground"
+        "WorkingDirectory=/var/lib/trust-playground"
+        "Restart=on-failure")
+    string(FIND "${_pg_unit}" "${_frag}" _frag_pos)
+    if(_frag_pos EQUAL -1)
+        message(FATAL_ERROR "playground unit missing '${_frag}'")
+    endif()
+endforeach()
+set(_pg_doc_dir "${_pg_root}/usr/share/doc/@TRUST_PKG_PLAYGROUND_NAME@")
+file(READ "${_pg_doc_dir}/README.md" _pg_readme)
+if(NOT _pg_readme MATCHES "trust-playground")
+    message(FATAL_ERROR "playground deb README.md must describe trust-playground")
+endif()
+file(READ "${_pg_root}/etc/trust-playground/trust-playground.conf" _pg_conf)
+foreach(_frag "worker.token=" "worker.lsp_bin=/usr/bin/trust-lsp" "worker.project_dir=/var/lib/trust-playground")
+    string(FIND "${_pg_conf}" "${_frag}" _frag_pos)
+    if(_frag_pos EQUAL -1)
+        message(FATAL_ERROR "playground conffile missing '${_frag}'")
+    endif()
+endforeach()
+file(REMOVE_RECURSE "${_pg_root}")
+
 message(STATUS "deb_package_test PASSED: ${_deb}")
+message(STATUS "playground_package_test PASSED: ${_pg_deb}")

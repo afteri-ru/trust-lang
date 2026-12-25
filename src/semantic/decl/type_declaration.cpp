@@ -13,6 +13,7 @@
 #include "semantic/typer/call_binding.hpp"
 #include "semantic/typer/operator_check.hpp"
 #include "types/call/method_signatures.hpp"
+#include "types/names/type_names.hpp"
 #include "session/context.hpp"
 #include "ast/token.hpp"
 #include "types/types.hpp"
@@ -327,9 +328,10 @@ void checkSumMemberAttributes(AnalysisContext& actx, const AstNodePtr& member) {
 void addSumTypeCountMethod(AnalysisContext& actx, TypeId typeId, std::uint32_t ownerHash) {
     // [call.single-entity-and-axes]: синтетический метод получает синтетическое объявление с валидным DeclId.
     const DeclId syntheticDecl = syntheticDeclId(ownerHash, "sum.count:" + std::to_string(typeId.raw()));
-    actx.ctx().declCppFacts().setCppName(syntheticDecl, "count");
-    actx.registry().methods().addMethod(typeId, "count", actx.registry().interner().getOrCreateFunctionType(actx.registry().read().getType(type::Int64), {}),
-                                        syntheticDecl, {}, {}, {}, Visibility::Public);
+    actx.ctx().declCppFacts().setCppName(syntheticDecl, std::string(enum_helper::Count));
+    actx.registry().methods().addMethod(typeId, std::string(enum_helper::Count),
+                                        actx.registry().interner().getOrCreateFunctionType(actx.registry().read().getType(type::Int64), {}), syntheticDecl, {},
+                                        {}, {}, Visibility::Public);
 }
 
 TypeId resolveSumMemberAnnotationType(AnalysisContext& actx, const AstNodeBase& annotation, std::string_view containerKind, std::string_view containerName) {

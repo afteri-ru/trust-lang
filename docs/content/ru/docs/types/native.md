@@ -104,16 +104,23 @@ fd = open("foo.txt", 0);   # вызов trust-имени; реализация �
 
 Пользовательские типы `Enum`/`Variant`/`Tuple` описаны в [Словарях и наборах](../types/dicts/).
 
-### C-enum (`:CEnum`) {#cenum}
+### C-совместимое перечисление (`:Enum` + `@[export("TAG")@]`) {#cenum}
 
-C-ABI-перечисление объявляется постфиксом `:CEnum`; C-тег задаётся атрибутом `@[export("TAG")@]`
-(на объявлении типа `@[export@]` применим только к `:CEnum`). Эмитится
-`enum TAG : <integral> { MEMBER = value, ... };` с фиксированным underlying (`valueType` обязан быть
-целым). Хелперов `:Enum` (`count`/`fromName`/`fromValue`) у C-enum нет — это голый `enum`; обычный
-`:Enum` остаётся C++-обёрткой `trust::Enum`.
+C-представление перечисления не задаётся отдельным типом: `:Enum` с **целочисленным** типом значений
+(машинное целое со знаком/без знака) эмитится обычным C++ `enum`:
+`enum TAG : <underlying> { MEMBER = value, ... };` (unscoped, фиксированный underlying —
+детерминированный ABI). Точный C-тег задаётся `@[export("TAG")@]` (простое имя без `::`); без него
+тег берётся из trust-имени. `@[export("TAG")@]` на `:Enum` с нецелым типом значений — отключаемая
+ошибка (`requires an integer value type`, по умолчанию Error; `-Wenum-export-integral=ignore` —
+тег игнорируется, enum остаётся Wrapped).
+
+Хелперы `count`/`fromName`/`fromValue` есть у обоих представлений: у C-представления это свободные
+функции в области имени enum (`TAG$::count()`, `TAG$::fromName(...)`, `TAG$::fromValue(...)`),
+печать — ADL-точка `printData` рядом с enum. `:Enum` с нецелым типом значений (`Bool`, строки,
+`Rational`, …) остаётся C++-обёрткой `trust::Enum`.
 
 ```trust
-@[export("SassValueKind")@] Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
+@[export("SassValueKind")@] Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):Enum;
 # → enum SassValueKind : int32_t {Null = 0, Bool = 1, Number = 2};
 ```
 
@@ -414,7 +421,7 @@ a: std::array<Int8,3> := :Array(1, 2, 3);    # → std::array<int8_t, 3>
 Готовые, запускаемые примеры — в песочнице: [нативные функции](/ru/playground/?file=native_functions),
 [нативная линковка](/ru/playground/?file=native_link).
 
-## Импорт и экспорт: `@[export("…")@]` / `forward`
+## Импорт и экспорт: `@[export("…")@]` / `forward` {#export}
 
 ```trust
 abs(x:Int32):Int32 := %abs ...;        # импорт: реализация — внешний C-символ abs

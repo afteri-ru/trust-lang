@@ -97,8 +97,8 @@ class DeclEmitter {
     , m_driver(driver) {}
     void generateVarDeclToFile(const VarDecl& var_node, MapperFile output_idx);
     void generateTypeDeclToFile(const Binary& binary_node, MapperFile output_idx);
-    void emitEnumStruct(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange,
-                        std::string_view attributePrefix = {});
+    void emitEnumDecl(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange,
+                      std::string_view attributePrefix = {});
     /// Части определения член-содержащего типа (enum/variant): `body` — само определение, `trailing` —
     /// out-of-class определения членов. `ok=false` — ошибка уже диагностирована.
     struct StructEmitParts {
@@ -109,8 +109,9 @@ class DeclEmitter {
     };
     /// ЕДИНЫЕ генераторы определения enum/variant. `name` несёт все проекции C++-имени типа
     /// (`CppDefName`) — верхний уровень и вложенный в тело класса. `mapNames` — писать ли source-map.
-    [[nodiscard]] StructEmitParts buildEnumStruct(const CppDefName& name, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx,
-                                                  std::string_view attributePrefix, bool mapNames);
+    /// `buildEnumDecl`: представление (`CPlain`/`Wrapped`) — производный факт от типа значений.
+    [[nodiscard]] StructEmitParts buildEnumDecl(const CppDefName& name, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx,
+                                                std::string_view attributePrefix, bool mapNames);
     [[nodiscard]] StructEmitParts buildVariantStruct(const CppDefName& name, const DictLiteralNode& dict, TypeId variant_id, MapperFile output_idx,
                                                      std::string_view attributePrefix, bool mapNames);
     /// Вложенные типы тела класса (`:Type ::= …;`): ИСТИННОЕ вложение C++ — определение
@@ -123,9 +124,6 @@ class DeclEmitter {
     /// C++-имя вложенного типа; при шаблон-владельце out-of-class код получает `template<...>`-шапку.
     [[nodiscard]] StructEmitParts buildNestedRecord(const RecordDecl& nrec, TypeId nid, std::string_view nestedShort, std::string_view nestedQualified,
                                                     bool outerIsTemplate, std::string_view outerTemplateHeader, MapperFile output_idx);
-    /// Эмиссия C-ABI-перечисления: `enum <tag> : <integral> { MEMBER = value, ... };` (unscoped, фикс. underlying).
-    void emitCEnum(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange,
-                   std::string_view attributePrefix = {});
     void emitVariantStruct(std::string_view variant_trust, const DictLiteralNode& dict, TypeId variant_id, MapperFile output_idx, MapperRange typeNameRange,
                            std::string_view attributePrefix = {});
     /// Эмиссия пользовательского Record-типа (Struct/Class): `struct Name [: public Base...] { ... };`.
@@ -226,10 +224,6 @@ class DeclEmitter {
     /// (`Big ::= MyInt` → `int32_t`; на record/native-классе — стоп). `nullopt` — диагностика выдана.
     /// ЕДИНАЯ точка для алиаса верхнего уровня и вложенного (`buildNestedTypes`).
     [[nodiscard]] std::optional<std::string> resolveAliasBaseCpp(const AstNodeBase& right);
-    /// Тело `enum <tag> : <underlying> { MEMBER = value, ... };` — ЕДИНЫЙ генератор `:CEnum`
-    /// (верхний уровень и вложенный в тело класса). `enumCpp` — C++-имя C-тега. `nullopt` —
-    /// нет данных о членах либо тип значения невыразим (диагностика выдана).
-    [[nodiscard]] std::optional<std::string> buildCEnumDecl(std::string_view enumCpp, TypeId enum_id, const DictLiteralNode& dict);
     /// Слить накопленный буфер в вывод.
     void flushOutput(MapperFile output_idx, std::string& buffer) const;
     /// ЕДИНЫЙ цикл out-of-line тел методов объявления, ОПУБЛИКОВАННОГО заголовком (`.cppt`).

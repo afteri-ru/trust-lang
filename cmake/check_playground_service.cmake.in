@@ -1,0 +1,120 @@
+# cmake/check_playground_service.cmake.in
+# CTest script for the `package` target: verifies the trust-playground service setup script
+# shipped in the distribution archive (share/playground/trust-playground-service.sh):
+#   - shell syntax (bash -n);
+#   - --dry-run resolves the payload binaries and renders the config and systemd unit;
+#   - invalid token / missing token are rejected (fail-closed);
+#   - --uninstall --dry-run produces the removal plan.
+# No root, no systemd and no host changes: --dry-run only prints the plan.
+
+set(_stem "@TRUST_PKG_STEM@")
+set(_archive "@TRUST_PKG_ARCHIVE@")
+if(NOT EXISTS "${_archive}")
+    message(FATAL_ERROR
+        "distribution archive not found: ${_archive}\n"
+        "Build it first:  _build/trust-build.sh --target package")
+endif()
+
+set(_tmp "@CMAKE_BINARY_DIR@/pkg-check-playground-service")
+file(REMOVE_RECURSE "${_tmp}")
+file(MAKE_DIRECTORY "${_tmp}")
+execute_process(
+    COMMAND "@CMAKE_COMMAND@" -E tar xzf "${_archive}"
+    WORKING_DIRECTORY "${_tmp}"
+    RESULT_VARIABLE _x_res
+)
+if(NOT _x_res EQUAL 0)
+    message(FATAL_ERROR "cannot extract ${_archive}")
+endif()
+
+set(_vrel "lib/trust-lang-@TRUST_VERSION_MAJOR@")
+set(_pkg "${_tmp}/${_stem}")
+set(_script "${_pkg}/${_vrel}/share/playground/trust-playground-service.sh")
+set(_bin "${_pkg}/${_vrel}/bin/trust-playground")
+set(_lsp "${_pkg}/${_vrel}/bin/trust-lsp")
+if(NOT EXISTS "${_script}")
+    message(FATAL_ERROR "archive missing service script: ${_script}")
+endif()
+
+execute_process(
+    COMMAND bash -n "${_script}"
+    RESULT_VARIABLE _syntax_res
+    ERROR_VARIABLE _syntax_err
+)
+if(NOT _syntax_res EQUAL 0)
+    message(FATAL_ERROR "service script syntax error: ${_syntax_err}")
+endif()
+
+# -- dry-run install: resolved payload paths, config keys and unit content --
+set(_token "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+set(_conf "/tmp/trust-playground-service-test.conf")
+execute_process(
+    COMMAND bash "${_script}" --dry-run --token "${_token}" --config "${_conf}"
+    OUTPUT_VARIABLE _out
+    ERROR_VARIABLE _err
+    RESULT_VARIABLE _res
+)
+if(NOT _res EQUAL 0)
+    message(FATAL_ERROR "dry-run failed (${_res}): ${_err}")
+endif()
+foreach(_frag
+        "bin=${_bin}"
+        "lsp=${_lsp}"
+        "config=${_conf}"
+        "User=trust-playground"
+        "ExecStart=${_bin} --config ${_conf}"
+        "worker.token=${_token}"
+        "worker.lsp_bin=${_lsp}"
+        "worker.project_dir=/var/lib/trust-playground")
+    string(FIND "${_out}" "${_frag}" _pos)
+    if(_pos EQUAL -1)
+        message(FATAL_ERROR "dry-run output missing '${_frag}':\n${_out}")
+    endif()
+endforeach()
+
+# -- fail-closed: invalid token, missing token for a new config --
+execute_process(
+    COMMAND bash "${_script}" --dry-run --token "not-a-token" --config "${_conf}"
+    RESULT_VARIABLE _bad_token_res
+    ERROR_VARIABLE _bad_token_err
+)
+if(_bad_token_res EQUAL 0)
+    message(FATAL_ERROR "invalid token must be rejected")
+endif()
+string(FIND "${_bad_token_err}" "64 hex" _bt_pos)
+if(_bt_pos EQUAL -1)
+    message(FATAL_ERROR "invalid token diagnostic missing: ${_bad_token_err}")
+endif()
+
+execute_process(
+    COMMAND bash "${_script}" --dry-run --config "${_conf}"
+    RESULT_VARIABLE _no_token_res
+    ERROR_VARIABLE _no_token_err
+)
+if(_no_token_res EQUAL 0)
+    message(FATAL_ERROR "missing token without existing config must be rejected")
+endif()
+string(FIND "${_no_token_err}" "--token is required" _nt_pos)
+if(_nt_pos EQUAL -1)
+    message(FATAL_ERROR "missing token diagnostic missing: ${_no_token_err}")
+endif()
+
+# -- dry-run uninstall: removal plan without the distribution payload --
+execute_process(
+    COMMAND bash "${_script}" --dry-run --uninstall --config "${_conf}"
+    OUTPUT_VARIABLE _uout
+    ERROR_VARIABLE _uerr
+    RESULT_VARIABLE _ures
+)
+if(NOT _ures EQUAL 0)
+    message(FATAL_ERROR "uninstall dry-run failed: ${_uerr}")
+endif()
+foreach(_frag "stop and disable trust-playground" "remove unit /etc/systemd/system/trust-playground.service" "remove config ${_conf}")
+    string(FIND "${_uout}" "${_frag}" _upos)
+    if(_upos EQUAL -1)
+        message(FATAL_ERROR "uninstall dry-run output missing '${_frag}':\n${_uout}")
+    endif()
+endforeach()
+
+file(REMOVE_RECURSE "${_tmp}")
+message(STATUS "playground_service_test PASSED: ${_script}")

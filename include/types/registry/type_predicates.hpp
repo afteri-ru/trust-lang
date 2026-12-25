@@ -47,6 +47,26 @@ inline bool isEnumType(TypeId id, const TypeReadModel& reg) noexcept {
     return id != INVALID_TYPE_ID && reg.groupOf(id) == Group::kEnums;
 }
 
+// Представление перечисления — ПРОИЗВОДНЫЙ факт от типа значений (не хранится в дескрипторе):
+// машинное целое (знаковое/беззнаковое) → CPlain (`enum TAG : underlying`), иначе (`Bool`,
+// строки, вещественные/произвольной точности, `Any`) → Wrapped (`struct : trust::Enum`).
+enum class EnumRepresentation : std::uint8_t { Wrapped, CPlain };
+
+/// ЕДИНСТВЕННОЕ вычисление представления перечисления (по типу значений владельца).
+[[nodiscard]] inline EnumRepresentation enumRepresentationOf(const EnumTypeData& data, const TypeReadModel& reg) noexcept {
+    return isCEnumValueTypeGroup(reg.groupOf(data.valueType)) ? EnumRepresentation::CPlain : EnumRepresentation::Wrapped;
+}
+
+/// Предикат C-представления по TypeId; не-enum/INVALID → false.
+[[nodiscard]] inline bool isCRepresentationEnum(TypeId id, const TypeReadModel& reg) noexcept {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId canonical = reg.store().desugaredTypeId(id);
+    const auto* data = reg.store().getTypeDataAs<EnumTypeData>(canonical);
+    return data != nullptr && enumRepresentationOf(*data, reg) == EnumRepresentation::CPlain;
+}
+
 // Истина, если TypeId после канонизации относится к Group::kVariants (гетерогенный вариант,
 // VariantTypeData; каждый член своего типа). Единый источник для семантики (резолв Value.RED →
 // тип члена) и кодогенерации (эмиссия std::variant<...>). INVALID → false.

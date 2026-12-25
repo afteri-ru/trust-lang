@@ -298,6 +298,14 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                 }
                 if (n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
                     const auto& call = static_cast<const CallExpr&>(*n.m_right);
+                    const DeclId calleeId = ast::callSiteOf(call).callee();
+                    const std::string_view calleeName = m_ectx.m_services.declCppFacts().cppNameOf(calleeId);
+                    if (isCRepresentationEnum(typeNameId, m_ectx.m_services.readTypes()) && m_ectx.m_services.declNodes().find(calleeId) == nullptr &&
+                        isEnumHelperMethodName(calleeName)) {
+                        m_ectx.append(cEnumHelperCpp(*enumCpp, isNestedTypeInOwner(m_ectx.m_services.readTypes(), typeNameId), calleeName) + "(");
+                        emitCallArgs(call);
+                        return;
+                    }
                     const CalleeProjection projection = projectCallee(ast::callSiteOf(call).selection());
                     if (projection.cppName.empty()) {
                         return;
@@ -467,6 +475,20 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             // const_cast-тип T - из TypeId объекта (`n.lhsType`), кодген не восстанавливает его локально.
             TypeId objType =
                 (n.lhsType.getTypeId() != INVALID_TYPE_ID) ? m_ectx.m_services.readTypes().store().desugaredTypeId(n.lhsType.getTypeId()) : INVALID_TYPE_ID;
+            // CPlain-enum: синтетические helper-методы (count/fromName/fromValue) — свободные функции /
+            // статические члены владельца, а не методы C++-enum: проекция без `(obj).`.
+            {
+                const DeclId calleeId = ast::callSiteOf(call).callee();
+                const std::string_view calleeName = m_ectx.m_services.declCppFacts().cppNameOf(calleeId);
+                if (objType != INVALID_TYPE_ID && isCRepresentationEnum(objType, m_ectx.m_services.readTypes()) &&
+                    m_ectx.m_services.declNodes().find(calleeId) == nullptr && isEnumHelperMethodName(calleeName)) {
+                    if (auto enumCpp = m_driver.m_names.emitTypeName(objType); enumCpp.has_value()) {
+                        m_ectx.append(cEnumHelperCpp(*enumCpp, isNestedTypeInOwner(m_ectx.m_services.readTypes(), objType), calleeName) + "(");
+                        emitCallArgsWithCasts(call, *enumCpp);
+                        return;
+                    }
+                }
+            }
             // Нативное имя: делегат реализации builtin ищется по КАНОНИЧЕСКОМУ ключу метода
             // (`mi->key.name`): алиасы пользовательских типов наследуют реализацию цели; второе имя
             // builtin (`length`) — отдельная запись с собственной привязкой `.src`.

@@ -3,7 +3,7 @@
 # Полнота match по перечислению без `default` (P3-1) — ОТКЛЮЧАЕМАЯ диагностика уровня warning,
 # включённая ПО УМОЛЧАНИЮ (`-Wenum-match-not-exhaustive`); отключение — `-Wenum-match-not-exhaustive=ignore`.
 @[export("SassValueKind")@]
-Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
+Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):Enum;
 
 @main():Int32 := {
     k:Kind := Kind.Bool;

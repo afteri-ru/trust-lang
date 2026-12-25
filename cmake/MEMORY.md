@@ -2,7 +2,7 @@
 
 > scope: cmake
 > role: persistent-memory
-> last_reviewed: 2026-12-23
+> last_reviewed: 2026-12-25
 > review_period: 30
 
 ## Architecture
@@ -102,7 +102,13 @@
   ищет ПЕРВЫЙ `"\n)"` в файле, поэтому property-блок перед манифестом обязан закрываться в той же
   строке (`PROPERTIES GENERATED TRUE)`), иначе конец манифеста определяется неверно.
 - **⚠ `trust_artifact_target`** — единственная регистрация `package`/`deb`/`vsix` (clean-tree pre-check); тесты
-  артефактов проект не пересобирают. Цель **`dist`** — агрегат всех дистрибутивных артефактов
+  артефактов проект не пересобирают. **Имена артефактов — ЕДИНЫЙ ВЛАДЕЛЕЦ `cmake/package.cmake`, каждый формат
+  по конвенции своей экосистемы:** `.deb` (Debian Policy, clang/LLVM) — `<package>_<TRUST_DEB_VERSION>_<arch>.deb`
+  (`trust-lang-<major>`/`trust-playground-<major>`, `arch = TRUST_DEB_ARCH`), .tar.gz (Go/Prometheus/LLVM) —
+  `<name>-<TRUST_VERSION>-<os>-<arch>.tar.gz`, `.vsix` (vsce; переносимое JS-расширение без платформенного
+  суффикса) — `<name>-<TRUST_VERSION>.vsix` (semver = версия внутри пакета). Скрипты `*.cmake.in` берут готовые
+  `TRUST_PKG_STEM`/`TRUST_PKG_ARCHIVE`/`TRUST_PKG_DEB`/`TRUST_PKG_PLAYGROUND_DEB`/`TRUST_PKG_DEB_STEM`/
+  `TRUST_PKG_PLAYGROUND_DEB_STEM` (`trust_deb_stem`), формулу не пересчитывают. Цель **`dist`** — агрегат всех дистрибутивных артефактов
   (`package`+`deb`[+`vsix-trust-lang`]) в `<build>/dist` (определена только при `TRUST_BUILD_PACKAGE=ON`).
   Инвариант упаковки: loader `libtrust_tensor.so*` и ВСЕ собранные плагины
   `libtrust-tensor-torch-<suffix>-<major>.so` ОБЯЗАНЫ попасть в распределение; `make_package`/`make_deb`
@@ -114,7 +120,10 @@
   `share/bash-completion/completions/trustc-<series>`; doc-каталог — **РЕАЛЬНЫЙ**
   `share/doc/trust-lang-<major>/` (Debian policy §12.5) с `copyright → LICENSE` и `manual → <versioned>`.
   Провайдеры тензора — РЯДОМ с исполняемыми (единый bin, без tensor-backends). `trust_stage_dist_tree()`
-  общая для tarball и deb; версии — единая нумерация (каталог/суффикс плагинов/SOVERSION =
+  общая для tarball и deb; параметр `SELECT` (all|main|playground) — единственная точка разбиения
+  payload между `.deb`: `main` — `trust-lang-<series>` (toolchain, без `trust-playground`), `playground` —
+  отдельный пакет `trust-playground-<series>` (бинарник, unit/conffile, альтернатива
+  `trust-playground` в его postinst/prerm; tarball = `all`). Версии — единая нумерация (каталог/суффикс плагинов/SOVERSION =
   TRUST_VERSION_MAJOR, ELF VERSION = полная). Загрузчики находят ресурсы/плагины через `/proc/self/exe`
   (симлинк → реальный exe → `<versioned>/share/trust`, плагины рядом). **Unversioned `/usr/bin/<exe>` НЕ
   поставляется файлом** (иначе серии конфликтуют за путь): в `.deb` его создаёт `update-alternatives`
@@ -128,7 +137,9 @@
 - **⚠ Версия deb-пакета — отдельный факт `TRUST_DEB_VERSION`** (`cmake/version.cmake`): release -> чистое
   `TRUST_VERSION_SHORT` (имя/поле `Version` релиза неизменны), dev -> `X.Y.Z~<YYYYMMDD>.<hash>` (`~`
   сортирует НИЖЕ релиза; дата из `TRUST_DATE_BUILD` без дефисов, чтобы `-` не вводил Debian-revision).
-  Потребители — `make_deb`/`check_deb` (имя файла и `Version:`); tarball/vsix не затрагиваются. Корректность
+  Потребители — `cmake/package.cmake` (`trust_deb_stem`, `TRUST_PKG_DEB_STEM`/`TRUST_PKG_PLAYGROUND_DEB_STEM`):
+  версия входит в имя `.deb` (`<package>_<version>_<arch>.deb`) и в control `Version:`. Имена tarball/vsix —
+  по своим конвенциям от `TRUST_VERSION` (не `TRUST_DEB_VERSION`). Корректность
   dev-формы требует, чтобы `VERSION` называл разрабатываемую (ещё не выпущенную) версию — после релиза её
   поднимают к следующей. Тест контракта — `cmake/version_probe.cmake` + `test/build_config`.
 - **⚠ `TRUST_LIT_FULL` (project_options) гейтит тяжёлый lit-хвост:** объявлена в `project_options.cmake`

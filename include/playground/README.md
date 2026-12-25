@@ -69,12 +69,20 @@ cmake --build _build --target trust-playground trust-lsp
 
 В `src/playground/deploy/` - идемпотентные установщики:
 
-- `install_playground.sh` - балансировщик (бинарник, конфиг, systemd, опционально
-  nginx + TLS на домене; пользователь по умолчанию `playground`; `--uninstall` /
-  `--reinstall` - удаление/переустановка сервиса);
-- `install_worker.sh` - исполнительный VPS (бинарник + `trust-lsp`, конфиг; запуск
-  в консоли/фоне, systemd не используется);
-- шаблоны `*.service.in`, `nginx-balancer.conf.in`;
+- `install_playground.sh` - балансировщик (бинарник, конфиг, systemd-сервис
+  `trust-playground-balancer`, опционально nginx + TLS на домене; пользователь по умолчанию
+  `playground`; `--uninstall` / `--reinstall` - удаление/переустановка сервиса);
+- `trust-playground-service.sh` - узел-исполнитель (режим по умолчанию бинарника
+  `trust-playground`): настраивает systemd-сервис `trust-playground` по бинарникам из
+  распакованного дистрибутива (ничего не копирует; конфиг
+  `/etc/trust-playground/trust-playground.conf`, `--uninstall` / `--keep-data` / `--dry-run`);
+  поставляется в дистрибутивном архиве в `lib/trust-lang-<major>/share/playground/`;
+- в `.deb` узел вынесен в отдельный пакет `trust-playground-<major>` (зависит от
+  `trust-lang-<major>`): unit `/usr/lib/systemd/system/trust-playground.service`, conffile
+  `/etc/trust-playground/trust-playground.conf`, maintainer scripts; сервис не включается
+  автоматически (нужен токен: заполнить `worker.token` → `systemctl enable --now trust-playground`);
+- шаблоны `*.service.in` (`trust-playground.service.in` - узел,
+  `trust-playground-balancer.service.in` - балансировщик), `nginx-balancer.conf.in`;
 - статья о песочнице - `docs/content/ru/docs/sandbox.md` (архитектура, запуск воркера,
   запрос токена).
 
@@ -295,9 +303,11 @@ pkill -f 'hugo server --source docs'   # hugo (если запущен)
 - `site_playground_run.sh` (docs/) - локальная среда (балансировщик + воркер + hugo server);
   контент сайта генерирует единый `site_build.sh` с локальными настройками;
   печатает адреса страницы и статистики.
-- `install_playground.sh` - балансировщик (бинарник, конфиг, systemd, nginx+TLS).
-- `install_worker.sh` - исполнительный VPS (бинарник + `trust-lsp`, конфиг;
-  запуск в консоли/фоне, systemd не используется).
+- `install_playground.sh` - балансировщик (бинарник, конфиг, systemd-сервис
+  `trust-playground-balancer`, nginx+TLS).
+- `trust-playground-service.sh` - узел-исполнитель (systemd-сервис `trust-playground` по
+  бинарникам поставки; в `.deb` его роль выполняют maintainer scripts пакета
+  `trust-playground-<major>`).
 - Тесты: `test/unit/playground/{server_test,config_test,dispatch_test}.cpp`;
   `test/integration/` (`playground_main.cpp`) - реальная полная цепочка (последний этап CTest).
 

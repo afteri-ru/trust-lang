@@ -30,12 +30,12 @@ std::string cppTypeLabel(const TypeReadModel& types, TypeId id) {
 /// Файл-приватный (`__::`) тип получает модуль-уникальный суффикс (`internalTypeSuffix`) — та же
 /// формула, что у объявления (`type_decl_emit`); без него одноимённые приватные типы двух модулей
 /// столкнулись бы при их агрегации в один TU.
-std::string nominalCppName(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId id) {
+std::string nominalCppName(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId id, std::optional<std::string_view> leafName = std::nullopt) {
     const std::string_view namespacePath = types.store().namespacePath(id);
     const std::string_view name = types.store().nameOf(id);
     std::string base;
     if (namespacePath.empty()) {
-        base = utils::cppIdent(name);
+        base = leafName.has_value() ? std::string(*leafName) : utils::cppIdent(name);
     } else {
         // Единые точки домена имён: сборка qualified trust-имени + C++-маппинг сегментов. Каждый
         // сегмент namespace-пути, являющийся файл-приватным (`__::`) ТИПОМ того же модуля, получает
@@ -87,7 +87,7 @@ std::string nominalCppName(const TypeReadModel& types, const TypeCppFactsView& f
         if (!base.empty()) {
             base += "::";
         }
-        base += utils::cppIdent(name);
+        base += leafName.has_value() ? std::string(*leafName) : utils::cppIdent(name);
     }
     return base + facts.internalTypeSuffix(id);
 }
@@ -258,9 +258,10 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
             base = std::move(*inner);
         }
     } else if (const auto* enumData = types.store().getTypeDataAs<EnumTypeData>(types.store().desugaredTypeId(id));
-               enumData != nullptr && enumData->cAbi && !enumData->cppName.empty()) {
-        // C-ABI-перечисление: имя типа = заданный C-тег ([fact.owner]-владелец — EnumTypeData::cppName).
-        base = enumData->cppName;
+               enumData != nullptr && isCRepresentationEnum(types.store().desugaredTypeId(id), types) && !enumData->cppName.empty()) {
+        // C-представление перечисления: имя типа = C-тег в области объявления
+        // ([fact.owner]-владелец — EnumTypeData::cppName).
+        base = nominalCppName(types, facts, id, enumData->cppName);
     } else if (const std::string_view declared = facts.declaredCppName(id); !declared.empty()) {
         base = std::string(declared);
     } else if (const auto* tp = types.store().getTypeDataAs<TemplateParamTypeData>(types.store().desugaredTypeId(id)); tp != nullptr) {

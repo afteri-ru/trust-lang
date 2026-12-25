@@ -70,6 +70,8 @@ string(TIMESTAMP TRUST_DATE_BUILD "%Y-%m-%d")
 #   release -> "X.Y.Z"                 (the release file name stays version-only)
 #   dev     -> "X.Y.Z~<date>.<hash>"   (distinct per build, sorted below the upcoming X.Y.Z)
 # '-' is stripped from the date so it does not open a Debian revision boundary.
+# This value is the <version> part of the .deb file name and of the .deb `Version:` field (owner:
+# cmake/package.cmake; tarball and VSIX names use TRUST_VERSION, not this value).
 if(TRUST_BUILD_MODE STREQUAL "release")
     set(TRUST_DEB_VERSION "${TRUST_VERSION_SHORT}")
 else()

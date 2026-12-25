@@ -1,7 +1,8 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# `@[export@]` расширен на тип ТОЛЬКО для `:CEnum`; для обычного `:Enum` (C++-обёртка) он
-# по-прежнему не применим: тип не публикует C/C++-символ.
-@[export("X")@] E ::= (A, B,):Enum;
+# `@[export("TAG")@]` на enum задаёт C-тег типа (не символ); тег обязан быть простым
+# C-идентификатором без `::` (чистое C-имя — представление CPlain, выводимое из целого
+# типа значений).
+@[export("N::X")@] E ::= (A, B,):Enum;
 @main(): Int32 := { return 0; };
-# CHECK: does not apply to a type
+# CHECK: must be a plain C identifier without '::'

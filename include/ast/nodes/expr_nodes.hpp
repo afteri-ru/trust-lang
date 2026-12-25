@@ -266,6 +266,13 @@ class Literal : public WithText<AstNodeAttr> {
     /// литерал символьным C++-литералом своей семьи»: семантика пишет, кодоген читает.
     TypeId convertedCharType{INVALID_TYPE_ID};
 
+    /// Символическое происхождение целочисленного значения (рефлексия `value_of` по перечислителю
+    /// enum): `enumValueOrigin` — тип enum, `enumValueOriginMember` — имя члена. Кодоген печатает
+    /// `<Enum>::<MEMBER>.value` (число с символьным именем члена) для целочисленного типа значений.
+    /// INVALID/пусто — обычный литерал (пишет только reflect_expander).
+    TypeId enumValueOrigin{INVALID_TYPE_ID};
+    std::string enumValueOriginMember;
+
     /// Постфиксная аннотация типа литерала `literal :Type` (напр. `0 :Bool`, `5 :Rational`,
     /// `5 :BigInteger`, `256 :Int16`). Переносится из term->m_type (грамматика
     /// `digits_literal type_item`) в term_to_ast; семантика задаёт литералу аннотированный

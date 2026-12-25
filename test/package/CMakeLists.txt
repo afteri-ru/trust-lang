@@ -14,6 +14,13 @@ trust_add_test_suite(package_target_test
     COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/check_package.cmake
 )
 
+# -- trust-playground service setup script shipped in the distribution archive --
+trust_add_test_suite(playground_service_test
+    TIMEOUT 600
+    FIXTURES_REQUIRED package_deps
+    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/check_playground_service.cmake
+)
+
 # -- Debian package test (only when dpkg tooling is available) --
 if(DPKG_DEB_EXECUTABLE)
     trust_add_test_suite(deb_package_test

@@ -11,6 +11,8 @@
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
+#include "types/group.hpp"
+#include "types/type_data.hpp"
 #include "types/call.hpp"
 #include "target/runtime_symbols.hpp"
 #include "types/intrinsics.hpp"
@@ -78,6 +80,19 @@ IntLiteralForm intLiteralForm(std::string_view text) {
 // Литерал - всегда только текст (statement-позицию оборачивает SemicolonStmt, добавляя ';').
 void ExprEmitter::visit_IntLiteral(const Literal& n) {
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
+    // Символическое значение перечислителя enum (рефлексия value_of): печатаем `<Enum>::<MEMBER>`
+    // для C-представления (обычный C++ enum); Wrapped (нецелый тип значений) — числовой литерал ниже.
+    if (n.enumValueOrigin != INVALID_TYPE_ID && !n.enumValueOriginMember.empty()) {
+        const TypeId owner = reg.store().desugaredTypeId(n.enumValueOrigin);
+        if (const auto* ed = reg.store().getTypeDataAs<EnumTypeData>(owner); ed != nullptr && enumRepresentationOf(*ed, reg) == EnumRepresentation::CPlain) {
+            auto enumCpp = m_driver.m_names.emitTypeName(owner);
+            if (!enumCpp) {
+                return;
+            }
+            m_ectx.append(*enumCpp + "::" + utils::cppIdent(n.enumValueOriginMember));
+            return;
+        }
+    }
     const TypeId bi = reg.store().desugaredTypeId(reg.getType(type::BigInteger));
     const TypeId rat = reg.store().desugaredTypeId(reg.getType(type::Rational));
     const TypeId tid = (n.typeState.getTypeId() != INVALID_TYPE_ID) ? reg.store().desugaredTypeId(n.typeState.getTypeId()) : INVALID_TYPE_ID;

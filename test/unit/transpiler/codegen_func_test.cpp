@@ -152,7 +152,7 @@ TEST_F(TranspilerTest, NameMapping_NativeClassWrapper) {
 }
 
 /// Test: name-маппинг (hover/definition) для типа Enum и его членов и для типа Variant и его
-/// членов: тип → <Тип>, член → <Член>. Маппинг добавлен в emitEnumStruct/emitVariantStruct
+/// членов: тип → <Тип>, член → <Член>. Маппинг добавлен в emitEnumDecl/emitVariantStruct
 /// (раньше у Enum/Variant его не было вовсе - только у алиасов/переменных/функций).
 TEST_F(TranspilerTest, NameMapping_EnumVariantTypeAndMembers) {
     const std::string src = "Level ::= (LOW=\"low\", HIGH=\"high\",):Enum;\nData ::= (i=42, s=\"text\",):Variant;\n\\std();\n";
@@ -182,10 +182,11 @@ TEST_F(TranspilerTest, NameMapping_EnumVariantTypeAndMembers) {
     check(src.find("i=42") + 1, "i", "i");
 }
 
-/// Test: текстовый вывод Enum/Variant — единый каркас `cppClassFrame`: базис `trust::Enum<...>` без
-/// `public` (omitAccessKeyword), out-of-class члены и таблица `kMembers`/`count()`.
+/// Test: единый генератор `:Enum` — `CPlain` (целочисленный тип значений: обычный `enum` + helper-функции
+/// в `<Tag>$` + ADL `printData`) и `Wrapped` (нецелый тип значений: `struct : trust::Enum` + `kMembers`);
+/// Variant — единый каркас `cppClassFrame`.
 TEST_F(TranspilerTest, GenerateEnumVariantStruct_Codegen) {
-    const std::string src = "Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;\nData ::= (i=42, s=\"text\",):Variant;\n\\std();\n";
+    const std::string src = "Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;\nWrap ::= (A:StrChar=\"a\",):Enum;\nData ::= (i=42, s=\"text\",):Variant;\n\\std();\n";
     MapperFile input = m_ctx.source().addSource("evstruct.src", src, true);
     MapperFile out = m_ctx.source().addOutput("evstruct.cpp", true);
     ASSERT_FALSE(out.isInvalid());
@@ -197,12 +198,17 @@ TEST_F(TranspilerTest, GenerateEnumVariantStruct_Codegen) {
     EXPECT_EQ(m_ctx.diag().errorCount(), 0);
 
     const std::string cpp = m_ctx.source().outputResult(out);
-    EXPECT_NE(cpp.find("struct Color : trust::Enum<int8_t, 3, Color> {"), std::string::npos) << cpp;
-    EXPECT_EQ(cpp.find(": public trust::Enum"), std::string::npos) << cpp; // базис — без спецификатора доступа
-    EXPECT_NE(cpp.find("    using trust::Enum<int8_t, 3, Color>::Enum;"), std::string::npos) << cpp;
-    EXPECT_NE(cpp.find("    static inline const trust::EnumMember<int8_t> kMembers[3] = {{1, \"RED\"}, {2, \"GREEN\"}, {3, \"BLUE\"}};"), std::string::npos)
+    EXPECT_NE(cpp.find("enum Color : int8_t {RED = 1, GREEN = 2, BLUE = 3};"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("namespace Color$ {\ninline constexpr trust::EnumMember<int8_t> kMembers[3] = {{1, \"RED\"}, {2, \"GREEN\"}, {3, \"BLUE\"}};"),
+              std::string::npos)
         << cpp;
-    EXPECT_NE(cpp.find("const Color Color::RED{1, 0};"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("inline int64_t count() { return trust::enumCount(kMembers); }"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("inline std::string printData(Color v) { return trust::enumNameOf<Color>(Color$::kMembers, v, \"Color\"); }"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("struct Wrap : trust::Enum<trust::TString<char, std::allocator<char>>, 1, Wrap> {"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("    static inline const trust::EnumMember<trust::TString<char, std::allocator<char>>> kMembers[1] = {{\"a\", \"A\"}};"),
+              std::string::npos)
+        << cpp;
+    EXPECT_NE(cpp.find("const Wrap Wrap::A{\"a\", 0};"), std::string::npos) << cpp;
     EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, trust::TString<char, std::allocator<char>>> {\n    using Base = trust::Variant<Data, "
                        "int8_t, trust::TString<char, std::allocator<char>>>;\n    "
                        "using Variant = Base::Storage;"),
@@ -459,8 +465,8 @@ TEST_F(TranspilerTest, GenerateMatch_Codegen) {
         << cpp;
 }
 
-/// Test: enum-значение в match → C++ switch по лежащему значению (tmp.value); шаблоны-члены
-/// enum резолвятся в скалярные case-метки; несколько членов одного условия → несколько case.
+/// Test: enum-значение в match → C++ switch по значению enum ((tmp)); шаблоны-члены
+/// enum резолвятся в символьные case-метки (Color::RED); несколько членов условия → несколько case.
 TEST_F(TranspilerTest, GenerateMatchEnum_Codegen) {
     const std::string name = "match_enum.src";
     const std::string src = "Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;\n"
@@ -479,8 +485,8 @@ TEST_F(TranspilerTest, GenerateMatchEnum_Codegen) {
     ASSERT_EQ(m_ctx.diag().errorCount(), 0);
 
     const std::string cpp = m_ctx.source().outputResult(out);
-    EXPECT_NE(cpp.find("const Color _match1 = c;\nswitch (_match1.value) {\n    case 1: {\n        int8_t y = 1;\n    }\n    break;\n"
-                       "    case 2:\n    case 3: {\n        int8_t y = 2;\n    }\n    break;\n"
+    EXPECT_NE(cpp.find("const Color _match1 = c;\nswitch (_match1) {\n    case Color::RED: {\n        int8_t y = 1;\n    }\n    break;\n"
+                       "    case Color::GREEN:\n    case Color::BLUE: {\n        int8_t y = 2;\n    }\n    break;\n"
                        "    default: {\n        int8_t y = 0;\n    }\n    break;\n}"),
               std::string::npos)
         << cpp;

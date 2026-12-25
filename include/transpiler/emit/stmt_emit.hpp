@@ -35,17 +35,14 @@ class StmtEmitter {
     void emitCompoundScope(const ScopeBlock& n);
     void emitNamespaceScope(const ScopeBlock& n, const std::string& name);
 
-    /// Целочисленный тип (kIntegers/kUnsigned/kLogical) после канонизации.
-    bool isIntegralTypeId(TypeId tid) const;
     /// Можно ли эмитировать match как C++ switch: значение - целое (шаблоны - целые литералы)
-    /// ИЛИ enum с целочисленным типом значений и всеми шаблонами-членами, разрешимыми в константы.
+    /// ИЛИ CPlain-enum с шаблонами-членами, разрешимыми в статическую константу.
     bool canEmitMatchSwitch(const MatchStmt& node) const;
     /// Скалярная C++-константа для enum-шаблона `Color.RED` (из EnumTypeData + memberValueCpp).
     /// std::nullopt - не enum-член / не разрешимо. Только для switch (статическая case-метка).
     std::optional<std::string> enumMemberConstant(const AstNodeBase* pattern) const;
-    /// Эмиссия switch-ветки (scrutinee-временная уже создана lowering; `tmp` - её C++-имя,
-    /// `valueType` - её тип из VarDecl::inferredType; enumValue - switch по tmp.value).
-    void emitMatchSwitch(const MatchStmt& node, const std::string& tmp, TypeId valueType, MapperFile output_idx);
+    /// Эмиссия switch-ветки (scrutinee-временная уже создана lowering; `tmp` - её C++-имя).
+    void emitMatchSwitch(const MatchStmt& node, const std::string& tmp, MapperFile output_idx);
     /// Эмиссия if/else-if/else веток (значение уже посчитано в `tmp`).
     /// `matcherCpp` - C++-символ переопределённой функции сравнения @[matcher(...)@] (непусто -
     /// в каждой ветке эмитится matcher(tmp, pattern) вместо (tmp == pattern)).

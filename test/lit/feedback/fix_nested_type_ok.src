@@ -12,6 +12,6 @@ Expr ::= :Class {
     @print("{}\n", :Int32(e.t));
     return 0;
 };
-# GEN: struct Type : trust::Enum
+# GEN: enum Type : int8_t {NONE = 0, NUMBER = 1};
 # GEN: Expr::Type t
 # CHECK: 0

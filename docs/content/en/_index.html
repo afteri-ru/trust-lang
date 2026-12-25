@@ -62,26 +62,15 @@ title: TrustLang
         </p>
     </div>
     <div class="col-lg-4 mb-4">
-        <h4>Stack overflow &mdash; as an exception</h4>
-        <p>
-            Program stack overflow is handled as an ordinary program exception,
-            instead of abnormal termination with&nbsp;<i>segfault</i>.
-            <a href="/en/docs/safety/stack_check/">Stack protection&nbsp;&rarr;</a>
-        </p>
-    </div>
-    <div class="col-lg-4 mb-4" style="opacity: 0.5;">
         <h4>Automatic protection from&nbsp;dangling references</h4>
         <p>
-            Static analysis of dangling references: control of derived-view invalidation
-            (views/iterators/observers) on source mutation — without <i>UB</i> and <i>segfault</i>
-            at&nbsp;runtime. This is not the Rust borrowing model.
-            <a href="/en/docs/safety/dependent/">Derived-view invalidation control<b>*</b>&nbsp;&rarr;</a>
+            <b>Static</b> analysis of dangling references: control of source mutation
+            — without <i>UB</i> and <i>segfault</i> at&nbsp;runtime <i>(this is not the Rust ownership model,
+            but dangling-reference control for <nobr>C++</nobr>)</i>.
+            <a href="/en/docs/safety/dependent/">Dependent references<b>*</b>&nbsp;&rarr;</a>
         </p>
     </div>
-</div>
-
-<div class="row">
-    <div class="col-lg-4 mb-4">
+    <div class="col-lg-4 mb-4" style="opacity: 1.0;">
         <h4>Type system</h4>
         <p>
             Static and dynamic typing.
@@ -90,6 +79,9 @@ title: TrustLang
             <a href="/en/docs/types/concept/">Type system&nbsp;&rarr;</a>
         </p>
     </div>
+</div>
+
+<div class="row">
     <div class="col-lg-4 mb-4">
         <h4>Integration with&nbsp;<nobr>C/C++</nobr></h4>
         <p>
@@ -98,14 +90,25 @@ title: TrustLang
             <a href="/en/docs/types/native/">Integration&nbsp;with&nbsp;<nobr>C++</nobr>&nbsp;&rarr;</a>
         </p>
     </div>
-    <div class="col-lg-4 mb-4" style="opacity: 0.5;">
-        <h4>Formal verification</h4>
+
+    <div class="col-lg-4 mb-4">
+        <h4>Extending <nobr>C/C++</nobr> classes</h4>
         <p>
-            Contract programming (pre/postconditions, assertions).
-            Export of code and&nbsp;contracts to an&nbsp;SMT solver (Z3).
-            <a href="/en/docs/safety/verification/">Verification<b>*</b>&nbsp;&rarr;</a>
+            Adding methods to <nobr>C++</nobr> classes or replacing them without
+            changing the base class code, via free functions `x.f(a) -> f(x, a)`.
+            <a href="/en/docs/types/class/#class-extension">Integration&nbsp;with&nbsp;<nobr>C++</nobr>&nbsp;&rarr;</a>
         </p>
     </div>
+    <div class="col-lg-4 mb-4">
+        <h4><nobr>C/C++</nobr>&nbsp;ABI and&nbsp;TU</h4>
+        <p>
+            Regular <nobr>C++</nobr> ABI: a module replaces a&nbsp;<nobr>C++</nobr> translation unit
+            without changing call sites or&nbsp;headers, with exact export under the&nbsp;C++ name.
+            <a href="/en/docs/types/native/#export">C++&nbsp;ABI export&nbsp;&rarr;</a>
+        </p>
+    </div>
+</div>
+
 <hr>
 <p>
     <a href="/en/docs/status/"><i><b>*</b>) - The current version is a proof of concept, a test of

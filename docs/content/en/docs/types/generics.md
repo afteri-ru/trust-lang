@@ -137,7 +137,8 @@ a : Box<5> := Box;     # → template <int32_t N> struct Box { ... };
 b : Box<6> := Box;     # a different instantiation (N=6)
 ```
 
-Bounds (constraints) on type parameters of a type declaration are supported (same path as generic functions).
+Bounds (constraints) on type parameters of a type declaration are supported (same path as generic functions);
+syntax and predicate kinds — in [Type constraints](constraints/#bounds).
 
 ### Struct templates (POD)
 
@@ -184,9 +185,8 @@ is written as `:f<5>` → `f<5>`:
 # ... :getn<5>  ->  getn<5>
 ```
 
-The "value parameter vs bound" distinction is by annotation: a FUNDAMENTAL built-in scalar (numeric/
-logical/character, e.g. `Int32`/`Bool`/`Char`) ⇒ a value; an alias (`:Integer`/`:Byte`/`:Double`, desugared
-to a scalar), a type-set or a class (`:MyBase`) ⇒ a type parameter with a bound.
+The "value parameter vs bound" distinction is by the binder annotation (a fundamental scalar ⇒ a value; an
+alias/set/class ⇒ a type parameter with a bound); details — in [Type constraints](constraints/#bounds).
 
 **Non-type (value) argument of a NATIVE template type.** An argument of a native template may be a value:
 `Arr<:Int32, 4>` (declared `<T, N:Int32> Arr ::- %std::array<T, N>`) maps to C++ `std::array<int32_t, 4>`.
@@ -225,14 +225,10 @@ is not implemented in the current version (planned).
 
 ## Sets of allowed types {#type-sets}
 
-> **Implemented:** declaring a set (`Name ::= :A + :B`) creates a type of its own — sets are interned by
-> composition (a named set and the equivalent inline set yield the same type; **branch order does not affect
-> identity**: `:Int8 + :Int16` == `:Int16 + :Int8`), and the declaration name is available as a type name. A set
-> in a parameter (free function or **method**) is expanded into a hidden type parameter with that bound
-> (`f(x:combi)` ≡ `<T:combi> f(x:T)`), and the call is resolved by membership (in C++ — one constrained
-> template). A set in a **return** position is a value type (a closed `std::variant`); if it MATCHES a parameter
-> set, it is the hidden parameter `T` itself (**positional matching**). Composite (template) set members are
-> allowed. Details and restrictions — see [Functions](funcs/#type-sets).
+A type set (`Name ::= :A + :B`) is a **bound** language for type parameters: in a parameter position a set is
+expanded into a hidden type parameter with this bound, in a value position it is a closed `std::variant`. Full
+description (composition rules, named interfaces, set value) — in
+[Type constraints](constraints/#type-sets).
 
 ## What is not implemented
 
@@ -242,88 +238,8 @@ call `:getn<5>`; see the native-template section). value arguments of **native t
 development. The concept is described in the [blog article](/en/blog/comparison/generics/), the current
 implementation boundaries — in [Implementation status](../status/).
 
-**Bounds on the type parameters** of generic functions (`<T:Integer> idk(x: T): T`) are supported. A bound
-defines the **admissible set** of types for the parameter, so bounding is **not only narrowing**: inside the
-bound expression `+` **widens** the set (union) and `-` **narrows** it (exclusion), while a concrete argument
-is checked for **membership** in the set (`X ∈ Bound`; for a single-branch bound this reduces to the upper
-bound `X <: Root`). The bound is part of the parameter's identity (`<T:Integer>` and `<T>` are different types),
-and its violation produces a dedicated diagnostic. Bounds on the type parameters of a **type declaration**
-(`<T:Integer> Box ::= ...`, `<Elem:Arithmetics> Range = ...`) are supported — the same path as generic
-functions.
-
-The bound **link** defines the kind of predicate:
-
-- `<T:Base>` — nominal: `T <: Base` (subtype in the type lattice; numeric chains such as `:Integer` work the
-  same way).
-- `<T ~ :Base>` — a **synonym** of `<T:Base>`: the same inheritance/subtype predicate and the same parameter
-  identity (there is no second mechanism); an explicit "inherits" spelling that matches the expression operator.
-- `<T <~ :View>` — **interface** (duck typing): `T` has all PUBLIC **METHODS** of the pattern `View`
-  (name + a compatible signature). Fields are NOT transferred by a class pattern: an interface is behavior;
-  field requirements are expressed by a LITERAL pattern `~~ ( n: Int32, )` (see [Operators](../operators/operators/)),
-  where the member kind is explicit (`name` — a field, `name: Type` — a field with a type). A pattern without
-  public methods cannot be a bound — an explicit error (a vacuous bound would grant member access without a
-  requirement). In the body `T` *sees* the pattern's methods (`x.v`), and C++ re-checks their presence at
-  instantiation.
-- `<T ~~ ( n: Int32, )>` — **structural over FIELDS**: the requirements are given by a LITERAL pattern
-  (methods — by a class pattern). The required field is available in the body (`x.n`); C++ gets
-  `requires(T p) { { p.n } -> std::convertible_to<...>; }`. A field without a type (`n`) is a presence-only
-  requirement, but `x.n` cannot be typed through it (use `n: Type`). An empty pattern bound (`(,)`) is not
-  allowed — a vacuous bound would grant member access without a requirement.
-
-Branches can be combined — `<T:(<~:View + :Int32 - :Int8)>`: membership is checked per branch (one is enough),
-exclusions apply inside their own branch. Head types must be incomparable only among **nominal** branches
-(a structural branch forms no chain). If the bound has more than one branch, there is no single member source,
-so accessing members through such a bound produces an explicit error
-(“cannot access members through a bound …; a single branch without a union or conjunction group is
-required”). `~~~` (strict identity) is not allowed in bounds: as a
-parameter constraint it degenerates the parameter itself (it stays in expressions).
-
-**Conjunction group (AND).** The form `<T <~ (:A, :B)>` denotes a **conjunction**: `T` must provide ALL of
-the group's patterns (comma = AND). The group is sugar for a type-check OPERATOR and is available for the
-`~`, `<~`, `<~~` connectives (AND of interfaces/nominals); the order of members does not affect identity.
-Members cannot be accessed through a group bound with several members (there is no single source — like a
-union of branches). For `~~` the group is NOT used: AND of FIELDS is expressed by a SINGLE list pattern
-`~~ (a: Int32, b: Bool, )`, while more heterogeneous restrictions (including on a set of fields) are
-expressed by checks in the template BODY. In C++ the group projects to a conjunction (`A && B`) with the
-marker comment `/* trust-conjunction */`.
-
-```trust
-:IComparable2 ::= :Class{ _lt_(a: @[reftype("ref")@] $, b: @[reftype("ref")@] $): Bool := ...; };
-:IHashable   ::= :Class{ hash: UInt64 := ...; };
-
-<K <~ (:IComparable2, :IHashable)> pick(x: K): Int32 := { return 1; };  # K must support BOTH ordering AND hashing
-```
-
-**Named (duck) interface.** A set with a SINGLE structural branch is an interface:
-
-```trust
-:IView ::= :Class{ f: Int32 := { return 7; }; };   # requirement pattern
-ICount ::= <~:IView;                                  # interface: “has the public member f”
-use(x: ICount): Int32 := { return x.f(); };            # ≡ <T <~ :IView> use(x: T): Int32
-```
-
-In a parameter position the interface is desugared into a hidden type parameter with that bound (the same
-mechanism as for a numeric set), so a call is checked by membership with a diagnostic naming the missing
-member, members are available through the pattern, and C++ receives `requires(...)`. In a **value** position
-(a variable, a field, a return type) an interface is not allowed — an explicit diagnostic: storing an
-interface-typed value requires type erasure and a method table (a separate capability).
-
-**Built-in interfaces `:IComparable`/`:IEquatable`.** The language core knows them as system ones: the bound
-`<K <~ :IComparable>` accepts a type that provides the operator (`<`/`==`) — either intrinsic or declared
-(member/free). This constrains container keys: `map`/`set` etc. → `:IComparable`, `unordered_*` →
-`:IEquatable`. The check is a single type-keyed “type provides operation” relation (independent of the scope
-at the check site); in C++ each instantiation gets a `static_assert` naming the concrete argument (a
-delegated check, not the source of truth).
-
-**Second check in C++.** Wherever the constraint is **expressible**, compiler generates a C++20 constraint derived
-from the SAME bound (a projection of the fact, not a second rule): a nominal class/record bound →
-`requires std::derived_from<T, Base>`; a structural bound → `requires(T p) { { p.x } -> std::convertible_to<...>;
-{ p.v } -> std::convertible_to<...>; }`; a union of branches → a disjunction, exclusions → `&& !(...)`.
-Numeric chains are projected into a **wide** C++ concept chosen by the type group (`typeGroupOf` owns the
-grouping): `<T:Integer>` → `std::integral<T>`, `<T:Float…>` → `std::floating_point<T>`, `Bool`/`Char` →
-`std::same_as`. The exact subtype closure is NOT enumerated: some builtin types may lack an available C++
-implementation, and a disjunction would then be **narrower** than the contract (false rejections). The
-rule of the generator is to **never narrow** the contract: the C++ constraint may be weaker than trust (set
-exclusions are not subtracted in a wide concept), but a trust-accepted type is never rejected by C++.
-Therefore a divergence “trust accepted / C++ failed to compile” means a bug on one of the two sides.
-
+**Bounds on type parameters** of generic functions (`<T:Integer> idk(x: T): T`) and type declarations
+(`<T:Integer> Box ::= ...`) are supported — one mechanism. Predicates `<T:Base>` (nominal), `<T ~ :Base>` (its
+synonym), `<T <~ :View>` (interface, public methods), `<T ~~ ( n: Int32, )>` (structural by fields),
+unions/exclusions `+`/`-`, conjunction groups `(:A, :B)`, named interfaces, member access through a bound and the
+C++ `requires` projection are described in [Type constraints](constraints/#bounds) (single source of truth).

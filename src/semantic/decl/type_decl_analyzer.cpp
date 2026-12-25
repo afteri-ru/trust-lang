@@ -331,10 +331,6 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
             analyzeEnumDecl(binary_node);
             recordRegisteredName();
             return;
-        case EnumVariantDeclKind::CEnum:
-            analyzeEnumDecl(binary_node, /*cAbi=*/true);
-            recordRegisteredName();
-            return;
         case EnumVariantDeclKind::Variant:
             analyzeVariantDecl(binary_node);
             recordRegisteredName();

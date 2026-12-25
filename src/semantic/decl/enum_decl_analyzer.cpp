@@ -14,6 +14,7 @@
 #include "semantic/diag.hpp"
 #include "types/call.hpp"
 #include "types/group.hpp"
+#include "types/names/type_names.hpp"
 #include "types/type_data.hpp"
 #include "types/type_system.hpp"
 #include "types/types.hpp"
@@ -27,7 +28,7 @@
 
 namespace trust {
 
-void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
+void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
     const std::string enum_name = std::string(requiredText(*binary_node.m_left));
     TypeSystem& reg = m_actx.registry();
     const MapperRange decl_range = binary_node.range();
@@ -157,13 +158,30 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
     // WidenAny). Ветка INVALID здесь невозможна - молча не подменяем, а ловим инвариантом.
     EXPECT(valueType != INVALID_TYPE_ID && "analyzeEnumDecl: value type must be resolved");
 
-    // C-ABI-перечисление: underlying обязан быть целочисленным (C `enum` — интегральный тип).
-    if (cAbi && reg.read().groupOf(valueType) != Group::kIntegers) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCEnumIntegral, decl_range, enum_name, reg.read().printer().typeNameOf(valueType));
-        return;
-    }
+    // Представление — производный факт от типа значений (владелец — предикат `types`):
+    // машинное целое → CPlain (`enum`), иначе Wrapped (`struct : trust::Enum`).
+    const Group valueGroup = reg.read().groupOf(valueType);
+    const bool cRepresentation = isCEnumValueTypeGroup(valueGroup);
+    const bool integerVT = cRepresentation;
 
-    const bool integerVT = reg.read().groupOf(valueType) == Group::kIntegers;
+    // CPlain-перечисление эмитится как обычный `enum`: его члены — перечислители (не переменные),
+    // поэтому атрибуты, применимые только к переменным/статическим членам (`used`/`section`),
+    // невыразимы — отключаемая диагностика (`-Wenum-member-attr=ignore`); в кодогене эти атрибуты
+    // на перечислителе не печатаются.
+    if (cRepresentation) {
+        for (const auto& el : body) {
+            if (!isMember(el)) {
+                continue;
+            }
+            const auto& member = static_cast<const ElementMember&>(*el);
+            for (const std::string_view forbidden : {attr::Used, attr::Section}) {
+                if (member.has_attr(m_actx.ctx().attrs(), forbidden)) {
+                    m_actx.ctx().report(member.range(), semantic::DiagId::EnumMemberAttr,
+                                        "attribute '@[{}@]' is not applicable to a C-enum enumerator of '{}' (variable-only attribute)", forbidden, enum_name);
+                }
+            }
+        }
+    }
     unsigned long long cur = 0;
     bool haveValue = false;
     size_t ordinal = 0;
@@ -201,21 +219,32 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
     }
 
     const auto enum_keys = m_actx.types().typeStorageKeys(binary_node, enum_name);
-    // C-ABI: `@[export("TAG")@]` задаёт точный C-тег типа (не символ) — только для CEnum.
+    // `@[export("TAG")@]` на объявлении enum задаёт точный C-тег типа (не символ) — требует
+    // C-представления (целочисленный тип значений); тег — простое C-имя без `::`.
     std::string cppName;
-    if (cAbi) {
-        const AstNodeAttr* leftAttr = binary_node.m_left ? binary_node.m_left->as_attr() : nullptr;
-        const std::string* exportTag = leftAttr ? firstAttrArg(m_actx.ctx().attrs(), *leftAttr, attr::Export) : nullptr;
-        if (exportTag != nullptr) {
-            if (exportTag->find("::") != std::string::npos) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeArgument, binary_node.range(), attr::Export, *exportTag);
-                return;
+    const AstNodeAttr* leftAttr = binary_node.m_left ? binary_node.m_left->as_attr() : nullptr;
+    const bool hasExport = leftAttr != nullptr && leftAttr->has_attr(m_actx.ctx().attrs(), attr::Export);
+    if (hasExport) {
+        if (!cRepresentation) {
+            // Отключаемая ошибка (-Wenum-export-integral=ignore): без C-представления export-тег
+            // игнорируется, enum остаётся Wrapped.
+            m_actx.ctx().report(decl_range, semantic::DiagId::EnumExportIntegral, "exported enum '{}' requires an integer value type, but '{}' was resolved",
+                                enum_name, reg.read().printer().typeNameOf(valueType));
+        } else {
+            const std::string* exportTag = firstAttrArg(m_actx.ctx().attrs(), *leftAttr, attr::Export);
+            if (exportTag == nullptr) {
+                m_actx.ctx().report(binary_node.range(), semantic::DiagId::EnumExportTag,
+                                    "exported enum '{}' requires a plain C tag argument: @[export(\"TAG\")@]", enum_name);
+            } else if (exportTag->find("::") != std::string::npos) {
+                m_actx.ctx().report(binary_node.range(), semantic::DiagId::EnumExportTagIs,
+                                    "exported enum '{}' tag '{}' must be a plain C identifier without '::'", enum_name, *exportTag);
+            } else {
+                cppName = *exportTag;
             }
-            cppName = *exportTag;
         }
     }
-    const TypeId enum_id = reg.registrar().registerEnumType(enum_name, valueType, std::move(md), decl_range, !binary_node.m_trust.empty(), enum_keys.front(),
-                                                            cAbi, std::move(cppName));
+    const TypeId enum_id =
+        reg.registrar().registerEnumType(enum_name, valueType, std::move(md), decl_range, !binary_node.m_trust.empty(), enum_keys.front(), std::move(cppName));
     if (enum_id != INVALID_TYPE_ID && binary_node.visibility == AstNodeBase::Visibility::Protected) {
         reg.registrar().markProtected(enum_id);
     }
@@ -230,8 +259,9 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
     }
 
     // Enum-специфичные методы: fromName(name: StrChar) -> Enum; fromValue(value: Value) -> Enum.
-    // (count() -> Int64 регистрирует общий хвост `finalizeSumTypeName`.) C-enum — голый enum, хелперов нет.
-    if (!cAbi) {
+    // (count() -> Int64 регистрирует общий хвост `finalizeSumTypeName`.) Методы регистрируются для
+    // ОБОИХ представлений; кодоген CPlain проецирует их на свободные функции в области имени enum.
+    {
         const TypeId strCharId = reg.read().getType(type::StrChar);
         auto ftype = [&](TypeId ret, std::vector<TypeId> args) { return reg.interner().getOrCreateFunctionType(ret, std::move(args)); };
         // [call.single-entity-and-axes]: синтетические методы получают синтетическое объявление с валидным DeclId;
@@ -241,10 +271,10 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
         const std::uint32_t ownerHash = enumDecl.ownerHash();
         const DeclId fromNameDecl = syntheticDeclId(ownerHash, "enum.fromName:" + std::to_string(enum_id.raw()));
         const DeclId fromValueDecl = syntheticDeclId(ownerHash, "enum.fromValue:" + std::to_string(enum_id.raw()));
-        m_actx.ctx().declCppFacts().setCppName(fromNameDecl, "fromName");
-        m_actx.ctx().declCppFacts().setCppName(fromValueDecl, "fromValue");
-        reg.methods().addMethod(enum_id, "fromName", ftype(enum_id, {strCharId}), fromNameDecl, {}, {}, {}, Visibility::Public);
-        reg.methods().addMethod(enum_id, "fromValue", ftype(enum_id, {valueType}), fromValueDecl, {}, {}, {}, Visibility::Public);
+        m_actx.ctx().declCppFacts().setCppName(fromNameDecl, std::string(enum_helper::FromName));
+        m_actx.ctx().declCppFacts().setCppName(fromValueDecl, std::string(enum_helper::FromValue));
+        reg.methods().addMethod(enum_id, std::string(enum_helper::FromName), ftype(enum_id, {strCharId}), fromNameDecl, {}, {}, {}, Visibility::Public);
+        reg.methods().addMethod(enum_id, std::string(enum_helper::FromValue), ftype(enum_id, {valueType}), fromValueDecl, {}, {}, {}, Visibility::Public);
     }
 }
 

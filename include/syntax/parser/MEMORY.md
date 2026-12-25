@@ -38,6 +38,10 @@ Bison-грамматика и `Parser`: сборка Term-дерева, восс
   `class_props: error` дают ПУСТУЮ `SEQUENCE` с диапазоном ошибки; накопленные операторы сохраняются.
   `yyerrok` НЕ вызывается; `sequence separator error` несовместима (S/R на `error`). Лимит ошибок — у
   `DiagnosticEngine`, `Parser` счётчик не ведёт; после лимита `YYABORT`.
+- **⚠ `basic_symbol<Base>::empty()` определён только в сгенерированном `parser.yy.cpp` (шаблон), поэтому из
+  НЕгенерированных TU его звать нельзя** — при `-O3` out-of-line инстанциация не эмитится и линковка падает
+  (undefined symbol `basic_symbol<by_kind>::empty`); в Debug маскируется. Признак пустого lookahead бери
+  как `yyctx.token() == trust::parser::symbol_kind::S_YYEMPTY` (`by_kind::kind()` — не шаблон, эмитится).
 - **⚠ Синтаксическая ошибка разбирается ПО ТОКЕНАМ (bison `parse.error custom`):** bison вызывает
   `report_syntax_error(yyctx)` → `Parser::reportSyntaxError` (диспетчер: `acceptSyntaxErrorRange` →
   `reportMacroIdentifierSyntaxError` → `reportUnsupportedConstructSyntaxError` →

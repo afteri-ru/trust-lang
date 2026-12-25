@@ -397,6 +397,19 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
         const std::string defaultScope = callDefaultScope(n);
         const TypeId receiverType = ast::materializedValueType(*receiver).getTypeId();
         const TypeId receiverCanon = receiverType != INVALID_TYPE_ID ? m_ectx.m_services.readTypes().store().desugaredTypeId(receiverType) : INVALID_TYPE_ID;
+        // CPlain-enum: синтетические helper-методы — свободные функции / статические члены владельца.
+        {
+            const DeclId calleeId = ast::callSiteOf(n).callee();
+            const std::string_view calleeName = m_ectx.m_services.declCppFacts().cppNameOf(calleeId);
+            if (receiverCanon != INVALID_TYPE_ID && isCRepresentationEnum(receiverCanon, m_ectx.m_services.readTypes()) &&
+                m_ectx.m_services.declNodes().find(calleeId) == nullptr && isEnumHelperMethodName(calleeName)) {
+                if (auto enumCpp = m_driver.m_names.emitTypeName(receiverCanon); enumCpp.has_value()) {
+                    m_ectx.append(cEnumHelperCpp(*enumCpp, isNestedTypeInOwner(m_ectx.m_services.readTypes(), receiverCanon), calleeName) + "(");
+                    emitCallArgsWithCasts(n, *enumCpp);
+                    return;
+                }
+            }
+        }
         const MethodTargetProjection target = projectMethodTarget(receiverCanon, ast::callSiteOf(n).callee(), ast::callSiteOf(n).methodOwner());
         if (target.freeForm) {
             m_ectx.append(target.callee + "(");

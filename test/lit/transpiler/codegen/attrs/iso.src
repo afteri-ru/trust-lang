@@ -24,7 +24,7 @@
 # CHECK: using MyInt {{\[\[}}deprecated{{\]\]}} = trust::Nominal
 
 @[nodiscard@] Color ::= (RED=1, GREEN=2,):Enum;
-# CHECK: struct {{\[\[}}nodiscard{{\]\]}} Color
+# CHECK: enum {{\[\[}}nodiscard{{\]\]}} Color : int8_t
 
 @[deprecated("old var")@] dv:Int32 := 0;
 # CHECK: {{\[\[}}deprecated("old var"){{\]\]}} int32_t dv = 0;

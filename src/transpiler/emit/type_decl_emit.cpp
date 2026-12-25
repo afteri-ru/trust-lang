@@ -15,6 +15,7 @@
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
+#include "types/group.hpp"
 #include "types/call.hpp"
 #include "types/types.hpp"
 #include "types/inheritance.hpp"
@@ -75,9 +76,11 @@ std::string prefixEachLine(std::string_view text, std::string_view prefix) {
 /// значение (Enum — `value, ordinal`; Variant — значение либо ordinal). Локально (`type_decl_emit`
 /// в allowlist C++-домена: сборка `Owner::name` — C++-имя, не trust-имя).
 void appendStaticConstDefinition(std::string& out, std::string_view definitionAttr, std::string_view memberCpp, std::string_view ownerCpp,
-                                 std::string_view trustName, std::string_view payload) {
-    out += std::string(definitionAttr) + "const " + std::string(memberCpp) + " " + std::string(ownerCpp) + "::" + utils::cppDeclName(trustName) + "{" +
-           std::string(payload) + "};\n";
+                                 std::string_view trustName, std::string_view payload, bool constexprDef = false) {
+    // `constexpr` (литеральные значения — целочисленные enum): член пригоден как константная
+    // метка `case Enum::MEMBER:` и (C++17) неявно inline; нелитеральные значения — `const`.
+    out += std::string(definitionAttr) + (constexprDef ? "constexpr " : "const ") + std::string(memberCpp) + " " + std::string(ownerCpp) +
+           "::" + utils::cppDeclName(trustName) + "{" + std::string(payload) + "};\n";
 }
 
 /// Имя определения для типа ВЕРХНЕГО уровня (`ns::Color`): `header`/`self` — короткое имя области
@@ -150,25 +153,12 @@ void DeclEmitter::generateTypeDeclToFile(const Binary& binary_node, MapperFile o
                 return;
             }
             // Отображение объявления (trust-range → cpp): MapperScope охватывает struct +
-            // out-of-class определения; маппинг имени типа выполняет emitEnumStruct.
+            // out-of-class определения; маппинг имени типа выполняет emitEnumDecl.
             std::unique_ptr<MapperScope> scope;
             if (!binary_node.range().begin.isInvalid()) {
                 scope = std::make_unique<MapperScope>(m_ectx.m_services.source(), binary_node.range(), output_idx);
             }
-            emitEnumStruct(requiredText(*left), dl, typeId, output_idx, left->range(), typeAttrs);
-            return;
-        }
-        case EnumVariantDeclKind::CEnum: {
-            const TypeId typeId = left->as<IdentName>()->resolvedTypeId;
-            if (typeId == INVALID_TYPE_ID) {
-                FAULT("C enum type '{}' is not resolved by semantic analysis", requiredText(*left));
-                return;
-            }
-            std::unique_ptr<MapperScope> scope;
-            if (!binary_node.range().begin.isInvalid()) {
-                scope = std::make_unique<MapperScope>(m_ectx.m_services.source(), binary_node.range(), output_idx);
-            }
-            emitCEnum(requiredText(*left), dl, typeId, output_idx, left->range(), typeAttrs);
+            emitEnumDecl(requiredText(*left), dl, typeId, output_idx, left->range(), typeAttrs);
             return;
         }
         case EnumVariantDeclKind::Variant: {
@@ -330,25 +320,22 @@ std::optional<std::string> DeclEmitter::resolveAliasBaseCpp(const AstNodeBase& r
     return base_cpp;
 }
 
-// Эмиссия enum-типа: `struct c_Color : trust::Enum<ValueCpp, N> { using ...; static const члены; };`
-// + out-of-class `const c_Color c_Color::c_MEMBER{value, ordinal};`. Generic-логика (значение/
-// ординал, конструкторы, операторы сравнения по ординалу, count()) - в рантайм-шаблоне trust::Enum;
-// кодогенерация эмитит только данные члена. Члены - static const (out-of-class), т.к.
-// static constexpr собственного типа невозможен (неполный тип в точке объявления).
-DeclEmitter::StructEmitParts DeclEmitter::buildEnumStruct(const CppDefName& name, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx,
-                                                          std::string_view attributePrefix, bool mapNames) {
-    // Значения членов — из EnumTypeData (вычислены семантикой); AST-словарь dict нужен только для
-    // диапазона диагностики. `name.self` — injected-имя ВНУТРИ тела; `name.qualified` — полное
-    // C++-имя (определения членов/печать).
+// Эмиссия enum-типа (ЕДИНЫЙ генератор обоих представлений, представление — производный факт
+// от типа значений `enumRepresentationOf`):
+//   CPlain (valueType — машинное целое) → `enum <tag> : <underlying> { MEMBER = value, ... };`
+//     + helper-функции count/fromName/fromValue в области имени enum (`<Enum>$`; вложенный —
+//     статические члены владельца) + ADL `printData`; без @trust/enum.hpp (самодостаточно).
+//   Wrapped (нецелый valueType) → `struct <name> : trust::Enum<ValueCpp, N, Self> { ... }`
+//     + out-of-class `const <name> <name>::MEMBER{value, ordinal};` + таблица kMembers.
+DeclEmitter::StructEmitParts DeclEmitter::buildEnumDecl(const CppDefName& name, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx,
+                                                        std::string_view attributePrefix, bool mapNames) {
     StructEmitParts parts;
-    const std::string& enum_self = name.self;
-    const std::string& enum_qualified = name.qualified;
-    const auto* ed = m_ectx.m_services.readTypes().store().getTypeDataAs<EnumTypeData>(enum_id);
+    const TypeReadModel& reg = m_ectx.m_services.readTypes();
+    const auto* ed = reg.store().getTypeDataAs<EnumTypeData>(enum_id);
     if (!ed) {
         FAULT("enum '{}' has no member data", name.display);
         return parts;
     }
-
     auto vn = m_driver.m_names.emitTypeName(ed->valueType);
     if (!vn) {
         FAULT("unable to generate C++ type for enum '{}' value type", name.display);
@@ -356,20 +343,80 @@ DeclEmitter::StructEmitParts DeclEmitter::buildEnumStruct(const CppDefName& name
     }
     std::string valueCpp = std::move(*vn);
     const size_t N = ed->members.size();
-
-    // Рантайм-шаблон trust::Enum: заголовок из trust-runtime (механизм «@»-заголовков).
-    m_driver.m_includes.recordRequiredInclude("@trust/enum.hpp");
-
-    const std::string base = "trust::Enum<" + valueCpp + ", " + std::to_string(N) + ", " + enum_self + ">";
-    // Единый список членов из AST (диапазоны/значения) + инвариант соответствия реестру:
-    // значения членов ВЫЧИСЛЕНЫ семантикой (автоинкремент) и живут в реестре; AST несёт spelling.
+    // Член формы ↔ элемент AST — по ИМЕНИ ([fact.no-ordinal-coupling]); одна запись на члена.
     std::vector<std::string> memberNames;
     memberNames.reserve(N);
     for (const EnumMemberData& member : ed->members) {
         memberNames.push_back(member.name);
     }
-    // Член формы ↔ элемент AST — по ИМЕНИ ([fact.no-ordinal-coupling]); одна запись на члена.
-    const std::vector<DictElement> elements = enumVariantRegistryOrder(dict, memberNames);
+    const std::vector<DictElement> memberElements = enumVariantRegistryOrder(dict, memberNames);
+
+    if (enumRepresentationOf(*ed, reg) == EnumRepresentation::CPlain) {
+        const std::string enumSelf = ed->cppName.empty() ? name.self : ed->cppName;
+        const bool nested = isNestedTypeInOwner(reg, enum_id);
+        const std::string displayEsc = utils::escapeCppString(name.display);
+        m_driver.m_includes.recordRequiredInclude("@trust/enum.hpp");
+        m_driver.m_includes.recordRequiredInclude("#include <cstdint>");
+        m_driver.m_includes.recordRequiredInclude("#include <string>");
+
+        std::string out = "enum " + std::string(attributePrefix) + enumSelf + " : " + valueCpp + " {";
+        for (std::size_t i = 0; i < N; ++i) {
+            if (i) {
+                out += ", ";
+            }
+            const DictElement* element = nullptr;
+            if (!memberElements.empty()) {
+                element = &memberElements[i];
+            }
+            const std::string memberAttrs =
+                (element != nullptr && element->attr != nullptr) ? cppEnumMemberAttrPrefix(m_ectx.m_services.attrs(), *element->attr) : std::string();
+            out += ed->members[i].name + (memberAttrs.empty() ? std::string(" = ") : " " + memberAttrs + "= ") + ed->members[i].value;
+        }
+        out += "};\n";
+        parts.nameOffset = static_cast<std::uint32_t>(std::string_view("enum ").size() + attributePrefix.size());
+        parts.body = std::move(out);
+
+        // Единая таблица членов (значение↔имя) — единственный источник данных для helpers/печати;
+        // логика поиска/печати живёт ОДИН раз в рантайме (`trust::enumFromName/...`, `@trust/enum.hpp`).
+        std::string table = "{";
+        for (std::size_t i = 0; i < N; ++i) {
+            if (i) {
+                table += ", ";
+            }
+            const std::string memberValue = memberValueCpp(reg, m_ectx.cppFactsView(), ed->valueType, ed->members[i].value);
+            table += "{" + memberValue + ", \"" + utils::escapeCppString(ed->members[i].name) + "\"}";
+        }
+        table += "}";
+        if (nested) {
+            const std::string tableName = enumSelf + "_members";
+            parts.body += "    static inline constexpr trust::EnumMember<" + valueCpp + "> " + tableName + "[" + std::to_string(N) + "] = " + table + ";\n";
+            parts.body += "    static int64_t " + enumSelf + "_count() { return trust::enumCount(" + tableName + "); }\n";
+            parts.body += "    static " + enumSelf + " " + enumSelf + "_fromName(const std::string& name) { return trust::enumFromName<" + enumSelf + ">(" +
+                          tableName + ", name); }\n";
+            parts.body += "    static " + enumSelf + " " + enumSelf + "_fromValue(" + valueCpp + " v) { return trust::enumFromValue<" + enumSelf + ">(" +
+                          tableName + ", v); }\n";
+            parts.body += "    friend std::string printData(" + enumSelf + " v) { return trust::enumNameOf<" + enumSelf + ">(" + tableName + ", v, \"" +
+                          displayEsc + "\"); }\n";
+        } else {
+            parts.trailing += "namespace " + enumSelf + "$ {\n";
+            parts.trailing += "inline constexpr trust::EnumMember<" + valueCpp + "> kMembers[" + std::to_string(N) + "] = " + table + ";\n";
+            parts.trailing += "inline int64_t count() { return trust::enumCount(kMembers); }\n";
+            parts.trailing += "inline " + enumSelf + " fromName(const std::string& name) { return trust::enumFromName<" + enumSelf + ">(kMembers, name); }\n";
+            parts.trailing += "inline " + enumSelf + " fromValue(" + valueCpp + " v) { return trust::enumFromValue<" + enumSelf + ">(kMembers, v); }\n";
+            parts.trailing += "} // namespace " + enumSelf + "$\n";
+            parts.trailing += "inline std::string printData(" + enumSelf + " v) { return trust::enumNameOf<" + enumSelf + ">(" + enumSelf +
+                              "$::kMembers, v, \"" + displayEsc + "\"); }\n";
+        }
+        parts.ok = true;
+        return parts;
+    }
+
+    // Wrapped: struct : trust::Enum<ValueCpp, N, Self>; логика (значение/ординал, сравнение,
+    // count/fromName/fromValue, printData) — в рантайм-шаблоне trust::Enum; кодоген эмитит данные.
+    const std::string& enum_self = name.self;
+    const std::string& enum_qualified = name.qualified;
+    m_driver.m_includes.recordRequiredInclude("@trust/enum.hpp");
+    const std::string base = "trust::Enum<" + valueCpp + ", " + std::to_string(N) + ", " + enum_self + ">";
     struct MemberEmit {
         const EnumMemberData* member;
         const DictElement* element;
@@ -377,7 +424,7 @@ DeclEmitter::StructEmitParts DeclEmitter::buildEnumStruct(const CppDefName& name
     std::vector<MemberEmit> members;
     members.reserve(N);
     for (std::size_t i = 0; i < N; ++i) {
-        members.push_back(MemberEmit{&ed->members[i], &elements[i]});
+        members.push_back(MemberEmit{&ed->members[i], &memberElements[i]});
     }
     // Каркас — единый `cppClassFrame`; базис trust::Enum печатается без спецификатора доступа.
     const CppClassFrame frame = cppClassFrame("struct", "", {}, attributePrefix, name.header, {CppBase{base, Visibility::Public, /*omitAccessKeyword=*/true}});
@@ -388,12 +435,7 @@ DeclEmitter::StructEmitParts DeclEmitter::buildEnumStruct(const CppDefName& name
         emitStaticConstMember(parts.body, output_idx, enum_self, m.member->name, *m.element, mapNames);
     }
     // Таблица имя↔значение (для fromName/fromValue в trust::Enum); порядок = объявление (ordinal).
-    // `static inline const` (C++17 inline-переменная): позволяет in-class инициализацию и для
-    // НЕ-литеральных типов значений (Rational), инициализируемых в рантайме; fromName/fromValue
-    // (не constexpr) читают её во время выполнения. Для литеральных типов тоже корректно.
     parts.body += "    static inline const trust::EnumMember<" + valueCpp + "> kMembers[" + std::to_string(N) + "] = {";
-    // Значения членов Enum — из реестра (memberValueCpp по типу значения); разбор значения-узла
-    // (литеральность/безнарный член/диагностика «не реализовано») — единый helper с Variant.
     std::string defs;
     for (size_t idx = 0; idx < members.size(); ++idx) {
         const EnumMemberData& member = *members[idx].member;
@@ -418,17 +460,19 @@ DeclEmitter::StructEmitParts DeclEmitter::buildEnumStruct(const CppDefName& name
     return parts;
 }
 
-void DeclEmitter::emitEnumStruct(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange,
-                                 std::string_view attributePrefix) {
+void DeclEmitter::emitEnumDecl(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange,
+                               std::string_view attributePrefix) {
     const CppDefName name =
         withInternalTypeSuffix(makeTopLevelDefName(enum_trust, m_ectx.m_output.qualifiedCppName(enum_trust)), m_ectx.cppFactsView(), enum_id);
-    const StructEmitParts parts = buildEnumStruct(name, dict, enum_id, output_idx, attributePrefix, /*mapNames=*/true);
+    const StructEmitParts parts = buildEnumDecl(name, dict, enum_id, output_idx, attributePrefix, /*mapNames=*/true);
     if (!parts.ok) {
         return;
     }
-    // Маппинг имени типа: оффсет из каркаса (сразу после "struct ").
+    const auto* ed = m_ectx.m_services.readTypes().store().getTypeDataAs<EnumTypeData>(enum_id);
+    const std::string emittedName = (ed != nullptr && !ed->cppName.empty()) ? ed->cppName : name.self;
+    // Маппинг имени типа: оффсет — сразу после "enum "/"struct " (из каркаса).
     if (m_ectx.m_services.source().mappingActive() && !typeNameRange.begin.isInvalid()) {
-        mapDeclaredName(output_idx, typeNameRange, parts.nameOffset, enum_trust, name.self);
+        mapDeclaredName(output_idx, typeNameRange, parts.nameOffset, enum_trust, emittedName);
     }
     m_ectx.appendTo(output_idx, parts.body + parts.trailing);
 }
@@ -550,22 +594,10 @@ NestedTypeEmit DeclEmitter::buildNestedTypes(const RecordDecl& rec, MapperFile o
             continue;
         }
         const auto& dict = static_cast<const DictLiteralNode&>(*right);
-        // Вложенный `:CEnum`: `enum <tag> : <underlying> { ... };` внутри тела владельца.
-        // Out-of-class членов у C-enum нет (члены — enum-константы внутри определения).
-        if (enumVariantDeclKindOf(dict) == EnumVariantDeclKind::CEnum) {
-            const auto* ed = m_ectx.m_services.readTypes().store().getTypeDataAs<EnumTypeData>(typeId);
-            const std::string enumCpp = (ed != nullptr && !ed->cppName.empty()) ? ed->cppName : typeShort;
-            const std::optional<std::string> decl = buildCEnumDecl(enumCpp, typeId, dict);
-            if (!decl) {
-                continue; // диагностика выдана
-            }
-            result.bodies.push_back(*decl);
-            continue;
-        }
         StructEmitParts parts;
         switch (enumVariantDeclKindOf(dict)) {
         case EnumVariantDeclKind::Enum:
-            parts = buildEnumStruct(name, dict, typeId, output_idx, /*attributePrefix=*/{}, /*mapNames=*/false);
+            parts = buildEnumDecl(name, dict, typeId, output_idx, /*attributePrefix=*/{}, /*mapNames=*/false);
             break;
         case EnumVariantDeclKind::Variant:
             parts = buildVariantStruct(name, dict, typeId, output_idx, /*attributePrefix=*/{}, /*mapNames=*/false);
@@ -664,48 +696,6 @@ DeclEmitter::StructEmitParts DeclEmitter::buildNestedRecord(const RecordDecl& nr
     parts.trailing = std::move(trailing);
     parts.ok = true;
     return parts;
-}
-
-// ЕДИНЫЙ генератор тела `:CEnum` (верхний уровень и вложенный в тело класса):
-// `enum <tag> : <integralUnderlying> { MEMBER = value, ... };`. Значения членов вычислены
-// семантикой (автоинкремент); имена членов — точные (C-идентичность). Фиксированный
-// underlying = valueType обеспечивает детерминированный размер ([representation.versioned-with-compiler]).
-std::optional<std::string> DeclEmitter::buildCEnumDecl(std::string_view enumCpp, TypeId enum_id, const DictLiteralNode& dict) {
-    const auto* ed = m_ectx.m_services.readTypes().store().getTypeDataAs<EnumTypeData>(enum_id);
-    if (!ed) {
-        FAULT("C enum '{}' has no member data", enumCpp);
-        return std::nullopt;
-    }
-    auto vn = m_driver.m_names.emitTypeName(ed->valueType);
-    if (!vn) {
-        FAULT("unable to generate C++ type for C enum '{}' value type", enumCpp);
-        return std::nullopt;
-    }
-    std::string out = "enum " + std::string(enumCpp) + " : " + *vn + " {";
-    for (std::size_t i = 0; i < ed->members.size(); ++i) {
-        if (i) {
-            out += ", ";
-        }
-        out += ed->members[i].name + " = " + ed->members[i].value;
-    }
-    out += "};\n";
-    return out;
-}
-
-// Эмиссия C-ABI-перечисления верхнего уровня (делегирует единый генератор `buildCEnumDecl`).
-void DeclEmitter::emitCEnum(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange,
-                            std::string_view attributePrefix) {
-    (void)attributePrefix; // C-enum не несёт C++-атрибутов объявления
-    const auto* ed = m_ectx.m_services.readTypes().store().getTypeDataAs<EnumTypeData>(enum_id);
-    const std::string enum_cpp = (ed != nullptr && !ed->cppName.empty()) ? ed->cppName : utils::cppDeclName(enum_trust);
-    const std::optional<std::string> decl = buildCEnumDecl(enum_cpp, enum_id, dict);
-    if (!decl) {
-        return;
-    }
-    if (m_ectx.m_services.source().mappingActive() && !typeNameRange.begin.isInvalid()) {
-        mapDeclaredName(output_idx, typeNameRange, static_cast<std::uint32_t>(std::string_view("enum ").size()), enum_trust, enum_cpp);
-    }
-    m_ectx.appendTo(output_idx, *decl);
 }
 
 // Эмиссия Variant-типа (значение-обёртка): `struct c_V : trust::Variant<c_V, Alts...> { ... }`.

@@ -1,6 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# C-enum обязан иметь ЦЕЛОЧИСЛЕННЫЙ тип значений (C `enum` — интегральный тип).
-Bad ::= (A="x",):CEnum;
+# C-тег (`@[export("TAG")@]`) на enum возможен только при C-представлении — целочисленном
+# типе значений (C `enum` — интегральный тип).
+@[export("Bad")@] Bad ::= (A="x",):Enum;
 @main(): Int32 := { return 0; };
 # CHECK: requires an integer value type

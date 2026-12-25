@@ -1649,24 +1649,30 @@ number_as_int(n: SassNumber): Int32 := %legacy::number_as_int ...;            # 
   в `.src`.
 - Пример: `manual/examples/legacy_union_bits_run.src` (+ `legacy_union_bits.hpp`).
 
-**C-enum — первоклассный ABI-тип.** Для нового C-перечисления используйте `:CEnum` и задайте точный
-C-тег через `@[export("TAG")@]` (на типе `@[export@]` имеет смысл ТОЛЬКО для `:CEnum`):
+**C-enum — представление целочисленного `:Enum`.** Отдельного типа `:CEnum` нет: `:Enum` с
+целочисленным типом значений (машинное целое со знаком/без знака) всегда эмитится обычным C++ `enum`
+(`enum TAG : underlying { MEMBER = value, ... };`, unscoped, фиксированный underlying). Точный C-тег
+задаётся `@[export("TAG")@]` (простое C-имя без `::`); без него тег выводится из trust-имени:
 
 ```trust
-@[export("SassValueKind")@] Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
+@[export("SassValueKind")@] Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):Enum;
 # → enum SassValueKind : int32_t {Null = 0, Bool = 1, Number = 2};
 ```
 
-- underlying — целочисленный тип значений членов (фиксированный → детерминированный ABI);
-- полная C-идентичность достигается тем, что C-тег и имена членов совпадают с заголовком; хелперов
-  `:Enum` (`count`/`fromName`/`fromValue`) у C-enum нет — это голый `enum`;
-- обычный `:Enum` (обёртка `trust::Enum`) остаётся для богатого API.
-- ограничение 0.7.x: C-тег `:CEnum` должен быть ПРОСТЫМ именем (без `::`), underlying — знаковый
-  (`Int8..Int64`); namespaced `@[export("Ns::Tag")@]` и unsigned underlying пока невыразимы. Существующий
-  легаси-enum (в т.ч. в `namespace` и с unsigned underlying) НЕ переопределяйте — импортируйте его с
-  сохранением identity: `@[include("units.hpp")@] Sass::UnitType ::- %Sass::UnitType { };` (значение —
+- underlying — целочисленный тип значений членов (`Int8..Int64`, `UInt8..UInt64`; фиксированный →
+  детерминированный ABI); для нецелого типа значений (`Bool`, строки, `Rational`, …) `:Enum` остаётся
+  C++-обёрткой `trust::Enum` (`struct : trust::Enum`);
+- `@[export("TAG")@]` на `:Enum` с нецелым типом значений — отключаемая ошибка (`requires an integer
+  value type`, Error по умолчанию; `-Wenum-export-integral=ignore` — тег игнорируется, enum Wrapped);
+- хелперы `count`/`fromName`/`fromValue` есть у обоих представлений: у C-представления это свободные
+  функции в области имени enum (`TAG$::count()`, `TAG$::fromName(...)`, `TAG$::fromValue(...)`),
+  печать — ADL-точка `printData` рядом с enum;
+- ограничение: C-тег должен быть ПРОСТЫМ именем (без `::`); namespaced `@[export("Ns::Tag")@]`
+  невыразим. Существующий легаси-enum (в т.ч. в `namespace` и с unsigned underlying)
+  НЕ переопределяйте — импортируйте его с сохранением identity:
+  `@[include("units.hpp")@] Sass::UnitType ::- %Sass::UnitType { };` (значение —
   `Sass::UnitType(0x005)`, код — `:Int32(u)`); ODR-конфликта нет, `units.hpp` не меняется.
-- Сценарии: `manual/examples/cenum_codegen.src`, `manual/examples/cenum_interop_run.src`.
+- Сценарии: `examples/cenum_codegen.src` (в дистрибутиве — `manual/examples/`).
 
 **C-callback (указатель на функцию).** Параметр нативной функции, принимающей C-указатель на функцию,
 задаётся типом `@[reftype("ptr")@] Function<...>` (C++ `Ret(*)(Args...)`); адрес trust-функции берётся

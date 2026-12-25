@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/emit
 > role: persistent-memory
-> last_reviewed: 2026-12-23
+> last_reviewed: 2026-12-25
 > review_period: 30
 
 ## Architecture
@@ -321,13 +321,31 @@
   `CppTranspiler`).
 - **⚠ Подстановка имени функции значением возврата — только `ResultGuard`:** ручная запись `m_result`
   запрещена (второй путь мутации состояния эмиссии; RAII восстанавливает внешнюю привязку).
-- **⚠ `:Int32(:Enum-значение)` (явная конверсия):** `trust::Enum` НЕ имеет conversion-оператора, поэтому
-  кодоген эмитит `static_cast<T>(x.value)` (публичное поле `.value`), а не `checked_cast`; `:CEnum` (`cAbi`)
-  — обычный C++ enum, идёт через `checked_cast`. Владелец — `emitTypedConstruction` (single-value cast, TL-1015).
+- **⚠ `:Int32(:Enum-значение)` (явная конверсия):** целочисленный `:Enum` — CPlain (обычный C++ enum),
+  идёт generic-путём `checked_cast`; `Wrapped` (нецелый тип значений, `trust::Enum`) НЕ имеет
+  conversion-оператора → `static_cast<T>(x.value)` (публичное поле `.value`). Владелец — `emitTypedConstruction`
+  (single-value cast, TL-1015).
 - **⚠ Mem-initializer-list принадлежит ОПРЕДЕЛЕНИЮ конструктора:** `sig.trail` получает
   `: Base(args)` только при `func_node.hasBody() && !m_mode.forwardDeclOnly` (в `BodyEmitInHeaderGuard`
   `forwardDeclOnly=false`). В `.hppt`-объявлении (forwardDeclOnly) инициализатор базы не эмитится:
   `B(int32_t v) : A(v);` — невалидный C++.
+- **⚠ Символьные enum-константы в C++:** `match` по CPlain-`:Enum` — `switch (tmp)` по значению enum
+  (case-метки `Enum::MEMBER`); `Wrapped` (нецелый тип значений) switch не использует (fallback if/else).
+  Рефлексия `value_of` по перечислителю enum: `Literal::enumValueOrigin*` → `visit_IntLiteral` печатает
+  `<Enum>::<MEMBER>` для CPlain; у `Wrapped` (нецелый тип) — числовой литерал.
+- **⚠ Единый генератор `:Enum` — `buildEnumDecl`/`emitEnumDecl` (`type_decl_emit.cpp`):** представление —
+  `enumRepresentationOf` (`CPlain` — `enum TAG : underlying`; `Wrapped` — `struct : trust::Enum`).
+  CPlain: `attributePrefix` после `enum ` (перед именем), атрибуты членов ПОСЛЕ имени перечислителя
+  (`cppEnumMemberAttrPrefix`: только enumerator-применимые; `section`/`used` не печатаются); данные —
+  ОДНА таблица `trust::EnumMember<underlying> kMembers[N]` (top-level в `<Tag>$`; nested —
+  `static inline constexpr <Enum>_members`); `count`/`fromName`/`fromValue`/`printData` — однострочные
+  обёртки, делегирующие в рантайм `trust::enumFromName/enumFromValue/enumNameOf/enumCount`
+  (`@trust/enum.hpp`; логика поиска/сравнения/печати — ОДИН раз там, без per-member дублирования);
+  ADL `printData` рядом с enum (вложенный — hidden friend владельца). Плюмбинг вызовов — `cEnumHelperCpp`/
+  `isNestedTypeInOwner`/`isEnumHelperMethodName` (`emit_common.hpp`); interception по `DeclCppFacts`-имени
+  синтетического метода (`declNodes().find == nullptr`) в `member_emit`/`expr_call_emit`
+  (qualified-static, dot, explicit-instance). `Wrapped` — `struct : trust::Enum` + kMembers/out-of-class
+  определения внутри того же `buildEnumDecl`.
 - **⚠ Члены Enum/Variant:** единый `enumVariantElements` (имя члена — проекцией `enumVariantMemberName`
   из `ast/nodes/expr_nodes.hpp`: у БЕЗНАРНОГО члена `HIGH` имя лежит в значении-Ident, и значение
   обнуляется — `dictElements` для Enum/Variant непригоден), сверяется с реестром через `EXPECT`; связь
@@ -426,9 +444,9 @@
 - **⚠ Вложенный тип в теле класса (`:Type ::= …;`): ИСТИННОЕ вложение C++.** Определение
   типа эмитится ВНУТРЬ тела владельца (`struct Owner { … };`, hoist — ПОЛНЫЙ тип виден
   полям/возвратам независимо от порядка), адрес — `Owner::Type` как в Truth, так и в C++;
-  out-of-class определения членов — ПОСЛЕ владельца. Поддержаны ВСЕ виды (`:Enum`/`:Variant`/`:CEnum`,
-  record/класс, алиас `::=`/`::-`). Определения `:Enum`/`:Variant`/`:CEnum` строят ЕДИНЫЕ
-  `buildEnumStruct`/`buildVariantStruct`/`buildCEnumDecl` через `CppDefName`; вложенный record/класс —
+  out-of-class определения членов — ПОСЛЕ владельца. Поддержаны ВСЕ виды (`:Enum`/`:Variant`,
+  record/класс, алиас `::=`/`::-`). Определения `:Enum`/`:Variant` строят ЕДИНЫЕ
+  `buildEnumDecl`/`buildVariantStruct` через `CppDefName`; вложенный record/класс —
   `buildNestedRecord` (тело собирается в буфер `beginOutputCapture(target,sink)` — захват ТОЛЬКО целевого
   файла, временные файлы `renderExprToString` не перехватываются). Алиас — `using`
   (`::=` → `trust::Nominal`; `::-` → второе имя). Методы вложенного record выносятся out-of-line
@@ -479,7 +497,7 @@
   `cppParamAttrPrefix`/`cppTypeAttrPrefix`/`cppTypeAliasAttrPrefix`/`cppMemberAttrPrefix` — единственные
   строители; `cppTrailingAttrSuffix` даёт `[[gnu::unused]]` после имени декларатора (поля/параметры —
   clang требует эту позицию); `cppMemberDefinitionAttrPrefix` — `[[gnu::used]]` только на out-of-class
-  определении члена `:Enum`/`:Variant`. **⚠ `[[noreturn]]` — часть `cppFuncAttrPrefix`** (стандартный
+  определении члена `:Variant`/`Wrapped-:Enum`. **⚠ `[[noreturn]]` — часть `cppFuncAttrPrefix`** (стандартный
   атрибут стоит ДО decl-specifiers: `[[noreturn]] virtual …`; `virtual [[noreturn]]` отвергается clang/g++).
   **⚠ `func_const` сильнее `func_pure`: печатается только один GNU-атрибут** (пара
   `const`+`pure` конфликтует в g++/clang под `-Werror`). **⚠ `^`/`const` на методе — завершающий

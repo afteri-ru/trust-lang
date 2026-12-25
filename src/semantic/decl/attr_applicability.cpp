@@ -200,18 +200,19 @@ void checkAttrApplicability(Context& ctx, std::initializer_list<const AstNodeBas
         if (carrier_node == nullptr) {
             continue;
         }
-        // `@[export@]` на CEnum-объявлении задаёт C-тег типа (не символ) — допустимо (контракт export для CEnum).
+        // `@[export("TAG")@]` на объявлении enum задаёт C-тег типа (не символ) — допустимо
+        // (у enum C-представление выводится из типа значений; нецелый valueType отвергает анализатор).
         if (rule.m_name == attr::Export && carrier == AttrCarrier::Type) {
-            bool isCEnum = false;
+            bool isEnumDecl = false;
             for (const AstNodeBase* node : nodes) {
                 if (node != nullptr && node->kind() == ParserToken::Kind::DictLiteral) {
-                    if (enumVariantDeclKindOf(static_cast<const DictLiteralNode&>(*node)) == EnumVariantDeclKind::CEnum) {
-                        isCEnum = true;
+                    if (enumVariantDeclKindOf(static_cast<const DictLiteralNode&>(*node)) == EnumVariantDeclKind::Enum) {
+                        isEnumDecl = true;
                         break;
                     }
                 }
             }
-            if (isCEnum) {
+            if (isEnumDecl) {
                 continue;
             }
         }

@@ -2,11 +2,11 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Вложенный `:CEnum` в теле класса (`:Type ::= (...):CEnum;`): истинное вложение C++
+# Вложенный `:Enum` в теле класса (`:Type ::= (...):Enum;`): истинное вложение C++
 # (`struct A { enum K : int32_t { … }; }`), адрес `A::K`, члены — `A::K.MEMBER`.
 \std();
 :A ::= :Class{
-  :K ::= (X:Int32=0, Y:Int32=1,):CEnum;
+  :K ::= (X:Int32=0, Y:Int32=1,):Enum;
 };
 @main():Int32 := {
   k : A::K := A::K.Y;

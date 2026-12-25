@@ -17,6 +17,7 @@
 #include "types/call.hpp"
 #include "types/names.hpp"
 #include "types/reflect.hpp"
+#include "types/registry/type_predicates.hpp"
 #include "types/type_data.hpp"
 #include "types/type_system.hpp"
 #include "types/visibility.hpp"
@@ -444,7 +445,15 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
             return fail(actx, node, semantic::DiagId::ReflectUnsupported,
                         quotedBuiltinName(*builtin) + " applies only to an enum member or a variant constant member");
         }
-        node = makeIntLiteral(entity.value);
+        AstNodePtr literal = makeIntLiteral(entity.value);
+        // Перечислитель enum: значение остаётся числовым (Int64), но кодоген печатает его
+        // символьно — `<Enum>::<MEMBER>.value` (владелец происхождения — здесь).
+        if (entity.member == Entity::Member::kEnumEnumerator) {
+            auto& lit = static_cast<Literal&>(*literal);
+            lit.enumValueOrigin = entity.owner;
+            lit.enumValueOriginMember = entity.name;
+        }
+        node = std::move(literal);
         return ReflectExpandResult::kReplaced;
     }
 
@@ -611,7 +620,7 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
         return ReflectExpandResult::kReplaced;
     case reflect::ReflectId::IsScopedEnum: {
         const EnumTypeData* en = store.getTypeDataAs<EnumTypeData>(store.desugaredTypeId(entity.type));
-        node = makeBoolLiteral(en != nullptr && !en->cAbi);
+        node = makeBoolLiteral(en != nullptr && enumRepresentationOf(*en, read) == EnumRepresentation::Wrapped);
         return ReflectExpandResult::kReplaced;
     }
     case reflect::ReflectId::IsCompleteType:

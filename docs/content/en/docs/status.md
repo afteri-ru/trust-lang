@@ -119,8 +119,9 @@ tags: [overview, development, verification]
   `@[no_unique_address@]`/`@[likely@]`/`@[unlikely@]` are generated as `[[...]]`; `@[always_inline@]`/`@[noinline@]`/
   `@[flatten@]`/`@[used@]`/`@[unused@]`/`@[visibility@]`/`@[aligned@]`/`@[packed@]`/`@[section@]`/`@[hot@]`/`@[cold@]` —
   as `[[gnu::...]]`; applicability and arguments are checked by semantics, see [Attributes](syntax/attributes/).
-  `:Enum`/`:Variant` members accept `deprecated`/`maybe_unused`/`unused`/`used`/`visibility`/`aligned`/`section`
-  (generated on the static member; `used` on the out-of-class definition).
+  `:Enum`/`:Variant` members accept `deprecated`/`maybe_unused`/`unused`/`visibility`/`aligned`; in an
+  integer `:Enum` (C++ `enum` enumerators) attributes are generated after the name, while `used`/`section`
+  apply only to a `:Variant`/Wrapped `:Enum` member (a static member; `used` on its out-of-class definition).
 
 - [x] The export set determines the visible type: a forward in the interface → the client sees an
   incomplete type; a full definition in the interface → the client uses the type by value
@@ -155,3 +156,20 @@ tags: [overview, development, verification]
 - [x] Extended name lookup (`... = ns, ns::sub;`): scope-bound, overload sets
   merge, no cancellation statement (`... = _;` is an error)
 - [~] Full-fledged OOP: virtual methods `@[virtual@]`/`@[override@]`/`@[final@]`, user constructors/destructors and static members (methods and data, `Type::Name`) are implemented; basic `:Struct`/`:Class` are implemented, see [Classes](types/class/)
+
+## Implementation boundaries (classes and functions)
+
+- [ ] Classes: `member = value` (assignment to an existing member inside a class body) is not implemented and
+  gives an explicit compile error; a nested record with its own type parameter list and addressing a nested
+  type of a template owner from outside (`Box<Int32>::Kind`) are not supported.
+- [ ] Lambdas: implicit capture `[=]`/`[&]`, init-capture `[name = expr]`, typed capture `[name:Type]`,
+  reference capture of a smart handle (`[&*x]`/`[&?x]`/`[&!x]`) and of `unique`, capture of the receiver
+  `$0`, of functions, type names, global/static variables are not supported; type packs and type sets in a
+  lambda signature are an error; captures and default arguments of a generic lambda are not supported; a
+  closure's purity is not expressed by a separate attribute. The direct immediate-call form `[](x){...}(5)`
+  is not supported — the wrapped `( lambda )(args)` is required.
+- [ ] Generic: a non-trailing pack, zip of several packs, fold/sizeof, pack values inside a function body and
+  pack parameters in class templates are not supported; `Array<T...>` is invalid; a type parameter absent from
+  the signature is diagnosed; a free generic operator does not support a type pack.
+- [ ] Native targets: a name without `::` (`%name`, C linkage) cannot be overloaded (a C symbol has one C++ name).
+- [ ] `@[willreturn@]` has no C++ emission (an analysis fact for diagnostics).

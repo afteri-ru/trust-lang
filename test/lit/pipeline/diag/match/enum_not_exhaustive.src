@@ -1,7 +1,7 @@
 # RUN: %trust --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1; %FileCheck %s <%t.out
 #
 # Полнота match по перечислению без `default` (P3-1): диагностика уровня warning, по умолчанию
-# включена, действует и для обычного `:Enum` (не только `:CEnum`).
+# включена, действует и для обычного `:Enum` (не только `:Enum`).
 Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 
 g(c:Color):Int32 := {

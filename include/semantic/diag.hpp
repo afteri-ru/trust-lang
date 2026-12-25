@@ -151,8 +151,15 @@ dynamic cast '~~>' (silence with -Wslicing=ignore)",                            
     M(MemberSuperseded, "member-superseded", Warning,                                                                                                          \
       "member '{}' of type '{}' is superseded by the type-scope extension '{}'; the extension replaces the member implementation (raise to "                   \
       "error with -Wmember-superseded=error)",                                                                                                                 \
-      WG_None)
-
+      WG_None)                                                                                                                                                 \
+    M(EnumExportIntegral, "enum-export-integral", Error,                                                                                                       \
+      "exported enum '{}' requires an integer value type, but '{}' was resolved (severity; silence with -Wenum-export-integral=ignore)", WG_None)              \
+    M(EnumExportTag, "enum-export-tag", Error,                                                                                                                 \
+      "exported enum '{}' requires a plain C tag argument: @[export(\"TAG\")@] (severity; silence with -Wenum-export-tag=ignore)", WG_None)                    \
+    M(EnumExportTagIs, "enum-export-tag-is", Error,                                                                                                            \
+      "exported enum '{}' tag '{}' must be a plain C identifier without '::' (severity; silence with -Wenum-export-tag-is=ignore)", WG_None)                   \
+    M(EnumMemberAttr, "enum-member-attr", Error,                                                                                                               \
+      "attribute '@[{}@]' is not applicable to a C-enum enumerator of '{}' (variable-only attribute; silence with -Wenum-member-attr=ignore)", WG_None)
 TRUST_DIAG_SET(trust::semantic, DiagId, SEMANTIC_DIAG_LIST)
 
 // SEMANTIC_DIAG_LIST намеренно НЕ #undef'ится: пер-компонентный регистратор диагностик
@@ -405,7 +412,6 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticEnum, 12162, "enum '{}' has no member '{}'")                                                                                                     \
     M(SemanticEnumMember, 12163, "enum '{}' member types differ ('{}' vs '{}')")                                                                               \
     M(SemanticEnumMust, 12164, "enum '{}' must have at least one member")                                                                                      \
-    M(SemanticCEnumIntegral, 12521, "C enum '{}' requires an integer value type, but '{}' was resolved")                                                       \
     M(SemanticError10, 12165, "{}")                                                                                                                            \
     M(SemanticError11, 12166, "{}")                                                                                                                            \
     M(SemanticError2, 12167, "{}")                                                                                                                             \

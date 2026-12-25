@@ -6,8 +6,8 @@
 # готов к моменту теста. Иначе политика параллелизма (cmake/parallelism.cmake) применялась бы
 # дважды, а второй раз — последовательно.
 
-set(_stem "trust-lang-@TRUST_VERSION@-@TRUST_PKG_OS@-@TRUST_PKG_ARCH@")
-set(_archive "@CMAKE_BINARY_DIR@/dist/${_stem}.tar.gz")
+set(_stem "@TRUST_PKG_STEM@")
+set(_archive "@TRUST_PKG_ARCHIVE@")
 # Набор провайдер-плагинов — ИЗ СБОРКИ (единственный источник; второй список не ведётся).
 file(GLOB _provider_paths "${CMAKE_BINARY_DIR}/libtrust-tensor-torch-*-@TRUST_VERSION_MAJOR@.so")
 set(_expected_plugins "")
@@ -43,6 +43,9 @@ set(_required
     "${_v}/bin/trust-lsp"
     "${_v}/bin/trust-playground"
     "${_v}/bin/trust-import"
+    "${_v}/share/playground/trust-playground-service.sh"
+    "${_v}/share/playground/trust-playground.service.in"
+    "${_v}/share/playground/README.md"
     "${_v}/lib/trust-runtime.a"
     "${_v}/lib/trust-runtime.so"
     "${_v}/lib/libtrust_tensor.so"
@@ -138,7 +141,7 @@ endforeach()
 
 # C++ standard library headers are provided by the host C++ compiler.
 
-# The name must carry the OS/arch/version identifier.
+# The name must carry the OS/arch/version identifier (binary tarball: <name>-<version>-<os>-<arch>).
 foreach(_tok IN LISTS "@TRUST_PKG_OS@" "@TRUST_PKG_ARCH@" "@TRUST_VERSION@")
     string(STRIP "${_tok}" _tok)
     if(NOT _archive MATCHES "${_tok}")

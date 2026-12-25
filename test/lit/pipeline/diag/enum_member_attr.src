@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Атрибуты, применимые только к переменным/статическим членам (`used`, `section`), невыразимы
+# на перечислителе CPlain-enum (обычный C++ enum): fail-closed диагностика, без тихого выбрасывания.
+E ::= (@[used@] A = 1, @[section(".sec")@] B = 2,):Enum;
+@main(): Int32 := { return 0; };
+# CHECK-DAG: attribute '@[used@]' is not applicable to a C-enum enumerator
+# CHECK-DAG: attribute '@[section@]' is not applicable to a C-enum enumerator

@@ -5,6 +5,8 @@
 #  - payload extraction is explicit via `:=` (tuple payload supports destructuring);
 #  - `~`-match distinguishes the active alternative by INDEX (no RTTI);
 #  - `@print` of the value prints the active alternative name; `count()` is the number of alternatives.
+#  - `select` uses static reflection: the enum member value by name (`_member_of_` + `_value_of_`),
+#    and in the default branch all enumerator names (`_enumerators_of_`).
 #
 \std();
 
@@ -25,14 +27,22 @@ w, h := rect.Rect;                     # tuple payload destructuring
 e:Shape := Shape.Empty;                # bare alternative (no payload)
 @print("name={}\n", e);                # prints the active alternative name
 
-match(c) ~ {
-    case(Shape.Circle) { @print("matched Circle\n"); };
-    case(Shape.Rect)   { @print("matched Rect\n"); };
-    default            { @print("matched other\n"); };
-};
 
 match(e) ~ {
     case(Shape.Circle) { @print("matched Circle\n"); };
     case(Shape.Empty)  { @print("matched Empty\n"); };
     default            { @print("matched other\n"); };
 };
+
+select(l:Level) := {
+    match(l) == {
+        case(Level.LOW)   { @print("Level.LOW = {}\n", _value_of_(_member_of_(:Level, "LOW"))); };
+        case(Level.MID)   { @print("Level.MID = {}\n", _value_of_(_member_of_(:Level, "MID"))); };
+        default           { @print("Level default: {}\n", _enumerators_of_(:Level)); };
+    };
+};
+
+select(Level.LOW);
+select(Level.MID);
+select(Level.HIGH);
+

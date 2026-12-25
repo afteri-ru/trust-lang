@@ -2,7 +2,7 @@
 
 > scope: include/types
 > role: persistent-memory
-> last_reviewed: 2026-12-22
+> last_reviewed: 2026-12-25
 > review_period: 30
 
 ## Architecture
@@ -105,7 +105,8 @@
   (`stdlib/core/builtin`). Provider-gate — в `pipeline` до HIR.
 - **⚠ Встроенные рефлекторы (`name`/`_name_`) — реестр `types/reflect/reflect_builtin_x.hpp`:**
   единственный источник имён/вида аргументов/описаний (enum, LSP-каталог, `-Whelp-reflect`); рефлектор
-  фактов не хранит — это проекция владельцев. Публичный umbrella — `types/reflect.hpp`. Единое значение рефлексии — `:MetaInfo` (builtin-native `Group::kNativeClass`, C++-носитель `trust::MetaInfo` из `stdlib/core/builtin/metainfo.src`); типовой рефлектор `_type_of_` даёт типовую ИДЕНТИЧНОСТЬ (`:MetaInfo`), а не строку. `is_scoped_enum` читает `EnumTypeData::cAbi`; синоним `structure` — без суффикса `_of`.
+  фактов не хранит — это проекция владельцев. Публичный umbrella — `types/reflect.hpp`. Единое значение рефлексии — `:MetaInfo` (builtin-native `Group::kNativeClass`, C++-носитель `trust::MetaInfo` из `stdlib/core/builtin/metainfo.src`); типовой рефлектор `_type_of_` даёт типовую ИДЕНТИЧНОСТЬ (`:MetaInfo`), а не строку. `is_scoped_enum` — `Wrapped` (`enumRepresentationOf`), синоним `structure` — без суффикса `_of`.
+- **⚠ Представление `:Enum` — производный факт (`enumRepresentationOf`, `type_predicates.hpp`):** хранимого признака нет; машинное целое (`isCEnumValueTypeGroup`: `kIntegers|kUnsigned`) → `CPlain`, иначе `Wrapped`. Владелец C-тега — `EnumTypeData::cppName` (нормализуется `nominalCppName` с областью объявления); имена синтетических хелперов — `enum_helper::*` (`type_names.hpp`).
 - **⚠ Три константности не смешивать:** type-level `kConstFlag`, declaration `attr::Const` (→ `const`
   + запрет записи), became-const (flow-факт DA).
 - **⚠ Низкоуровневый const pointee — отдельный identity-бит `kTypeKindPointeeConstFlag` (bit 26 TypeKind):**

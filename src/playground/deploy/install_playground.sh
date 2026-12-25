@@ -57,21 +57,22 @@ fi
 INSTALL_DIR="/opt/trust-playground"
 CONF_DIR="/etc/trust-playground"
 CONF="$CONF_DIR/trust-playground.conf"
-UNIT="/etc/systemd/system/trust-playground.service"
+SERVICE_NAME="trust-playground-balancer"
+UNIT="/etc/systemd/system/${SERVICE_NAME}.service"
 SITE="/etc/nginx/sites-available/trust-playground"
 SITE_LINK="/etc/nginx/sites-enabled/trust-playground"
 DEPLOY="$(cd "$(dirname "$0")" && pwd)"
 
 # -- Удаление: не требует дистрибутива --
 uninstall() {
-    echo "== uninstalling trust-playground =="
-    if systemctl is-active --quiet trust-playground 2>/dev/null; then
-        systemctl stop trust-playground || { err "cannot stop trust-playground"; return 1; }
+    echo "== uninstalling ${SERVICE_NAME} =="
+    if systemctl is-active --quiet "$SERVICE_NAME" 2>/dev/null; then
+        systemctl stop "$SERVICE_NAME" || { err "cannot stop $SERVICE_NAME"; return 1; }
         echo "  [ok] service stopped"
     else
         echo "  [--] service not active (nothing to stop)"
     fi
-    systemctl disable trust-playground >/dev/null 2>&1 || true
+    systemctl disable "$SERVICE_NAME" >/dev/null 2>&1 || true
     if [ -f "$UNIT" ]; then
         rm -f "$UNIT" || { err "cannot remove $UNIT"; return 1; }
         systemctl daemon-reload
@@ -198,15 +199,15 @@ fi
 
 # -- 4. systemd --
 if [ ! -f "$UNIT" ]; then
-    sed -e "s/@USER@/$APP_USER/g" "$DEPLOY/trust-playground.service.in" > "$UNIT" || { err "cannot write $UNIT"; exit 1; }
+    sed -e "s/@USER@/$APP_USER/g" "$DEPLOY/trust-playground-balancer.service.in" > "$UNIT" || { err "cannot write $UNIT"; exit 1; }
     systemctl daemon-reload
     echo "[4/5] installed systemd unit"
 else
     echo "[4/5] systemd unit already present"
 fi
-systemctl enable trust-playground >/dev/null 2>&1 || true
-if ! systemctl restart trust-playground; then
-    err "systemctl restart trust-playground failed (see 'systemctl status trust-playground')"
+systemctl enable "$SERVICE_NAME" >/dev/null 2>&1 || true
+if ! systemctl restart "$SERVICE_NAME"; then
+    err "systemctl restart $SERVICE_NAME failed (see 'systemctl status $SERVICE_NAME')"
     exit 1
 fi
 echo "[4/5] service restarted"
@@ -255,6 +256,6 @@ else
     echo "[5/5] nginx skipped"
 fi
 
-echo "Done. Balancer: /opt/trust-playground/bin/trust-playground --playground (systemd: trust-playground)."
-echo "Add worker tokens to $CONF, then: systemctl restart trust-playground"
+echo "Done. Balancer: /opt/trust-playground/bin/trust-playground --playground (systemd: ${SERVICE_NAME})."
+echo "Add worker tokens to $CONF, then: systemctl restart ${SERVICE_NAME}"
 echo "Remove/reinstall: sudo $0 --uninstall | --reinstall"

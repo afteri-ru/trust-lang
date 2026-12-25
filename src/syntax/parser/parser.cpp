@@ -638,7 +638,7 @@ static std::vector<trust::parser::symbol_kind_type> collectExpectedTokens(const 
 }
 
 std::string Parser::buildSyntaxErrorMessage(const trust::parser::context& yyctx) const {
-    if (yyctx.lookahead().empty()) {
+    if (yyctx.token() == trust::parser::symbol_kind::S_YYEMPTY) {
         return "syntax error";
     }
     std::string msg = "syntax error, unexpected ";

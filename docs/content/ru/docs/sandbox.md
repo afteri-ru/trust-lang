@@ -46,7 +46,7 @@ TrustLang прямо в браузере и сразу видеть сгенер
 Вы можете помочь проекту и запустить свой узел-исполнитель за несколько минут. Для этого нужно:
 
 - Linux-сервер (VPS) с `systemd` и возможностью исходящего TCP-соединения к балансировщику (обычный интернет).
-- Дистрибутив `trust-lang-*.tar.gz` или `deb` пакет (содержит `trust-playground` и `trust-lsp`).
+- Дистрибутив `trust-lang-*.tar.gz` или `deb` пакеты `trust-lang-<major>` + `trust-playground-<major>` (узел и `trust-lsp`).
 - Токен воркера (64 hex-символа) — выдаются администратором.
 
 ## Песочница работает по трёхуровневой схеме
@@ -76,23 +76,27 @@ TrustLang прямо в браузере и сразу видеть сгенер
 
 1. **Получите токен доступа** у администратора проекта (<admin@trust-lang.net>). Воркер аутентифицируется этим токеном.
 
-2. **Скопируйте или соберите дистрибутив**:
-   ```sh
-   cmake -B _build && cmake --build _build --target trust-playground trust-lsp
-   cmake --build _build --target package
-   ```
+2. **Установите дистрибутив**:
+   - из `.deb` пакетов (узел — отдельный пакет `trust-playground-<major>`):
+     ```sh
+     sudo apt install ./trust-lang-<major>_*.deb ./trust-playground-<major>_*.deb
+     ```
+     затем укажите токен в `/etc/trust-playground/trust-playground.conf` (`worker.token=...`) и включите сервис:
+     ```sh
+     sudo systemctl enable --now trust-playground
+     ```
+   - или из архива `trust-lang-*.tar.gz`: распакуйте его и запустите скрипт из поставки
+     (он настраивает systemd-сервис `trust-playground` по бинарникам дистрибутива, ничего не копируя):
+     ```sh
+     sudo <распакованный>/lib/trust-lang-<major>/share/playground/trust-playground-service.sh --token <ТОКЕН>
+     ```
+     Логи сервиса: `journalctl -u trust-playground -f`. Удаление: тот же скрипт с `--uninstall`
+     (проверить план без изменений: `--dry-run`).
 
-3. **Запустите воркер напрямую** (без root и без скрипта установки). Он читает настройки из `trust-playground.conf` рядом с бинарником или через опции в командной строке:
+3. **Либо запуск без сервиса** (без root, для локальной проверки): бинарник читает настройки из
+   `trust-playground.conf` рядом с собой или из опций командной строки:
    ```sh
    ./trust-playground --token <ТОКЕН> --lsp /path/to/trust-lsp
    ```
-   После чего в консоли появится сообщение `settings saved to ./trust-playground.conf as defaults` 
-   и запустится воркер со статистикой работы в реальном времени, а в следующий раз для запуска будет достаточно просто:
-   ```sh
-   ./trust-playground
-   ```
-   Или для работы **в фоне**:
-   ```sh
-   nohup ./trust-playground >> trust-playground-worker.log 2>&1 &
-   ```
-   Остановка в фоне: `pkill -f trust-playground`.
+   После чего появится сообщение `settings saved to ./trust-playground.conf as defaults`, и
+   в следующий раз достаточно `./trust-playground`.

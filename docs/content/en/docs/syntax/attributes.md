@@ -56,12 +56,12 @@ const overloads).
 | `@[always_inline@]` | `[[gnu::always_inline]]` | function/method |
 | `@[noinline@]` | `[[gnu::noinline]]` | function/method |
 | `@[flatten@]` | `[[gnu::flatten]]` | function/method |
-| `@[used@]` | `[[gnu::used]]` | function/method, module-level variable, `:Enum`/`:Variant` member |
+| `@[used@]` | `[[gnu::used]]` | function/method, module-level variable, `:Variant` or Wrapped `:Enum` member (non-integer value type) |
 | `@[unused@]` | `[[gnu::unused]]` | function/method, variable, field, parameter, `:Enum`/`:Variant` member |
 | `@[visibility("...")@]` | `[[gnu::visibility("...")]]` | function/method, module-level variable, type, `:Enum`/`:Variant` member |
 | `@[aligned(N)@]` | `[[gnu::aligned(N)]]` | variable (module-level and local), field, type, `:Enum`/`:Variant` member |
 | `@[packed@]` | `[[gnu::packed]]` | type, field |
-| `@[section("...")@]` | `[[gnu::section("...")]]` | function/method, module-level variable, `:Enum`/`:Variant` member |
+| `@[section("...")@]` | `[[gnu::section("...")]]` | function/method, module-level variable, `:Variant` or Wrapped `:Enum` member (non-integer value type) |
 | `@[hot@]` / `@[cold@]` | `[[gnu::hot]]` / `[[gnu::cold]]` | function/method |
 
 Restrictions:
@@ -77,8 +77,13 @@ Restrictions:
   so standard attributes on them are rejected.
   Destructuring declaration targets (`a, b := ...`) are local variables (same set); destructuring
   assignment targets (`a, b = ...`) are not declarations, so attributes on them are rejected.
-- `used` on an `:Enum`/`:Variant` member is generated on its out-of-class definition (that is the only
-  place where C++ accepts the attribute without a warning).
+- `used` on a `:Variant`/Wrapped `:Enum` member (a static const member) is generated on its out-of-class
+  definition (that is the only place where C++ accepts the attribute without a warning).
+- In an integer `:Enum` (the C representation) members are plain C++ enumerators: enumerator attributes
+  are generated AFTER the name (`MEMBER [[deprecated]] = value`); `deprecated`/`maybe_unused`/`unused`/
+  `visibility`/`aligned` apply, while `used`/`section` (variable-only attributes) are rejected by a
+  configurable diagnostic (`-Wenum-member-attr=ignore` — not emitted; export tags —
+  `-Wenum-export-tag=ignore` / `-Wenum-export-tag-is=ignore`).
 
 ```python
 @[always_inline@] @[hot@] fast(x:Int32):Int32 := { return x; };

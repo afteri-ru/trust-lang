@@ -1,7 +1,7 @@
 #pragma once
-// legacy_enum.hpp — минимальный C-заголовок с существующим C-enum.
+// legacy_enum.hpp — минимальный C-заголовок с существующим C-совместимое перечисление.
 // Демонстрирует полную типовую идентичность: тег `SassValueKind` объявлен здесь (opaque),
-// а определение эмитит TrustLang (`@[export("SassValueKind")@] ... :CEnum`). Opaque-объявление
+// а определение эмитит TrustLang (`@[export("SassValueKind")@] ... :Enum`). Opaque-объявление
 // enum с фиксированным underlying — complete type (C++11), поэтому inline-функция может его использовать,
 // а определение в том же TU дополняет его (допустимо).
 #include <cstdint>

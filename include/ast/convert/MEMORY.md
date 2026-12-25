@@ -32,9 +32,10 @@ break/continue для HIR-lowering и CFG (реэкспорт через пуб�
   имя в reserved `_name_of_`-форму; как аргумент — отдельный узел `SystemName`. Обычный call-путь не
   путает пользовательскую `fields(...)` с рефлектором; неизвестный символ — ошибка.
 - **⚠ `convertForKind<K>` определён ТОЛЬКО в `term_to_ast.cpp`.** Прямые вызовы из других TU
-  (`term_to_ast_decl.cpp` → `TypeDecl`; `term_to_ast_expr.cpp` → `MathOp`, `AssignOp`) требуют ЯВНЫХ
-  инстанциаций в `term_to_ast.cpp` — иначе linker: undefined symbol `convertForKind<Kind>`. Добавляя
-  прямой вызов `convertForKind<Kind>` в новой TU — добавь explicit instantiation.
+  (`term_to_ast_decl.cpp` → `TypeDecl`; `term_to_ast_expr.cpp` → `MathOp`, `AssignOp`, `RefTakeExpr`) требуют
+  ЯВНЫХ инстанциаций в `term_to_ast.cpp` — иначе linker: undefined symbol `convertForKind<Kind>`.
+  При `-O3` (release) имплицитная инстанциация не эмитится, если вызов заинлайнен (Debug маскирует
+  пропуск). Добавляя прямой вызов `convertForKind<Kind>` в новой TU — добавь explicit instantiation.
 - **⚠ `visit_TAKE` — специализация (операнд в ЕДИНСТВЕННОМ ребёнке `m_right`):** generic-путь разворачивает
   `m_right`-цепочку и для `*h.x` (операнд — FIELD `h.x`) добавляет лишний ребёнок `x`. RefTakeExpr/RefMakeExpr
   несут ОПЕРАНД (не список операторов); их `m_body` понижается без `SemicolonStmt` (`isOperandSequenceKind`, `ir/hir`).

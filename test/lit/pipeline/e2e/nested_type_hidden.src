@@ -14,8 +14,8 @@ __:: {
   return 0;
 }
 
-# GEN: A$$nested_type_hidden::Type::X
 # GEN: nested_type_hidden_main_(
+# GEN: A$$nested_type_hidden::Type::X
 
 # CHECK: X
 
