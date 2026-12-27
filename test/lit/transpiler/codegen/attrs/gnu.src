@@ -1,13 +1,13 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # GNU-набор: единый стандартный синтаксис с GNU-namespace — [[gnu::...]].
-@[always_inline@] @[hot@] fast(x:Int32):Int32 := { @return x; };
+@[always_inline@] @[hot@] fast(x:Int32):Int32 := { return x; };
 # CHECK: {{\[\[}}gnu::always_inline{{\]\]}} {{\[\[}}gnu::hot{{\]\]}} {{.*}} int32_t fast(int32_t x)
 
-@[noinline@] @[cold@] slow(x:Int32):Int32 := { @return x; };
+@[noinline@] @[cold@] slow(x:Int32):Int32 := { return x; };
 # CHECK: {{\[\[}}gnu::noinline{{\]\]}} {{\[\[}}gnu::cold{{\]\]}} {{.*}} int32_t slow(int32_t x)
 
-@[visibility("hidden")@] hv(x:Int32):Int32 := { @return x; };
+@[visibility("hidden")@] hv(x:Int32):Int32 := { return x; };
 # CHECK: {{\[\[}}gnu::visibility("hidden"){{\]\]}} {{.*}} int32_t hv(int32_t x)
 
 @[section(".mydata")@] sv:Int32 := 2;
@@ -33,5 +33,5 @@
 # CHECK: {{\[\[}}gnu::aligned(8){{\]\]}} int32_t a;
 # CHECK: {{\[\[}}gnu::packed{{\]\]}} int32_t b;
 
-@[maybe_unused@] h(@[maybe_unused@] x:Int32, @[unused@] y:Int32):Int32 := { @return x; };
+@[maybe_unused@] h(@[maybe_unused@] x:Int32, @[unused@] y:Int32):Int32 := { return x; };
 # CHECK: {{\[\[}}maybe_unused{{\]\]}} {{.*}} int32_t h({{\[\[}}maybe_unused{{\]\]}} int32_t x, int32_t y {{\[\[}}gnu::unused{{\]\]}})

@@ -12,9 +12,9 @@
     n := w.toNarrow();
     it := s.chars();
     b := false;
-    @if (it) { b = true; };
+    if (it) { b = true; };
     @print("{} {} {} {}", s, n, s.size(), b);
-    @return 0;
+    return 0;
 };
 
 # GEN: string_generated_run_main_(

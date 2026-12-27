@@ -14,7 +14,7 @@
     d []= ... (последний=8,);
     print("whole={}\n", d);
     print("single={}\n", d.последний);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

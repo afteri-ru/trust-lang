@@ -3,12 +3,12 @@
 # Два объявления одного имени в одном namespace-контейнере - дубль.
 
 ns:: {
-    f():Int32 := { @return 1; };
+    f():Int32 := { return 1; };
 };
 ns:: {
-    f():Int32 := { @return 2; };
+    f():Int32 := { return 2; };
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: error: duplicate declaration 'ns::f'

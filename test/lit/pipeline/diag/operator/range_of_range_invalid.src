@@ -5,6 +5,6 @@
 \std();
 @main():Int32 := {
     r := (0..5)..2;
-    @return 0;
+    return 0;
 }
 # CHECK: error: range operands must be an ordered arithmetic type (Int/Float/Rational/BigInteger)

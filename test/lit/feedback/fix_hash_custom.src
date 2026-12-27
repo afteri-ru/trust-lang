@@ -1,0 +1,29 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN < %t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s < %t.out'
+# TL-4005: пользовательский Hash/Compare и автоспециализация импортированного std::hash для trust-ключа.
+\std();
+\\stdcpp\unordered_map();
+\\stdcpp\map();
+K ::= :Class {
+    v: Int32 := 0;
+    @[const@] hash(): UInt64 := { return :UInt64(self.v); };
+    @[const@] `==`(o: @[reftype("ref")@] K^): Bool := { return self.v == o.v; };
+};
+KH ::= :Class { @[const@] `()`(k: @[reftype("ref")@] K^): UInt64 := { return :UInt64(k.v * 31); }; };
+C ::= :Class { v: Int32 := 0; };
+KC ::= :Class { @[const@] `()`(a: @[reftype("ref")@] C^, b: @[reftype("ref")@] C^): Bool := { return a.v < b.v; }; };
+@main(): Int32 := {
+    m : std::unordered_map<:K,:Int32,:KH> := :std::unordered_map<:K,:Int32,:KH>();
+    a : K := K(); a.v = 1;
+    m.insert(a, 7);
+    ord : std::map<:C,:Int32,:KC> := :std::map<:C,:Int32,:KC>();
+    d : std::unordered_map<:K,:Int32> := :std::unordered_map<:K,:Int32>();
+    d.insert(a, 9);
+    @print("{} {}\n", m.size(), d.size());
+    return 0;
+};
+# GEN: namespace std
+# GEN: struct hash<K>
+# GEN: is_hash_invocable<
+# CHECK: 1 1

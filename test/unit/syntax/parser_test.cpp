@@ -721,7 +721,7 @@ TEST_F(ParserTest, DotNamedArgumentAndParameter) {
         ASSERT_EQ(1, nodes.size());
         auto* call = dynamic_cast<CallExpr*>(nodes[0].get());
         ASSERT_TRUE(call && call->m_args && call->m_args->size() == 1);
-        auto* arg = dynamic_cast<ArgNode*>(call->m_args->at(0).get());
+        auto* arg = dynamic_cast<CallArgument*>(call->m_args->at(0).get());
         ASSERT_TRUE(arg);
         EXPECT_EQ("a", arg->text());
         EXPECT_EQ("a = 1", m_ctx.source().textOf(arg->range()));
@@ -734,8 +734,8 @@ TEST_F(ParserTest, DotNamedArgumentAndParameter) {
         ASSERT_EQ(1, nodes.size());
         auto* fd = dynamic_cast<FuncDecl*>(nodes[0].get());
         ASSERT_TRUE(fd && fd->m_params && fd->m_params->size() == 2);
-        auto* p0 = dynamic_cast<ArgNode*>(fd->m_params->at(0).get());
-        auto* p1 = dynamic_cast<ArgNode*>(fd->m_params->at(1).get());
+        auto* p0 = dynamic_cast<Parameter*>(fd->m_params->at(0).get());
+        auto* p1 = dynamic_cast<Parameter*>(fd->m_params->at(1).get());
         ASSERT_TRUE(p0 && p1);
         EXPECT_EQ("a", p0->text());
         EXPECT_EQ("b", p1->text());

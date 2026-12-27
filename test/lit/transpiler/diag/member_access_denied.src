@@ -11,14 +11,14 @@
     w:Int32 := _;
 };
 :Base ::= :Class{ __::;
-    priv():Int32 := { @return 1; };
+    priv():Int32 := { return 1; };
 };
 :Der ::= :Base{ call(o:Der):Int32 := { return o.priv(); }; };
 @main():Int32 := {
     t:T := T();
     u:U := U();
     d:Der := Der();
-    @return t.v + u.w + d.call(d);
+    return t.v + u.w + d.call(d);
 };
 # CHECK: error: member 'priv' of 'Base' is private
 # CHECK: error: member 'v' of 'T' is private

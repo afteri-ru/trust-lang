@@ -5,6 +5,7 @@
 #include "ast/binary_op.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/trust_prop.hpp"
+#include "ast/value_slots.hpp"
 #include "ir/lowering.hpp"
 
 #include <algorithm>
@@ -25,7 +26,7 @@ struct Walk {
     std::unordered_set<const FuncDecl*> verifiedFunctions;
 };
 
-/// Диагностическая привязка синтетического узла к исходной конструкции (E1: `origin`).
+/// Диагностическая привязка синтетического узла к исходной конструкции ([types.owner-of-form]: `origin`).
 [[nodiscard]] std::string originNote(const AstNodeBase& node) {
     if (node.origin == nullptr) {
         return {};
@@ -170,14 +171,16 @@ void checkVarDecl(Walk& walk, const VarDecl& var) {
 }
 
 void checkCall(Walk& walk, const CallExpr& call) {
-    // Кодоген печатает приведения СТРОГО по `argCasts` в порядке аргументов вызова.
-    if (call.argCasts.empty()) {
+    // Кодоген печатает приведения СТРОГО по `CallResolution::argumentCasts` в порядке аргументов вызова.
+    const std::span<const TypeId> argumentCasts = ast::callSiteOf(call).argumentCasts();
+    if (argumentCasts.empty()) {
         return;
     }
-    const std::size_t count = call.boundArgs.has_value() ? call.boundArgs->size() : (call.m_args.has_value() ? call.m_args->size() : 0);
-    if (call.argCasts.size() != count) {
+    const std::size_t count =
+        ast::callSiteOf(call).hasBoundArguments() ? ast::callSiteOf(call).boundArgumentCount() : (call.m_args.has_value() ? call.m_args->size() : 0);
+    if (argumentCasts.size() != count) {
         walk.violation =
-            std::format("HIR verify: call argCasts has {} entries, but the call has {} argument slot(s){}", call.argCasts.size(), count, originNote(call));
+            std::format("HIR verify: call argumentCasts has {} entries, but the call has {} argument slot(s){}", argumentCasts.size(), count, originNote(call));
     }
 }
 

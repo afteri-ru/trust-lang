@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Деструктуризация `item, dictionary... := ... dictionary` (rest-цель == источнику → мутация на месте)
-# + истинность словаря в @while:
+# + истинность словаря в while:
 #  - `while (dictionary)` - trust::Dict::operator bool (непустой словарь истинен);
 #  - pop'ы идут прямо в dictionary (мутация): `std::any item = dictionary.pop_front();`;
 #  - `dictionary` уже является «остатком» - отдельное присвоение rest не генерируется;
@@ -12,7 +12,7 @@
 @main() := {
     summa := 0;
     dictionary := (1,2,3,4,5,);
-    @while( dictionary ) {
+    while( dictionary ) {
         item, dictionary... := ... dictionary;
         summa += item;
     };

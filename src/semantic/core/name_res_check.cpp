@@ -1,4 +1,7 @@
 #include "semantic/core/name_resolution.hpp"
+#include "semantic/core/local_name.hpp"
+#include "types/type_subtype.hpp"
+#include "types/group.hpp"
 #include "diag/flag_values.hpp"
 #include "semantic/core/debug_scope.hpp"
 #include "utils/utils.hpp"
@@ -23,6 +26,8 @@
 #include "semantic/ref/ref_qualifiers.hpp"
 #include "types/call.hpp"
 #include "types/type_system.hpp"
+#include "types/type/ref_modifiers.hpp"
+#include "types/type/ref_operation.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
 #include "utils/strings.hpp"
@@ -32,6 +37,21 @@
 #include <optional>
 
 namespace trust {
+
+namespace {
+
+/// Кандидат отношения проверки типа для scrutinee: для ссылочного вида (ptr/shared/ref) — POINTEE
+/// (единственное правило, общее с выражениями); вид ссылки читается отдельно из исходного типа.
+TypeId unwrapMatchScrutinee(const TypeReadModel& reg, TypeId raw) {
+    if (raw == INVALID_TYPE_ID || !typeRefOf(raw).has_value()) {
+        return raw;
+    }
+    const TypeId pointee = reg.store().getPointeeType(raw);
+    return (pointee != INVALID_TYPE_ID) ? pointee : raw;
+}
+
+} // namespace
+
 // Проверка области применения макроса: маркер встречается в теле макроса на сайте раскрытия.
 // Текущая область выводится из ЕДИНОГО скоуп-стека (создатели скоупов) - без отдельного
 // параллельного стека областей. Маркер не генерирует код и УДАЛЯЕТСЯ после проверки.
@@ -40,7 +60,7 @@ void NameResolutionPass::analyzeCheckAreaStmt(AstNodePtr& self) {
         self = nullptr;
         return;
     }
-    // Типизированный доступ без RTTI (R1). Локальный владелец сохраняет узел живым, пока
+    // Типизированный доступ без RTTI ([fact.owner]). Локальный владелец сохраняет узел живым, пока
     // self обнуляется ниже (маркер удаляется из дерева).
     AstNodePtr node = std::move(self);
     auto* st = node->as<CheckAreaStmt>();
@@ -173,7 +193,7 @@ void NameResolutionPass::analyzeDebugStmt(AstNodePtr& self) {
         self = nullptr;
         return;
     }
-    // Типизированный доступ без RTTI (R1); локальный владелец - чтобы узел жил до self = nullptr.
+    // Типизированный доступ без RTTI ([fact.owner]); локальный владелец - чтобы узел жил до self = nullptr.
     AstNodePtr node = std::move(self);
     auto* st = node->as<DebugStmt>();
 
@@ -254,7 +274,7 @@ void NameResolutionPass::analyzeMatchMatcher(MatchStmt& match) {
         return;
     }
     // Результат резолва сохраняется на узле: кодоген читает объявление, а не повторно резолвит
-    // имя по тексту (R53 — без identity-by-text в бэкенде).
+    // имя по тексту ([antipatterns.forbidden] — без identity-by-text в бэкенде).
     match.m_matcherDecl = s->decl;
     const TypeReadModel reg = m_actx.ctx().readTypes();
     const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(s->type.getTypeId());
@@ -281,7 +301,15 @@ void NameResolutionPass::analyzeMatchTypeBranches(MatchStmt& match) {
     if (!match.m_tempDecl || !match.m_value) {
         return; // структура match повреждена - диагностирует другой проход
     }
-    const TypeId scrutinee = m_actx.facts().exprType(*match.m_tempDecl);
+    const TypeReadModel reg = m_actx.ctx().readTypes();
+    const TypeId rawScrutinee = m_actx.facts().exprType(*match.m_tempDecl);
+    const std::optional<RefType> sourceRef = typeRefOf(rawScrutinee);
+    const bool sourceGuarded = refAccessPolicyOf(reg.store(), rawScrutinee) != INVALID_TYPE_ID;
+    const bool sourcePointeeConst = rawScrutinee != INVALID_TYPE_ID && sourceRef.has_value() && hasPointeeConstFlag(getTypeKind(rawScrutinee));
+    // Кандидат отношения — POINTEE ссылочного вида (ptr/shared/ref): тип-оператор проверяет
+    // ЗНАЧЕНИЕ, на которое ссылается операнд (единое правило с выражениями). Вид ссылки
+    // передаётся планировщику отдельно (ptr/shared → своя форма рантайм-проверки).
+    const TypeId scrutinee = unwrapMatchScrutinee(reg, rawScrutinee);
     const TypeRelation relation = typeRelationOfGlyph(matchOpSpelling(match.m_op));
     const std::string_view spelling = matchOpSpelling(match.m_op);
     for (MatchStmt::MatchCase& c : match.m_cases) {
@@ -296,6 +324,9 @@ void NameResolutionPass::analyzeMatchTypeBranches(MatchStmt& match) {
             request.relation = relation;
             request.candidate = scrutinee;
             request.operatorSpelling = spelling;
+            request.sourceRef = sourceRef;
+            request.sourceGuarded = sourceGuarded;
+            request.sourcePointeeConst = sourcePointeeConst;
             std::optional<std::vector<MemberRequirementTag>> literalMembers;
             if (pattern.node->kind() == ParserToken::Kind::DictLiteral) {
                 const auto* dict = pattern.node->as<DictLiteralNode>();
@@ -345,6 +376,359 @@ void NameResolutionPass::analyzeMatchTypeBranches(MatchStmt& match) {
     }
 }
 
+// Подготовка match ДО анализа тел ветвей: scrutinee-временная, matcher, планы type-ветвей и
+// биндинги. Тела ветвей видят биндинг `case(x:T)` уже с суженным статическим типом.
+void NameResolutionPass::prepareMatchAnalysis(MatchStmt& match) {
+    if (!match.m_value) {
+        return;
+    }
+    // Scrutinee вычисляется один раз во временную const-переменную. Временную создаёт
+    // СЕМАНТИКА (инвариант «временные — уровень анализатора»): `_matchN := <m_value>;`
+    // (тип из exprType → VarDecl::inferredType), m_value заменяется ссылкой на неё.
+    if (!match.m_tempDecl) {
+        const QualType srcState = m_actx.facts().exprState(*match.m_value);
+        const TypeId vt = srcState.getTypeId();
+        // Не-const ссылочный источник (ref): временная — не-const ссылка, биндинг сужается до
+        // не-const ссылки (вызовы мутирующих методов сохраняются). Значение/const-ссылка — const.
+        const std::optional<RefType> srcRef = typeRefOf(vt);
+        const bool refTargetConst = srcRef.has_value() && isConstView(srcState);
+        // Нативные невладеющие view-виды (`ptr`/`ref`/`rref`) сохраняют мутабельность при
+        // временной привязке; классификация оси — единым предикатом владельца.
+        const bool mutableRefSource = srcRef.has_value() && isViewRefKind(*srcRef) && !srcState.isConst() && !refTargetConst;
+        const std::string tmpName = "_match" + std::to_string(m_actx.state().nextMatchTempId());
+        auto tmp = std::make_shared<VarDecl>(tmpName, nullptr, std::move(match.m_value));
+        if (vt != INVALID_TYPE_ID) {
+            tmp->inferredType = (mutableRefSource ? srcState : srcState.withConst()).withoutInferred();
+        }
+        if (!mutableRefSource && !refTargetConst) {
+            if (const auto ro = m_actx.ctx().attrs().lookup(attr::Const); ro.has_value()) {
+                tmp->addAttr(*ro); // const-временная (как '^' на имени)
+            }
+        }
+        match.m_tempDecl = tmp;
+        match.m_value = std::make_shared<IdentName>(tmpName);
+    }
+    // Атрибут @[matcher("fn")@]: переопределение функции сравнения (по значению).
+    analyzeMatchMatcher(match);
+    // Применимость '==' для value-шаблонов (без matcher/type-match) — до кодогена.
+    analyzeMatchPatterns(match);
+    // Type-ветви (`~`/`~~`/`~~~`): статическая свёртка через единый проектор требований.
+    analyzeMatchTypeBranches(match);
+    // Биндинги `case(x:T)`: допустимость сужения и материализация формы извлечения.
+    analyzeMatchBindings(match);
+    // Полнота type-match: закрытые иерархии/перечисления/варианты либо требование default/:Any.
+    checkTypeMatchExhaustive(match);
+}
+
+// Валидация и материализация биндингов `case(x:T)` после построения планов type-ветвей.
+// Единственный писатель `MatchCasePattern::narrowForm` и `VarDecl::inferredType` биндинга;
+// форма извлечения выводится из плана проверки и вида источника (кодоген не решает повторно).
+void NameResolutionPass::analyzeMatchBindings(MatchStmt& match) {
+    if (!match.m_tempDecl) {
+        return;
+    }
+    const TypeId scrutinee = m_actx.facts().exprType(*match.m_tempDecl);
+    const TypeReadModel reg = m_actx.ctx().readTypes();
+    for (MatchStmt::MatchCase& c : match.m_cases) {
+        for (MatchStmt::MatchCasePattern& pattern : c.patterns) {
+            if (!pattern.binding) {
+                continue;
+            }
+            EXPECT(pattern.binding->is<VarDecl>() && "match binding must be a VarDecl");
+            auto& vd = static_cast<VarDecl&>(*pattern.binding);
+            const MapperRange br = vd.range();
+            const std::string bname(vd.text());
+            if (!isSimpleVarName(bname)) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatchBindingName, br, bname);
+                continue;
+            }
+            if (match.m_op != MatchOp::TypeIsA) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatchBindingOp, br, matchOpSpelling(match.m_op));
+                continue;
+            }
+            if (c.patterns.size() != 1) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatchBindingSingle, br);
+                continue;
+            }
+            if (!pattern.node || pattern.node->kind() != ParserToken::Kind::TypeName) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatchBindingPattern, br);
+                continue;
+            }
+            const auto* ident = pattern.node->as<IdentType>();
+            const TypeId pid = (ident != nullptr) ? ident->resolvedTypeId : INVALID_TYPE_ID;
+            if (pid == INVALID_TYPE_ID || scrutinee == INVALID_TYPE_ID) {
+                continue; // причина уже диагностирована (неизвестный тип / тип scrutinee)
+            }
+            const TypeCheckPlan& plan = pattern.check;
+            if (!plan.isClassified()) {
+                continue; // planTypeCheck уже сообщил причину
+            }
+            const TypeId scrutineeType = m_actx.facts().exprType(*match.m_tempDecl);
+            const std::optional<RefType> srcRef = typeRefOf(scrutineeType);
+            // Категория match-binding и её допустимость — из единой таблицы `RefType × операция` ([reference.operation-contract]).
+            const RefOperationRule bindRule = refOperationRule(srcRef, RefOperation::kMatchBind);
+            const auto unsupported = [&](std::string_view why) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatchBindingUnsupported, br, why);
+            };
+            if (bindRule.lowering == RefOpLowering::kBindShared && refAccessPolicyOf(reg.store(), scrutineeType) != INVALID_TYPE_ID) {
+                // Синхронизированная `shared` не имеет C++-формы `std::shared_ptr` для биндинга —
+                // fail-closed ДО кодогена (единое правило с кастом и runtime-проверкой `~`).
+                unsupported("a synchronized (guarded) shared scrutinee is not supported for a match binding");
+                continue;
+            }
+            const auto staticForm = [](RefOpLowering lowering) {
+                switch (lowering) {
+                case RefOpLowering::kBindRef:
+                    return MatchNarrowForm::kStaticRef;
+                case RefOpLowering::kBindPtr:
+                    return MatchNarrowForm::kStaticPtrRef;
+                case RefOpLowering::kBindShared:
+                    return MatchNarrowForm::kStaticShared;
+                default:
+                    return MatchNarrowForm::kNone;
+                }
+            };
+            const auto dynamicForm = [](RefOpLowering lowering) {
+                switch (lowering) {
+                case RefOpLowering::kBindRef:
+                    return MatchNarrowForm::kDynamicRef;
+                case RefOpLowering::kBindPtr:
+                    return MatchNarrowForm::kDynamicPtrRef;
+                case RefOpLowering::kBindShared:
+                    return MatchNarrowForm::kDynamicShared;
+                default:
+                    return MatchNarrowForm::kNone;
+                }
+            };
+            MatchNarrowForm form = MatchNarrowForm::kNone;
+            if (plan.kind == TypeCheckKind::kFolded) {
+                if (!plan.value) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatchBindingUnreachable, br, reg.printer().typeNameOf(pid),
+                                                    reg.printer().typeNameOf(scrutinee));
+                    continue;
+                }
+                form = staticForm(bindRule.lowering);
+                if (form == MatchNarrowForm::kNone) {
+                    unsupported("the scrutinee reference kind is not supported for a match binding");
+                    continue;
+                }
+            } else if (plan.kind == TypeCheckKind::kRuntimeNominal) {
+                switch (plan.nominal) {
+                case NominalRuntimeMode::kDynamicCast:
+                    form = dynamicForm(bindRule.lowering);
+                    if (form == MatchNarrowForm::kNone) {
+                        unsupported("the scrutinee reference kind is not supported for a match binding");
+                    }
+                    break;
+                case NominalRuntimeMode::kDynamicPtr:
+                    form = MatchNarrowForm::kDynamicPtrRef;
+                    break;
+                case NominalRuntimeMode::kDynamicShared:
+                    form = MatchNarrowForm::kDynamicShared;
+                    break;
+                case NominalRuntimeMode::kVariantAlternative:
+                    form = MatchNarrowForm::kVariantGetIf;
+                    break;
+                default:
+                    unsupported("the scrutinee is type-erased ('Any') or the pattern is a variant member; a binding needs a nominal subtype check");
+                    break;
+                }
+                if (form == MatchNarrowForm::kNone) {
+                    continue;
+                }
+            } else {
+                unsupported("only the nominal type check '~' can narrow a binding");
+                continue;
+            }
+            if (vd.m_type && !m_actx.types().resolveTypeRef(*vd.m_type).has_value()) {
+                continue; // тип биндинга не разрешился (уже диагностировано)
+            }
+            if (form == MatchNarrowForm::kStaticShared || form == MatchNarrowForm::kDynamicShared) {
+                // Биндинг сохраняет вид ссылки источника и pointee-const: shared<const T> (control block, без среза).
+                const bool scrutineePointeeConst =
+                    typeRefOf(scrutineeType).has_value() && hasPointeeConstFlag(getTypeKind(reg.store().desugaredTypeId(scrutineeType)));
+                vd.inferredType =
+                    m_actx.registry().interner().applyRefType(QualType::fromTypeId(pid), RefType::kShared, scrutineePointeeConst).withoutInferred();
+            } else {
+                const bool bindingConst = m_actx.facts().exprState(*match.m_tempDecl).isConst();
+                vd.inferredType = QualType::fromTypeId(pid).withoutInferred();
+                if (bindingConst) {
+                    vd.inferredType = vd.inferredType.withConst();
+                }
+            }
+            pattern.narrowForm = form;
+        }
+    }
+}
+
+// Объявляет биндинг ветки в текущем (ветвевом) скоупе: локальное имя с суженным типом.
+void NameResolutionPass::declareMatchBinding(MatchStmt::MatchCasePattern& pattern) {
+    if (!pattern.binding || pattern.narrowForm == MatchNarrowForm::kNone) {
+        return;
+    }
+    auto& vd = static_cast<VarDecl&>(*pattern.binding);
+    Symbol sym;
+    std::string name(vd.text());
+    if (isSimpleVarName(name)) {
+        name = "$" + name;
+    }
+    sym.name = stableSymbolName(name);
+    sym.type = vd.inferredType;
+    sym.decl = &vd;
+    sym.storage = Storage::Local;
+    m_actx.symbols().declare(sym);
+}
+
+// Полнота type-match без `default`/`:Any`: закрытые иерархии/перечисления/варианты — по покрытию;
+// открытые/стёртые/интерфейсные источники — требование явной ветви. `:Any`-образец `~` — catch-all.
+void NameResolutionPass::checkTypeMatchExhaustive(MatchStmt& match) {
+    if (!isTypeMatchOp(match.m_op) || match.m_default || !match.m_tempDecl) {
+        return;
+    }
+    const TypeReadModel reg = m_actx.ctx().readTypes();
+    for (const MatchStmt::MatchCase& c : match.m_cases) {
+        for (const MatchStmt::MatchCasePattern& p : c.patterns) {
+            if (p.check.kind == TypeCheckKind::kFolded && p.check.value) {
+                return; // ветвь истинна статически — покрыто
+            }
+            if (match.m_op == MatchOp::TypeIsA && p.node && p.node->kind() == ParserToken::Kind::TypeName) {
+                const auto* ident = p.node->as<IdentType>();
+                if (ident != nullptr && ident->resolvedTypeId != INVALID_TYPE_ID && isAnyType(ident->resolvedTypeId, reg)) {
+                    return; // `:Any` — catch-all для номинальной проверки
+                }
+            }
+        }
+    }
+    const TypeId rawScr = m_actx.facts().exprType(*match.m_tempDecl);
+    const TypeId scrutinee = unwrapMatchScrutinee(reg, rawScr);
+    if (scrutinee == INVALID_TYPE_ID) {
+        return;
+    }
+    const TypeId canon = reg.store().desugaredTypeId(scrutinee);
+    const std::string_view spelling = matchOpSpelling(match.m_op);
+    const auto report = [&](std::string_view detail) {
+        m_actx.ctx().report(match.range(), semantic::DiagId::TypeMatchNot,
+                            "match on '{}' with operator '{}' is not exhaustive: {}; add a default branch or a ':Any' catch-all branch",
+                            reg.printer().typeNameOf(canon), spelling, detail);
+    };
+    if (match.m_op != MatchOp::TypeIsA) {
+        report("a structural/interface check has no enumerable set of matching types");
+        return;
+    }
+    if (isAnyType(scrutinee, reg)) {
+        report("the scrutinee is type-erased ':Any'");
+        return;
+    }
+    // Набор-значение (std::variant): альтернативы — номинальные ветки набора.
+    if (const auto* set = reg.store().getTypeDataAs<TypeSetTypeData>(canon)) {
+        std::string missing;
+        for (const TypeSetBranchData& branch : set->branches) {
+            if (branch.relation != BoundRelation::kNominal || !branch.conjuncts.empty()) {
+                report("the type set contains a structural or grouped branch");
+                return;
+            }
+            const TypeId alt = (branch.root == INVALID_TYPE_ID) ? INVALID_TYPE_ID : reg.store().desugaredTypeId(branch.root);
+            bool covered = false;
+            for (const MatchStmt::MatchCase& c : match.m_cases) {
+                for (const MatchStmt::MatchCasePattern& p : c.patterns) {
+                    if (p.check.kind == TypeCheckKind::kRuntimeNominal && p.check.nominal == NominalRuntimeMode::kVariantAlternative &&
+                        p.check.pattern != INVALID_TYPE_ID && reg.store().desugaredTypeId(p.check.pattern) == alt) {
+                        covered = true;
+                    }
+                }
+            }
+            if (!covered) {
+                if (!missing.empty()) {
+                    missing += ", ";
+                }
+                missing += std::string(reg.printer().typeNameOf(alt));
+            }
+        }
+        if (!missing.empty()) {
+            report(std::format("alternative(s) {} are not covered", missing));
+        }
+        return;
+    }
+
+    // Значение-вариант `:Variant`: альтернативы — члены-альтернативы (индекс = позиция члена).
+    if (const auto* vd = reg.store().getTypeDataAs<VariantTypeData>(canon)) {
+        std::string missing;
+        for (std::size_t i = 0; i < vd->members.size(); ++i) {
+            if (!vd->members[i].alternative) {
+                continue;
+            }
+            bool covered = false;
+            for (const MatchStmt::MatchCase& c : match.m_cases) {
+                for (const MatchStmt::MatchCasePattern& p : c.patterns) {
+                    if (p.check.kind == TypeCheckKind::kRuntimeNominal && p.check.nominal == NominalRuntimeMode::kVariantMemberIndex &&
+                        p.check.variantIndex == static_cast<int64_t>(i)) {
+                        covered = true;
+                    }
+                }
+            }
+            if (!covered) {
+                if (!missing.empty()) {
+                    missing += ", ";
+                }
+                missing += vd->members[i].name;
+            }
+        }
+        if (!missing.empty()) {
+            report(std::format("alternative(s) {} are not covered", missing));
+        }
+        return;
+    }
+    // Закрытая trust-иерархия: перечислимые потомки; покрыт — типом-паттерном (подтип образца).
+    if (const std::optional<std::vector<TypeId>> closed = closedSubtypesOf(reg, canon); closed.has_value()) {
+        std::string missing;
+        for (const TypeId dyn : *closed) {
+            bool covered = false;
+            for (const MatchStmt::MatchCase& c : match.m_cases) {
+                for (const MatchStmt::MatchCasePattern& p : c.patterns) {
+                    if (!p.node || p.node->kind() != ParserToken::Kind::TypeName) {
+                        continue;
+                    }
+                    const auto* ident = p.node->as<IdentType>();
+                    if (ident != nullptr && ident->resolvedTypeId != INVALID_TYPE_ID && isSubtypeOf(reg, dyn, ident->resolvedTypeId)) {
+                        covered = true;
+                    }
+                }
+            }
+            if (!covered) {
+                if (!missing.empty()) {
+                    missing += ", ";
+                }
+                missing += std::string(reg.printer().typeNameOf(dyn));
+            }
+        }
+        if (!missing.empty()) {
+            report(std::format("type(s) {} are possible dynamic types and are not covered", missing));
+        }
+        return;
+    }
+    const Group group = reg.groupOf(canon);
+    if (reg.store().isRecordType(canon) || reg.store().isNativeClassType(canon) || reg.store().isNativeTemplateType(canon) ||
+        reg.store().isTemplateParamType(canon) || isCategoryUmbrellaGroup(group) || isAbstractGroup(group)) {
+        report("the hierarchy/type is open or abstract: the full set of dynamic types cannot be proven statically");
+        return;
+    }
+    // Закрытый конкретный встроенный тип: покрыт, если сам кандидат подтип хотя бы одного образца.
+    bool covered = false;
+    for (const MatchStmt::MatchCase& c : match.m_cases) {
+        for (const MatchStmt::MatchCasePattern& p : c.patterns) {
+            if (p.node && p.node->kind() == ParserToken::Kind::TypeName) {
+                const auto* ident = p.node->as<IdentType>();
+                if (ident != nullptr && ident->resolvedTypeId != INVALID_TYPE_ID && isSubtypeOf(reg, canon, ident->resolvedTypeId)) {
+                    covered = true;
+                }
+            }
+        }
+    }
+    if (!covered) {
+        report(std::format("type '{}' is not covered", reg.printer().typeNameOf(canon)));
+    }
+}
+
 void NameResolutionPass::analyzeMatchPatterns(MatchStmt& match) {
     // Value-сравнение в кодогене — `tmp == pattern`; при отсутствии применимого '==' конструкция
     // доходила до C++ и ломалась там. Проверяем ЕДИНОЙ типизацией бинарного '==' (без дублирования
@@ -380,7 +764,7 @@ void NameResolutionPass::analyzeMatchPatterns(MatchStmt& match) {
 }
 
 void NameResolutionPass::checkEnumMatchExhaustive(MatchStmt& match) {
-    // `@default` делает match полным — проверять нечего.
+    // `default` делает match полным — проверять нечего.
     if (match.m_default || !match.m_tempDecl || !match.m_value) {
         return;
     }
@@ -397,25 +781,32 @@ void NameResolutionPass::checkEnumMatchExhaustive(MatchStmt& match) {
     if (ed == nullptr) {
         return;
     }
-    // Покрытие определяем ТОЛЬКО по паттернам-членам этого же enum. Любой иной паттерн
-    // (выражение/литерал/член другого типа) делает полноту недоказуемой — пропускаем проверку
-    // (без ложных срабатываний).
+    // Покрытие определяем по паттернам-членам этого же enum. Если хотя бы один паттерн — не прямой
+    // член (вычисляемое значение/чужой тип), покрытие недоказуемо: без default это нарушение
+    // требования полноты (fail-closed), а не молчаливый пропуск.
+    const auto reportNotExhaustive = [&](std::string_view detail) {
+        m_actx.ctx().report(match.range(), semantic::DiagId::EnumMatchNot, "match on enum '{}' is not exhaustive: {} and no default branch is present",
+                            reg.printer().typeNameOf(canon), detail);
+    };
     std::vector<bool> covered(ed->members.size(), false);
     for (const auto& c : match.m_cases) {
         for (const auto& pattern : c.patterns) {
             const AstNodeBase* p = pattern.node.get();
             if (p == nullptr || p->kind() != ParserToken::Kind::MemberAccess) {
+                reportNotExhaustive("coverage cannot be proved (a pattern is not a direct enum member)");
                 return;
             }
             const auto& ma = static_cast<const Binary&>(*p);
             const auto* leftIdent = (ma.m_left && ma.m_left->kind() == ParserToken::Kind::Ident) ? ma.m_left->as<IdentName>() : nullptr;
             const TypeId lhsType = (leftIdent != nullptr && leftIdent->isTypeName()) ? leftIdent->resolvedTypeId : INVALID_TYPE_ID;
             if (lhsType == INVALID_TYPE_ID || reg.store().desugaredTypeId(lhsType) != canon || !ma.m_right) {
+                reportNotExhaustive("coverage cannot be proved (a pattern is not a member of this enum)");
                 return;
             }
             const EnumMemberData* member = ed->findMember(requiredText(*ma.m_right));
             if (member == nullptr) {
-                return; // член неизвестен/чужой — не наша диагностика
+                reportNotExhaustive("coverage cannot be proved (a pattern is not a member of this enum)");
+                return;
             }
             covered[static_cast<std::size_t>(member - ed->members.data())] = true;
         }
@@ -430,9 +821,7 @@ void NameResolutionPass::checkEnumMatchExhaustive(MatchStmt& match) {
         }
     }
     if (!missing.empty()) {
-        m_actx.ctx().report(match.range(), semantic::DiagId::EnumMatchNot,
-                            "match on enum '{}' is not exhaustive: member(s) {} are not covered and no @default branch is present",
-                            reg.printer().typeNameOf(canon), missing);
+        reportNotExhaustive("member(s) " + missing + " are not covered");
     }
 }
 

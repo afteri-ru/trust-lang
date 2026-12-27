@@ -3,7 +3,7 @@
 # В одном списке допустим только ОДИН FILLING.
 @main() := {
     v:Int32[5] := [1, ... 2 ..., ... 3 ...,];
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: array elements: '...' is allowed only once

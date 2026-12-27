@@ -432,10 +432,10 @@ bool TrustToSmt::BodyEncoder::run() {
     seed.path = sb::makeConst("true", sb::boolSort());
     if (func.m_params) {
         for (const auto& param : *func.m_params) {
-            if (!param || param->kind() != ParserToken::Kind::ArgNode) {
+            if (!param || !param->is<Parameter>()) {
                 continue;
             }
-            const auto& arg = static_cast<const ArgNode&>(*param);
+            const auto& arg = static_cast<const Parameter&>(*param);
             const std::string name(arg.text());
             const auto smtName = self.m_paramSmtNames.find(name);
             if (smtName == self.m_paramSmtNames.end()) {
@@ -906,6 +906,8 @@ bool TrustToSmt::BodyEncoder::applyElement(const MirInstruction& element, State&
         self.reportOutsideEnvelope(*element.site, "move/reset (swap, '= _') is not modeled");
         failed = true;
         return false;
+    case MirOp::InitDone:
+        return true; // маркер завершения инициализации; значение уже смоделировано на Declare
     case MirOp::Call:
         return applyCall(element, state);
     case MirOp::Assert: {
@@ -965,13 +967,13 @@ bool TrustToSmt::BodyEncoder::applyCall(const MirInstruction& element, State& st
         if (!contract || !contract->m_expr || contract->kind != PropertyKind::Pre) {
             continue;
         }
-        // Фактические аргументы связываются с формальными параметрами callee (по ArgNode).
+        // Фактические аргументы связываются с формальными параметрами callee (по Parameter).
         VcValues argumentValues = state.values;
         const std::size_t argumentCount = call.m_args ? call.m_args->size() : 0;
         for (std::size_t i = 0; i < argumentCount && callee.m_params && i < callee.m_params->size(); ++i) {
             const AstNodePtr& argExpr = (*call.m_args)[i];
             const AstNodePtr& param = (*callee.m_params)[i];
-            if (!argExpr || !param || param->kind() != ParserToken::Kind::ArgNode) {
+            if (!argExpr || !param || !param->is<Parameter>()) {
                 continue;
             }
             auto argument = self.toTerm(argExpr.get(), std::nullopt, &state.values);

@@ -3,8 +3,7 @@
 # `string()`/`generic_string()` возвращают `std::string` — модуль грузит `\\stdcpp\string();`.
 \\stdcpp\string();
 
-@[include("<filesystem>")@]
-@[cpp_std("c++17")@]
+@[include("<filesystem>", "c++17")@]
 std:: {
     filesystem::path ::- %std::filesystem::path {
         # Разбор пути (возвращают `path`).
@@ -37,8 +36,7 @@ std:: {
 };
 
 # Свободные операции `<filesystem>` — в namespace-блоке `std::filesystem` (trust-имя = C++-имя).
-@[include("<filesystem>")@]
-@[cpp_std("c++17")@]
+@[include("<filesystem>", "c++17")@]
 std::filesystem:: {
     exists(p: @[reftype("ref")@] path^): Bool := %std::filesystem::exists ...;
     is_directory(p: @[reftype("ref")@] path^): Bool := %std::filesystem::is_directory ...;

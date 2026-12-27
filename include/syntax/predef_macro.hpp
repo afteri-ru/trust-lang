@@ -155,7 +155,7 @@ class PredefMacroResolver {
 
     trust::ParserServices m_ctx;
     time_t m_timestamp;
-    /// Счётчик @_COUNTER_ ЭТОЙ единицы разбора (Parser): детерминизм R42 — счётчик не является
+    /// Счётчик @_COUNTER_ ЭТОЙ единицы разбора (Parser): детерминизм [determinism.reproducibility] — счётчик не является
     /// процессным глобалом и не «протекает» между файлами/прогонами в одном процессе (LSP).
     int m_counter = 0;
 };

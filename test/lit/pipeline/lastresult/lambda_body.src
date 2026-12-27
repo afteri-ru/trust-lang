@@ -7,9 +7,9 @@ f():Int32 := {
         a := 1;
         a + 4;
         r := $^;
-        @return r;
+        return r;
     };
-    @return g(0);
+    return g(0);
 };
 # CHECK: int32_t f() {
 # CHECK:     std::function<int32_t(int32_t)> g = [](int32_t x) -> int32_t {

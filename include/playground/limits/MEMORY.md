@@ -2,7 +2,7 @@
 
 > scope: include/playground/limits (+ src/playground/limits)
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -20,8 +20,6 @@
   сложность вычисляет балансировщик и передаёт параметром.
 - **Сессии `/stats` — два ограничителя:** sliding TTL по `lastAccess` плюс жёсткий `maxSec`
   от `created`; истечение удаляет сессию.
-
-## Decisions
 
 ## Relations
 

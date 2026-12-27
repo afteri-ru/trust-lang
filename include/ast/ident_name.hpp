@@ -5,6 +5,7 @@
 #include "ast/token_base.hpp"
 #include "ast/slots/slot_engine.hpp"
 #include "attrs/attr_builtin.hpp"
+#include "location/decl_id.hpp"
 #include "location/module_index.hpp"
 #include "types/type_id.hpp"
 #include <filesystem>
@@ -43,7 +44,7 @@ class IdentName : public WithText<AstNodeAttr> {
     IdentName(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* /*ctx*/ = nullptr)
     : IdentName(term) {}
 
-    /// Объявленный узел, к которому разрешилась ссылка (VarDecl/ArgNode/цель DestructureDecl).
+    /// Объявленный узел, к которому разрешилась ссылка (VarDecl/Parameter/Capture/цель DestructureDecl).
     /// Невладеющая ссылка, заполняется семантикой при resolution; nullptr - имя не разрешено
     /// (или это не value-ссылка). Нужен flow-анализам после обхода (SymbolTable уже пуста).
     const AstNodeBase* resolvedDecl = nullptr;
@@ -62,6 +63,16 @@ class IdentName : public WithText<AstNodeAttr> {
 
     /// Идентификатор обозначает тип (а не значение).
     [[nodiscard]] bool isTypeName() const noexcept { return resolvedTypeId.isValid(); }
+
+    /// Тип-владелец квалифицированного члена `Type::member` (статическая ссылка/вызов и явная
+    /// функциональная instance-форма `X::m(...)`): материализует поиск имени; кодоген печатает
+    /// `<C++-имя владельца>::<member>` по нему и не разбирает имя владельца из текста.
+    TypeId resolvedStaticOwner{INVALID_TYPE_ID};
+
+    /// Идентичность встроенной вызываемой операции (intrinsic/runtime-символ), материализуемая
+    /// поиском имени ([call.single-entity-and-axes]): тип/категория читаются из дескриптора каталога по этому `DeclId`,
+    /// а не из текста callee. INVALID — имя не встроенная операция.
+    DeclId resolvedBuiltin{};
 
     /// Внутренний факт: имя пришло из объявления другого модуля (модуль-владелец), нужен кодогену
     /// для `#include` заголовка владельца. НЕ синтаксис (модуль не является префиксом разрешения);
@@ -94,11 +105,7 @@ class IdentName : public WithText<AstNodeAttr> {
     [[nodiscard]] bool is_absolute_module() const noexcept; // '\\' в начале
     [[nodiscard]] bool is_relative_module() const noexcept; // '\' в начале (одинарный)
 
-    [[nodiscard]] bool is_arg_ref() const noexcept;     // $1..$N
-    [[nodiscard]] bool is_self() const noexcept;        // $0
-    [[nodiscard]] bool is_parent() const noexcept;      // $$
-    [[nodiscard]] bool is_args_dict() const noexcept;   // $*
-    [[nodiscard]] bool is_last_result() const noexcept; // $^
+    [[nodiscard]] bool is_arg_ref() const noexcept; // $1..$N
 
     [[nodiscard]] std::string_view bareName() const noexcept;
 
@@ -108,7 +115,7 @@ class IdentName : public WithText<AstNodeAttr> {
     [[nodiscard]] std::vector<std::string_view> parts() const;
 
     static std::filesystem::path moduleNameToPath(std::string_view module_name, const std::filesystem::path& base_dir,
-                                                     const std::filesystem::path& sys_dir = "/");
+                                                  const std::filesystem::path& sys_dir = "/");
 
     static IdentName pathToModuleName(const std::filesystem::path& path, const std::filesystem::path& base_dir);
 

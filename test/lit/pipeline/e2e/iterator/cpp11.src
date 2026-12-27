@@ -13,11 +13,11 @@
     a.push_back(3);
     it := IterRandomAccess(a);
     sum := 0;
-    @while( it ) {
+    while( it ) {
         sum += *it;
         ++it;
     };
-    @return sum - 6;
+    return sum - 6;
 }
 
 # GEN: #include "stdlib/iterator.hpp"

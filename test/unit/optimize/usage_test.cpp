@@ -50,8 +50,8 @@ class UsageFixture : public ::testing::Test {
 
 // Вызов — сайт; callee-идентификатор не является использованием функции как значения.
 TEST_F(UsageFixture, DirectCallIsASiteAndCalleeIsNotAValueUse) {
-    AnalyzedHir analyzed("f(x):Int32 := { @return 1; };\n"
-                         "@main():Int32 := { @return f(1); };\n");
+    AnalyzedHir analyzed("f(x):Int32 := { return 1; };\n"
+                         "@main():Int32 := { return f(1); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
 
     FunctionBinding binding = analyze(analyzed);
@@ -65,8 +65,8 @@ TEST_F(UsageFixture, DirectCallIsASiteAndCalleeIsNotAValueUse) {
 
 // Наблюдение параметра в теле — факт использования, позиция выбывает из кандидатов.
 TEST_F(UsageFixture, ObservedParameterLeavesCandidates) {
-    AnalyzedHir analyzed("f(x):Int32 := { @return x; };\n"
-                         "@main():Int32 := { @return f(1); };\n");
+    AnalyzedHir analyzed("f(x):Int32 := { return x; };\n"
+                         "@main():Int32 := { return f(1); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
 
     FunctionBinding binding = analyze(analyzed);
@@ -77,9 +77,9 @@ TEST_F(UsageFixture, ObservedParameterLeavesCandidates) {
 
 // Функция, переданная как значение (адрес/захват/аргумент), не наблюдаема по сайтам вызова.
 TEST_F(UsageFixture, FunctionPassedAsValueIsNotAdmitted) {
-    AnalyzedHir analyzed("f(x):Int32 := { @return 1; };\n"
-                         "apply(g):Int32 := { @return 1; };\n"
-                         "@main():Int32 := { @return apply(f); };\n");
+    AnalyzedHir analyzed("f(x):Int32 := { return 1; };\n"
+                         "apply(g):Int32 := { return 1; };\n"
+                         "@main():Int32 := { return apply(f); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
 
     FunctionBinding binding = analyze(analyzed);
@@ -92,7 +92,7 @@ TEST_F(UsageFixture, FunctionPassedAsValueIsNotAdmitted) {
 // политики и отклоняет группу.
 TEST_F(UsageFixture, OpaqueCppBodyIsDetectedAndRejectsTheGroup) {
     AnalyzedHir analyzed("f(x):Int32 := { {% return 1; %} };\n"
-                         "@main():Int32 := { @return f(1); };\n");
+                         "@main():Int32 := { return f(1); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
 
     FunctionBinding binding = analyze(analyzed);
@@ -106,9 +106,9 @@ TEST_F(UsageFixture, OpaqueCppBodyIsDetectedAndRejectsTheGroup) {
 // `resolvedDecl` callee на цель (алиас собственной C++-функции не эмитит). Пропуск сайта здесь
 // молча терял бы специализацию.
 TEST_F(UsageFixture, CallThroughNameAliasObservesTheTargetSite) {
-    AnalyzedHir analyzed("f(x):Int32 := { @return 1; };\n"
+    AnalyzedHir analyzed("f(x):Int32 := { return 1; };\n"
                          "g :- f;\n"
-                         "@main():Int32 := { @return g(1); };\n");
+                         "@main():Int32 := { return g(1); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
 
     FunctionBinding binding = analyze(analyzed);
@@ -120,9 +120,9 @@ TEST_F(UsageFixture, CallThroughNameAliasObservesTheTargetSite) {
 // `...` (Fill) материализует ОДИН узел вызова в нескольких позициях. Сайт — узел-вхождение,
 // поэтому в факте он ОДИН: повторная запись нарушила бы контракт `addSiteUnit` (ровно одна запись).
 TEST_F(UsageFixture, RepeatedCallNodeIsOneSite) {
-    AnalyzedHir analyzed("f(x):Int32 := { @return 1; };\n"
-                         "outer(a, b):Int32 := { @return 1; };\n"
-                         "@main():Int32 := { @return outer(... f(1) ...); };\n");
+    AnalyzedHir analyzed("f(x):Int32 := { return 1; };\n"
+                         "outer(a, b):Int32 := { return 1; };\n"
+                         "@main():Int32 := { return outer(... f(1) ...); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
 
     FunctionBinding binding = analyze(analyzed);

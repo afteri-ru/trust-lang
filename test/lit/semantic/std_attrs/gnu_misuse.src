@@ -2,19 +2,19 @@
 
 # GNU-атрибуты: значения и взаимоисключения проверяются семантикой до кодогена.
 @[visibility("bogus")@] f():Int32 := { 0 };
-# CHECK: error: attribute '@[visibility]' argument must be one of 'default', 'hidden', 'protected', 'internal' (got 'bogus')
+# CHECK: error: attribute '@[visibility@]' argument must be one of 'default', 'hidden', 'protected', 'internal' (got 'bogus')
 
 @[aligned(3)@] y:Int32 := 0;
-# CHECK: error: attribute '@[aligned]' requires a positive power-of-two byte count (got '3')
+# CHECK: error: attribute '@[aligned@]' requires a positive power-of-two byte count (got '3')
 
 @[section("")@] z:Int32 := 0;
-# CHECK: error: attribute '@[section]' requires a non-empty string argument
+# CHECK: error: attribute '@[section@]' requires a non-empty string argument
 
 @[always_inline@] @[noinline@] g():Int32 := { 0 };
-# CHECK: error: attributes '@[always_inline]' and '@[noinline]' are mutually exclusive on the same declaration
+# CHECK: error: attributes '@[always_inline@]' and '@[noinline@]' are mutually exclusive on the same declaration
 
 : @[packed@] @[aligned(16)@] Both ::= :Struct{ a:Int32 := _; };
-# CHECK: error: attributes '@[packed]' and '@[aligned]' are mutually exclusive on the same declaration
+# CHECK: error: attributes '@[packed@]' and '@[aligned@]' are mutually exclusive on the same declaration
 
 : @[hot@] HotType ::= :Struct{ a:Int32 := _; };
-# CHECK: error: attribute '@[hot]' does not apply to a type declaration
+# CHECK: error: attribute '@[hot@]' does not apply to a type declaration

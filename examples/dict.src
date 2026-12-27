@@ -52,6 +52,6 @@
     # Print the entire dictionary
     @print("{}\n", d);
 
-    @return 0;
+    return 0;
 }
 

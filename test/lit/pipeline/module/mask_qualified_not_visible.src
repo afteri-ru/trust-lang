@@ -6,13 +6,13 @@
 
 //--- main.src
 \lib(ns::f);
-@main():Int32 := { @return ns::g(); };
+@main():Int32 := { return ns::g(); };
 
 //--- lib.src
 \lib;
 ns:: {
-    f():Int32 := { @return 1; };
-    g():Int32 := { @return 2; };
+    f():Int32 := { return 1; };
+    g():Int32 := { return 2; };
 };
 
 # CHECK: error: undefined name 'ns::g'

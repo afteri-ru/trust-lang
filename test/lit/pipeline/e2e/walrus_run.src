@@ -11,7 +11,7 @@
     x : Int32 := 5;
     r := (n := x + 1) + n;
     @print("r={} n={}", r, n);
-    @return 0;
+    return 0;
 }
 
 # GEN: walrus_run_main_(

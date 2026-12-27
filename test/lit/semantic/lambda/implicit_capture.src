@@ -3,6 +3,6 @@
 # Неявный захват `[=]` — точная диагностика (только явный список имён).
 @main() := {
     z := 1;
-    g := [=](x : Int32) : Int32 { @return x; };
+    g := [=](x : Int32) : Int32 { return x; };
 }
 # CHECK: error: implicit capture '[=]' is not supported; list the captured names explicitly

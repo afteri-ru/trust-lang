@@ -10,10 +10,6 @@ find_program(BISON_EXECUTABLE NAMES bison REQUIRED)
 # безымянный `lit` есть не всегда.
 find_program(LIT_EXECUTABLE NAMES lit lit-${CLANG_VERSION} REQUIRED
     HINTS "/usr/lib/llvm-${CLANG_VERSION}/bin" "/usr/local/lib/llvm-${CLANG_VERSION}/bin")
-# FileCheck is required by every lit test (%FileCheck); checked here so a missing tool is a
-# configuration error, not a failure deep inside the lit run (AGENTS.md §10).
-find_program(TRUST_FILECHECK_EXECUTABLE NAMES FileCheck FileCheck-${CLANG_VERSION} REQUIRED
-    HINTS "/usr/lib/llvm-${CLANG_VERSION}/bin" "/usr/local/lib/llvm-${CLANG_VERSION}/bin" "/usr/bin")
 
 # -- Required libraries --
 find_package(PkgConfig REQUIRED)
@@ -56,10 +52,17 @@ set_target_properties(msgpack-c-static PROPERTIES
 # -- LLVM (for MD5/ArrayRef utilities) --
 list(APPEND CMAKE_PREFIX_PATH "/usr/lib/llvm-${CLANG_VERSION}/lib/cmake")
 find_package(LLVM REQUIRED CONFIG)
-# Clang libraries are used by the LLVM backend facade (name mangling via MangleContext).
-find_package(Clang REQUIRED CONFIG)
-# C driver used as the linker for LLVM-backend objects (stages: EmitObject -> Link).
-find_program(TRUST_LLVM_LINKER NAMES clang-${CLANG_VERSION} clang cc gcc REQUIRED)
+# Clang libraries and the object linker are needed ONLY by the native LLVM backend facade
+# (name mangling via MangleContext; EmitObject -> Link). Enabled with TRUST_BUILD_LLVM_BACKEND;
+# LLVM itself stays a build dependency (MD5/ArrayRef/target parser used outside the backend).
+if(TRUST_BUILD_LLVM_BACKEND)
+    find_package(Clang REQUIRED CONFIG)
+    # C driver used as the linker for LLVM-backend objects (stages: EmitObject -> Link).
+    find_program(TRUST_LLVM_LINKER NAMES clang-${CLANG_VERSION} clang cc gcc REQUIRED)
+else()
+    # Left empty: the generated trust/llvm_runtime.h is unused when the backend is not built.
+    set(TRUST_LLVM_LINKER "")
+endif()
 
 # -- GMP interface target --
 add_library(gmp_interface INTERFACE)

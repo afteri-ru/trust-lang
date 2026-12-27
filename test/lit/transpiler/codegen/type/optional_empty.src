@@ -1,17 +1,17 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Пустое значение Optional-цели в кодогене: `@return _;`, `:Optional<T> := _;`, `x = _;` → `std::nullopt`.
+# Пустое значение Optional-цели в кодогене: `return _;`, `:Optional<T> := _;`, `x = _;` → `std::nullopt`.
 \std();
 
-maybe(c: Char): Optional<Char> := { if (c == :Char(120)) { @return c; }; @return _; };
+maybe(c: Char): Optional<Char> := { if (c == :Char(120)) { return c; }; return _; };
 
-voidf(): Void := { @return; };
+voidf(): Void := { return; };
 
 @main(): Int32 := {
     e : Optional<Int32> := _;
     g : Optional<Int32> := 3;
     g = _;
-    @return 0;
+    return 0;
 };
 
 # CHECK: std::optional<char> maybe(char c)

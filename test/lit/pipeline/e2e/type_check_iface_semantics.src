@@ -4,10 +4,10 @@
 # `<~` (нестрогая) — все методы с приведением типов (возврат ковариантен, параметры контравариантны);
 # `<~~` (строгая) — ровно эти методы, точное соответствие сигнатур.
 \std();
-:ReqS ::= :Class{ f(x:Int16):Int32 := { @return 1; }; };
-:Wide ::= :Class{ f(x:Int32):Int32 := { @return 2; }; };
-:IV ::= :Class{ v():Int32 := { @return 3; }; };
-:Extra ::= :Class{ v():Int32 := { @return 4; }; w():Int32 := { @return 5; }; };
+:ReqS ::= :Class{ f(x:Int16):Int32 := { return 1; }; };
+:Wide ::= :Class{ f(x:Int32):Int32 := { return 2; }; };
+:IV ::= :Class{ v():Int32 := { return 3; }; };
+:Extra ::= :Class{ v():Int32 := { return 4; }; w():Int32 := { return 5; }; };
 
 @main():Int32 := {
   w := :Wide();
@@ -16,7 +16,7 @@
   @print("strict_conv={}\n", w <~~ :ReqS);
   @print("loose_extra={}\n", e <~ :IV);
   @print("strict_extra={}\n", e <~~ :IV);
-  @return 0;
+  return 0;
 }
 
 # GEN: type_check_iface_semantics_main_(

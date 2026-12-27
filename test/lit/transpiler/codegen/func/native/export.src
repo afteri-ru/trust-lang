@@ -1,6 +1,6 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# @[export("name")] — C-ABI-экспорт: trust-имя (source) сохраняется; символ `name` публикуется
+# @[export("name")@] — C-ABI-экспорт: trust-имя (source) сохраняется; символ `name` публикуется
 # `asm`-меткой (без обёртки). Имя с `::` — прежний C++-linkage (namespace-переименование).
 @[export("fib")@] fib(n:Int32):Int32 := { return n; };
 

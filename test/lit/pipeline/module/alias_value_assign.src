@@ -9,7 +9,7 @@
 //--- main.src
 \lib(v);
 a :- v;
-@main():Int32 := { a = 3; @return v - 3; };
+@main():Int32 := { a = 3; return v - 3; };
 
 //--- lib.src
 \lib;

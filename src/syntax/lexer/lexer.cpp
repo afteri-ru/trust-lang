@@ -3,10 +3,22 @@
 #include "syntax/util/diag.hpp"
 #include "syntax/util/sigil_option.hpp"
 #include "diag/base_diags.hpp"
+#include "utils/error.hpp"
+#include "utils/strings/strings_escape.hpp"
 
 #include <optional>
+#include <string>
 
 namespace trust {
+
+void Scanner::reportLexerError(trust::syntax::ErrorId id, const trust::MapperRange& range) {
+    m_ctx.diag().reportError(id, range);
+}
+
+void Scanner::reportLexerError(trust::syntax::ErrorId id, const trust::MapperRange& range, std::string_view message) {
+    EXPECT(!message.empty() && "reportLexerError: message is required for a variadic diagnostic");
+    m_ctx.diag().reportError(id, range, std::string(message));
+}
 
 Scanner::Scanner(trust::ParserServices ctx, trust::MapperFile src, std::size_t skipPrefix)
 : TrustFlexLexer(nullptr, &std::cout)
@@ -170,6 +182,36 @@ TermPtr Scanner::buildStringLiteralTerm(TermID id, parser::token_type tok, const
     auto src = m_ctx.source().source(m_srcIdx);
     const int idx = static_cast<int>(text - src.data());
     trust::MapperRange rng(m_srcIdx, idx + 1, idx + len + 1);
+    // Валидация escape-последовательностей (единый разбор `parseCppStringEscape`): неизвестная
+    // или оборванная последовательность и недопустимая кодовая точка — ошибка лексера с локацией.
+    const std::string_view body(text, static_cast<std::size_t>(len));
+    for (std::size_t i = 0; i < body.size(); ++i) {
+        if (body[i] != '\\') {
+            continue;
+        }
+        if (i + 1 < body.size() && body[i + 1] == '\n') {
+            ++i; // line continuation LF
+            continue;
+        }
+        if (i + 2 < body.size() && body[i + 1] == '\r' && body[i + 2] == '\n') {
+            i += 2; // line continuation CRLF
+            continue;
+        }
+        const std::optional<utils::CppStringEscape> esc = utils::parseCppStringEscape(body, i);
+        if (!esc.has_value()) {
+            const std::size_t escLen = (i + 1 < body.size()) ? 2 : 1;
+            const trust::MapperRange escRange(m_srcIdx, idx + 1 + static_cast<int>(i), idx + 1 + static_cast<int>(i + escLen));
+            m_ctx.diag().reportError(trust::syntax::ErrorId::LexerError, escRange,
+                                     std::string("invalid escape sequence in string literal: '") + std::string(body.substr(i, escLen)) + "'");
+            ++i;
+            continue;
+        }
+        if (esc->kind == utils::CppStringEscape::Kind::kCodePoint && (esc->value > 0x10FFFF || (esc->value >= 0xD800 && esc->value <= 0xDFFF))) {
+            const trust::MapperRange escRange(m_srcIdx, idx + 1 + static_cast<int>(i), idx + 1 + static_cast<int>(esc->next));
+            reportLexerError(trust::syntax::ErrorId::LexerError, escRange, "invalid Unicode code point in escape sequence");
+        }
+        i = esc->next - 1;
+    }
     if (!HasLineContinuation(text, len)) {
         // без склеек - терм view в исходник (без копии, round-trip не меняется)
         return Term::Create(id, tok, text, static_cast<size_t>(len), rng);

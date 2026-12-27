@@ -6,6 +6,6 @@ f(x:Int8):None := %foo...;
 f(x:Byte):None := %foo...;
 @main() := {
     f(1:Int8);
-    @return 0;
+    return 0;
 }
 # CHECK: error: overloaded native function 'f' is not supported

@@ -24,8 +24,10 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <string>
+#include <type_traits>
 #if __cplusplus >= 201703L
 #include <string_view>
 #endif
@@ -43,6 +45,59 @@ struct EnumMember {
     const char* name;
 };
 
+// Общие поисковые примитивы по таблице `EnumMember[N]` — ЕДИНСТВЕННЫЙ владелец логики поиска
+// (используется и обёрткой `trust::Enum`, и helpers CPlain-перечислений; сгенерированный код
+// передаёт только данные kMembers).
+template <typename ValueT, std::size_t N>
+std::size_t enumMemberIndexByName(const EnumMember<ValueT> (&members)[N], const char* name) noexcept {
+    for (std::size_t i = 0; i < N; ++i) {
+        if (std::strcmp(members[i].name, name) == 0) {
+            return i;
+        }
+    }
+    return N;
+}
+
+template <typename ValueT, std::size_t N>
+std::size_t enumMemberIndexByValue(const EnumMember<ValueT> (&members)[N], ValueT v) noexcept {
+    for (std::size_t i = 0; i < N; ++i) {
+        if (members[i].value == v) {
+            return i;
+        }
+    }
+    return N;
+}
+
+template <typename ValueT, std::size_t N>
+constexpr std::int64_t enumCount(const EnumMember<ValueT> (&)[N]) noexcept {
+    return static_cast<std::int64_t>(N);
+}
+
+// CPlain-перечисление (обычный C++ enum): lookup/печать по таблице kMembers — логика ОДИН раз здесь.
+template <typename E, typename ValueT, std::size_t N>
+E enumFromName(const EnumMember<ValueT> (&members)[N], const std::string& name) {
+    const std::size_t idx = enumMemberIndexByName(members, name.c_str());
+    if (idx < N) {
+        return static_cast<E>(members[idx].value);
+    }
+    throw std::runtime_error("trust::Enum: no member named '" + name + "'");
+}
+
+template <typename E, typename ValueT, std::size_t N>
+E enumFromValue(const EnumMember<ValueT> (&members)[N], ValueT v) {
+    const std::size_t idx = enumMemberIndexByValue(members, v);
+    if (idx < N) {
+        return static_cast<E>(members[idx].value);
+    }
+    throw std::runtime_error("trust::Enum: no member with the given value");
+}
+
+template <typename E, typename ValueT, std::size_t N>
+std::string enumNameOf(const EnumMember<ValueT> (&members)[N], E v, const char* fallback) {
+    const std::size_t idx = enumMemberIndexByValue(members, static_cast<ValueT>(v));
+    return idx < N ? std::string(members[idx].name) : std::string(fallback);
+}
+
 // ValueT - тип значений членов (Color.Value); N - число членов; Self - производная структура
 // (CRTP), предоставляющая `static inline const EnumMember<ValueT> kMembers[N]` и `static const`
 // константы-члены.
@@ -57,6 +112,14 @@ struct Enum {
     constexpr Enum(Value v, std::size_t o)
     : value(v)
     , ordinal(o) {}
+
+    // Неявное приведение к типу значения (только для integral Value): позволяет членам
+    // enum быть константными метками `case Color::RED:` (условие switch — лежащий тип
+    // значения/сам enum). Для нелитеральных Value (строки/Rational) оператор отсутствует.
+    template <typename V = Value, typename = typename std::enable_if<std::is_integral<V>::value>::type>
+    constexpr operator V() const noexcept {
+        return value;
+    }
 
     // Сравнение ПО ЗНАЧЕНИЮ членов (value), а не по позиции (ordinal). Типобезопасность
     // (сравниваются только однотипные enum) проверяется анализатором. Операторы условно
@@ -119,10 +182,9 @@ struct Enum {
     // (перехватываемый {| ... |}). Не constexpr: Self::kMembers может содержать не-литеральные типы
     // (Rational), инициализируемые в рантайме; поэтому поиск выполняется во время выполнения.
     static Self fromName(const char* name) {
-        for (std::size_t i = 0; i < N; ++i) {
-            if (std::strcmp(Self::kMembers[i].name, name) == 0) {
-                return Self{Self::kMembers[i].value, i};
-            }
+        const std::size_t idx = enumMemberIndexByName(Self::kMembers, name);
+        if (idx < N) {
+            return Self{Self::kMembers[idx].value, idx};
         }
         throw std::runtime_error(std::string("trust::Enum: no member named '") + name + "'");
     }
@@ -133,10 +195,9 @@ struct Enum {
     // Поиск члена ПО ЗНАЧЕНИЮ (из таблицы Self::kMembers) → член (Self). Не найден → std::runtime_error
     // (перехватываемый {| ... |}; тихого default нет - множество значений замкнуто на члены).
     static Self fromValue(Value v) {
-        for (std::size_t i = 0; i < N; ++i) {
-            if (Self::kMembers[i].value == v) {
-                return Self{Self::kMembers[i].value, i};
-            }
+        const std::size_t idx = enumMemberIndexByValue(Self::kMembers, v);
+        if (idx < N) {
+            return Self{Self::kMembers[idx].value, idx};
         }
         throw std::runtime_error("trust::Enum: no member with the given value");
     }

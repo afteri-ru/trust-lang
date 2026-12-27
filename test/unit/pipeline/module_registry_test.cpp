@@ -102,7 +102,7 @@ TEST_F(ModuleRegistryTest, InterfaceFactsSetGetHas) {
 }
 
 // Аксессоры выдают ссылки внутрь записей: загрузка следующих модулей не должна их
-// инвалидировать (R1: невладеющая ссылка действительна в объявленном scope).
+// инвалидировать ([fact.owner]: невладеющая ссылка действительна в объявленном scope).
 TEST_F(ModuleRegistryTest, InterfaceFactsReferenceSurvivesModuleGrowth) {
     const auto first = reg.getOrLoad("first");
     ModuleInterfaceFacts facts;

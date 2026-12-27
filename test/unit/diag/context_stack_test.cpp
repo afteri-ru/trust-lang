@@ -26,7 +26,7 @@ MapperRange pointAt(Context& ctx, MapperFile file, int line) {
 
 } // namespace
 
-// R30/R50: диагностика внутри инстанциации/раскрытия сопровождается цепочкой Notes от внутреннего
+// [diag.context-stack-owner]/[diag.expansion-provenance]: диагностика внутри инстанциации/раскрытия сопровождается цепочкой Notes от внутреннего
 // кадра к внешнему; владелец стека — движок диагностики (diag).
 TEST(DiagContextStack, NotesFollowErrorInInnerToOuterOrder) {
     Context ctx;
@@ -59,7 +59,7 @@ TEST(DiagContextStack, ScopeIsBalancedAndEmptyAfterDestruction) {
     EXPECT_TRUE(ctx.diag().contextEmpty());
 }
 
-// R30/R31: report() отдаёт указатель на запись, к которой затем прикрепляется fixit. Добавление
+// [diag.context-stack-owner]/[diag.single-model]: report() отдаёт указатель на запись, к которой затем прикрепляется fixit. Добавление
 // Note-кадров контекста не должно инвалидировать этот указатель (стабильные адреса записей).
 TEST(DiagContextStack, ReturnedEntrySurvivesContextNotesForFixit) {
     Context ctx;

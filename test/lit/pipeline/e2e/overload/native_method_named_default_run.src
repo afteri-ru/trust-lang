@@ -1,0 +1,21 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: printf '#pragma once\n#include <cstdint>\nstruct NCalc { int32_t add(int32_t a, int32_t b) const { return a * 10 + b; } };\n' > $TD/ncalc.hpp
+# RUN: %run-if-full '%trust -q --temp-dir $TD --options "-I$TD" -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out && %FileCheck %s <%t.out'
+#
+# Native-метод: именованные аргументы, default и зависимый default.
+\std();
+@[include("<ncalc.hpp>")@]
+NCalc ::- %NCalc {
+    .add^(a: Int32, b: Int32 = a + 1): Int32 := ...;
+};
+
+@main(): Int32 := {
+    c : NCalc := NCalc();
+    @print("{} {} {}\n", c.add(.b = 2, .a = 1), c.add(3), c.add(.b = 5, .a = 4));
+    return 0;
+}
+
+# GEN: trust_default_
+# CHECK: 12 34 45

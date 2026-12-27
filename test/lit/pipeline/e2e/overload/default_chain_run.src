@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out && %FileCheck %s <%t.out'
+#
+# Цепочка default: каждый следующий default ссылается на предыдущий параметр.
+\std();
+f(a: Int32, b: Int32 = a + 1, c: Int32 = b + 2): Int32 := { return c; };
+@main(): Int32 := {
+    @print("{} {} {}\n", f(1), f(.a = 5, .b = 7), f(.c = 9, .a = 5));
+    return 0;
+}
+# GEN: trust_default_
+# CHECK: 4 9 9

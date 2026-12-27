@@ -1,3 +1,4 @@
+#include "semantic/core/type_materialization.hpp"
 #include "semantic/diag.hpp"
 
 // Резолв типов, ключей их регистрации, модульных ссылок и runtime-символов.
@@ -8,6 +9,7 @@
 #include "semantic/typer/type_inference.hpp"
 #include "semantic/typer/template_param.hpp"
 #include "semantic/typer/type_set.hpp"
+#include "semantic/typer/bound_extensions.hpp"
 #include "semantic/ref/ref_qualifiers.hpp"
 #include "semantic/ref/stack_check.hpp"
 #include "attrs/attr.hpp"
@@ -66,8 +68,15 @@ std::optional<std::int64_t> foldIntConstant(const AstNodeBase& node) {
         }
         return static_cast<std::int64_t>(value);
     }
-    case ParserToken::Kind::ArgNode: {
-        const auto& arg = static_cast<const ArgNode&>(node);
+    case ParserToken::Kind::DictElement:
+    case ParserToken::Kind::EnumMember:
+    case ParserToken::Kind::VariantMember: {
+        const auto& arg = static_cast<const ElementMember&>(node);
+        return arg.m_value ? foldIntConstant(*arg.m_value) : std::nullopt;
+    }
+    case ParserToken::Kind::PositionalArgument:
+    case ParserToken::Kind::NamedArgument: {
+        const auto& arg = static_cast<const CallArgument&>(node);
         return arg.m_value ? foldIntConstant(*arg.m_value) : std::nullopt;
     }
     case ParserToken::Kind::MathOp: {
@@ -195,10 +204,10 @@ void TypeResolution::pushFuncTemplateParamScope(const FuncDecl& func_node) const
     std::vector<std::pair<std::string, TypeId>> params;
     params.reserve(func_node.m_templateParams->size());
     for (const auto& p : *func_node.m_templateParams) {
-        if (!p || !p->is<ArgNode>()) {
+        if (!p || !p->is<TemplateParam>()) {
             continue;
         }
-        const auto& binder = static_cast<const ArgNode&>(*p);
+        const auto& binder = static_cast<const TemplateParam&>(*p);
         // Value-параметр (`<N:Int32>`) — НЕ типовой: его имя в скоупе типов не регистрируется
         // (значением он становится отдельным символом в скоупе тела функции).
         if (semantic::valueTemplateParamType(*this, binder).has_value()) {
@@ -234,9 +243,9 @@ std::optional<TypeId> TypeResolution::resolveTupleAnnotation(const IdentType& it
             std::string ename;
             if (p->kind() == ParserToken::Kind::TypeName) {
                 et = resolveTypeRef(*p).value_or(INVALID_TYPE_ID); // позиционный тип-параметр :Rational
-            } else if (p->kind() == ParserToken::Kind::ArgNode) {
-                // Именованный параметр `sum:Rational` -> ArgNode(name, type).
-                const auto& pd = static_cast<const ArgNode&>(*p);
+            } else if (p->is<Parameter>()) {
+                // Именованный параметр `sum:Rational` -> Parameter(name, type).
+                const auto& pd = static_cast<const Parameter&>(*p);
                 ename = std::string(pd.text());
                 if (pd.m_type) {
                     et = resolveTypeRef(*pd.m_type).value_or(INVALID_TYPE_ID);
@@ -276,7 +285,7 @@ std::optional<TypeId> TypeResolution::resolveRefAnnotation(const AstNodeBase& ty
     if (!pointee.has_value() || *pointee == INVALID_TYPE_ID) {
         return INVALID_TYPE_ID;
     }
-    // Квалификаторы pointee (`^`/`@[const]` на имени pointee, напр. `&*^Int32`) материализованы
+    // Квалификаторы pointee (`^`/`@[const@]` на имени pointee, напр. `&*^Int32`) материализованы
     // в IdentType::resolvedState, а `resolveTypeRef` возвращает identity без qualifier-байта.
     // Переносим const в ref-тип, иначе он теряется (`getTypeId()`).
     QualType pointeeState = QualType::fromTypeId(*pointee);
@@ -305,8 +314,14 @@ std::optional<TypeId> TypeResolution::resolveTypeRef(const AstNodeBase& type_nod
     // квалификаторы и не дублирует диагностику.
     if (type_node.kind() == ParserToken::Kind::TypeName) {
         const auto& it = static_cast<const IdentType&>(type_node);
-        if (it.resolvedState.isValid() && it.resolvedTypeId.isValid()) {
+        // Материализованная identity — достаточный кэш (resolvedState может отсутствовать,
+        // если у аннотации нет квалификаторов). Повторный резолв после выхода из скоупа
+        // (namespace-контекст уже потерян) обязан вернуть тот же тип, а не переспрашивать имя.
+        if (it.resolvedTypeId.isValid()) {
             return it.resolvedTypeId;
+        }
+        if (it.resolvedState.isValid()) {
+            return it.resolvedState.getTypeId();
         }
     }
     const std::optional<TypeId> resolved = resolveTypeRefImpl(type_node);
@@ -329,7 +344,20 @@ std::optional<TypeId> TypeResolution::resolveTypeRef(const AstNodeBase& type_nod
 }
 
 QualType TypeResolution::applyAnnotationQualifiers(QualType base, const AstNodeAttr& node, MapperRange range, TypeId* deleterOutsideType) const {
-    return applyDeclarationQualifiers(m_ctx, *this, base, node, range, deleterOutsideType);
+    return applyDeclarationQualifiers(m_ctx, *this, base, node, range, deleterOutsideType, /*nestOnRef=*/true);
+}
+
+bool TypeResolution::resolveAnnotationWithDiagnostic(const AstNodeBase& type_node, TypeId& out) const {
+    const std::optional<TypeId> resolved = resolveTypeRef(type_node);
+    if (!resolved.has_value()) {
+        m_ctx.diag().reportError(semantic::ErrorId::SemanticTypeNot, type_node.range(), std::string(requiredText(type_node)));
+        m_ctx.diag().reportNote(type_node.range(),
+                                "imports are not transitive: add the module that declares the type (for a standard type, e.g. '\\\\stdcpp\\\\string();')");
+        out = INVALID_TYPE_ID;
+        return false;
+    }
+    out = *resolved;
+    return out != INVALID_TYPE_ID;
 }
 
 void TypeResolution::reportAmbiguousName(const AstNodeBase& node, std::string_view name, const std::vector<ModuleIndex>& candidates,
@@ -341,8 +369,7 @@ void TypeResolution::reportAmbiguousName(const AstNodeBase& node, std::string_vi
         }
         modules.append(moduleLabel(index));
     }
-    const std::string hint = candidates.empty() ? std::string(name) : utils::qualifyTrustName(moduleLabel(candidates.front()), name);
-    m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticAmbiguous, node.range(), what, name, modules, hint);
+    m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticAmbiguous, node.range(), what, name, modules);
 }
 
 void TypeResolution::recordTypeName(const AstNodeBase& node, TypeId type_id) const {
@@ -352,7 +379,8 @@ void TypeResolution::recordTypeName(const AstNodeBase& node, TypeId type_id) con
     if (!node.is<IdentName>()) {
         return;
     }
-    node.as<IdentName>()->resolvedTypeId = type_id;
+    // D4/[fact.single-derivation]: единый вход материализации (`materializeResolvedTypeId`): ровно один раз, иначе ICE.
+    materializeResolvedTypeId(*node.as<IdentName>(), type_id);
 }
 
 TypeId TypeResolution::typeNameOfSymbol(const Symbol& sym) const {
@@ -408,18 +436,25 @@ std::optional<TypeId> TypeResolution::lookupTypeNameInRegistry(std::string_view 
     return std::nullopt;
 }
 
+std::optional<TypeId> TypeResolution::injectedClassNameType(std::string_view name) const {
+    if (name.empty() || name.find("::") != std::string_view::npos || !m_namespaces.insideTypeBody()) {
+        return std::nullopt;
+    }
+    const TypeId selfId = m_namespaces.currentTypeBodyId();
+    const std::string path = m_namespaces.namespacePath();
+    const std::size_t sep = path.rfind("::");
+    const std::string_view shortSelf = (sep == std::string::npos) ? std::string_view(path) : std::string_view(path).substr(sep + 2);
+    if (selfId != INVALID_TYPE_ID && name == shortSelf) {
+        return selfId;
+    }
+    return std::nullopt;
+}
+
 std::optional<TypeId> TypeResolution::lookupTypeName(std::string_view name) const {
     // Injected-class-name (C++): внутри тела типа имя САМОГО типа доступно как тип, даже если
-    // конструктор/член с тем же именем занял плоскую привязку (I-006). Короткое имя
-    // текущего типа — последний сегмент namespace-пути (creator-класс/record вносит его в путь).
-    if (!name.empty() && name.find("::") == std::string_view::npos && m_namespaces.insideTypeBody()) {
-        const TypeId selfId = m_namespaces.currentTypeBodyId();
-        const std::string path = m_namespaces.namespacePath();
-        const std::size_t sep = path.rfind("::");
-        const std::string_view shortSelf = (sep == std::string::npos) ? std::string_view(path) : std::string_view(path).substr(sep + 2);
-        if (selfId != INVALID_TYPE_ID && name == shortSelf) {
-            return selfId;
-        }
+    // конструктор/член с тем же именем занял плоскую привязку (I-006).
+    if (const auto selfId = injectedClassNameType(name); selfId.has_value()) {
+        return selfId;
     }
     if (const Symbol* s = m_symbols.resolve(name);
         s != nullptr && s->decl != nullptr && isTypeDeclKind(s->decl->kind()) && s->type.getTypeId() != INVALID_TYPE_ID) {
@@ -428,13 +463,13 @@ std::optional<TypeId> TypeResolution::lookupTypeName(std::string_view name) cons
     return lookupTypeNameInRegistry(name);
 }
 
-std::optional<TypeId> TypeResolution::resolveTemplateArgNode(const AstNodeBase& arg) const {
+std::optional<TypeId> TypeResolution::resolveTemplateArgument(const AstNodeBase& arg) const {
     switch (arg.kind()) {
     case ParserToken::Kind::TypeName:
     case ParserToken::Kind::RefMakeExpr:
     case ParserToken::Kind::RefTakeExpr: {
         const std::optional<TypeId> base = resolveTypeRef(arg);
-        // Квалификаторы аннотации (`@[reftype(...)]`, const, policy) материализованы в
+        // Квалификаторы аннотации (`@[reftype(...)@]`, const, policy) материализованы в
         // `IdentType::resolvedState`, а `resolveTypeRef` возвращает базовую identity (для проверок,
         // которым нужен pointee). Типовой АРГУМЕНТ контейнера/шаблона обязан нести ПОЛНЫЙ вид:
         // иначе `Vector<@[reftype("shared")@] A>` терял бы shared у элемента (`std::vector<A>`).
@@ -458,10 +493,10 @@ std::optional<TypeId> TypeResolution::resolveTemplateArgNode(const AstNodeBase& 
             return s->type.getTypeId();
         }
         const std::optional<TypeId> resolved = lookupTypeName(name);
-        // Аннотация типового аргумента может нести квалификаторы (`@[reftype(...)]`, const):
+        // Аннотация типового аргумента может нести квалификаторы (`@[reftype(...)@]`, const):
         // голое имя `A` в `<...>` — узел `Ident`, поэтому применяем их здесь (как `resolveTypeRef`
         // для `TypeName`); иначе элемент контейнера терял бы ref-вид (`std::vector<A>` вместо
-        // `std::vector<trust::Shared<A>>`).
+        // `std::vector<std::shared_ptr<A>>`).
         if (resolved.has_value()) {
             if (const AstNodeAttr* attrNode = arg.as_attr(); attrNode != nullptr && hasDeclarationQualifiers(m_ctx.attrs(), attrNode)) {
                 const QualType qualified = applyAnnotationQualifiers(QualType::fromTypeId(*resolved), *attrNode, arg.range(), nullptr);
@@ -493,7 +528,7 @@ std::optional<TypeId> TypeResolution::resolveFunctionTypeAnnotation(const IdentT
         if (!argNode) {
             continue;
         }
-        const std::optional<TypeId> resolved = resolveTemplateArgNode(*argNode);
+        const std::optional<TypeId> resolved = resolveTemplateArgument(*argNode);
         if (!resolved.has_value() || *resolved == INVALID_TYPE_ID) {
             if (argNode->kind() == ParserToken::Kind::TypeName || argNode->kind() == ParserToken::Kind::Ident) {
                 m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownTypeArgumentIn, argNode->range(), requiredText(*argNode));
@@ -586,6 +621,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     // Inline-набор типов (`:(:A + :B)`) как ТИП: единый вход построения набора (`internTypeSet`).
     // Позиция значения — без структурных веток (`~~`/`<~` выражают границу/интерфейс, не значение).
     if (type_node.kind() == ParserToken::Kind::TypeSet) {
+        m_typeSetNodes.insert(&type_node);
         const std::optional<TypeId> set =
             semantic::internTypeSet(*this, m_registry, m_ctx.diag(), "", static_cast<const Sequence&>(type_node), /*allowStructural=*/false);
         // Возвращаем ЗНАЧЕНИЕ (INVALID при ошибке): причина уже выдана, generic «unknown type» не дублируем.
@@ -642,7 +678,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         return INVALID_TYPE_ID;
     }
     // Встроенный функциональный тип значения `:Function<:Ret, :P1, ..., :T...>` (return-first).
-    // `Function` — зарезервированное имя: без аргументов это ошибка, второй трактовки нет (R1).
+    // `Function` — зарезервированное имя: без аргументов это ошибка, второй трактовки нет ([fact.owner]).
     if (name == type_category::Function) {
         if (!it.isTemplate()) {
             m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticFunctionIsThe, type_node.range());
@@ -654,7 +690,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     // Встроенные структурные шаблоны: общий шаблонный путь ниже. Строки `:Str<...>` — единственное
     // ИНТЕРПРЕТИРУЕМОЕ исключение (семейство символа + дефолт аллокатора), поэтому имеют отдельную
     // ветку по IDENTITY маркера (не по строковому имени). `:Vector<...>`/`:Array<...>`/`:Optional<...>`/
-    // `std::pair<...>` — ОБЩИЙ путь (арность — факт `.src`-декларации, R37/R57).
+    // `std::pair<...>` — ОБЩИЙ путь (арность — факт `.src`-декларации, [target.facts-owner]/[naming.generic-vs-concrete]).
     if (it.isTemplate()) {
         auto& reg = m_registry;
         auto base = lookupTypeName(name);
@@ -681,7 +717,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                         continue;
                     }
                     TypeId at = INVALID_TYPE_ID;
-                    if (const std::optional<TypeId> resolvedArg = resolveTemplateArgNode(*a)) {
+                    if (const std::optional<TypeId> resolvedArg = resolveTemplateArgument(*a)) {
                         at = *resolvedArg;
                     }
                     if (at == INVALID_TYPE_ID) {
@@ -689,11 +725,11 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                         // константное выражение (`(1+2)`) → узел-значение (compile-time значение,
                         // не тип). Тип параметра известен из объявления шаблона.
                         if (a->kind() == ParserToken::Kind::IntLiteral) {
-                            // Канонический десятичный текст: `4`/`0x4`/`0b100` → один TypeId (R3).
+                            // Канонический десятичный текст: `4`/`0x4`/`0b100` → один TypeId ([fact.identity]).
                             args.push_back(reg.interner().getOrCreateTemplateValueType(canonicalIntegerLiteral(requiredText(*a))));
                             continue;
                         }
-                        if (a->kind() == ParserToken::Kind::ArgNode) {
+                        if (a->is<CallArgument>() || a->is<ElementMember>()) {
                             if (const std::optional<std::int64_t> folded = foldIntConstant(*a)) {
                                 // Уже канонический десятичный текст (std::to_string), общий с путь-литералом выше.
                                 args.push_back(reg.interner().getOrCreateTemplateValueType(std::to_string(*folded)));
@@ -747,17 +783,20 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                     return INVALID_TYPE_ID;
                 }
             }
-            // Арность и ГРАНИЦЫ типовых параметров (`<T:Bound>`) — ЕДИНЫЙ валидатор `validateTemplateArgs` (R2).
+            // Арность и ГРАНИЦЫ типовых параметров (`<T:Bound>`) — ЕДИНЫЙ валидатор `validateTemplateArgs` ([fact.single-derivation]).
             // Pack-аргументы record-шаблона отвергнуты выше → hasPackArg=false.
+            // [call.scope-aware-bounds]: границы проверяются в лексической области объявления шаблона (definition-site).
+            BoundExtensionScope templateScope(m_ctx.readTypes(), m_symbols, declarationNodeOf(*base));
+            const BoundFreeExtensionProvider templateProvider = templateScope.provider();
             const TemplateArgValidation check =
-                validateTemplateArgs(reg.read(), reg.read().store().templateParamsOf(*base), {}, args, /*hasPackArg=*/false);
+                validateTemplateArgs(reg.read(), reg.read().store().templateParamsOf(*base), {}, args, /*hasPackArg=*/false, &templateProvider);
             if (reportTemplateArgViolation(check, args.size())) {
                 return INVALID_TYPE_ID;
             }
-            // Контекст инстанциации (R30/R50): диагностики внутри (лимит глубины, цикл, подстановка
+            // Контекст инстанциации ([diag.context-stack-owner]/[diag.expansion-provenance]): диагностики внутри (лимит глубины, цикл, подстановка
             // полей) идут с цепочкой Notes «in instantiation of …» + точкой запроса. Стек — у
             // владельца диагностики (`diag`), а не в AST/узле.
-            // ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА шаблона (R59: `@[comptime] ok := K <op> :P;`): кандидат —
+            // ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА шаблона ([type-param.bound-single-clause]: `@[comptime@] ok := K <op> :P;`): кандидат —
             // типовой параметр → подставляем аргумент и вычисляем ЕДИНЫМ вычислителем отношений
             // (тело шаблона анализируется ОДИН раз с абстрактным параметром; здесь — пересчёт).
             if (const std::vector<TemplateCondition>& conditions = reg.templateConditionsOf(*base); !conditions.empty()) {
@@ -789,7 +828,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                     }
                     const TypeId candSub = getUnqualifiedType(substituteArg(condition.candidate));
                     const TypeId patSub = getUnqualifiedType(substituteArg(condition.pattern));
-                    const TypeRelationCheck check = evaluateTypeRelation(reg.read(), candSub, patSub, relation);
+                    const TypeRelationCheck check = evaluateTypeRelation(reg.read(), candSub, patSub, relation, &templateProvider);
                     if (!check.holds) {
                         m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoesNotSatisfy, it.range(),
                                                  std::format("a body condition of template '{}'", name),
@@ -811,7 +850,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         // Хвостовые опущенные аргументы заполняются ОБЪЯВЛЕННЫМИ дефолтами внутри
         // `getOrCreateNativeTemplateType` (единая точка в `types`).
         // ЕДИНАЯ валидация арности native-шаблона: арность — ФАКТ объявленных типовых параметров
-        // (`nativeTemplateParamsOf`, R1), не хардкод имён в компиляторе. Применяется ко ВСЕМ
+        // (`nativeTemplateParamsOf`, [fact.owner]), не хардкод имён в компиляторе. Применяется ко ВСЕМ
         // native-шаблонам (Vector/Array/Optional/pair/пользовательские). Строки `:Str` — ветка выше
         // (семейство+аллокатор); пакетные шаблоны фиксированную арность не объявляют → пропуск;
         // pack-аргумент в позиции — арность не проверяем.
@@ -822,14 +861,17 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
             }
             const auto& declaredParams = trend.store().nativeTemplateParamsOf(trend.store().desugaredTypeId(*base));
             const auto& declaredDefaults = trend.store().nativeTemplateDefaultsOf(trend.store().desugaredTypeId(*base));
-            // Арность (с учётом дефолтов `<Elem, Alloc = allocator<Elem>>`) и ГРАНИЦЫ — ЕДИНЫЙ валидатор (R2).
-            const TemplateArgValidation check = validateTemplateArgs(trend, declaredParams, declaredDefaults, args, hasPackArg);
+            // Арность (с учётом дефолтов `<Elem, Alloc = allocator<Elem>>`) и ГРАНИЦЫ — ЕДИНЫЙ валидатор ([fact.single-derivation]).
+            // [call.scope-aware-bounds]: definition-site провайдер из области объявления шаблона.
+            BoundExtensionScope templateScope(trend, m_symbols, declarationNodeOf(*base));
+            const BoundFreeExtensionProvider templateProvider = templateScope.provider();
+            const TemplateArgValidation check = validateTemplateArgs(trend, declaredParams, declaredDefaults, args, hasPackArg, &templateProvider);
             if (reportTemplateArgViolation(check, args.size())) {
                 return INVALID_TYPE_ID;
             }
         }
         // Общий нативный шаблон (`std::pair`, `Vector`/`Array` через алиас `:std::vector`/`:std::array`):
-        // идентичность — ЯЗЫКОВОЙ ключ (абстрактный шаблон `*base` + аргументы), НЕ C++-имя (R37/§3.C);
+        // идентичность — ЯЗЫКОВОЙ ключ (абстрактный шаблон `*base` + аргументы), НЕ C++-имя ([target.facts-owner]/§3.C);
         // C++-имя/include — целевые факты абстрактного шаблона (on-use). Унификация `std::vector<T>` ≡
         // `:Vector<T>` идёт через алиас `:std::vector ::- :Vector;` (в `.src`), без спец-ветки по cppTemplate.
         const TypeId instanceType = reg.interner().getOrCreateNativeTemplateType(*base, std::move(args));
@@ -960,10 +1002,10 @@ TypeId TypeResolution::buildFuncType(const FuncDecl& func_node) const {
         const size_t nparams = func_node.m_params->size();
         for (size_t i = 0; i < nparams; ++i) {
             const auto& p = (*func_node.m_params)[i];
-            if (!p || p->kind() != ParserToken::Kind::ArgNode) {
+            if (!p || !p->is<Parameter>()) {
                 continue;
             }
-            const auto& pd = static_cast<const ArgNode&>(*p);
+            const auto& pd = static_cast<const Parameter&>(*p);
             // Замыкающее многоточие ПРОТОТИПА (`f(a:Int32, ...)`) - «произвольное число аргументов
             // в последней позиции», а НЕ параметр: в paramTypes НЕ входит, кодируется variadicType
             // (= Any: тип не фиксирован). В C++ эмитится как чистая variadic-метка `...` (по AST).
@@ -1023,7 +1065,7 @@ TypeId TypeResolution::buildLambdaValueType(const FuncDecl& func_node) const {
         return signature;
     }
     // Generic-лямбда: НОМИНАЛЬНЫЙ closure-тип (именованный closure-класс с шаблонным operator() в C++).
-    // Устойчивая идентичность — `DeclId` лямбды (R23, назначается до семантики и переживает клон).
+    // Устойчивая идентичность — `DeclId` лямбды ([identity.declaration-determinism], назначается до семантики и переживает клон).
     const DeclId declId = func_node.declId();
     EXPECT(declId.isValid() && "generic lambda closure type requires a declaration id");
     return m_registry.interner().getOrCreateClosureType(signature, declId.value());
@@ -1067,7 +1109,7 @@ void TypeResolution::coerceTemplateCtor(AstNodeBase* init, TypeId target) const 
     }
     // Native-шаблон (Iterator<T>): цель - его инстанциация с тем же C++-шаблоном.
     if (reg.read().store().isNativeTemplateType(calleeType) && reg.read().store().isNativeTemplateType(target)) {
-        // Языковая идентичность (абстрактный шаблон `templateOf`, R37): совпадение abstract-шаблонов.
+        // Языковая идентичность (абстрактный шаблон `templateOf`, [target.facts-owner]): совпадение abstract-шаблонов.
         if (reg.read().store().nativeTemplateOwner(target) != reg.read().store().nativeTemplateOwner(calleeType)) {
             return;
         }
@@ -1076,16 +1118,20 @@ void TypeResolution::coerceTemplateCtor(AstNodeBase* init, TypeId target) const 
     }
 }
 
-bool TypeResolution::isRegisteredRuntimeSymbol(std::string_view name) const {
-    // Имя в trust-коде сопоставляется с ИСТОЧНИК-именем реестра (C++-символ отличается
-    // пространством имён, напр. `_print_` ↔ `trust::_print_`).
-    return findRuntimeSymbolBySourceName(name).has_value();
-}
-
-bool TypeResolution::isRegisteredIntrinsic(std::string_view name) const {
-    // Интринсик - не нативная функция: имя сопоставляется дословно (без '%').
-    // Функции контроля стека (`trust_stack_check*`) — тоже записи реестра интринсиков.
-    return findIntrinsicByName(name).has_value();
+const AstNodeBase* TypeResolution::declarationNodeOf(TypeId typeId) const {
+    if (typeId == INVALID_TYPE_ID) {
+        return nullptr;
+    }
+    const TypeReadModel trend = m_ctx.readTypes();
+    const TypeId raw = getUnqualifiedType(typeId);
+    DeclId id = trend.store().typeDeclarationId(raw);
+    if (!id.isValid()) {
+        id = trend.store().typeDeclarationId(trend.store().desugaredTypeId(raw));
+    }
+    if (!id.isValid()) {
+        return nullptr;
+    }
+    return m_ctx.declNodes().find(id);
 }
 
 const AstNodeBase* TypeResolution::trustTypeDeclOf(TypeId typeId) const {

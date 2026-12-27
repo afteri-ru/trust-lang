@@ -1,117 +1,147 @@
 ---
-title: Return, throwing and error handling
+title: Return, throwing and handling exceptions
 tags: [operators, errors, control-flow]
 weight: 50
 ---
 
-A sequence of statements ([code block](../syntax/#block)) can be terminated early at any point by a
-**control transfer**. The kind is given by the symbol spelling:
+A sequence of commands (a [code block](../syntax/concept/#block)) can be terminated early anywhere by
+**control transfer**. The kind is set by the symbol notation:
 
-| Kind | Form | Analog | C++ |
-|---|---|---|---|
-| return | `%| value |%` (with a name) | `return` | `return` / `co_return` |
-| throw | `%| value |%` (no name) | `throw` | `throw` |
-| rethrow | `%|%` | rethrow | `throw;` |
-| loop exit | `|>|` | `break` (forward, out of the loop) | `break` |
-| to loop start | `|<|` | `continue` (backward, to the start) | `continue` |
+| Kind | Notation | C++ analogue |
+|---|---|---|
+| return by label | `name %\| value \|%` | `return` / `co_return` |
+| exception (no label) | `%\| value \|%` | `throw value();` |
+| rethrow | `%\|%` | `throw;` |
+| loop exit | `\|>\|` | `break` (forward, out of the loop) |
+| to the loop start | `\|<\|` | `continue` (backward, to the start) |
 
-The transfer is a single operator `%| value |%`: if a **name** (the function/method label) is
-given, it is a return from the function; without a name it raises a **native** C++ exception (`throw`).
-A named transfer with no value (`%| _ |%`) is an empty (void) return; an unnamed transfer with no value
-is an error (a throw cannot be empty). To rethrow the current exception (C++ `throw;`) use the dedicated
-marker `%|%` (DSL `@throw;`), allowed only inside a `catch` branch.
-
-- **Coroutines** — yield `|^| v |^|` and await `|*| a |*|` (an operation on an awaitable/coroutine).
-  A function is a coroutine via its **attribute** `@[coroutine@]`, so `return` in a coroutine is
-  translated to `co_return` (there is no separate marker).
+The unified control-transfer operator is `%\| value \|%`: if a **label name** is given (a named code block or a function/method name),
+this generates the return operator. If no block label is given, a **native** C++ exception is thrown (`throw`).
 
 ## Named transfer: local jump and return {#named}
 
-Named [code blocks](../syntax/#block) act as local control-flow labels:
+Named [code blocks](../syntax/concept/#block) can also act as local transfer-of-control labels:
 
 - `block |>|` — **break** by the label `block` (exit the block);
-- `block |<|` — **continue** by the label (jump to the first instruction of the block).
+- `block |<|` — **continue** by the label (jump to the first statement of the block).
 
-The function body is a code block whose name equals the full function name. A return by the function
-label returns the result from it (`func_name %| value |%`); the DSL equivalent is `@return`.
+The body of a function is also a named code block whose name matches the full function name. A "return" transfer by the
+function label returns the result from it (`func_name %| value |%`) and corresponds to the ordinary `return`.
+
+## Exception model {#model}
+
+*TrustLang* exceptions are **native C++ exceptions**. The value is thrown "as is",
+so its dynamic type and hierarchy are the C++ hierarchy. Three properties follow:
+
+- **trust in C++**: an exception thrown by native C++ code is caught by a TrustLang `try`/`catch`
+  block; an exception thrown from TrustLang is caught by an ordinary C++ `catch(...)` in the same type;
+- **inheritance**: a `catch` by a base type catches subtypes, so catch branches are ordered from derived type to base type;
+- **no wrappers**: a rethrow (`throw;`) does not wrap the exception and the original C++ type goes out.
+
+```trust
+\std();
+
+MyErr ::= :Error {
+    errCode: Int32 := 0;
+    MyErr(c: Int32) := { errCode = c; };
+};
+
+fail(): Int32 := {
+    throw MyErr(42);           # (DSL) same as `%| MyErr(42) |%`
+};
+
+@main(): Int32 := {
+    try {
+        fail();
+    } catch(e: MyErr) {
+        @print("caught {}\n", e.errCode);
+    };
+    return 0;
+};
+```
 
 ## Catching exceptions (try/catch) {#catch}
 
-Thrown exceptions are caught by the block `{| ... |}`, which wraps the body in a native
-`try/catch`:
-
-- `{| body |}` — catch exceptions (like `try { ... } catch (...) { }`);
-
-The catch branches are given by the `catch` construct:
+Thrown exceptions are caught by the `{| ... |}` block, which wraps the body in native `try/catch`:
+Catch branches are given by the `catch` construct:
 
 - `catch(:T)` — catch by type without binding;
-- `catch(e:T)` — catch and bind the value to the local variable `e`;
+- `catch(e:T)` — catch binding the value as the local variable `e`;
 - `catch(_)` / `catch(...)` — catch any exception not caught earlier.
 
-> Typed exceptions are native C++ classes deriving from `:std::exception` (`std::exception`) or the base
-> `Error` (`std::runtime_error`). Catching by a base type also catches subtypes (C++ inheritance).
+A catch by a base type catches subtypes (C++ inheritance), so branches go from the derived
+type to the base type, and `catch(_)`/`catch(...)` is placed last:
 
 ```trust
-try {
-    %| :Error("boom") |%;
-} catch(e:Error) {
-    @print("{}\n", e.message());
+\std();
+
+@main(): Int32 := {
+    try {
+        throw :Error("boom", 7);
+    } catch(e:Error) {
+        @print("{} ({})\n", e.message(), e.code());
+    } catch(e:Exception) {
+        @print("{}\n", e.what());
+    } catch(_) {
+        @print("other\n");
+    } else {
+        @print("else\n");
+    };
+    return 0;
 };
 ```
 
-## `try` value (try as an expression) {#try-expr}
+In DSL form this looks familiar: `try { ... } catch(e:Error) { ... } catch(_) { ... } else { ... };`.
 
-`try` may appear on the right-hand side of an assignment; then its value is written to the target: the
-success path yields the value of the `try` body's tail, the exception path yields the value of the
-tail of the corresponding `catch` branch (or a synthesized branch if there are no explicit `catch`
-branches — the caught exception):
+### Throwing a native exception from TrustLang {#native-throw}
+
+`throw` with a native exception type produces an ordinary C++ `throw`; it is visible both from TrustLang and from external C++ code:
 
 ```trust
-r := try { f(); } catch(e:Error) { 0; };   # the value of f(), or 0 on exception
+
+\std();
+\\stdcpp\stdexcept();
+
+fail(n: Int32): Int32 := {
+    if (n < 0) { throw std::runtime_error("negative"); };
+    return n;
+};
 ```
+
+The generated C++ contains `throw std::runtime_error("negative")`, so an external C++
+`catch (const std::exception& e)` catches it in the original type.
 
 ## The `finally` block {#finally}
 
-After `try`/`catch`/`else` a `finally` block may be given; it runs on **any** exit from the
-try-construct — normal, `return`, `throw` or a named jump. In the base syntax the marker is `-->`
-**after** the block; the DSL form is `@finally { ... }`:
+After `try`/`catch`/`else` a `finally` block can be given, which runs on **any** exit from the
+try construct — normal, by `return`, by `throw` or by a named jump. In the base syntax the
+marker is `-->` **after** the block; the DSL form is `finally { ... }`:
 
-```python
-@try { A } catch(e:Error) { B } @finally { C };
-@try { A } @finally { C };
+```trust
+try { A } catch(e:Error) { B } finally { C };
+try { A } finally { C };
 ```
 
-`finally` differs from `else` by its first token: `else` is `,[...] -->`, `finally` is `-->`.
-`return`/`throw`/`break`/`continue` are forbidden in a `finally` body: an RAII guard cannot correctly
-perform an outer transfer, and a throw from a destructor during an active exception leads to
-`std::terminate`.
+In the body of `finally` `return`/`throw`/`break`/`continue` are forbidden: an RAII guard cannot correctly perform
+an outer jump, and an exception from a destructor during an active exception leads to `std::terminate`.
 
-## Typed errors (`@throw`, `Error`) {#typed}
+## Runtime errors, `@assert`/`@verify` and `throw` {#safety}
 
-`@throw e` is the DSL form of `%| e |%`; `@throw;` without an operand is a rethrow of the current
-exception (C++ `throw;`). The value is thrown **as is** (native type): the operand type MUST be an
-exception (`:Error`/`:std::exception` or a subtype), otherwise it is an error.
+Runtime safety checks (signed integer overflow, division by zero, container
+bounds, `nullptr`, an expired `weak`/an empty `shared`) throw `trust::Error` and **are caught** by
+`catch(e:Error)` (and also `catch(:std::runtime_error)` / `catch(:Exception)` / `catch(_)`):
 
-The base error type `Error` (built-in, derives from `std::runtime_error`): `message()` (text, =
-`what()`) and `code()` (numeric code). User errors derive from `Error`.
+```trust
+\std();
 
-```python
-@throw :Error("boom", 7);
-try {
-    risky();
-} catch(e:Error) {
-    @print("{} ({})\n", e.message(), e.code());
+@main(): Int32 := {
+    v: Int32 := 200;
+    try {
+        c: Char := :Char(v);       # narrowing out of range -> trust::Error
+        @print("unexpected {}\n", :Int32(c));
+    } catch(e: Error) {
+        @print("caught: {}\n", e.message());
+    };
+    return 0;
 };
 ```
-
-**`@assert`/`@verify` vs `@throw`.** `@assert`/`@verify` are **fatal** checks: a violation aborts the
-program (`abort`) and is NOT caught by `try`/`catch`. `@throw` (and `%| e |%`) is an ordinary
-**catchable** exception. Use `@assert` for invariants, `@throw` for error handling.
-
-## See also
-
-- [Context manager `with`](../operators/with/) — RAII and resource release on block exit.
-- [Concurrency and asynchrony](../safety/concurrency/) — coroutine operations
-  (`|^| v |^|` → `co_yield`, `|*| v |*|` → `co_await`, return in an `@[coroutine@]` function → `co_return`;
-  DSL — `@co_yield`/`@co_await`/`@co_return`).
-- DSL equivalents (`@return`, `@throw`, `@break`, `@continue`) — [Keyword syntax (DSL)](../syntax/macros/).

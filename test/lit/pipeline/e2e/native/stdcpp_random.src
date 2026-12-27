@@ -10,7 +10,7 @@
     a : UInt32 := g();
     b : UInt32 := g();
     @print("{} {}\n", a, b);
-    @return 0;
+    return 0;
 };
 
 # GEN: stdcpp_random_main_(

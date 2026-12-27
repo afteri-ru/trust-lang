@@ -14,13 +14,13 @@
     m.emplace(2, 20);
     it := IterBidirectional(m);
     n := 0;
-    @while( it ) {
+    while( it ) {
         p := *it;
         n += p.second;
         ++it;
     };
     @print("n={}\n", n);
-    @return 0;
+    return 0;
 }
 # GEN: trust::TIterator<
 # CHECK: n=30

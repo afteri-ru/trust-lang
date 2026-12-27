@@ -8,7 +8,7 @@
 
 @main():Int32 := {
     r : Int32 := mymax(1:Int32, 2:Int32);
-    if (r == 2) { @return 0; } else { @return 1; };
+    if (r == 2) { return 0; } else { return 1; };
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

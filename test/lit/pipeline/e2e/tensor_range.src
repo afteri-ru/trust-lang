@@ -6,7 +6,7 @@
 @main():Int32 := {
     a := :Int32[5,2](0..10);
     @print("{}\n", a);
-    @return 0;
+    return 0;
 }
 
 # GEN: tensor_range_main_(

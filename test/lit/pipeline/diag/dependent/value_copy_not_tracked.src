@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out --implicit-check-not='cannot change the owner'
 
 # `obj[i]` даёт КОПИЮ значения (не view): мутация `d` НЕ инвалидирует `w` — ложной диагностики
-# -Wdependent нет. Отслеживаются только сущности с контрактом @[dependent] (view-типы/методы).
+# -Wdependent нет. Отслеживаются только сущности с контрактом @[dependent@] (view-типы/методы).
 \std();
 @main() := {
     d := [1, 2, 3,];

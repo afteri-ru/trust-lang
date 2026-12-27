@@ -17,7 +17,7 @@ up(x:Dog):Animal := {
     a:Any := 5;
     n := a ~> :Int32;
     o := a ~>? :Int32;
-    @return n;
+    return n;
 }
 # CHECK: trust::anyTypeMatches<int32_t>
 # CHECK: trust::Error("dynamic cast failed")

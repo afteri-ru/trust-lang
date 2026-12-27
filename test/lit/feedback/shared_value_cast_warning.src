@@ -1,0 +1,26 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1; %FileCheck %s <%t.out
+# RUN: %trust --emit-cpp -Wshared-value-cast=ignore %s > %t.ign 2>&1; %FileCheck %s --check-prefix=IGN <%t.ign
+# RUN: %not %trust -q --emit-cpp -Wshared-value-cast=error %s > %t.err 2>&1; %FileCheck %s --check-prefix=ERR <%t.err
+#
+# Обратная связь (issue 13): `(*shared) ~> :Der` — приведение ЗНАЧЕНИЯ pointee (копия): мутации
+# теряются, upcast/дальнейший downcast может срезать динамический тип. Предупреждение
+# `-Wshared-value-cast` (не UB, но молчаливая семантическая ошибка); правильный каст — `s ~> :Der`.
+\std();
+Base ::= :Class {
+  v: Int32 := 0;
+  @[virtual@] id(): Int32 := { return 0; };
+};
+Der ::= :Base { w: Int32 := 41; };
+mutate(b: @[reftype("shared")@] Base): Int32 := {
+  d := (*b) ~> :Der;
+  d.v = 7;
+  return d.v;
+};
+@main(): Int32 := {
+  &* b := :Der();
+  return 0;
+};
+# CHECK: warning: cast '~>' applied to `*` of a smart reference produces a VALUE copy of the pointee
+# CHECK: mutations and the dynamic type are lost
+# IGN-NOT: shared-value-cast
+# ERR: error: cast '~>' applied to `*` of a smart reference produces a VALUE copy of the pointee

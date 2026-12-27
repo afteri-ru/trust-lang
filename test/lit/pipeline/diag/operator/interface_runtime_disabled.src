@@ -3,12 +3,12 @@
 # Без method-таблиц динамическая интерфейсная проверка невозможна -> явная ошибка.
 \std();
 
-:IView ::= :Class{ v():Int32 := { @return 1; }; };
+:IView ::= :Class{ v():Int32 := { return 1; }; };
 
 @main():Int32 := {
   a:Any := 5;
   r := a <~ :IView;
-  @return 0;
+  return 0;
 }
 
 # CHECK: error: runtime method tables are disabled (-fno-method-tables)

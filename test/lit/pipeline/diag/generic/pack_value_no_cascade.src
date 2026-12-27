@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# N4: невалидная сигнатура (pack без <T...>) — одна адресная диагностика; тело не анализируется,
+# вызов не даёт каскада `undefined name` и ложной positional-подсказки.
+\std();
+mk(a: Int32...): Int64 := {
+    return :Int64(a.size());
+};
+@main(): Int32 := {
+    @print("{}", mk(1, 2));
+    return 0;
+};
+# CHECK: error: function parameter pack 'a' requires a template parameter declared as '<T...>'
+# CHECK-NOT: undefined name
+# CHECK-NOT: must be declared before use
+# CHECK-NOT: cannot be used as a value
+# CHECK-NOT: has no method 'size'

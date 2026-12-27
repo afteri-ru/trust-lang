@@ -16,7 +16,7 @@
 namespace trust {
 
 /// Типовой аргумент нативного шаблон-типа `Name<Arg...>`: владеемый узел аргумента и признак
-/// pack-expansion (`:T...`). Один контейнер записей (R14).
+/// pack-expansion (`:T...`). Один контейнер записей ([fact.no-ordinal-coupling]).
 struct TemplateArg {
     AstNodePtr node;
     bool isPack = false;

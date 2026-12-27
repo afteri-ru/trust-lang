@@ -5,7 +5,7 @@ trust_component(debug
     INTERNAL_DIRS dap gdb mi
     SOURCES dap/dap_handler.cpp dap/dap_transport.cpp
         gdb/gdb_debug.cpp mi/mi_parse.cpp mi/mi_transport.cpp
-    LINK_PUBLIC trust_include_dirs sourcemap_lib
+    LINK_PUBLIC trust_contract_include_dirs sourcemap_lib
     LINK_PRIVATE driver_lib msgpack-c-static
 )
 

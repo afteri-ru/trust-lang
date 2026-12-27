@@ -82,7 +82,7 @@ struct PlaygroundConfig {
     std::string token;  // собственный токен воркера (hex)
     std::string lspBin; // путь к исполняемому trust-lsp
     // Параллельных задач. Транспиляция CPU-bound => брать по числу ядер (воркер 256 ГБ/64
-    // ядра => max_parallel=64; память на транспайл задаётся max_memory_mb). install_worker.sh
+    // ядра => max_parallel=64; память на транспайл задаётся max_memory_mb). trust-playground-service.sh
     // по умолчанию ставит $(nproc).
     int maxParallel = 4;
     int maxMemoryMb = 512;

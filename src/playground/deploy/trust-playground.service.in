@@ -1,17 +1,16 @@
 [Unit]
-Description=Trust playground (balancer) server
-After=network.target
+Description=Trust playground service
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
 User=@USER@
 Group=@USER@
-WorkingDirectory=/opt/trust-playground
-Environment=LD_LIBRARY_PATH=/opt/trust-playground/lib
-ExecStart=/opt/trust-playground/bin/trust-playground --playground --config /etc/trust-playground/trust-playground.conf
+WorkingDirectory=@WORKDIR@
+ExecStart=@BIN@ --config @CONFIG@
 Restart=on-failure
 RestartSec=2
 
 [Install]
 WantedBy=multi-user.target
-

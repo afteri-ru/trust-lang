@@ -1,0 +1,20 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD && %split-file %s $TD
+# RUN: %not %trust -q --module-root $TD --temp-dir $TD/b --run $TD/main.src > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (issue 06): диагностика экспорт-имени обязана сработать в ИМПОРТИРУЕМОМ
+# модуле (его тело — в ModuleNode::parts), а не падать ICE в кодогене.
+//--- main.src
+\std();
+\bad_export_mod();
+@main(): Int32 := { return 0; };
+
+//--- bad_export_mod.src
+\bad_export_mod;
+\std();
+Sass:: {
+  @[export("legacy::read")@]
+  read(p: @[reftype("shared")@] Int32^): Int32 := { return 0; };
+};
+
+# CHECK: error: export name 'legacy::read' is not reachable from the enclosing namespace 'Sass'
+# CHECK-NOT: internal compiler error

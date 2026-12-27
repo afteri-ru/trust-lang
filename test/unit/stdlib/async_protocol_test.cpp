@@ -1,6 +1,6 @@
 // test/unit/stdlib/async_protocol_test.cpp
 // Протокол frame-типов async-слоя совпадает с объявлением возможностей в `async.src`
-// (`@[coroutine(awaitable)]` у AsyncTask, `@[coroutine(yieldable)]` у генераторов).
+// (`@[coroutine(awaitable)@]` у AsyncTask, `@[coroutine(yieldable)@]` у генераторов).
 // Объявление в `.src` — декларация API нативного типа, а не второй источник истины: соответствие
 // реальным C++-заголовкам фиксируется здесь (архитектурные проверки — тестами, AGENTS §16).
 #include "stdlib/core/async/generator.hpp"

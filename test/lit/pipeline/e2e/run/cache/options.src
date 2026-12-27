@@ -17,7 +17,7 @@
     b:Int32 := 2000000000;
     s:Int32 := a + b;
     @print("s={}\n", s);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

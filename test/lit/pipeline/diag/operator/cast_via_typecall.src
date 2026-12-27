@@ -5,6 +5,6 @@
 @main():Int32 := {
     a:Any := 5;
     d := :Animal(a);
-    @return 0;
+    return 0;
 }
 # CHECK: error: casting a ':Any' value to a class type is not allowed via ':T(...)'; use '~> :T' (dynamic) or '~>? :T' (safe)

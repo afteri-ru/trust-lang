@@ -8,6 +8,7 @@
 #include "types/type_data.hpp"
 #include "types/type_system.hpp"
 #include "types/visibility.hpp"
+#include "support/test_decl_ids.hpp"
 #include "gtest/gtest.h"
 
 #include <memory>
@@ -35,12 +36,12 @@ class TypeRelationFixture : public ::testing::Test {
     }
 
     void method(TypeId owner, std::string_view name, TypeId ret, std::vector<TypeId> params, bool isVirtual = false) {
-        m_types->methods().addMethod(owner, name, m_types->interner().getOrCreateFunctionType(ret, std::move(params)), {}, {}, {}, Visibility::Public, {},
-                                     isVirtual);
+        m_types->methods().addMethod(owner, name, m_types->interner().getOrCreateFunctionType(ret, std::move(params)), test::nextTestCallableId(), {}, {}, {},
+                                     Visibility::Public, isVirtual);
     }
 
     [[nodiscard]] TypeRelationCheck check(TypeId candidate, TypeId pattern, TypeRelation relation) const {
-        return evaluateTypeRelation(m_types->read(), candidate, pattern, relation);
+        return evaluateTypeRelation(m_types->read(), candidate, pattern, relation, nullptr);
     }
 };
 
@@ -135,7 +136,7 @@ TEST_F(TypeRelationFixture, VacuousPatternsAreReported) {
 TEST_F(TypeRelationFixture, VacuousLooseFieldPatternIsAlwaysTrue) {
     // Пустой образец «нет требований» допустим: нестрогая полевая проверка вакуумно истинна даже
     // для не-record кандидата (публичных полей может не быть). Решается ЕДИНЫМ движком.
-    const TypeRelationCheck onInt = evaluateTypeRelationWithRequirements(m_types->read(), i32(), {}, TypeRelation::kFieldsLoose, "empty pattern");
+    const TypeRelationCheck onInt = evaluateTypeRelationWithRequirements(m_types->read(), i32(), {}, TypeRelation::kFieldsLoose, "empty pattern", nullptr);
     EXPECT_TRUE(onInt.holds);
     EXPECT_TRUE(onInt.patternRequirementsEmpty);
 }

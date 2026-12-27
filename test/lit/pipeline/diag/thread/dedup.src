@@ -8,7 +8,7 @@ bad(p: @[reftype("shared")@] Int32): Void := { };
 @main():Int32 := {
     d : @[reftype("shared")@] Int32 := 0;
     t : PThread := PThread::spawn(ThreadJob::create(&bad, d));
-    @return 0;
+    return 0;
 };
 
 # CHECK-COUNT-1: error: reference parameter 'p' of thread body function

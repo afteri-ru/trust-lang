@@ -1,3 +1,4 @@
+# REQUIRES: smt-backend
 # RUN: %trust --solver-mode=export -o %t.smt2 %s > %t.out 2>&1 && %FileCheck --check-prefix=SM2 %s <%t.smt2
 # RUN: z3 -smt2 %t.smt2 2>&1 | %FileCheck --check-prefix=Z3 %s
 
@@ -6,9 +7,9 @@
 #   g: автономное @{ check --> y >= x @}; при y=x всегда выполняется -> UNSAT.
 #   h: переменное z trust_assert(z==x):=x всегда выполняется -> UNSAT.
 
-f(x:Int32):Int32 trust_post( f >= x ) := { @if(x >= 0){ @return x; } @else { @return 0; }; };
-g(x:Int32):Int32 := { y := x; @{ check --> y >= x @}; @return y; };
-h(x:Int32):Int32 := { z trust_assert( z == x ) := x; @return z; };
+f(x:Int32):Int32 trust_post( f >= x ) := { if(x >= 0){ return x; } else { return 0; }; };
+g(x:Int32):Int32 := { y := x; @{ check --> y >= x @}; return y; };
+h(x:Int32):Int32 := { z trust_assert( z == x ) := x; return z; };
 
 # SM2: (set-logic UFBV)
 # SM2: (declare-fun f_x () (_ BitVec 32))
@@ -33,4 +34,5 @@ h(x:Int32):Int32 := { z trust_assert( z == x ) := x; @return z; };
 # Z3: unsat
 # Z3: unsat
 # Z3: unsat
+
 

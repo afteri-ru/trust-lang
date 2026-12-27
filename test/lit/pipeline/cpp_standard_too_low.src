@@ -5,9 +5,9 @@
 
 g(i:Int32):Int32 := {
     if consteval {
-        @return 1;
-    } @else {
-        @return i;
+        return 1;
+    } else {
+        return i;
     };
 };
 # CHECK: error: if consteval requires c++23 or newer, but the target C++ standard is c++17

@@ -1,6 +1,6 @@
 #pragma once
 
-// Порт парсинга (R12/E4, R34): снимок НЕвладеющих ссылок для Scanner/Macro/Parser/
+// Порт парсинга ([layer.owner-transfer]/[session.facade-not-owner], [component.acyclic-graph]): снимок НЕвладеющих ссылок для Scanner/Macro/Parser/
 // PredefMacroResolver/PragmaEvaluator без зависимости `syntax` от `session`.
 // Владелец `Macro` и sink доков макросов — точка сборки (владелец `Context`); порт связывает их.
 //
@@ -35,7 +35,7 @@ struct ParserServices {
     [[nodiscard]] SourceMapWriter& source() const noexcept { return m_map; }
     [[nodiscard]] Options& opts() const noexcept { return m_opts; }
     /// Пул строк прогона: `Parser` делает его активным на время своего существования, поэтому
-    /// доки макросов/тексты разбора принадлежат владельцу прогона (E9).
+    /// доки макросов/тексты разбора принадлежат владельцу прогона ([pipeline.process-owner]).
     [[nodiscard]] StringInterner& strings() const noexcept { return m_strings; }
     [[nodiscard]] ModuleResolver* moduleResolver() const noexcept { return m_moduleResolver; }
     [[nodiscard]] Macro* macro() const noexcept { return m_macro; }

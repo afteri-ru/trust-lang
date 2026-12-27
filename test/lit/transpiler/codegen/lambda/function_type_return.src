@@ -2,7 +2,7 @@
 
 # L2: возврат лямбды из функции с функциональным типом возврата.
 make() :Function<:Int32, :Int32> := {
-    fn := [](x : Int32) : Int32 { @return x; };
-    @return fn;
+    fn := [](x : Int32) : Int32 { return x; };
+    return fn;
 };
 # CHECK: std::function<int32_t(int32_t)> make()

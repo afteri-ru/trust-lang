@@ -7,11 +7,11 @@
 
 //--- main.src
 \facade(g);
-@main():Int32 := { @return g(1); };
+@main():Int32 := { return g(1); };
 
 //--- lib.src
 \lib;
-g(x:Int32):Int32 := { @return x; };
+g(x:Int32):Int32 := { return x; };
 
 //--- facade.src
 \facade {

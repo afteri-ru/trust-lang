@@ -6,7 +6,7 @@
 # `const Derived&` является и `:Derived`, и `:Base`. (Регрессия: без разыменования
 # `b ~ :Derived` давало false, т.к. базовым классом считался pointee, а не сам pointee.)
 \std();
-:Base ::= :Class{ f():Int32 := { @return 1; }; };
+:Base ::= :Class{ f():Int32 := { return 1; }; };
 :Derived ::= :Base{ };
 @main():Int32 := {
   d := Derived();
@@ -14,7 +14,7 @@
   @print("derived={}\n", b ~ :Derived);
   @print("base={}\n", b ~ :Base);
   @print("by_value={}\n", d ~ :Derived);
-  @return 0;
+  return 0;
 }
 
 # GEN: type_check_ref_main_(

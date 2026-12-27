@@ -9,19 +9,19 @@
 \std();
 
 :Shape ::= :Class{
-    @[virtual]
+    @[virtual@]
     area():Int32 := ...;
 };
 
 :Rect ::= :Shape{
-    @[override]
+    @[override@]
     area():Int32 := { return 4; };
 };
 
 @main():Int32 := {
     r:Rect := Rect();
     @print("{}\n", r.area());
-    @return 0;
+    return 0;
 };
 
 # GEN: virtual_override_main_(

@@ -2,11 +2,15 @@
 #include "transpiler/transpiler.hpp"
 #include "transpiler/emit/emit_common.hpp"
 #include "analysis/runtime_checks.hpp"
+#include "analysis/representation_operation_facts.hpp"
+#include "target/representation_ops.hpp"
 #include "ast/ast_nodes.hpp"
 #include "attrs/attr_builtin.hpp"
+#include "ast/declaration_ids.hpp"
 #include "ast/ident_name.hpp"
 #include "ast/kind_dispatch.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
@@ -23,45 +27,101 @@
 
 namespace trust {
 
+namespace {
+
+/// Операнд перед суффиксной операцией (`.get()`): атомарные выражения не требуют
+/// скобок (сохраняем канонический вид `trust::lock(x)`), составные (вложенный `*ref`, `&`) — требуют.
+bool postfixOperandNeedsParens(const AstNodeBase& node) {
+    switch (node.kind()) {
+    case ParserToken::Kind::Ident:
+    case ParserToken::Kind::MemberAccess:
+    case ParserToken::Kind::CallExpr:
+    case ParserToken::Kind::ArrayAccess:
+    case ParserToken::Kind::DictLiteral:
+    case ParserToken::Kind::IntLiteral:
+    case ParserToken::Kind::FloatLiteral:
+    case ParserToken::Kind::StrChar:
+    case ParserToken::Kind::RangeExpr:
+    case ParserToken::Kind::RefLockExpr:
+        return false;
+    default:
+        return true;
+    }
+}
+
+} // namespace
+
 void ExprEmitter::visit_RefMakeExpr(const RefMakeExpr& n) {
     // `& expr` - создание ссылки. Форму РЕШИЛ АНАЛИЗАТОР (`RefMakeExpr::m_lowering`); кодоген
     // переводит буквально. Операнд - m_body[0].
     if (n.m_body.empty()) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "operator '&' has no operand");
+        FAULT("operator '&' has no operand");
         return;
     }
     const AstNodeBase* operand = n.m_body[0].get();
-    // Адрес функции (указатель на функцию): `&<C++-имя объявления>`. Имя берётся у ОБЪЯВЛЕНИЯ
-    // (алиас ссылается на цель).
-    const TypeId resultType = n.m_resultType.getTypeId();
-    if (resultType != INVALID_TYPE_ID && typeRefOf(resultType) == RefType::kPtr &&
-        m_ectx.m_services.readTypes().store().getTypeDataAs<FunctionTypeData>(resultType) != nullptr) {
+    using ML = RefMakeExpr::MakeLowering;
+    switch (n.m_lowering) {
+    case ML::kFunctionPointer: {
+        // Адрес функции (указатель на функцию): `&<C++-имя объявления><targs>`. Имя берётся у
+        // ОБЪЯВЛЕНИЯ (алиас ссылается на цель); операнд нормализован семантикой в `IdentName`
+        // (явная форма `&:f<...>` — с сохранённым AST-списком аргументов).
         const auto* ident = (operand->kind() == ParserToken::Kind::Ident) ? operand->as<IdentName>() : nullptr;
         EXPECT(ident != nullptr && ident->resolvedDecl != nullptr && ident->resolvedDecl->is<FuncDecl>() &&
                "function address requires an identifier resolving to a function declaration");
-        const auto* fn = ident->resolvedDecl->as<FuncDecl>();
-        const std::string_view entity = (fn->as_text() != nullptr && !fn->as_text()->text().empty()) ? fn->as_text()->text() : requiredText(*ident);
-        m_ectx.append("&");
-        m_ectx.append(m_ectx.cppName(entity, CppEntityKind::kFunction));
+        const AstNodeBase* fnDecl = ident->resolvedDecl;
+        EXPECT(fnDecl != nullptr && fnDecl->is<FuncDecl>() && "function address requires an identifier resolving to a function declaration");
+        const TypeId staticOwner = ident->resolvedStaticOwner;
+        const CallSelection selection = makeCallSelection(declarationIdOf(*fnDecl), INVALID_TYPE_ID,
+                                                          staticOwner != INVALID_TYPE_ID ? qualifiedStaticAxes() : directFunctionAxes(), staticOwner);
+        const CalleeProjection projection = projectCallee(selection);
+        if (projection.cppName.empty()) {
+            return;
+        }
+        if (n.m_overloadCast) {
+            m_ectx.append("static_cast<");
+            const auto ptrType = m_driver.m_names.emitTypeName(n.m_resultType.getTypeId());
+            EXPECT(ptrType.has_value() && !ptrType->empty() && "overload address cast requires a renderable pointer result type");
+            m_ectx.append(*ptrType);
+            m_ectx.append(">(&");
+        } else {
+            m_ectx.append("&");
+        }
+        m_ectx.append(projection.cppName);
+        const auto* fn = fnDecl->as<FuncDecl>();
+        if (n.m_explicitTemplateArgs.has_value()) {
+            if (!emitExplicitTemplateArgList(*n.m_explicitTemplateArgs, *fn)) {
+                return;
+            }
+        } else if (!n.callResolution.templateArguments().empty()) {
+            emitTemplateTypeArgList(n.callResolution.templateArguments());
+        }
+        if (n.m_overloadCast) {
+            m_ectx.append(")");
+        }
         return;
     }
-    // dependent borrow (`T&`): ссылка привязывается прямо к объекту-операнду, без обёртки.
-    // Форму РЕШИЛ анализатор (m_resultType = dependent над pointee/значением).
-    if (resultType != INVALID_TYPE_ID && typeRefOf(resultType) == RefType::kDependent) {
+    case ML::kReference:
+        // заём (`T&`): ссылка привязывается прямо к объекту-операнду, без обёртки.
         m_driver.emitExpr(operand);
         return;
+    case ML::kWeak: {
+        // shared -> weak: `std::weak_ptr<...>(c_x)` (тип результата вычислен семантикой в m_resultType).
+        m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        std::string cpp;
+        if (auto nm = m_driver.m_names.emitTypeName(n.m_resultType.getTypeId())) {
+            cpp = *nm;
+        } else {
+            cpp = m_driver.m_names.anyTypeName();
+        }
+        m_ectx.append(cpp + "(");
+        m_driver.emitExpr(operand);
+        m_ectx.append(")");
+        return;
     }
-    // shared -> weak: `trust::Weak<...>(c_x)` (тип результата вычислен семантикой в m_resultType).
-    m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-    std::string cpp;
-    if (auto nm = m_driver.m_names.emitTypeName(n.m_resultType.getTypeId())) {
-        cpp = *nm;
-    } else {
-        cpp = m_driver.m_names.anyTypeName();
+    case ML::kUnset:
+        EXPECT(false && "RefMakeExpr lowering must be materialized by semantics");
+        return;
     }
-    m_ectx.append(cpp + "(");
-    m_driver.emitExpr(operand);
-    m_ectx.append(")");
 }
 
 void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
@@ -69,32 +129,41 @@ void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
     // РЕШИЛ АНАЛИЗАТОР (`RefTakeExpr::m_lowering`, `typeRefExpr`); кодоген - буквальный перевод
     // (без обращения к таблице символов). Операнд - m_body[0]; read-only `*^` - attr::Const.
     if (n.m_body.empty()) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "operator '*' (take) has no operand");
+        FAULT("operator '*' (take) has no operand");
         return;
     }
     using TL = RefTakeExpr::TakeLowering;
+    // [representation.operation-catalog]: операция понижения имеет запись в нейтральном каталоге; C++-столбец обязан её реализовать.
+    const RepresentationOperation representationOp = representationOperationOf(n.m_lowering);
+    EXPECT(cppRepresentationSupported(representationOp) && "C++ backend must realize every representation operation");
     // Единый предикат «нужна проверка nullptr» — analysis/runtime_checks.hpp; кодоген только
     // выбирает форму доступа по lowering, но не решает заново, есть ли проверка.
     const RuntimeCheckKind check = runtimeCheckOf(n);
+    const auto emitPostfixOperand = [&](const AstNodeBase* operand) {
+        const bool parens = postfixOperandNeedsParens(*operand);
+        if (parens) {
+            m_ectx.append("(");
+        }
+        m_driver.emitExpr(operand);
+        if (parens) {
+            m_ectx.append(")");
+        }
+    };
     switch (n.m_lowering) {
-    case TL::StaticUnique:
-        // trust::StaticUnique (inline-значение): `*u` -> `(u.get())`.
-        m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-        m_ectx.append("(");
-        m_driver.emitExpr(n.m_body[0].get());
-        m_ectx.append(".get())");
-        return;
+    case TL::Direct:
     case TL::UniqueDirect:
-        // trust::Unique с deleter'ом: `trust::checked_deref(u.get())` (проверка nullptr).
+        // ptr: `trust::checked_deref(p)`; вложенный `ptr<ptr<T>>` (`T**`): та же форма — перегрузка `checked_deref(T**)`
+        // снимает один уровень и возвращает `T*`; unique (`std::unique_ptr`) — `checked_deref(u.get())`.
         EXPECT(check == RuntimeCheckKind::kDerefNull && "take lowering must require a nullptr check");
         m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
         m_ectx.append("trust::checked_deref(");
-        m_driver.emitExpr(n.m_body[0].get());
-        m_ectx.append(".get())");
-        return;
-    case TL::ReferenceDirect:
-        // dependent ref (`T&`): данные = сам операнд (ссылка уже адресует объект), без wrapper'а.
-        m_driver.emitExpr(n.m_body[0].get());
+        if (n.m_lowering == TL::UniqueDirect) {
+            emitPostfixOperand(n.m_body[0].get());
+            m_ectx.append(".get())");
+        } else {
+            m_driver.emitExpr(n.m_body[0].get());
+            m_ectx.append(")");
+        }
         return;
     case TL::OptionalUnwrap: {
         // `*opt` — ПРОВЕРЕННОЕ снятие значения из `Optional<T>` (пусто → fail-closed исключение,
@@ -114,85 +183,78 @@ void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
         }
         return;
     }
-    case TL::Direct:
-        // ptr: `trust::checked_deref(p)`; ptrptr (`T**`): та же форма — перегрузка `checked_deref(T**)`
-        // снимает один уровень и возвращает `T*`.
-        EXPECT(check == RuntimeCheckKind::kDerefNull && "take lowering must require a nullptr check");
-        m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-        m_ectx.append("trust::checked_deref(");
-        m_driver.emitExpr(n.m_body[0].get());
-        m_ectx.append(")");
-        return;
     case TL::UserOperator: {
-        // Пользовательский operator*: форма выбрана СЕМАНТИКОЙ (`resolvedOperator`), кодоген эмитит
+        // Пользовательский operator*: форма выбрана СЕМАНТИКОЙ (`selection`), кодоген эмитит
         // explicit вызов единой функцией `emitUserOperatorCall`; приведение операнда — из
-        // материализованных `argCasts` (R1/R2, как у бинарных/`[]`/`()` форм).
-        EXPECT(n.resolvedOperator.form != OperatorForm::None && "user operator '*' requires a resolved form");
-        EXPECT(n.resolvedOperator.signature != INVALID_TYPE_ID && "user operator '*' dispatch requires a resolved signature");
-        const auto* fd = m_ectx.m_services.readTypes().store().getTypeDataAs<FunctionTypeData>(n.resolvedOperator.signature);
+        // материализованных `argumentCasts` ([fact.owner]/[fact.single-derivation], как у бинарных/`[]`/`()` форм).
+        EXPECT(isOperatorCall(ast::callSiteOf(n).axes()) && "user operator '*' requires a resolved form");
+        EXPECT(ast::callSiteOf(n).callee().isValid() && "user operator '*' requires a callee DeclId ([call.single-entity-and-axes])");
+        EXPECT(ast::callSiteOf(n).effectiveSignature() != INVALID_TYPE_ID && "user operator '*' dispatch requires a resolved signature");
+        const auto* fd = m_ectx.m_services.readTypes().store().getTypeDataAs<FunctionTypeData>(ast::callSiteOf(n).effectiveSignature());
         EXPECT(fd != nullptr && "user operator '*' dispatch: resolved signature must be a function type");
-        if (n.resolvedOperator.form == OperatorForm::Member) {
+        if (isMemberOperatorCall(ast::callSiteOf(n).selection())) {
             EXPECT(fd->paramTypes.empty() && "member operator '*' takes no parameter");
             const OperatorCallOperand args[] = {{n.m_body[0].get(), INVALID_TYPE_ID}};
-            emitUserOperatorCall("*", OperatorForm::Member, {}, args);
+            emitUserOperatorCall("*", ast::callSiteOf(n).selection(), args);
             return;
         }
         EXPECT(fd->paramTypes.size() == 1 && "free operator '*' must take one parameter");
-        const TypeId cast = (n.argCasts.size() == 1) ? n.argCasts[0] : INVALID_TYPE_ID;
+        const std::span<const TypeId> casts = ast::callSiteOf(n).argumentCasts();
+        const TypeId cast = (casts.size() == 1) ? casts[0] : INVALID_TYPE_ID;
         const OperatorCallOperand args[] = {{n.m_body[0].get(), cast}};
-        emitUserOperatorCall("*", OperatorForm::Free, n.resolvedOperator.namespacePath, args);
+        emitUserOperatorCall("*", ast::callSiteOf(n).selection(), args);
         return;
     }
     case TL::SharedLocked: {
-        // `*(ref.lock())` / `*(ref.lock_const())` (lock() проверяет null/истечение).
-        // Read-only: явный `*^ref` ИЛИ константная цель (`const T*`/`const Shared<T>`): m_resultType
+        // `*(trust::lock(ref))` / `*(trust::lock_const(ref))` (lock() проверяет null/истечение).
+        // Read-only: явный `*^ref` ИЛИ константная цель (`const T*`/`const std::shared_ptr<T>`): m_resultType
         // несёт const-квалификатор pointee (проекция bit 26/привязки), поэтому выбираем lock_const.
         const bool immutable = n.has_attr(m_ectx.m_services.attrs(), attr::Const) || n.m_resultType.isConst();
         m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-        m_ectx.append("*(");
-        m_driver.emitExpr(n.m_body[0].get());
-        m_ectx.append(immutable ? ".lock_const()" : ".lock()");
-        m_ectx.append(")");
+        m_ectx.append(immutable ? "*(trust::lock_const(" : "*(trust::lock(");
+        emitPostfixOperand(n.m_body[0].get());
+        m_ectx.append("))");
         return;
     }
     case TL::WeakUpgrade: {
-        // `*w` — upgrade weak → владеющая shared: `trust::Shared<PoT>::from_shared_ptr(w.lock_shared())`.
+        // `*w` — upgrade weak → владеющая shared: `trust::weak_upgrade(w)`.
         // Возвращает ссылку на ТОТ ЖЕ объект (идентичность сохранена), пусто — если weak истекла
         // (проверка — при последующем разыменовании результата).
         m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-        std::string cpp;
-        if (auto nm = m_driver.m_names.emitTypeName(n.m_resultType.getTypeId())) {
-            cpp = *nm;
-        } else {
-            cpp = m_driver.m_names.anyTypeName();
-        }
-        m_ectx.append(cpp + "::from_shared_ptr(");
-        m_driver.emitExpr(n.m_body[0].get());
-        m_ectx.append(".lock_shared())");
+        m_ectx.append("trust::weak_upgrade(");
+        emitPostfixOperand(n.m_body[0].get());
+        m_ectx.append(")");
         return;
     }
     }
 }
 
 void ExprEmitter::visit_RefLockExpr(const Sequence& n) {
-    // Захват блокировки ссылки (создаёт LOWERING для `with`): <ref>.lock() / <ref>.lock_const().
-    // Операнд - единственный ребёнок (m_body[0]). Read-only (`.lock_const()`) - синтетический
+    // Захват блокировки ссылки (создаёт LOWERING для `with`): trust::lock(<ref>) / trust::lock_const(<ref>).
+    // Операнд - единственный ребёнок (m_body[0]). Read-only (`trust::lock_const`) - синтетический
     // узел без Term, признак задаёт lowering атрибутом attr::Const (общий принцип).
     if (n.m_body.empty()) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "ref lock capture '*' has no operand");
+        FAULT("ref lock capture '*' has no operand");
         return;
     }
     m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-    m_driver.emitExpr(n.m_body[0].get());
     const bool immutable = n.has_attr(m_ectx.m_services.attrs(), attr::Const);
-    m_ectx.append(immutable ? ".lock_const()" : ".lock()");
+    m_ectx.append(immutable ? "trust::lock_const(" : "trust::lock(");
+    if (postfixOperandNeedsParens(*n.m_body[0])) {
+        m_ectx.append("(");
+    }
+    m_driver.emitExpr(n.m_body[0].get());
+    if (postfixOperandNeedsParens(*n.m_body[0])) {
+        m_ectx.append(")");
+    }
+    m_ectx.append(")");
 }
 
 void ExprEmitter::visit_RefLockDeref(const Sequence& n) {
     // Разыменование удерживаемого Locker-темпа (создаёт LOWERING для `with`): *<temp>.
     // Операнд - единственный ребёнок (m_body[0] - имя Locker-темпа).
     if (n.m_body.empty()) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "ref lock deref '*' has no operand");
+        FAULT("ref lock deref '*' has no operand");
         return;
     }
     m_ectx.append("*");

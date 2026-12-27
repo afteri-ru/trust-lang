@@ -1,5 +1,5 @@
 // test/unit/ir/hotness_test.cpp
-// Модель горячести (read-model `FlowAnalyses`): подсказки `@[hot]`/`@[cold]`, цикл CFG → горячая
+// Модель горячести (read-model `FlowAnalyses`): подсказки `@[hot@]`/`@[cold@]`, цикл CFG → горячая
 // функция, детерминизм повторного построения.
 #include "ir/hotness.hpp"
 

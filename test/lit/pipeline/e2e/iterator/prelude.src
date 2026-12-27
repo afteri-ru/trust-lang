@@ -4,6 +4,6 @@
 # и отображается на trust::TIterator<T>; рантайм-заголовок подключается on-use.
 \std();
 consume(it : IterBidirectional<Int32>) : Void := %consume...;
-@main() := { x: IterBidirectional<Int32> := _; @return 0; }
+@main() := { x: IterBidirectional<Int32> := _; return 0; }
 # CHECK: warning: --temp-dir is ignored when using emit flags
 # CHECK: Iterator<int32_t> x;

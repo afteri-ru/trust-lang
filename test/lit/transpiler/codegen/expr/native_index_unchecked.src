@@ -7,5 +7,5 @@ ExtString ::- %ext::ExtString {
     .size(): UInt64 := ...;
     _getitem_(i: Int64): Char := ...;
 };
-use(s: @[reftype("ref")@] ExtString): Char := { @return s[0]; };
+use(s: @[reftype("ref")@] ExtString): Char := { return s[0]; };
 # CHECK: warning: '[]' lowers to the native unchecked C++ 'operator[]'

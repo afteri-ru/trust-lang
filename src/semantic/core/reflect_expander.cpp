@@ -1,4 +1,5 @@
 #include "semantic/core/reflect_expander.hpp"
+#include "types/intrinsics.hpp"
 #include "location/module_name.hpp"
 
 #include "ast/ast_nodes.hpp"
@@ -16,6 +17,7 @@
 #include "types/call.hpp"
 #include "types/names.hpp"
 #include "types/reflect.hpp"
+#include "types/registry/type_predicates.hpp"
 #include "types/type_data.hpp"
 #include "types/type_system.hpp"
 #include "types/visibility.hpp"
@@ -50,10 +52,10 @@ using reflect_internal::makeStringArray;
 using reflect_internal::makeStringLiteral;
 using reflect_internal::makeTypeInfoRef;
 using reflect_internal::quotedBuiltinName;
-using reflect_internal::requireRecord;
-using reflect_internal::requireRecordFields;
 using reflect_internal::recordBodyOf;
 using reflect_internal::recordNodeOf;
+using reflect_internal::requireRecord;
+using reflect_internal::requireRecordFields;
 using reflect_internal::resolveTypeArgument;
 
 /// Отражаемая СУЩНОСТЬ (тип / объявление / член) — compile-time модель хэндла (аналог `std::meta::info`).
@@ -67,10 +69,10 @@ struct Entity {
 
     Kind kind{Kind::kType};
     Member member{Member::kNone};
-    TypeId type{INVALID_TYPE_ID};  ///< Type: сам тип; Decl: тип объявления; Member: тип члена (payload/enum-type/поле)
-    TypeId owner{INVALID_TYPE_ID}; ///< Member: тип-владелец (для parent_of_/поиска фактов)
-    std::string name;              ///< имя объявления/члена (Type — пусто)
-    DeclId declId{};               ///< ключ объявления (владелец атрибутов)
+    TypeId type{INVALID_TYPE_ID};         ///< Type: сам тип; Decl: тип объявления; Member: тип члена (payload/enum-type/поле)
+    TypeId owner{INVALID_TYPE_ID};        ///< Member: тип-владелец (для parent_of_/поиска фактов)
+    std::string name;                     ///< имя объявления/члена (Type — пусто)
+    DeclId declId{};                      ///< ключ объявления (владелец атрибутов)
     const AstNodeBase* declNode{nullptr}; ///< узел-объявление сущности (тип/decl) — владелец состава (статические члены)
     Visibility access{Visibility::Public};
     std::string value; ///< Member(kEnumEnumerator/kVariantConstant): вычисленное значение
@@ -203,7 +205,7 @@ struct Entity {
 /// Хэндл-выражение `decl_of_(name)` → сущность-объявление (переменная/функция/тип).
 [[nodiscard]] bool buildDeclOf(AnalysisContext& actx, NameResolutionPass& core, AstNodePtr& call, Entity& out) {
     AstNodePtr* nameArg = callArg(call, 0);
-    if (nameArg == nullptr || (*nameArg)->kind() == Kind::ArgNode) {
+    if (nameArg == nullptr || (*nameArg)->is<CallArgument>()) {
         (void)fail(actx, call, semantic::DiagId::ReflectArg, "decl_of: expects a declaration name (variable/function/type)");
         return false;
     }
@@ -297,7 +299,7 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
         // Закрытое пространство `_..._`: системное имя, не являющееся ни оператором, ни
         // рефлектором, ни рантайм-символом, — ошибка (не «undefined name», чтобы подсказать
         // ближайшее имя реестра). Рантайм-символы (`_print_`/`_abort_`) — обычные вызовы.
-        if (op::isSystemName(name) && name != moduleEntrySuffix() && !op::isOperatorFunctionName(name) && !findRuntimeSymbolBySourceName(name).has_value()) {
+        if (op::isSystemName(name) && name != moduleEntrySuffix() && !op::isOperatorFunctionName(name) && !builtinCallableByName(name).has_value()) {
             const std::string_view hint = reflect::closestReflectName(name);
             if (!hint.empty()) {
                 actx.ctx().diag().report(Severity::Error, call.range(), semantic::DiagId::ReflectUnknown,
@@ -344,7 +346,7 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
 
     for (std::size_t i = 0; i < expected; ++i) {
         AstNodePtr& arg = (*args)[i];
-        if (!arg || arg->kind() == Kind::ArgNode) {
+        if (!arg || arg->is<CallArgument>()) {
             return fail(actx, node, semantic::DiagId::ReflectArg, builtinDiagPrefix(*builtin) + "does not accept named arguments");
         }
     }
@@ -439,12 +441,19 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
         return ReflectExpandResult::kReplaced;
     }
     case reflect::ReflectId::ValueOf: {
-        if (entity.kind != Entity::Kind::kMember ||
-            (entity.member != Entity::Member::kEnumEnumerator && entity.member != Entity::Member::kVariantConstant)) {
+        if (entity.kind != Entity::Kind::kMember || (entity.member != Entity::Member::kEnumEnumerator && entity.member != Entity::Member::kVariantConstant)) {
             return fail(actx, node, semantic::DiagId::ReflectUnsupported,
                         quotedBuiltinName(*builtin) + " applies only to an enum member or a variant constant member");
         }
-        node = makeIntLiteral(entity.value);
+        AstNodePtr literal = makeIntLiteral(entity.value);
+        // Перечислитель enum: значение остаётся числовым (Int64), но кодоген печатает его
+        // символьно — `<Enum>::<MEMBER>.value` (владелец происхождения — здесь).
+        if (entity.member == Entity::Member::kEnumEnumerator) {
+            auto& lit = static_cast<Literal&>(*literal);
+            lit.enumValueOrigin = entity.owner;
+            lit.enumValueOriginMember = entity.name;
+        }
+        node = std::move(literal);
         return ReflectExpandResult::kReplaced;
     }
 
@@ -611,7 +620,7 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
         return ReflectExpandResult::kReplaced;
     case reflect::ReflectId::IsScopedEnum: {
         const EnumTypeData* en = store.getTypeDataAs<EnumTypeData>(store.desugaredTypeId(entity.type));
-        node = makeBoolLiteral(en != nullptr && !en->cAbi);
+        node = makeBoolLiteral(en != nullptr && enumRepresentationOf(*en, read) == EnumRepresentation::Wrapped);
         return ReflectExpandResult::kReplaced;
     }
     case reflect::ReflectId::IsCompleteType:
@@ -652,8 +661,7 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
         // данные-члены читаются из узла-владельца; признак «статический» — ЕДИНЫЙ utils::isStaticName.
         const AstNodeBase* record = entity.declNode != nullptr ? recordNodeOf(*entity.declNode) : nullptr;
         if (record == nullptr) {
-            return fail(actx, node, semantic::DiagId::ReflectUnsupported,
-                        quotedBuiltinName(*builtin) + " applies only to a record (struct/class) declaration");
+            return fail(actx, node, semantic::DiagId::ReflectUnsupported, quotedBuiltinName(*builtin) + " applies only to a record (struct/class) declaration");
         }
         std::vector<std::tuple<std::string, TypeId, std::string>> entries;
         if (const std::vector<AstNodePtr>* body = recordBodyOf(*record)) {

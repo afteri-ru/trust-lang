@@ -26,14 +26,14 @@ enum class Kind {
 
 /// Контекст компиляции на момент ICE (фаза/модуль/target/версия). Владелец контекста —
 /// composition root (`Pipeline`/LSP); канал хранит только невладеющий указатель и читает
-/// описание в момент ошибки (ленивая проекция, R1/R7/R12).
+/// описание в момент ошибки (ленивая проекция, [fact.owner]/[fact.lazy-projection]/[layer.owner-transfer]).
 class ContextProvider {
   public:
     virtual ~ContextProvider() = default;
     /// Описание контекста прогона (читается каналом в момент ошибки).
     [[nodiscard]] virtual std::string describe() const = 0;
-    /// Публикация готового текста ICE в единой модели диагностики владельца (R31):
-    /// владелец сам выбирает severity (CLI — Fatal, LSP — Error; R32). true — запись сделана.
+    /// Публикация готового текста ICE в единой модели диагностики владельца ([diag.single-model]):
+    /// владелец сам выбирает severity (CLI — Fatal, LSP — Error; [diag.ice-and-recovery]). true — запись сделана.
     [[nodiscard]] virtual bool publishIce(std::string_view /*text*/) const { return false; }
 };
 
@@ -53,7 +53,7 @@ class ScopedContextProvider {
 class InternalCompilerError : public std::runtime_error {
   public:
     explicit InternalCompilerError(std::string message, bool published = false);
-    /// true — ICE уже записан в единую модель диагностики владельца (R31); повторно не публикуется.
+    /// true — ICE уже записан в единую модель диагностики владельца ([diag.single-model]); повторно не публикуется.
     [[nodiscard]] bool published() const noexcept { return m_published; }
 
   private:

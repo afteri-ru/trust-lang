@@ -1,7 +1,10 @@
 // Разрешение объявленных (пользовательских) операторов (см. operator_resolve.hpp).
 #include "types/type_read.hpp"
+#include "semantic/typer/bound_extensions.hpp"
 #include "semantic/typer/operator_resolve.hpp"
+#include "semantic/typer/ellipsis.hpp"
 #include "semantic/typer/overload_call.hpp"
+#include "semantic/typer/call_resolver.hpp"
 #include "symbols/symbol_table.hpp"
 #include "diag/diag.hpp"
 #include "semantic/diag.hpp"
@@ -11,54 +14,11 @@
 #include "types/names.hpp"
 #include "types/typekind.hpp"
 #include <algorithm>
+#include <format>
 #include <string>
 #include <vector>
 
 namespace trust::semantic {
-
-namespace {
-
-// Тексты диагностики строятся по ОПЕРАНДАМ (без dummy-параметра postfix) и различают
-// один и два операнда - объявленные семейства операторов унарные и бинарные.
-void reportNoMatch(AnalysisContext& actx, TypeSystem& reg, std::string_view symbol, std::span<const TypeId> operands, MapperRange range) {
-    EXPECT(operands.size() <= 2 && "resolveUserOperator: no-match diagnostic supports one or two operands");
-    if (operands.size() == 1) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNo, range, symbol, reg.read().printer().typeNameOf(operands.front()));
-        return;
-    }
-    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatching, range, symbol, reg.read().printer().typeNameOf(operands[0]),
-                                  reg.read().printer().typeNameOf(operands[1]));
-}
-
-// Несравнимые лучшие кандидаты: конфликт ФОРМ (member и free одновременно) - особая
-// формулировка; конфликт внутри одной формы - общая (амбигуа перегрузок объявления).
-void reportAmbiguous(AnalysisContext& actx, TypeSystem& reg, std::string_view symbol, TypeId receiver, const std::vector<OverloadCandidate>& candidates,
-                     const OverloadResolution& resolution, std::span<const TypeId> operands, MapperRange range) {
-    const auto ambiguousSig = [&resolution](TypeId sig) {
-        return std::find(resolution.ambiguous.begin(), resolution.ambiguous.end(), getUnqualifiedType(sig)) != resolution.ambiguous.end();
-    };
-    bool memberAmbiguous = false;
-    bool freeAmbiguous = false;
-    for (const OverloadCandidate& cand : candidates) {
-        if (!ambiguousSig(cand.declaredSig)) {
-            continue;
-        }
-        (cand.objectOwner != INVALID_TYPE_ID ? memberAmbiguous : freeAmbiguous) = true;
-    }
-    if (memberAmbiguous && freeAmbiguous) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIs, range, symbol, reg.read().printer().typeNameOf(receiver));
-        return;
-    }
-    EXPECT(operands.size() <= 2 && "resolveUserOperator: ambiguous diagnostic supports one or two operands");
-    if (operands.size() == 1) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIsAmbiguous, range, symbol, reg.read().printer().typeNameOf(operands.front()));
-        return;
-    }
-    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIsAmbiguousFor, range, symbol, reg.read().printer().typeNameOf(operands[0]),
-                                  reg.read().printer().typeNameOf(operands[1]));
-}
-
-} // namespace
 
 bool isUserOperatorType(const TypeReadModel& reg, TypeId type) {
     if (type == INVALID_TYPE_ID) {
@@ -73,10 +33,12 @@ bool isUserOperatorType(const TypeReadModel& reg, TypeId type) {
                                             (reg.store().isNativeTemplateType(canonical) && !isBuiltinDerivedType(canonical, reg)));
 }
 
-std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, std::string_view symbol, op::Arity arity, std::span<const TypeId> operands,
-                                                        bool postfix, MapperRange range, const CallFailureText* failure, std::string_view what) {
+std::optional<CallOutcome> resolveUserOperator(AnalysisContext& actx, std::string_view symbol, op::Arity arity, std::span<const CallArgSite> operands,
+                                               const std::vector<AstNodePtr>* declaredRaw, bool postfix, MapperRange range, CallDiagnosticForm form,
+                                               std::string_view owner, CallOwnerStyle ownerStyle) {
     EXPECT(!operands.empty() && "resolveUserOperator: at least one operand is required");
     TypeSystem& reg = actx.registry();
+    const TypeReadModel& read = reg.read();
     // Системное имя по СИМВОЛУ И АРНОСТИ: различает совпадающие по глифу операторы (`*` mul/deref,
     // `-` sub/neg). Вариадические `[]`/`()` несут арность явно (передаёт вызывающий).
     const std::string_view fname = op::functionNameOfSymbolOfArity(symbol, arity);
@@ -84,18 +46,18 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIsNot, range, symbol);
         return std::nullopt;
     }
-    const TypeId receiver = reg.read().store().desugaredTypeId(boundViewOf(reg.read(), operands.front()));
+    const TypeId receiver = read.store().desugaredTypeId(boundViewOf(read, operands.front().type));
     std::optional<::trust::MethodRef> member;
     if (receiver != INVALID_TYPE_ID) {
-        member = reg.read().methods().findMethodInfo(receiver, fname);
+        member = read.methods().findMethodInfo(receiver, fname);
     }
     // Пользовательским может быть ЛЮБОЙ операнд: свободный оператор ищется по всем типам
     // аргументов (`5 == p` законен). Member-only формы (`[]`/`()`) достаточно наличия метода у
     // получателя: builtin-контейнеры (Array/Str/Tensor) не являются user-operator-типами, но
     // объявляют оператор через интерфейс ядра и идут ТЕМ ЖЕ путём.
     bool anyUserType = false;
-    for (const TypeId t : operands) {
-        if (isUserOperatorType(reg, t)) {
+    for (const CallArgSite& operand : operands) {
+        if (isUserOperatorType(read, operand.type)) {
             anyUserType = true;
             break;
         }
@@ -103,118 +65,152 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
     if (!anyUserType && !member.has_value()) {
         return std::nullopt; // built-in/numeric path решает вызывающий
     }
-    // Свободный оператор - из таблицы символов: member-операторы в скоуп не попадают. Формы,
-    // запрещающие free-объявление (`[]`/`()`/`++`/`--`), свободную форму не ищут.
     const op::OperatorInfo* info = op::findByFunctionName(fname);
     const Symbol* freeSym = (info != nullptr && info->allowFree) ? actx.symbols().resolve(fname) : nullptr;
-    // Member-only формы (`[]`/`()`/`++`/`--`): free-конкурента нет, поэтому неявный объект НЕ
-    // ранжируется как позиция - объявленные параметры выровнены с аргументами[0..] (позиционная
-    // модель `resolveCallablePositional`), а не с `arguments[1..]`. У свободных/бинарных форм
-    // объект ранжируется отдельным компонентом `arguments[0]` (C++ [over.match.oper]).
-    const bool memberOnly = (info != nullptr && info->allowMember && !info->allowFree);
 
-    // ОДИН набор кандидатов: member+free формы кладут получателя первым (`arguments[0]`), free-форма
-    // — все операнды; member-only — позиционно (объект вне аргументов, см. выше). Плюс dummy-параметр
-    // postfix `Int32`. Амбигуа/отсутствие кандидатов — результат ранжирования.
-    std::vector<TypeId> args(operands.begin(), operands.end());
+    // Сайты операндов в порядке ранжирования: postfix-форма добавляет синтезированный маркер `int`.
+    std::vector<CallArgSite> sites(operands.begin(), operands.end());
     if (postfix) {
-        args.push_back(reg.read().getType(type::Int32));
+        sites.push_back(CallArgSite{read.getType(type::Int32), nullptr, INVALID_TYPE_ID});
     }
     // Операнд типового параметра ранжируется ВИДОМ его границы (тело видит операторы головного типа
     // границы); выбранная сигнатура и кодоген остаются на самом параметре.
     std::vector<TypeId> rankArgs;
-    rankArgs.reserve(args.size());
-    for (const TypeId a : args) {
-        rankArgs.push_back(boundViewOf(reg.read(), a));
+    rankArgs.reserve(sites.size());
+    for (const CallArgSite& site : sites) {
+        rankArgs.push_back(boundViewOf(read, site.type));
     }
-    std::vector<OverloadCandidate> candidates;
-    bool anyGeneric = false;
+    std::vector<TypeId> operandTypes;
+    operandTypes.reserve(operands.size());
+    for (const CallArgSite& operand : operands) {
+        operandTypes.push_back(operand.type);
+    }
+
+    // Member-форма: получатель — неявный объект (отдельный компонент ранжирования), объявленные
+    // параметры — `rankSites[1..]`; free-форма: получатель — параметр 0 сигнатуры (`rankSites[0]`).
+    // Binding (named/default) применим только к member-only формам (`[]`/`()`/`[]=`/`.`): у free
+    // форм объявленные аргументы включают получателя, а named/default-поверхности у них нет.
+    const bool memberOnly = info != nullptr && !info->allowFree;
+    bool anyDefaults = false;
     if (member.has_value()) {
+        anyDefaults = methodHasAnyDefault(*member);
+    }
+    if (!anyDefaults && freeSym != nullptr) {
+        anyDefaults = symbolHasAnyDefault(read.callables(), *freeSym);
+    }
+    const bool named = declaredRaw != nullptr && ast::hasNamedArguments(*declaredRaw);
+    const bool bindArguments = memberOnly && declaredRaw != nullptr && (named || anyDefaults);
+
+    std::vector<CallArgSite> memberSites;
+    std::vector<CallArgSite> fullSites;
+    fullSites.reserve(sites.size());
+    for (std::size_t i = 0; i < sites.size(); ++i) {
+        CallArgSite site = sites[i];
+        site.type = rankArgs[i];
+        fullSites.push_back(site);
+        if (i > 0) {
+            memberSites.push_back(site);
+        }
+    }
+    CallArgs memberArgs;
+    memberArgs.raw = bindArguments ? declaredRaw : nullptr;
+    memberArgs.args = memberSites;
+    CallArgs fullArgs;
+    fullArgs.args = fullSites;
+
+    CallCandidateSet candidateSet;
+    std::vector<const AstNodeBase*> declarationScopes;
+    if (member.has_value()) {
+        appendBoundDeclarations(actx, *member, declarationScopes);
         const std::vector<TypeId> memberSigs = effectiveMethodSignatures(reg, receiver, *member);
         if (std::find(memberSigs.begin(), memberSigs.end(), INVALID_TYPE_ID) != memberSigs.end()) {
-            if (failure != nullptr) {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError9, range, failure->uninstantiable);
-            } else {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfNative, range, symbol, reg.read().printer().typeNameOf(receiver));
-            }
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfNative, range, symbol, read.printer().typeNameOf(receiver));
             return std::nullopt;
         }
-        // Владелец объявления — неявный объект member-формы; у структурного builtin владельца нет,
-        // объект ранжируется против самого типа получателя.
-        const TypeId owner = (member->owner != INVALID_TYPE_ID) ? member->owner : receiver;
-        std::vector<TypeId> memberArgs(rankArgs);
-        if (memberOnly && !memberArgs.empty()) {
-            memberArgs.erase(memberArgs.begin());
-        }
-        for (const TypeId sig : memberSigs) {
-            // Собственные типовые параметры оператора (generic-оператор): выбор требует унификации.
-            std::vector<TypeId> tparams;
-            collectTemplateParams(reg.read(), sig, tparams);
-            anyGeneric = anyGeneric || !tparams.empty();
-            if (memberOnly) {
-                candidates.push_back(OverloadCandidate{sig, memberArgs, 0, !tparams.empty(), false});
-            } else {
-                candidates.push_back(OverloadCandidate{sig, rankArgs, 0, !tparams.empty(), false, owner});
-            }
+        const ImplicitObject implicitObject = methodImplicitObject(read, member->owner, receiver);
+        CallCandidateSet memberCandidates =
+            methodCallCandidates(read, read.callables(), *member, memberSigs, receiver, &memberArgs, implicitObject, operatorCallAxes());
+        for (CallCandidate& candidate : memberCandidates.entries) {
+            candidateSet.entries.push_back(std::move(candidate));
         }
     }
     if (freeSym != nullptr) {
-        const std::vector<TypeId> sigs = overloadSignatures(*freeSym);
-        for (const TypeId sig : sigs) {
-            std::vector<TypeId> tparams;
-            collectTemplateParams(reg.read(), sig, tparams);
-            anyGeneric = anyGeneric || !tparams.empty();
-            candidates.push_back(OverloadCandidate{sig, rankArgs, 0, !tparams.empty(), false});
+        appendBoundDeclarations(actx, *freeSym, declarationScopes);
+        const std::vector<TypeId> sigs = overloadSignatures(actx.ctx().readTypes().callables(), *freeSym);
+        CallCandidateSet freeCandidates = symbolCallCandidates(read, read.callables(), *freeSym, sigs, operatorCallAxes(), &fullArgs);
+        for (CallCandidate& candidate : freeCandidates.entries) {
+            candidateSet.entries.push_back(std::move(candidate));
         }
     }
 
-    const OverloadResolution resolution = resolveCall({reg.read(), reg.interner()}, candidates);
-    if (resolution.chosen == INVALID_TYPE_ID) {
-        if (failure != nullptr) {
-            // Форменные тексты `[]`/`()` — общий репортёр позиционного разрешения.
-            reportPositionalFailure(actx, range, resolution, *failure, anyGeneric, what);
-        } else if (!resolution.ambiguous.empty()) {
-            reportAmbiguous(actx, reg, symbol, receiver, candidates, resolution, operands, range);
-        } else if (resolution.failure == OverloadResolution::Failure::BoundViolation) {
-            if (!resolution.failureDetail.empty()) {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoesNot, range, symbol, resolution.failureDetail);
-            } else {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoes, range, symbol);
-            }
-        } else if (resolution.failure == OverloadResolution::Failure::Unbound) {
-            const std::string param =
-                resolution.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(resolution.failedParam)) : std::string{};
-            if (!param.empty()) {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplate, range, param, symbol);
-            } else {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParameters, range, symbol);
-            }
-        } else if (resolution.failure == OverloadResolution::Failure::Conflict) {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduce, range, symbol);
-        } else {
-            reportNoMatch(actx, reg, symbol, operands, range);
-        }
+    // [call.scope-aware-bounds]: границы типовых параметров оператора проверяются в области ОБЪЯВЛЕНИЯ оператора
+    // (definition-site); провайдер даёт лексически видимые свободные функции/расширения.
+    BoundExtensionScope boundScope(actx, std::move(declarationScopes));
+    const BoundFreeExtensionProvider boundFreeExtensions = boundScope.provider();
+    OperatorFailureInfo opFailure{symbol, operandTypes, receiver};
+    const CallSubject subject{form, symbol, owner, ownerStyle};
+    // Диагностический сайт member-only формы — по ОБЪЯВЛЕННЫМ аргументам (получатель неявный);
+    // free-формы — по всем операндам (включая получателя-параметр 0).
+    const std::vector<CallArgSite> siteSites = memberOnly ? memberSites : fullSites;
+    const CallSite site =
+        bindArguments
+            ? makeCallSite(actx, *declaredRaw, CallSiteSpec{range, subject, INVALID_TYPE_ID, &opFailure, /*bindArguments=*/true, /*emitDiagnostics=*/true})
+            : makeCallSite(CallArgs{nullptr, siteSites},
+                           CallSiteSpec{range, subject, INVALID_TYPE_ID, &opFailure, /*bindArguments=*/false, /*emitDiagnostics=*/true});
+    const CallOutcome out = resolveCallSite(actx, site, candidateSet.entries, boundFreeExtensions);
+    if (!out.resolved()) {
         return std::nullopt;
     }
-    const bool chosenMember = (candidates[resolution.chosenIndex].objectOwner != INVALID_TYPE_ID);
-    const bool chosenFromMember = chosenMember || memberOnly;
-    // Эффективная (инстанцированная) сигнатура: у generic-оператора параметры/возврат подставлены.
-    const TypeId effective = (resolution.effectiveSig != INVALID_TYPE_ID) ? resolution.effectiveSig : resolution.chosen;
-    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(effective));
-    EXPECT(fd != nullptr && "resolveUserOperator: declared operator signature must be a function type");
-    ResolvedUserOperator out;
-    out.returnType = fd->returnType;
-    out.signature = getUnqualifiedType(effective);
-    out.member = chosenFromMember;
-    if (!chosenFromMember && freeSym != nullptr) {
-        // Свободный оператор изолируется namespace'ом модуля объявления: у operator-функции
-        // нет идентификатора для префикса.
-        out.namespacePath = stableSymbolName(utils::namespacePathOf(freeSym->name));
-        // Нативный свободный оператор (без trust-тела, над нативным типом): C++-символ задаёт сам
-        // C++ — кодоген эмитит ИНФИКС (C++20 переписывает `!=`/`<`/… из `==`/`<=>`; явный вызов
-        // `operator!=(…)` не существует).
-        out.native = freeSym->decl != nullptr && freeSym->decl->is<FuncDecl>() && freeSym->decl->as<FuncDecl>()->isNativeImport();
+    const TypeId effective = out.effectiveSignature();
+    EXPECT(read.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(effective)) != nullptr &&
+           "resolveUserOperator: declared operator signature must be a function type");
+    EXPECT(out.decl().isValid() && "resolveUserOperator: chosen operator has no DeclId ([call.single-entity-and-axes])");
+    return out;
+}
+
+bool rejectOperatorEllipsis(AnalysisContext& actx, MapperRange range, std::vector<AstNodePtr>& raw, std::string_view symbol) {
+    const EllipsisInfo info = scanCallEllipsis(raw);
+    if (info.form == EllipsisForm::None) {
+        return false;
     }
+    const std::string name = std::format("member operator '{}'", symbol);
+    (void)acceptCallEllipsis(actx, range, raw, info, CallEllipsisForm::kUnsupported, /*namedOrDefaults=*/false, /*generic=*/false, /*signatureCount=*/0, name);
+    return true;
+}
+
+DotOperatorResolution resolveDotOperator(AnalysisContext& actx, TypeId receiverType, std::string_view memberName, MapperRange range) {
+    DotOperatorResolution out;
+    if (receiverType == INVALID_TYPE_ID) {
+        return out;
+    }
+    const TypeReadModel& read = actx.registry().read();
+    const TypeId recv = read.store().desugaredTypeId(boundViewOf(read, receiverType));
+    if (recv == INVALID_TYPE_ID) {
+        return out;
+    }
+    if (!read.methods().findMethodInfo(recv, op::dotFunctionName()).has_value()) {
+        return out;
+    }
+    const TypeId strChar = read.getType(type::StrChar);
+    EXPECT(strChar != INVALID_TYPE_ID && "dot operator: builtin StrChar type is not available");
+    const CallArgSite operandSites[] = {CallArgSite{recv, nullptr, INVALID_TYPE_ID}, CallArgSite{strChar, nullptr, INVALID_TYPE_ID}};
+    const std::optional<CallOutcome> resolved = resolveUserOperator(actx, spell::kMember, op::Arity::kDot, operandSites, /*declaredRaw=*/nullptr,
+                                                                    /*postfix=*/false, range);
+    if (!resolved.has_value()) {
+        out.state = DotOperatorState::kFailed; // диагностику выдал resolveUserOperator
+        return out;
+    }
+    const TypeId returnType = operatorResultTypeOf(read, resolved->effectiveSignature());
+    const TypeId voidType = read.getType(type::Void);
+    const bool resultIsVoid = voidType != INVALID_TYPE_ID && read.store().desugaredTypeId(returnType) == read.store().desugaredTypeId(voidType);
+    if (returnType == INVALID_TYPE_ID || resultIsVoid) {
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDotOperatorResult, range, std::string(read.printer().typeNameOf(recv)),
+                                      std::string(memberName));
+        out.state = DotOperatorState::kFailed;
+        return out;
+    }
+    out.state = DotOperatorState::kResolved;
+    out.outcome = *resolved;
     return out;
 }
 

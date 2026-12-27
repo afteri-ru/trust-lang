@@ -1,11 +1,11 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %run-if-full '%trust -q --run %s > %t.out && %FileCheck %s <%t.out'
 
-# L1 e2e: лямбда без аннотации возврата выводит тип из @return и вызывается как значение.
+# L1 e2e: лямбда без аннотации возврата выводит тип из return и вызывается как значение.
 \std();
 @main() := {
     base := 5;
-    add := [base](x : Int32) { @return x + base; };
+    add := [base](x : Int32) { return x + base; };
     @print("{}\n", add(40));
 }
 

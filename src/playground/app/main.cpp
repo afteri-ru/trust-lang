@@ -10,6 +10,7 @@
 #include "playground/server/worker.h"
 
 #include "driver/cli.hpp"
+#include "pipeline/backend_loader.hpp"
 #include "utils/utils.hpp"
 
 #include <algorithm>
@@ -114,6 +115,8 @@ bool fileExists(const std::string& path) {
 } // namespace
 
 int main(int argc, const char* argv[]) {
+    // Backend plugins (libtrust-*.so) must be loaded before the first Context freezes the diag registry.
+    [[maybe_unused]] trust::backend::BackendBootstrap backend_bootstrap;
     bool playground_mode = false;
     bool gen_token = false;
     int gen_count = 1;

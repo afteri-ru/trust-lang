@@ -7,13 +7,13 @@
 
 //--- main.src
 \facade(f);
-@main():Int32 := { @return f(); };
+@main():Int32 := { return f(); };
 
 //--- facade.src
 \facade {
     ns:: {
         __:: {
-            helper():Int32 := { @return 1; };
+            helper():Int32 := { return 1; };
         };
     };
 };

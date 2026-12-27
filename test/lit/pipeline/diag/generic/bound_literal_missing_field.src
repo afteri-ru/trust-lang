@@ -3,9 +3,9 @@
 # Литеральный образец-граница проверяет ПОЛЯ: у типа-аргумента нет требуемого поля — явная ошибка.
 \std();
 
-<T ~~ ( n: Int32, )> getN(x:T):Int32 := { @return x.n; };
+<T ~~ ( n: Int32, )> getN(x:T):Int32 := { return x.n; };
 :Cat ::= :Class{ m:Int32 := 5; };
 
-@main():Int32 := { c := :Cat(); @return getN(c); }
+@main():Int32 := { c := :Cat(); return getN(c); }
 
 # CHECK: error: argument does not satisfy the bound of function 'getN': type 'Cat' does not contain field 'n' required by the structural pattern

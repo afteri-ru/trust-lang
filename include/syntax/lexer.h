@@ -106,7 +106,7 @@ class Scanner : public TrustFlexLexer {
     /// поэтому его паритет ненадёжен для определения «внутри макроса». Тумблится в правиле `@@`.
     bool m_inMacroSeq{false};
 
-    /// Глубина вложенности атрибутов `@[...]`. `]` на нулевой глубине скобок внутри атрибута
+    /// Глубина вложенности атрибутов `@[...@]`. `]` на нулевой глубине скобок внутри атрибута
     /// закрывает атрибут (ATTR_COMPLETE), поэтому `m_in_attr` парсера сбрасывается и макросы
     /// после закрытия раскрываются. Каноническое `@]` сохранено (меняются только эти счётчики).
     int m_attr_depth{0};
@@ -169,12 +169,17 @@ class Scanner : public TrustFlexLexer {
     // state_MACRO_STR видна только внутри сгенерированного сканера, дублировать её нельзя).
     void enterMacroStr();
 
+    /// Диагностика лексера по id владельца (текст сообщения — в таблице `syntax/util/diag.hpp`).
+    void reportLexerError(trust::syntax::ErrorId id, const trust::MapperRange& range);
+    /// Диагностика лексера с вариативным сообщением (подставляется в `{}`-сообщение `LexerError`).
+    void reportLexerError(trust::syntax::ErrorId id, const trust::MapperRange& range, std::string_view message);
+
     void LexerError(const char* msg) override {
         // ВАЖНО: позиция должна указывать на ТЕКУЩИЙ токен (currentTokenRange), а не на
         // m_offset - курсор заполнения буфера flex (число скормленных байт = конец файла).
         // Иначе ЛЮБАЯ ошибка лексера ("Unexpected character", "Unterminated string", ...)
         // рисовалась бы на последнем символе файла.
-        m_ctx.diag().reportError(trust::syntax::ErrorId::LexerError, currentTokenRange(), msg);
+        reportLexerError(trust::syntax::ErrorId::LexerError, currentTokenRange(), msg);
     }
 
     // Override Flex C++ scanner input to read from SourceMapper

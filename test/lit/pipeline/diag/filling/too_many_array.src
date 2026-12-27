@@ -3,7 +3,7 @@
 # Явных элементов массива больше, чем позиций в типе-цели.
 @main() := {
     v:Int32[2] := [1, 2, 3, ... 42 ...,];
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: array elements: more explicit elements (3) than positions (2)

@@ -2,5 +2,5 @@
 
 # --no-stdlib отключает stdlib prelude: тип Iterator неизвестен - явная ошибка (не тихий fallback).
 consume(it : IterBidirectional<Int32>) : Void := %consume...;
-@main() := { @return 0; }
+@main() := { return 0; }
 # CHECK: not a template

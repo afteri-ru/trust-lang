@@ -6,9 +6,9 @@ title: TrustLang
 
 <p class="lead" style="max-width: 46rem; margin: 0 auto;font-size: 125%;">
     Высокоуровневый язык общего назначения для доверенной (trusted) разработки
-    с&nbsp;безопасным управлением памятью, обнаруженим ошибок на&nbsp;этапе компиляции 
-    и&nbsp; полная совместимость со&nbsp;всей экосистемой&nbsp;<nobr>C/C++</nobr>, 
-    включая непосредственную вставку фрагментов кода на <nobr>C++</nobr>.
+    с&nbsp;безопасным управлением памятью, обнаружением ошибок на&nbsp;этапе компиляции
+    и&nbsp;полной совместимостью со&nbsp;всей экосистемой&nbsp;<nobr>C/C++</nobr>,
+    включая непосредственную вставку фрагментов <nobr>C++</nobr> кода.
 </p>
 
 <div class="pt-3">
@@ -16,7 +16,7 @@ title: TrustLang
         О проекте<i class="fas fa-arrow-alt-circle-right ms-2"></i>
     </a>
     <a class="btn btn-secondary me-3 mb-4" href="/ru/playground/">
-        Playground <i class="fas fa-arrow-alt-circle-right ms-2"></i>
+        Песочница <i class="fas fa-arrow-alt-circle-right ms-2"></i>
     </a>
     <a class="btn btn-secondary me-3 mb-4" href="https://www.reddit.com/r/trust_lang/" target="_blank" rel="noopener">
         Обсудить на Reddit<i class="fab fa-reddit ms-2"></i>
@@ -39,7 +39,7 @@ title: TrustLang
     </p>
     <p class="lead">
     TrustLang&nbsp;&mdash; это язык-«надстройка» над&nbsp;<nobr>C++</nobr>, который позволяет
-    пользоваться всем его богатыми возможностями, но без его сложного синтаксиса,
+    пользоваться всеми богатыми возможностями <nobr>C++</nobr>, но без его сложного синтаксиса,
     неопределённого поведения и прочих подводных камней.
     <a href="/ru/docs/">Проще и&nbsp;быстрее, чем Python, привычнее и&nbsp;безопаснее, чем Rust.*</a>
     </p>
@@ -62,54 +62,57 @@ title: TrustLang
         </p>
     </div>
     <div class="col-lg-4 mb-4">
-        <h4>Переполнение стека &mdash; как исключение</h4>
+        <h4>Автоматическая защита от&nbsp;dangling ссылок</h4>
         <p>
-            Обработка переполнения стека программы как обычного программное исключения,
-            вместо аварийное завершение с&nbsp;<i>segfault</i>.
-            <a href="/ru/docs/safety/stack_check/">Защита стека&nbsp;&rarr;</a>
+            <b>Статический</b> анализ висящих ссылок: контроль мутации источника 
+            — без <i>UB</i> и <i>segfault</i> в&nbsp;рантайме <i>(это не&nbsp;модель владения Rust,
+            а&nbsp;контроль висячих ссылок для <nobr>C++</nobr>)</i>.
+            <a href="/ru/docs/safety/dependent/">Зависимые ссылки<b>*</b>&nbsp;&rarr;</a>
         </p>
     </div>
-    <div class="col-lg-4 mb-4" style="opacity: 0.5;">
-        <h4>Автоматичсеквя защита от&nbsp;dangling ссылок</h4>
+    <div class="col-lg-4 mb-4" style="opacity: 1.0;">
+        <h4>Система типов</h4>
         <p>
-            Статический анализ висящих ссылок: контроль инвалидации производных представлений
-            (view/итераторов/наблюдателей) при мутации источника — без <i>UB</i> и <i>segfault</i>
-            в&nbsp;рантайме. Это не&nbsp;модель заимствования Rust.
-            <a href="/ru/docs/safety/dependent/">Контроль инвалидации представлений<b>*</b>&nbsp;&rarr;</a>
+            Статическая и динамическая типизация.
+            Явное указание типов или автоматический вывод из контекста.
+            Возможность использования типов и шаблонов <nobr>C++</nobr>.
+            <a href="/ru/docs/types/concept/">Система типов&nbsp;&rarr;</a>
         </p>
     </div>
 </div>
 
 <div class="row">
     <div class="col-lg-4 mb-4">
-        <h4>Система типов</h4>
-        <p>
-            Статическая и динамическая типизация.
-            Тип можно указать явно или оставить автоматический вывод из контекста.
-            Возможность использование типов и шаблонов <nobr>C++</nobr>.
-            <a href="/ru/docs/types/type_system/">Система типов&nbsp;&rarr;</a>
-        </p>
-    </div>
-    <div class="col-lg-4 mb-4">
         <h4>Интеграция с&nbsp;<nobr>C/C++</nobr></h4>
         <p>
-            Вставки фрагнметов <nobr>C++</nobr>-кода и&nbsp;непосредственные вызовы 
-            <nobr>C++</nobr> функций без&nbsp;FFI-обвязок.
+            Импорт C++ классов и вставки фрагментов <nobr>C++</nobr>-кода и&nbsp;
+            непосредственные вызовы <nobr>C++</nobr> функций без&nbsp;FFI-обвязок.
             <a href="/ru/docs/types/native/">Интеграция&nbsp;с&nbsp;<nobr>C++</nobr>&nbsp;&rarr;</a>
         </p>
     </div>
-    <div class="col-lg-4 mb-4" style="opacity: 0.5;">
-        <h4>Формальная верификация</h4>
+
+    <div class="col-lg-4 mb-4">
+        <h4>Расширение <nobr>C/C++</nobr> классов</h4>
         <p>
-            Контрактное программирование (пред/пост-условия, утверждения).
-            Экспорт кода и&nbsp;контрактов в&nbsp;SMT-решатель (Z3).
-            <a href="/ru/docs/safety/verification/">Верификация<b>*</b>&nbsp;&rarr;</a>
+            Дополнение методов <nobr>C++</nobr> классов или их замена без 
+            изменения кода базового класса за счёт свободных функций `x.f(a) -> f(x, a)`.
+            <a href="/ru/docs/types/class/#class-extension">Интеграция&nbsp;с&nbsp;<nobr>C++</nobr>&nbsp;&rarr;</a>
         </p>
     </div>
+    <div class="col-lg-4 mb-4">
+        <h4><nobr>C/C++</nobr>&nbsp;ABI и&nbsp;TU</h4>
+        <p>
+            Обычный <nobr>C++</nobr> ABI: модуль заменяет <nobr>C++</nobr>-единицу трансляции
+            без&nbsp;изменения вызывающего кода и&nbsp;заголовков, с&nbsp;точным экспортом под&nbsp;C++-именем.
+            <a href="/ru/docs/types/native/#export">C++-ABI экспорт&nbsp;&rarr;</a>
+        </p>
+    </div>
+</div>
+
 <hr>
 <p>
-    <a href="/ru/docs/status/"><i><b>*</b>) - Текущая версия, это демонстрация концепции, проверка 
-        различных подходов в реализации архитекутры и&nbsp;прототипирование синтаксиса</i></a>
+    <i><b>*</b>) — текущая версия, первый релиз для осторожной проверки возможностей языка.
+        Приветствуется обратная связь и предложения по улучшению.</i>
 </p>
 
 </div>
@@ -127,9 +130,9 @@ title: TrustLang
     точности, автоматическим выводом типов.
 </p>
 <p>
-    Запуск программы как bash скрипта с автоматической компиляцией С++ кода 
-    при первом запуске и&nbsp; последующим выполнением бинарного файла.
-    Автоматическиая перекомпиляция при измении исходника.
+    Запуск программы как bash-скрипта с автоматической компиляцией C++ кода
+    при первом запуске и&nbsp;последующим выполнением бинарного файла.
+    Автоматическая перекомпиляция при изменении исходника.
 </p>
 
 <pre><code class="language-trust">
@@ -140,10 +143,10 @@ title: TrustLang
 
     while( mult <= 40 ) {
         fact *= mult;   # факториал 40, точность не теряется
-        {% $mult++ %};  # Инкремент как фрагмент C++ кода
+        $mult++;
     };
 
-    @print('{}', fact);
+    @print("{}\n", fact);
 </code></pre>
 
 <p>Вывод:</p>
@@ -151,7 +154,7 @@ title: TrustLang
 <pre><code class="language-trust">    815915283247897734345611269596115894272000000000</code></pre>
 
 <p>
-    Еще примеры и итоговый сгененрированный <nobr>C++</nobr> код <a href="/ru/playground/?file=rational">в&nbsp;песочнице</a>.
+    Ещё примеры и итоговый сгенерированный <nobr>C++</nobr> код <a href="/ru/playground/?file=rational">в&nbsp;песочнице</a>.
 </p>
 
 {{% /blocks/section %}}

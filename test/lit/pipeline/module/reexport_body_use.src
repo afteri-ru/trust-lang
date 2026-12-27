@@ -8,17 +8,17 @@
 # (scope-привязка импорта), а клиент видит имя по короткому и квалифицированному имени.
 //--- main.src
 \facade(f);
-@main():Int32 := { @return f(1) + f(2) - 5; };
+@main():Int32 := { return f(1) + f(2) - 5; };
 
 //--- lib.src
 \lib;
-f(x:Int32):Int32 := { @return x + 1; };
+f(x:Int32):Int32 := { return x + 1; };
 
 //--- facade.src
 \facade {
     \lib(f);
 };
-facade_use():Int32 := { @return f(1); };
+facade_use():Int32 := { return f(1); };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

@@ -1,8 +1,8 @@
 #pragma once
 
 // Публичный контракт ЗАМЫКАНИЯ НАБОРА ТИПОВ (владелец — `types`): дедуп + сведение по ПОЛИТИКЕ.
-// Потребители (semantic, optimize) не пересчитывают замкнутость сами (R2): политика выбирает,
-// какое сведение допустимо, а причина отказа возвращается данными (R13).
+// Потребители (semantic, optimize) не пересчитывают замкнутость сами ([fact.single-derivation]): политика выбирает,
+// какое сведение допустимо, а причина отказа возвращается данными ([write-point-check]).
 
 #include "types/group.hpp"
 #include "types/registry/type_predicates.hpp"
@@ -60,14 +60,15 @@ class UnionClosurePort {
 
 /// Член by-value представления обязан быть ХРАНИМЫМ объектным C++-типом: нативные `ref`/`rref` —
 /// ссылки (`std::variant<T&>` невалиден, параметр-ссылка не принимает rvalue), требование/пакет
-/// значением не бывают. Обёртки `Shared/Weak/Unique/Locker` и указатели — значения.
+/// значением не бывают. Обёртки `Shared/Weak/Unique` и указатели — значения.
 [[nodiscard]] inline bool isValueStorable(TypeId id, const TypeReadModel& reg) noexcept {
     if (id == INVALID_TYPE_ID) {
         return false;
     }
     const TypeId c = reg.store().desugaredTypeId(id);
-    const RefType refKind = typeRefOf(c);
-    if (refKind == RefType::kRef || refKind == RefType::kRref || refKind == RefType::kDependent) {
+    const std::optional<RefType> refKind = typeRefOf(c);
+    // Нативная ссылка (`T&`/`T&&`) — не хранимое by-value значение C++ (`std::variant<T&>` невалиден).
+    if (refKind.has_value() && refOwnershipOf(*refKind) == RefOwnership::kNativeRef) {
         return false;
     }
     return !reg.store().isTypeDataKind(c, TypeDataKind::kRequirement) && !reg.store().isTypeDataKind(c, TypeDataKind::kPackExpansion);
@@ -97,7 +98,7 @@ class UnionClosurePort {
 ///    арифметических (value-preserving), записи-иерархии НЕ сводятся (срезка), не-by-value члены
 ///    отвергаются;
 ///  * 1 элемент → он (общий тип); ≥2 несравнимых → интернированный набор-тип (variant);
-///  * `nullopt` + `rejection` — открыт/невыразим (причина локальна у вызывающего, R13).
+///  * `nullopt` + `rejection` — открыт/невыразим (причина локальна у вызывающего, [write-point-check]).
 [[nodiscard]] inline UnionClosure closedUnionOf(UnionClosurePort port, const std::vector<TypeId>& types, UnionReduction reduction) {
     if (types.empty()) {
         return {std::nullopt, UnionRejection::kEmpty};

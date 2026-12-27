@@ -2,19 +2,19 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # ИНТЕРФЕЙСНАЯ граница `<T <~ :IHashable>`: интерфейс-образец требует метод `hash()` — это
-# capability-член (R59). ВСТРОЕННЫЕ типы (Int32/StrChar/...) предоставляют хешируемость
+# capability-член ([type-param.bound-single-clause]). ВСТРОЕННЫЕ типы (Int32/StrChar/...) предоставляют хешируемость
 # intrinsic-возможностью (групповая классификация), а не методом MethodTable; пользовательский
 # тип — объявленным методом. Проверка — ранняя, в точке инстанциации (fail-closed).
 \std();
 
-:IHashable ::= :Class{ hash(): UInt64 := { @return 0; }; };
-:Good ::= :Class{ hash(): UInt64 := { @return 7; }; };
+:IHashable ::= :Class{ hash(): UInt64 := { return 0; }; };
+:Good ::= :Class{ hash(): UInt64 := { return 7; }; };
 
-<T <~ :IHashable> accept(x:T):Int32 := { @return 1; };
+<T <~ :IHashable> accept(x:T):Int32 := { return 1; };
 
 @main():Int32 := {
     @print("i={} g={}\n", accept(:Int32(0)), accept(:Good()));
-    @return 0;
+    return 0;
 }
 
 # GEN: bound_hash_run_main_(

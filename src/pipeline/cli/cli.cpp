@@ -8,6 +8,7 @@
 #include "semantic/analysis_api.hpp"
 #include "trust/version.h"
 #include "utils/utils.hpp"
+#include "pipeline/backend/backend_plugin.hpp"
 #include "target/triple.hpp"
 #include "target/cpp_standard.hpp"
 
@@ -273,10 +274,44 @@ ParseResult parseCommandLine(std::span<char*> argv) {
         return result;
     }
 
-    // Валидация значения --backend (выбор бэкенда кодогенерации).
-    if (!result.opts.backend.empty() && result.opts.backend != "cpp" && result.opts.backend != "llvm") {
-        trust::errs() << "error: invalid value for --backend: '" << result.opts.backend << "' (expected: cpp|llvm)\n";
+    // Валидация значения --backend (выбор бэкенда кодогенерации): строковый CLI-вход разбирается
+    // единым кодеком в BackendId ([fact.canonicalizer]/[antipatterns.forbidden]); выбираемым может быть только кодогенератор.
+    const auto selected_backend = trust::backend::parseBackendId(result.opts.backend);
+    if (!selected_backend.has_value() || !trust::backend::isSelectableBackend(*selected_backend)) {
+        trust::errs() << "error: invalid value for --backend: '" << result.opts.backend << "' (expected: " << trust::backend::selectableBackendLabels()
+                      << ")\n";
         result.exit_code = 1;
+        return result;
+    }
+
+    // Backends are runtime plugins (libtrust-<label>.so): a required-but-absent backend is rejected
+    // fail-closed (AGENTS §5), not silently. Single source of the message (F7).
+    const auto requireBackend = [&result](trust::backend::BackendId id) -> bool {
+        const auto& registry = trust::backend::backendRegistry();
+        if (registry.available(id)) {
+            return true;
+        }
+        registry.reportUnavailable(id);
+        result.exit_code = 1;
+        return false;
+    };
+    if (*selected_backend == trust::backend::BackendId::Llvm && !requireBackend(trust::backend::BackendId::Llvm)) {
+        return result;
+    }
+    if (hasEmitFlag(result.opts.emit_flags, EmitFlags::Llvm) && !requireBackend(trust::backend::BackendId::Llvm)) {
+        return result;
+    }
+
+    // `--solver-mode=assert` is a semantic transform (no plugin); `export`/`calculate` and `--verify`
+    // run the SMT backend - reject fail-closed when the plugin is not loaded.
+    if (!result.opts.solver_mode.empty()) {
+        const auto smode = analysis::parseSolverMode(result.opts.solver_mode);
+        const bool needs_smt = smode.has_value() && (*smode == analysis::SolverMode::kExport || *smode == analysis::SolverMode::kCalculate);
+        if (needs_smt && !requireBackend(trust::backend::BackendId::Smt)) {
+            return result;
+        }
+    }
+    if (!result.opts.verify.empty() && !requireBackend(trust::backend::BackendId::Smt)) {
         return result;
     }
 

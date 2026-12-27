@@ -20,7 +20,7 @@ trust_component(lsp
         services/analysis_service.cpp services/code_action.cpp services/formatting_service.cpp
         services/completion.cpp
     LINK_PUBLIC
-        trust_include_dirs driver_lib symbols_lib session_lib sourcemap_lib semantic_lib
+        trust_contract_include_dirs driver_lib symbols_lib session_lib sourcemap_lib semantic_lib
     LINK_PRIVATE
         pipeline_lib formatter_lib nlohmann_json::nlohmann_json
     # Для доступа к макропроцессору (syntax/macro.h) и реестру предопределённых макросов

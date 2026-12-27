@@ -5,18 +5,18 @@
 # RUN: %run-if-full '%FileCheck %s --check-prefix=HDR <$TD/build/main.hppt'
 # RUN: %run-if-full '$TD/app && echo "PASS"'
 #
-# Тело exported @[comptime] free-функции обязано быть в заголовке: клиент использует её
+# Тело exported @[comptime@] free-функции обязано быть в заголовке: клиент использует её
 # определение из другого модуля. `.cppt` модуля тело не повторяет.
 # HDR: consteval int32_t
 # HDR: return 7;
 
 //--- main.src
 \lib(k);
-@main():Int32 := { @return k() - 7; };
+@main():Int32 := { return k() - 7; };
 
 //--- lib.src
 \lib;
-@[comptime@] k():Int32 := { @return 7; };
+@[comptime@] k():Int32 := { return 7; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

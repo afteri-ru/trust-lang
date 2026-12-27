@@ -4,26 +4,26 @@
 # RUN: %run-if-full '$TD/p > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# B9/P-006: DSL `@throw e` (без скобок, как `return`) — эквивалент `%| e |%`; типизированная `Error`
+# B9/P-006: DSL `throw e` (без скобок, как `return`) — эквивалент `%| e |%`; типизированная `Error`
 # бросается КАК ЕСТЬ (значение-исключение не оборачивается);
 # `catch(e:Error)` даёт `.message()`/`.code()`; `catch(e:Error)` ловит `Error` по подтипу.
-# `@throw;` (без операнда) — повторный бросок (C++ `throw;`).
+# `throw;` (без операнда) — повторный бросок (C++ `throw;`).
 \std();
 @main():Int32 := {
     n := 0;
     try {
-        @throw :Error("boom", 7);
+        throw :Error("boom", 7);
     } catch(e:Error) {
         @print("msg:{} code:{}\n", e.message(), e.code());
         n = 1;
     };
     try {
-        @throw :Error("x", 1);
+        throw :Error("x", 1);
     } catch(e:Error) {
         n += 10;
     };
     @print("n={}\n", n);
-    @return 0;
+    return 0;
 };
 # GEN: throw trust::Error(
 # GEN: catch (trust::Error&

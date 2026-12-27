@@ -1,3 +1,4 @@
+# REQUIRES: smt-backend
 # RUN: %trust --solver-mode=export -o %t.smt2 %s > %t.out 2>&1 && %FileCheck --check-prefix=SM2 %s <%t.smt2
 # RUN: z3 -smt2 %t.smt2 2>&1 | %FileCheck --check-prefix=Z3 %s
 
@@ -27,3 +28,4 @@
 
 f(x:UInt32):UInt32 trust_post( f < x ) := { return x; };
 g(x:UInt32):UInt32 trust_pre( x > 0 ) trust_post( g >= x ) := { return x; };
+

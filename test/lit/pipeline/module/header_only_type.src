@@ -12,7 +12,7 @@
 
 //--- main.src
 \lib(Point);
-@main():Int32 := { $p: Point := Point(5); @return p.x - 5; };
+@main():Int32 := { $p: Point := Point(5); return p.x - 5; };
 
 //--- lib.src
 \lib {

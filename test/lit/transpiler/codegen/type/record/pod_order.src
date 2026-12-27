@@ -1,6 +1,6 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# R42: порядок POD-проверок инстанциаций Struct-шаблонов — порядок ПЕРВОГО использования типа
+# [determinism.reproducibility]: порядок POD-проверок инстанциаций Struct-шаблонов — порядок ПЕРВОГО использования типа
 # (обход HIR = порядок объявлений), а не порядок индексной identity `TypeId`.
 
 <T> :Box ::= :Struct{ v: T := _; };

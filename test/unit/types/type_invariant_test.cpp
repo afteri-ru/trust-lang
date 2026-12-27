@@ -3,6 +3,7 @@
 // хеш структурный, точки входа реестра отвергают флаговые TypeId.
 
 #include "support/cpp_facts_test_util.hpp"
+#include "support/test_decl_ids.hpp"
 #include "types/type_system.hpp"
 #include "type_flag_test_utils.hpp"
 #include "types/type_id.hpp"
@@ -137,7 +138,7 @@ TEST_F(TypeInvariantFixture, RegistryRejectsFlaggedMethodSignature) {
     const TypeId int32 = m_types->read().getType("Int32");
     const TypeId signature = m_types->interner().getOrCreateFunctionType(int32, {int32});
     const TypeId flagged = setFlag(signature, TypeFlag::Const);
-    EXPECT_THROW(m_types->methods().addMethod(int32, "bad", flagged), std::runtime_error);
+    EXPECT_THROW(m_types->methods().addMethod(int32, "bad", flagged, test::nextTestCallableId()), std::runtime_error);
 }
 
 TEST_F(TypeInvariantFixture, QualTypeFromIdentityStripsFlags) {

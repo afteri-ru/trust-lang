@@ -6,6 +6,6 @@
 
 @@ mine @@ 5 @@@@;
 @@ _ @@@@;
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: error: Macro '_' not found for removal!

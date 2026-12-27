@@ -9,6 +9,6 @@ MyStr ::- %std::string {
 @main() := {
     s : MyStr := MyStr();
     y : Int32 := s["a"];
-    @return 0;
+    return 0;
 }
 # CHECK: error: no matching overload for operator '[]' of 'MyStr'

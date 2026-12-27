@@ -2,30 +2,55 @@
 
 > scope: include/types/registry
 > role: persistent-memory
-> last_reviewed: 2026-12-14
+> last_reviewed: 2026-12-27
 > review_period: 30
 
 ## Architecture
 
-`TypeSystem` — композиционный корень (lifecycle, кеш кодов, общее ядро). Зоны: `TypeStore` (дескрипторы,
-identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar` (reserve→push→bind), `MethodTable`,
-`BuiltinRegistry`, `StructuralInterner`, `TypePrinter`, `TypeCodeCache`, `FunctionIdentity`,
-`BuiltinCoreBuilder`, `TypeAnnotationFacts` (маркеры объявлений + устаревшие ctor'ы по TypeId+арности,
-чистится `reset()`). Записи — только через
-зону-владельца; чтение — `TypeReadModel` (view над зонами).
+`TypeSystem` — композиционный корень (lifecycle, кеш кодов, общее ядро) над зонами-владельцами (дескрипторы,
+имена, методы, builtin-ядро, интернирование, печать, кеш кодов, identity функций, факты аннотаций). Записи —
+только через зону-владельца; чтение — `TypeReadModel` (view над зонами).
 
+- **⚠ Встроенные (builtin) операции — идентичность из нейтрального каталога (`analysis/builtin_catalog.hpp`) и запись `BuiltinOp` в едином реестре `Callable` ([call.single-entity-and-axes]):**
+  каталог — compile-time seed-метаданные (`IntrinsicId`, `RuntimeSymbolId` включая формат-функции
+  `formatPrintf`/`formatDynamic`, `builtinTensorMethodDeclId`, `builtinStdFormatDeclId` + детерминированные
+  `DeclId`, аналог `Builtin::ID` в Clang); `BuiltinCallablesSeed` (`BuiltinCoreBuilder::build`) регистрирует
+  `BuiltinOp` (`kIntrinsic`/`kRuntimeSymbol`) и синтетическое `CallableOverload` `std::format`
+  (`signatureDependent = true`, прототип `Auto(...)`). Shape-зависимые tensor-методы — обычные
+  методы абстрактных `:Tensor`/`:SparseTensor` в ядре `MethodTable` (`signatureDependent`, ключ
+  `name^`; конкретную сигнатуру вычисляет семантика `tensor_method_signature` в общем method-пути).
+  Вид операции и обратное отображение
+  `DeclId → операция` читаются из записи `Callable` (`builtinOpOf`); параллельных reverse-map-таблиц
+  и второго хранилища вида нет ([fact.owner]). Call-operator значения и конструктор альтернативы `:Variant` —
+  обычные синтетические `CallableOverload`-объявления (`ensureOverload` в точке создания, идемпотентно),
+  не `BuiltinOp`. Формат-вызов — обычный вызов выбранной функции (`std::format` — синтетическое
+  объявление с целевыми C++-фактами `std::format`/`#include <format>`, либо runtime-функции
+  `formatPrintf`/`formatDynamic`), режим форматирования не является отдельным видом callable. Понижение
+  аргументов вызова — факт записи `Callable` (`argumentLowering`, `CallableRegistry::argumentLoweringOf`):
+  `std::format`/`formatDynamic`/`_print_`/`_eprint_` — `kPrintFormatArgs`, `formatPrintf` — `kPassthrough`; для lowering ≠
+  `kDeclared` семантика не материализует `argumentCasts` (`fillCall`), а кодоген не применяет приведений.
+  `_print_`/`_eprint_` имеют материализованную эффективную сигнатуру `(Auto, ...Auto) -> Void`
+  (`variadicPrintSignature`); `argumentLoweringOf` fail-closed: для валидного незарегистрированного `DeclId` —
+  `EXPECT`, `kDeclared` только для формы без callable (невалидный `DeclId`).
+  `kPrintFormatArgs` print-рендерит все аргументы, КРОМЕ аргумента 0 (`std::format`/`formatDynamic`:
+  формат-строка — первый аргумент контракта; позиция в `Callable` не хранится, для `@[format]`-функций
+  её владелец — `format_check::parse_format_decl_args`).
 - **⚠ `TypeStore::getPointeeType(valueType)` возвращает САМ тип, а не INVALID.** Поэтому `getPointeeType
   (t) != INVALID` — НЕ предикат «это указатель/view». Предикат «значение, не ссылка» —
-  `isReferenceType(t)` (`typeRefOf(t) == RefType::kValue`); безопасное извлечение pointee с
+  `isReferenceType(t)` (`typeRefOf(t).has_value()`); безопасное извлечение pointee с
   переносом const — `pointeeOf(QualType)→optional` (nullopt для не-ссылки). Ошибка здесь уже
   приводила к ложной трактовке C-строки `Char^` как символа-значения.
-- **⚠ `TypeNameIndex::aliasKey` — конфликт квалифицированного ключа = ДИАГНОСТИКА, не ICE (R56):**
+- **⚠ `TypeNameIndex::aliasKey` — конфликт квалифицированного ключа = ДИАГНОСТИКА, не ICE ([ice.only-unreachable]):**
   non-exported ключ, уже привязанный к ДРУГОМУ типу, — пользовательски-выразимый конфликт имён →
   `previous declaration` + `type name '…' conflicts …` (`range` — место нового объявления). Плоский
   (exported) ключ при конфликте снимается (неоднозначность имени, не дубль). Пользовательски-выразимое
   условие не поднимает `EXPECT`.
 
 ## Facts and invariants
+- **⚠ Обход иерархии типа — единый `type_hierarchy.hpp::visitTypeHierarchy`** (сам тип + `templateOf` + базы);
+  на нём держатся capability-маркеры `@[container@]`/`@[dependent@]` (`dependent_type.hpp`) и контракт ссылки
+  `@[ref_contract]` (`reference_contract_of.hpp::resolveReferenceContract`, факт —
+  `TypeAnnotationFacts::refContractOf`). Второго обхода иерархии у потребителей нет.
 - **⚠ «Шаблонность» — ОРТОГОНАЛЬНЫЙ бит `kTypeKindTemplateFlag` (TypeKind бит 27), НЕ категория:** нативный
   шаблон несёт реальную `Group` категории значения (`kContainers`; строковый шаблон — `kStrings`) + флаг;
   `TypeStore::isNativeTemplateType` определяется по ФОРМЕ ДАННЫХ (`NativeTemplateTypeData`), не по группе.
@@ -39,7 +64,7 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
   (именованные параметры `Elem`/`Alloc`), сигнатуры инстансов подставляет `instantiateNativeTemplateMethod`
   (общий путь, N параметров по индексу); overlay — `string.src`. Строки — ОДИН ИЗ МНОГИХ нативных шаблонов:
   анализ/кодоген идут ЕДИНЫМ механизмом; C++-имя — `trust::TString<Elem, Alloc>`.
-- **⚠ Роль/вид типа — внутренний факт `TypeId` (R58):** классификация по группе/виду кодируется в
+- **⚠ Роль/вид типа — внутренний факт `TypeId` ([type.role-in-typeid]):** классификация по группе/виду кодируется в
   `TypeId` (`Group`/`Data`) и НЕ объявляется в `.src`. Прямое сравнение с `TypeId` группы допустимо для
   жёстко привязанных сценариев (1D/ND, символьное семейство) — только через именованные предикаты этой зоны
   (`isVectorType`/`isRangeType`/`abstractBuiltinOfType` и т.п.), не в потребителях.
@@ -47,28 +72,32 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
   (`builtin_core_builder_registration`, последними — без сдвига registry_index). Приём типа проверкой
   интерфейсной границы (`<~`) — по наличию оператора: intrinsic (владелец `comparison_match.hpp`) ИЛИ
   тип-ключевой индекс `MethodTable::providesTypeOperator` (member/free операторы; заполняется при
-  объявлении оператора, scope-независимо). `isSystemInterfaceType` — предикат (R58).
+  объявлении оператора, scope-независимо). `isSystemInterfaceType` — предикат ([type.role-in-typeid]).
 - **⚠ «Встроенный производный тип» — ОДИН предикат `isBuiltinDerivedType` (`types/registry/type_predicates.hpp`):**
   сам builtin ЛИБО инстанс встроенного шаблона (`abstractBuiltinOf != INVALID`). Его операторы/рантайм-
   дескриптор — ЯЗЫКОВЫЕ (примитив / Group+Data), а НЕ пользовательские объявления: применяется в
   `isUserOperatorType`, «нет рантайм-дескриптора `~ :Any`» (`type_check_planner`), «class-цель Any-каста»
-  (`container_typer`). Ad-hoc `isStringType`-guard'ы в общем коде запрещены (R1/R15) — только этот предикат.
+  (`container_typer`). Ad-hoc `isStringType`-guard'ы в общем коде запрещены ([fact.owner]/[builtin.contract-not-implementation]) — только этот предикат.
 - **⚠ Seed-регистрация встроенного типа — один канонический `TypeKind`:** `makeBuiltinTypeKind` (Group+Data+
   TypeClass+BuiltinFlag); `TypeClass` передаётся явно (`std::optional`), НЕ выводится из `Data`
   (строки/Dict/Rational/BigInteger/access-обёртки — `NonTrivial`). Порядок seed-регистрации задаёт registry_index.
 - **⚠ Тип размера/индекса builtin-метода = тип его C++-члена:** `Range/Array.count/size/at`, `Array.resize`,
   `Dict.size`, `Str*` — `UInt64` (C++ `size_t`); `Tensor.rank/size/shape` — `Int64` (C++ `int64_t`). Сигнатура
   trust-интерфейса и `%member`-привязки обязаны совпадать с C++-типом, иначе `size_t` молча сужается.
-  **Исключение — `Str.find/rfind`: `Int64`, npos = -1** (эргономика как Java/Go); `%find`/`%rfind`
-  возвращают `size_t`, преобразование npos → -1 задано контрактом (R48) и проверено e2e `string_api_run`.
+  **Все строковые типы, включая `Str.find*` и `StrSpan`/`ByteSpan.find`, возвращают `UInt64`; «не найдено» —
+  `npos`** (`StrChar::npos`/`StrSpan::npos`/`std::string::npos`, как в C++). Контракт ([representation.versioned-with-compiler]) проверен e2e
+  `string_find_npos_run`.
 - **⚠ Перечисление членов — ЕДИНЫЙ путь `MethodTable::memberKeysOf`:** включает overlay встроенных и
   fallback на абстрактный builtin (`Str`/`Range`/`Array`/`Tensor`/native template) — ровно то, что находит
   `findMethodInfo`, и имена алиасов. `methodKeysOf` — тот же обход без алиасов (структурные требования);
-  LSP-автодополнение берёт `memberKeysOf`, второй обход членов запрещён (R2).
-- **⚠ Статические члены native-ШАБЛОН-инстанса ищутся на АБСТРАКТНОМ шаблоне:** `findStaticMethodInfo`
-  при `isNativeTemplateType` берёт дескриптор `nativeTemplateOwner` (owner в `MethodRef` — сам инстанс);
-  сигнатуры подставляет `effectiveMethodSignatures` (как экземплярные). Так `@::st` шаблона доступен
-  через инстанс-алиас.
+  LSP-автодополнение берёт `memberKeysOf`, второй обход членов запрещён ([fact.single-derivation]).
+- **⚠ Статические члены инстанса шаблона ищутся у АБСТРАКТНОГО владельца:** `findStaticMethodInfo`
+  проверяет собственный дескриптор/overlay, `nativeTemplateOwner` и `memberOwnerBuiltinOf` (его
+  builtin-overlay, куда `.src`-реализация `=` кладёт static-константу `@::name: T := ...`). `owner` в
+  `MethodRef` — сам инстанс-получатель; так `@::st`/`@::npos` доступны через алиас (`StrChar::npos`).
+  Квалифицированная ссылка `Type::member` резолвится в `lookupOrError` (тип-получатель +
+  `findStaticMethodInfo`); `IdentName::resolvedStaticOwner` материализует владельца для кодогена
+  (`<C++-тип получателя>::member`), второй резолв в кодогене не выполняется.
 - **⚠ Член-ТИПЫ интерфейса — keyed-таблица** (имя-члена → ОБЪЯВЛЕННЫЙ trust-тип): writer —
   `MethodTable::addMemberType` (ЕДИНЫЙ вход), readers — `TypeStore::declaredMemberTypeOf`/`memberTypeNamesOf`.
   У пользовательского/`::-`-ШАБЛОНА — на дескрипторе абстрактного владельца (инстанциация подстановкой,
@@ -77,16 +106,16 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
   (симметрично overlay методов); их объявляет `.src`-реализация (`=`-тело), напр. `:value_type` контейнеров.**
   Член-типы встроенного КОНТЕЙНЕР-ИНСТАНСА читаются с АБСТРАКТНОГО builtin вида (`abstractBuiltinOfType`,
   как у методов), а `instantiateNativeTemplateMemberType` для не-native-template контейнеров
-  (`Array`/`Vector`/`Str`/`Range`) подставляет элемент вида (`substituteElementParam`). Второй таблицы член-типов нет (R1).
+  (`Array`/`Vector`/`Str`/`Range`) подставляет элемент вида (`substituteElementParam`). Второй таблицы член-типов нет ([fact.owner]).
 
-- **⚠ `:Vector`/`:Array`/`:Range` — абстрактные native-ШАБЛОНЫ (единый template-путь, R57):**
+- **⚠ `:Vector`/`:Array`/`:Range` — абстрактные native-ШАБЛОНЫ (единый template-путь, [naming.generic-vs-concrete]):**
   регистрируются `templateMarker=true` (как `:Str`); инстансы — `getOrCreateNativeTemplateType`
   (`getOrCreateVectorType`/`getOrCreateArrayType`/`getOrCreateRangeType` — тонкие обёртки). C++-имя (`cppTemplate` `std::vector`/
   `std::array`/`trust::Range`) и include задаёт `.src` (`<Elem> Vector = %std::vector<Elem>`, `<Elem,N> Array = %std::array<Elem,N>`,
   `<Elem:Arithmetics> Range = %trust::Range<Elem>`).
   `isVectorType`/`isArrayType`/`isRangeType`/`arrayElementType`/`rangeElementType`/`arrayDimensions` — проекции над `NativeTemplateTypeData`
   (owner == `:Vector`/`:Array`/`:Range`; размерность — `TemplateValueTypeData`-узел). Identity — `NativeTemplateTag`.
-- **⚠ ОБЪЯВЛЕННЫЕ ПАРАМЕТРЫ native-ШАБЛОНА — факт `.src` (R1):** `TypeStore::nativeTemplateParamsOf(marker)`
+- **⚠ ОБЪЯВЛЕННЫЕ ПАРАМЕТРЫ native-ШАБЛОНА — факт `.src` ([fact.owner]):** `TypeStore::nativeTemplateParamsOf(marker)`
   (overlay `m_nativeTemplateParams`; единственный писатель — `NamedTypeRegistrar::setNativeTemplateParams`
   из `.src`-декларации/`=`-реализации) — ЕДИНСТВЕННЫЙ источник арности native-шаблона. Резолвер валидирует
   аргументы по нему (напр. `<Elem> Vector` → 1) без хардкода имён/арности; пусто — арность не объявлена.
@@ -95,12 +124,12 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
   `<Elem, Alloc = allocator<Elem>>` (`string.src`) — дефолт как ТИП-ПАТТЕРН, зависит от предыдущих параметров.
   Хвостовые ОПУЩЕННЫЕ аргументы заполняет ЕДИНАЯ точка `StructuralInterner::getOrCreateNativeTemplateType`
   (`types`), а не компилятор. Декларация — `template_param: NAME EQ template_arg` (`Term::m_isDefault` →
-  `ArgNode::isTemplateDefault`).
+  `TemplateParam::isTemplateDefault`).
 - **⚠ Представление ИНСТАНСА native-шаблона — производная от ОБЪЯВЛЕННОГО kind МАРКЕРА, ЕДИНАЯ точка
   `StructuralInterner::getOrCreateNativeTemplateType`:** группа инстанса = группа маркера (внутренний факт
   реализации, НЕ из `.src`); `Data`/канонизация элемента — по объявленному контракту кодирования группы
   (`isCharStringFamilyGroup`: `Data` = код семейства, элемент канонизируется, kind — builtin+`NonTrivial`;
-  иначе `Data` = 1, алиас элемента номинален, R21). По-групповых/по-имённых веток знания о представлении НЕТ.
+  иначе `Data` = 1, алиас элемента номинален, [identity.two-domains]). По-групповых/по-имённых веток знания о представлении НЕТ.
 - **⚠ Арность native-шаблона — с учётом ОБЪЯВЛЕННЫХ дефолтов:** хвостовые параметры с дефолтом
   (`<Elem, Alloc = allocator<Elem>>`) допустимо опустить; проверка резолвера — диапазон
   `[requiredArgs, declaredParams.size()]` (`requiredArgs` — до первого дефолта), заполнение — та же единая
@@ -111,8 +140,8 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
 - **Зоны не хранят `TypeSystem&`;** `types/subst` принимает `TypeWriteContext{read, interner}`.
 - **⚠ `TypeDescriptor*` валиден до `reset()`** (дескрипторы в `std::deque`, адреса стабильны); `reset()` —
   к builtin-состоянию. **`reset()` инкрементирует `generation()`** — единственную точку инвалидации
-  производных снимков (`SemanticModel` сверяет поколение, R7).
-- **⚠ Дескриптор вне зоны `types` читается ТОЛЬКО именованными аксессорами `TypeStore` (E1/R49):**
+  производных снимков (`SemanticModel` сверяет поколение, [fact.lazy-projection]).
+- **⚠ Дескриптор вне зоны `types` читается ТОЛЬКО именованными аксессорами `TypeStore` ([types.owner-of-form]/[fact.ownership-model-completeness]):**
   `nameOf`, `methodsOf`, `methodAliasesOf`, `baseTypeOf`, `hasDescriptor`, `userTypeCount` и аксессоры
   формы. `descriptorOf`/`userDescriptors` **приватны**: адрес наружу не выдаётся — прямая адресация полей
   вне компонента невозможна по типу.
@@ -127,14 +156,14 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
 - **`TypeCodeCache`** — кеш кодов типов (ключ `(структурный TypeId, TypeIdentityScope)`), только для
   binder-free, очищается в `reset()`; владелец — корень, `mutable` (memo).
 - **⚠ C++-рендеринг и целевые C++-факты — НЕ здесь:** номинальное C++-имя строит `CppTypeRenderer`
-  (`transpiler/type`, R37); `CppTypeFacts`/`MethodDelegates`/runtime symbols — владелец `target`
+  (`transpiler/type`, [target.facts-owner]); `CppTypeFacts`/`MethodDelegates`/runtime symbols — владелец `target`
   (`Context::target()`). `types` хранит только языковые факты.
 - **⚠ Ключ фактов (`TypeStore::cppFactsKeyOf`) — единственный чистый предикат адресации:** канонический
   для ВСТРОЕННЫХ (алиасы `String→StrChar` прозрачны), номинальный для пользовательских; ref-биты снимаются.
 - **`BuiltinRegistry::abstractBuiltinOf` — языковой предикат «структурный контейнер → абстрактный builtin»;**
   единственная РЕАЛИЗАЦИЯ — free-функция `abstractBuiltinOfType(const TypeStore&, TypeId)` (`builtin_registry.hpp`);
   её делегируют и `BuiltinRegistry::abstractBuiltinOf`, и overlay член-типов (`TypeStore`-проекция). fallback
-  целевых фактов применяет читатель. Второй копии правила нет (R1/R2).
+  целевых фактов применяет читатель. Второй копии правила нет ([fact.owner]/[fact.single-derivation]).
 - **⚠ `TypeKey::tag` — ТИПИЗИРОВАННЫЙ дискриминатор идентичности, ВЫЧИСЛЯЕМЫЙ из `TypeData`:** его
   строит ЕДИНСТВЕННЫЙ исчерпывающий `StructuralTagVisitor` (`std::visit` + `static_assert`): одного
   списка детей недостаточно (layout слотов сигнатуры, языковой ключ native-шаблона, размерности, форма
@@ -182,30 +211,69 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
   `Tensor<Elem,shape>`, native/record-шаблоны. ⚠ Явная ПОЛНАЯ специализация record-шаблона —
   `getOrCreateRecordSpecialization` (идентичность = инстанциации `(шаблон, args)`; `kExplicitSpecialization`);
   инстанциатор `getOrCreateRecordTemplateInstance` возвращает уже объявленную специализацию, НЕ перекрывая
-  её форму (R1: одна форма на идентичность). ⚠ Создание record-инстанциации — ТОЛЬКО
-  `StructuralInterner::getOrCreateRecordTemplateInstance` (R26): защита от циклов по ключу `(template,args)`
+  её форму ([fact.owner]: одна форма на идентичность). ⚠ Создание record-инстанциации — ТОЛЬКО
+  `StructuralInterner::getOrCreateRecordTemplateInstance` ([instantiation.first-class]): защита от циклов по ключу `(template,args)`
   и лимит `kMaxRecordInstanceDepth`; диагностика цикла — один раз на ключ (`m_failedInstantiationCycles`).
-  Материализация членов приватна (единственный вызывающий — `MethodTable`).
+  Материализация членов приватна (единственный вызывающий — `MethodTable`). ⚠ Методы неявной
+  инстанциации — набор шаблона; явная полная специализация владеет собственным составом методов
+  (`materializeRecordInstanceMembers` её не копирует), поэтому инвариант «метод объявлен на шаблоне»
+  к ней не применяется.
 - **⚠ `TypeDescriptor::baseClasses` — `std::vector<BaseClass>{type, access}`:** access — часть
   КАНОНИЧЕСКОЙ записи базы; инстанциация сохраняет access. `BaseClass` — `types/inheritance.hpp`;
   читатели, которым нужен лишь тип, берут `b.type`. `baseClasses` — ОТДЕЛЬНОЕ поле, НЕ `baseType`.
 - **⚠ Форма record: единственный писатель `defineRecord` и аксессоры формы (`fieldsOf`/`basesOf`/
-  `templateParamsOf`/`instanceOf`) — единственный читатель (R1):** прямые обходы полей запрещены и
+  `templateParamsOf`/`instanceOf`) — единственный читатель ([fact.owner]):** прямые обходы полей запрещены и
   невозможны — поля `RecordTypeData` приватны; внутри `types` — `RecordTypeAccess`.
 - **⚠ Предикат «структурный кортеж» — `isTupleType` (`types/registry/type_predicates.hpp`)**: единый путь
   рядом с `isEnumType`/`isVariantType` (канонизирует через `desugaredTypeId`); потребители не переписывают
-  проверку `TypeDataKind::kTuple` (R1/R2).
+  проверку `TypeDataKind::kTuple` ([fact.owner]/[fact.single-derivation]).
 - **⚠ VALUE-параметр record-шаблона (`<N:Int32> :Box ::= …`):** в `templateParams` запись занимает позицию
   (арность/идентичность инстанциации), поэтому `Box<5>` ≠ `Box<6>` (value-аргумент — `TemplateValueTypeData`-
-  узел в `templateArgs`); value-значение входит в identity через идентичность узла-значения.
+  узел в `templateArguments`); value-значение входит в identity через идентичность узла-значения.
 
 - **⚠ Pointee `Void` интернируется СТРУКТУРНЫМ узлом `RefTypeData` (не fast-path-битом):** `applyRefType`
   для `Void` обходит fast-path (при `typeGroupOf(base)==Group::kVoid`) — иначе вид ссылки терял структурный
-  pointee, и C++-рендер `@[reftype("ptr")] Void` → `void*` (ветка `RefTypeData` в `cpp_type_renderer`) не
+  pointee, и C++-рендер `@[reftype("ptr")@] Void` → `void*` (ветка `RefTypeData` в `cpp_type_renderer`) не
   срабатывал (TL-0105). `Void` не алиас, поэтому fast-path не нужен.
+
+- **⚠ `TypeDescriptor::defaultConstructibility` (`Unknown/Constructible/NotConstructible`) — единственный факт
+  default-конструируемости:** пишется `NamedTypeRegistrar::setDefaultConstructibility` (semantic/decl),
+  читается `TypeStore::defaultConstructibilityOf`; нативные/шаблонные — Unknown (вердикт C++).
+- **⚠ `TypeDescriptor::typeDeclaration` (`DeclId`) — якорь узла-объявления типа ([call.scope-aware-bounds]):** пишется
+  `NamedTypeRegistrar::setTypeDeclaration` из привязки имени типа (`bindTypeName`/`completeForwardTypeName`)
+  и при регистрации record ДО анализа тел методов (`record_decl_analyzer`, иначе конструктор по
+  injected-class-name внутри собственного метода не находит объявление по `TypeId`), читается
+  `TypeStore::typeDeclarationId` → `Context::declNodes()`; невалиден у builtin/синтетических типов
+  (тогда явная type-keyed область).
+- **⚠ Завершение forward-метода:** `MethodTable::findOwnMethodOverloadIndex/ownMethodOverload/completeMethodOverload`;
+  перегрузка заменяется определением (params/decl/access/isVirtual), число сигнатур не меняется;
+  `forwardDeclared` записи сбрасывается в `false` (иначе DeclRegistry видит «definition как forward» и выдаёт Duplicate).
+- **⚠ `CallableRegistry` — ЕДИНОЕ хранилище записей вызываемых сущностей ([call.single-entity-and-axes]):** ключ — `CallableId` = `DeclId`;
+  запись тегирования: `CallableOverload` (объявленная перегрузка, включая синтетические методы/конструкторы)
+  либо `BuiltinOp` (встроенная операция, `addBuiltin`; коллизия дискриминатора под тем же `DeclId` — FAIL,
+  не слияние). Конструктор record не является методом `MethodTable`, но его запись `Callable` регистрируется
+  при объявлении типа (`record_decl_analyzer`, фаза 1): метаданные параметров (names/defaults) читаются
+  bound-резолвером по `DeclId` до анализа тела конструктора ([fact.owner]/[call.single-entity-and-axes]). `CallCandidate` метаданные НЕ хранит.
+  `ensureOverload` — идемпотентная регистрация синтетических `CallableOverload` (совпадение
+  сигнатуры/`signatureDependent` — no-op, коллизия с builtin — FAIL). `add` fail-closed на уже
+  зарегистрированный `DeclId` (изменения — `update`/`replace`); `contains` — любая запись,
+  `containsOverload`/`get`/`find` — только объявленная перегрузка, `builtinOpOf` — только builtin-запись;
+  `MethodTable::clearBuiltinMethods` снимает и overlay-записи `.src` из реестра.
+  `MethodInfo::overloads` и `Symbol::overloads` хранят ТОЛЬКО индексы. Запись создаётся ОДНИМ конструктором
+  (`semantic::callableRecordOfFuncDecl`: params/isConst/isVirtual/isFinal/access/binders/nativeCpp/forwardDeclared);
+  повторная регистрация того же `DeclId` не перезаписывает запись (иначе теряются virtual/final). `MethodRef::entries`
+  — per-request value-проекция (`projectOverloadsFor`, эффективная сигнатура record-инстанса подставляется
+  `StructuralInterner::substituteRecordInstanceSignature`), а не второе хранилище.
+- **⚠ `TypeReadModel::annotations()` — чтение фактов объявлений типа (`TypeAnnotationFacts`) кодогеном:**
+  `hasHashContract(TypeId)` (контракт `hash^(): UInt64`, автоспециализация `std::hash<T>`) ставит семантика;
+  кодоген не ищет метод по имени в `MethodTable`.
+
+- **⚠ Единый предикат зависимого типа — `types/registry/dependent_type.hpp` ([fact.owner]/[fact.single-derivation]):** `isDependentViewType` / `isDependentTypeContract` / `isContainerType` / `hasDependentElementType` читают `@[dependent@]` и `@[container@]`/`@[releases@]` по `TypeId`/`DeclId` (НЕ строками; `=`-методы builtin получают `DeclId` в `CallableOverload`), наследуют по `basesOf`/`templateOf`; контейнер — шаблон с `@[container@]`, элементы — типовые аргументы инстанса (`NativeTemplateTypeData::args`/record `templateArguments`, без value/template-param), рекурсивно (`Tuple`/`Dict` — структурно). `containerHoldsDependentElements` — единая точка «контейнер держит зависимые элементы» для потребителей (статически зависимый элементный тип ИЛИ `Dictionary` — динамический носитель без элементного типа); `isViewValueType` — «значение есть представление» (`isViewRefKind` ЛИБО `isDependentViewType`).
 
 ## Relations
 
 - `types` публичные заголовки/`type_system.hpp`, `types/subst`, `transpiler/type` (рендеринг),
   `session`/`Context` (невладеющий доступ), `pipeline` + `semantic/SemanticModel` (разделяемое владение),
   `target` (целевые C++-факты).
+
+- **⚠ Placeholder-инстанциация record-шаблона:** регистрируется ДО подстановки полей, чтобы ссылочные поля (`weak`/`ptr`/`ref`/`shared`) ссылались на тот же TypeId; повторный вход по стеку возвращает placeholder, а цикл ПО ЗНАЧЕНИЮ диагностируется явно (`recursive instantiation`). `TypeDescriptor::name` — короткое имя (namespace — в `namespacePath` из ключа), иначе `cppIdent` получает `::` и падает ICE.

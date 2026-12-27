@@ -1,0 +1,19 @@
+// include/runtime/providers/tensor_provider_variants.def
+// SINGLE OWNER of the supported tensor PROVIDERS (identity + typed runtime facts), shared by
+// the runtime (runtime/providers/tensor_provider_select.hpp) and the build system
+// (cmake/vendor_deps.cmake). A new provider variant is declared HERE once; adding one still requires
+// building a new plugin, so a closed in-code list is intentional.
+//
+// Row: TRUST_TENSOR_VARIANT(<suffix>, <family>, <driver_min>)
+//   suffix     - variant suffix; the plugin is `libtrust-tensor-torch-<suffix>-<abi>.so` and its tree
+//                is contrib/libtorch-<suffix>.
+//   family     - Cpu | Cuda | Rocm: determines vendor / device family / runtime libtorch preload list (C++)
+//                and the plugin link libraries (build).
+//   driver_min - minimum GPU driver version (0 = unconstrained).
+// Build-only coordinates (archive directory, link libraries, download URL) are NOT
+// provider facts and live in cmake/vendor_deps.cmake, keyed by the SAME suffix; a configure-time
+// check keeps the two in sync.
+TRUST_TENSOR_VARIANT(cpu, Cpu, 0)
+TRUST_TENSOR_VARIANT(cu132, Cuda, 13020)
+TRUST_TENSOR_VARIANT(cu134, Cuda, 13040)
+TRUST_TENSOR_VARIANT(rocm100, Rocm, 0)

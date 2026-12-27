@@ -9,13 +9,13 @@
 
 //--- main.src
 \lib();
-@main():Int32 := { @return f(1) - 2; };
+@main():Int32 := { return f(1) - 2; };
 
 //--- lib.src
 \lib {
     f(x:Int32):Int32 := ...;
 };
-f(x:Int32):Int32 := { @return x + 1; };
+f(x:Int32):Int32 := { return x + 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

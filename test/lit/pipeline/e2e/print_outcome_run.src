@@ -13,7 +13,7 @@
   } catch (e: Error) {
     @print("caught: {}\n", e);
   };
-  @return 0;
+  return 0;
 };
 
 # GEN: print_outcome_run_main_(

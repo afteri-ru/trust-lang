@@ -22,7 +22,7 @@ _lshr_(a: W, b: W): Int32 := { return a.y * b.y; };
     p : W := :W(6);
     q : W := :W(2);
     @print("shr={} lshr={} fshr={} flshr={}\n", a .>>. b, a .>. b, p .>>. q, p .>. q);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

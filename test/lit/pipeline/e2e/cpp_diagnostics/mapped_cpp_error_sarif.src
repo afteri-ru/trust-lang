@@ -10,7 +10,7 @@
 \std();
 @main():Int32 := {
     {% static_assert(false, "boom"); %};
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая фаза (`--emit-cpp` + %FileCheck) всегда; тяжёлая (compile+run) — %run-if-full.

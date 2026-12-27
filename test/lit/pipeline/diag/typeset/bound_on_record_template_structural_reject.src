@@ -2,8 +2,8 @@
 
 # Структурная (интерфейсная) граница record-шаблона: у аргумента НЕТ метода образца →
 # отказ в точке инстанциации (ошибка анализатора, не целевого C++).
-:IView ::= :Class{ v():Int32 := { @return 3; }; };
-:Other ::= :Class{ w():Int32 := { @return 4; }; };
+:IView ::= :Class{ v():Int32 := { return 3; }; };
+:Other ::= :Class{ w():Int32 := { return 4; }; };
 <T <~ :IView> Wrap ::= :Class{ x: T := _; };
 w : Wrap<:Other> := _;
 

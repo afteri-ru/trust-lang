@@ -4,14 +4,14 @@
 # RUN: %run-if-full '$TD/ref_borrow > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# `& value` — ЗАВИСИМЫЙ заём (borrow): r : &Int32 := & v кодируется C++-ссылкой `int32_t& r = v;`
-# (а НЕ weak — weak получается только из shared). Зависимость отслеживает -Wdependent/-Wdependent-*.
+# `& value` — обычная ссылка `T&` (borrow): r : &Int32 := & v кодируется C++-ссылкой `int32_t& r = v;`
+# (а НЕ weak — weak получается только из shared). Доступ — напрямую через ссылку (`r`).
 
 \std();
 @main():Int32 := {
     v : Int32 := 5;
     r : &Int32 := & v;
-    print("r={}\n", *r);
+    print("r={}\n", r);
     return 0;
 };
 

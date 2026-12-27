@@ -1,6 +1,6 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
-# R1: поля с учётом баз, прямые базы и ключи методов record-типа.
+# [fact.owner]: поля с учётом баз, прямые базы и ключи методов record-типа.
 \std();
 :Animal ::= :Class{
   age:Int32 := _;

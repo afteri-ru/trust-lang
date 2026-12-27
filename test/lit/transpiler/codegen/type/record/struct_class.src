@@ -33,7 +33,8 @@
 # Определение с прототипом метода (`:= ...`) - это ПОЛНОЕ определение (не forward): прототип внутри struct.
 :Proto ::= :Class{ run():Int32 := ...; };
 # CHECK: struct Proto {
-# CHECK-NEXT: int32_t run();};
+# CHECK-NEXT: int32_t run();
+# CHECK-NEXT: };
 
 p:Point := Point(1, 2);
 # CHECK: Point p = Point(1, 2);

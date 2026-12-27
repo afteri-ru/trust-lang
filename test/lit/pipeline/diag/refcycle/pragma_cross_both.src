@@ -1,0 +1,13 @@
+\mem();
+# RUN: %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+
+# Перекрёстный цикл A<->B: подавлены ОБА участника (B.a и A.b) -> компиляция успешна.
+:A ::= :Class ...;
+@_OPTION_PUSH_;
+@_OPTION_("recursive-shared", "ignore");
+:B ::= :Class{ a : @[reftype("shared")@] A := _; };
+:A ::= :Class{ b : @[reftype("shared")@] B := _; };
+@_OPTION_POP_;
+@main():Int32 := { return 0; };
+# CHECK: struct A

@@ -4,11 +4,11 @@
 # (раньше эмитировался вызов от const-объекта = невалидный C++).
 :A ::= :Class{
     v : Int32 := 1;
-    bump() : Int32 := { v = v + 1; @return v; };
+    bump() : Int32 := { v = v + 1; return v; };
 };
 
 @main():Int32 := {
     a^ : A := A();
-    @return a.bump();
+    return a.bump();
 }
 # CHECK: error: mutating method 'bump' cannot be called on a const receiver

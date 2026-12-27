@@ -4,7 +4,7 @@
 # RUN: %run-if-full '$TD/template_vector > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Импорт нативного C++-шаблона `<vector>`: `vector`/`std::vector` — алиасы builtin `:Vector` (R57).
+# Импорт нативного C++-шаблона `<vector>`: `vector`/`std::vector` — алиасы builtin `:Vector` ([naming.generic-vs-concrete]).
 # Использование `vector<Int32>` эмитит `std::vector<int32_t>` (единый путь нативного шаблона)
 # + on-use `#include <vector>`; реальная программа компилируется и линкуется с рантаймом.
 \std();
@@ -13,7 +13,7 @@
 @main() := {
     v: vector<Int32> := [1, 2, 3,];
     @print("first={} size={}\n", v[0], :Int64( {% $v.size() %} ));
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

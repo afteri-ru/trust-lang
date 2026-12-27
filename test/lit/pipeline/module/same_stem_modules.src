@@ -11,15 +11,15 @@
 //--- main.src
 \\a\util(fa);
 \\b\util(fb);
-@main():Int32 := { @return fa() + fb() - 3; };
+@main():Int32 := { return fa() + fb() - 3; };
 
 //--- a/util.src
 \\a\util;
-fa():Int32 := { @return 1; };
+fa():Int32 := { return 1; };
 
 //--- b/util.src
 \\b\util;
-fb():Int32 := { @return 2; };
+fb():Int32 := { return 2; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

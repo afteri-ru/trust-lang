@@ -2,7 +2,7 @@
 
 > scope: include/utils/trace (+ src/utils)
 > role: persistent-memory
-> last_reviewed: 2026-11-10
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -18,14 +18,12 @@
   фильтра НЕ зависит. Пустой фильтр → сообщения молчат. Первый аргумент макросов — строковый литерал.
 - **Авто-токены `Site` из `__FILE__`** (разбор один раз на call-site): маски `*`/`?`, списки через `,`;
   абсолютный путь не хранится (детерминизм при разной точке сборки). **Компонент — ПЕРВЫЙ сегмент под
-  `src/`/`include/`**, а не каталог internal-подкаталога (`src/semantic/core/x.cpp` → `component=semantic`,
-  `rel=semantic/core/x.cpp`); для `test/`/`examples/`/голых путей — последние два сегмента.
+  `src/`/`include/`**, а не каталог internal-подкаталога (`src/semantic/core/name_resolution.cpp` → `component=semantic`,
+  `rel=semantic/core/name_resolution.cpp`); для `test/`/`examples/`/голых путей — последние два сегмента.
 - **Префикс на каждой строке вывода** (`prefixEachLine`/`shortenedPath`); `@_DEBUG_` печатает эхо
   фильтра.
 - **⚠ Реестр опций дампа — `utils/trace/trace_options.hpp`:** ЕДИНЫЙ источник для парсера и семантики;
   новый ключ добавляется ТОЛЬКО там.
-
-## Decisions
 
 ## Relations
 

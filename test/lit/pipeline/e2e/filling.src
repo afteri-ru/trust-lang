@@ -9,13 +9,13 @@
 
 \std();
 n := 0;
-@func next():Int32 {
+func next():Int32 {
     n += 1;
-    @return n;
+    return n;
 };
 
-@func f(a:Int32, b:Int32, c:Int32):Int32 {
-    @return a + b + c;
+func f(a:Int32, b:Int32, c:Int32):Int32 {
+    return a + b + c;
 };
 
 # Метод класса - тот же путь заполнения аргументов, что у функций (единый примитив).

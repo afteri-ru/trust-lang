@@ -63,7 +63,7 @@ static constexpr AttrId kAttrManualFlag = 1u << 31;
 
 /// Источник привязки атрибута к узлу: `true` — атрибут записан в тексте программы (source-level),
 /// `false` — установлен анализом автоматически (бит `kAttrManualFlag` снят). Владелец бита — `attrs`;
-/// потребители читают origin только через этот аксессор (R1).
+/// потребители читают origin только через этот аксессор ([fact.owner]).
 [[nodiscard]] constexpr bool attrIsManual(AttrId id) noexcept {
     return detail::is_manual(id);
 }
@@ -82,7 +82,7 @@ struct Attr {
         const bool all_wildcard = std::all_of(m_default_params.begin(), m_default_params.end(), attrParamIsWildcard);
         if (all_wildcard) {
             // Аргументный атрибут (все дефолты - wildcard): параметры опциональны по количеству
-            // (от 1 до числа дефолтов), напр. @[reftype("shared", <policy>, <timeout>)] - 1..3.
+            // (от 1 до числа дефолтов), напр. @[reftype("shared", <policy>, <timeout>)@] - 1..3.
             if (m_default_params.empty()) {
                 return params.empty();
             }

@@ -30,19 +30,17 @@ void ContractEmitter::emitRuntimeAssertCheck(const CallExpr& call) {
     const std::optional<std::vector<AstNodePtr>>& args = call.m_args;
     const AstNodeBase* cond = (args && !args->empty()) ? (*args)[0].get() : nullptr;
     if (!cond) {
-        m_ectx.m_services.report(call.range(), trust::transpiler::DiagId::Codegen, "assert/verify requires a condition argument");
+        FAULT("assert/verify requires a condition argument");
         return;
     }
     std::string_view message;
     if (args->size() >= 2) {
-        if (const AstNodeBase* msg = (*args)[1].get(); msg && (msg->kind() == ParserToken::Kind::StrChar || msg->kind() == ParserToken::Kind::StrWChar ||
-                                                              msg->kind() == ParserToken::Kind::StrChar8 ||
-                                                              msg->kind() == ParserToken::Kind::StrChar16 ||
-                                                              msg->kind() == ParserToken::Kind::StrChar32)) {
+        if (const AstNodeBase* msg = (*args)[1].get();
+            msg && (msg->kind() == ParserToken::Kind::StrChar || msg->kind() == ParserToken::Kind::StrWChar || msg->kind() == ParserToken::Kind::StrChar8 ||
+                    msg->kind() == ParserToken::Kind::StrChar16 || msg->kind() == ParserToken::Kind::StrChar32)) {
             // Текст сообщения уходит в std::string_view: допустимы только байтовая/широкая строка.
             if (msg->kind() != ParserToken::Kind::StrChar && msg->kind() != ParserToken::Kind::StrWChar) {
-                m_ectx.m_services.report(msg->range(), trust::transpiler::DiagId::Codegen,
-                                         "assert/verify message must be a narrow (StrChar) or wide (StrWChar) string literal");
+                FAULT("assert/verify message must be a narrow (StrChar) or wide (StrWChar) string literal");
                 return;
             }
             message = requiredText(*msg);
@@ -54,8 +52,7 @@ void ContractEmitter::emitRuntimeAssertCheck(const CallExpr& call) {
     if (args->size() >= 3) {
         const AstNodeBase* fmt = (*args)[2].get();
         if (!fmt || fmt->kind() != ParserToken::Kind::StrChar) {
-            m_ectx.m_services.report(fmt ? fmt->range() : call.range(), trust::transpiler::DiagId::Codegen,
-                                     "assert/verify format message must be a double-quoted string literal");
+            FAULT("assert/verify format message must be a double-quoted string literal");
             return;
         }
         fmtArgs = &*args;

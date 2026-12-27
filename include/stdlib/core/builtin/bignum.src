@@ -14,25 +14,27 @@
 \\builtin\string();
 
 # Общий числовой интерфейс (базa). `T` — SELF-тип (подставляется самим builtin).
+# Стандарт C++17 для глобальных объявлений модуля — атрибут глобальной области `:: { ... }`.
 @[cpp_std("c++17")@]
-<T> TBigInteger ::= :Class {
-    display^(len: Int64): StrChar := ...;
-    GetAsBoolean^(): Bool := ...;
-    GetAsInteger^(): Int64 := ...;
-    GetAsNumber^(): Float64 := ...;
-    isZero^(): Bool := ...;
-    isOne^(): Bool := ...;
-    isNegative^(): Bool := ...;
-    negate() := ...;
-    divideExact^(rhs: T): T := ...;
-    abs^(): T := ...;
-    gcd^(rhs: T): T := ...;
-    divmod^(rhs: T): Tuple(:T, :T) := ...;
-};
+:: {
+    <T> TBigInteger ::= :Class {
+        display^(len: Int64): StrChar := ...;
+        GetAsBoolean^(): Bool := ...;
+        GetAsInteger^(): Int64 := ...;
+        GetAsNumber^(): Float64 := ...;
+        isZero^(): Bool := ...;
+        isOne^(): Bool := ...;
+        isNegative^(): Bool := ...;
+        negate() := ...;
+        divideExact^(rhs: T): T := ...;
+        abs^(): T := ...;
+        gcd^(rhs: T): T := ...;
+        divmod^(rhs: T): Tuple(:T, :T) := ...;
+    };
 
-# Rational-специфика: расширяет общий интерфейс.
-@[cpp_std("c++17")@]
-<T> TRational ::= :TBigInteger<:T> {
-    isInteger^(): Bool := ...;
-    reciprocal^(): T := ...;
+    # Rational-специфика: расширяет общий интерфейс.
+    <T> TRational ::= :TBigInteger<:T> {
+        isInteger^(): Bool := ...;
+        reciprocal^(): T := ...;
+    };
 };

@@ -7,13 +7,13 @@
 
 //--- main.src
 \gen(id);
-@main():Int32 := { @return id(1); };
+@main():Int32 := { return id(1); };
 
 //--- gen.src
 \gen;
 __:: {
-    helper():Int32 := { @return 1; };
+    helper():Int32 := { return 1; };
 };
-<T> id(x:T):T := { helper(); @return x; };
+<T> id(x:T):T := { helper(); return x; };
 
 # CHECK: error: function 'id' references a module-level entity that the module header does not publish

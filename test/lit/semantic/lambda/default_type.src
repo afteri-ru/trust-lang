@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Тип default-значения проверяется так же, как у параметра функции.
-f := [](x : Int32 = true) : Int32 { @return x; };
+f := [](x : Int32 = true) : Int32 { return x; };
 @main() := { }
 # CHECK: error: default value type 'Bool' is not convertible to parameter 'x'

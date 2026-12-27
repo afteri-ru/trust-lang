@@ -1,9 +1,10 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# `locker` — внутренний guard-результат `lock()/lock_const()`; в объявлении не задаётся.
+# `locker` — библиотечный охранник (`trust::Locker<T>`), а не вид ссылки: `@[reftype("locker")]`
+# fail-closed (неизвестный вид ссылки).
 \std();
 @main():Int32 := {
     x : @[reftype("locker")@] Int32 := 5;
     return 0;
 };
-# CHECK: error: reference kind 'locker' is an internal guard result (obtained via '*ref'/'with'); it cannot be declared
+# CHECK: error: unknown reference kind 'locker'

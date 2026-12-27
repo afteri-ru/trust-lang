@@ -1,6 +1,6 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# @[inbounds] на индексном операторе `[]` (`obj @[inbounds] [i]`) — opt-out проверяемого доступа:
+# @[inbounds@] на индексном операторе `[]` (`obj @[inbounds@] [i]`) — opt-out проверяемого доступа:
 # вместо `trust::seq_at(obj, i)` эмитится прямой непроверяемый `(obj)[i]` (без проверки границ и
 # без отрицательного отсчёта от конца).
 
@@ -11,5 +11,5 @@ a := [10,20,30,];
 b := a[1];
 # CHECK: int8_t b = trust::seq_at(a, static_cast<int64_t>(1));
 
-c := a @[inbounds] [2];
+c := a @[inbounds@] [2];
 # CHECK: int8_t c = (a)[static_cast<int64_t>(2)];

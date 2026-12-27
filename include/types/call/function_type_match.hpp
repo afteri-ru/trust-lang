@@ -5,7 +5,7 @@
 // идентичность уже даёт интернирование (`getOrCreateFunctionType`), но канонически `void`
 // выражается ДВУМЯ способами (INVALID = «аннотации нет» и TypeId `:Void`), поэтому сравнение
 // обязано нормализовать их — иначе лямбда без `:Void` не совпала бы с `:Function<:Void,...>`.
-// Единственный владелец правила — этот хедер; вторая реализация сравнения запрещена (R1).
+// Единственный владелец правила — этот хедер; вторая реализация сравнения запрещена ([fact.owner]).
 
 #include "types/type_read.hpp"
 #include "types/type/data_payload.hpp"
@@ -22,7 +22,7 @@ namespace trust {
         return std::nullopt;
     }
     const TypeId canonical = reg.store().desugaredTypeId(type);
-    if (typeRefOf(canonical) == RefType::kValue && reg.store().getTypeDataAs<FunctionTypeData>(canonical) != nullptr) {
+    if (!typeRefOf(canonical).has_value() && reg.store().getTypeDataAs<FunctionTypeData>(canonical) != nullptr) {
         return canonical;
     }
     const TypeId pointee = reg.store().getPointeeType(canonical);
@@ -30,6 +30,77 @@ namespace trust {
         return pointee;
     }
     return std::nullopt;
+}
+
+/// Тип рендерится как C++-декларатор указателя/ссылки на функцию (`Ret(*)(Args)` и т.п.),
+/// поэтому имя переменной обязано стоять ВНУТРИ декларатора. Вложенный указатель на функцию в
+/// шаблонном аргументе (`Array<Ret(*)(Args)>`) сюда не относится — имя идёт после типа.
+[[nodiscard]] inline bool isFunctionPointerDeclaratorType(const TypeReadModel& reg, TypeId type) {
+    if (type == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId canonical = reg.store().desugaredTypeId(type);
+    const std::optional<RefType> rt = typeRefOf(canonical);
+    if (!rt.has_value() || !isViewRefKind(*rt)) {
+        return false;
+    }
+    return reg.store().getTypeDataAs<FunctionTypeData>(canonical) != nullptr;
+}
+
+/// Достаточность АРНОСТИ вызова по объявленной сигнатуре ([fact.single-derivation]): variadic
+/// слот или type-pack открывают хвост (проверяется только нижняя граница), фиксированная форма
+/// требует точного совпадения. `minimumArgs` — минимум явно переданных позиций: `paramTypes.size()`
+/// для полной арности, меньше — когда форма допускает опущенные слоты (подставленные defaults).
+/// ЕДИНСТВЕННЫЙ владелец правила «арность по сигнатуре» для `types/call` и семантики вызова.
+[[nodiscard]] inline bool signatureAcceptsArgCount(const FunctionTypeData& fd, std::size_t provided, std::size_t minimumArgs) noexcept {
+    const bool opensTail = fd.variadicType != INVALID_TYPE_ID || fd.paramPackType != INVALID_TYPE_ID;
+    if (provided < minimumArgs) {
+        return false;
+    }
+    return opensTail || provided <= fd.paramTypes.size();
+}
+
+/// Полная арность (минимум = объявленные параметры сигнатуры).
+[[nodiscard]] inline bool signatureAcceptsArgCount(const FunctionTypeData& fd, std::size_t provided) noexcept {
+    return signatureAcceptsArgCount(fd, provided, fd.paramTypes.size());
+}
+
+/// Каноническая форма типа для сравнения ФОРМЫ сигнатуры: оба канонических написания `void`
+/// (`INVALID` = «нет типа» и TypeId `:Void`) нормализуются к `INVALID`, алиасы раскрываются
+/// (`desugaredTypeId`). ЕДИНЫЙ владелец нормализации для сравнений сигнатур ([fact.owner]).
+[[nodiscard]] inline TypeId normalizedShapeType(const TypeReadModel& reg, TypeId type) {
+    if (type == INVALID_TYPE_ID) {
+        return INVALID_TYPE_ID;
+    }
+    const TypeId canonical = reg.store().desugaredTypeId(type);
+    return reg.groupOf(canonical) == Group::kVoid ? INVALID_TYPE_ID : canonical;
+}
+
+/// Точное совпадение ФОРМЫ сигнатур (возврат, параметры, variadic-слот, pack-позиция/тип).
+/// ЕДИНСТВЕННЫЙ владелец сравнения формы сигнатур ([fact.owner]/[fact.single-derivation]) —
+/// для структурных границ (`~~`/`~~~`/`<~~`) и точной формы требований; совместимость значений
+/// (правила формы + trust-контракт) — `functionValueTypesCompatible`.
+[[nodiscard]] inline bool signatureShapesEqual(const TypeReadModel& reg, TypeId lhs, TypeId rhs) {
+    const auto* a = reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(lhs));
+    const auto* b = reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(rhs));
+    if (a == nullptr || b == nullptr || a->paramTypes.size() != b->paramTypes.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < a->paramTypes.size(); ++i) {
+        if (normalizedShapeType(reg, a->paramTypes[i]) != normalizedShapeType(reg, b->paramTypes[i])) {
+            return false;
+        }
+    }
+    if (normalizedShapeType(reg, a->returnType) != normalizedShapeType(reg, b->returnType)) {
+        return false;
+    }
+    if (normalizedShapeType(reg, a->variadicType) != normalizedShapeType(reg, b->variadicType)) {
+        return false;
+    }
+    if (a->paramPackPosition != b->paramPackPosition) {
+        return false;
+    }
+    return normalizedShapeType(reg, a->paramPackType) == normalizedShapeType(reg, b->paramPackType);
 }
 
 /// Совместимы ли два функциональных значения для присваивания/передачи/возврата.
@@ -61,14 +132,7 @@ namespace trust {
         return false;
     }
     // Void нормализуется к INVALID (каноническая форма «нет типа возврата»).
-    const auto voidNormalized = [&](TypeId type) {
-        if (type == INVALID_TYPE_ID) {
-            return INVALID_TYPE_ID;
-        }
-        const TypeId canonical = reg.store().desugaredTypeId(type);
-        return reg.groupOf(canonical) == Group::kVoid ? INVALID_TYPE_ID : canonical;
-    };
-    if (voidNormalized(a->returnType) != voidNormalized(b->returnType)) {
+    if (normalizedShapeType(reg, a->returnType) != normalizedShapeType(reg, b->returnType)) {
         return false;
     }
     if (a->paramTypes.size() != b->paramTypes.size()) {
@@ -79,7 +143,7 @@ namespace trust {
             return false;
         }
     }
-    if (voidNormalized(a->variadicType) != voidNormalized(b->variadicType)) {
+    if (normalizedShapeType(reg, a->variadicType) != normalizedShapeType(reg, b->variadicType)) {
         return false;
     }
     if (a->paramPackPosition != b->paramPackPosition) {

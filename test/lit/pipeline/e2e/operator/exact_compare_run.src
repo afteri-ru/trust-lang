@@ -16,7 +16,7 @@
     a : P := :P(1);
     b : P := :P(2);
     @print("eq={} ne={} ieq={} ine={}\n", a === b, a !== b, 1 === 2, 1 !== 2);
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

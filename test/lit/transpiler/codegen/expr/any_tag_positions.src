@@ -5,10 +5,10 @@
 # Тег — trust-тип значения (5 → Int8 с inferred-квалификатором), а не C++-тип значения.
 \std();
 
-@useAny(v:Any):Int64 := { @return 0; };
+@useAny(v:Any):Int64 := { return 0; };
 
 @retAny():Any := {
-    @return 42;
+    return 42;
     # CHECK: return trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(42)};
 };
 

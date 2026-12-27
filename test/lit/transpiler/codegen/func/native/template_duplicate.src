@@ -1,6 +1,6 @@
 # RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Унификация C++-имени `<vector>` и builtin — ТОЛЬКО через алиас `.src` (R57): `vector<Int32>`,
+# Унификация C++-имени `<vector>` и builtin — ТОЛЬКО через алиас `.src` ([naming.generic-vs-concrete]): `vector<Int32>`,
 # `std::vector<:Int32>` и `:Vector<Int32>` — ОДИН TypeId (присваивание между ними корректно),
 # БЕЗ спец-ветки резолвера по целевому C++-имени.
 \std();

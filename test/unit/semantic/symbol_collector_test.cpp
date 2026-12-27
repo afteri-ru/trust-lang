@@ -8,6 +8,8 @@
 #include "diag/diag.hpp"
 #include "types/type_system.hpp"
 #include "types/names.hpp"
+#include "target/target.hpp"
+#include "support/cpp_facts_test_util.hpp"
 #include "syntax/term/term.h"
 #include "utils/utils.hpp"
 #include "gtest/gtest.h"
@@ -27,6 +29,7 @@ class SymbolCollectorTest : public ::testing::Test {
         m_prev_err = setErrs(&m_stream);
         m_types = std::make_unique<TypeSystem>(m_ctx.diag(), m_ctx.opts());
         m_ctx.setTypes(m_types.get());
+        test::installTargetFacts(m_ctx, m_target);
     }
     void TearDown() override { setErrs(m_prev_err); }
 
@@ -34,6 +37,7 @@ class SymbolCollectorTest : public ::testing::Test {
     std::ostringstream m_stream;
     Context m_ctx;
     std::unique_ptr<TypeSystem> m_types;
+    TargetContract m_target;
 };
 
 TEST_F(SymbolCollectorTest, CollectsTypedAndInferred) {

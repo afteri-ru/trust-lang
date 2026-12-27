@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# Сравнение enum с числом: типобезопасность сохраняется (ошибка), fix-it — приведение значения
+# enum к типу числа `:Int32(E.A)`.
+\std();
+E ::= (A=0, B=1,):Enum;
+@main(): Int32 := {
+    x : Int32 := 0;
+    r := x == E.A;
+    return 0;
+};
+# CHECK: error: type-safe enum comparison requires both operands to be the same enum type
+# CHECK: note: fix-it: replace with ':Int32(E.A)'

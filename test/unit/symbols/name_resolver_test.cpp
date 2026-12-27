@@ -1,9 +1,11 @@
 #include "symbols/decl/name_resolver.hpp"
 
 #include "ast/ast_nodes.hpp"
+#include "ast/declaration_ids.hpp"
 #include "ast/token.hpp"
 #include "gtest/gtest.h"
 #include "session/context.hpp"
+#include "symbols/decl_binders.hpp"
 #include "syntax/term/term.h"
 #include "syntax/term/term_types.h"
 #include "types/type_system.hpp"
@@ -28,6 +30,8 @@ class NameResolverTest : public ::testing::Test {
         auto func = std::make_shared<FuncDecl>(std::move(term));
         func->m_definition = Definition::fromBody({});
         func->module = module;
+        const std::string moduleName = "\\name_resolver_test_" + std::to_string(m_nextModule++);
+        assignDeclarationIds({func}, moduleName);
         return func;
     }
 
@@ -36,7 +40,11 @@ class NameResolverTest : public ::testing::Test {
         sym.name = trust::stableSymbolName(name);
         sym.type = QualType::fromTypeId(signature);
         sym.decl = decl;
-        sym.overloads.push_back(SymbolOverload{signature, {}, decl});
+        const CallableId id = declarationIdOf(*decl);
+        if (!m_callables.contains(id)) {
+            m_callables.add(callableOverloadOfDecl(decl, signature, {}));
+        }
+        sym.overloads.push_back(id);
         return sym;
     }
 
@@ -52,10 +60,12 @@ class NameResolverTest : public ::testing::Test {
     ModuleContext m_module;
     SymbolArena m_arena;
     StorageKeyFactory m_keys;
+    CallableRegistry m_callables;
+    int m_nextModule = 0;
 };
 
 TEST_F(NameResolverTest, FlatNameIsResolvedFromScopes) {
-    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys);
+    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys, &m_callables);
     VarDecl node("x");
     node.module = kMain;
     Symbol sym;
@@ -69,7 +79,7 @@ TEST_F(NameResolverTest, FlatNameIsResolvedFromScopes) {
 }
 
 TEST_F(NameResolverTest, LongestAliasPrefixResolvesAndMaterializesOnlyOnBinding) {
-    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys);
+    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys, &m_callables);
     const TypeId i32 = m_types->read().getType(type::Int32);
     auto target = makeFunc("f", kLib);
     Symbol targetSym = symbolOf("f", target.get(), m_types->interner().getOrCreateFunctionType(i32, {i32}));
@@ -84,11 +94,11 @@ TEST_F(NameResolverTest, LongestAliasPrefixResolvesAndMaterializesOnlyOnBinding)
     // Точка привязки материализует «символ как значение» (путь объявления у перегрузки).
     EXPECT_EQ(resolver.resolveBinding("a::f"), &targetSym);
     ASSERT_EQ(targetSym.overloads.size(), 1u);
-    EXPECT_EQ(targetSym.overloads.front().namespacePath, "ns::sub");
+    EXPECT_EQ(m_callables.get(targetSym.overloads.front()).namespacePath, "ns::sub");
 }
 
 TEST_F(NameResolverTest, AmbiguityInBlockScopeMergesCallableSets) {
-    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys);
+    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys, &m_callables);
     const TypeId i32 = m_types->read().getType(type::Int32);
     const TypeId i64 = m_types->read().getType(type::Int64);
     auto first = makeFunc("f", kLib);
@@ -96,7 +106,8 @@ TEST_F(NameResolverTest, AmbiguityInBlockScopeMergesCallableSets) {
     const StorageKey flat = exportedKey("", "f");
     // Кандидаты неоднозначности живут в разных ключах одного скоупа (как экспорты разных модулей).
     m_scopes.current().symbols.emplace(flat, symbolOf("f", first.get(), m_types->interner().getOrCreateFunctionType(i32, {i32})));
-    m_scopes.current().symbols.emplace(moduleExportKey(ModuleIndex{3}, "", "f"), symbolOf("f", second.get(), m_types->interner().getOrCreateFunctionType(i32, {i64})));
+    m_scopes.current().symbols.emplace(moduleExportKey(ModuleIndex{3}, "", "f"),
+                                       symbolOf("f", second.get(), m_types->interner().getOrCreateFunctionType(i32, {i64})));
 
     // Импорт внутри блока: запись неоднозначности — в ТОМ ЖЕ скоупе, а не только на модульном уровне.
     auto block = std::make_shared<ScopeBlock>("{");
@@ -113,7 +124,7 @@ TEST_F(NameResolverTest, AmbiguityInBlockScopeMergesCallableSets) {
 }
 
 TEST_F(NameResolverTest, ExportOfForeignModuleRequiresVisibleSiteOrAlias) {
-    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys);
+    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys, &m_callables);
     const TypeId i32 = m_types->read().getType(type::Int32);
     auto target = makeFunc("f", kLib);
     Symbol targetSym = symbolOf("f", target.get(), m_types->interner().getOrCreateFunctionType(i32, {i32}));
@@ -125,7 +136,7 @@ TEST_F(NameResolverTest, ExportOfForeignModuleRequiresVisibleSiteOrAlias) {
 }
 
 TEST_F(NameResolverTest, MaskBypassFindsNameHiddenBySiteMask) {
-    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys);
+    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys, &m_callables);
     const TypeId i32 = m_types->read().getType(type::Int32);
     auto target = makeFunc("f", kLib);
     Symbol targetSym = symbolOf("f", target.get(), m_types->interner().getOrCreateFunctionType(i32, {i32}));
@@ -172,7 +183,7 @@ TEST_F(NameResolverTest, ProtectedNameRequiresGroupAccess) {
 }
 
 TEST_F(NameResolverTest, FilePrivateIsInvisibleAtImportSite) {
-    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys);
+    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys, &m_callables);
     const TypeId i32 = m_types->read().getType(type::Int32);
     auto target = makeFunc("p", kLib);
     target->visibility = AstNodeBase::Visibility::Private;
@@ -193,7 +204,7 @@ TEST_F(NameResolverTest, FilePrivateIsInvisibleAtImportSite) {
 }
 
 TEST_F(NameResolverTest, SiteIsActiveOnlyInsideItsScope) {
-    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys);
+    NameResolver resolver(m_scopes, m_aliases, m_surface, m_imports, m_module, m_arena, m_keys, &m_callables);
     MapperRange range;
     range.begin = MapperLocation::makeLoc(MapperFile::fromRaw(0), 5);
     range.end = MapperLocation::makeLoc(MapperFile::fromRaw(0), 9);

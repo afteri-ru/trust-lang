@@ -7,7 +7,7 @@
 # значение, без BigInteger) и реально вычисляется.
 \std();
 MAX : UInt64 := 18446744073709551615;
-@main(): Int32 := { @print("MAX={}\n", MAX); @return 0; }
+@main(): Int32 := { @print("MAX={}\n", MAX); return 0; }
 
 # GEN: uint64_max_main_(
 

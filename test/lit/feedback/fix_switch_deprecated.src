@@ -1,0 +1,16 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1 ; %FileCheck %s < %t.out
+# RUN: %trust -q -Wpragma-warning=ignore --emit-cpp %s > %t.silent 2>&1 && %FileCheck %s --check-prefix=SILENT < %t.silent
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# `switch` объявлен устаревшим сахаром над `match`: предупреждение содержит синтаксис/без fallthrough/совет использовать `match`.
+\std();
+@main(): Int32 := {
+    x : Int32 := 1;
+    switch (x) {
+        case(1) { @print("one\n"); };
+        default { @print("other\n"); };
+    };
+    return 0;
+};
+# CHECK: warning: switch(expr) { case(value) { ... }; default { ... }; } is deprecated
+# CHECK: it expands to match(expr) == with braced branches and no fallthrough; use match instead
+# SILENT-NOT: warning: switch

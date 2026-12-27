@@ -12,4 +12,4 @@ Der  ::= :Base{ };
     b : @[reftype("shared", "AccessRwMutex")@] Base := d;
     return 0;
 };
-# CHECK: error: reference pointee mismatch
+# CHECK: error: cannot convert reference 'shared<Der, AccessMutex>' to 'shared<Base, AccessRwMutex>': access policy/lock differs

@@ -4,7 +4,7 @@
 // record (поля/базы) и классификация аргументов рефлекторов по АСТ-форме.
 //
 // Атрибуты ПОЛЯ record адресуются ЕДИНЫМ путём `TypeStore::findFieldAccess` (обходит базы) +
-// `Context::declNodes()` по `DeclId` поля — второго поиска поля по AST нет (R1/R2/R14).
+// `Context::declNodes()` по `DeclId` поля — второго поиска поля по AST нет ([fact.owner]/[fact.single-derivation]/[fact.no-ordinal-coupling]).
 
 #include "ast/ast_nodes.hpp"
 #include "attrs/attr_pool.hpp"
@@ -32,7 +32,7 @@ namespace reflect_internal {
 
 /// Члены тела record-объявления (StructDecl/ClassDecl) в порядке объявления; nullptr — тела нет
 /// (forward). ЕДИНЫЙ view состава объявления (аналог Clang `CXXRecordDecl::decls()`): статические
-/// данные-члены читаются отсюда, признак «статический» — ЕДИНЫЙ `utils::isStaticName` (R1).
+/// данные-члены читаются отсюда, признак «статический» — ЕДИНЫЙ `utils::isStaticName` ([fact.owner]).
 [[nodiscard]] const std::vector<AstNodePtr>* recordBodyOf(const AstNodeBase& recordNode) noexcept;
 
 /// Узел-владелец АТРИБУТОВ объявления. Для record/class-типа атрибуты владеет дочерний

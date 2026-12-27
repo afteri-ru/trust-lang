@@ -11,7 +11,7 @@
 @main(): Int32 := {
     v : Vector<Int32, :allocator<Int32>> := [10, 20, 30,];
     @print("{} {}\n", v[0], v.last());
-    @return 0;
+    return 0;
 }
 
 # GEN: std::vector<int32_t, std::allocator<int32_t>>

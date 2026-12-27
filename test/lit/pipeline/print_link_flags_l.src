@@ -3,6 +3,6 @@
 # CLI `-l<lib>` попадает в линковку так же, как `@[link(\"lib\")@]`.
 \std();
 @main(): Int32 := {
-    @return 0;
+    return 0;
 };
 # CHECK: -lfoo

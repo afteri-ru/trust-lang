@@ -5,7 +5,6 @@
 # Итераторные алгоритмы (`sort`/`find`/...) требуют type-erased итератора TrustLang и здесь
 # не объявляются (см. stdlib/MEMORY.md).
 @[include("<algorithm>")@]
-@[cpp_std("c++11")@]
 std:: {
     <T> min(a: @[reftype("ref")@] T^, b: @[reftype("ref")@] T^): T := %std::min ...;
     <T> max(a: @[reftype("ref")@] T^, b: @[reftype("ref")@] T^): T := %std::max ...;

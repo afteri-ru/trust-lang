@@ -3,7 +3,6 @@
 \\builtin\string();
 \\stdcpp\deque();   # дефолт Container = std::deque<T>
 @[include("<queue>")@]
-@[cpp_std("c++11")@]
 std:: {
     # Зеркало C++: `std::queue<T, Container = std::deque<T>>`.
     <T, Container = :std::deque<:T>> queue ::- %std::queue<T, Container> {

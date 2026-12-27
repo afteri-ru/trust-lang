@@ -4,6 +4,6 @@
 :Point ::= :Class{ x:Int32 := _; };
 @main():Int32 := {
     p:$ := _;
-    @return 0;
+    return 0;
 }
 # CHECK: error: ':$' (static type of the current context) is only valid inside a type body (class/record)

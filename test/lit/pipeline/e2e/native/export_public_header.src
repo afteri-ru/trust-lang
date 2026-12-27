@@ -10,7 +10,7 @@
 # компилируется одним -I<dir> (без приватного .trust layout).
 \std();
 @[export("demo::hello")@]
-hello():StrChar := { @return "hello"; };
+hello():StrChar := { return "hello"; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

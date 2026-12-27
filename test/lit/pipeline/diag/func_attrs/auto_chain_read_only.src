@@ -4,11 +4,11 @@
 # распространяется по графу вызовов, поэтому f — pure (не const); сам read() тоже pure.
 counter : Int32 := 0;
 
-read(): Int32 := { @return counter; };
+read(): Int32 := { return counter; };
 
-f(): Int32 := { @return read(); };
+f(): Int32 := { return read(); };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: __attribute__((pure)) int32_t read()
 # CHECK: __attribute__((pure)) int32_t f()

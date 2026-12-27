@@ -202,7 +202,7 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
     // `@_MODULE_NAME_` уникально по компиляции; проверка — по уже загруженным логическим путям.
     const std::string& logical = registry().logicalName(idx);
     const std::string encoded = encodeModuleNameForIdent(logical);
-    // Коллизия ownerHash (R23): два разных логических имени дали бы один `DeclId`-домен, и
+    // Коллизия ownerHash ([identity.declaration-determinism]): два разных логических имени дали бы один `DeclId`-домен, и
     // целевые хранилища объявлений молча слили бы факты двух модулей. Проверяется ДО выдачи
     // пользовательской диагностики, чтобы ICE не маскировался break'ом ниже.
     for (std::size_t k = 0; k < registry().count(); ++k) {
@@ -247,7 +247,7 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
     std::vector<AstNodePtr> bodyAst;
     ConvertServices convertServices = makeConvertServices(m_ctx);
     convertModuleBody(convertServices, term, bodyAst);
-    // Scope-атрибут `@[cpp_std]` (перед областью имён) распространяется на объявления тела — до
+    // Scope-атрибут `@[cpp_std@]` (перед областью имён) распространяется на объявления тела — до
     // семантики, чтобы требование читалось с объявления (сайт вызова/эмиссия типа). Тот же шаг, что
     // в `TermToAstConverter::termToAst`: конверсия Term→AST идёт двумя путями и оба обязаны его делать.
     propagateScopeStdAttributes(convertServices, bodyAst);

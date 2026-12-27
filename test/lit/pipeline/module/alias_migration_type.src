@@ -7,6 +7,6 @@
 
 //--- main.src
 :MyInt = Int32;
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: error: a type cannot be assigned; use '::-' to declare a second name for an existing type

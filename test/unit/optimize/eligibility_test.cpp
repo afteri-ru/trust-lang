@@ -1,6 +1,6 @@
 // test/unit/optimize/eligibility_test.cpp
 // Зона допуска (одна): `admitDeclaration` (декларация/тело) + `admitUsage` (факты использования).
-// Позиция вне набора кандидатов — не решение стадии; причина не хранится (R13), проверяется
+// Позиция вне набора кандидатов — не решение стадии; причина не хранится ([write-point-check]), проверяется
 // ОТСУТСТВИЕМ допуска/кандидата.
 #include "optimize/analysis/eligibility.hpp"
 #include "ast/declaration_ids.hpp"
@@ -39,7 +39,7 @@ class EligibilityFixture : public ::testing::Test {
         auto fn = std::make_shared<FuncDecl>("sink");
         fn->m_params.emplace();
         for (std::size_t i = 0; i < arity; ++i) {
-            fn->m_params->push_back(std::make_shared<ArgNode>("p" + std::to_string(i)));
+            fn->m_params->push_back(std::make_shared<Parameter>("p" + std::to_string(i)));
         }
         if (withBody) {
             fn->m_definition = Definition::fromBody({});
@@ -63,7 +63,7 @@ class EligibilityFixture : public ::testing::Test {
         return result;
     }
 
-    [[nodiscard]] const ArgNode* param(const FuncDecl& fn, std::size_t position) const { return ast::parameterAt(fn, position); }
+    [[nodiscard]] const Parameter* param(const FuncDecl& fn, std::size_t position) const { return ast::parameterAt(fn, position); }
 
     void admitDeclaration(FunctionGroup& facts) { optimize::admitDeclaration(facts, m_attrs, /*publishedDecls=*/nullptr, m_ctx.diag(), m_ctx.opts()); }
 
@@ -123,7 +123,7 @@ TEST_F(EligibilityFixture, PackShapeIsNotAdmitted) {
 TEST_F(EligibilityFixture, UnnamedParameterIsNotAdmitted) {
     auto fn = makeFunction(1);
     fn->m_params->clear();
-    fn->m_params->push_back(std::make_shared<ArgNode>(std::string{}));
+    fn->m_params->push_back(std::make_shared<Parameter>(std::string{}));
     FunctionGroup facts = group(*fn, untypedSignature(1));
     admitDeclaration(facts);
 
@@ -143,7 +143,7 @@ TEST_F(EligibilityFixture, ObservedPositionLeavesTheCandidateSet) {
 
 TEST_F(EligibilityFixture, DefaultValueLeavesTheCandidateSet) {
     auto fn = makeFunction(1);
-    (*fn->m_params)[0] = std::make_shared<ArgNode>(std::string{"p0"}, nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1"));
+    (*fn->m_params)[0] = std::make_shared<Parameter>(std::string{"p0"}, nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1"));
     FunctionGroup facts = group(*fn, untypedSignature(1));
     admitDeclaration(facts);
     ASSERT_TRUE(facts.isAdmitted());

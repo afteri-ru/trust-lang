@@ -7,17 +7,17 @@
 \std();
 
 <T> ident(x: T): Int32 := {
-    @return 0;
+    return 0;
 };
 
 ident(x: Int32): Int32 := {
-    @return x;
+    return x;
 };
 
 @main(): Int32 := {
     y : Int32 := 5;
     a : Int32 := ident(y);
-    @return a;
+    return a;
 }
 # CHECK: template <typename T>
 # CHECK: int32_t ident(int32_t x)

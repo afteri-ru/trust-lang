@@ -9,7 +9,7 @@ use(): Int32 := {
     x := 1;
     y := 2;
     std::swap(x, y);
-    @return p.first;
+    return p.first;
 };
 # CHECK: std::make_pair(1, 2)
 # CHECK: std::swap(x, y)

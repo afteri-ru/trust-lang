@@ -102,7 +102,7 @@ void handleFormatting(trust::transport::Transport& transport, DocumentManager& d
     } catch (const trust::ice::InternalCompilerError&) {
         throw; // ICE уже опубликован каналом; форматирование не должно его глотать
     } catch (const trust::FatalError&) {
-        throw; // Fatal опубликован единой моделью диагностики (R31)
+        throw; // Fatal опубликован единой моделью диагностики ([diag.single-model])
     } catch (const std::exception& error) {
         // Сбой загрузки DSL — невалидное состояние форматтера: ответ обязан быть ошибкой запроса,
         // а не «деградированным» результатом с чужим набором keywords (MEMORY: сбой форматтера —

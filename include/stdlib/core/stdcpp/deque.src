@@ -3,7 +3,6 @@
 # Модуль имени C++-заголовка `<deque>`: интерфейс `std::deque<T>` (точный алиас).
 \\builtin\string();
 @[include("<deque>")@]
-@[cpp_std("c++11")@]
 std:: {
     <T, Alloc = :allocator<:T>> deque ::- %std::deque<T, Alloc> {
         :value_type ::- :T;
@@ -29,6 +28,6 @@ std:: {
 };
 
 
-# R57: `TDeque` (конкретный) и `deque` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::deque`.
+# [naming.generic-vs-concrete]: `TDeque` (конкретный) и `deque` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::deque`.
 :TDeque ::- :std::deque;
 :deque ::- :std::deque;

@@ -4,7 +4,7 @@
 # RUN: %run-if-full '$TD/rethrow_native > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Нативное C++-исключение перехватывается trust-блоком catch и ПРОБРАСЫВАЕТСЯ (`@throw` →
+# Нативное C++-исключение перехватывается trust-блоком catch и ПРОБРАСЫВАЕТСЯ (`throw` →
 # C++ `throw;`) без обёртки в trust::Error; внешний C++ catch ловит его в исходном типе.
 
 \std();
@@ -15,7 +15,7 @@ chk():Void := {
     try {
         {% throw std::runtime_error("boom"); %};
     } catch(:std::exception) {
-        @throw;
+        throw;
     };
 };
 

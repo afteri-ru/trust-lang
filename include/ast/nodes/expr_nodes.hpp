@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ast/token_base.hpp"
+#include "ast/call_resolution.hpp"
 #include "ast/slots/slot_engine.hpp"
 #include "ast/binary_op.hpp"
 #include "location/decl_id.hpp"
@@ -30,9 +31,206 @@ struct ConvertServices;
 class DeclCppFacts;
 class DeclNodeIndex;
 
-/// Форма выбранного пользовательского оператора: member (неявный *this у получателя) или
-/// свободная функция модуля. `None` - оператор на узле не выбирался.
-enum class OperatorForm : std::uint8_t { None, Member, Free };
+/// Ортогональные оси формы вызова (единственный факт формы на узле, [fact.owner]/[call.single-resolver]/[call.single-entity-and-axes]):
+///   - `CallSyntax` — синтаксис ссылки на callee;
+///   - `CallCalleeKind` — вид вызываемой сущности (именуемая функция/метод/статистический член,
+///     оператор, конверсия, конструктор, агрегатная конструкция, callee-выражение).
+/// Категория builtin-операции (intrinsic/runtime-символ) остаётся свойством записи `Callable`
+/// (`builtinOpOf`), а не осью вызова ([call.single-entity-and-axes]).
+enum class CallSyntax : std::uint8_t {
+    kDirect,           ///< `f(...)`, `T(...)`, `V.A(...)`, неявный вызов метода в теле типа
+    kDot,              ///< `x.f(...)`
+    kExplicitInstance, ///< `X::m(x, args)`
+    kQualifiedStatic,  ///< `X::m(args)` (статический член)
+    kExplicitTemplate, ///< `:f<:T>(...args)`: вызов функции с явными типовыми аргументами
+};
+
+enum class CallCalleeKind : std::uint8_t {
+    kFunction,    ///< именуемая callable-сущность: свободная функция, метод, статический член
+    kOperator,    ///< объявленный оператор (member или free — по `methodOwner`)
+    kConversion,  ///< объявленная конверсия (`:T(x)`, `!x` → `Bool()`)
+    kConstructor, ///< объявленный/синтетический конструктор (включая альтернативу `:Variant`)
+    kAggregate,   ///< агрегатная конструкция без callable (`callee` невалиден)
+    kIndirect,    ///< callee-выражение: call-operator (callee валиден) либо косвенный (callee невалиден)
+};
+
+/// Две ортогональные оси формы вызова — единая запись на кандидате/альтернативе/выборе ([fact.no-ordinal-coupling]).
+struct CallAxes {
+    CallSyntax syntax{CallSyntax::kDirect};
+    CallCalleeKind calleeKind{CallCalleeKind::kFunction};
+
+    [[nodiscard]] bool operator==(const CallAxes&) const noexcept = default;
+};
+
+/// Фабрики ортогональных осей формы вызова ([call.single-entity-and-axes]): именованные комбинации вместо ручных литералов.
+[[nodiscard]] constexpr CallAxes directFunctionAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kFunction};
+}
+[[nodiscard]] constexpr CallAxes dotFunctionAxes() noexcept {
+    return {CallSyntax::kDot, CallCalleeKind::kFunction};
+}
+[[nodiscard]] constexpr CallAxes explicitInstanceAxes() noexcept {
+    return {CallSyntax::kExplicitInstance, CallCalleeKind::kFunction};
+}
+[[nodiscard]] constexpr CallAxes qualifiedStaticAxes() noexcept {
+    return {CallSyntax::kQualifiedStatic, CallCalleeKind::kFunction};
+}
+[[nodiscard]] constexpr CallAxes explicitTemplateAxes() noexcept {
+    return {CallSyntax::kExplicitTemplate, CallCalleeKind::kFunction};
+}
+[[nodiscard]] constexpr CallAxes operatorCallAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kOperator};
+}
+[[nodiscard]] constexpr CallAxes conversionCallAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kConversion};
+}
+[[nodiscard]] constexpr CallAxes constructorCallAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kConstructor};
+}
+[[nodiscard]] constexpr CallAxes aggregateCallAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kAggregate};
+}
+[[nodiscard]] constexpr CallAxes indirectCallAxes() noexcept {
+    return {CallSyntax::kDirect, CallCalleeKind::kIndirect};
+}
+
+/// Допустимая комбинация осей ([call.single-entity-and-axes]): не-именуемые формы (оператор/конверсия/конструктор/агрегат/
+/// значение) существуют только в прямой синтаксической форме; `kFunction` допускает все syntax.
+[[nodiscard]] constexpr bool isValidCallAxes(const CallAxes& axes) noexcept {
+    return axes.calleeKind == CallCalleeKind::kFunction || axes.syntax == CallSyntax::kDirect;
+}
+
+[[nodiscard]] inline bool isOperatorCall(const CallAxes& axes) noexcept {
+    return axes.calleeKind == CallCalleeKind::kOperator;
+}
+
+/// Вызов через значение (call-operator при валидном callee либо косвенный при невалидном):
+/// кодоген печатает callee-выражение.
+[[nodiscard]] inline bool isValueCalleeCall(const CallAxes& axes) noexcept {
+    return axes.calleeKind == CallCalleeKind::kIndirect;
+}
+
+/// Объявленная конверсия (`:T(x)` / `!x` → `Bool()`): вызов члена-конверсии по его `DeclId`.
+[[nodiscard]] inline bool isMemberConversionCall(const CallAxes& axes) noexcept {
+    return axes.calleeKind == CallCalleeKind::kConversion;
+}
+
+/// Агрегатная инициализация типа без объявленного конструктора.
+[[nodiscard]] inline bool isAggregateInitCall(const CallAxes& axes) noexcept {
+    return axes.calleeKind == CallCalleeKind::kAggregate;
+}
+
+[[nodiscard]] inline bool isExplicitTemplateCall(const CallAxes& axes) noexcept {
+    return axes.syntax == CallSyntax::kExplicitTemplate;
+}
+
+[[nodiscard]] inline bool isExplicitInstanceCall(const CallAxes& axes) noexcept {
+    return axes.syntax == CallSyntax::kExplicitInstance;
+}
+
+[[nodiscard]] inline bool isQualifiedStaticCall(const CallAxes& axes) noexcept {
+    return axes.syntax == CallSyntax::kQualifiedStatic;
+}
+
+/// Type-scope расширение через `.`: синтаксис точки, получатель-слот (не member: `methodOwner` пуст).
+[[nodiscard]] inline bool isFreeExtensionCall(const CallAxes& axes, TypeId methodOwner) noexcept {
+    return axes.syntax == CallSyntax::kDot && axes.calleeKind == CallCalleeKind::kFunction && methodOwner == INVALID_TYPE_ID;
+}
+
+/// ЕДИНЫЙ результат выбора вызова ([call.single-resolver]/[call.single-entity-and-axes]) на узле вызова: выбранная сущность (`CallableId`=`DeclId`),
+/// эффективная сигнатура, владелец метода и ортогональные оси формы вызова.
+/// Данные ЗАКРЫТЫ (как приватные члены `CallExpr` в Clang): чтение — только аксессоры, запись —
+/// писательский API (`makeCallSelection`/`applyCallSelection`, [fact.owner]).
+class CallSelection {
+  public:
+    CallSelection() = default;
+
+    [[nodiscard]] DeclId callee() const noexcept { return m_callee; }
+    [[nodiscard]] TypeId effectiveSignature() const noexcept { return m_effectiveSignature; }
+    /// Тип-владелец объявления метода (`MethodRef::owner`); INVALID — не метод/владелец не определён.
+    [[nodiscard]] TypeId methodOwner() const noexcept { return m_methodOwner; }
+    [[nodiscard]] CallAxes axes() const noexcept { return m_axes; }
+
+  private:
+    friend CallSelection makeCallSelection(DeclId callee, TypeId effectiveSignature, CallAxes axes, TypeId methodOwner);
+    friend constexpr CallSelection rawCallSelection(DeclId callee, TypeId effectiveSignature, CallAxes axes, TypeId methodOwner) noexcept;
+    friend constexpr CallSelection aggregateCallSelection() noexcept;
+    friend constexpr CallSelection indirectCallSelection() noexcept;
+
+    constexpr CallSelection(DeclId callee, TypeId effectiveSignature, TypeId methodOwner, CallAxes axes) noexcept
+    : m_callee(callee)
+    , m_effectiveSignature(effectiveSignature)
+    , m_methodOwner(methodOwner)
+    , m_axes(axes) {}
+
+    DeclId m_callee{};
+    TypeId m_effectiveSignature{INVALID_TYPE_ID};
+    TypeId m_methodOwner{INVALID_TYPE_ID};
+    CallAxes m_axes = directFunctionAxes();
+};
+
+[[nodiscard]] inline bool isFreeExtensionCall(const CallSelection& selection) noexcept {
+    return isFreeExtensionCall(selection.axes(), selection.methodOwner());
+}
+
+/// Неявный вызов метода своего типа в теле типа (`m(args)`): синтаксис direct, получатель —
+/// член типа (`methodOwner` задан).
+[[nodiscard]] inline bool isImplicitMemberCall(const CallSelection& selection) noexcept {
+    return selection.axes().syntax == CallSyntax::kDirect && selection.methodOwner() != INVALID_TYPE_ID;
+}
+
+/// Оператор-член (получатель неявный: `methodOwner` задан) vs свободный оператор-функция.
+[[nodiscard]] inline bool isMemberOperatorCall(const CallSelection& selection) noexcept {
+    return isOperatorCall(selection.axes()) && selection.methodOwner() != INVALID_TYPE_ID;
+}
+
+[[nodiscard]] inline bool isFreeOperatorCall(const CallSelection& selection) noexcept {
+    return isOperatorCall(selection.axes()) && selection.methodOwner() == INVALID_TYPE_ID;
+}
+
+/// ЕДИНЫЙ писатель факта выбора вызова (значение `CallSelection`, [fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]):
+/// оси формы, идентичность и сигнатура пишутся вместе; валидность `DeclId` — инвариант писателя.
+[[nodiscard]] inline CallSelection makeCallSelection(DeclId callee, TypeId effectiveSignature, CallAxes axes, TypeId methodOwner = INVALID_TYPE_ID) {
+    EXPECT(callee.isValid() && "makeCallSelection: chosen callable has no DeclId ([call.single-entity-and-axes])");
+    return CallSelection{callee, effectiveSignature, methodOwner, axes};
+}
+
+/// Низкоуровневый конструктор НАМЕРЕННО НЕВАЛИДНЫХ состояний выбора: нужен контрольным
+/// проверкам верификатора типизированной AST (они обязаны отвергать такие состояния).
+/// Вне контрольных проверок не используется: писательский API семантики — `makeCallSelection`/
+/// `applyCallSelection` (валидность `DeclId` — инвариант писателя, [call.single-entity-and-axes]).
+[[nodiscard]] constexpr CallSelection rawCallSelection(DeclId callee, TypeId effectiveSignature, CallAxes axes, TypeId methodOwner = INVALID_TYPE_ID) noexcept {
+    return CallSelection{callee, effectiveSignature, methodOwner, axes};
+}
+
+/// Агрегатная конструкция без callable ([call.single-entity-and-axes]: `kAggregate`, `callee` невалиден).
+[[nodiscard]] constexpr CallSelection aggregateCallSelection() noexcept {
+    return CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, aggregateCallAxes()};
+}
+
+/// Вызов через значение без объявленного call-operator'а ([call.single-entity-and-axes]: `kIndirect`, `callee` невалиден).
+[[nodiscard]] constexpr CallSelection indirectCallSelection() noexcept {
+    return CallSelection{DeclId{}, INVALID_TYPE_ID, INVALID_TYPE_ID, indirectCallAxes()};
+}
+
+/// ЕДИНЫЙ писатель факта выбора вызова на узле ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]): оси формы, идентичность, сигнатура и
+/// владелец метода пишутся вместе; валидность `DeclId` — инвариант писателя.
+template <typename Node>
+inline void applyCallSelection(Node& node, DeclId callee, TypeId effectiveSignature, CallAxes axes, TypeId methodOwner = INVALID_TYPE_ID) {
+    node.selection = makeCallSelection(callee, effectiveSignature, axes, methodOwner);
+}
+
+/// Агрегатная конструкция без callable ([call.single-entity-and-axes]: `kAggregate`, `callee` невалиден).
+template <typename Node>
+inline void applyAggregateSelection(Node& node) {
+    node.selection = aggregateCallSelection();
+}
+
+/// Вызов через значение без объявленного call-operator'а ([call.single-entity-and-axes]: `kIndirect`, `callee` невалиден).
+template <typename Node>
+inline void applyIndirectSelection(Node& node) {
+    node.selection = indirectCallSelection();
+}
 
 /// Форма логического приведения операнда унарного `!` (семантика — единственный писатель, кодоген
 /// только читает). `!x` = инверсия логического значения `x`; `!!x` — само логическое значение (Bool).
@@ -43,17 +241,7 @@ enum class LogicalConversion : std::uint8_t {
     NonEmpty,       ///< строка → непустота (`!x.empty()`)
     HasValue,       ///< `Optional` → наличие значения (`!x.has_value()`)
     RuntimeAny,     ///< `:Any` → runtime `trust::anyToBool(x)`
-    UserConversion, ///< пользовательский тип → объявленная конверсия `_bool_()`
-};
-
-/// ЕДИНЫЙ результат разрешения пользовательского оператора на узле выражения (R1/R2): семантика -
-/// единственный писатель, кодоген только читает. Одно хранимое представление факта для всех
-/// операторных форм (бинарные/унарные, `[]`, `()`, `*`, `++`/`--`).
-struct ResolvedOperator {
-    TypeId signature{INVALID_TYPE_ID};     ///< эффективная (инстанцированная) сигнатура выбранной перегрузки
-    OperatorForm form{OperatorForm::None}; ///< выбранная форма (member/free)
-    bool native{false};                    ///< нативный свободный оператор (C++-символ — сам оператор; задаёт C++)
-    std::string_view namespacePath;        ///< trust-namespace объявления (значим для Free)
+    UserConversion, ///< пользовательский тип → объявленная конверсия `Bool()`
 };
 
 class Literal : public WithText<AstNodeAttr> {
@@ -78,6 +266,13 @@ class Literal : public WithText<AstNodeAttr> {
     /// литерал символьным C++-литералом своей семьи»: семантика пишет, кодоген читает.
     TypeId convertedCharType{INVALID_TYPE_ID};
 
+    /// Символическое происхождение целочисленного значения (рефлексия `value_of` по перечислителю
+    /// enum): `enumValueOrigin` — тип enum, `enumValueOriginMember` — имя члена. Кодоген печатает
+    /// `<Enum>::<MEMBER>.value` (число с символьным именем члена) для целочисленного типа значений.
+    /// INVALID/пусто — обычный литерал (пишет только reflect_expander).
+    TypeId enumValueOrigin{INVALID_TYPE_ID};
+    std::string enumValueOriginMember;
+
     /// Постфиксная аннотация типа литерала `literal :Type` (напр. `0 :Bool`, `5 :Rational`,
     /// `5 :BigInteger`, `256 :Int16`). Переносится из term->m_type (грамматика
     /// `digits_literal type_item`) в term_to_ast; семантика задаёт литералу аннотированный
@@ -85,6 +280,32 @@ class Literal : public WithText<AstNodeAttr> {
     AstNodePtr typeAnnotation = nullptr;
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
+};
+
+/// ArgRefExpr - синтаксическая ссылка на системный/позиционный аргумент `$N`.
+/// `$0` НЕ классифицируется лексером/парсером: роль (`self` метода, другой контекст
+/// main/static и т.п.) определяет семантика. Текст — исходное `$N`; `argIndex` — N.
+/// kind = ArgRefExpr.
+class ArgRefExpr : public WithText<AstNodeAttr> {
+  public:
+    using WithText<AstNodeAttr>::WithText;
+    ArgRefExpr() = default;
+    ArgRefExpr(ParserToken::Kind k, TermPtr term, ConvertServices* ctx);
+
+    uint32_t argIndex = 0; ///< Номер аргумента (N в `$N`)
+    QualType resultType{}; ///< Тип значения (материализует семантика)
+};
+
+/// SelfExpr - текущий объект `$0` (приёмник метода): лист-значение без детей.
+/// Синтаксис НЕ создаёт SelfExpr: узел синтезирует семантика после разрешения роли `$0`;
+/// кодоген эмитит приёмник `(*this)`.
+/// kind = SelfExpr.
+class SelfExpr : public WithText<AstNodeAttr> {
+  public:
+    using WithText<AstNodeAttr>::WithText;
+    SelfExpr() = default;
+
+    QualType resultType{}; ///< Разрешённый тип приёмника (ставит семантика)
 };
 
 /// ContextMacro - контекстный макрос (@_NAMESPACE_, @::, @_FUNCTION_, @_FUNCSIG_,
@@ -172,6 +393,8 @@ enum class TypeCheckKind : std::uint8_t {
 enum class NominalRuntimeMode : std::uint8_t {
     kNone = 0,
     kDynamicCast,        ///< нестёртое полиморфное/native значение: `trust::typeMatches<T>`
+    kDynamicPtr,         ///< нестёртый `ptr<Base>`: `trust::pointerTypeMatches<T>(ptr)` (null-safe `dynamic_cast`)
+    kDynamicShared,      ///< нестёртый `shared<Base>`: `std::dynamic_pointer_cast<T>(value) != nullptr`
     kAnyExact,           ///< `:Any` + цель без подтипов: `trust::anyTypeMatches<T>`
     kAnyDescriptor,      ///< `:Any` + номинальная цель: `trust::nominalMatches(value, TypeId)`
     kAnyPresent,         ///< цель `:Any`: проверка наличия значения
@@ -186,6 +409,7 @@ struct TypeCheckPlan {
     bool strict{false};                                    ///< строгая интерфейсная форма (kRuntimeInterface/kRuntimeName)
     bool interface{false};                                 ///< `kRuntimeName`: интерфейсная семья (иначе номинал)
     TypeId pattern{INVALID_TYPE_ID};                       ///< канонический образец рантайм-проверки
+    bool patternConst{false};                              ///< образец с pointee-const (`shared<const T>`: шаблон даункаста `const T`)
     int64_t variantIndex{-1};                              ///< kVariantMemberIndex: индекс альтернативы значения-варианта
 
     [[nodiscard]] constexpr bool isClassified() const noexcept { return kind != TypeCheckKind::kUnclassified; }
@@ -200,6 +424,20 @@ struct TypeCheckPlan {
         TypeCheckPlan p;
         p.kind = TypeCheckKind::kRuntimeNominal;
         p.nominal = NominalRuntimeMode::kDynamicCast;
+        p.pattern = target;
+        return p;
+    }
+    [[nodiscard]] static constexpr TypeCheckPlan runtimeNominalPtr(TypeId target) noexcept {
+        TypeCheckPlan p;
+        p.kind = TypeCheckKind::kRuntimeNominal;
+        p.nominal = NominalRuntimeMode::kDynamicPtr;
+        p.pattern = target;
+        return p;
+    }
+    [[nodiscard]] static constexpr TypeCheckPlan runtimeNominalShared(TypeId target) noexcept {
+        TypeCheckPlan p;
+        p.kind = TypeCheckKind::kRuntimeNominal;
+        p.nominal = NominalRuntimeMode::kDynamicShared;
         p.pattern = target;
         return p;
     }
@@ -285,10 +523,10 @@ class Binary : public AstNodeAttr {
 
     bool m_isTypeAlias = false; ///< cached TermID::ALIAS_TYPE (Term освобождается)
 
-    /// Идентичность объявления-обёртки `TypeDecl` (R23): `TypeDecl` без объявления-ребёнка
+    /// Идентичность объявления-обёртки `TypeDecl` ([identity.declaration-determinism]): `TypeDecl` без объявления-ребёнка
     /// (alias/`::= <RHS без тела>`) — это само объявление, id живёт на обёртке. Для типа с телом
     /// (`:Class{...}`) id остаётся у `ClassDecl`/`RecordDecl` (одна идентичность на объявление).
-    /// Назначает и пишет только `assignDeclarationIds` (владелец, R23); читается через `declId()`.
+    /// Назначает и пишет только `assignDeclarationIds` (владелец, [identity.declaration-determinism]); читается через `declId()`.
     [[nodiscard]] DeclId declId() const noexcept { return m_declId; }
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
@@ -348,13 +586,14 @@ class Binary : public AstNodeAttr {
     /// семантика (`typeLogicalNot`); кодоген (`emitBinaryOpRaw`) читает и печатает РОВНО эту форму.
     LogicalConversion m_logicalConversion{LogicalConversion::None};
 
-    /// Выбранный СЕМАНТИКОЙ пользовательский оператор (единственный владелец факта, R1/R2).
-    /// Кодоген читает `resolvedOperator` и эмитит explicit-форму; форма `None` - оператор не выбирался.
-    ResolvedOperator resolvedOperator;
-    /// Материализованные СЕМАНТИКОЙ цели конверсий операндов для `emitOperatorDispatch`:
-    /// member - один элемент (правый операнд), free - два (левый, правый), unary member - пусто.
-    /// Совпадает с формой, которую читает кодоген; пусто - оператор не выбирался.
-    std::vector<TypeId> argCasts;
+    /// Выбранный СЕМАНТИКОЙ пользовательский оператор — единый факт выбора ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]):
+    /// callee (`DeclId`), эффективная сигнатура и оси (`axes.calleeKind=kOperator`; member/free — по `methodOwner`).
+    /// Форма не оператора (`kNormal`/пустой callee) — оператор на узле не выбирался.
+    CallSelection selection;
+
+    /// Аргументные факты разрешения оператора/индексации (`argumentCasts`, `boundArguments`, `templateArguments`)
+    /// — единое хранилище ([fact.owner]/[call.single-entity-and-axes]); чтение — только через аксессоры `CallResolution`.
+    CallResolution callResolution;
 
   private:
     friend void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts,
@@ -364,7 +603,7 @@ class Binary : public AstNodeAttr {
 };
 
 /// ЕДИНЫЙ предикат «единственный индекс — диапазон» (`a[i..j]`): срез Array/Str (view) / тензора.
-/// Читают семантика и кодоген (R1: одно решение — один предикат).
+/// Читают семантика и кодоген ([fact.owner]: одно решение — один предикат).
 [[nodiscard]] inline bool isRangeIndexAccess(const Binary& n) {
     if (n.m_indices.size() > 1u) {
         return false;
@@ -397,7 +636,7 @@ struct TensorIndexSpec {
 }
 
 /// ЕДИНЫЙ разбор расширенного тензорного индекса (`...`/`:None`/целые) в плоский список осей для
-/// известного ранга (общий для семантики и кодогена; R1/R2). Возвращает true, если индекс
+/// известного ранга (общий для семантики и кодогена; [fact.owner]/[fact.single-derivation]). Возвращает true, если индекс
 /// РАСШИРЕННЫЙ (содержит `...` или `_`). `...` раскрывается в `rank - <select>` осей Keep; `_`
 /// (`:None`) вставляет новую ось; `nullptr`-узел пропускается. Не более одного `...`; при ошибке
 /// заполняется `error` (текст причины). Не расширенный индекс → false (разбор не заполняется).
@@ -531,18 +770,35 @@ struct TensorIndexSpec {
     return k == ParserToken::Kind::DictLiteral || k == ParserToken::Kind::Tuple || k == ParserToken::Kind::ArrayInit;
 }
 
-/// CallExpr - вызов функции: callee(args...)
-/// kind = CallExpr.
-/// Один привязанный аргумент вызова в каноническом порядке параметров. `value` — невладеющий узел:
-/// для явного аргумента — `m_args`/`ArgNode::m_value`, для подставленного default — выражение
-/// объявления-владельца. `defaultDecl` (валиден) — идентичность объявления, ЧЬЁ default-выражение
-/// подставлено; позиция записи в `boundArgs` = индекс слота параметра. Признак default и его адрес —
-/// ОДНА запись, без параллельных векторов (R14).
-struct BoundArgument {
-    const AstNodeBase* value = nullptr;
-    DeclId defaultDecl{};
+/// Вид рантайм-выбора по типу получателя ([call.runtime-dispatch]): закрытое множество альтернатив. Диспетчер не
+/// является сущностью языка — это факт плана на узле вызова (писатель — семантика, кодоген читает).
+enum class RuntimeDispatchKind : std::uint8_t {
+    kNone,
+    kVariant, ///< значение-`Variant` (выбор по индексу альтернативы)
+    kTypeSet, ///< набор-значение (std::variant, выбор по индексу ветки)
+};
 
-    [[nodiscard]] bool isDefault() const noexcept { return defaultDecl.isValid(); }
+/// Одна альтернатива плана: динамический тип получателя и выбранная реализация (метод типа или
+/// свободная функция/расширение) с приведениями явных аргументов (без получателя).
+/// Форма выбора — тот же единый факт `CallSelection` ([call.single-entity-and-axes]/[fact.no-ordinal-coupling]):
+/// идентичность (`callee`), эффективная сигнатура, оси и владелец метода; отдельного представления нет.
+struct RuntimeDispatchAlternative {
+    TypeId alternative{INVALID_TYPE_ID};
+    /// Индекс альтернативы в носителе (позиция в `std::variant`: член `:Variant`/ветка набора).
+    std::uint32_t alternativeIndex{0};
+    /// Выбранная реализация альтернативы (та же `CallSelection`, что и у статического вызова).
+    CallSelection selection;
+    /// Аргументные факты альтернативы (`argumentCasts`/`templateArguments`/`isExplicitTemplateArgsRequired`)
+    /// — тот же единый носитель `CallResolution` ([fact.owner]/[call.single-entity-and-axes]).
+    CallResolution resolution;
+};
+
+/// План рантайм-выбора вызова `x.f(args)` при статической неопределённости типа получателя ([call.runtime-dispatch]).
+struct RuntimeDispatchPlan {
+    RuntimeDispatchKind kind{RuntimeDispatchKind::kNone};
+    std::vector<RuntimeDispatchAlternative> alternatives;
+
+    [[nodiscard]] bool active() const noexcept { return kind != RuntimeDispatchKind::kNone; }
 };
 
 class CallExpr : public AstNodeAttr {
@@ -569,12 +825,6 @@ class CallExpr : public AstNodeAttr {
     AstNodePtr m_callee;                           ///< Вызываемое выражение
     std::optional<std::vector<AstNodePtr>> m_args; ///< Аргументы вызова
 
-    /// Аргументы в ПОРЯДКЕ ПАРАМЕТРОВ после named/default binding (семантика). Не владеет:
-    /// указывает на узлы `m_args`/`ArgNode::m_value` либо на default-выражения объявления
-    /// (`BoundArgument::defaultDecl` — идентичность владельца). Кодоген использует этот список
-    /// вместо `m_args`, если он задан.
-    std::optional<std::vector<BoundArgument>> boundArgs;
-
     /// Разрешённый тип результата конструктора record-шаблона (`Box(...)` → инстаннциация
     /// `Box<Int32>`): устанавливает СЕМАНТИКА по типу-цели контекста (объявление/присваивание/
     /// возврат/аргумент). INVALID_TYPE_ID - не конструктор шаблона/тип-цель неизвестен.
@@ -584,105 +834,177 @@ class CallExpr : public AstNodeAttr {
     /// авторитет для `exprState`. Не путать с `resultType` (тип-цель конструктора шаблона).
     QualType resultState{};
 
-    /// Выбранная СЕМАНТИКОЙ сигнатура вызова (интернированный FunctionTypeData) — ЭФФЕКТИВНАЯ:
-    /// типовые параметры подставлены, типовой пак развёрнут (единая семантика для generic и
-    /// non-generic вызовов). Авторитетна для арности/типизации/static_cast. INVALID_TYPE_ID -
-    /// вызов не разрешён (ошибка уже диагностирована).
-    TypeId resolvedSignature{INVALID_TYPE_ID};
+    /// ЕДИНЫЙ результат выбора вызова ([call.single-resolver]/[call.single-entity-and-axes]): выбранная сущность (`CallableId`), эффективная
+    /// сигнатура, форма вызова и владелец метода. Писатель — семантика, кодоген только читает.
+    CallSelection selection;
 
-    /// Материализованные СЕМАНТИКОЙ цели неявных конверсий аргументов (в порядке `boundArgs`
-    /// либо `m_args`, если binding не применялся). INVALID_TYPE_ID - приведения нет (Any/INVALID/
-    /// вариадик без объявленного типа). Кодоген печатает приведение СТРОГО по этому списку и не
-    /// пересчитывает его из `resolvedSignature`.
-    std::vector<TypeId> argCasts;
+    /// Аргументные факты разрешения вызова (`boundArguments`, `argumentCasts`, `templateArguments`,
+    /// `isExplicitTemplateArgsRequired`, `isNativeOverloadResolved`) — единое хранилище ([fact.owner]/[call.single-entity-and-axes]);
+    /// чтение — только через аксессоры `CallResolution`.
+    CallResolution callResolution;
 
-    /// Нативное C++-имя с НЕСКОЛЬКИМИ сигнатурами: кодоген обязан привести аргументы к выбранной
-    /// анализатором сигнатуре (иначе C++ выберет другую перегрузку). Для одиночной сигнатуры false -
-    /// приведений нет (выбирать не из чего).
-    bool resolvedNativeOverload = false;
-
-    /// Выведенные типовые аргументы generic-вызова (в порядке объявления template-параметров).
-    /// Пусто - вызов не generic. Кодоген Trust-функций эмитит явные `c_f<...>(...)`;
-    /// native-import остаётся на C++ deduction (явные аргументы не эмитятся).
-    std::vector<TypeId> resolvedTemplateArgs;
-
-    /// Выбранный пользовательский оператор `()` (member) - единый факт разрешения (R1/R2):
-    /// кодоген эмитит `(obj)(static_cast<...>(args...))`; форма `None` - обычный вызов.
-    ResolvedOperator resolvedOperator;
+    /// План рантайм-выбора по типу получателя ([call.runtime-dispatch]): закрытое множество (Variant/набор/закрытая
+    /// иерархия). Пустой kind — обычный вызов (статическое разрешение). Писатель — семантика;
+    /// альтернатива ссылается на ту же `CallableId` (`RuntimeDispatchAlternative::decl`), что и `selection`.
+    RuntimeDispatchPlan runtimeDispatch;
 };
 
-/// ArgNode - ЕДИНЫЙ узел позиции списка аргументов: параметр функции, элемент словаря/enum/variant,
-/// аргумент вызова. kind = ArgNode.
-/// text() - имя (простая строка, не IdentName); "" - безымянный (позиционный аргумент/значение).
-/// Голое значение `42` - это ArgNode{name="", value=42}. Явный тип `name:Type` - в m_type;
-/// значение (после '=') - в m_value; разрешённый тип значения - в resultType (ставит семантика).
-class ArgNode : public WithText<AstNodeAttr> {
+/// Parameter - параметр функции/метода (FuncDecl::m_params). Имя в text(); тип в m_type; дефолт в
+/// m_value; `isTypePack` — pack-параметр `xs: T...`; вариативный маркер `...` — text()=="...".
+/// kind = Parameter.
+class Parameter : public WithText<AstNodeAttr> {
   public:
-    AST_SLOT_METHOD(AstNodeAttr, SLOTS_ArgNode)
-    ArgNode() = default;
-
-    /// Терм-конструктор: имя параметра читается из Term (у ARGUMENT-терма - из m_left);
-    /// тип/значение задаются отдельно. Объявлен здесь, определён в ast_base.cpp.
-    ArgNode(TermPtr term, AstNodePtr type = nullptr, AstNodePtr value = nullptr, AttrPool* pool = nullptr);
-
-    /// Uniform терм-конструктор генерируемой фабрики (kind = ArgNode).
-    /// При ctx != nullptr строит m_type из term. Объявлен здесь, определён в ast_base.cpp.
-    ArgNode(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx = nullptr);
-
-    /// Manual-конструктор: имя задано явно, без TermPtr; тип/значение задаются отдельно.
-    ArgNode(std::string name, AstNodePtr type = nullptr, AstNodePtr value = nullptr, AttrPool* pool = nullptr)
-    : WithText<AstNodeAttr>(ParserToken::Kind::ArgNode)
-    , m_type(std::move(type))
-    , m_value(std::move(value)) {
-        const std::string_view raw = name;
-        EXPECT((pool != nullptr || raw.empty() || raw.back() != '^' || raw == "$^") && "manual ArgNode name with '^' requires AttrPool to apply attr::Const");
-        assignNameFromRaw(*this, *this, ParserToken::Kind::ArgNode, raw, pool);
-    }
+    AST_SLOT_METHOD(AstNodeAttr, SLOTS_Parameter)
+    Parameter() = default;
+    Parameter(TermPtr term, AstNodePtr type = nullptr, AstNodePtr value = nullptr, AttrPool* pool = nullptr);
+    Parameter(ParserToken::Kind k, TermPtr term, ConvertServices* ctx = nullptr);
+    Parameter(std::string name, AstNodePtr type = nullptr, AstNodePtr value = nullptr, AttrPool* pool = nullptr);
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
     AstNodePtr m_type{nullptr};  ///< Явный тип (name:Type; nullptr - нет)
-    AstNodePtr m_value{nullptr}; ///< Значение (после '='; nullptr - безнарный)
-    QualType resultType{};       ///< Разрешённый тип значения (ставит семантика)
-    /// Объявленный узел, к которому разрешён захват лямбды (владелец внешней переменной).
-    /// Невладеющая ссылка; nullptr для параметров/аргументов вызова/неразрешённых имён.
-    const AstNodeBase* resolvedDecl = nullptr;
-    /// kind = TypeInfoRef: идентичность отражаемого ТИПА — значение `:TypeInfo`
-    /// (`trust::runtimeTypeInfoById`). Заполняет семантика (рефлектор типа); иначе INVALID.
-    TypeId referentTypeId{INVALID_TYPE_ID};
-    /// Типовой пакет `<T...>` (template_param) или pack-параметр `xs: T...` (arg).
-    /// `m_type` при этом указывает на паттерн T; pack-expansion в типах кодируется
-    /// структурным TypeId PackExpansion(T) (types/type_system.hpp).
-    bool isTypePack{false};
+    AstNodePtr m_value{nullptr}; ///< Дефолт-выражение (после '='; nullptr - нет)
+    QualType resultType{};       ///< Разрешённый тип параметра (ставит семантика)
+    bool isTypePack{false};      ///< pack-параметр `xs: T...`
+    /// Индексы слотов ПРЕДЫДУЩИХ параметров, на которые ссылается default-выражение
+    /// (`CallableParamInfo::slots`). Материализует семантика (`validateFuncDefaults`);
+    /// кодоген использует для параметризованного default-аксессора. Пусто — зависимостей нет.
+    std::vector<std::uint32_t> defaultParamRefs;
+};
 
-    /// Value-параметр шаблона (`<N:Int32>`): `m_type` — ТИП ЗНАЧЕНИЯ параметра (числа/логический/
-    /// символ), а не граница `T:Bound`. Такой параметр входит в C++ `template <int32_t N>` (не
-    /// `typename`), а в теле функции — compile-time значение этого типа. Значим только для биндеров
-    /// `FuncDecl::m_templateParams`; ставит семантика (desugarTypeSetSignature).
-    bool isValueTemplateParam{false};
+/// TemplateParam - типовой параметр/биндер объявления (`<T:Bound, N:Int32, T = Default>`).
+/// kind = TemplateParam.
+class TemplateParam : public WithText<AstNodeAttr> {
+  public:
+    AST_SLOT_METHOD(AstNodeAttr, SLOTS_TemplateParam)
+    TemplateParam() = default;
+    TemplateParam(TermPtr term, AstNodePtr type = nullptr, AttrPool* pool = nullptr);
+    TemplateParam(ParserToken::Kind k, TermPtr term, ConvertServices* ctx = nullptr);
+    TemplateParam(std::string name, AstNodePtr type = nullptr, AttrPool* pool = nullptr);
 
-    /// ДЕФОЛТ типового параметра (`<Elem, Alloc = allocator<Elem>>`): `m_type` несёт тип-паттерн
-    /// дефолта (не границу). Значим только для биндеров `m_templateParams` владельца-шаблона;
-    /// ставит конвертер из грамматического маркера. Инстанциация подставляет дефолт в хвостовые
-    /// опущенные параметры (единая точка), а не хардкодит его в коде.
-    bool isTemplateDefault{false};
+    [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
-    /// Захват лямбды ПО ССЫЛКЕ (`[&name]`): единственный владелец вида захвата. Значим только
-    /// для элемента `FuncDecl::m_captures`; у параметров/аргументов всегда false. Вид захвата —
-    /// не тип значения (resultType остаётся типом источника), поэтому отдельное поле.
-    bool m_refCapture{false};
+    AstNodePtr m_type{nullptr};       ///< Граница (`T:Bound`) либо дефолт-паттерн (`T = Default`)
+    bool isTypePack{false};           ///< Типовой пакет `<T...>`
+    bool isValueTemplateParam{false}; ///< Value-параметр (`<N:Int32>`): m_type — ТИП значения
+    bool isTemplateDefault{false};    ///< m_type несёт тип-паттерн дефолта (не границу)
+};
+
+/// Capture - захват лямбды (`[name]`/`[&name]`). Единственный владелец вида захвата.
+/// kind = Capture.
+class Capture : public WithText<AstNodeAttr> {
+  public:
+    AST_SLOT_METHOD(AstNodeAttr, SLOTS_Capture)
+    Capture() = default;
+    Capture(TermPtr term, AttrPool* pool = nullptr);
+    Capture(ParserToken::Kind k, TermPtr term, ConvertServices* ctx = nullptr);
+    Capture(std::string name, AttrPool* pool = nullptr);
+
+    [[nodiscard]] std::string dump(size_t indent = 0) const override;
+
+    QualType resultType{};                     ///< Тип источника захвата (ставит семантика)
+    const AstNodeBase* resolvedDecl = nullptr; ///< Владелец внешней переменной (невладеющая)
+    bool m_refCapture{false};                  ///< Захват по ссылке (`[&name]`)
     [[nodiscard]] bool isReferenceCapture() const noexcept { return m_refCapture; }
 };
 
+/// CallArgument - аргумент вызова (`arg`/`.name = value`). kind = PositionalArgument | NamedArgument
+/// (имя в text(); пусто — позиционный). Значение — в m_value.
+class CallArgument : public WithText<AstNodeAttr> {
+  public:
+    AST_SLOT_METHOD(AstNodeAttr, SLOTS_CallArgument)
+    CallArgument() = default;
+    CallArgument(ParserToken::Kind k, TermPtr term, ConvertServices* ctx = nullptr);
+    CallArgument(std::string name, AstNodePtr value = nullptr, AttrPool* pool = nullptr);
+
+    [[nodiscard]] std::string dump(size_t indent = 0) const override;
+
+    AstNodePtr m_type{nullptr};  ///< Явная аннотация типа аргумента (`name:Type = value`)
+    AstNodePtr m_value{nullptr}; ///< Значение аргумента
+    QualType resultType{};       ///< Разрешённый тип значения (ставит семантика)
+};
+
+/// ElementMember - элемент коллекционного литерала/объявления члена (`:Enum`/`:Variant`/словарь/
+/// массив). kind = DictElement | EnumMember | VariantMember (роль — kind). Имя в text();
+/// явный тип в m_type; значение в m_value. Безнарный член enum/variant: имя в value-Ident, m_value=nullptr.
+class ElementMember : public WithText<AstNodeAttr> {
+  public:
+    AST_SLOT_METHOD(AstNodeAttr, SLOTS_ElementMember)
+    ElementMember() = default;
+    ElementMember(TermPtr term, AstNodePtr type = nullptr, AstNodePtr value = nullptr, AttrPool* pool = nullptr);
+    ElementMember(ParserToken::Kind k, TermPtr term, ConvertServices* ctx = nullptr);
+    ElementMember(std::string name, AstNodePtr type = nullptr, AstNodePtr value = nullptr, AttrPool* pool = nullptr);
+
+    [[nodiscard]] std::string dump(size_t indent = 0) const override;
+
+    AstNodePtr m_type{nullptr};  ///< Явный тип члена (name:Type; nullptr - нет)
+    AstNodePtr m_value{nullptr}; ///< Значение (после '='; nullptr - безнарный)
+    QualType resultType{};       ///< Разрешённый тип значения (ставит семантика)
+};
+
+/// TypeSetMember - член набора допустимых типов (`:A + :B`): знак в text() (`+`/`-`), тип в m_type.
+class TypeSetMember : public WithText<AstNodeAttr> {
+  public:
+    AST_SLOT_METHOD(AstNodeAttr, SLOTS_TypeSetMember)
+    TypeSetMember() = default;
+    TypeSetMember(ParserToken::Kind k, TermPtr term, ConvertServices* ctx = nullptr);
+    TypeSetMember(std::string sign, AstNodePtr type = nullptr, AttrPool* pool = nullptr);
+
+    [[nodiscard]] std::string dump(size_t indent = 0) const override;
+
+    AstNodePtr m_type{nullptr}; ///< Тип-член (или структурная ветка-требование)
+};
+
+/// TypeInfoExpr - значение `:TypeInfo` отражаемого типа (kind = TypeInfoRef): статика типового
+/// рефлектора. Лист: идентичность типа — referentTypeId; тип значения — resultType.
+class TypeInfoExpr : public WithText<AstNodeAttr> {
+  public:
+    AST_SLOT_METHOD(AstNodeAttr, AST_NO_SLOTS)
+    TypeInfoExpr() = default;
+    TypeInfoExpr(ParserToken::Kind k, TermPtr term, ConvertServices* ctx = nullptr);
+    /// Manual-конструктор отражаемого типа: каноническое имя (таблица) + identity типа.
+    TypeInfoExpr(std::string name, TypeId refType, AttrPool* pool = nullptr);
+
+    [[nodiscard]] std::string dump(size_t indent = 0) const override;
+
+    QualType resultType{};
+    TypeId referentTypeId{INVALID_TYPE_ID};
+};
+
+/// ContextTypeValue - `:$0` (значение рантайм-дескриптора текущего объекта, аналог typeid(*this)).
+class ContextTypeValue : public WithText<AstNodeAttr> {
+  public:
+    AST_SLOT_METHOD(AstNodeAttr, AST_NO_SLOTS)
+    ContextTypeValue() = default;
+    ContextTypeValue(ParserToken::Kind k, TermPtr term, ConvertServices* ctx = nullptr);
+
+    [[nodiscard]] std::string dump(size_t indent = 0) const override;
+
+    QualType resultType{};
+};
+
+/// SystemRefExpr - типизированные системные ссылки: `$^` (результат последней операции,
+/// kind LastResultRef), `$$` (родитель, kind ParentRef), `$*` (словарь аргументов, kind ArgsDictRef).
+/// Роль различается kind; текст исходной записи сохраняется.
+class SystemRefExpr : public WithText<AstNodeAttr> {
+  public:
+    AST_SLOT_METHOD(AstNodeAttr, AST_NO_SLOTS)
+    SystemRefExpr() = default;
+    SystemRefExpr(ParserToken::Kind k, TermPtr term, ConvertServices* ctx = nullptr);
+
+    [[nodiscard]] std::string dump(size_t indent = 0) const override;
+
+    QualType resultType{};
+};
+
 /// Безнарный член enum/variant (`HIGH` без `=`): имя хранится в значении-Ident, значения нет.
-[[nodiscard]] inline bool isBareEnumVariantMember(const ArgNode& a) {
+[[nodiscard]] inline bool isBareEnumVariantMember(const ElementMember& a) {
     return a.text().empty() && a.m_value && a.m_value->kind() == ParserToken::Kind::Ident;
 }
 
-/// Имя члена enum/variant из элемента-ArgNode: у безнарного члена (`HIGH` без `=`) имя лежит в
-/// значении-Ident. ЕДИНЫЙ владелец проекции (анализатор членов и кодоген читают одно правило;
-/// иначе кодоген не находит член формы по имени и падает контрактом).
-[[nodiscard]] inline std::string enumVariantMemberName(const ArgNode& a) {
+/// Имя члена enum/variant из элемента: у безнарного члена (`HIGH` без `=`) имя лежит в
+/// значении-Ident. ЕДИНЫЙ владелец проекции (анализатор членов и кодоген читают одно правило).
+[[nodiscard]] inline std::string enumVariantMemberName(const ElementMember& a) {
     return isBareEnumVariantMember(a) ? std::string(requiredText(*a.m_value)) : std::string(a.text());
 }
 
@@ -726,71 +1048,95 @@ class Sequence : public AstNodeAttr {
 /// Наследует Sequence: m_body = [pointee-тип] в позиции типа или [операнд] в выражении.
 /// Вид ссылки операнда (m_opRefKind) ставит семантика (typeExpr) для кодогенерации: транспилятору
 /// локальные символы недоступны (скоуп-стек сброшен), поэтому он не может сам различить
-/// `*c_x.lock()` (shared/weak) от `*c_u` (unique/ptr).
+/// `*(trust::lock(c_x))` (shared/weak) от `*c_u` (unique/ptr).
 class RefTakeExpr : public Sequence {
   public:
     using Sequence::Sequence;
 
-    /// Вид ссылки операнда `*ref` в выражении (для кодогенерации): kShared/kWeak → `*(op.lock())`,
-    /// kUnique/kPtr → прямой доступ. Для сигла ТИПА - не используется (INVALID-эквивалент).
-    RefType m_opRefKind = RefType::kValue;
+    /// Вид ссылки операнда `*ref` в выражении (для кодогенерации): kShared/kWeak → `*(trust::lock(op))`,
+    /// kUnique/kPtr → прямой доступ. Для сигла ТИПА — `std::nullopt` (вид не задан).
+    std::optional<RefType> m_opRefKind{};
 
     /// Lowering доступа `*ref`, РЕШЁННЫЙ АНАЛИЗАТОРОМ (кодоген — буквальный перевод, без обращения
     /// к таблице символов): вид владельца определяет форму доступа.
     enum class TakeLowering : std::uint8_t {
-        Direct,          ///< ptr: `trust::checked_deref(op)`
-        StaticUnique,    ///< unique без deleter'а (StaticUnique, inline): `(op.get())`
-        UniqueDirect,    ///< unique с deleter'ом (trust::Unique<T,D>): `trust::checked_deref(op.get())`
-        SharedLocked,    ///< shared: `*(op.lock())` / `*(op.lock_const())`
-        WeakUpgrade,     ///< weak: `trust::Shared<PoT>::from_shared_ptr(op.lock_shared())` — upgrade во владеющую ссылку
-        UserOperator,    ///< record/native/native-template: `(*op)` (объявленный operator*)
-        ReferenceDirect, ///< dependent ref (`T&`): данные = сам операнд (ссылка уже адресует объект), без wrapper'а
-        OptionalUnwrap,  ///< `Optional<T>`: `(op).value()` — проверенное снятие (пусто → исключение, не UB)
+        Direct,         ///< ptr: `trust::checked_deref(op)`
+        UniqueDirect,   ///< unique (std::unique_ptr<T[,D]>): `trust::checked_deref(op.get())`
+        SharedLocked,   ///< shared: `*(trust::lock(op))` / `*(trust::lock_const(op))`
+        WeakUpgrade,    ///< weak: `trust::weak_upgrade(op)` — upgrade во владеющую ссылку
+        UserOperator,   ///< record/native/native-template: `(*op)` (объявленный operator*)
+        OptionalUnwrap, ///< `Optional<T>`: `(op).value()` — проверенное снятие (пусто → исключение, не UB)
     };
     TakeLowering m_lowering = TakeLowering::Direct;
 
-    /// Выбранный пользовательский `operator*` - единый факт разрешения (R1/R2); кодоген эмитит
-    /// explicit member/free вызов с приведением операнда. Форма `None` - обычный вывод `(*op)`.
-    ResolvedOperator resolvedOperator;
+    /// Выбранный пользовательский `operator*` — единый факт выбора ([fact.owner]/[fact.single-derivation]/[call.single-entity-and-axes]): callee (`DeclId`),
+    /// эффективная сигнатура и оси (`axes.calleeKind=kOperator`; member/free — по `methodOwner`). Форма не оператора —
+    /// обычный вывод `(*op)`.
+    CallSelection selection;
 
-    /// Цели приведения операнда выбранной перегрузки `operator*` (единый владелец — семантика,
-    /// материализуется `materializeArgCasts`, как у `Binary`/`CallExpr`): member → пусто, free →
-    /// одна цель (тип параметра). Кодоген читает только эту запись (R1/R2).
-    std::vector<TypeId> argCasts;
+    /// Аргументные факты разрешения `operator*` (цели приведения операнда и пр.) — единое
+    /// хранилище `CallResolution` ([fact.owner]/[call.single-entity-and-axes]).
+    CallResolution callResolution;
 
     /// Type-state результата `*ref` (тип pointee); материализует семантика.
     QualType m_resultType{};
 };
 
-/// RefMakeExpr - узел ссылочного оператора `&` (сигл в позиции ТИПА `x : &Int32`/`&?Int32` ИЛИ
-/// address-of в выражении `& shared_var`). kind = RefMakeExpr.
+/// RefMakeExpr - узел ссылочного маркера `&`/`&?`/`&*`/`&!` (вид в позиции ТИПА `x : &Int32`/
+/// `&?Int32` ИЛИ оператор в выражении: `& expr` — заём lvalue (`dependent`), `&? expr` — weak из
+/// shared). kind = RefMakeExpr.
 /// Наследует Sequence: m_body = [pointee-тип] в позиции типа (грамматика `COLON ptr NAME`,
 /// `ptr` привязывает тип справа) или [операнд] в выражении. Вид сигла - `m_sigilKind`.
-/// В выражении результат - слабая ссылка (weak) из shared-переменной; тип результата резолвит
-/// семантика (typeExpr) и сохраняет в m_resultType для кодогенерации (локальные символы в
-/// транспиляторе недоступны - скоуп-стек сброшен к глобальному).
-/// `&` у монопольного `unique` ЗАПРЕЩЁН (нарушает монополию: допустимы только move/swap).
+/// В выражении тип результата резолвит семантика (typeExpr) и сохраняет в m_resultType для
+/// кодогенерации (локальные символы в транспиляторе недоступны - скоуп-стек сброшен к глобальному).
+/// `& u` у `unique` — заём хендла (`std::unique_ptr<T>&`).
 class RefMakeExpr : public Sequence {
   public:
+    AST_SLOT_METHOD(Sequence, SLOTS_RefMakeExpr)
     using Sequence::Sequence;
 
     /// Вид ссылки из СИМВОЛЬНОГО маркера аннотации типа (`&!`/`&*`/`&?`/`&`).
-    /// `RefType::kValue` - маркер нативного вида (`&`) или вид не задан (тот же приём, что
-    /// `RefTakeExpr::m_opRefKind`). Заполняет конвертер Term->AST.
-    RefType m_sigilKind{RefType::kValue};
+    /// `std::nullopt` — вид не задан. Заполняет конвертер Term->AST.
+    std::optional<RefType> m_sigilKind{};
 
     /// Маркер имел `^`-суффикс (`&!^`/`&*^`/`&?^`): const-привязка — резолв типа применяет
     /// `const` к результатирующему ссылочному типу (см. resolveRefAnnotation). Только позиция типа.
     bool m_sigilConst{false};
 
-    /// Тип результата `& expr` (weak-ссылка из shared-переменной либо указатель на функцию),
+    /// Тип результата `& expr`/`&? expr` (заём/borrow либо weak из shared; либо указатель на функцию),
     /// вычисленный семантикой. Для позиции типа (сигл в аннотации) - INVALID.
     QualType m_resultType{};
+
+    /// Узел — маркер в позиции ТИПА аннотации (разрешён `resolveRefAnnotation`, lowering не материализован).
+    [[nodiscard]] bool isTypeAnnotation() const noexcept { return m_lowering == MakeLowering::kUnset && m_resultType.isValid(); }
+
+    /// Явные шаблонные аргументы формы `&:f<...>` (исходный AST-список, включая value-аргументы).
+    /// Заполняет семантика при нормализации операнда-`IdentType` в ссылку на функцию; кодоген
+    /// печатает список как есть. Для выведенной из целевого типа формы — nullopt.
+    std::optional<std::vector<TemplateArg>> m_explicitTemplateArgs;
+
+    /// Выведенные/инстанцированные типовые аргументы адреса функции (`&f`) — единое хранилище
+    /// `CallResolution` (`templateArguments`), отдельно от исходного `m_explicitTemplateArgs`.
+    CallResolution callResolution;
+
+    /// Lowering `& expr`/`&? expr`, РЕШЁННЫЙ АНАЛИЗАТОРОМ (кодоген — буквальный перевод, без ветвления
+    /// по виду ссылки): таблица `RefType × операция` (`kAddressOfLvalue`/`kObserveWeak`) + отдельный
+    /// случай адреса функции.
+    enum class MakeLowering : std::uint8_t {
+        kUnset,           ///< не материализован (позиция типа/ошибка; в emitter не допускается)
+        kReference,       ///< заём `&` (C++ `T&`): операнд как есть
+        kWeak,            ///< `weak` из `shared` (`&?`): `std::weak_ptr<...>(операнд)`
+        kFunctionPointer, ///< `& f`: `&<C++-имя объявления>`
+    };
+    /// Адрес выбран из набора перегрузок: C++-имя нужно квалифицировать `static_cast` к типу
+    /// указателя, иначе `&name` в C++ неоднозначно.
+    bool m_overloadCast = false;
+    MakeLowering m_lowering = MakeLowering::kUnset;
 };
 
 /// AwaitExpr — `|*| v |*|` как ВЫРАЖЕНИЕ (в отличие от yield — оператора): тип результата
 /// материализует семантика; ожидаемость операнда — факт типа (capability `awaitable` frame-типы
-/// либо `@[awaitable]`), а не производная от `@[coroutine]`.
+/// либо `@[awaitable@]`), а не производная от `@[coroutine@]`.
 class AwaitExpr : public AstNodeAttr {
   public:
     AST_SLOT_METHOD(AstNodeAttr, SLOTS_AwaitExpr)
@@ -864,16 +1210,25 @@ class DictLiteralNode : public Sequence {
     /// префиксная форма `:Type(...):Elem`, где m_type занят контейнером (`:Array`).
     AstNodePtr arrayElementAnnotation;
 
-    /// Явный вызов generic-ФУНКЦИИ с типовыми аргументами `:f<:T>(args)` (префиксный DictLiteralNode):
-    /// семантика (analyzeDictLiteral) ставит вызываемое объявление, кодоген эмитит `f<targs>(args)`.
-    /// nullptr - обычная конструкция/литерал.
-    const FuncDecl* m_explicitCalleeDecl = nullptr;
-
     /// Для одиночной типизированной конструкции/каста (`:T(x)` / `(x):T`): тип ОПЕРАНДА,
     /// вычисленный семантикой. Кодогенерация по нему выбирает runtime-конверсию:
     /// Any (носитель Any) -> `trust::any_to<T>`, иначе `trust::checked_cast<T>`.
     /// INVALID - не одиночная конструкция либо тип операнда неизвестен.
     QualType castSourceType{};
+
+    /// Объявленная конверсия источника (`T(): T`): `:T(x)` вызывает член-конверсию — `selection`
+    /// (`axes.calleeKind=kConversion`, `callee` = член-конверсия). Кодоген: нативный источник → `static_cast<CppTarget>(x)`,
+    /// record → `(x).<member>()` (имя из `DeclId`).
+
+    /// ЕДИНЫЙ факт выбора конструктора record-класса (`:T(args)` — вызов конструктора, а не каст):
+    /// callee (`DeclId` конструктора), эффективная сигнатура, владелец. Пустой `callee` —
+    /// конструкция не является вызовом объявленного конструктора (числовой/Any-каст, агрегатная
+    /// инициализация и т.п.).
+    CallSelection selection;
+
+    /// Аргументные факты конструкции (`boundArguments`, `argumentCasts`) — единое хранилище
+    /// `CallResolution` ([fact.owner]/[call.single-entity-and-axes]); чтение только через аксессоры.
+    CallResolution callResolution;
 
     /// Type-state ВСЕГО выражения литерала/конструкции (identity + const/inferred).
     /// Материализует семантика; авторитет для `exprState` (для ArrayInit/Tensor
@@ -972,7 +1327,7 @@ class ScopeBlock : public WithText<Sequence> {
     [[nodiscard]] bool is_anonymous() const noexcept { return text().empty() || text() == "{"; }
     /// Namespace-область (`ns:: { ... }`, `:: { ... }`, `a::b:: { ... }`): текст содержит `::`.
     /// Единственный синтаксический предикат для места размещения интеграционных атрибутов
-    /// (`@[include]`/`@[link]`); label-блок (`ns { ... }`) и код-блок (`{ ... }`) — не namespace.
+    /// (`@[include@]`/`@[link@]`); label-блок (`ns { ... }`) и код-блок (`{ ... }`) — не namespace.
     [[nodiscard]] bool isNamespaceScope() const noexcept { return text().find("::") != std::string_view::npos; }
     /// `__::`/`__` — private: только текущий файл.
     [[nodiscard]] bool is_private() const noexcept { return visibilityOf(text()) == Visibility::Private; }

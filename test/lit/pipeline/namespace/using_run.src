@@ -6,11 +6,11 @@
 # Ссылка через `using` квалифицируется в C++ (`ns::f`), а не эмитится плоской.
 
 ns:: {
-    f(): Int32 := { @return 7; };
+    f(): Int32 := { return 7; };
     base: Int32 := 5;
 };
 using namespace ns;
-@main(): Int32 := { @return f() + base - 12; };
+@main(): Int32 := { return f() + base - 12; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

@@ -1,6 +1,6 @@
 #pragma once
 
-// ЕДИНАЯ точка отчёта диагностики, severity которой задана опцией Options (R31): реализация —
+// ЕДИНАЯ точка отчёта диагностики, severity которой задана опцией Options ([diag.single-model]): реализация —
 // `DiagnosticEngine::reportWithOptions`; здесь — ADL-free вход для компонентов без session
 // (например types), чтобы не дублировать разбор severity/Ignore.
 

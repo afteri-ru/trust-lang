@@ -8,6 +8,6 @@ _eq_(a: P, b: P): Bool := { return true; };
     a : P := :P(1);
     b : P := :P(2);
     @print("{}\n", a == b);
-    @return 0;
+    return 0;
 }
 # CHECK: error: operator '==' is ambiguous: declared both as a member of 'P' and as a free function

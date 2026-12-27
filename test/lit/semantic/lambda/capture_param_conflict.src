@@ -3,6 +3,6 @@
 # Имя захвата не должно совпадать с параметром той же лямбды (C++: shadowing capture).
 @main() := {
     z := 1;
-    g := [z](z : Int32) : Int32 { @return z; };
+    g := [z](z : Int32) : Int32 { return z; };
 }
 # CHECK: error: lambda capture 'z' conflicts with a parameter of the same lambda

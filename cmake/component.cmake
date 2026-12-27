@@ -8,8 +8,8 @@
 #   include/<component>/<internal-dir>/ + src/<component>/<internal-dir>/ + MEMORY.md.
 # Internal-подкаталог может существовать только в src/ (реализация или ресурсы без заголовков);
 # объявленный подкаталог рекурсивен и классифицируется по самому длинному префиксу
-# (cmake/internal_dirs.cmake). Заголовки internal-подкаталогов недоступны другим компонентам
-# (CI-гейты internal_boundary_guard и subdir_layout_guard).
+# (cmake/internal_dirs.cmake). Публичность ФИЗИЧЕСКАЯ: чужой internal-заголовок не включается
+# (cmake/header_view.cmake); subdir_layout_guard/public_api_guard проверяют раскладку.
 #
 # trust_component(<component>
 #     [KIND <kind>]                      # вид компонента: library|header_contract|package_container|
@@ -24,18 +24,21 @@
 #     INTERNAL_DIRS <dir...>             # подкаталоги деталей реализации: include/<c>/<dir> и/или src/<c>/<dir>
 #     SOURCES <relative-cpp...>          # пути относительно src/<component>/ (абсолютные допустимы)
 #     LINK_PUBLIC <target...>  LINK_PRIVATE <target...>
-#     INCLUDE_PUBLIC <dir...>  INCLUDE_PRIVATE <dir...>  SYSTEM_INCLUDE_PRIVATE <dir...>
-#                                        # INCLUDE_PUBLIC не может указывать на корень компонента
+#     INCLUDE_PRIVATE <dir...>  SYSTEM_INCLUDE_PRIVATE <dir...>
+#                                        # доп. приватные include-пути (генерируемые/системные каталоги);
+#                                        # публичность компонента задаёт cmake/header_view.cmake
 #     COMPILE_OPTIONS <opt...>  PUBLIC_COMPILE_OPTIONS <opt...>
 #     DEPENDS <target...>)               # add_dependencies
 
 include_guard(GLOBAL)
 
+include(header_view)
+
 function(trust_component _name)
     cmake_parse_arguments(C
-        "INTERFACE;NO_LIB"
+        "INTERFACE;NO_LIB;ROOT_TU"
         "TARGET;KIND"
-        "PUBLIC_HEADERS;PUBLIC_DIRS;INTERNAL_DIRS;SOURCES;LINK_PUBLIC;LINK_PRIVATE;INCLUDE_PUBLIC;INCLUDE_PRIVATE;SYSTEM_INCLUDE_PRIVATE;COMPILE_OPTIONS;PUBLIC_COMPILE_OPTIONS;DEPENDS"
+        "PUBLIC_HEADERS;PUBLIC_DIRS;INTERNAL_DIRS;SOURCES;LINK_PUBLIC;LINK_PRIVATE;INCLUDE_PRIVATE;SYSTEM_INCLUDE_PRIVATE;COMPILE_OPTIONS;PUBLIC_COMPILE_OPTIONS;DEPENDS"
         ${ARGN})
 
     if(NOT C_TARGET)
@@ -74,15 +77,8 @@ function(trust_component _name)
         endif()
     endforeach()
 
-    # Корень компонента нельзя публиковать как include-путь: иначе internal-подкаталоги
-    # становятся включаемыми короткой формой через другую цель (обход internal_boundary_guard).
-    foreach(_inc IN LISTS C_INCLUDE_PUBLIC)
-        get_filename_component(_inc_abs "${_inc}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-        if(_inc_abs STREQUAL _comp_include_dir)
-            message(FATAL_ERROR "trust_component(${_name}): INCLUDE_PUBLIC не может указывать на корень "
-                                "компонента (${_inc}) — публикуйте только include/ через trust_include_dirs")
-        endif()
-    endforeach()
+    # Публичность задаётся ФИЗИЧЕСКИ (cmake/header_view.cmake): отдельного INCLUDE_PUBLIC нет,
+    # поэтому обойти границу короткой формой включения невозможно по построению.
 
 
     # -- Источники: существование и уникальное владение --------------------
@@ -130,26 +126,27 @@ function(trust_component _name)
         endif()
         add_library(${C_TARGET} INTERFACE)
         target_link_libraries(${C_TARGET} INTERFACE ${C_LINK_PUBLIC})
-        if(C_INCLUDE_PUBLIC)
-            target_include_directories(${C_TARGET} INTERFACE ${C_INCLUDE_PUBLIC})
-        endif()
         if(C_COMPILE_OPTIONS)
             target_compile_options(${C_TARGET} INTERFACE ${C_COMPILE_OPTIONS})
         endif()
         if(C_PUBLIC_COMPILE_OPTIONS)
             target_compile_options(${C_TARGET} INTERFACE ${C_PUBLIC_COMPILE_OPTIONS})
         endif()
+        # Физическая видимость: потребитель видит только публичный вид компонента.
+        trust_component_attach_views(${_name} ${C_TARGET} TRUE ${C_LINK_PUBLIC})
         return()
     endif()
 
     add_library(${C_TARGET} STATIC ${_srcs})
 
-    target_include_directories(${C_TARGET} PUBLIC ${C_INCLUDE_PUBLIC})
     target_include_directories(${C_TARGET} PRIVATE ${C_INCLUDE_PRIVATE})
     target_include_directories(${C_TARGET} SYSTEM PRIVATE ${C_SYSTEM_INCLUDE_PRIVATE})
 
     target_link_libraries(${C_TARGET} PUBLIC ${C_LINK_PUBLIC})
     target_link_libraries(${C_TARGET} PRIVATE ${C_LINK_PRIVATE})
+
+    # Физическая видимость: своё дерево + публичные виды деп (компиляция), публичный вид (наследование).
+    trust_component_attach_views(${_name} ${C_TARGET} FALSE ${C_LINK_PUBLIC} ${C_LINK_PRIVATE})
 
     if(C_COMPILE_OPTIONS)
         target_compile_options(${C_TARGET} PRIVATE ${C_COMPILE_OPTIONS})

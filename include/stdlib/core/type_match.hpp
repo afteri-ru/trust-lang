@@ -22,4 +22,10 @@ inline bool typeMatches(const V& v) noexcept {
     return typeid(v) == typeid(T);
 }
 
+/// Типовая проверка ПО УКАЗАТЕЛЮ (операнд `ptr<Base>`): null-safe подтип через dynamic_cast.
+template <class T, class V>
+inline bool pointerTypeMatches(V* p) noexcept {
+    return p != nullptr && dynamic_cast<const T*>(p) != nullptr;
+}
+
 } // namespace trust

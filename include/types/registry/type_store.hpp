@@ -15,6 +15,7 @@
 #include <deque>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -35,13 +36,13 @@ class TypeStore {
   public:
     TypeStore() = default;
 
-    /// Имя типа (canonical/display): единственный аксессор имени дескриптора вне `types` (E1/R49).
+    /// Имя типа (canonical/display): единственный аксессор имени дескриптора вне `types` ([types.owner-of-form]/[fact.ownership-model-completeness]).
     [[nodiscard]] std::string_view nameOf(TypeId id) const noexcept;
     /// Методы типа (`obj.method`): структурный ключ → запись; nullptr — дескриптора нет. Read-only view.
     [[nodiscard]] const std::map<MethodKey, MethodInfo>* methodsOf(TypeId id) const noexcept;
     /// Объявленный ЧЛЕН-ТИП владельца (вложенный C++ тип / синтетическое расширение): имя-члена →
     /// объявленный trust-тип, БЕЗ подстановки типовых параметров и без обхода баз. INVALID — нет.
-    /// Единственный аксессор таблицы `TypeDescriptor::memberTypes` (E1/R1); инстанциация нативного
+    /// Единственный аксессор таблицы `TypeDescriptor::memberTypes` ([types.owner-of-form]/[fact.owner]); инстанциация нативного
     /// шаблона — отдельный шаг (`StructuralInterner::instantiateNativeTemplateMemberType`).
     [[nodiscard]] TypeId declaredMemberTypeOf(TypeId owner, std::string_view name) const noexcept;
     /// Имена член-типов владельца (детерминированный порядок ключей map). Пусто — нет член-типов.
@@ -55,7 +56,10 @@ class TypeStore {
     [[nodiscard]] TypeId baseTypeOf(TypeId id) const noexcept;
     /// Есть ли дескриптор для id (встроенный или зарегистрированный пользовательский).
     [[nodiscard]] bool hasDescriptor(TypeId id) const noexcept { return descriptorOf(id) != nullptr; }
-    /// Число зарегистрированных пользовательских типов (адреса дескрипторов не выдаются, E1/R49).
+    /// Capability `static_view`: невладеющий view над данными со статическим временем жизни
+    /// (вычисляется семантикой по структуре нативного импорта; канонический TypeId).
+    [[nodiscard]] bool isStaticViewType(TypeId id) const noexcept;
+    /// Число зарегистрированных пользовательских типов (адреса дескрипторов не выдаются, [types.owner-of-form]/[fact.ownership-model-completeness]).
     [[nodiscard]] std::size_t userTypeCount() const noexcept { return m_descriptors.size(); }
 
     [[nodiscard]] const std::optional<TypeData>& getTypeData(TypeId id) const noexcept;
@@ -72,8 +76,11 @@ class TypeStore {
     [[nodiscard]] bool isForwardDecl(TypeId id) const noexcept;
 
     [[nodiscard]] MapperRange getTypeSourceRange(TypeId id) const;
+    /// Идентичность объявления типа (`DeclId`) — якорь к узлу-объявлению ([call.scope-aware-bounds]); невалидна у
+    /// синтетических/builtin типов без объявления в AST.
+    [[nodiscard]] DeclId typeDeclarationId(TypeId id) const noexcept;
     /// Форма record-типа: поля в порядке объявления; nullptr — форма не материализована (не record либо
-    /// forward-объявление, см. `isForwardDecl`). Единственный аксессор формы вне `types` (E1/R1).
+    /// forward-объявление, см. `isForwardDecl`). Единственный аксессор формы вне `types` ([types.owner-of-form]/[fact.owner]).
     [[nodiscard]] const std::vector<TupleElementData>* fieldsOf(TypeId id) const noexcept;
     /// Базы класса (тип + доступ); пустой набор — баз нет (не-record тоже пуст).
     [[nodiscard]] const std::vector<BaseClass>& basesOf(TypeId id) const noexcept;
@@ -87,7 +94,7 @@ class TypeStore {
 
     /// Имена членов сумы-типа (`:Enum`/`:Variant`) в порядке объявления. `alternativesOnly` — только
     /// члены-АЛЬТЕРНАТИВЫ Variant (у enum — все члены). Пусто для не-сумы. ЕДИНАЯ проекция состава
-    /// для статической рефлексии и LSP (R1/R49): второго перечня членов нет.
+    /// для статической рефлексии и LSP ([fact.owner]/[fact.ownership-model-completeness]): второго перечня членов нет.
     [[nodiscard]] std::vector<std::string> sumMemberNamesOf(TypeId id, bool alternativesOnly = false) const {
         const TypeId canonical = desugaredTypeId(id);
         std::vector<std::string> names;
@@ -119,13 +126,19 @@ class TypeStore {
         DeclId declId{};
     };
     [[nodiscard]] std::optional<FieldAccessInfo> findFieldAccess(TypeId type, std::string_view name) const noexcept;
+    /// Default-конструируемость типа (Unknown — нативные/шаблонные/неизвестные).
+    [[nodiscard]] DefaultConstructibility defaultConstructibilityOf(TypeId id) const noexcept;
+    /// Тип объявлен с `@[final@]` (наследование запрещено).
+    [[nodiscard]] bool isFinalType(TypeId id) const noexcept;
 
-    /// Обновить объявленный тип поля record-типа по КЛЮЧУ объявления (`DeclId`, R14/R23):
+    /// Обновить объявленный тип поля record-типа по КЛЮЧУ объявления (`DeclId`, [fact.no-ordinal-coupling]/[identity.declaration-determinism]):
     /// ЕДИНСТВЕННАЯ точка изменения формы после `defineRecord` (монотонный вывод типа поля — путь,
     /// общий с переменными). `false` — тип не record либо поле с таким `DeclId` не найдено.
     bool updateRecordFieldType(TypeId id, DeclId fieldDeclId, QualType type) noexcept;
 
     [[nodiscard]] std::string_view namespacePath(TypeId id) const;
+    /// Роли сегментов namespacePath типа (пусто — все сегменты трактуются как Namespace).
+    [[nodiscard]] const std::vector<TypeScopeRole>& scopeRoles(TypeId id) const;
     [[nodiscard]] ModuleIndex moduleOf(TypeId id) const;
     [[nodiscard]] bool isFilePrivate(TypeId id) const;
     /// Protected (`_::`) module-level тип (не экспорт, не file-private): доступен файлам той же
@@ -157,7 +170,7 @@ class TypeStore {
     [[nodiscard]] bool isSparseTensorType(TypeId id) const noexcept;
     /// Абстрактный builtin тензора для тензороподобного типа: конкретный `Tensor<Elem,shape>` →
     /// `:SparseTensor`/`:Tensor`, сам абстрактный `:Tensor`/`:SparseTensor` → себя, иначе INVALID.
-    /// ЕДИНЫЙ владелец отображения «тензороподобный → абстрактный builtin» (R1); предикат — `isTensorLike`.
+    /// ЕДИНЫЙ владелец отображения «тензороподобный → абстрактный builtin» ([fact.owner]); предикат — `isTensorLike`.
     [[nodiscard]] TypeId abstractTensorOf(TypeId id) const noexcept;
     /// Тип — тензор: конкретный `Tensor<Elem,shape>` ЛИБО абстрактный `:Tensor`/`:SparseTensor`.
     [[nodiscard]] bool isTensorLike(TypeId id) const noexcept;
@@ -186,18 +199,18 @@ class TypeStore {
     /// Канонический текст значения узла-значения; "" — не узел-значение.
     [[nodiscard]] std::string_view templateValueLiteral(TypeId id) const noexcept;
     /// Языковой ключ нативного шаблона: абстрактный шаблон (`templateOf`) для инстанциации, иначе
-    /// сам тип (для абстрактного шаблона). Не нативный шаблон — сам `id` (canonical). R37: C++-имя
+    /// сам тип (для абстрактного шаблона). Не нативный шаблон — сам `id` (canonical). [target.facts-owner]: C++-имя
     /// в идентичность не входит.
     [[nodiscard]] TypeId nativeTemplateOwner(TypeId id) const noexcept;
     /// Объявленные типовые параметры НАТИВНОГО шаблона (из `.src`-объявления native-шаблона или
     /// `=`-реализации builtin; напр. `<Elem> Vector` → [Elem]). ЕДИНСТВЕННЫЙ источник арности
-    /// native-шаблона (R1); пусто — арность не объявлена (маркер без `.src`-декларации).
+    /// native-шаблона ([fact.owner]); пусто — арность не объявлена (маркер без `.src`-декларации).
     [[nodiscard]] const std::vector<TypeId>& nativeTemplateParamsOf(TypeId id) const noexcept;
 
     /// ДЕФОЛТЫ объявленных типовых параметров native-шаблона (`.src`-декларация `<Elem, Alloc = allocator<Elem>>`):
     /// вектор выровнен с `nativeTemplateParamsOf`; `INVALID_TYPE_ID` — параметр без дефолта.
     /// Дефолт — ТИП-ПАТТЕРН, зависящий от более ранних параметров: при инстанциации подставляется
-    /// уже выбранными аргументами. ЕДИНСТВЕННЫЙ источник дефолтов native-шаблона (R1).
+    /// уже выбранными аргументами. ЕДИНСТВЕННЫЙ источник дефолтов native-шаблона ([fact.owner]).
     [[nodiscard]] const std::vector<TypeId>& nativeTemplateDefaultsOf(TypeId id) const noexcept;
 
     [[nodiscard]] bool isRecordTemplate(TypeId id) const noexcept;
@@ -213,6 +226,9 @@ class TypeStore {
     /// call-оператора (для generic-лямбды содержит TemplateParam-вхождения); INVALID — не closure.
     [[nodiscard]] bool isClosureType(TypeId id) const noexcept;
     [[nodiscard]] TypeId closureSignatureOf(TypeId id) const noexcept;
+    /// Номинальная идентичность замыкания как `DeclId` (lambda-объявление; для вызова значения —
+    /// `CallSelection::callee` с `axes.calleeKind=kIndirect`). Невалидный id — тип не closure/без объявления.
+    [[nodiscard]] DeclId closureDeclarationIdOf(TypeId id) const noexcept;
     [[nodiscard]] uint64_t closureNominalOf(TypeId id) const noexcept;
     [[nodiscard]] bool isPackExpansionType(TypeId id) const noexcept;
     [[nodiscard]] TypeId packExpansionPattern(TypeId id) const noexcept;
@@ -225,21 +241,21 @@ class TypeStore {
     /// ⚠ Для НЕ-ссылки возвращает сам тип (не INVALID): это низкоуровневая проекция, а не предикат
     /// ссылочности. Предикат — `isReferenceType`, безопасное извлечение — `pointeeOf`.
     [[nodiscard]] QualType getPointeeType(QualType state) const noexcept;
-    /// Pointee-цель ссылки с переносом квалификаторов; `nullopt` — значение не ссылка (kValue/kMptr).
+    /// Pointee-цель ссылки с переносом квалификаторов; `nullopt` — значение не ссылка (тип-значение/kMptr).
     /// Единственный безопасный путь «разыменовать, если это ссылка» (без ловушки «сам тип»).
     [[nodiscard]] std::optional<QualType> pointeeOf(QualType state) const noexcept;
 
     /// Id встроенного типа по имени из общего ядра (INVALID — нет такого встроенного имени).
     [[nodiscard]] TypeId builtinIdByName(std::string_view name) const noexcept;
 
-    /// КАНОНИЧЕСКИЙ ключ целевых C++-фактов типа (R37): сами факты живут ВНЕ языковой модели
+    /// КАНОНИЧЕСКИЙ ключ целевых C++-фактов типа ([target.facts-owner]): сами факты живут ВНЕ языковой модели
     /// (компонент `target`); здесь — ТОЛЬКО чистый предикат адресации (без хранилища). Встроенные
     /// алиасы прозрачны (`String→StrChar`); пользовательский алиас НОМИНАЛЕН (`MyInt` — не `int32_t`);
     /// снимаются qualifier/FAST-PATH ref-биты (факты принадлежат базовому типу).
     [[nodiscard]] TypeId cppFactsKeyOf(TypeId id) const noexcept;
 
   private:
-    /// Дескриптор типа: только для зоны `types` (E1/R49). Вне компонента читаются ТОЛЬКО именованные
+    /// Дескриптор типа: только для зоны `types` ([types.owner-of-form]/[fact.ownership-model-completeness]). Вне компонента читаются ТОЛЬКО именованные
     /// аксессоры (`nameOf`/`methodsOf`/`fieldsOf`/`basesOf`/…); адрес дескриптора не выдаётся.
     [[nodiscard]] const TypeDescriptor* descriptorOf(TypeId id) const noexcept;
 
@@ -267,11 +283,13 @@ class TypeStore {
     void setDeclaredRecord(TypeId id, std::vector<TypeId> templateParams);
     std::optional<std::vector<TypeId>> takeDeclaredRecord(TypeId id);
     /// Запись объявленных параметров native-шаблона (overlay: ядро builtin иммутабельно; для
-    /// пользовательского шаблона тоже overlay, чтобы не расширять NativeTemplateTypeData). R1.
+    /// пользовательского шаблона тоже overlay, чтобы не расширять NativeTemplateTypeData). [fact.owner].
     /// `defaults` — выровненный вектор дефолтов (INVALID — без дефолта).
     void setNativeTemplateParams(TypeId id, std::vector<TypeId> params, std::vector<TypeId> defaults = {});
     /// Изъятие пользовательских дескрипторов (при построении BuiltinTypeCore в seed-режиме).
     std::deque<TypeDescriptor> takeDescriptors();
+    /// Отметить тип capability `static_view`; писатель — TypeSystem (семантика).
+    void markStaticViewType(TypeId id);
 
     friend class TypeSystem;
     friend class NamedTypeRegistrar;
@@ -293,6 +311,8 @@ class TypeStore {
     /// Член-типы ВСТРОЕННЫХ типов (overlay: дескриптор ядра иммутабелен). Ключ — канонический
     /// TypeId builtin; очищается `resetToBuiltin`. Единственный писатель — `addBuiltinMemberType`.
     std::map<TypeId, std::map<std::string, TypeId>> m_builtinMemberTypes;
+    /// Capability `static_view` (ключ — канонический TypeId); очищается `resetToBuiltin`.
+    std::set<TypeId> m_staticViewTypes;
     const BuiltinTypeCore* m_builtin = nullptr;
 };
 

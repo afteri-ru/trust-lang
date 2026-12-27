@@ -20,6 +20,13 @@ MapperRange TypeStore::getTypeSourceRange(TypeId id) const {
     return {};
 }
 
+DeclId TypeStore::typeDeclarationId(TypeId id) const noexcept {
+    if (const TypeDescriptor* desc = descriptorOf(id)) {
+        return desc->typeDeclaration;
+    }
+    return DeclId{};
+}
+
 std::string_view TypeStore::nameOf(TypeId id) const noexcept {
     const TypeDescriptor* desc = descriptorOf(id);
     return desc != nullptr ? std::string_view(desc->name) : std::string_view{};
@@ -44,7 +51,7 @@ TypeId TypeStore::declaredMemberTypeOf(TypeId owner, std::string_view name) cons
         }
     }
     // Член-типы ВСТРОЕННЫХ типов живут в overlay (дескриптор ядра иммутабелен) — читаются тем же
-    // аксессором, что и член-типы пользовательских типов (единый путь, R1/R2).
+    // аксессором, что и член-типы пользовательских типов (единый путь, [fact.owner]/[fact.single-derivation]).
     const auto overlayLookup = [this, name](TypeId ownerId) -> TypeId {
         const auto overlay = m_builtinMemberTypes.find(ownerId);
         if (overlay == m_builtinMemberTypes.end()) {
@@ -148,10 +155,31 @@ std::optional<TypeStore::FieldAccessInfo> TypeStore::findFieldAccess(TypeId type
     }
     return std::nullopt;
 }
+DefaultConstructibility TypeStore::defaultConstructibilityOf(TypeId id) const noexcept {
+    if (id == INVALID_TYPE_ID) {
+        return DefaultConstructibility::Unknown;
+    }
+    const TypeDescriptor* desc = descriptorOf(desugaredTypeId(id));
+    return desc != nullptr ? desc->defaultConstructibility : DefaultConstructibility::Unknown;
+}
+
+bool TypeStore::isFinalType(TypeId id) const noexcept {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeDescriptor* desc = descriptorOf(desugaredTypeId(id));
+    return desc != nullptr && desc->isFinal;
+}
 
 std::string_view TypeStore::namespacePath(TypeId id) const {
     const TypeDescriptor* desc = descriptorOf(id);
     return desc != nullptr ? std::string_view(desc->namespacePath) : std::string_view{};
+}
+
+const std::vector<TypeScopeRole>& TypeStore::scopeRoles(TypeId id) const {
+    static const std::vector<TypeScopeRole> kEmpty;
+    const TypeDescriptor* desc = descriptorOf(id);
+    return desc != nullptr ? desc->scopeRoles : kEmpty;
 }
 
 ModuleIndex TypeStore::moduleOf(TypeId id) const {
@@ -228,8 +256,8 @@ std::optional<QualType> TypeStore::pointeeOf(QualType state) const noexcept {
     if (!state.isValid()) {
         return std::nullopt;
     }
-    const RefType kind = typeRefOf(state.getTypeId());
-    if (kind == RefType::kValue || kind == RefType::kMptr) {
+    const std::optional<RefType> kind = typeRefOf(state.getTypeId());
+    if (!kind.has_value() || *kind == RefType::kMptr) {
         return std::nullopt; // не ссылка / указатель на член — pointee-цели нет
     }
     return getPointeeType(state);

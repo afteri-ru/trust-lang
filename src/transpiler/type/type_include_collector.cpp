@@ -12,6 +12,7 @@
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/types.hpp"
 #include "target/runtime_symbols.hpp"
 #include "target/cpp_include.hpp"
@@ -29,13 +30,13 @@
 namespace trust {
 
 void TypeIncludeCollector::collectLinkLib(const AstNodeAttr& node) {
-    // Активные `@[link]` namespace-области — для объявлений внутри неё (on-use области).
+    // Активные `@[link@]` namespace-области — для объявлений внутри неё (on-use области).
     for (const std::string& lib : m_ectx.m_accumulators.scopeLinkLibs) {
         if (!lib.empty()) {
             m_ectx.m_accumulators.linkLibs.insert("-l" + lib);
         }
     }
-    // @[link("имя")] - ТРЕБУЕТСЯ ровно один аргумент (имя библиотеки); иначе атрибут не применяется.
+    // @[link("имя")@] - ТРЕБУЕТСЯ ровно один аргумент (имя библиотеки); иначе атрибут не применяется.
     const auto link_id = m_ectx.m_services.attrs().lookup(attr::Link);
     if (!link_id.has_value() || !node.has_attr(*link_id)) {
         return;
@@ -51,8 +52,8 @@ void TypeIncludeCollector::collectLinkLib(const AstNodeAttr& node) {
 // аргументы). Форма директивы - единая (attrs::includeDirective, контракт attr::Include);
 // пакетный '@'-заголовок доходит до recordRequiredInclude в исходной форме (он сам срезает '@').
 void TypeIncludeCollector::collectInclude(const AstNodeAttr& node) {
-    // Собственные аргументы `@[include]` объявления (если атрибут есть). Запись с окном стандарта,
-    // не покрывающим ЦЕЛЕВОЙ стандарт, не эмитится (R37: заголовок, недоступный под --cpp-standard).
+    // Собственные аргументы `@[include@]` объявления (если атрибут есть). Запись с окном стандарта,
+    // не покрывающим ЦЕЛЕВОЙ стандарт, не эмитится ([target.facts-owner]: заголовок, недоступный под --cpp-standard).
     const auto inc_id = m_ectx.m_services.attrs().lookup(attr::Include);
     if (inc_id.has_value() && node.has_attr(*inc_id)) {
         const std::vector<std::string>* args = node.attr_args(*inc_id);
@@ -60,7 +61,7 @@ void TypeIncludeCollector::collectInclude(const AstNodeAttr& node) {
             const std::optional<CppStandard> target = m_ectx.m_services.target().cppStandardLevel();
             for (const CppIncludeEntry& entry : parseIncludeEntries(*args)) {
                 if (cppIncludeActiveAt(entry, target)) {
-                    recordRequiredInclude(includeDirective(entry.header));
+                    recordRequiredInclude(includeDirective(entry.header), /*userInclude=*/true);
                 }
             }
         }
@@ -68,7 +69,7 @@ void TypeIncludeCollector::collectInclude(const AstNodeAttr& node) {
     // Активные include-директивы namespace-области — для объявлений внутри неё (on-use области).
     // Окно стандарта уже применено при накоплении (ScopeIntegrationGuard).
     for (const std::string& include : m_ectx.m_accumulators.scopeIncludes) {
-        recordRequiredInclude(include);
+        recordRequiredInclude(include, /*userInclude=*/true);
     }
 }
 
@@ -77,7 +78,7 @@ void TypeIncludeCollector::collectInclude(const AstNodeAttr& node) {
 // '@' срезается, путь заголовка запоминается в m_accumulators.packageHeaders (ТОЛЬКО реально
 // использованные), а в файл пишется настоящая директива #include "<path>".
 
-void TypeIncludeCollector::recordRequiredInclude(std::string_view include) {
+void TypeIncludeCollector::recordRequiredInclude(std::string_view include, bool userInclude) {
     if (include.empty()) {
         return;
     }
@@ -96,7 +97,13 @@ void TypeIncludeCollector::recordRequiredInclude(std::string_view include) {
         m_ectx.m_accumulators.requiredIncludes.insert("#include \"" + bare + "\"");
         return;
     }
-    m_ectx.m_accumulators.requiredIncludes.insert(std::string(include));
+    const std::string directive(include);
+    if (userInclude) {
+        m_ectx.m_accumulators.requiredIncludes.erase(directive);
+        m_ectx.m_accumulators.userIncludes.insert(directive);
+    } else if (m_ectx.m_accumulators.userIncludes.count(directive) == 0) {
+        m_ectx.m_accumulators.requiredIncludes.insert(directive);
+    }
 }
 
 // Во время эмиссии resolveCppTypeId/recordUsedType только отмечают использованные типы
@@ -106,14 +113,14 @@ void TypeIncludeCollector::recordRequiredInclude(std::string_view include) {
 void TypeIncludeCollector::recordUsedType(TypeId type_id) {
     const TypeId canonical = m_ectx.m_services.readTypes().store().desugaredTypeId(type_id);
     // Порядок первого использования — порядок обхода HIR (порядок объявлений), поэтому
-    // производные POD-проверки байт-стабильны и не зависят от индексной identity `TypeId` (R42).
+    // производные POD-проверки байт-стабильны и не зависят от индексной identity `TypeId` ([determinism.reproducibility]).
     if (m_ectx.m_accumulators.usedTypes.insert(canonical).second) {
         recordStructPodAssert(canonical);
         recordNativeInterfaceAsserts(canonical);
     }
-    // Нативный класс/шаблон может нести @[link(...)] на объявлении, реализация builtin —
-    // `@[link]` в `.src`. Применяется ON-USE: импорт модуля сам по себе не добавляет link-опции.
-    // `linkLibsOf` — единый аккумулятор целевых библиотек (R1).
+    // Нативный класс/шаблон может нести @[link(...)@] на объявлении, реализация builtin —
+    // `@[link@]` в `.src`. Применяется ON-USE: импорт модуля сам по себе не добавляет link-опции.
+    // `linkLibsOf` — единый аккумулятор целевых библиотек ([fact.owner]).
     for (const std::string& lib : m_ectx.cppFactsView().linkLibsOf(canonical)) {
         if (!lib.empty()) {
             m_ectx.m_accumulators.linkLibs.insert("-l" + lib);
@@ -124,7 +131,7 @@ void TypeIncludeCollector::recordUsedType(TypeId type_id) {
 void TypeIncludeCollector::collectTypeIncludes() {
     // Обход с рекурсией в структурные ссылочные узлы (RefTypeData): у узла пустые
     // preprocIncludes, а инклуды его детей (pointee/deleter) должны попасть в вывод
-    // (напр. unique<T,D>: T и D - нативные классы с @[include]/@stdlib/resource.hpp).
+    // (напр. unique<T,D>: T и D - нативные классы с @[include@]/@stdlib/resource.hpp).
     std::vector<TypeId> work(m_ectx.m_accumulators.usedTypes.begin(), m_ectx.m_accumulators.usedTypes.end());
     std::set<TypeId> seen;
     while (!work.empty()) {
@@ -136,32 +143,29 @@ void TypeIncludeCollector::collectTypeIncludes() {
         for (const auto& inc : m_ectx.cppFactsView().preprocIncludesOf(id)) {
             recordRequiredInclude(inc);
         }
-        // Рантайм-заголовки вида ссылки - единый источник (refTypeRuntimeIncludes); sync-обёртка
-        // определяется наличием РЕАЛЬНОГО типа политики в узле (RefTypeData::accessPolicyType).
+        // Рантайм-заголовки вида ссылки - целевые факты (`TypeCppFacts::refIncludesOf`); sync-обёртка
+        // определяется наличием РЕАЛЬНОГО типа политики в узле (`refAccessPolicyOf`).
         const auto* rd = m_ectx.m_services.readTypes().store().getTypeDataAs<RefTypeData>(id);
-        const bool hasSync = rd != nullptr && rd->accessPolicyType != INVALID_TYPE_ID;
-        const RefType rt = typeRefOf(id);
-        for (std::string_view inc : refTypeRuntimeIncludes(rt, hasSync)) {
-            recordRequiredInclude(inc);
+        const bool hasSync = refAccessPolicyOf(m_ectx.m_services.readTypes().store(), id) != INVALID_TYPE_ID;
+        const std::optional<RefType> rt = typeRefOf(id);
+        if (rt.has_value()) {
+            for (const std::string& inc : m_ectx.cppFactsView().refIncludesOf(*rt, hasSync)) {
+                recordRequiredInclude(inc);
+            }
         }
-        // Структурный ссылочный узел: инклуды pointee, deleter и политики доступа.
+        // Структурный ссылочный узел: инклуды pointee и всех осей-модификаторов (единый перечень).
         if (rd != nullptr) {
             if (rd->pointeeType != INVALID_TYPE_ID) {
                 work.push_back(rd->pointeeType);
             }
-            if (rd->deleterType != INVALID_TYPE_ID) {
-                work.push_back(rd->deleterType);
-            }
-            if (rd->accessPolicyType != INVALID_TYPE_ID) {
-                work.push_back(rd->accessPolicyType);
-            }
+            forEachRefModifier(*rd, [&](RefModifierAxis, TypeId modifier) { work.push_back(modifier); });
         }
     }
 }
 
 // POD-проверка для КОНКРЕТНОЙ инстанциации Struct-шаблона (сам шаблон assert НЕ получает:
 // static_assert над шаблоном зависит от T). Регистрируется при ПЕРВОМ использовании типа, поэтому
-// порядок проверок = порядок объявлений (R42).
+// порядок проверок = порядок объявлений ([determinism.reproducibility]).
 
 void TypeIncludeCollector::recordStructPodAssert(TypeId id) {
     if (!m_ectx.m_services.readTypes().store().isStructType(id)) {
@@ -174,15 +178,13 @@ void TypeIncludeCollector::recordStructPodAssert(TypeId id) {
     auto cpp = CppTypeRenderer(m_ectx.m_services.readTypes(), m_ectx.cppFactsView()).render(id);
     const std::string tmplName(m_ectx.m_services.readTypes().printer().typeNameOf(instance->templateOf));
     if (!cpp) {
-        // POD-гарантия инстанциации — часть контракта артефакта (R47): её молчаливый пропуск
+        // POD-гарантия инстанциации — часть контракта артефакта ([target.executability]): её молчаливый пропуск
         // оставил бы Struct-шаблон без проверки тривиальности.
-        m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen, "unable to emit the POD guarantee of Struct instantiation '{}': {}",
-                                 tmplName, cpp.error());
+        FAULT("unable to emit the POD guarantee of Struct instantiation '{}': {}", tmplName, cpp.error());
         return;
     }
     recordRequiredInclude("#include <type_traits>");
     // `std::is_trivial_v`/`std::is_standard_layout_v` (variable templates) — C++17; гейт стандарта.
-    m_ectx.requireCppFeature(CppFeature::TypeTraitsVariableTemplate, MapperRange{}, "std::is_trivial_v");
     m_ectx.m_accumulators.structPodAsserts.push_back(podAssertText(*cpp, tmplName));
 }
 
@@ -193,8 +195,8 @@ void TypeIncludeCollector::emitStructPodAsserts(MapperFile output_idx) const {
 }
 
 // static_assert ИНТЕРФЕЙСНОЙ ГРАНИЦЫ native-шаблона на КОНКРЕТНОМ инстанцировании (`<K <~ :IComparable>`):
-// делегированная C++-проверка контракта (R4), чтобы источник проблемы (тип-аргумент) был виден на
-// месте инстанцирования, а не внутри `<map>`. Регистрируется при ПЕРВОМ использовании (порядок = R42).
+// делегированная C++-проверка контракта ([fact.delegated]), чтобы источник проблемы (тип-аргумент) был виден на
+// месте инстанцирования, а не внутри `<map>`. Регистрируется при ПЕРВОМ использовании (порядок = [determinism.reproducibility]).
 
 void TypeIncludeCollector::recordNativeInterfaceAsserts(TypeId id) {
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
@@ -205,7 +207,7 @@ void TypeIncludeCollector::recordNativeInterfaceAsserts(TypeId id) {
     }
     // C++-трейт ТРЕБУЕМОГО capability-члена образца-интерфейса — ЕДИНЫЙ владелец правила
     // (работает и для системных интерфейсов-core `:IComparable`/`:IEquatable`, и для `.src`-интерфейсов
-    // вроде `:IHashable`): требование члена → делегированная C++-проверка (R4).
+    // вроде `:IHashable`): требование члена → делегированная C++-проверка ([fact.delegated]).
     const auto traitForCapabilityMember = [](std::string_view name) -> const char* {
         if (name == "_lt_" || name == "_le_" || name == "_gt_" || name == "_ge_") {
             return "is_less_comparable";
@@ -229,11 +231,9 @@ void TypeIncludeCollector::recordNativeInterfaceAsserts(TypeId id) {
         if (set == nullptr) {
             continue;
         }
-        // Требуемые capability-члены всех структурных веток/конъюнктов образца-интерфейса.
         std::vector<std::string> capabilityMembers;
         const auto collectBranchCapabilities = [&](TypeId root, BoundRelation relation) {
             if (isSystemInterfaceType(root, reg)) {
-                // Системные интерфейсы-core: сравнение (`<`) и равенство (`==`) — intrinsic-возможности.
                 const TypeId icmp = reg.store().builtinIdByName(type_category::IComparable);
                 const TypeId rd = reg.store().desugaredTypeId(root);
                 if (icmp != INVALID_TYPE_ID && rd == reg.store().desugaredTypeId(icmp)) {
@@ -260,16 +260,39 @@ void TypeIncludeCollector::recordNativeInterfaceAsserts(TypeId id) {
         }
         const auto argCpp = CppTypeRenderer(reg, m_ectx.cppFactsView()).render(nt->args[i]);
         if (!argCpp) {
-            continue; // имя типа-аргумента уже диагностировалось общим путём — без дубля
+            continue;
         }
         std::set<std::string> emitted;
         for (const std::string& name : capabilityMembers) {
             const char* trait = traitForCapabilityMember(name);
             if (!emitted.insert(trait).second) {
-                continue; // один трейт — один static_assert на инстанцирование
+                continue;
             }
             const std::string tplName(reg.printer().typeNameOf(tpl));
             recordRequiredInclude("@trust/type_capabilities.hpp");
+            auto functorOf = [&](std::string_view paramName) -> std::optional<std::string> {
+                for (std::size_t j = 0; j < params.size() && j < nt->args.size(); ++j) {
+                    if (reg.store().templateParamName(reg.store().desugaredTypeId(params[j])) == paramName) {
+                        auto rendered = CppTypeRenderer(reg, m_ectx.cppFactsView()).render(nt->args[j]);
+                        if (rendered) {
+                            return *rendered;
+                        }
+                        return std::nullopt;
+                    }
+                }
+                return std::nullopt;
+            };
+            const std::optional<std::string> functor = (name == "hash")   ? functorOf("Hash")
+                                                       : (name == "_lt_") ? functorOf("Compare")
+                                                       : (name == "_eq_") ? functorOf("KeyEq")
+                                                                          : std::nullopt;
+            const char* functorTrait = (name == "hash") ? "is_hash_invocable" : (name == "_lt_") ? "is_less_invocable" : "is_eq_invocable";
+            if (functor.has_value()) {
+                m_ectx.m_accumulators.nativeInterfaceAsserts.push_back("static_assert(trust::" + std::string(functorTrait) + "<" + *functor + ", " + *argCpp +
+                                                                       ">::value, \"trust: argument of template '" + tplName +
+                                                                       "' does not satisfy its interface bound\");");
+                continue;
+            }
             m_ectx.m_accumulators.nativeInterfaceAsserts.push_back("static_assert(trust::" + std::string(trait) + "<" + *argCpp +
                                                                    ">::value, \"trust: argument of template '" + tplName +
                                                                    "' does not satisfy its interface bound\");");
@@ -304,8 +327,24 @@ void TypeIncludeCollector::recordRuntimeSymbolsInText(std::string_view text) {
 }
 
 void TypeIncludeCollector::emitCollectedIncludes(MapperFile output_idx) {
+    // Порядок: compiler/system/package-инклюды, затем внешние заголовки пользователя (их макросы
+    // не должны ломать заголовки stdlib/стандартной библиотеки), затем тело с macro-guard.
+    std::string block;
+    const std::string cppSelfInclude = (m_ectx.m_output.prependSelfInclude && !m_ectx.m_output.selfHeaderInclude.empty())
+                                           ? "#include \"" + m_ectx.m_output.selfHeaderInclude + "\"\n"
+                                           : std::string();
     for (const auto& inc : m_ectx.m_accumulators.requiredIncludes) {
-        m_ectx.m_services.source().outputPrepend(output_idx, inc);
+        block += inc + "\n";
+    }
+    // Свой пакетный заголовок — между системными/пакетными и внешними (пользовательскими)
+    // заголовками: заголовок сам изолирует свои объявления macro-guard'ом и восстанавливает
+    // макросы к концу, поэтому внешние макросы не попадают в системные include'ы.
+    block += cppSelfInclude;
+    for (const auto& inc : m_ectx.m_accumulators.userIncludes) {
+        block += inc + "\n";
+    }
+    if (!block.empty()) {
+        m_ectx.m_services.source().outputPrepend(output_idx, block);
     }
 }
 

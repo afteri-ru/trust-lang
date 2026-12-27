@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Снятие const с pointee ссылки запрещено (C++-правило, единый `refConversionRule`):
+# `shared<const T>` (`@[reftype("shared")@] T^`) не приводится к `shared<T>`.
+\std();
+Node ::= :Class { v: Int32 := 0; };
+toMutable(x: @[reftype("shared")@] Node^): @[reftype("shared")@] Node := {
+  return x;
+};
+@main(): Int32 := { return 0; };
+# CHECK: error: reference pointee mismatch
+# CHECK-NOT: internal compiler error

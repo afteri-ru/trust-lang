@@ -3,6 +3,6 @@
 # То же для ссылочного захвата: глобальная переменная не имеет automatic storage.
 g : Int32 := 5;
 @main() := {
-    f := [&g]() : Int32 { @return g; };
+    f := [&g]() : Int32 { return g; };
 }
 # CHECK: error: cannot capture 'g' in a lambda: only automatic variables and parameters of the enclosing function can be captured

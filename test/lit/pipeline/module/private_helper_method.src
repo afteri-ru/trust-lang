@@ -10,12 +10,12 @@
 
 //--- main.src
 \lib(T, mk);
-@main():Int32 := { t:T := mk(); @return t.calc() - 2; };
+@main():Int32 := { t:T := mk(); return t.calc() - 2; };
 
 //--- lib.src
 \lib;
 __:: {
-    helper(x:Int32):Int32 := { @return x + 1; };
+    helper(x:Int32):Int32 := { return x + 1; };
 };
 :T ::= :Class{
     v:Int32 := 1;

@@ -2,16 +2,14 @@
 
 > scope: include/driver
 > role: persistent-memory
-> last_reviewed: 2026-12-04
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
-Драйверный слой опций: модель разобранных опций (`driver/options.hpp`) + arity-aware CLI
-(`driver/cli.hpp`) + единая точка применения опций анализа (`driver/analysis_options.hpp`) + нормализация
-codegen-опций (`driver/codegen_args.hpp`, строка `@opts` кеша `--run` / шапки `.cppt`) + **конфигурация
-проекта** `driver/project_config.hpp` (`.trust-format`: поиск/разбор/дамп, `FormatOptions`, `KeywordSigil`,
-`splitKeywordList`). Вынесен из `pipeline_lib`, чтобы бинарники и LSP использовали опции без линковки
+Драйверный слой опций: модель разобранных опций, arity-aware CLI, единая точка применения опций анализа,
+нормализация codegen-опций (строка `@opts` кеша `--run` / шапки `.cppt`) и конфигурация проекта
+`.trust-format`. Вынесен из `pipeline_lib`, чтобы бинарники и LSP использовали опции без линковки
 конвейера. Логика конвейера/режимов — `pipeline`, детали — `driver/README.md`.
 
 ## Facts and invariants
@@ -19,7 +17,7 @@ codegen-опций (`driver/codegen_args.hpp`, строка `@opts` кеша `--
 - **⚠ `.trust-format` — ЕДИНЫЙ владелец разбора — здесь:** файл читают и компиляторный конвейер
   (эффективный список keywords: `pipeline/dsl`), и инструмент форматирования (`formatter`),
   но второго парсера файла нет. Аналог Cargo/clang-format: проектную конфигурацию читает драйвер,
-  ядро получает разрешённые ДАННЫЕ (R19/R39). `pipeline` НЕ зависит от `formatter`.
+  ядро получает разрешённые ДАННЫЕ ([pipeline.declarative]/[backend.no-reanalysis]). `pipeline` НЕ зависит от `formatter`.
 
 - **Единый CLI: arity-aware `parseDriverArgs`.** Каждый бинарник объявляет СВОЮ таблицу (enum +
   `vector<DriverOption>` + switch); парсер съедает ровно заявленную арность, поэтому повторяемые `-l/-L` не
@@ -32,7 +30,7 @@ codegen-опций (`driver/codegen_args.hpp`, строка `@opts` кеша `--
 - **`-f<name>=<value>` — значение небулевой поведенческой опции:** `-f<name>`/`-fno-<name>` остаются булевыми;
   для не-Flag опции `=` обязателен (иначе ошибка).
 - **`--target-device=<cpu|gpu>` — нейтральная опция целевого устройства:** значение переносится в целевой
-  контракт (`TargetInfo::device`, R37) и отражается в generated C++ (`-DTRUST_TARGET_DEVICE_<DEVICE>` в
+  контракт (`TargetInfo::device`, [target.facts-owner]) и отражается в generated C++ (`-DTRUST_TARGET_DEVICE_<DEVICE>` в
   build.conf, не-default); словарь `cpu|gpu`, валидация в `parseCommandLine` (тихого fallback нет).
 - **Лимит ошибок** — поведенческая опция (`PipelineOpts::error_limit`, 0 = без лимита), НЕ severity.
 - **`--diagnostics-format=<text|json|sarif>`** — поведенческая опция вывода (НЕ анализ): строка, валидация в

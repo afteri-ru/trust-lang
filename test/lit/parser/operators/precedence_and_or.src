@@ -7,8 +7,8 @@
 
 @main():Int32 := {
     r:Bool := true || false && false;
-    @if(r) { @print("and_or_ok\n"); } @else { @print("and_or_bad\n"); };
-    @return 0;
+    if(r) { @print("and_or_ok\n"); } else { @print("and_or_bad\n"); };
+    return 0;
 }
 
 # GEN: precedence_and_or_main_(

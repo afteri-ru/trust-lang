@@ -1,0 +1,6 @@
+# RUN: %not %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+# TL-3001: не-const ref-параметр отвергает временный объект семантически.
+\std();
+C ::= :Class { x: Int32 := 0; C(v: Int32) := { x = v; }; m(o: @[reftype("ref")@] C): Int32 := { return o.x; }; };
+@main(): Int32 := { c : C := C(1); return c.m(C(2)); };
+# CHECK: error: non-const reference parameter 'C' cannot bind to a temporary or const value

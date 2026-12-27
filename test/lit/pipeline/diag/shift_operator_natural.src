@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# Натуральные сдвиги C++: `<<` отвергается с fix-it на пунктирный `.<.`.
+\std();
+@main(): Int32 := {
+    x : Int32 := 1 << 2;
+    return 0;
+};
+# CHECK: error: natural shift operator '<<' is not available; use '.<.'
+# CHECK: note: fix-it: replace with '.<.'

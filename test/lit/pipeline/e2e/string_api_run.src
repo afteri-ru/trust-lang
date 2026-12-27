@@ -34,7 +34,7 @@
     found := s.find("he");
     notFound := s.find("zz");
     rfound := s.rfind("h");
-    ok6 := (found == 0) && (notFound == -1) && (rfound == 0);   # npos == -1 (Int64)
+    ok6 := (found == 0) && (notFound == StrChar::npos) && (rfound == 0);   # npos — константа C++
 
     sub := s.substr(0, 1);
     ok7 := (sub.compare("h") == 0) && s.starts_with("he") && s.ends_with("e") && s.contains("he");
@@ -43,10 +43,10 @@
     ok8 := s.empty() && (s.size() == 0);
 
     if (!(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8)) {
-        @return 1;
+        return 1;
     };
     @print("PASS\n");
-    @return 0;
+    return 0;
 };
 
 # GEN: string_api_run_main_(

@@ -5,14 +5,14 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Символические маркеры ссылки над алиасом (`&* s : &* MyInt`, `&? w : &? MyInt`, `&! u : &! MyInt`):
-# вид ссылки применяется к алиасу «как написан» (trust::Shared<MyInt> и т.д.).
+# вид ссылки применяется к алиасу «как написан» (std::shared_ptr<MyInt> и т.д.).
 
 \std();
 MyInt ::= :Int32;
 
 @main():Int32 := {
     &* s : &* MyInt := 5;
-    &? w : &? MyInt := & s;
+    &? w : &? MyInt := &? s;
     &! u : &! MyInt := 7;
     print("s={} w={} u={}\n", *s, **w, *u);
     return 0;

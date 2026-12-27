@@ -76,7 +76,7 @@ size_t matchMacro(trust::ParserServices& ctx, const SequenceType& buffer, TermPt
             return 0;
         }
         // Шаблон (`$name`, `$...`) как терм сигнатуры захватывает терм ЗНАЧЕНИЯ/ИМЕНИ, но НЕ
-        // разделитель `;`/END. Иначе `@return;`/`@break;` ошибочно сопоставлялись бы с
+        // разделитель `;`/END. Иначе `return;`/`break;` ошибочно сопоставлялись бы с
         // `return $value`/`break $label` (пустой аргумент), а не с arity-1 макросом.
         if (utils::isLocalName(id[macro_offset]->getText()) &&
             (buffer[buff_offset]->getTermID() == TermID::SEMICOLON || buffer[buff_offset]->getTermID() == TermID::END)) {

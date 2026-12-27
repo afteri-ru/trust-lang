@@ -9,14 +9,14 @@
 
 \std();
 :A ::= :Class{ v:Int32 := 7; };
-:B ::= @[virtual] :A{ };
-:C ::= @[virtual] :A{ };
+:B ::= @[virtual@] :A{ };
+:C ::= @[virtual@] :A{ };
 :D ::= :B, :C{ };
 
 @main():Int32 := {
     d := D();
     @print("{}\n", d.v);
-    @return 0;
+    return 0;
 };
 
 # GEN: virtual_base_run_main_(

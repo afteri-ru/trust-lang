@@ -11,7 +11,7 @@
     s: StrChar16 := :StrChar16(x);
     n := s.toNarrow();
     @print("{} {}\n", n, s.size());
-    @if( x ~ :StrChar16 ) {
+    if( x ~ :StrChar16 ) {
         @print("tag ok\n");
     };
     y: Any := U"😀";
@@ -24,7 +24,7 @@
     @print("{} {}\n", n8, u ~ :StrChar8);
     t: Any := 'abc';
     @print("{} {}\n", t, t ~ :StrTChar);
-    @return 0;
+    return 0;
 };
 
 # GEN: any_families_run_main_(

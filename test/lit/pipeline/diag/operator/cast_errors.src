@@ -10,7 +10,7 @@
     a:Any := 5;
     w:Int32 := 2;
     d3 := a ~> w;
-    @return 0;
+    return 0;
 }
 # CHECK: error: cannot dynamically cast to the target: source is neither ':Any' nor a statically known subtype
 # CHECK: error: dynamic cast requires a type name on the right

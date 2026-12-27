@@ -1,5 +1,5 @@
 // Каталог C++-конструкций СГЕНЕРИРОВАННОГО кода и минимального уровня стандарта, требуемого для
-// каждой (R37): целевой факт контракта бэкенда, а не языковой модели. ЕДИНСТВЕННЫЙ источник —
+// каждой ([target.facts-owner]): целевой факт контракта бэкенда, а не языковой модели. ЕДИНСТВЕННЫЙ источник —
 // X-macro `TRUST_CPP_FEATURE_TABLE`; из неё генерируются enum и минимальный стандарт. Проверка
 // «стандарт цели ниже требуемого» — по этому каталогу (fail-closed, без тихого fallback).
 #pragma once
@@ -13,7 +13,7 @@ namespace trust {
 
 // ЕДИНСТВЕННЫЙ перечень: O(enum_name, min_standard). Минимальный стандарт — уровень, ниже которого
 // конструкция невыразима (проверка `cppStandardAtLeast`). Полный состав — КАЖДАЯ стандарт-зависимая
-// конструкция генерируемого C++ (гейт `requireCppFeature` в точке эмиссии, fail-closed).
+// конструкция генерируемого C++ (проверка семантикой на точке использования, fail-closed).
 #define TRUST_CPP_FEATURE_TABLE(O)       \
     O(StdAttrDeprecated, Cpp14)          \
     O(IfConstexpr, Cpp17)                \
@@ -26,6 +26,7 @@ namespace trust {
     O(BranchHintAttr, Cpp20)             \
     O(NoUniqueAddress, Cpp20)            \
     O(RequiresClause, Cpp20)             \
+    O(DesignatedInitializer, Cpp20)      \
     O(Coroutines, Cpp20)                 \
     O(IfConsteval, Cpp23)
 

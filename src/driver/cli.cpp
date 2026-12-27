@@ -41,6 +41,7 @@ enum class DriverOptId {
     EmitMeson,
     Comments,
     OverflowCheck,
+    MacroIsolation,
     ErrorLimit,
     DiagnosticsFormat,
     SourceMap,
@@ -186,6 +187,14 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
         if (const auto v = parseBoolFlagValue(value)) {
             opts.overflow_check = *v;
             note(*v ? "-foverflow-check" : "-fno-overflow-check");
+        } else {
+            return false;
+        }
+        break;
+    case DriverOptId::MacroIsolation:
+        if (const auto v = parseBoolFlagValue(value)) {
+            opts.macro_isolation = *v;
+            note(*v ? "-fmacro-isolation" : "-fno-macro-isolation");
         } else {
             return false;
         }
@@ -462,6 +471,11 @@ std::vector<DriverOption> buildTrustTable() {
          "runtime (default: on). Behavioral flag, not a diagnostic: -foverflow-check/-fno-overflow-check. "
          "Unsigned integers, BigInteger/Rational, '/'/'//' and bitwise ops are not checked.",
          CliCategory::CompileModel},
+        {int(DriverOptId::MacroIsolation), "macro-isolation", "", CliOpt::Flag, "",
+         "Isolate generated C++ from C/C++ macros of @[include] headers with #pragma push_macro/#undef "
+         "(default: on). Disable to let include macros apply to generated code and keep the macro environment "
+         "unchanged: -fmacro-isolation/-fno-macro-isolation",
+         CliCategory::CompileModel},
         {int(DriverOptId::ErrorLimit), "error-limit", "", CliOpt::Value, "N",
          "Maximum number of errors before compilation stops (0 = no limit; default: 20). Behavioral option, "
          "not a diagnostic: -ferror-limit=<N> or --error-limit=<N>",
@@ -473,7 +487,7 @@ std::vector<DriverOption> buildTrustTable() {
          CliCategory::CompileModel},
 
         {int(DriverOptId::SourceMap), "sourcemap", "", CliOpt::Flag, "",
-         "Embed source map in the generated C++ (default: on). The .mapt file is always "
+         "Embed source map in the generated C++ (default: off; for external consumers such as trust-dap). The .mapt file is always "
          "written; this flag only controls the embedded source-map byte array. Behavioral flag, not a "
          "diagnostic: -fsourcemap/-fno-sourcemap",
          CliCategory::CompileModel},
@@ -485,7 +499,7 @@ std::vector<DriverOption> buildTrustTable() {
          CliCategory::CompileModel},
         {int(DriverOptId::Extract), "extract", "", CliOpt::Flag, "",
          "Unpack a .trust source package (tar.gz) into a directory (default: <name>/ in cwd; use -o <dir> to override)", CliCategory::CompileModel},
-        {int(DriverOptId::LinkLib), "l", "", CliOpt::ValueList, "lib", "Additional library to link (repeatable; merged with @[link(...)])",
+        {int(DriverOptId::LinkLib), "l", "", CliOpt::ValueList, "lib", "Additional library to link (repeatable; merged with @[link(...)@])",
          CliCategory::Linking},
         {int(DriverOptId::LinkDir), "L", "", CliOpt::ValueList, "dir", "Add directory to the library search path (repeatable)", CliCategory::Linking},
         {int(DriverOptId::LinkRuntime), "link-runtime", "", CliOpt::Value, "mode", "How to link the trust runtime: static (default) or shared",
@@ -509,14 +523,14 @@ std::vector<DriverOption> buildTrustTable() {
         {int(DriverOptId::ArgTypeDerive), std::string(diag::flag_id::kArgTypeDerive), "", CliOpt::Flag, "",
          "Internal: derive the C++ type of untyped parameters from actual argument types at call "
          "sites (T1/T2/hot specialization). Disabled (-fno-arg-type-derive) keeps the generic "
-         "trust::Any form; used for the A/B cross-check (R52). Behavioral flag, not a diagnostic.",
+         "trust::Any form; used for the A/B cross-check ([safety.observability]). Behavioral flag, not a diagnostic.",
          CliCategory::ProjectSpecific},
         {int(DriverOptId::ArgTypeLimit), std::string(diag::flag_id::kArgTypeLimit), "", CliOpt::Value, "mode",
          "Policy for deriving an untyped parameter's C++ type from argument types: any | variant | concrete "
          "(default: variant). Explicitly setting it makes violations errors; explicit -Warg-type-limit wins. "
          "Behavioral flag, not a diagnostic.",
          CliCategory::ProjectSpecific},
-        {int(DriverOptId::NoopBackend), "noop-backend", "", CliOpt::Flag, "", "Internal: run the stub backend stage (R37 pluggability proof)",
+        {int(DriverOptId::NoopBackend), "noop-backend", "", CliOpt::Flag, "", "Internal: run the stub backend stage ([target.facts-owner] pluggability proof)",
          CliCategory::ProjectSpecific},
         {int(DriverOptId::CompilerOptions), "options", "", CliOpt::Value, "opts", "Additional compiler options (quoted)", CliCategory::Toolchain},
         {int(DriverOptId::NoStdlib), "no-stdlib", "", CliOpt::Flag, "", "Disable standard library types", CliCategory::ProjectSpecific},

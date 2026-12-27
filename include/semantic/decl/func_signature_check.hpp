@@ -54,7 +54,7 @@ namespace semantic {
 void checkStackCheckAttr(Context& ctx, const FuncDecl& func_node);
 
 /// Z7a: асинхронные возможности объявляются на ОБЪЯВЛЕНИИ frame-типы, а не на функции:
-/// `@[coroutine(...)]` на функции и `@[awaitable]` на функции не имеют носителя протокола
+/// `@[coroutine(...)@]` на функции и `@[awaitable@]` на функции не имеют носителя протокола
 /// (promise_type/operator co_await живут в нативном типе) — явная диагностика вместо тихого игнора.
 void checkCoroutineAttr(Context& ctx, const FuncDecl& func_node);
 
@@ -82,7 +82,7 @@ void checkReturnRefMarkers(Context& ctx, const FuncDecl& func_node);
 /// Member-форма сюда не доходит (оркестратор выходит из объявления раньше).
 [[nodiscard]] bool validateFreeOperatorOperand(Context& ctx, const FuncDecl& func_node, TypeId func_type);
 
-/// Логическая конверсия `_bool_` (member, без параметров, возвращает `Bool`) — разрешает
+/// Логическая конверсия `Bool` (member, без параметров, возвращает `Bool`) — разрешает
 /// `!x`/`!!x` для пользовательского типа. Member-форма обязательна.
 [[nodiscard]] bool validateBoolConversionDecl(Context& ctx, const FuncDecl& func_node, bool isMember);
 
@@ -107,8 +107,8 @@ struct PackParamInfo {
 /// типом. Обход графа типа - ЕДИНЫЙ исчерпывающий (types/type_traversal.hpp).
 [[nodiscard]] bool validatePackUsage(Context& ctx, const FuncDecl& func_node, TypeId func_type, const PackParamInfo& pack_info);
 
-/// Z17: корутинная функция (`@[coroutine]`) обязана возвращать frame-тип — инстанциацию шаблона,
-/// помеченного `@[coroutine]` (TypeSystem-метка). Иначе объявленный тип стал бы C++-типом возврата
+/// Z17: корутинная функция (`@[coroutine@]`) обязана возвращать frame-тип — инстанциацию шаблона,
+/// помеченного `@[coroutine@]` (TypeSystem-метка). Иначе объявленный тип стал бы C++-типом возврата
 /// корутины без promise_type: диагностика здесь, а не ошибка C++ при сборке артефакта.
 [[nodiscard]] bool validateCoroutineReturn(AnalysisContext& actx, const FuncDecl& func_node, TypeId func_type);
 

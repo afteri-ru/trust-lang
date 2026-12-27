@@ -2,7 +2,7 @@
 
 > scope: include/diag/serialize (+ src/diag/serialize)
 > role: persistent-memory
-> last_reviewed: 2026-12-04
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture

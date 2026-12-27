@@ -10,15 +10,15 @@
 
 @main():Int32 := {
   d := :Dog();
-  @match(d) ~~ {
-      @case(:Dog) { @print("loose={}\n", 1); };
-      @default { @print("loose={}\n", 0); };
+  match(d) ~~ {
+      case(:Dog) { @print("loose={}\n", 1); };
+      default { @print("loose={}\n", 0); };
   };
-  @match(d) ~~~ {
-      @case(:Dog) { @print("strict={}\n", 1); };
-      @default { @print("strict={}\n", 0); };
+  match(d) ~~~ {
+      case(:Dog) { @print("strict={}\n", 1); };
+      default { @print("strict={}\n", 0); };
   };
-  @return 0;
+  return 0;
 }
 
 # GEN: type_fields_main_(

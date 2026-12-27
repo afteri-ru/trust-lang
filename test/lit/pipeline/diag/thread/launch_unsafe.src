@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Цель запуска без @[thread] обязана быть доказанно потокобезопасной: тело, обращающееся
+# Цель запуска без @[thread@] обязана быть доказанно потокобезопасной: тело, обращающееся
 # к внешнему состоянию без маркера, запускать в отдельном потоке нельзя.
 \std();
 
@@ -11,7 +11,7 @@ unsafeBody(): Void := { counter = 1; };
 @main():Int32 := {
     t : PThread := PThread::spawn(ThreadJob::create(&unsafeBody));
     t.join();
-    @return 0;
+    return 0;
 };
 
 # CHECK: error: thread body 'unsafeBody' is not proven thread-safe

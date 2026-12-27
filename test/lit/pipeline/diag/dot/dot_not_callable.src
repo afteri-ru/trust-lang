@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Если метод не найден, а `_dot_` возвращает невызываемый тип — явная диагностика до кодогена.
+
+Obj ::= :Class{
+    _dot_(name:StrChar): Int32 := { return 7; };
+};
+
+f(o:Obj):Int32 := {
+    return o.missing(1);
+};
+# CHECK: error: operator '.' of 'Obj' returned type 'Int32' for member 'missing', which is not callable

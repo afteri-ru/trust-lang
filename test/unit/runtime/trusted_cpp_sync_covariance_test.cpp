@@ -55,7 +55,7 @@ TEST_F(TrustedCppTest, SyncDiamondHasSingleLock) {
 TEST_F(TrustedCppTest, SyncWeakUpgradeAfterCovariance) {
     AccessShared<SyncDerived> d = AccessShared<SyncDerived>::from_value(SyncDerived{});
     Weak<AccessShared<SyncDerived>> w = d.weak();
-    AccessShared<SyncDerived> up = AccessShared<SyncDerived>::from_shared_ptr(w.lock_shared()); // upgrade (тот же объект)
+    AccessShared<SyncDerived> up = AccessShared<SyncDerived>::from_shared_ptr(w.lock()); // upgrade (тот же объект)
     EXPECT_EQ(d.get_shared().cell.get(), up.get_shared().cell.get());
     EXPECT_EQ(up.lock()->kind(), 9);
 }
@@ -68,4 +68,32 @@ TEST_F(TrustedCppTest, SyncCovariantUpcastWithCustomImpl) {
     B b(d);
     EXPECT_EQ(d.get_shared().cell.get(), b.get_shared().cell.get());
     EXPECT_EQ(b.lock()->kind(), 9);
+}
+
+TEST_F(TrustedCppTest, SyncWeakCovariantUpcastAndUpgrade) {
+    using SD = AccessShared<SyncDerived>;
+    using SB = AccessShared<SyncBase>;
+    SD d = SD::from_value(SyncDerived{});
+
+    // Weak из ковариантного shared (template-ctor) и из Weak<Derived> (converting ctor).
+    Weak<SB> wb(d);
+    Weak<SD> wd = d.weak();
+    Weak<SB> wb2 = wd;
+    EXPECT_TRUE(wb.has_value());
+    EXPECT_TRUE(wb2.has_value());
+    EXPECT_EQ(wb.lock().cell.get(), d.get_shared().cell.get());
+    EXPECT_EQ(wb2.lock().cell.get(), d.get_shared().cell.get());
+
+    {
+        SB up = weak_upgrade(wb);
+        EXPECT_EQ(up.get_shared().cell.get(), d.get_shared().cell.get());
+        EXPECT_EQ(up.lock()->kind(), 9);
+    }
+
+    d.reset();
+    EXPECT_FALSE(wb.has_value());
+    EXPECT_FALSE(wb2.has_value());
+    EXPECT_FALSE(weak_upgrade(wb).has_value());
+    EXPECT_THROW((void)lock(wb), trust::Error);
+    EXPECT_THROW((void)lock_const(wb), trust::Error);
 }

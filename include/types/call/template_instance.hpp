@@ -4,10 +4,10 @@
 // объявленный ЧЛЕН-ТИП `value_type` его определения (1:1 с C++ `Container::value_type`/
 // `std::iterator_traits`); конкретные C++-типы (pair/map/…) в компиляторе НЕ упоминаются.
 //
-// Второго пути вывода элемента быть не должно (R1/R2): скрытая эвристика «единственный типовой
+// Второго пути вывода элемента быть не должно ([fact.owner]/[fact.single-derivation]): скрытая эвристика «единственный типовой
 // аргумент» расходится с объявленным протоколом контейнера и даёт элемент там, где контракта нет.
 // Отсутствие `value_type` — НЕ повод для fallback: вызывающий диагностирует это на этапе АНАЛИЗАТОРА
-// (fail-closed, R9/R55), а не отдаёт ошибку целевому C++.
+// (fail-closed, [diag.fail-closed]/[diag.layer-matches-check]), а не отдаёт ошибку целевому C++.
 
 #include "types/registry/structural_interner.hpp"
 #include "types/type_id.hpp"
@@ -30,7 +30,7 @@ inline constexpr std::string_view kIterableElementMember = "value_type";
 /// аргументов инстанса). Конкретные C++-типы (pair/map/…) в компиляторе НЕ упоминаются.
 /// Для native-ШАБЛОНА член-тип объявлен на АБСТРАКТНОМ владельце (как методы) — ищем и на инстансе,
 /// и на владельце. Объявление `value_type` — в МОДЕЛЯХ (`.src`), в т.ч. у ВСТРОЕННЫХ контейнеров
-/// (пер-instance overlay член-типов). Отсутствие члена → INVALID: диагностирует вызывающий (R9/R55).
+/// (пер-instance overlay член-типов). Отсутствие члена → INVALID: диагностирует вызывающий ([diag.fail-closed]/[diag.layer-matches-check]).
 [[nodiscard]] inline TypeId iterableElementTypeOf(const TypeReadModel& reg, StructuralInterner& interner, TypeId argType) {
     if (argType == INVALID_TYPE_ID) {
         return INVALID_TYPE_ID;
@@ -56,7 +56,7 @@ inline constexpr std::string_view kIterableElementMember = "value_type";
 }
 
 /// Предусловие CTAD шаблона-типа: у шаблона ровно `argCount` объявленных типовых параметров и нет
-/// value-NTTP (арность выводима позиционно). ЕДИНОЕ правило для предусловия вызова и вывода (R2).
+/// value-NTTP (арность выводима позиционно). ЕДИНОЕ правило для предусловия вызова и вывода ([fact.single-derivation]).
 [[nodiscard]] inline bool isPositionalCtorDeduction(const TypeStore& store, TypeId canonical, std::size_t argCount) {
     const std::vector<TypeId>& params = store.nativeTemplateParamsOf(canonical);
     if (params.size() != argCount) {
@@ -71,10 +71,10 @@ inline constexpr std::string_view kIterableElementMember = "value_type";
 }
 
 /// ЕДИНЫЙ вход вывода инстанса НАТИВНОГО шаблона-типа из конструктора (`Iter*(c)`, view-конструкторы,
-/// `pair(k,v)`). Арность — `isPositionalCtorDeduction` (R2). При ОДНОМ аргументе типовой аргумент — элемент
+/// `pair(k,v)`). Арность — `isPositionalCtorDeduction` ([fact.single-derivation]). При ОДНОМ аргументе типовой аргумент — элемент
 /// источника по объявленному `value_type` (`iterableElementTypeOf`; итераторы/курсоры); при N аргументах —
 /// их типы по порядку (`pair(k,v)` → `pair<typeof k, typeof v>`). Иначе INVALID: диагностирует ВЫЗЫВАЮЩИЙ
-/// (fail-closed R9/R55). Второго пути вывода нет (R1/R2).
+/// (fail-closed [diag.fail-closed]/[diag.layer-matches-check]). Второго пути вывода нет ([fact.owner]/[fact.single-derivation]).
 [[nodiscard]] inline TypeId deduceNativeTemplateCtorInstance(const TypeReadModel& reg, StructuralInterner& interner, TypeId templateId,
                                                              std::span<const TypeId> argTypes) {
     const TypeStore& store = reg.store();

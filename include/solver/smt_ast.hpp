@@ -55,7 +55,7 @@ inline constexpr std::string_view kVcObligationLabels[] = {SOLVER_OBLIGATION_LIS
 #undef SOLVER_OBLIGATION_LIST
 
 /// Человекочитаемая метка вида обязательства (для отчёта). Известное значение обязательно:
-/// неизвестное — ICE (silent fallback R9 запрещён), а не заглушка-строка.
+/// неизвестное — ICE (silent fallback [diag.fail-closed] запрещён), а не заглушка-строка.
 [[nodiscard]] inline std::string_view vcObligationLabel(VcObligationKind kind) noexcept {
     const int idx = static_cast<int>(kind);
     if (idx < 0 || idx >= static_cast<int>(std::size(kVcObligationLabels))) {

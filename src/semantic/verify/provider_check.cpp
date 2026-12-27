@@ -4,6 +4,8 @@
 #include "semantic/verify/provider_check.hpp"
 
 #include "ast/ast_nodes.hpp"
+#include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "diag/diag.hpp"
 #include "session/context.hpp"
 #include "target/target.hpp"
@@ -20,7 +22,7 @@ namespace trust {
 namespace {
 
 /// ЕДИНЫЙ энумератор type-полей узла AST/HIR: вызывает `fn(QualType)`/`fn(TypeId)` для каждого
-/// семантического слота типа. Единственный источник списка полей (R1) — используется и
+/// семантического слота типа. Единственный источник списка полей ([fact.owner]) — используется и
 /// provider-гейтом (`ProviderChecker`), и сборщиком используемых типов (`TypeCollector`).
 template <typename FState, typename FType>
 void forEachNodeTypeField(const AstNodeBase& node, FState&& onState, FType&& onType) {
@@ -32,18 +34,18 @@ void forEachNodeTypeField(const AstNodeBase& node, FState&& onState, FType&& onT
         onState(b->rhsType);
         onState(b->resultType);
         onState(b->commonType);
-        for (const TypeId t : b->argCasts) {
+        for (const TypeId t : ast::callSiteOf(*b).argumentCasts()) {
             onType(t);
         }
     }
     if (const auto* call = node.is<CallExpr>() ? node.as<CallExpr>() : nullptr) {
         onState(call->resultState);
         onType(call->resultType);
-        onType(call->resolvedSignature);
-        for (const TypeId t : call->argCasts) {
+        onType(ast::callSiteOf(*call).effectiveSignature());
+        for (const TypeId t : ast::callSiteOf(*call).argumentCasts()) {
             onType(t);
         }
-        for (const TypeId t : call->resolvedTemplateArgs) {
+        for (const TypeId t : ast::callSiteOf(*call).templateArguments()) {
             onType(t);
         }
     }
@@ -64,6 +66,19 @@ void forEachNodeTypeField(const AstNodeBase& node, FState&& onState, FType&& onT
     }
     if (const auto* make = node.is<RefMakeExpr>() ? node.as<RefMakeExpr>() : nullptr) {
         onState(make->m_resultType);
+        for (const TypeId t : make->callResolution.templateArguments()) {
+            onType(t);
+        }
+        if (make->m_explicitTemplateArgs.has_value()) {
+            for (const TemplateArg& arg : *make->m_explicitTemplateArgs) {
+                if (arg.node == nullptr || !arg.node->is<IdentType>()) {
+                    continue;
+                }
+                const auto& it = static_cast<const IdentType&>(*arg.node);
+                onState(it.resolvedState);
+                onType(it.resolvedTypeId);
+            }
+        }
     }
     if (const auto* dl = node.is<DictLiteralNode>() ? node.as<DictLiteralNode>() : nullptr) {
         onState(dl->arrayType);
@@ -79,8 +94,17 @@ void forEachNodeTypeField(const AstNodeBase& node, FState&& onState, FType&& onT
         onType(name->resolvedTypeId);
         onState(name->valueType);
     }
-    if (const auto* arg = node.is<ArgNode>() ? node.as<ArgNode>() : nullptr) {
+    if (const auto* arg = node.is<Parameter>() ? node.as<Parameter>() : nullptr) {
         onState(arg->resultType);
+    }
+    if (const auto* cap = node.is<Capture>() ? node.as<Capture>() : nullptr) {
+        onState(cap->resultType);
+    }
+    if (const auto* arg = node.is<CallArgument>() ? node.as<CallArgument>() : nullptr) {
+        onState(arg->resultType);
+    }
+    if (const auto* elem = node.is<ElementMember>() ? node.as<ElementMember>() : nullptr) {
+        onState(elem->resultType);
     }
 }
 
@@ -119,21 +143,17 @@ class ProviderChecker {
         if (canonical == INVALID_TYPE_ID || !m_visitedTypes.insert(canonical).second) {
             return; // циклы ссылочных типов (self-referencing Node) не обходим повторно
         }
-        // Ссылочные обёртки (unique/shared/weak/locker) выбирает КОДОГЕН по виду ссылки
-        // (RefType в TypeKind), а не по имени: их C++-типы (StaticUnique/AccessShared/…) реализует
-        // модуль stdlib `mem` (`\mem();`). Вид ссылки читается прямо из TypeId через биты RefType.
-        switch (typeRefOf(canonical)) {
-        case RefType::kUnique:
-            requireBuiltin(m_types.getType(type::StaticUnique), range);
-            break;
-        case RefType::kShared:
-        case RefType::kWeak:
-        case RefType::kLocker:
-            requireBuiltin(m_types.getType(type::AccessShared), range);
-            break;
-        default:
-            break;
+        // Провайдер TChar обязан предоставить символьный C++-тип (wchar_t/char16_t/char32_t):
+        // иной C++-тип не имеет префикса строкового литерала `'…'`.
+        if (canonical == m_types.getType(type::TChar)) {
+            const std::string_view cpp = m_ctx.target().typeCppFacts().cppNameOf(m_types.store().cppFactsKeyOf(canonical));
+            if (cpp != "wchar_t" && cpp != "char16_t" && cpp != "char32_t") {
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTCharProvider, range, std::string(cpp));
+            }
         }
+        // Ссылочные обёртки: `shared`/`weak`/`unique` лоуэрятся в стандартные типы C++ (`<memory>`),
+        // guarded-варианты (`AccessShared`/`Weak`) — заголовок `trusted-cpp-sync.hpp` (подключает
+        // коллектор включаемых типов по политике доступа); отдельная provider-проверка не нужна.
         // Структурные контейнеры не имеют собственной реализации: требуют реализацию
         // абстрактного builtin-типа (единый маппинг — BuiltinRegistry::abstractBuiltinOf).
         if (const TypeId abstractId = m_types.builtins().abstractBuiltinOf(canonical); abstractId != INVALID_TYPE_ID) {
@@ -154,7 +174,7 @@ class ProviderChecker {
         const TypeId canonical = m_types.store().desugaredTypeId(id);
         // Ссылочные обёртки (ptr/ref/unique/shared/…) реализацию не несут: для unique/shared
         // обёртку проверяет ветка RefType в checkType, а pointee-значение не материализуется.
-        if (typeRefOf(canonical) != RefType::kValue) {
+        if (typeRefOf(canonical).has_value()) {
             return;
         }
         // Обобщённые группы-алиасы (Integers/Numbers/Strings/Tensors) — только статические
@@ -201,7 +221,7 @@ class ProviderChecker {
 };
 
 /// Сборщик типов, реально встречающихся в типизированной AST/HIR (те же type-поля, что проверяет
-/// provider-гейт — единый `forEachNodeTypeField`, R1). Транзитивно обходит type-детей
+/// provider-гейт — единый `forEachNodeTypeField`, [fact.owner]). Транзитивно обходит type-детей
 /// (`forEachTypeChild`) с защитой от циклов. Диагностик НЕ выдаёт: это read-model для гейта
 /// публикации (эмитируются объявления только используемых типов).
 class TypeCollector {

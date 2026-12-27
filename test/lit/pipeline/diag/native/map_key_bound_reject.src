@@ -7,5 +7,5 @@
 \\stdcpp\map();
 :Bad ::= :Struct{ a: Int32 := _; };
 f(m: std::map<:Bad,:Int32>): Void := { };
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: error: argument does not satisfy the bound of template 'std::map'

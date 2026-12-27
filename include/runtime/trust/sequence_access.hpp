@@ -1,7 +1,7 @@
 // Проверяемый доступ по индексу с отрицательным отсчётом от конца (Python/Julia-стиль;
 // согласовано с поведением `trust::Dict`). Границы проверяются по умолчанию (мейнстрим
 // memory-safe языков: Rust/Go/Java/C#/Kotlin/Swift; C++ — исключение). Выход за диапазон —
-// исключение; opt-out непроверяемого доступа — атрибут `@[inbounds]` на операторе `[]` (semantic/typer).
+// исключение; opt-out непроверяемого доступа — атрибут `@[inbounds@]` на операторе `[]` (semantic/typer).
 #pragma once
 
 #include <cstddef>
@@ -10,7 +10,7 @@
 
 namespace trust {
 
-// C++11 требует single-return constexpr; C++14+ допускает multi-statement (нужно для @[comptime]).
+// C++11 требует single-return constexpr; C++14+ допускает multi-statement (нужно для @[comptime@]).
 #if __cplusplus >= 201402L
 #define TRUST_SEQ_CONSTEXPR constexpr
 #else

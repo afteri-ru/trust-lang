@@ -14,7 +14,7 @@
     v.push_back(3);
     r : IterReverseRandomAccess<Int32> := IterReverseRandomAccess(v);
     sum := 0;
-    @while( r ) {
+    while( r ) {
         sum = sum * 10 + *r;
         ++r;
     };
@@ -22,7 +22,7 @@
     f.advance(1);
     y := f.at(0);
     @print("sum={} y={}\n", sum, y);
-    @return 0;
+    return 0;
 }
 # GEN: #include "stdlib/iterator.hpp"
 # GEN: trust::TReverseIterator<int32_t> r = trust::TReverseIterator<int32_t>(v);

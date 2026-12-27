@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+#
+# Объявление ссылки маркером `_`: валидная пустая ссылка (default-ctor обёртки), не неинициализированная ячейка.
+\std();
+Node ::= :Class { v: Int32 := 0; };
+@main(): Int32 := {
+    s : @[reftype("shared")@] Node := _;
+    w : @[reftype("weak")@] Node := _;
+    u : @[reftype("unique")@] Node := _;
+    @print("{} {}\n", s.has_value(), w.has_value());
+    return 0;
+};
+# GEN: std::shared_ptr<Node> s;
+# GEN: std::weak_ptr<Node> w;
+# GEN: std::unique_ptr<Node> u;
+# GEN: trust::has_value(s)
+# GEN: trust::has_value(w)
+# CHECK: false false

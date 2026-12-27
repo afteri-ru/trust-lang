@@ -3,9 +3,9 @@
 # Интерфейс — НЕ тип значения: структурная ветка (`<~`) выражает границу/интерфейс, а не конкретный
 # тип-член, поэтому в позиции значения представления нет (стирание типа + таблица методов — отдельная
 # возможность). Позиция параметра поддержана (десугаринг в скрытый типовой параметр).
-:IView ::= :Class{ f(): Int32 := { @return 7; }; };
+:IView ::= :Class{ f(): Int32 := { return 7; }; };
 ICount ::= <~:IView;
 
-@main() := { x : ICount := :Int8(1); @return 0; }
+@main() := { x : ICount := :Int8(1); return 0; }
 
 # CHECK: error: type set 'ICount' has a structural branch and no C++ value representation

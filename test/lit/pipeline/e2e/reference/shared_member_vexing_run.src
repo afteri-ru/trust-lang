@@ -10,7 +10,7 @@ A ::= :Class{ x:Int32 := 1; };
 @main() := {
   &* b := A();
   @print("{}\n", (*b).x);
-  @return 0;
+  return 0;
 };
 
 # GEN: shared_member_vexing_run_main_(

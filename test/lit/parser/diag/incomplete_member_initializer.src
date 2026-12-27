@@ -4,7 +4,7 @@
 # вставки `:= _` вместо сырого «expecting TRUST_BEGIN or CREATE_NAME or APPEND». Диагностика
 # выбирается по ТОКЕНАМ (lookahead `;` + ожидаемое начало члена), без разбора текста сообщения.
 Bad ::= :Struct { a: Int32; };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: incomplete member: expected an initializer before ';'
 # CHECK: fix-it
 # CHECK-NOT: expecting TRUST_BEGIN or CREATE_NAME or APPEND

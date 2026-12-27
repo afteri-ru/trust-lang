@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --cpp-standard=c++17 --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Собственное include-окно объявления (`@[include("hdr", "c++20")]`) ПЕРЕКРЫВАЕТ унаследованное
+# окно области `@[cpp_std("c++17")]` и НЕ затирается при распространении.
+
+@[cpp_std("c++17")@]
+ns:: {
+    @[include("foo.hpp", "c++20")@]
+    f(): Int32 := { return 1; };
+};
+
+@main(): Int32 := { return ns::f(); }
+
+# CHECK: error: ns::f requires c++20 or newer, but the target C++ standard is c++17

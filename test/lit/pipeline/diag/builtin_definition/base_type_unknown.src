@@ -12,5 +12,5 @@ Str = %trust::TString, :NoSuchBase {
     size^(): UInt64 := %size ...;
     empty^(): Bool := %empty ...;
 };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: unknown base type 'NoSuchBase'

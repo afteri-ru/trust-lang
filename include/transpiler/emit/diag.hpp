@@ -3,21 +3,23 @@
 // Feature-флаги компонента transpiler (единый источник данных для них).
 // TRUST_FLAG_SET генерирует trust::transpiler::FlagKind + ADL-доступы flagName/flagHelp/flagCategory.
 // Severity-диагностики компонента объявляются ниже (TRANSPILER_DIAG_LIST): ошибка кодогенерации —
-// диагностика владельца (R31: id отражает причину).
+// диагностика владельца ([diag.single-model]: id отражает причину).
 
 #include "diag/diag_set.hpp"
 #include "diag/flag_ids.hpp"
 
-// Severity-диагностики transpiler. `Codegen`: фронтенд передал конструкцию, для которой бэкенд
-// не может построить корректный C++; сообщение всегда конкретизирует причину.
-#define TRANSPILER_DIAG_LIST(M)                                                                                    \
-    M(Codegen, "transpiler-codegen", Error, "C++ code generation cannot represent a construct that passed frontend analysis", WG_None) \
-    M(CppStandardTooLow, "cpp-standard-too-low", Error,                                                                          \
-      "A generated C++ construct requires a higher C++ standard than the target --cpp-standard allows", WG_None) \
-    M(RecordPrivateFields, "record-private-fields", Warning,                                                                        \
-      "A record with private fields is printed with public fields only; add an in-class reflection data() method to print private fields", WG_None) \
-    M(IndexUnchecked, "index-unchecked", Warning,                                                                                   \
-      "Subscript '[]' lowers to the native unchecked C++ 'operator[]'; bind '_getitem_' to a checked accessor or acknowledge it with '@[inbounds]'", WG_None)
+// Severity-диагностики transpiler. `Codegen`: нарушение представимости собственного
+// C++-представления (не валидность языка — пользовательские условия диагностирует semantic, [codegen.not-validator]).
+#define TRANSPILER_DIAG_LIST(M)                                                                                                                                \
+    M(Codegen, "transpiler-codegen", Error, "C++ code generation cannot represent a construct that passed frontend analysis", WG_None)                         \
+    M(RecordPrivateFields, "record-private-fields", Warning,                                                                                                   \
+      "A record with private fields is printed with public fields only; add an in-class reflection data() method to print private fields", WG_None)            \
+    M(IndexUnchecked, "index-unchecked", Warning,                                                                                                              \
+      "Subscript '[]' lowers to the native unchecked C++ 'operator[]'; bind '_getitem_' to a checked accessor or acknowledge it with '@[inbounds@]'", WG_None) \
+    M(CppMacroIsolation, "cpp-macro-isolation", Warning,                                                                                                       \
+      "Generated C++ isolates TrustLang identifiers from C/C++ macros of @[include] headers (push_macro/#undef, restored around raw C++ blocks and "           \
+      "after the generated header); disable with -fno-macro-isolation to let include macros apply to generated code",                                          \
+      WG_None)
 
 TRUST_DIAG_SET(trust::transpiler, DiagId, TRANSPILER_DIAG_LIST)
 
@@ -32,10 +34,12 @@ TRUST_DIAG_SET(trust::transpiler, DiagId, TRANSPILER_DIAG_LIST)
 // Полный список флагов транспилятора (для генерации enum/desc через TRUST_FLAG_SET).
 // Comments включён в enum, но НЕ управляется через -W — только через -fcomments/-fno-comments
 // (регистрируется отдельно через addFlagNonw; см. registrar в transpiler.cpp).
-#define TRANSPILER_FLAG_LIST(M)                                                                                       \
-    M(Comments, diag::flag_id::kComments, "", DiagGroup::Codegen, "Emit documentation comments in the generated C++") \
-    M(OverflowCheck, diag::flag_id::kOverflowCheck, "", DiagGroup::Codegen,                                           \
-      "Detect signed integer overflow in arithmetic (+,-,*,+=,-=,*=) and throw std::runtime_error")                      \
+#define TRANSPILER_FLAG_LIST(M)                                                                                                                   \
+    M(Comments, diag::flag_id::kComments, "", DiagGroup::Codegen, "Emit documentation comments in the generated C++")                             \
+    M(OverflowCheck, diag::flag_id::kOverflowCheck, "", DiagGroup::Codegen,                                                                       \
+      "Detect signed integer overflow in arithmetic (+,-,*,+=,-=,*=) and throw std::runtime_error")                                               \
+    M(MacroIsolation, diag::flag_id::kMacroIsolation, "", DiagGroup::Codegen,                                                                     \
+      "Isolate generated C++ from C/C++ macros of @[include] headers (push_macro/#undef); disable to let include macros apply to generated code") \
     TRANSPILER_W_FLAG_LIST(M)
 
 TRUST_FLAG_SET(trust::transpiler, FlagKind, TRANSPILER_FLAG_LIST)

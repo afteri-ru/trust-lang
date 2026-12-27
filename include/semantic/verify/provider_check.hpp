@@ -25,7 +25,7 @@ class AstNodeBase;
 
 /// Собрать в `out` все типы, реально встречающиеся в типизированной AST/HIR (транзитивно по
 /// type-полям узлов и type-детям `TypeData`). Диагностик не выдаёт — read-model для гейта
-/// публикации объявлений (провайдер-гейт на уровне эмиссии, R1). Виден потребителям через
+/// публикации объявлений (провайдер-гейт на уровне эмиссии, [fact.owner]). Виден потребителям через
 /// umbrella `semantic/analysis_api.hpp`.
 void collectTypesInAst(const TypeReadModel& types, const std::vector<AstNodePtr>& roots, std::set<TypeId>& out);
 

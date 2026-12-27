@@ -25,7 +25,7 @@
 
 namespace trust {
 
-/// Контракт представления (R48): раскладка и семантика TypeId/QualType/TypeKind и
+/// Контракт представления ([representation.versioned-with-compiler]): раскладка и семантика TypeId/QualType/TypeKind и
 /// поставляемых рантайм-заголовков. Идентичность контракта — версия компилятора:
 /// межверсионной совместимости не поддерживается, артефакты/кеши действительны только
 /// для создавшего их компилятора.
@@ -36,7 +36,7 @@ using TypeKind = std::uint32_t;
 
 // Единственный источник перечня `Group` (генерирует enum; макрос локален для
 // этого заголовка).
-// Числовые значения — часть контракта представления (R48): менять их можно только
+// Числовые значения — часть контракта представления ([representation.versioned-with-compiler]): менять их можно только
 // вместе с версией компилятора. Порядок строк = порядок значений (значения явные).
 #define TRUST_GROUP_LIST(X)                                                              \
     X(kAuto, 0)               /* Sentinel «тип не выведен» / default решётки (Data=0) */ \
@@ -138,6 +138,22 @@ enum class TypeClass : std::uint8_t {
     kPolymorphic = 3, // virtual (polymorphic)
 };
 
+/// Вид ссылки (ось представления, биты 16–19 TypeKind, [representation.versioned-with-compiler]). Числовые значения — контракт
+/// представления компилятора и рантайма; семантика имён/свойств — в `types/typekind.hpp`.
+/// Значение поля `0` означает «ссылки нет» (вид значения) и НЕ является значением перечисления:
+/// у типа-значения вида ссылки нет (как в C++: значение — не категория ссылки).
+enum class RefType : std::uint8_t {
+    kShared = 1, ///< совместное владение
+    kWeak = 2,   ///< слабая (не владеющая) ссылка
+    kUnique = 3, ///< исключительное владение (move-only)
+    kPtr = 4,    ///< сырой указатель
+    kMptr = 5,   ///< указатель на член
+    kRef = 6,    ///< ссылка
+    kRref = 7    ///< rvalue-ссылка
+};
+static_assert(static_cast<std::uint8_t>(RefType::kShared) == 1 && static_cast<std::uint8_t>(RefType::kRref) == 7,
+              "RefType codes changed: a representation change requires a compiler version bump");
+
 /// Коды семейств символов/строк (Data групп kChars/kStrings). ЕДИНСТВЕННЫЙ источник:
 /// компиляторная seed-регистрация, рантайм-теги и тесты читают эти константы.
 inline constexpr std::uint8_t kStringFamilyChar = 1;
@@ -150,7 +166,7 @@ static_assert(kStringFamilyTChar == 6, "string family codes changed: a represent
 
 /// ЕДИНСТВЕННЫЙ перечень ФИКСИРОВАННЫХ семейств: C++-элемент, код семейства, C++-алиас.
 /// Из него строятся C++-алиасы рантайма (`string_support.hpp`) и C++-spelling кодогена
-/// (`transpiler/type/cpp_type_renderer.hpp`) — второго списка семейств нет (R1).
+/// (`transpiler/type/cpp_type_renderer.hpp`) — второго списка семейств нет ([fact.owner]).
 /// TChar (код 6) сюда не входит: его C++-элемент задаёт provider-модуль программы.
 #define TRUST_STRING_FAMILY_TABLE(X)            \
     X(char, kStringFamilyChar, StrChar)         \
@@ -190,7 +206,7 @@ constexpr std::uint32_t kMaxTypeIndex = kTypeIndexMask;
 /// квалификатор QualType, НЕ часть ключа интернирования. Интерпретация принадлежит QualType.
 constexpr std::uint64_t kInferredFlag = 0x80000000ULL; // bit 31 нижней (registry_index) половины
 
-/// Флаг «константность» type-level (`@[const]`, `:Array^`): квалификатор QualType,
+/// Флаг «константность» type-level (`@[const@]`, `:Array^`): квалификатор QualType,
 /// identity-view (TypeId) его игнорирует.
 constexpr std::uint64_t kConstFlag = 0x40000000ULL; // bit 30 нижней половины raw
 

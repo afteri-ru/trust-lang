@@ -11,7 +11,7 @@
 \std();
 \\stdcpp\stdexcept();
 
-@func classify(s:StrChar):Int32 {
+func classify(s:StrChar):Int32 {
     try {
         {% return (int32_t)std::stoll($s); %};
     } catch(:std::invalid_argument) {

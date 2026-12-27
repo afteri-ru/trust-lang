@@ -7,18 +7,18 @@
 
 //--- main.src
 \lib(h);
-@main():Int32 := { @return h(1); };
+@main():Int32 := { return h(1); };
 
 //--- dep.src
 \dep;
-g(x:Int32):Int32 := { @return x + 1; };
+g(x:Int32):Int32 := { return x + 1; };
 
 //--- lib.src
 \lib;
 \dep(g);
 probe():Int32 := {
     h :- g;
-    @return h(1);
+    return h(1);
 };
 
 # CHECK: error: undefined name 'h'

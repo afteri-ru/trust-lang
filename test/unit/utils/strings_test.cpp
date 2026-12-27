@@ -232,7 +232,7 @@ TEST(StringsTest, PrefixEachLineSingleLine) {
 }
 
 TEST(StringsTest, CppQualifiedNameForm) {
-    // Форма spelling, который эмитится в C++ дословно (данные для линкера, R53).
+    // Форма spelling, который эмитится в C++ дословно (данные для линкера, [antipatterns.forbidden]).
     EXPECT_TRUE(isCppQualifiedName("f"));
     EXPECT_TRUE(isCppQualifiedName("_f2"));
     EXPECT_TRUE(isCppQualifiedName("ns::f"));
@@ -327,12 +327,12 @@ TEST(StringsTest, JsonQuote) {
 }
 
 TEST(StringsTest, IsCppReservedIdent) {
-    EXPECT_TRUE(isCppReservedIdent("_Foo"));    // '_' + заглавная ([lex.name]/3.2-bis), любая область
+    EXPECT_TRUE(isCppReservedIdent("_Foo"));     // '_' + заглавная ([lex.name]/3.2-bis), любая область
     EXPECT_TRUE(isCppReservedIdent("foo__bar")); // '__' где угодно ([lex.name]/3.1)
     EXPECT_TRUE(isCppReservedIdent("__x"));
-    EXPECT_FALSE(isCppReservedIdent("_foo"));    // '_' + строчная — запрет только в глобальном ПИ
+    EXPECT_FALSE(isCppReservedIdent("_foo")); // '_' + строчная — запрет только в глобальном ПИ
     EXPECT_FALSE(isCppReservedIdent("foo"));
-    EXPECT_FALSE(isCppReservedIdent("_main_"));  // системное trust-имя, но C++-допустимо
+    EXPECT_FALSE(isCppReservedIdent("_main_")); // системное trust-имя, но C++-допустимо
 }
 
 } // namespace trust::utils

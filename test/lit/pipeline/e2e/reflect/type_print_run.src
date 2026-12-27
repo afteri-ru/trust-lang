@@ -14,7 +14,7 @@
 @main():Int32 := {
   t := _type_of_(:Point);
   @print("t={}\n", t);
-  @return 0;
+  return 0;
 }
 
 # GEN: type_print_run_main_(

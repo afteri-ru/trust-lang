@@ -7,18 +7,18 @@
 
 //--- main.src
 \facade(f);
-@main():Int32 := { @return f(1); };
+@main():Int32 := { return f(1); };
 
 //--- lib.src
 \lib;
-g(x:Int32):Int32 := { @return x + 1; };
+g(x:Int32):Int32 := { return x + 1; };
 
 //--- facade.src
 \facade {
     api():Int32 := ...;
 };
 \lib(g);
-api():Int32 := { @return g(1); };
+api():Int32 := { return g(1); };
 f :- g;
 
 # CHECK: error: undefined name 'f'

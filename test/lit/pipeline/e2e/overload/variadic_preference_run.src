@@ -8,12 +8,12 @@
 # variadic-прототипом выигрывает у худшей не-variadic конверсии. Equal-rank случай отдаёт
 # предпочтение не-variadic (см. unit NonVariadicWinsOnlyOnEqualRank).
 \std();
-f(a:Int32, ...):Int32 := { @return 1; };
-f(a:Int64):Int32 := { @return 2; };
+f(a:Int32, ...):Int32 := { return 1; };
+f(a:Int64):Int32 := { return 2; };
 @main() := {
     x : Int32 := 5;
     @print("{} {}\n", f(x), f(7:Int64));
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

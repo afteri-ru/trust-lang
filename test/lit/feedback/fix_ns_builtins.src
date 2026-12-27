@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN < %t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# TL-4009: builtin-имена String/Function допустимы в namespace-блоке и qualified-объявлении.
+\std();
+Sass:: {
+    String ::= :Class { value: Int32 := 0; };
+    Function ::= :Class { id: Int32 := 0; };
+};
+SassQ::String ::= :Class { value: Int32 := 0; };
+@main(): Int32 := {
+    a : Sass::String := Sass::String();
+    b : SassQ::String := SassQ::String();
+    return :Int32(a.value + b.value);
+};
+# GEN: namespace Sass
+# GEN: struct String
+# GEN: namespace SassQ

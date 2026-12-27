@@ -4,11 +4,11 @@
 # Невозможные случаи (fail-closed): несвязанные типы, upcast-только (T — база источника),
 # by-value источник в downcast (значение срезано и никогда не = T). Справа — только имя типа.
 \std();
-:A ::= :Class{ f():Int32 := { @return 1; }; };
-:B ::= :Class{ f():Int32 := { @return 2; }; };
-:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
-:Derived ::= :Base{ @[override@] f():Int32 := { @return 2; }; };
-mk():Base := { @return Derived(); };
+:A ::= :Class{ f():Int32 := { return 1; }; };
+:B ::= :Class{ f():Int32 := { return 2; }; };
+:Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
+:Derived ::= :Base{ @[override@] f():Int32 := { return 2; }; };
+mk():Base := { return Derived(); };
 @main():Int32 := {
     a := A();
     q1 := a ~~> :B;              # 1) несвязаны
@@ -18,7 +18,7 @@ mk():Base := { @return Derived(); };
     q3 := b ~~> :Derived;       # 3) by-value downcast: значение срезано
     w:Int32 := 2;
     q4 := a ~~> w;              # 4) справа не имя типа
-    @return 0;
+    return 0;
 }
 # CHECK: error: exact cast '~~>' cannot succeed: the source's dynamic type can never equal the target
 # CHECK: error: exact cast '~~>' cannot succeed: the source's dynamic type can never equal the target

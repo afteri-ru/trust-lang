@@ -1,16 +1,18 @@
 #include "transpiler/transpiler_test_fixture.hpp"
+#include "support/test_decl_ids.hpp"
 #include "ast/declaration_ids.hpp"
 #include "types/type_system.hpp"
 
 namespace trust {
 namespace {
-/// Тестовая установка нативной C++-привязки: предикат на узле + целевой факт в хранилище (R1) +
+/// Тестовая установка нативной C++-привязки: предикат на узле + целевой факт в хранилище ([fact.owner]) +
 /// назначение `DeclId`, чтобы читающий аксессор хранилища (`DeclCppFacts`) видел имя (узел его НЕ хранит).
 void markNativeCpp(const std::vector<AstNodePtr>& seq, Context& ctx, AstNodeBase* node, std::string cppName) {
     auto* decl = static_cast<Decl*>(node);
     decl->m_bindsNativeCpp = true;
+    const std::string moduleName = "codegen_native_test_" + cppName;
     decl->m_pendingNativeCppName = std::move(cppName);
-    assignDeclarationIds(seq, "codegen_native_test", &ctx.declCppFacts());
+    assignDeclarationIds(seq, moduleName, &ctx.declCppFacts());
 }
 } // namespace
 
@@ -24,7 +26,7 @@ TEST_F(TranspilerTest, NameMapping_VarDecl) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_nm_var.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -57,7 +59,7 @@ TEST_F(TranspilerTest, NameMapping_TypeDecl) {
     seq.push_back(std::move(b));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_nm_type.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -150,7 +152,7 @@ TEST_F(TranspilerTest, NameMapping_NativeClassWrapper) {
 }
 
 /// Test: name-маппинг (hover/definition) для типа Enum и его членов и для типа Variant и его
-/// членов: тип → <Тип>, член → <Член>. Маппинг добавлен в emitEnumStruct/emitVariantStruct
+/// членов: тип → <Тип>, член → <Член>. Маппинг добавлен в emitEnumDecl/emitVariantStruct
 /// (раньше у Enum/Variant его не было вовсе - только у алиасов/переменных/функций).
 TEST_F(TranspilerTest, NameMapping_EnumVariantTypeAndMembers) {
     const std::string src = "Level ::= (LOW=\"low\", HIGH=\"high\",):Enum;\nData ::= (i=42, s=\"text\",):Variant;\n\\std();\n";
@@ -180,10 +182,11 @@ TEST_F(TranspilerTest, NameMapping_EnumVariantTypeAndMembers) {
     check(src.find("i=42") + 1, "i", "i");
 }
 
-/// Test: текстовый вывод Enum/Variant — единый каркас `cppClassFrame`: базис `trust::Enum<...>` без
-/// `public` (omitAccessKeyword), out-of-class члены и таблица `kMembers`/`count()`.
+/// Test: единый генератор `:Enum` — `CPlain` (целочисленный тип значений: обычный `enum` + helper-функции
+/// в `<Tag>$` + ADL `printData`) и `Wrapped` (нецелый тип значений: `struct : trust::Enum` + `kMembers`);
+/// Variant — единый каркас `cppClassFrame`.
 TEST_F(TranspilerTest, GenerateEnumVariantStruct_Codegen) {
-    const std::string src = "Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;\nData ::= (i=42, s=\"text\",):Variant;\n\\std();\n";
+    const std::string src = "Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;\nWrap ::= (A:StrChar=\"a\",):Enum;\nData ::= (i=42, s=\"text\",):Variant;\n\\std();\n";
     MapperFile input = m_ctx.source().addSource("evstruct.src", src, true);
     MapperFile out = m_ctx.source().addOutput("evstruct.cpp", true);
     ASSERT_FALSE(out.isInvalid());
@@ -195,13 +198,19 @@ TEST_F(TranspilerTest, GenerateEnumVariantStruct_Codegen) {
     EXPECT_EQ(m_ctx.diag().errorCount(), 0);
 
     const std::string cpp = m_ctx.source().outputResult(out);
-    EXPECT_NE(cpp.find("struct Color : trust::Enum<int8_t, 3, Color> {"), std::string::npos) << cpp;
-    EXPECT_EQ(cpp.find(": public trust::Enum"), std::string::npos) << cpp; // базис — без спецификатора доступа
-    EXPECT_NE(cpp.find("    using trust::Enum<int8_t, 3, Color>::Enum;"), std::string::npos) << cpp;
-    EXPECT_NE(cpp.find("    static inline const trust::EnumMember<int8_t> kMembers[3] = {{1, \"RED\"}, {2, \"GREEN\"}, {3, \"BLUE\"}};"), std::string::npos)
+    EXPECT_NE(cpp.find("enum Color : int8_t {RED = 1, GREEN = 2, BLUE = 3};"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("namespace Color$ {\ninline constexpr trust::EnumMember<int8_t> kMembers[3] = {{1, \"RED\"}, {2, \"GREEN\"}, {3, \"BLUE\"}};"),
+              std::string::npos)
         << cpp;
-    EXPECT_NE(cpp.find("const Color Color::RED{1, 0};"), std::string::npos) << cpp;
-    EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, trust::TString<char, std::allocator<char>>> {\n    using Base = trust::Variant<Data, int8_t, trust::TString<char, std::allocator<char>>>;\n    "
+    EXPECT_NE(cpp.find("inline int64_t count() { return trust::enumCount(kMembers); }"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("inline std::string printData(Color v) { return trust::enumNameOf<Color>(Color$::kMembers, v, \"Color\"); }"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("struct Wrap : trust::Enum<trust::TString<char, std::allocator<char>>, 1, Wrap> {"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("    static inline const trust::EnumMember<trust::TString<char, std::allocator<char>>> kMembers[1] = {{\"a\", \"A\"}};"),
+              std::string::npos)
+        << cpp;
+    EXPECT_NE(cpp.find("const Wrap Wrap::A{\"a\", 0};"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, trust::TString<char, std::allocator<char>>> {\n    using Base = trust::Variant<Data, "
+                       "int8_t, trust::TString<char, std::allocator<char>>>;\n    "
                        "using Variant = Base::Storage;"),
               std::string::npos)
         << cpp;
@@ -247,7 +256,7 @@ TEST_F(TranspilerTest, NameMapping_FuncDeclName) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    runner.run(seq);
+    test::runTestSemantic(runner, seq, "\\unit-codegen-func");
 
     MapperFile out_idx = m_ctx.source().addOutput("test_nm_func.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -275,18 +284,18 @@ TEST_F(TranspilerTest, NameMapping_FuncParams) {
     func->m_params = std::vector<AstNodePtr>{};
     MapperRange a_range(m_ctx.source().makeLoc(input_file, 7), m_ctx.source().makeLoc(input_file, 8));
     auto aTerm = Term::Create(TermID::NAME, "a", a_range, parser::token_type::NAME);
-    auto pa = std::make_shared<ArgNode>(std::move(aTerm), std::make_shared<IdentType>("Int32"));
+    auto pa = std::make_shared<Parameter>(std::move(aTerm), std::make_shared<IdentType>("Int32"));
     func->m_params->push_back(pa);
     MapperRange b_range(m_ctx.source().makeLoc(input_file, 15), m_ctx.source().makeLoc(input_file, 16));
     auto bTerm = Term::Create(TermID::NAME, "b", b_range, parser::token_type::NAME);
-    auto pb = std::make_shared<ArgNode>(std::move(bTerm), std::make_shared<IdentType>("Int32"));
+    auto pb = std::make_shared<Parameter>(std::move(bTerm), std::make_shared<IdentType>("Int32"));
     func->m_params->push_back(pb);
     func->m_type = std::make_shared<IdentType>("Void");
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    runner.run(seq);
+    test::runTestSemantic(runner, seq, "\\unit-codegen-func");
 
     MapperFile out_idx = m_ctx.source().addOutput("test_nm_params.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -331,12 +340,11 @@ TEST_F(TranspilerTest, GenerateControlFlow_MapsRanges) {
 
     const std::string cpp = m_ctx.source().outputResult(out);
     // if / else-if / else (многострочное форматирование)
-    EXPECT_NE(cpp.find("if ((x > 0)) {\n    int8_t a = 1;\n} else if ((x < 0)) {\n    int8_t b = -1;\n} else {\n    int8_t c = 0;\n}"), std::string::npos)
-        << cpp;
+    EXPECT_NE(cpp.find("if (x > 0) {\n    int8_t a = 1;\n} else if (x < 0) {\n    int8_t b = -1;\n} else {\n    int8_t c = 0;\n}"), std::string::npos) << cpp;
     // while
-    EXPECT_NE(cpp.find("while ((z < 10)) {\n    std::any z = (z + 1);\n}"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("while (z < 10) {\n    std::any z = (z + 1);\n}"), std::string::npos) << cpp;
     // do-while
-    EXPECT_NE(cpp.find("} while ((z > 0));"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("} while (z > 0);"), std::string::npos) << cpp;
 
     auto* reader = m_ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
@@ -345,7 +353,7 @@ TEST_F(TranspilerTest, GenerateControlFlow_MapsRanges) {
     // "x > 0", to (сгенерированный C++) содержит "if ((".
     const SourceMapReader::RangeMap* ifMap = nullptr;
     reader->forEachMapping(SourceMapReader::MappingDirection::kForward, [&](const SourceMapReader::RangeMap& rm) {
-        if (ifMap == nullptr && reader->textOf(rm.to).find("if ((") != std::string::npos && reader->textOf(rm.from).find("x > 0") != std::string::npos) {
+        if (ifMap == nullptr && reader->textOf(rm.to).find("if (x > 0)") != std::string::npos && reader->textOf(rm.from).find("x > 0") != std::string::npos) {
             ifMap = &rm;
         }
     });
@@ -381,7 +389,7 @@ TEST_F(TranspilerTest, GenerateWhileElse_Codegen) {
     const std::string cpp = m_ctx.source().outputResult(out);
     // В C++ нет 'while...else' - else эмулируется флагом «вошёл ли цикл хотя бы раз».
     // Флаг создаёт lowering (временные — уровень анализатора), не транспилятор.
-    EXPECT_NE(cpp.find("bool _we1 = 0;\nwhile ((z < 10)) {\n    _we1 = true;\n    std::any z = (z + 1);\n}\nif (!_we1) {\n    int8_t z = -1;\n}"),
+    EXPECT_NE(cpp.find("bool _we1 = 0;\nwhile (z < 10) {\n    _we1 = true;\n    std::any z = (z + 1);\n}\nif (!_we1) {\n    int8_t z = -1;\n}"),
               std::string::npos)
         << cpp;
 }
@@ -405,9 +413,9 @@ TEST_F(TranspilerTest, GenerateBreakContinue_Codegen) {
 
     const std::string cpp = m_ctx.source().outputResult(out);
     // while: безымянные break/continue → break;/continue;
-    EXPECT_NE(cpp.find("while ((z < 10)) {\n    break;\n    continue;\n}"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("while (z < 10) {\n    break;\n    continue;\n}"), std::string::npos) << cpp;
     // do-while: безымянный break → break;
-    EXPECT_NE(cpp.find("do {\n    break;\n} while ((z > 0));"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("do {\n    break;\n} while (z > 0);"), std::string::npos) << cpp;
 }
 
 /// Test: return со значением (func ++ N ++) и void (func ++ _ ++) - кодогенерация.
@@ -449,7 +457,7 @@ TEST_F(TranspilerTest, GenerateMatch_Codegen) {
 
     const std::string cpp = m_ctx.source().outputResult(out);
     // Целочисленный тип значения → C++ switch (не if/else-if); несколько элементов условия
-    // (@case [2, 3]) → несколько case-меток одной ветки.
+    // (case [2, 3]) → несколько case-меток одной ветки.
     EXPECT_NE(cpp.find("const int32_t _match1 = x;\nswitch (_match1) {\n    case 1: {\n        int8_t y = 1;\n    }\n    break;\n"
                        "    case 2:\n    case 3: {\n        int8_t y = 2;\n    }\n    break;\n"
                        "    default: {\n        int8_t y = 0;\n    }\n    break;\n}"),
@@ -457,8 +465,8 @@ TEST_F(TranspilerTest, GenerateMatch_Codegen) {
         << cpp;
 }
 
-/// Test: enum-значение в match → C++ switch по лежащему значению (tmp.value); шаблоны-члены
-/// enum резолвятся в скалярные case-метки; несколько членов одного условия → несколько case.
+/// Test: enum-значение в match → C++ switch по значению enum ((tmp)); шаблоны-члены
+/// enum резолвятся в символьные case-метки (Color::RED); несколько членов условия → несколько case.
 TEST_F(TranspilerTest, GenerateMatchEnum_Codegen) {
     const std::string name = "match_enum.src";
     const std::string src = "Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;\n"
@@ -477,8 +485,8 @@ TEST_F(TranspilerTest, GenerateMatchEnum_Codegen) {
     ASSERT_EQ(m_ctx.diag().errorCount(), 0);
 
     const std::string cpp = m_ctx.source().outputResult(out);
-    EXPECT_NE(cpp.find("const Color _match1 = c;\nswitch (_match1.value) {\n    case 1: {\n        int8_t y = 1;\n    }\n    break;\n"
-                       "    case 2:\n    case 3: {\n        int8_t y = 2;\n    }\n    break;\n"
+    EXPECT_NE(cpp.find("const Color _match1 = c;\nswitch (_match1) {\n    case Color::RED: {\n        int8_t y = 1;\n    }\n    break;\n"
+                       "    case Color::GREEN:\n    case Color::BLUE: {\n        int8_t y = 2;\n    }\n    break;\n"
                        "    default: {\n        int8_t y = 0;\n    }\n    break;\n}"),
               std::string::npos)
         << cpp;
@@ -503,7 +511,8 @@ TEST_F(TranspilerTest, GenerateMatchString_Codegen) {
     ASSERT_EQ(m_ctx.diag().errorCount(), 0);
 
     const std::string cpp = m_ctx.source().outputResult(out);
-    EXPECT_NE(cpp.find("const trust::TString<char, std::allocator<char>> _match1 = s;\nif (_match1 == \"hello\") {\n    int8_t y = 1;\n} else if (_match1 == \"world\") {\n    int8_t "
+    EXPECT_NE(cpp.find("const trust::TString<char, std::allocator<char>> _match1 = s;\nif (_match1 == \"hello\") {\n    int8_t y = 1;\n} else if (_match1 == "
+                       "\"world\") {\n    int8_t "
                        "y = 2;\n} else "
                        "{\n    int8_t y = 0;\n}"),
               std::string::npos)
@@ -530,7 +539,7 @@ TEST_F(TranspilerTest, GenerateNamedBlockLabels_Codegen) {
     // break-метка - после блока; goto именованных break/continue внутри функции.
     // Сам именованный блок (внутри функции) обёрнут в compound statement { }.
     // Метки - отдельные узлы AST (LabelStmt), поэтому выводятся на своих строках.
-    EXPECT_NE(cpp.find("void f() noexcept {\n    {\n        int32_t z = 0;\n        outer_continue:;\n        while ((z < 3)) "
+    EXPECT_NE(cpp.find("void f() noexcept {\n    {\n        int32_t z = 0;\n        outer_continue:;\n        while (z < 3) "
                        "{\n            goto outer_break;\n            goto outer_continue;\n        }\n        outer_break:;\n    }\n}"),
               std::string::npos)
         << cpp;
@@ -620,7 +629,7 @@ TEST_F(TranspilerTest, GenerateToFileUnknownTypeReportsError) {
     Pipeline pipeline(m_ctx, opts);
     auto res = pipeline.run(RunRequest::withCpp(out), input);
 
-    // Явная ошибка из транспайлера (Void не имеет C++-имени), а не молчаливый fallback.
+    // Явная ошибка семантики: Void — sentinel без представимого значения (не кодоген).
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
     const std::string cpp = m_ctx.source().outputResult(out);
     EXPECT_EQ(cpp.find("auto v"), std::string::npos) << cpp;
@@ -732,7 +741,7 @@ TEST_F(TranspilerTest, GenerateVarDeclConstConst) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_output.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -755,7 +764,7 @@ TEST_F(TranspilerTest, GenerateVarDeclThreadLocal) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_output.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -779,7 +788,7 @@ TEST_F(TranspilerTest, GenerateVarDeclConstThreadLocal) {
     seq.push_back(std::move(var));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_output.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -825,12 +834,12 @@ TEST_F(TranspilerTest, GenerateFuncDeclAttributeQualifiers) {
     seq.push_back(makeFunc("fn", rangeAt(16, 20), {lookup(attr::NoExcept)}));
     seq.push_back(makeFunc("fcpn", rangeAt(21, 25), {lookup(attr::FuncConst), lookup(attr::FuncPure), lookup(attr::NoExcept)}, "Int32"));
 
-    // Идентичность объявлений (R23) + целевые decl-факты (R1): C++-суффикс пишется семантикой
+    // Идентичность объявлений ([identity.declaration-determinism]) + целевые decl-факты ([fact.owner]): C++-суффикс пишется семантикой
     // в `DeclCppFacts` по `DeclId` — как в боевом конвейере (ids назначает владелец до семантики).
     assignDeclarationIds(seq, "codegen_attr_test", &m_ctx.declCppFacts());
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_func.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -847,7 +856,7 @@ TEST_F(TranspilerTest, GenerateFuncDeclAttributeQualifiers) {
     EXPECT_TRUE(result.find("__attribute__((pure)) int32_t fcpn()") == std::string::npos) << result;
 }
 
-/// Test: нативная функция с `@[link("имя")]` → флаг линковки `-l<имя>` в linkLibs().
+/// Test: нативная функция с `@[link("имя")@]` → флаг линковки `-l<имя>` в linkLibs().
 TEST_F(TranspilerTest, GenerateNativeFuncCollectsLinkLib) {
     MapperFile input_file = m_ctx.source().addSource("test.src", "sqrt(x:Float64):Float64 := %sqrt...;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 20));
@@ -868,7 +877,7 @@ TEST_F(TranspilerTest, GenerateNativeFuncCollectsLinkLib) {
     markNativeCpp(seq, m_ctx, seq.back().get(), "sqrt");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_link.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -878,7 +887,7 @@ TEST_F(TranspilerTest, GenerateNativeFuncCollectsLinkLib) {
     const auto& libs = gen.linkLibs();
     EXPECT_NE(libs.find("-lm"), libs.end()) << "expected -lm in linkLibs";
 
-    // Нативный импорт: собственный C++-код НЕ эмитится (заголовок даёт @[include]).
+    // Нативный импорт: собственный C++-код НЕ эмитится (заголовок даёт @[include@]).
     // Имя нативной функции = C/C++-символ без манглинга/суффикса.
     std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_EQ(result.find("sqrt"), std::string::npos) << result;
@@ -905,7 +914,7 @@ TEST_F(TranspilerTest, GenerateNativeIncludeEmitsHeader) {
     markNativeCpp(seq, m_ctx, seq.back().get(), "f");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_inc.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -932,7 +941,7 @@ TEST_F(TranspilerTest, GenerateNativeNoIncludeByDefault) {
     markNativeCpp(seq, m_ctx, seq.back().get(), "f");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_ni.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -943,7 +952,7 @@ TEST_F(TranspilerTest, GenerateNativeNoIncludeByDefault) {
     EXPECT_EQ(result.find("#include <cstdlib>"), std::string::npos) << result;
 }
 
-/// Test: `@[include(...)]`/`@[link(...)]` перед namespace-блоком — зависимости ВСЕХ объявлений
+/// Test: `@[include(...)@]`/`@[link(...)@]` перед namespace-блоком — зависимости ВСЕХ объявлений
 /// области: нативный импорт внутри `testns:: { ... }` получает их без собственных атрибутов.
 TEST_F(TranspilerTest, GenerateScopeIntegrationDepsForEnclosedDecls) {
     MapperFile input_file =
@@ -971,7 +980,7 @@ TEST_F(TranspilerTest, GenerateScopeIntegrationDepsForEnclosedDecls) {
     markNativeCpp(seq, m_ctx, func.get(), "f");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_scope.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -981,7 +990,7 @@ TEST_F(TranspilerTest, GenerateScopeIntegrationDepsForEnclosedDecls) {
     const std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_NE(result.find("#include <cstdlib>"), std::string::npos) << result;
     const auto& libs = gen.linkLibs();
-    EXPECT_NE(libs.find("-lsrcm"), libs.end()) << "scope @[link] must reach the link plan";
+    EXPECT_NE(libs.find("-lsrcm"), libs.end()) << "scope @[link@] must reach the link plan";
 }
 
 /// Test: импорт нативной функции `fabs(x:Int32):Int32 := %abs...;` - АЛИАС:
@@ -1000,7 +1009,7 @@ TEST_F(TranspilerTest, GenerateNativeImportAlias) {
     markNativeCpp(seq, m_ctx, seq.back().get(), "abs");
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_import.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
@@ -1027,7 +1036,7 @@ TEST_F(TranspilerTest, GenerateNativeDeclLinkage) {
         seq.push_back(std::move(func));
         markNativeCpp(seq, m_ctx, seq.back().get(), nativeName);
         SemanticPassRunner runner(m_ctx, *m_types);
-        if (!runner.run(seq)) {
+        if (!test::runTestSemantic(runner, seq, "\\unit-codegen-func")) {
             return {};
         }
         MapperFile out_idx = m_ctx.source().addOutput(std::string(outName) + ".cpp", true);
@@ -1060,7 +1069,7 @@ TEST_F(TranspilerTest, ConstParamEmitsConst) {
     func->m_params = std::vector<AstNodePtr>{};
     MapperRange x_range(m_ctx.source().makeLoc(input_file, 7), m_ctx.source().makeLoc(input_file, 8));
     auto xTerm = Term::Create(TermID::NAME, "x", x_range, parser::token_type::NAME);
-    auto px = std::make_shared<ArgNode>(std::move(xTerm), std::make_shared<IdentType>("Int32"));
+    auto px = std::make_shared<Parameter>(std::move(xTerm), std::make_shared<IdentType>("Int32"));
     auto ro = m_ctx.attrs().lookup(attr::Const);
     ASSERT_TRUE(ro.has_value());
     px->addAttr(*ro);
@@ -1070,7 +1079,7 @@ TEST_F(TranspilerTest, ConstParamEmitsConst) {
     seq.push_back(std::move(func));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-codegen-func"));
 
     MapperFile out_idx = m_ctx.source().addOutput("test_ro_param.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());

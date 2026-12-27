@@ -4,6 +4,7 @@
 #include "lsp/catalog/trust_lsp.h"
 #include "lsp/html_emit.h"
 #include "pipeline/pipeline.hpp"
+#include "pipeline/backend_loader.hpp"
 #include "builddriver/build.hpp"
 #include "utils/utils.hpp"
 
@@ -13,6 +14,8 @@
 
 int main(int argc, const char* argv[]) {
     trust::utils::installFaultHandler();
+    // Backend plugins (libtrust-*.so) must be loaded before the first Context freezes the diag registry.
+    [[maybe_unused]] trust::backend::BackendBootstrap backend_bootstrap;
     LspOptions opts = parseLspOptions(argc, argv);
 
     if (opts.help) {

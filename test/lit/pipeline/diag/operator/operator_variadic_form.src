@@ -8,6 +8,6 @@
 };
 @main():Int32 := {
     t : T := :T(0);
-    @return t[1];
+    return t[1];
 };
 # CHECK: error: operator '[]' with a variadic '...' parameter cannot be represented as a C++ operator

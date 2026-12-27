@@ -8,6 +8,6 @@
     c : std::list<:Int32> := :std::list<:Int32>();
     b : IterBidirectional<Int32> := IterBidirectional(c);
     y := b.at(0);
-    @return 0;
+    return 0;
 }
 # CHECK: type 'IterBidirectional<Int32>' has no method 'at'

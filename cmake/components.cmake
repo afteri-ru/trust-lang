@@ -14,7 +14,7 @@ add_subdirectory(include/trust)
 # Бинарь объявлен здесь, а НЕ в манифесте компонента: он не компонент, а программа-драйвер,
 # линкующая конвейер (`pipeline_lib`) и драйвер сборки (`builddriver_lib`). Объявление вне
 # компонентного манифеста — так граница «компиляционный конвейер ↔ toolchain» остаётся в модели
-# компонент (component_deps_guard), а не размывается исполняемым файлом.
+# компонент (физическая видимость include: cmake/header_view.cmake), а не размывается исполняемым файлом.
 # Цель создаётся ДО цикла компонент: `runtime`/`stdlib`-пакеты добавляют к ней add_dependencies.
 # Связывание с библиотеками — ПОСЛЕ цикла (target_link_libraries ниже).
 add_executable(trustc ${TRUST_SRC_DIR}/trustc.cpp)
@@ -75,3 +75,6 @@ endif()
 # that runs the pipeline (product LSP/playground as well as the test harnesses).
 add_dependencies(trust-lsp trust_packages)
 add_dependencies(trust-playground trust_packages)
+
+# -- trust-import is a regular component (include/trust_import/CMakeLists.txt);
+# its Clang dependency is gated by TRUST_BUILD_IMPORT_TOOL inside the component manifest.

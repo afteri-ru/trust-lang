@@ -5,16 +5,17 @@
 \\stdcpp\utility();   # определение `std::pair` (элемент-член `value_type`)
 \\stdcpp\functional(); # функторы-дефолты Compare (`std::less`) для типового параметра
 @[include("@trust/container_support.hpp")@]
-@[cpp_std("c++11")@]
 std:: {
     # Параметры зеркалят C++: `std::map<Key, T, Compare = std::less<Key>, Allocator =
-    # std::allocator<std::pair<const Key, T>>>` (R57; опускаются только ХВОСТОВЫЕ — как в C++).
+    # std::allocator<std::pair<const Key, T>>>` ([naming.generic-vs-concrete]; опускаются только ХВОСТОВЫЕ — как в C++).
     # `std::MapValue`/`std::less` — из модуля `\stdcpp\functional()` (единый владелец).
+    @[container@]
     <K <~ :IComparable, V, Compare = :std::less<:K>, Alloc = :allocator<:std::MapValue<:K, :V>>> map ::- %std::map<K, V, Compare, Alloc> {
         # Элемент итерации/`value_type` C++-класса — из определения импортированного шаблона.
         :value_type ::- :std::pair<:K,:V>;
         .size(): UInt64 := ...;
         .empty(): Bool := ...;
+        @[releases@]
         .clear(): Void := ...;
         .at(k: K): V := ...;
         .count(k: K): UInt64 := ...;
@@ -37,16 +38,12 @@ std:: {
 };
 
 # Сравнение `std::map` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
-@[cpp_std("c++11")@]
 <K,V> _eq_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
-@[cpp_std("c++11")@]
 <K,V> _ne_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
-@[cpp_std("c++11")@]
 <K,V> _lt_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
-@[cpp_std("c++11")@]
 <K,V> _le_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
 
 
-# R57: `TMap` (конкретный) и `map` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::map`.
+# [naming.generic-vs-concrete]: `TMap` (конкретный) и `map` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::map`.
 :TMap ::- :std::map;
 :map ::- :std::map;

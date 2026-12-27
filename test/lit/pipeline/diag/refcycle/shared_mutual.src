@@ -1,6 +1,8 @@
 # RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: grep -c "recursive strong (shared)" %t.out | %FileCheck %s --check-prefix=COUNT
 
 # Перекрёстный цикл сильных (shared) ссылок через предварительное объявление имени.
+# Per-participant: диагностика на КАЖДОЕ owning-поле цикла (B.a и A.b) -> 2 диагностики.
 :A ::= :Class ...;
 :B ::= :Class{ a : @[reftype("shared")@] A := _; };
 :A ::= :Class{ b : @[reftype("shared")@] B := _; };
@@ -8,3 +10,4 @@
 # CHECK: error: recursive strong (shared) reference cycle in class fields
 # CHECK-DAG: B
 # CHECK-DAG: A
+# COUNT: 2

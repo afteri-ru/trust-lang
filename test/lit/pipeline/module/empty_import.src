@@ -8,12 +8,12 @@
 
 //--- main.src
 \lib();
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib.src
 \lib;
 __:: {
-    helper():Int32 := { @return 1; };
+    helper():Int32 := { return 1; };
 };
 
 # CHECK: warning: import of module '\lib' brings no declarations into scope

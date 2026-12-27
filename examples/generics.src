@@ -1,0 +1,69 @@
+#!../_build/trustc --run -Wsigil=ignore
+#
+# Обобщённое программирование (шаблоны) в TrustLang:
+#  - обобщённые функции: вывод типового параметра из аргументов и из целевого типа,
+#    граница типового параметра (<T:Integer>), явные типовые аргументы вызова (:f<:T>);
+#  - пользовательские шаблон-классы: типовой параметр <T>, value-параметр <N:Int32>,
+#    полная специализация (:Box<:Int32>);
+#  - импорт нативных шаблонов стандартной библиотеки C++ (\\stdcpp\vector, \\stdcpp\utility).
+
+\std();
+\\stdcpp\vector();
+\\stdcpp\utility();
+
+# --- Обобщённые функции ---
+
+# T выводится из типа аргумента.
+<T> identity(x: T): T := { return x; };
+
+# Граница типового параметра: T обязан быть целым (std::integral<T> в C++).
+<T:Integer> twice(x: T): T := { return x + x; };
+
+# T встречается только в типе возврата — выводится из целевого типа вызова.
+<T> make(a: Int32): T := { return a; };
+
+# --- Пользовательские шаблон-классы ---
+
+<T> :Box ::= :Class{
+    value: T := _;
+    get(): T := { return value; };
+    set(v: T): Void := { value = v; };
+};
+
+# Полная специализация: выбирается при инстанциации Box<Int32>.
+:Box<:Int32> ::= :Class{
+    value: Int32 := _;
+    get(): Int32 := { return value + 1; };
+    set(v: Int32): Void := { value = v; };
+};
+
+# Value-параметр <N:Int32> — compile-time значение, входит в идентичность типа (Fixed<7> != Fixed<8>).
+<N:Int32> :Fixed ::= :Class{
+    get(): Int32 := { return N; };
+};
+
+@main(): Int32 := {
+    a : Int32 := 21;
+
+    b : Int32 := identity(a);             # T := Int32
+    c : Int32 := twice(a);                # T := Int32 (граница :Integer)
+    e : Int64 := :identity<:Int64>(a);    # явный типовой аргумент
+    d : Int32 := make(a);                 # T := Int32 из целевого типа
+    @print("identity={} twice={} explicit={} target={}\n", b, c, e, d);
+
+    box : Box<Int32> := Box();            # выбирает полную специализацию :Box<:Int32>
+    box.set(42);
+    @print("box={}\n", box.get());
+
+    f : Fixed<7> := Fixed();
+    @print("fixed={}\n", f.get());
+
+    # Нативные шаблоны из стандартной библиотеки C++:
+    # std::pair<int32_t,int32_t> (импорт \\stdcpp\utility) и std::vector<int32_t> (\\stdcpp\vector).
+    p : std::pair<:Int32,:Int32> := pair(3:Int32, 4:Int32);
+    @print("pair={} {}\n", p.first, p.second);
+
+    v : std::vector<Int32> := [1, 2, 3,];
+    @print("vector.size={}\n", v.size());
+    return 0;
+};

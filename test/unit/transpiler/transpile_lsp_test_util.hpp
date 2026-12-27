@@ -17,6 +17,7 @@
 #include "sourcemap/mapper.hpp"
 #include "syntax/macro.h"
 #include "support/cpp_facts_test_util.hpp"
+#include "support/test_decl_ids.hpp"
 #include "transpiler/builtin_string_impl_test_util.hpp"
 #include "transpiler/builtin_rational_impl_test_util.hpp"
 #include "transpiler/builtin_dict_impl_test_util.hpp"
@@ -57,6 +58,7 @@ inline void transpileForTest(TypeSystem& registry, Context& ctx, std::string_vie
 
     // 3. Semantic analysis
     SemanticPassRunner runner(ctx, registry);
+    test::ensureTestDeclarationIds(ast_nodes, "\\unit-transpile");
     runner.run(ast_nodes);
 
     // 4. HIR: производная форма (клон AST + lowering) — структурный вход кодогенерации.
@@ -93,7 +95,7 @@ inline void saveAndCheckDisk(Context& ctx, MapperFile cppIdx, const std::string&
     ASSERT_TRUE(fs::create_directories(dir));
 
     fs::path cpptPath = dir / (testName + ".cppt");
-    ASSERT_TRUE(trust::saveCppAndEmbedSourceMap(ctx.runServices(), cppIdx, cpptPath, /*verbose=*/false));
+    ASSERT_TRUE(trust::saveCppAndEmbedSourceMap(ctx.runServices(), cppIdx, cpptPath, /*verbose=*/false, /*program_record=*/{}, /*embed_source_map=*/true));
 
     ASSERT_TRUE(fs::exists(cpptPath)) << "missing .cppt: " << cpptPath;
     fs::path mapPath = cpptPath;
@@ -101,7 +103,7 @@ inline void saveAndCheckDisk(Context& ctx, MapperFile cppIdx, const std::string&
     ASSERT_TRUE(fs::exists(mapPath)) << "missing .mapt: " << mapPath;
 
     // .cppt содержит сгенерированный код и встроенную карту (байтовый массив в ELF-секции).
-    // Директива `#embed` запрещена: артефакт обязан собираться любым компилятором C++23 (R47).
+    // Директива `#embed` запрещена: артефакт обязан собираться любым компилятором C++23 ([target.executability]).
     std::ifstream cppIfs(cpptPath);
     std::string cpp((std::istreambuf_iterator<char>(cppIfs)), std::istreambuf_iterator<char>());
     EXPECT_FALSE(cpp.empty());

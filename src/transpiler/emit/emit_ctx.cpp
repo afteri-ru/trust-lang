@@ -1,5 +1,7 @@
 #include "transpiler/emit/emit_ctx.hpp"
 
+#include "transpiler/emit/cpp_names.hpp"
+
 #include "ast/declaration_ids.hpp"
 #include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
@@ -16,48 +18,13 @@
 #include "location/module_name.hpp"
 #include "module_api/module_resolver.hpp"
 
+#include <cstddef>
 #include <limits>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace trust {
-
-namespace {
-
-/// Единая эмиссия диагностики «целевой стандарт ниже требуемого» (единый текст, R31).
-void reportCppStandardTooLow(const RunServices& services, MapperRange range, std::string_view what, CppStandard required) {
-    services.report(range, trust::transpiler::DiagId::CppStandardTooLow, "{} requires {} or newer, but the target C++ standard is {} (--cpp-standard)", what,
-                    cppStandardSpelling(required), services.target().targetInfo().cpp_standard);
-}
-
-} // namespace
-
-void CppEmitContext::requireCppFeature(CppFeature feature, MapperRange range, std::string_view what) const {
-    requireCppStandard(cppFeatureMinStandard(feature), range, what);
-}
-
-void CppEmitContext::requireCppStandard(CppStandard required, MapperRange range, std::string_view what) const {
-    if (!m_services.target().supportsCppStandard(required)) {
-        reportCppStandardTooLow(m_services, range, what, required);
-    }
-}
-
-void CppEmitContext::gateStdAttrs(const AstNodeAttr& node, MapperRange range) const {
-    const AttrPool& pool = m_services.attrs();
-    if (node.has_attr(pool, attr::NoDiscard)) {
-        requireCppFeature(CppFeature::StdAttrNodiscard, range, "[[nodiscard]]");
-    }
-    if (node.has_attr(pool, attr::Deprecated)) {
-        requireCppFeature(CppFeature::StdAttrDeprecated, range, "[[deprecated]]");
-    }
-    if (node.has_attr(pool, attr::MaybeUnused)) {
-        requireCppFeature(CppFeature::StdAttrMaybeUnused, range, "[[maybe_unused]]");
-    }
-    if (node.has_attr(pool, attr::NoUniqueAddress)) {
-        requireCppFeature(CppFeature::NoUniqueAddress, range, "[[no_unique_address]]");
-    }
-}
 
 std::optional<CppEmitContext::CppStdRequirement> CppEmitContext::declaredCppStdOf(const AstNodeAttr& node) const {
     const AttrPool& pool = m_services.attrs();
@@ -69,58 +36,12 @@ std::optional<CppEmitContext::CppStdRequirement> CppEmitContext::declaredCppStdO
     if (const std::optional<AttrId> id = pool.lookup(attr::Include); id.has_value() && node.has_attr(*id)) {
         includeArgs = node.attr_args(*id);
     }
-    // ЭФФЕКТИВНОЕ окно: явный `@[cpp_std]` перебивает; иначе — окно из `@[include("hdr","c++NN")]`.
+    // ЭФФЕКТИВНОЕ окно: явный `@[cpp_std@]` перебивает; иначе — окно из `@[include("hdr","c++NN")@]`.
     const CppStdWindow window = effectiveDeclStdWindow(cppStdArgs, includeArgs);
     if (!window.min.has_value()) {
         return std::nullopt;
     }
     return CppStdRequirement{*window.min, window.removed};
-}
-
-void CppEmitContext::requireDeclaredCppStandard(const AstNodeAttr& node, MapperRange range, std::string_view what) const {
-    const std::optional<CppStdRequirement> required = declaredCppStdOf(node);
-    if (!required.has_value()) {
-        return;
-    }
-    if (!m_services.target().supportsCppStandard(required->min)) {
-        reportCppStandardTooLow(m_services, range, what, required->min);
-        return;
-    }
-    if (required->removed.has_value()) {
-        const std::optional<CppStandard> have = m_services.target().cppStandardLevel();
-        if (have.has_value() && cppStandardAtLeast(*have, *required->removed)) {
-            m_services.report(range, trust::transpiler::DiagId::CppStandardTooLow,
-                              "{} is deprecated or removed in {} and later, but the target C++ standard is {} (--cpp-standard)", what,
-                              cppStandardSpelling(*required->removed), m_services.target().targetInfo().cpp_standard);
-        }
-    }
-}
-
-void CppEmitContext::requireDeclaredTypeCppStandard(TypeId typeId, MapperRange range, std::string_view what) const {
-    // Проверка `@[cpp_std]` типа — ТОЛЬКО при факте ИСПОЛЬЗОВАНИЯ (R37). Интерфейсный проход
-    // (`interfaceEmit`, эмиссия заголовка модуля) — «публикация/загрузка/ре-экспорт», а НЕ
-    // использование потребителем: иначе голый `\std();` отвергал бы программу под низким стандартом
-    // из-за ре-экспорта c++20-типов (напр. Iterator/AsyncTask). Проверка НЕ снимается
-    // `BodyEmitInHeaderGuard` (в отличие от `forwardDeclOnly`), т.к. тело в заголовке — тоже интерфейс.
-    if (m_mode.interfaceEmit) {
-        return;
-    }
-    const CppTypeFacts* facts = cppFactsView().effective(typeId);
-    if (facts == nullptr) {
-        return;
-    }
-    if (facts->minCppStandard.has_value() && !m_services.target().supportsCppStandard(*facts->minCppStandard)) {
-        reportCppStandardTooLow(m_services, range, what, *facts->minCppStandard);
-        return;
-    }
-    if (facts->removedCppStandard.has_value()) {
-        const std::optional<CppStandard> have = m_services.target().cppStandardLevel();
-        if (have.has_value() && cppStandardAtLeast(*have, *facts->removedCppStandard)) {
-            m_services.report(range, trust::transpiler::DiagId::CppStandardTooLow,
-                              "{} is deprecated or removed in {} and later, but the target C++ standard is {} (--cpp-standard)", what,
-                              cppStandardSpelling(*facts->removedCppStandard), m_services.target().targetInfo().cpp_standard);
-        }
-    }
 }
 
 TypeCppFactsView CppEmitContext::cppFactsView() const {
@@ -204,6 +125,20 @@ ScopeIntegrationGuard::~ScopeIntegrationGuard() {
     m_ectx.m_accumulators.scopeLinkLibs.resize(m_linkMark);
 }
 
+void CppEmitContext::discardWhitespaceOnly(MapperFile file, std::size_t mark) {
+    const std::string_view body = m_services.source().outputBody(file);
+    if (mark >= body.size()) {
+        return;
+    }
+    for (std::size_t i = mark; i < body.size(); ++i) {
+        const char c = body[i];
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') {
+            return;
+        }
+    }
+    m_services.source().outputTruncate(file, mark);
+}
+
 CppEmitContext::CppEmitContext(CodegenServices services, analysis::BehavioralModes behavioral, const representation::RepresentationTable* representations)
 : m_services(std::move(services))
 , m_representations(representations)
@@ -212,12 +147,12 @@ CppEmitContext::CppEmitContext(CodegenServices services, analysis::BehavioralMod
 
 std::string CppEmitContext::cppName(std::string_view trustName, CppEntityKind kind) const {
     if (kind == CppEntityKind::kOperator) {
-        // Идентичность оператора — системное имя (языковая модель), C++-написание — контракт цели (R37).
+        // Идентичность оператора — системное имя (языковая модель), C++-написание — контракт цели ([target.facts-owner]).
         const std::string_view symbol = op::symbolOfFunction(trustName);
         EXPECT(!symbol.empty() && "cppName: operator kind requires a registered system operator name");
         return operatorCppName(symbol, {});
     }
-    return trust::cppName(trustName, kind);
+    return trust::cppName(m_services.readTypes(), trustName, kind);
 }
 
 bool DeclFacts::isPublishedByHeader(const AstNodeBase* node) const {
@@ -225,7 +160,7 @@ bool DeclFacts::isPublishedByHeader(const AstNodeBase* node) const {
         return false;
     }
     const DeclId id = declarationIdOf(*node);
-    EXPECT(id.isValid() && "published-header check requires declaration identity (R23)");
+    EXPECT(id.isValid() && "published-header check requires declaration identity ([identity.declaration-determinism])");
     return publishedByHeader.count(id) != 0;
 }
 
@@ -266,20 +201,21 @@ void DeclFacts::registerStackCheck(const AstNodeBase& decl, StackCheckGuard guar
     const DeclId id = declarationIdOf(decl);
     if (!id.isValid()) {
         // Синтетический узел (lowering/анализатор/тест) id не несёт — факт неадресуем и не хранится.
-        // Для объявления РЕАЛЬНОГО модуля отсутствие id — дефект назначения идентичности (R23).
-        EXPECT(!decl.module.isValid() && "module declaration must carry DeclId (R23)");
+        // Для объявления РЕАЛЬНОГО модуля отсутствие id — дефект назначения идентичности ([identity.declaration-determinism]).
+        EXPECT(!decl.module.isValid() && "module declaration must carry DeclId ([identity.declaration-determinism])");
         return;
     }
     stackCheck[id] = guard;
 }
 
-void DeclFacts::registerFunctionName(const AstNodeBase& decl, std::string cppName, std::string_view trustText) {
+void DeclFacts::registerFunctionName(const AstNodeBase& decl, std::string cppName, std::string_view trustText, std::string defaultScope) {
     const DeclId id = declarationIdOf(decl);
     if (!id.isValid()) {
-        EXPECT(!decl.module.isValid() && "module declaration must carry DeclId (R23)");
+        EXPECT(!decl.module.isValid() && "module declaration must carry DeclId ([identity.declaration-determinism])");
         return;
     }
     functionNames[id] = std::move(cppName);
+    functionScopes[id] = std::move(defaultScope);
     userNamesByText[std::string(trustText)].add(id);
 }
 
@@ -292,12 +228,22 @@ TextLookup DeclFacts::lookupFunctionCppNameByText(std::string_view text) const {
     return lookupByText(userNamesByText, functionNames, text);
 }
 
+std::string_view DeclFacts::functionCppNameOf(DeclId decl) const noexcept {
+    const auto it = functionNames.find(decl);
+    return it == functionNames.end() ? std::string_view{} : std::string_view(it->second);
+}
+
+std::string_view DeclFacts::functionScopeOf(DeclId decl) const noexcept {
+    const auto it = functionScopes.find(decl);
+    return it == functionScopes.end() ? std::string_view{} : std::string_view(it->second);
+}
+
 std::string CppEmitContext::operatorCppName(std::string_view symbol, std::string_view trustNamespacePath) const {
     EXPECT(op::isImplementedOperator(symbol) && "operatorCppName: unknown operator symbol");
     const std::string cppOp = m_services.target().cppOperatorName(symbol);
     std::string out;
     if (!trustNamespacePath.empty()) {
-        out += utils::cppNamespacePath(trustNamespacePath);
+        out += namespaceCppPath(m_services.readTypes(), trustNamespacePath);
         out += "::";
     }
     out += cppOp;
@@ -354,7 +300,7 @@ std::string CppEmitContext::internalProtectedNameSuffix(ModuleIndex module) cons
 std::vector<std::string> CppEmitContext::resolveStackCheckAddresses(const std::vector<std::string>& names) {
     std::vector<std::string> out;
     for (const auto& nm : names) {
-        // Имя функции — ДАННЫЕ ДЛЯ ЛИНКЕРА (R53): определение может находиться в ДРУГОЙ единице
+        // Имя функции — ДАННЫЕ ДЛЯ ЛИНКЕРА ([antipatterns.forbidden]): определение может находиться в ДРУГОЙ единице
         // трансляции, поэтому строка печатается ДОСЛОВНО и не перекодируется/не манглируется.
         // Резолв здесь — только ранняя диагностика (не найдено/неоднозначно => warning), эмиссия
         // от него не зависит. Проверяется ФОРМА (квалифицированный идентификатор-путь): валидатор

@@ -18,7 +18,7 @@
     a := [10, 20, 30, 40,];
     v := a[1..3];
     @print("seq={}\n", v);
-    @return 0;
+    return 0;
 }
 
 # GEN: span_view_print_run_main_(

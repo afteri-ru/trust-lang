@@ -5,6 +5,6 @@
 # Поэтому последующее определение того же имени — повторное определение (не forward+доопределение).
 :A ::= :Class;
 :A ::= :Class{ x:Int32 := 0; };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: error: previous definition of type 'A'
 # CHECK: error: duplicate type name 'A'

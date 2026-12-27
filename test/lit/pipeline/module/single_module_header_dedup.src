@@ -1,0 +1,18 @@
+# RUN: mkdir -p %t.dir
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp -fsingle-file %s > %t.out 2>&1
+# RUN: %FileCheck %s --check-prefix=CPPT < %t.dir/single_module_header_dedup.cppt
+# RUN: %FileCheck %s --check-prefix=HPPT < %t.dir/single_module_header_dedup.hppt
+# RUN: test "$(grep -c 'This file was generated' %t.dir/single_module_header_dedup.hppt)" -eq 1
+# RUN: test "$(grep -c 'struct Shape' %t.out)" -eq 1
+# RUN: test "$(grep -c 'struct Shape' %t.dir/single_module_header_dedup.cppt)" -eq 0
+
+# Одно-модульный пакет: объявления определены один раз в `.hppt`, `.cppt` начинается
+# с self-include; `--emit-cpp` печатает самодостаточную TU (заголовок + тело), без дублей.
+\std();
+Shape ::= (Circle:Float64, Rect:Tuple(:Float64, :Float64), Empty,):Variant;
+c:Shape := Shape.Circle(1.5);
+
+# HPPT: #pragma once
+# HPPT: struct Shape : trust::Variant<Shape, double, trust::Tuple<double, double>, trust::None> {
+# CPPT: #include "single_module_header_dedup.hppt"
+# CPPT-NOT: struct Shape

@@ -1,0 +1,15 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/mixed_build_add.src %srcroot/test/lit/feedback/fixtures/mixed_build_main.cpp $TD/
+# RUN: %trust -q --emit-cpp --temp-dir $TD/emit $TD/mixed_build_add.src > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only '%trust -q --temp-dir $TD/co -c $TD/mixed_build_add.src -o $TD/add.o > $TD/co.log 2>&1'
+# RUN: FLAGS=$(%trust_bin -q --temp-dir $TD/lf --print-link-flags $TD/mixed_build_add.src)
+# RUN: %run-if-full '%trust -q --static-lib --temp-dir $TD/lib --module-root $TD $TD/mixed_build_add.src -o $TD/libadd.a > $TD/lib.log 2>&1 && %cxx -o $TD/main $TD/mixed_build_main.cpp $TD/libadd.a $FLAGS -pthread && $TD/main > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (R19): полный рецепт смешанной сборки «TrustLang-модуль → статический архив →
+# существующий C++»: экспорт C-ABI (`@[export("tf_add")]` без `::`), `--static-lib -o`, `--temp-dir`,
+# `--module-root`, флаги линковки из `--print-link-flags` (вместо жёсткого списка библиотек).
+# Лёгкая фаза (--emit-cpp + %FileCheck) и compile-only идут всегда; link+run — под %run-if-full.
+# Исходники примера — `fixtures/mixed_build_add.src` и `fixtures/mixed_build_main.cpp`
+# (поставляются в `manual/examples`).
+
+# GEN: tf_add
+# CHECK: 42

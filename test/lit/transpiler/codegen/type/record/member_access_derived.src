@@ -21,7 +21,7 @@
 # CHECK:   protected:
 # CHECK: struct Der : public Base {
 
-@main():Int32 := { d:Der := Der(); @return d.call(d) - 1; };
+@main():Int32 := { d:Der := Der(); return d.call(d) - 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

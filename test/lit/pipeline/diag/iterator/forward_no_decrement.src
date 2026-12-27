@@ -8,6 +8,6 @@
     c : std::forward_list<:Int32> := :std::forward_list<:Int32>();
     f : IterForward<Int32> := IterForward(c);
     --f;
-    @return 0;
+    return 0;
 }
 # CHECK: no matching operator '--' for type 'IterForward<Int32>'

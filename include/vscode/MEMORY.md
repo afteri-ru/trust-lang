@@ -2,15 +2,14 @@
 
 > scope: include/vscode
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
 VS Code extension: trust-dap (DAP) и trust-lsp (LSP через vscode-languageclient). Пути к серверам —
-`trust.dapPath`/`trust.lspPath`. Сборка при F5 — в `resolveDebugConfiguration` (preLaunchTask типа
-`'trust-build'`, с `withProgress`: transpile → compile → trust-dap). Исходники расширения —
-`extensions/trust-lang/`, грамматика — `syntaxes/`, упаковщик — `packager/`.
+`trust.dapPath`/`trust.lspPath`. Сборка при F5 — в `resolveDebugConfiguration` (`withProgress`: transpile →
+compile → trust-dap).
 
 ## Facts and invariants
 

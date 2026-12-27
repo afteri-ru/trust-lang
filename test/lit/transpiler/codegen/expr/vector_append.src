@@ -7,7 +7,7 @@
   v : Vector<StrChar> := :Vector<StrChar>();
   v[]= "a";
   v[]= "b";
-  @return 0;
+  return 0;
 };
 # CHECK: (v).push_back("a");
 # CHECK: (v).push_back("b");

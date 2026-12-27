@@ -4,9 +4,10 @@
 # Не зависит от `pipeline`/`semantic`/`solver`: решатель подключается как `ProofBackend`.
 
 trust_component(verify
+    ROOT_TU
     PUBLIC_HEADERS certificate.hpp proof_backend.hpp verify.hpp
-    INTERNAL_DIRS model
+    PUBLIC_DIRS model
     SOURCES flags.cpp report.cpp certificate.cpp
-    LINK_PUBLIC diag_lib location_lib trust_include_dirs
+    LINK_PUBLIC diag_lib location_lib trust_contract_include_dirs
     LINK_PRIVATE utils_lib
 )

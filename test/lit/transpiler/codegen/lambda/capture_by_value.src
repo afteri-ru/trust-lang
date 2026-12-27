@@ -3,7 +3,7 @@
 # Захват по значению: [z] -> C++-захват копией [z].
 @main() := {
     z := 10;
-    g := [z](x : Int32) : Int32 { @return x + z; };
+    g := [z](x : Int32) : Int32 { return x + z; };
     y := g(5);
 }
 # CHECK: int8_t z = 10;

@@ -1,9 +1,14 @@
 #include <gtest/gtest.h>
 
+#include "pipeline/backend_loader.hpp"
 #include "utils/string_interner.hpp"
 
 int main(int argc, char** argv) {
     ::testing::InitGoogleTest(&argc, argv);
+
+    // Backend plugins (libtrust-cpp.so) must be loaded before the first Context freezes the
+    // diagnostics registry (see pipeline/backend/backend_plugin.hpp).
+    [[maybe_unused]] trust::backend::BackendBootstrap backend_bootstrap;
 
     // Юнит-тесты создают синтетические AST-узлы/символы вне компиляции (нет Pipeline::run).
     // Это явное объявление: интернирование идёт в процессный пул; внутри прогона активный

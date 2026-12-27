@@ -7,7 +7,7 @@
 
 @[noreturn@] freeThrow():Int32 := { %| :Error("f") |%; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: {{\[\[}}noreturn{{\]\]}} virtual int32_t hook()
 # CHECK: {{\[\[}}noreturn{{\]\]}} int32_t freeThrow()

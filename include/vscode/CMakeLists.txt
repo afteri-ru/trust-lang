@@ -12,9 +12,8 @@ trust_component(vscode
 # этого подкаталога): TRUST_VERSION, TRUST_VERSION_SHORT, TRUST_GIT_HASH, TRUST_VERSION_FULL.
 # Не дублируем чтение VERSION и git rev-parse здесь - см. AGENTS.md (single source of truth).
 # Эффективная версия TRUST_VERSION (зависит от режима сборки: release -> без хеша,
-# dev -> с хешем) используется и для имени VSIX, и для встроенной версии
-# (package.json + extension.vsixmanifest), чтобы поле Installation -> Version
-# в Extensions view отображало версию, идентифицирующую эту конкретную сборку.
+# dev -> с хешем) используется для встроенной версии (package.json + extension.vsixmanifest),
+# чтобы поле Installation -> Version в Extensions view отображало версию этой сборки.
 
 set(VSIX_ID "trust-lang")
 
@@ -22,10 +21,9 @@ set(VSIX_ID "trust-lang")
 set(VSIX_STAGING "${CMAKE_BINARY_DIR}/_vsix_staging/trust-lang/extension")
 set(VSIX_SOURCE_DIR "${PROJECT_INCLUDE_DIR}/vscode")
 set(VSIX_PACKAGER_DIR "${VSIX_SOURCE_DIR}/packager")
-# Distribution artifacts (tarball + .vsix) live in a dedicated _build/dist directory.
-set(VSIX_DIST_DIR "${CMAKE_BINARY_DIR}/dist")
-file(MAKE_DIRECTORY "${VSIX_DIST_DIR}")
-set(VSIX_FILE "${VSIX_DIST_DIR}/trust-lang-${TRUST_VERSION}.vsix")
+# Имя VSIX — по конвенции vsce (владелец — cmake/package.cmake: TRUST_VSIX_STEM / TRUST_PKG_DIST_DIR):
+# <name>-<TRUST_VERSION>.vsix; расширение переносимое (JS), платформенного суффикса нет.
+set(VSIX_FILE "${TRUST_PKG_DIST_DIR}/${TRUST_VSIX_STEM}.vsix")
 
 # -- Stage extension sources --
 add_custom_target(copy-vscode-sources
@@ -75,16 +73,16 @@ add_custom_target(npm-install-vscode-deps
 # -- Build VSIX package (controlled by TRUST_BUILD_VSIX) --
 # `ALL`: пакет собирается как часть обычной сборки (`cmake --build _build`),
 # т.е. по Ctrl+B вместе с остальными артефактами. Результат (.vsix) кладётся
-# в ${VSIX_DIST_DIR} (_build/dist) - см. package_vsix.cmake (VSIX_OUTPUT_DIR).
+# в ${TRUST_PKG_DIST_DIR} (_build/dist) - см. package_vsix.cmake (VSIX_OUTPUT_DIR).
 # Отключить можно через -DTRUST_BUILD_VSIX=OFF.
 if(TRUST_BUILD_VSIX)
     # Регистрация — через общий helper: clean-tree pre-check (VSIX встраивает TRUST_VERSION,
     # на dev-сборке с git-хешем) + упаковщик.
     trust_artifact_target(vsix-trust-lang ALL
-        COMMENT "Building trust-lang.vsix"
+        COMMENT "Building ${TRUST_VSIX_STEM}.vsix"
         COMMAND ${CMAKE_COMMAND}
             -D VSIX_SOURCE_DIR=${VSIX_STAGING}
-            -D VSIX_OUTPUT_DIR=${VSIX_DIST_DIR}
+            -D VSIX_OUTPUT_DIR=${TRUST_PKG_DIST_DIR}
             -D VSIX_OUTPUT_FILE=${VSIX_FILE}
             -D VSIX_TEMPLATE_DIR=${VSIX_PACKAGER_DIR}
             -D VSIX_ID=${VSIX_ID}

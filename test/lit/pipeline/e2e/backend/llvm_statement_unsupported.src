@@ -1,3 +1,4 @@
+# REQUIRES: llvm-backend
 # RUN: %not %trust -q --backend=llvm --emit-llvm %s 2>&1 | %FileCheck %s --check-prefix=ERR
 #
 # Unsupported HIR nodes are reported instead of being skipped.

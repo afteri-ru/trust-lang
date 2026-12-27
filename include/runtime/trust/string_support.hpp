@@ -6,7 +6,6 @@
 // контейнер (<string>), Unicode-кодеки и std::formatter-специализации.
 
 #include <cstddef>
-#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -39,7 +38,7 @@ class IteratorCore;
 // C++-spelling фиксированных семейств — проекция ЕДИНОГО перечня `TRUST_STRING_FAMILY_TABLE`
 // (список семейств — там же; здесь только C++-алиасы). `StrChar8` использует `char8_t` (C++20):
 // алиас объявляется ТОЛЬКО при его доступности — под низким стандартом u8-семейство недоступно
-// (использование `Char8`/`StrChar8` отвергается декларативным `@[cpp_std("c++20")]` на типе).
+// (использование `Char8`/`StrChar8` отвергается декларативным `@[cpp_std("c++20")@]` на типе).
 using StrChar = TString<char>;
 #if defined(__cpp_char8_t)
 using StrChar8 = TString<char8_t>;

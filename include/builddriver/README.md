@@ -20,4 +20,4 @@
 ## Границы
 
 - Зависит от `pipeline`, `toolchain`, `driver`, `package`, `session`, `utils`, `location`.
-- НЕ является частью `pipeline`: конвейер компиляции от `toolchain` не зависит (E20/R34).
+- НЕ является частью `pipeline`: конвейер компиляции от `toolchain` не зависит ([toolchain.outside-pipeline]/[component.acyclic-graph]).

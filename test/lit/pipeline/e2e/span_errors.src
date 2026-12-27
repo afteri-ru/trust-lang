@@ -51,7 +51,7 @@
         utf = 1;
     };
     @print("utf8-bad={}\n", utf);
-    @return 0;
+    return 0;
 };
 
 # GEN: span_errors_main_(

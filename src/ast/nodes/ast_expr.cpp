@@ -60,9 +60,8 @@ CallExpr::CallExpr(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
 std::string Literal::dump(size_t indent) const {
     std::string result = std::string(indent, ' ');
     result += ParserToken::name(kind());
-    if (kind() == ParserToken::Kind::StrChar || kind() == ParserToken::Kind::StrWChar ||
-        kind() == ParserToken::Kind::StrChar8 || kind() == ParserToken::Kind::StrChar16 || kind() == ParserToken::Kind::StrChar32 ||
-        kind() == ParserToken::Kind::StrTChar) {
+    if (kind() == ParserToken::Kind::StrChar || kind() == ParserToken::Kind::StrWChar || kind() == ParserToken::Kind::StrChar8 ||
+        kind() == ParserToken::Kind::StrChar16 || kind() == ParserToken::Kind::StrChar32 || kind() == ParserToken::Kind::StrTChar) {
         result += " \"";
         result += text();
         result += "\"";
@@ -190,8 +189,8 @@ std::optional<RefType> refKindOfTypeNode(const AstNodeBase* typeNode) {
     if (kind == ParserToken::Kind::RefMakeExpr) {
         const auto* make = typeNode->as<RefMakeExpr>();
         EXPECT(make != nullptr && "RefMakeExpr kind must map to RefMakeExpr class");
-        if (make == nullptr || make->m_sigilKind == RefType::kValue) {
-            return std::nullopt; // нативный `&` либо вид не задан
+        if (make == nullptr || !make->m_sigilKind.has_value()) {
+            return std::nullopt; // вид не задан
         }
         return make->m_sigilKind;
     }

@@ -2,5 +2,5 @@
 
 # Без загруженной реализации stdlib Complex32 (модуль builtin/complex) provider-gate
 # выдаёт ошибку: реализация встроенного типа не определена.
-f(z : Complex32) : Complex32 := { @return z; };
+f(z : Complex32) : Complex32 := { return z; };
 # CHECK: error: implementation of built-in type 'Complex32' is not defined

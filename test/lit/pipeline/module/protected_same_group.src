@@ -8,12 +8,12 @@
 
 //--- main.src
 \lib(h);
-@main():Int32 := { @return h() - 5; };
+@main():Int32 := { return h() - 5; };
 
 //--- lib.src
 \lib;
 _:: {
-    h():Int32 := { @return 5; };
+    h():Int32 := { return 5; };
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

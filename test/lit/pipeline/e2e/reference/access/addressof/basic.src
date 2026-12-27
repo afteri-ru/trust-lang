@@ -4,12 +4,12 @@
 # RUN: %run-if-full '$TD/ref_addr > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Оператор взятия ссылки `& shared_var` (address-of/borrow) → слабая ссылка (weak). Доступ к
+# Оператор `&?` от shared-переменной создаёт слабую ссылку (weak). Доступ к
 # значению слабой ссылки - upgrade `*w` (владеющая shared) + разыменование `**w` (lock).
 \std();
 @main():Int32 := {
     &* x := 5;
-    &? w := & x;
+    &? w := &? x;
     *x = 9;
     print("w={} x={}\n", **w, *x);
     return 0;

@@ -10,5 +10,5 @@
     # CHECK: d.extend(trust::Dict
     print("idx3={}\n", d.3);
     # CHECK: d.at(3).getAs<int8_t>()
-    @return 0;
+    return 0;
 }

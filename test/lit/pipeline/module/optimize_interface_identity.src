@@ -22,12 +22,12 @@
 \lib(one);
 @main():Int32 := {
     @print("{}\n", one(:Int8(1)));
-    @return 0;
+    return 0;
 };
 
 //--- lib.src
 \lib;
-one(x):Int32 := { @return 1; };
+one(x):Int32 := { return 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

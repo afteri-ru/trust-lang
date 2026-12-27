@@ -83,10 +83,10 @@ an approximate cost estimate of developing the analyzed project and other charac
 
 I was initially interested in the volume of sources in C/C++ and maybe also in Assembly, if there turned out to be quite a lot of such files.
 But after starting work I was very glad that I did not reinvent the wheel, but took a ready-made tool,
-since it separately counted the statistics of the source files of the Yacc/Bison syntax analyzer (.y),
+since it separately counted the statistics of the source files of the Yacc/Bison syntax compiler (.y),
 which determines the actual complexity of the parser (read: the complexity of the syntax of the programming language).
 
-I took the old gcc sources from https://gcc.gnu.org/mirrors.html, but before running the analyzer I deleted the directories of other compilers (ada, fortran, java, etc.),
+I took the old gcc sources from https://gcc.gnu.org/mirrors.html, but before running the compiler I deleted the directories of other compilers (ada, fortran, java, etc.),
 so that they would not get into the final statistics.
 
 ## Results in "parrots"
@@ -97,19 +97,19 @@ __Final statistics__
 
 ![](graph2.png)
 
-__Volume of the Yacc/Bison syntax analyzer code__
+__Volume of the Yacc/Bison syntax compiler code__
 
 ![](graph3.jpeg)
 
 __Volume of the overall GCC code base (for the C and C++ languages only)__
 
 ## Conclusions
-Unfortunately, the Yacc/Bison syntax analyzer was used only up to version 3, and after that its use came to naught.
+Unfortunately, the Yacc/Bison syntax compiler was used only up to version 3, and after that its use came to naught.
 Therefore one can evaluate the complexity of the C/C++ syntax with the help of the volume of the parser code only approximately up to 1996-98,
 after which it began to be gradually removed, i.e. over a little less than ten years.
-But even over this period the volume of the code base of the syntax analyzer grew twofold, which approximately corresponds in time to the implementation of the C99 standard.
+But even over this period the volume of the code base of the syntax compiler grew twofold, which approximately corresponds in time to the implementation of the C99 standard.
 
-But even if we do not take into account the code of the syntax analyzer, the volume of the overall code base also correlates with the introduction of new C++ standards: C99, C11 and C14.
+But even if we do not take into account the code of the syntax compiler, the volume of the overall code base also correlates with the introduction of new C++ standards: C99, C11 and C14.
 
 The graph does not show a pronounced peak for C+17 and subsequent versions, but I assume
 that with the current volume of the code base (more than 4 million lines of C and C++ code alone), the few thousand lines

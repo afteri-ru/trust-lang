@@ -10,15 +10,15 @@
 //--- main.src
 \lib_a(f);
 \lib_b(f);
-@main():Int32 := { @return f(1) + f(1, 2) - 4; };
+@main():Int32 := { return f(1) + f(1, 2) - 4; };
 
 //--- lib_a.src
 \lib_a;
-f(x:Int32):Int32 := { @return x; };
+f(x:Int32):Int32 := { return x; };
 
 //--- lib_b.src
 \lib_b;
-f(x:Int32, y:Int32):Int32 := { @return x + y; };
+f(x:Int32, y:Int32):Int32 := { return x + y; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

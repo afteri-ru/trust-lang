@@ -10,8 +10,8 @@
     y : &*^ Int32 := 6;
     return 0;
 };
-# CHECK: const trust::Shared<int32_t> x
-# CHECK: const trust::StaticUnique<int32_t> u
-# CHECK: const trust::Shared<int32_t> y
+# CHECK: const std::shared_ptr<int32_t> x
+# CHECK: const std::unique_ptr<int32_t> u
+# CHECK: const std::shared_ptr<int32_t> y
 
 

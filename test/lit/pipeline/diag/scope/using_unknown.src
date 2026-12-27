@@ -3,6 +3,6 @@
 # Опечатка в имени области — ошибка компиляции (проверка на выходе из скоупа).
 
 using namespace NoSuchNamespace;
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: error: namespace 'NoSuchNamespace' has no names

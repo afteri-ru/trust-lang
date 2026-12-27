@@ -64,7 +64,7 @@ void _eprint_(std::format_string<Args...> fmt, Args&&... args) {
     errs() << std::format(fmt, std::forward<Args>(args)...);
 }
 
-/// Широкая форматная строка для stderr (`@eprint(L"…", args...)`).
+/// Широкая форматная строка для stderr (`eprint(L"…", args...)`).
 template <typename... Args>
 void _eprint_(std::wformat_string<Args...> fmt, Args&&... args) {
     const std::wstring text = std::format(fmt, std::forward<Args>(args)...);

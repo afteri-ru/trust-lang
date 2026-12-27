@@ -19,4 +19,8 @@ namespace trust::utils {
 /// Единственный владелец формата шапки (используется `.cppt` и заголовком модуля `.hppt`, P-9).
 [[nodiscard]] std::string generatedFileBanner(std::string_view version);
 
+/// Шапка сгенерированного C++-файла: баннер, строка `// trust-options: <options>` (только при
+/// непустой записи опций) и завершающая пустая строка. Единственный владелец формата (`.cppt`/`.hppt`).
+[[nodiscard]] std::string generatedCppPreamble(std::string_view version, std::string_view optionsRecord);
+
 } // namespace trust::utils

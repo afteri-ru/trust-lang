@@ -35,7 +35,7 @@
 :D8 ::= _::, :A, __::, :B, :C{ };
 # CHECK: struct D8 : protected A, private B, private C {
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

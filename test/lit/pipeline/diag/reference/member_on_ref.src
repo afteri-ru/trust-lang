@@ -6,7 +6,7 @@ A ::= :Class{ v: Int32 := 1; };
 @main() := {
     &* b := A();
     b.v = 42;
-    @return 0;
+    return 0;
 };
 # CHECK: member access on reference 'shared<A>' is not allowed
 # CHECK: dereference it explicitly first

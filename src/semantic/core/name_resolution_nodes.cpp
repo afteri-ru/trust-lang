@@ -3,6 +3,7 @@
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/decl/attr_applicability.hpp"
 #include "semantic/decl/func_signature_check.hpp"
+#include "symbols/scope_path.hpp"
 #include "diag/flag_values.hpp"
 #include "semantic/typer/ellipsis.hpp"
 #include "semantic/solver.hpp"
@@ -197,9 +198,25 @@ void NameResolutionPass::doModuleDecl(AstNodePtr& self, bool) {
 // регистрируются в модульном скоупе под module-qualified ключом. Остальные блоки - обычный скоуп.
 void NameResolutionPass::doScopeBlock(AstNodePtr& self, bool) {
     auto& sb = static_cast<ScopeBlock&>(*self);
-    // C++-интеграция (`@[include]`/`@[link]`) допустима только на namespace-области; прочие
+    // C++-интеграция (`@[include@]`/`@[link@]`) допустима только на namespace-области; прочие
     // атрибуты на блоке — ошибка (единый перечень — semantic/decl/attr_applicability).
     semantic::checkScopeAttributes(m_actx.ctx(), *self, sb.isNamespaceScope());
+    // Объявленная namespace-область: запоминаем её полные пути (включая промежуточные префиксы
+    // `a`, `a::b` для `a::b::`) — основа проверки «тип повторяет namespace в той же области».
+    // Hidden-области (`__::`/`_::`) — плоские module-level, не namespace-сегменты C++.
+    if (sb.isNamespaceScope() && !sb.is_hidden() && !sb.isModuleInterface() && sb.text() != "::") {
+        std::string prefix = m_actx.namespaces().namespacePath();
+        for (const std::string_view segment : namespaceSegmentsOf(sb.text())) {
+            if (segment.empty()) {
+                continue;
+            }
+            if (!prefix.empty()) {
+                prefix += "::";
+            }
+            prefix.append(segment);
+            m_actx.symbols().declareNamespaceScope(prefix);
+        }
+    }
     const bool moduleLevel = m_actx.symbols().depth() == 2 && m_actx.namespaces().currentFunc() == nullptr;
     if (moduleLevel && sb.is_private()) {
         FilePrivateGuard privateScope(m_actx.symbols());
@@ -263,11 +280,11 @@ void NameResolutionPass::analyzeFuncDeclNode(AstNodePtr& self) {
             Context& ctx = m_actx.ctx();
             if (f.m_params) {
                 for (const auto& pnode : *f.m_params) {
-                    if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+                    if (!pnode || !pnode->is<Parameter>()) {
                         continue;
                     }
                     semantic::checkAttrApplicability(ctx, {pnode.get()}, semantic::AttrCarrier::Parameter);
-                    semantic::checkAttrApplicability(ctx, {pnode->as<ArgNode>()->m_type.get()}, semantic::AttrCarrier::TypeUsage);
+                    semantic::checkAttrApplicability(ctx, {pnode->as<Parameter>()->m_type.get()}, semantic::AttrCarrier::TypeUsage);
                 }
             }
             if (f.m_type) {
@@ -275,7 +292,7 @@ void NameResolutionPass::analyzeFuncDeclNode(AstNodePtr& self) {
             }
             if (f.m_captures) {
                 for (const auto& cap : *f.m_captures) {
-                    if (cap && cap->kind() == ParserToken::Kind::ArgNode) {
+                    if (cap && cap->is<Capture>()) {
                         semantic::checkAttrApplicability(ctx, {cap.get()}, semantic::AttrCarrier::LambdaCapture);
                         semantic::checkFunctionalAttributeCarrier(ctx, *cap);
                     }
@@ -290,10 +307,10 @@ void NameResolutionPass::analyzeFuncDeclNode(AstNodePtr& self) {
             }
             if (f.m_params) {
                 for (const auto& pnode : *f.m_params) {
-                    if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+                    if (!pnode || !pnode->is<Parameter>()) {
                         continue;
                     }
-                    const auto& pd = static_cast<const ArgNode&>(*pnode);
+                    const auto& pd = static_cast<const Parameter&>(*pnode);
                     if (pd.isTypePack) {
                         ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeParameter, pnode->range());
                     }
@@ -337,6 +354,14 @@ void NameResolutionPass::analyzeFuncDeclNode(AstNodePtr& self) {
     // FuncDeclAnalyzer (декларационная привязка, не разрешение идентификатора); скоупа/тела нет —
     // обход детей пропускаем, чтобы цель не трактовалась как value/type-ссылка.
     if (f.aliasKind() != AliasKind::None) {
+        return;
+    }
+    // Невалидная сигнатура: первичная диагностика уже выдана; тело не анализируем (иначе каскад
+    // от невалидных типов параметров), скоуп шаблонных параметров снимаем.
+    if (m_actx.state().isInvalidSignature(&f)) {
+        if (generic) {
+            m_actx.types().popTemplateParamScope();
+        }
         return;
     }
     enterScope(f);
@@ -484,33 +509,13 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
         }
     }
 
-    // MatchStmt: scrutinee вычисляется один раз во временную const-переменную. Временную создаёт
-    // СЕМАНТИКА (инвариант «временные — уровень анализатора»): синтезируется const VarDecl
-    // `_matchN := <m_value>;` (тип из exprType → VarDecl::inferredType), m_value заменяется
-    // ссылкой на неё (Ident _matchN). Транспилятор эмитит её как обычный VarDecl и читает тип для
-    // выбора switch/enum/if. (Создаёт семантика, а не lowering, т.к. только у неё есть тип значения.)
+    // MatchStmt: подготовка (scrutinee-временная, планы type-ветвей, биндинги) выполняется в
+    // doBranch ДО анализа тел ветвей; сюда попадает только путь без doBranch (fallback).
     if (self->kind() == ParserToken::Kind::MatchingStmt) {
         auto& match = static_cast<MatchStmt&>(*self);
-        if (match.m_value) {
-            const TypeId vt = m_actx.facts().exprType(*match.m_value);
-            const std::string tmpName = "_match" + std::to_string(m_actx.state().nextMatchTempId());
-            auto tmp = std::make_shared<VarDecl>(tmpName, nullptr, std::move(match.m_value));
-            if (vt != INVALID_TYPE_ID) {
-                tmp->inferredType = QualType::fromTypeId(vt).withoutInferred();
-            }
-            if (const auto ro = m_actx.ctx().attrs().lookup(attr::Const); ro.has_value()) {
-                tmp->addAttr(*ro); // const-временная (как '^' на имени)
-            }
-            match.m_tempDecl = tmp;
-            match.m_value = std::make_shared<IdentName>(tmpName);
+        if (!match.m_tempDecl) {
+            prepareMatchAnalysis(match);
         }
-        // Атрибут @[matcher("fn")]: переопределение функции сравнения (по значению). Проверяем
-        // имя функции-предиката и совместимость оператора match (не type-match).
-        analyzeMatchMatcher(match);
-        // Применимость '==' для value-шаблонов (без matcher/type-match) — до кодогена.
-        analyzeMatchPatterns(match);
-        // Type-ветви (`~`/`~~`/`~~~`): статическая свёртка через единый проектор требований.
-        analyzeMatchTypeBranches(match);
     }
 
     // ReturnStmt: hoist возвращаемого значения в const-временную `trust_res_N` (для пост-условий:

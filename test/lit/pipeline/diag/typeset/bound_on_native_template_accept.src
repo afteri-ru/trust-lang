@@ -7,7 +7,7 @@
 f(r: Range<:Int32>): Void := { };
 g(r: Range<:Float64>): Void := { };
 @main(): Int32 := {
-    @return 0;
+    return 0;
 }
 # CHECK: trust::Range<int32_t>
 # CHECK: trust::Range<double>

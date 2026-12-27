@@ -14,5 +14,5 @@ MyMutex ::= %std::timed_mutex {
     y := *x;
     return :Int32(y);
 };
-# CHECK: trust::AccessShared<int32_t, trust::AccessMutex, MyMutex> x = trust::AccessShared<int32_t, trust::AccessMutex, MyMutex>::from_value_as(5);
-# CHECK: *(x.lock())
+# CHECK: trust::AccessShared<int32_t, trust::AccessMutex, MyMutex> x = trust::ref_from_value<trust::AccessShared<int32_t, trust::AccessMutex, MyMutex>>(5);
+# CHECK: *(trust::lock(x))

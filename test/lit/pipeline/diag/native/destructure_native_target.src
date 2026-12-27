@@ -4,6 +4,6 @@
 @main():Int32 := {
     t := (1, 2,):Tuple;
     %a, b := t;
-    @return 0;
+    return 0;
 };
 # CHECK: error: native name '%a' cannot be declared

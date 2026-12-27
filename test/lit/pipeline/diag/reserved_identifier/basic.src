@@ -8,9 +8,9 @@ _Foo := 1;
 bar__baz := 2;
 _ok := 3;
 _Type ::= :Int32;
-_Func(_Param:Int32):Int32 := { @return _Param; };
+_Func(_Param:Int32):Int32 := { return _Param; };
 MyEnum ::= (_Ea = 1, _oa = 2,):Enum;
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK-DAG: warning: identifier '_Foo' is reserved in C++
 # CHECK-DAG: warning: identifier 'bar__baz' is reserved in C++

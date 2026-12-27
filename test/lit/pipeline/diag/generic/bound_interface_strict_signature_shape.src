@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Строгая интерфейсная граница (`<~~`): ФОРМА сигнатуры метода входит в требование —
+# variadic-метод не удовлетворяет фиксированному требованию (единое сравнение формы
+# `signatureShapesEqual`, types/call/function_type_match.hpp).
+:IView ::= :Class{ v(x:Int32):Int32 := { return x; }; };
+:Cand ::= :Class{ v(x:Int32, ...):Int32 := { return x; }; };
+<T <~~ :IView> call(x:T):Int32 := { return x.v(1); };
+@main() := { c := :Cand(); a : Int32 := call(c); return 0; }
+
+# CHECK: error: argument does not satisfy the bound of function 'call'

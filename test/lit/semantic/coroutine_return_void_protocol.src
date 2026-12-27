@@ -1,11 +1,11 @@
 # RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
 #
-# Пустая форма возврата (`@return;` -> co_return;) требует return_void у promise: она есть только
+# Пустая форма возврата (`return;` -> co_return;) требует return_void у promise: она есть только
 # у Void-специализации, поэтому в `AsyncTask<Int32>` это ошибка (не ошибка сборки артефакта).
 \std();
 
 @[coroutine@]  bad():AsyncTask<Int32> := {
-    @return;
+    return;
 };
 
 @main() := { print("x"); }

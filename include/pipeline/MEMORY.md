@@ -2,7 +2,7 @@
 
 > scope: include/pipeline (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-10
+> last_reviewed: 2026-12-23
 > review_period: 30
 
 ## Architecture
@@ -14,17 +14,9 @@ read-model) → Optimize → Finalize → Backends (`BACKEND_STAGE_LIST`). Ор�
 реализации НЕ содержит. Прогон — `RunRequest` → `PipelineResult`; файлы артефактов пишет только
 `Pipeline` и только по непустому target-пути (пустой — артефакт в памяти, LSP/playground). Сборку/линковку
 C++ `pipeline` НЕ выполняет: он производит `.cppt`/`.hppt`, а `toolchain` вызывает `builddriver`
-(E20/R34). Публичный API — `pipeline.hpp` (umbrella), `cli.hpp`, `commands.hpp`.
+([toolchain.outside-pipeline]/[component.acyclic-graph]). Публичный API — `pipeline.hpp` (umbrella), `cli.hpp`, `commands.hpp`.
 
-| internal-подкаталог | ответственность |
-|---|---|
-| `pipeline/backend/` | контракт стадий + реализации (C++/SMT/Verify), emit/checks |
-| `pipeline/cli/`, `pipeline/commands/` | разбор argv, use-case команды поверх `Pipeline` |
-| `pipeline/dsl/` | DSL-макросы, эффективные keywords |
-| `pipeline/modules/` | модульные юниты; один `.hppt` + один `.cppt` на ПАКЕТ компиляции (program `<stem>`, stdlib `stdlib`) |
-| `pipeline/paths/` | расчёт путей build-каталога и артефактов |
-| `pipeline/run/` | `RunRequest`/`PipelineResult`, фазы, оркестратор, single-file, LSP-режим |
-| `pipeline/sourcemap/` | сохранение `.cppt` + встраивание source-map, ELF-секции |
+Подкаталоги `pipeline/*/` несут свои `MEMORY.md`; раскладка публичного API — `pipeline.hpp` (umbrella).
 
 ## Facts and invariants
 
@@ -32,23 +24,24 @@ C++ `pipeline` НЕ выполняет: он производит `.cppt`/`.hppt
   интерфейсы и определения модулей по ПАКЕТАМ — program (main + пользовательские модули: `<stem>.hppt`/
   `<stem>.cppt`) и stdlib (все stdlib-модули: `stdlib.hppt`/`stdlib.cppt`). Признак пакета — `ModuleLoader::isStdlibModule`.
   Тела пользовательских модулей дописываются в ГЛАВНЫЙ индекс (`m_program_cppt_idx`, эмитируется backend-стадией
-  с `CppTarget::deferSave`), запись — одна (`saveCppAndEmbedSourceMap` + `buildProgramRecord`); stdlib-тела —
+  с `CppTarget::deferSave`), запись — одна (`saveCppAndEmbedSourceMap` с host-подготовленными
+  record/args в `CppTarget`); stdlib-тела —
   в `stdlib.cppt`. Заголовки агрегируются из проекций модулей, порядок — ОБРАТНЫЙ загрузке (зависимости раньше
   зависимых); заголовок main эмитится из HIR ПРОГОНА и с ТОЙ ЖЕ таблицей представлений, что `.cppt` (иначе
-  рассинхрон C++-типа спец. параметра). Сайты импорта включают заголовок ТОЛЬКО кросс-пакетно
-  (внутри пакета — без `#include`). Сборка (`builddriver`/`SRC`/`SRC_MODULES`) и LSP читают `ModuleOutputs`.
-- **⚠ Провайдер-гейт на уровне ВКЛЮЧЕНИЯ (stdlib):** `projectModuleHeader(..., suppressedDecls)` НЕ публикует
+  рассинхрон C++-типа спец. параметра). Сайты импорта включают заголовок ТОЛЬКО кросс-пакетно;
+  собственный `.cppt` пакета начинается с `#include "<pkg>.hppt"`. Сборка (`builddriver`/`SRC`/`SRC_MODULES`) и LSP читают `ModuleOutputs`.
+- **⚠ Провайдер-гейт на уровне ВКЛЮЧЕНИЯ (stdlib):** C++-проекция заголовка с `suppressedDecls` НЕ публикует
   объявление типа stdlib-модуля, если тип не используется программой; подавленный узел остаётся в
   `publishedDeclarations` (его `.cppt`-тело не повторяется, `isPublishedByHeader`), но НЕ идёт в
-  `headerNodes`/`headerDeclIds` — значит его `@[include]`/C++-класс не эмитятся. Множество
+  `headerNodes`/`headerDeclIds` — значит его `@[include@]`/C++-класс не эмитятся. Множество
   `suppressedDecls` вычисляет `generateModuleOutputs` (`computeSuppressedStdlibDecls`): SEED — типы из HIR
   програмного пакета (`collectTypesInAst`, публичный API `semantic/analysis_api.hpp`), замыкание по
   `forEachTypeChild` до неподвижной точки. Так c++17-зависимые builtin-носители (`builtin/bignum`/`rational`)
-  не просачиваются в агрегированный заголовок, пока их тип не использован (R37/R47); заголовок наследования
+  не просачиваются в агрегированный заголовок, пока их тип не использован ([target.facts-owner]/[target.executability]); заголовок наследования
   на использование берёт сам `.cppt` программы.
 - **⚠ Активный пул строк прогона — на всё время жизни `Pipeline`** (`m_stringsScope`, включая ctor и
   `loadDslMacros` вне `run`): тексты/доки прогона принадлежат `Context::strings()`, процессный пул не
-  задействован (E9).
+  задействован ([pipeline.process-owner]).
 - **⚠ Единый источник порядка фаз — `PIPELINE_PHASE_LIST`** (как `BACKEND_STAGE_LIST` для бэкендов);
   `FrontendSteps` — публичный ЗАПРОС (биты), не описание порядка. Гейты остановки фронтенда владеют
   фазы (детали — `run/MEMORY.md`).
@@ -66,9 +59,10 @@ C++ `pipeline` НЕ выполняет: он производит `.cppt`/`.hppt
   `tryRunCached` (ELF-секция `.debug_trust_hash`, драйвер `builddriver`). Персистентная сериализация
   интерфейсов (P3) не реализуется.
 - **⚠ Артефакты стадий публикует оркестратор:** `backend::StageOutputs` — value-контракт (`cpp`/`llvm`/`smt`);
-  `PipelineResult` получает артефакты переносом из него после конвейера (R12/R39).
+  `PipelineResult` владеет им полем `artifacts` (композиция, не копирование полей); стадия не знает про
+  `PipelineResult` ([layer.owner-transfer]/[backend.no-reanalysis]).
 - **⚠ Декомпозиция:** `pipeline.hpp` — только value-типы + forward declarations; встраиваемые ассеты —
-  байтовые массивы (`.inc` из `cmake/embed_assets.cmake`), стандартный C++ (R47).
+  байтовые массивы (`.inc` из `cmake/embed_assets.cmake`), стандартный C++ ([target.executability]).
 - **⚠ Компилятор C++ и build-каталог драйвера (I-02/P-09/I-01):** при отсутствии `--compiler` компилятор
   выбирается АВТОВЫБОРОМ (`$CXX`/`$TRUST_CXX` → запечённый компилятор toolchain, если существует → PATH
   `clang++`/`g++`/`c++` → версии `clang++-N`/`g++-N`; `pip/cli/cli.cpp::resolveCppCompiler`). Пустой
@@ -77,9 +71,9 @@ C++ `pipeline` НЕ выполняет: он производит `.cppt`/`.hppt
   дерево исходников откатывается в записываемый кэш (`utils::resolveCacheDir`, без `terminate`).
 - **Тестовая лента (pipeline):** e2e-тесты, компилирующие реальный C++, двухфазны — лёгкая `--emit-cpp`
   + `%FileCheck` (всегда) и тяжёлая compile+link+run, гейтится `%run-if-full` (`TRUST_LIT_FULL`). Сам `pipeline`
-  C++ не компилирует (E20/R34); тяжёлую фазу выполняет `toolchain`.
+  C++ не компилирует ([toolchain.outside-pipeline]/[component.acyclic-graph]); тяжёлую фазу выполняет `toolchain`.
 
 ## Relations
 
 - `semantic`, `transpiler`, `ir`, `solver`, `module_loader`, `symbols`, `driver`, `package`, `formatter`;
-  диспетчеризация команд — `trustc.cpp`. НЕ зависит от `toolchain` (E20/R34). Детали — `run|backend|modules`.
+  диспетчеризация команд — `trustc.cpp`. НЕ зависит от `toolchain` ([toolchain.outside-pipeline]/[component.acyclic-graph]). Детали — `run|backend|modules`.

@@ -3,9 +3,9 @@
 # Захват приёмника `$0` в лямбду не поддерживается: явная диагностика.
 Rec ::= :Struct {
     f():Int32 := {
-        g := [$0]() : Int32 { @return 0; };
-        @return 0;
+        g := [$0]() : Int32 { return 0; };
+        return 0;
     };
 };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: error: capturing the receiver ('$0') in a lambda is not supported

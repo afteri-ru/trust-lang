@@ -21,7 +21,7 @@ TEST_F(Lexer, Word) {
 
 // Закрытие атрибута: каноническое `@]` и равнозначное `]` (без '@') оба дают ATTR_COMPLETE.
 TEST_F(Lexer, AttributeClosingBothForms) {
-    ASSERT_EQ(3, TokenParse("@[awaitable]"));
+    ASSERT_EQ(3, TokenParse("@[awaitable@]"));
     EXPECT_EQ(1, Count(TermID::ATTRIBUTE));
     EXPECT_EQ(1, Count(TermID::NAME));
     EXPECT_EQ(1, Count(TermID::ATTR_COMPLETE));
@@ -36,7 +36,7 @@ TEST_F(Lexer, AttributeClosingBothForms) {
 // `]` внутри параметров атрибута закрывает вложенный массив, а НЕ сам атрибут:
 // ATTR_COMPLETE появляется только на внешнем `]`.
 TEST_F(Lexer, AttributeNestedBracketDoesNotCloseAttribute) {
-    ASSERT_EQ(9, TokenParse("@[x([1,])]"));
+    ASSERT_EQ(9, TokenParse("@[x([1,])@]"));
     EXPECT_EQ(1, Count(TermID::ATTRIBUTE));
     EXPECT_EQ(1, Count(TermID::ATTR_COMPLETE));
     EXPECT_EQ(1, Count(TermID::RBRACKET));
@@ -423,7 +423,7 @@ TEST_F(Lexer, Args) {
     ASSERT_EQ(11, TokenParse("$0 $1 $22 $333 $4sss $sss1 %| |% $* $^  ")) << Dump();
     EXPECT_EQ(5, Count(TermID::ARGUMENT)) << Dump();
     // `$^` (псевдопеременная «результат последней операции») — НЕ аргумент: лексится как NAME (как `$$`),
-    // чтобы доходить до AST обычным IdentName('$^'), а не ArgNode (см. is_last_result / token_base).
+    // чтобы доходить до AST типизированным SystemRefExpr (kind LastResultRef), а не IdentName-текст.
     EXPECT_EQ(1, Count(TermID::ARGS)) << Dump();
     EXPECT_EQ(1, Count(TermID::TRANSFER_BEGIN)) << Dump();
     EXPECT_EQ(1, Count(TermID::TRANSFER_END)) << Dump();

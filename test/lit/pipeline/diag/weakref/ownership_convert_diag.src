@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Явные операции смены вида владения применимы только к своей оси: `to_shared` требует
+# `unique`, `to_unique` требует `shared`; неявная конверсия между осями по-прежнему запрещена.
+\mem();
+@main():Int32 := {
+    s : @[reftype("shared")@] Int32 := 5;
+    u : @[reftype("unique")@] Int32 := 6;
+    bad1 := to_shared(s);
+    bad2 := to_unique(u);
+    bad3 : @[reftype("unique")@] Int32 := s;
+    return 0;
+}
+# CHECK: error: ownership promotion 'to_shared' requires a unique operand; got 'shared<Int32>'
+# CHECK: error: ownership demotion 'to_unique' requires a shared operand; got 'unique<Int32>'
+# CHECK: error: reference ownership mismatch: cannot assign 'shared<Int32>' to 'unique<Int32>'

@@ -10,7 +10,7 @@
 
 //--- main.src
 \facade();
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- facade.src
 \facade {
@@ -21,7 +21,7 @@
 //--- lib.src
 \lib;
 ns:: {
-    g():Int32 := { @return 1; };
+    g():Int32 := { return 1; };
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

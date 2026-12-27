@@ -12,14 +12,14 @@
 namespace trust::optimize {
 
 void materializeGroup(const FunctionGroup& group, FunctionDecision& decision, representation::RepresentationTable& representations) {
-    // Базовая запись — на КАЖДЫЙ узел функции (у каждого свой `ArgNode`-слот).
+    // Базовая запись — на КАЖДЫЙ узел функции (у каждого свой `Parameter`-слот).
     for (const FuncDecl* node : group.nodes()) {
         for (const SlotDecision& slot : decision.slots) {
             const std::optional<TypeId> representation = slot.representation();
             if (!representation.has_value()) {
                 continue;
             }
-            const ArgNode* arg = ast::parameterAt(*node, slot.position);
+            const Parameter* arg = ast::parameterAt(*node, slot.position);
             EXPECT(arg != nullptr && "nodes of one function must share parameter positions");
             representations.add(arg, *representation);
         }
@@ -38,7 +38,7 @@ void materializeGroup(const FunctionGroup& group, FunctionDecision& decision, re
         }
     }
     // Единицы пишутся ДО адресации сайтов: `addSiteUnit` проверяет «функция имеет единицы,
-    // номер в диапазоне» в точке записи (R13), а не читатель.
+    // номер в диапазоне» в точке записи ([write-point-check]), а не читатель.
     for (DecisionUnit& unit : decision.units) {
         representations.addSpecialization(canonical, std::move(unit.unit));
     }

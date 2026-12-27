@@ -10,7 +10,7 @@
 <T...> StdTuple ::- %std::tuple<T...> { };
 
 <T...> makeStdTuple(xs: T...): StdTuple<T...> := %std::make_tuple...;
-<T...> count(xs: T...): Int32 := { @return 0; };
+<T...> count(xs: T...): Int32 := { return 0; };
 
 @main():Int32 := {
     t0 := makeStdTuple();
@@ -19,7 +19,7 @@
     r0 := count();
     r1 := count(1:Int32);
     r2 := count(1:Int32, 2:Int32);
-    if (r0 + r1 + r2 == 0) { @return 0; } else { @return 1; };
+    if (r0 + r1 + r2 == 0) { return 0; } else { return 1; };
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -1,4 +1,4 @@
-// Целевой кодек C++-имени оператора (R37/R5): единственный владелец C++-написания перегружаемого
+// Целевой кодек C++-имени оператора ([target.facts-owner]/[fact.canonicalizer]): единственный владелец C++-написания перегружаемого
 // оператора. Генерации суффиксов/манглинга имён здесь нет: C++-имена различает C++-ABI.
 #include "target/target.hpp"
 #include "utils/error.hpp"
@@ -37,7 +37,8 @@ namespace {
     O(spell::kEqExact, "_eqexact_", "", "==")      \
     O(spell::kNeExact, "_neexact_", "", "!=")      \
     O(spell::kAppend, "_appenditem_", "", "")      \
-    O(spell::kSetItem, "_setitem_", "", "")
+    O(spell::kSetItem, "_setitem_", "", "")        \
+    O(spell::kMember, "_dot_", "", "")
 
 struct CppOpRow {
     std::string_view symbol;

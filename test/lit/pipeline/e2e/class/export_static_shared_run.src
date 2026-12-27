@@ -16,12 +16,12 @@ Point ::= :Class {
 
 @main():Int32 := {
     @print("ok\n");
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run).
 
 # GEN: visibility("default")
-# GEN: Shared<int32_t> Point::S = trust::shared_wrap<int32_t>(41)
+# GEN: std::shared_ptr<int32_t> Point::S = trust::ref_from_value<std::shared_ptr<int32_t>>(41)
 # CHECK: ok

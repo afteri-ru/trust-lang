@@ -8,11 +8,11 @@
 
 //--- main.src
 \lib(f);
-@main():Int32 := { @return LIBVAL; };
+@main():Int32 := { return LIBVAL; };
 
 //--- lib.src
 \lib;
 @@ LIBVAL @@ 7 @@@@;
-f():Int32 := { @return LIBVAL; };
+f():Int32 := { return LIBVAL; };
 
 # CHECK: error: undefined name 'LIBVAL'

@@ -18,7 +18,7 @@ _eq_(a: D, b: D): Bool := { return true; };
     a : D := :D();
     b : D := :D();
     @print("result={}\n", a == b);
-    @return 0;
+    return 0;
 }
 
 # GEN: object_conversion_free_wins_main_(

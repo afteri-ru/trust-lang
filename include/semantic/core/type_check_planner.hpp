@@ -8,6 +8,7 @@
 #include "location/location.hpp"
 #include "types/call.hpp"
 
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -30,6 +31,9 @@ struct TypeCheckRequest {
     TypeCheckPatternForm form{TypeCheckPatternForm::kType};
     std::span<const MemberRequirementTag> literalRequirements{};
     std::string_view operatorSpelling{};
+    std::optional<RefType> sourceRef{}; ///< вид ссылки ИСХОДНОГО операнда (ptr/shared → своя форма проверки)
+    bool sourceGuarded{false};          ///< исходный операнд — синхронизированная (guarded) ссылка (policy/impl)
+    bool sourcePointeeConst{false};     ///< исходный операнд — ссылка с pointee-const (шаблон даункаста `const T`)
 };
 
 struct TypeCheckDecision {

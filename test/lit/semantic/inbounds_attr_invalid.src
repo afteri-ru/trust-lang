@@ -1,23 +1,23 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
 #
-# @[inbounds] — opt-out проверки границ индексного оператора `[]`; применим ТОЛЬКО к индексному
+# @[inbounds@] — opt-out проверки границ индексного оператора `[]`; применим ТОЛЬКО к индексному
 # доступу Array/Str (где рантайм проверяет диапазон через trust::seq_at). На объявлении/типе, на
 # срезе `a[i..j]` и на бинарном/префиксном операторе — явная ошибка (не тихий игнор).
-# Атрибут перед оператором ставится ПОСЛЕ левого операнда и ДО оператора (`a @[attr] <op> b`);
+# Атрибут перед оператором ставится ПОСЛЕ левого операнда и ДО оператора (`a @[attr@] <op> b`);
 # на «голом имени» слева разрешение конфликта выбирает индекс-атрибут, поэтому бинарный/префиксный
-# требует скобок — `(a) @[attr] + b`.
+# требует скобок — `(a) @[attr@] + b`.
 \std();
 
-@[inbounds] x := 1;
+@[inbounds@] x := 1;
 
 arr := [10,20,30,];
-s := arr @[inbounds] [0..2];
+s := arr @[inbounds@] [0..2];
 
-b := (x) @[inbounds] + 2;
-c := @[inbounds] -x;
+b := (x) @[inbounds@] + 2;
+c := @[inbounds@] -x;
 
-# CHECK: error: attribute '@[inbounds]' does not apply to a variable declaration
-# CHECK: error: '@[inbounds]' has no effect on a range slice 'a[i..j]'
-# CHECK: error: '@[inbounds]' applies only to the index operator '[]'; it has no effect on operator '+'
-# CHECK: error: '@[inbounds]' applies only to the index operator '[]'; it has no effect on operator '-'
+# CHECK: error: attribute '@[inbounds@]' does not apply to a variable declaration
+# CHECK: error: '@[inbounds@]' has no effect on a range slice 'a[i..j]'
+# CHECK: error: '@[inbounds@]' applies only to the index operator '[]'; it has no effect on operator '+'
+# CHECK: error: '@[inbounds@]' applies only to the index operator '[]'; it has no effect on operator '-'
 

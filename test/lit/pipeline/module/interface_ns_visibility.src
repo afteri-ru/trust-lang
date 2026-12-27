@@ -7,12 +7,12 @@
 
 //--- main.src
 \lib();
-@main():Int32 := { @return f() - 7; };
+@main():Int32 := { return f() - 7; };
 
 //--- lib.src
 \lib;
 ns:: {
-    f():Int32 := { @return 7; };
+    f():Int32 := { return 7; };
 };
 
 # CHECK: error: undefined name 'f'

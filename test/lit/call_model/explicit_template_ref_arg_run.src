@@ -1,0 +1,21 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir2 && mkdir -p $TD
+# RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
+# RUN: %run-if-full '$TD/app > %t.out && %FileCheck %s <%t.out'
+#
+# [fact.single-derivation]: позиция аргумента в явном template-вызове `:f<:T>(x)` собирается тем же
+# проектором (`makeCallArgSite`), что и обычный вызов: нативная ссылка `ref<T>` разворачивается к pointee.
+\std();
+<T> first(x: @[reftype("ref")@] T): T := { return x; };
+@main(): Int32 := {
+    v : Int32 := 41;
+    a := first(v);
+    b : Int32 := :first<:Int32>(v);
+    @print("{} {}\n", a, b);
+    return 0;
+};
+
+# GEN: first(
+# GEN: first<int32_t>(
+# CHECK: 41 41

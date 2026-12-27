@@ -39,7 +39,7 @@ TEST_F(TrustLspTest, StaleHeaderMappingIsDroppedAfterReanalysis) {
     EXPECT_TRUE(resp["result"].is_null()) << resp.dump();
 }
 
-// R40: заголовок модуля `<enc>.hppt` — артефакт общей карты исходников; навигация ИЗ ЗАГОЛОВКА
+// [artifacts.source-map]: заголовок модуля `<enc>.hppt` — артефакт общей карты исходников; навигация ИЗ ЗАГОЛОВКА
 // в `.src` владельца обязана работать (это LSP-кейс требования, а не только наличие файла).
 TEST_F(TrustLspTest, DefinitionFromModuleHeaderResolvesInModuleSource) {
     const std::string libPath = tmpDir + "/lib.src";

@@ -51,7 +51,7 @@ class DocumentManager {
         log_ = std::move(log);
     }
 
-    /// Единственная точка записи кэшей (R1): кэши принадлежат DocumentManager, сервисы не мутируют их
+    /// Единственная точка записи кэшей ([fact.owner]): кэши принадлежат DocumentManager, сервисы не мутируют их
     /// напрямую. Чтение — const-аксессоры ниже.
     void putSource(std::string trustFilePath, CachedSource source);
     void putReverseMapping(std::string generatedFilePath, std::string trustFilePath);

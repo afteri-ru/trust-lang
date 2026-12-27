@@ -8,7 +8,7 @@
 //--- main.src
 \main;
 \a();
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- a.src
 \a;

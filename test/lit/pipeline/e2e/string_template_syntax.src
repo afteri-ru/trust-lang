@@ -11,7 +11,7 @@ c: Str<Char16> := u"utf16";
 
 @main(): Int32 := {
     a2: Str<Char> := a;
-    @return 0;
+    return 0;
 };
 # CHECK: trust::TString<char, std::allocator<char>> a = "byte";
 # CHECK: trust::TString<char8_t, std::allocator<char8_t>> b = u8"utf8";

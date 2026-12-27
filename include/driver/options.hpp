@@ -104,16 +104,16 @@ struct PipelineOpts {
     std::string compiler;
     std::string compiler_options;
     /// `--target-device=<cpu|gpu>`: целевое устройство исполнения сгенерированного кода. Значение —
-    /// нейтральная опция драйвера; ЦЕЛЕВОЙ факт живёт в `TargetInfo` (R37). Пусто = default `cpu`.
+    /// нейтральная опция драйвера; ЦЕЛЕВОЙ факт живёт в `TargetInfo` ([target.facts-owner]). Пусто = default `cpu`.
     std::string target_device;
     /// `--target=<triple>`: целевая платформа. Нейтральная опция драйвера; ЦЕЛЕВОЙ факт живёт
-    /// в `TargetInfo::triple` (R37/E20). Пусто = хост.
+    /// в `TargetInfo::triple` ([target.facts-owner]/[toolchain.outside-pipeline]). Пусто = хост.
     std::string target_triple;
     /// `--backend=cpp|llvm`: выбор бэкенда кодогенерации (нейтральная опция драйвера).
     /// Пусто/`cpp` — C++-бэкенд (default); `llvm` — нативный LLVM-бэкенд.
     std::string backend = "cpp";
     /// `--cpp-standard=<c++NN>`: стандарт целевого C++. Нейтральная опция драйвера; ЦЕЛЕВОЙ факт
-    /// живёт в `TargetInfo::cpp_standard` (R37/E20). Пусто = default (`kDefaultCppStandard`).
+    /// живёт в `TargetInfo::cpp_standard` ([target.facts-owner]/[toolchain.outside-pipeline]). Пусто = default (`kDefaultCppStandard`).
     std::string cpp_standard;
     CompileMode compile_mode = CompileMode::Executable;
     RuntimeLink runtime_link = RuntimeLink::Static;
@@ -132,13 +132,13 @@ struct PipelineOpts {
     std::string stack_check_functions;
     /// `--verify=<mode>` (сейчас: all); пусто = не передана.
     std::string verify;
-    /// `--noop-backend`: внутренний триггер стаб-стадии бэкенда (R37) — доказательство
+    /// `--noop-backend`: внутренний триггер стаб-стадии бэкенда ([target.facts-owner]) — доказательство
     /// подключаемости бэкенда данными (строкой `BACKEND_STAGE_LIST`) без правок языковой модели.
     /// Не пользовательская опция.
     bool noop_backend = false;
     /// `-farg-type-derive` / `-fno-arg-type-derive`: выводить C++-тип неявно нетипизированного
     /// параметра из фактических типов аргументов на сайтах вызова (T1/T2/hot). `-fno-...` оставляет
-    /// обобщённую форму `trust::Any` во всех параметрах — A/B-вариант cross-check (R52).
+    /// обобщённую форму `trust::Any` во всех параметрах — A/B-вариант cross-check ([safety.observability]).
     /// Поведенческий флаг, не диагностика; внутренний (как `--noop-backend`).
     bool arg_type_derive = true;
     /// `-farg-type-limit=<any|variant|concrete>` — политика «не шире X» для вывода типа
@@ -184,6 +184,10 @@ struct PipelineOpts {
     bool comments = true;
     /// `-foverflow-check`/`-fno-overflow-check`: детекция знакового переполнения (+,-,* и +=,-=,*=).
     bool overflow_check = true;
+    /// `-fmacro-isolation`/`-fno-macro-isolation`: изоляция генерируемого C++ от C/C++-макросов
+    /// `@[include]`-заголовков (`#pragma push_macro`/`#undef`); выключение позволяет макросам
+    /// заголовков применяться к генерируемому коду.
+    bool macro_isolation = true;
     /// `-fruntime-type-info`/`-fno-runtime-type-info`: использовать рантайм-идентичность типа для
     /// динамических проверок (`~`); выключено — динамическая форма = ошибка компиляции.
     bool runtime_type_info = true;
@@ -196,8 +200,9 @@ struct PipelineOpts {
     /// не попадают; порядок нормализуется сортировкой.
     std::vector<std::string> codegen_args;
     /// `-fsourcemap`/`-fno-sourcemap`: управляет только встраиванием карты в `.cppt`
-    /// (сам `.mapt` пишется всегда).
-    bool embed_source_map = true;
+    /// (сам `.mapt` пишется всегда). По умолчанию выключено: embedded-карта нужна только
+    /// внешним потребителям (например trust-dap), а не trust-lsp (он работает с картой в памяти).
+    bool embed_source_map = false;
 
     /// `-ferror-limit=<N>`/`--error-limit=<N>`: предел ошибок (0 = без лимита). nullopt = не передана
     /// (DiagnosticEngine использует kDefaultErrorLimit).
@@ -207,7 +212,7 @@ struct PipelineOpts {
     /// Не codegen-опция: в кеш `--run` не входит.
     std::string diagnostics_format;
 
-    /// Дополнительные библиотеки линковки (`-l<name>`); объединяются с `@[link("имя")]` из кода.
+    /// Дополнительные библиотеки линковки (`-l<name>`); объединяются с `@[link("имя")@]` из кода.
     std::vector<std::string> link_libs_cli;
     /// Каталоги поиска библиотек (`-L<dir>`); пишутся в build.conf LDFLAGS.
     std::vector<std::string> link_dirs;

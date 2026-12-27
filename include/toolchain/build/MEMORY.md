@@ -2,7 +2,7 @@
 
 > scope: include/toolchain/build (+ src/toolchain/build)
 > role: persistent-memory
-> last_reviewed: 2026-12-12
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -20,7 +20,7 @@
 - **⚠ Стандарт C++ — только из контракта:** `BuildRequest::cppStandard` (из `TargetContract`);
   шаблон Makefile `-std` НЕ содержит.
 - **⚠ Линковка demand-driven:** `LinkPlan` строится из `[[link.headers]]` реально использованных
-  заголовков и `@[link(...)]`; `requires` транзитивен, цикл обрывается посещённым множеством;
+  заголовков и `@[link(...)@]`; `requires` транзитивен, цикл обрывается посещённым множеством;
   логическое имя без провайдера — системная `-l<name>`.
 - **⚠ stdlib в `<build>/stdlib` — ТОЛЬКО C++-слой (заголовки `include/**` + `trust.toml`):** тела модулей
   сведены в `stdlib.cppt`, а TrustLang-исходники загрузчик берёт из кэш-записи (`ensureStdlibCacheEntry`),
@@ -69,7 +69,7 @@
 ## Decisions
 
 - `kMakefileBuild` — шаблон Makefile (генерируется `cmake/generate_files.cmake` в
-  `_build/include/toolchain/makefile_build.hpp`); политика флагов — build.conf.
+  `_build/gen/toolchain/makefile_build.hpp`); политика флагов — build.conf.
 
 ## Relations
 

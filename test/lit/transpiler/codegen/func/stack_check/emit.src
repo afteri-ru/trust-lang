@@ -9,10 +9,10 @@
 
 \std();
 @[stack_check@]
-@func guard_limit(x:Int32):Int32 { x };
+func guard_limit(x:Int32):Int32 { x };
 
 @[stack_check(4096)@]
-@func guard_size(x:Int32):Int32 { x };
+func guard_size(x:Int32):Int32 { x };
 
 @main() := {
     @print("{} {}\n", guard_limit(1), guard_size(2));

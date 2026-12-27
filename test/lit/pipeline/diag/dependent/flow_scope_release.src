@@ -1,6 +1,6 @@
 # RUN: %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Flow: @[dependent]-представление вышло из области видимости -> мутация источника
+# Flow: @[dependent@]-представление вышло из области видимости -> мутация источника
 # после блока допустима (ScopeExit на всех путях).
 \std();
 @main() := {

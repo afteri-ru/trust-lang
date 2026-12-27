@@ -4,6 +4,6 @@
 # чему отнести и проверка была бы пропущена молча. Контракт остаётся оператором тела.
 f(x:Int32):Int32 trust_pre( x > 0 ) := {
     @{ invariant --> x > 0 @};
-    @return x;
+    return x;
 };
 # CHECK: error: loop invariant is not attached to a loop

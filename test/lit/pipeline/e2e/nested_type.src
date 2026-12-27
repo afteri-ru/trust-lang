@@ -8,14 +8,14 @@
 \std();
 :Expression ::= :Class{
   :Type ::= (NONE=0, BOOLEAN=1,):Enum;
-  pick():Type := { @return Type.BOOLEAN; };
-  show():Int32 := { @print("in-method={}\n", Type.BOOLEAN); @return 0; };
+  pick():Type := { return Type.BOOLEAN; };
+  show():Int32 := { @print("in-method={}\n", Type.BOOLEAN); return 0; };
 };
 @main():Int32 := {
   e := Expression();
   e.show();
   @print("{} {}\n", Expression::Type.NONE, e.pick());
-  @return 0;
+  return 0;
 }
 
 # GEN: nested_type_main_(

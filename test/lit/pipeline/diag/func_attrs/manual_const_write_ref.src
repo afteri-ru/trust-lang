@@ -11,8 +11,8 @@
     @[func_const@]
     set(): Int32 := {
         v = 1;
-        @return v;
+        return v;
     };
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

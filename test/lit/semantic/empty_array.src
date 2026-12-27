@@ -7,6 +7,6 @@
 
 @main():Int32 := {
     v : Vector<:Int32> := [,];
-    @return 0;
+    return 0;
 }
 # CHECK: std::vector<int32_t, std::allocator<int32_t>> v = std::vector<int32_t, std::allocator<int32_t>>{};

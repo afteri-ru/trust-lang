@@ -6,5 +6,5 @@
 trust_component(representation
     INTERFACE
     PUBLIC_HEADERS table.hpp
-    LINK_PUBLIC ast_lib types_lib utils_lib trust_include_dirs
+    LINK_PUBLIC ast_lib types_lib utils_lib trust_contract_include_dirs
 )

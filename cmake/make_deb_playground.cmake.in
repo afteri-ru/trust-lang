@@ -1,0 +1,200 @@
+# cmake/make_deb_playground.cmake.in
+# Build-time script (run via `cmake -P` by the `deb` target) for the separate trust-playground package.
+# Ships trust-playground (executor mode is the default; the binary itself lives in the shared versioned
+# directory owned by the layout: cmake/dist_layout.cmake), its systemd unit, the /etc config (conffile)
+# and the maintainer scripts that create the service user and manage the /usr/bin alternative.
+# Depends on the toolchain package (trust-lsp + runtime libraries).
+#
+# Debian/Ubuntu conventions used here:
+#   - unit belongs to the package: /usr/lib/systemd/system/trust-playground.service
+#     (/etc/systemd/system is for admin overrides);
+#   - config is a conffile in /etc/trust-playground/trust-playground.conf (0640 root:trust-playground);
+#   - service is NOT enabled on install: it needs an operator-supplied token (worker.token), so the
+#     admin sets it and runs `systemctl enable --now trust-playground` (no restart-loop out of the box).
+
+set(_name "@TRUST_PKG_PLAYGROUND_NAME@")
+set(_stem "@TRUST_PKG_PLAYGROUND_DEB_STEM@")
+set(_root "@CMAKE_BINARY_DIR@/deb/${_stem}")
+set(_deb "@TRUST_PKG_PLAYGROUND_DEB@")
+set(_service_user "trust-playground")
+set(_service_config "/etc/trust-playground/trust-playground.conf")
+set(_service_workdir "/var/lib/trust-playground")
+
+file(REMOVE_RECURSE "${_root}")
+file(MAKE_DIRECTORY "${_root}/DEBIAN")
+
+# dpkg-shlibdeps requires a debian/control in its working directory. It must live
+# OUTSIDE the package tree (dpkg-deb only excludes the uppercase DEBIAN dir).
+set(_shlibs_dir "@CMAKE_BINARY_DIR@/deb/${_stem}.shlibs")
+file(REMOVE_RECURSE "${_shlibs_dir}")
+file(MAKE_DIRECTORY "${_shlibs_dir}/debian")
+file(WRITE "${_shlibs_dir}/debian/control" "Source: trust-lang\nBinary: trust-playground\n")
+
+# -- Payload of this package (SINGLE OWNER of the layout: cmake/dist_layout.cmake) --
+include("@CMAKE_BINARY_DIR@/cmake/dist_layout.cmake")
+trust_stage_dist_tree("@CMAKE_BINARY_DIR@" "${_root}/usr" playground)
+
+# -- systemd unit (generated from the single source template) --
+set(_unit_src "@CMAKE_SOURCE_DIR@/src/playground/deploy/trust-playground.service.in")
+if(NOT EXISTS "${_unit_src}")
+    message(FATAL_ERROR "playground package: unit template missing: ${_unit_src}")
+endif()
+file(READ "${_unit_src}" _unit)
+# The template placeholders are at-delimited (configure_file @ONLY would strip a literal
+# at-placeholder in this .in file), so assemble the tokens from a variable at run time.
+set(_at "@")
+string(REPLACE "${_at}USER${_at}" "${_service_user}" _unit "${_unit}")
+string(REPLACE "${_at}WORKDIR${_at}" "${_service_workdir}" _unit "${_unit}")
+string(REPLACE "${_at}BIN${_at}" "/usr/bin/trust-playground" _unit "${_unit}")
+string(REPLACE "${_at}CONFIG${_at}" "${_service_config}" _unit "${_unit}")
+file(MAKE_DIRECTORY "${_root}/usr/lib/systemd/system")
+file(WRITE "${_root}/usr/lib/systemd/system/trust-playground.service" "${_unit}")
+file(CHMOD "${_root}/usr/lib/systemd/system/trust-playground.service"
+     PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
+
+# -- Config conffile in /etc (defaults for the executor mode; token is filled by the admin) --
+file(MAKE_DIRECTORY "${_root}/etc/trust-playground")
+file(WRITE "${_root}${_service_config}" "# trust-playground (режим по умолчанию - узел-исполнитель).
+# Заполните worker.token (64 hex) и запустите:
+#   systemctl enable --now trust-playground
+worker.playground_url=https://playground.trust-lang.net
+worker.token=
+worker.lsp_bin=/usr/bin/trust-lsp
+worker.max_parallel=4
+worker.max_memory_mb=512
+worker.max_output_kb=2048
+worker.job_timeout=30
+worker.poll_interval_ms=200
+worker.project_dir=${_service_workdir}
+")
+file(CHMOD "${_root}${_service_config}"
+     PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ)
+file(WRITE "${_root}/DEBIAN/conffiles" "${_service_config}\n")
+
+# -- Package documentation directory (Debian policy §12.5: a REAL directory, not a symlink) --
+# The license text is shipped by the toolchain package (trust-lang-<major>); the service package
+# carries only its own README.md (no duplicate license copy).
+file(MAKE_DIRECTORY "${_root}/usr/share/doc/${_name}")
+file(COPY "@CMAKE_SOURCE_DIR@/src/playground/deploy/README.md"
+     DESTINATION "${_root}/usr/share/doc/${_name}")
+file(CHMOD "${_root}/usr/share/doc/${_name}/README.md"
+     PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
+
+# -- Maintainer scripts --
+set(_postinst "#!/bin/sh\nset -e\n")
+string(APPEND _postinst
+    "if ! getent group trust-playground >/dev/null 2>&1; then\n"
+    "    addgroup --system trust-playground\n"
+    "fi\n"
+    "if ! id trust-playground >/dev/null 2>&1; then\n"
+    "    adduser --system --no-create-home --home ${_service_workdir} --ingroup trust-playground --gecos \"Trust playground service\" trust-playground\n"
+    "fi\n"
+    "install -d -m 0750 -o trust-playground -g trust-playground ${_service_workdir}\n"
+    "chown root:trust-playground ${_service_config}\n"
+    "chmod 0640 ${_service_config}\n"
+    "update-alternatives --install \"/usr/bin/trust-playground\" \"trust-playground\" \"/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trust-playground\" @TRUST_PKG_ALT_PRIORITY@\n"
+    "if [ -d /run/systemd/system ]; then\n"
+    "    systemctl daemon-reload || true\n"
+    "fi\n")
+file(WRITE "${_root}/DEBIAN/postinst" "${_postinst}")
+
+set(_prerm "#!/bin/sh\nset -e\n")
+string(APPEND _prerm "if [ \"$1\" = remove ] || [ \"$1\" = deconfigure ]; then\n")
+string(APPEND _prerm
+    "    if [ -d /run/systemd/system ]; then\n"
+    "        systemctl stop trust-playground >/dev/null 2>&1 || true\n"
+    "        systemctl disable trust-playground >/dev/null 2>&1 || true\n"
+    "    fi\n"
+    "    update-alternatives --remove \"trust-playground\" \"/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trust-playground\"\n"
+    "fi\n")
+file(WRITE "${_root}/DEBIAN/prerm" "${_prerm}")
+
+set(_postrm "#!/bin/sh\nset -e\n")
+string(APPEND _postrm
+    "if [ \"$1\" = purge ]; then\n"
+    "    rm -rf ${_service_workdir}\n"
+    "    deluser --system trust-playground >/dev/null 2>&1 || true\n"
+    "    delgroup --system trust-playground >/dev/null 2>&1 || true\n"
+    "fi\n")
+file(WRITE "${_root}/DEBIAN/postrm" "${_postrm}")
+
+foreach(_script postinst prerm postrm)
+    file(CHMOD "${_root}/DEBIAN/${_script}"
+         PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+endforeach()
+
+# Ensure the executable carries the executable bit inside the package.
+file(CHMOD "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trust-playground"
+     PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
+                 GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+
+# -- Shared-library dependencies (Depends) computed from the shipped executable --
+execute_process(
+    COMMAND "@DPKG_SHLIBDEPS_EXECUTABLE@" -O "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trust-playground"
+    WORKING_DIRECTORY "${_shlibs_dir}"
+    OUTPUT_VARIABLE _shlibs_out
+    ERROR_VARIABLE _shlibs_err
+    RESULT_VARIABLE _shlibs_res
+)
+if(NOT _shlibs_res EQUAL 0)
+    message(FATAL_ERROR "dpkg-shlibdeps failed to resolve trust-playground dependencies: ${_shlibs_err}")
+endif()
+string(REGEX REPLACE "^shlibs:Depends=" "" _deps "${_shlibs_out}")
+string(STRIP "${_deps}" _deps)
+if(_deps STREQUAL "")
+    message(FATAL_ERROR "dpkg-shlibdeps returned no dependencies for trust-playground")
+endif()
+set(_deps "trust-lang-@TRUST_VERSION_MAJOR@ (= @TRUST_DEB_VERSION@), ${_deps}")
+
+# -- Installed size (KiB) --
+execute_process(COMMAND du -sk "${_root}/usr" OUTPUT_VARIABLE _du_usr)
+execute_process(COMMAND du -sk "${_root}/etc" OUTPUT_VARIABLE _du_etc)
+string(REGEX REPLACE "[ \t].*" "" _size_usr "${_du_usr}")
+string(REGEX REPLACE "[ \t].*" "" _size_etc "${_du_etc}")
+string(STRIP "${_size_usr}" _size_usr)
+string(STRIP "${_size_etc}" _size_etc)
+math(EXPR _size_kb "${_size_usr} + ${_size_etc}")
+
+# -- control --
+set(_control "Package: ${_name}\n")
+string(APPEND _control "Version: @TRUST_DEB_VERSION@\n")
+string(APPEND _control "Section: net\n")
+string(APPEND _control "Priority: optional\n")
+string(APPEND _control "Architecture: @TRUST_DEB_ARCH@\n")
+string(APPEND _control "Maintainer: @TRUST_PKG_MAINTAINER@\n")
+string(APPEND _control "Installed-Size: ${_size_kb}\n")
+string(APPEND _control "Depends: ${_deps}\n")
+string(APPEND _control "Homepage: @TRUST_PKG_HOMEPAGE@\n")
+string(APPEND _control "Description: Trust playground service (executor node)\n")
+string(APPEND _control " Installs trust-playground, its systemd unit and the /etc config.\n")
+string(APPEND _control " The service is not enabled on install: set worker.token in\n")
+string(APPEND _control " ${_service_config} and run 'systemctl enable --now trust-playground'.\n")
+file(WRITE "${_root}/DEBIAN/control" "${_control}")
+
+# -- md5sums -- (regular files only: dpkg's convention excludes symlinks and directories)
+set(_md5sums "")
+file(GLOB_RECURSE _deb_files RELATIVE "${_root}" "${_root}/usr/*" "${_root}/etc/*")
+list(SORT _deb_files)
+foreach(_f IN LISTS _deb_files)
+    if(IS_SYMLINK "${_root}/${_f}" OR IS_DIRECTORY "${_root}/${_f}")
+        continue()
+    endif()
+    file(READ "${_root}/${_f}" _data)
+    string(MD5 _md5 "${_data}")
+    string(APPEND _md5sums "${_md5}  ${_f}\n")
+endforeach()
+file(WRITE "${_root}/DEBIAN/md5sums" "${_md5sums}")
+
+# -- Build the .deb --
+execute_process(
+    COMMAND "@DPKG_DEB_EXECUTABLE@" --build "${_root}" "${_deb}"
+    RESULT_VARIABLE _deb_res
+)
+if(NOT _deb_res EQUAL 0)
+    message(FATAL_ERROR "Failed to build deb: ${_deb}")
+endif()
+
+file(SHA256 "${_deb}" _sha)
+message(STATUS "Deb package created: ${_deb}")
+message(STATUS "  sha256: ${_sha}")
+

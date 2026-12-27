@@ -14,7 +14,7 @@ MyErr ::= :Class {
 
 f(): Int32 := {
     %| MyErr(42) |%;
-    @return 0;
+    return 0;
 };
 
 @main(): Int32 := {
@@ -23,7 +23,7 @@ f(): Int32 := {
     } catch(e: MyErr) {
         @print("caught {}\n", e.code);
     };
-    @return 0;
+    return 0;
 };
 
 # CHECK: error: thrown value of type 'MyErr' is not an exception

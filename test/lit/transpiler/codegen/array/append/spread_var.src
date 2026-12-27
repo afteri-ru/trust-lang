@@ -9,5 +9,5 @@
     d []= ... d2;
     # CHECK: d.extend(d2);
     print("size={}\n", {% $d.size() %});
-    @return 0;
+    return 0;
 }

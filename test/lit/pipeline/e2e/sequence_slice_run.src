@@ -28,7 +28,7 @@
         oob = 1;
     };
     @print("{} {}\n", v[-1], oob);
-    @return 0;
+    return 0;
 }
 
 # GEN: sequence_slice_run_main_(

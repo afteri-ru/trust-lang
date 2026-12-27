@@ -6,22 +6,22 @@
 \\stdcpp\filesystem();
 \\stdcpp\string();
 
-isAbs(p: @[reftype("ref")@] std::filesystem::path^): Bool := { @return p.is_absolute(); };
+isAbs(p: @[reftype("ref")@] std::filesystem::path^): Bool := { return p.is_absolute(); };
 
-extOf(q: @[reftype("ref")@] std::filesystem::path^): std::filesystem::path := { @return q.extension(); };
+extOf(q: @[reftype("ref")@] std::filesystem::path^): std::filesystem::path := { return q.extension(); };
 
-stemOf(q: @[reftype("ref")@] std::filesystem::path^): std::filesystem::path := { @return q.stem(); };
+stemOf(q: @[reftype("ref")@] std::filesystem::path^): std::filesystem::path := { return q.stem(); };
 
-hasRootName(q: @[reftype("ref")@] std::filesystem::path^): Bool := { @return q.has_root_name(); };
+hasRootName(q: @[reftype("ref")@] std::filesystem::path^): Bool := { return q.has_root_name(); };
 
 replaced(q: @[reftype("ref")@] std::filesystem::path^, r: @[reftype("ref")@] std::filesystem::path^): std::filesystem::path := {
-    @return q.replace_extension(r);
+    return q.replace_extension(r);
 };
 
-genericOf(q: @[reftype("ref")@] std::filesystem::path^): std::string := { @return q.generic_string(); };
+genericOf(q: @[reftype("ref")@] std::filesystem::path^): std::string := { return q.generic_string(); };
 
 cmpPath(a: @[reftype("ref")@] std::filesystem::path^, b: @[reftype("ref")@] std::filesystem::path^): Int32 := {
-    @return a.compare(b);
+    return a.compare(b);
 };
 # CHECK: return (p).is_absolute();
 # CHECK: return (q).extension();

@@ -8,4 +8,4 @@ boom():Void := { %| 1 |%; };
 
 @[func_const@] @[noreturn@] f():Int32 := { boom(); };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

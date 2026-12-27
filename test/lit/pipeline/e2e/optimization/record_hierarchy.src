@@ -16,10 +16,10 @@
     d:Int32 := 0;
 };
 
-sink(x):Int32 := { @return 7; };
+sink(x):Int32 := { return 7; };
 
 @[hot@]
-hot_sink(x):Int32 := { @return 8; };
+hot_sink(x):Int32 := { return 8; };
 
 @main():Int32 := {
     bv:Base := Base();
@@ -27,7 +27,7 @@ hot_sink(x):Int32 := { @return 8; };
     @print("{} {}\n", sink(bv), sink(dv));
     @print("{} {}\n", hot_sink(bv), hot_sink(dv));
     @print("done\n");
-    @return 0;
+    return 0;
 };
 
 # OPT: int32_t sink(trust::Any x)

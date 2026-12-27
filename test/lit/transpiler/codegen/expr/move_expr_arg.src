@@ -5,7 +5,7 @@
 # (БЕЗ материализации: параметр/объект сам вызывает move-ctor). Форма `@move(x)` эквивалентна.
 # Statement-форма `x :=: _;` по-прежнему материализует временное (см. move_discard.src).
 
-twice(v: Int32): Int32 := { @return v * 2; };
+twice(v: Int32): Int32 := { return v * 2; };
 
 @main():Int32 := {
     m : Int32 := 5;

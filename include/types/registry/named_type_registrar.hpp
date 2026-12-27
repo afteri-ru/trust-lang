@@ -40,7 +40,7 @@ class NamedTypeRegistrar {
     TypeId registerBuiltinAlias(std::string_view name, TypeId target);
 
     TypeId registerEnumType(std::string_view name, TypeId valueType, std::vector<EnumMemberData> members, MapperRange sourceRange = {}, bool hasTrust = false,
-                            std::optional<StorageKey> storageKey = std::nullopt, bool cAbi = false, std::string cppName = {});
+                            std::optional<StorageKey> storageKey = std::nullopt, std::string cppName = {});
     TypeId registerVariantType(std::string_view name, std::vector<VariantMemberData> members, MapperRange sourceRange = {}, bool hasTrust = false,
                                std::optional<StorageKey> storageKey = std::nullopt);
 
@@ -71,12 +71,25 @@ class NamedTypeRegistrar {
     TypeId registerNativeClass(std::string_view name, MapperRange sourceRange, std::optional<StorageKey> storageKey = std::nullopt);
 
     /// Объявленные типовые параметры native-шаблона (арность) из `.src`-декларации / `=`-реализации
-    /// builtin. ЕДИНСТВЕННЫЙ писатель факта арности native-шаблона (R1).
+    /// builtin. ЕДИНСТВЕННЫЙ писатель факта арности native-шаблона ([fact.owner]).
     void setNativeTemplateParams(TypeId id, std::vector<TypeId> params, std::vector<TypeId> defaults = {});
+
+    /// Default-конструируемость trust-типа (вычисляется анализатором объявления один раз).
+    void setDefaultConstructibility(TypeId id, DefaultConstructibility value);
 
     /// Protected (`_::`) module-level тип: пометить признак `protectedVisibility` (проекция ключа
     /// Public/Protected не различает — ставится из анализатора по `AstNodeBase::visibility`).
     void markProtected(TypeId id);
+
+    /// Тип объявлен с `@[final@]`: наследование от него запрещено (семантический факт на типе).
+    void markFinal(TypeId id);
+
+    /// Роли сегментов scope-пути объявления типа (Namespace/TypeScope) — из NamespaceScope
+    /// анализатора объявления; нужны кодогену для различения extension-namespace и вложенных типов.
+    void setScopeRoles(TypeId id, std::vector<TypeScopeRole> roles);
+
+    /// Якорь объявления типа (`DeclId`) для definition-site проверки границ ([call.scope-aware-bounds]).
+    void setTypeDeclaration(TypeId id, DeclId declaration);
 
   private:
     /// Единая транзакция алиаса: reserve выполнен вызывающим, key уже зарезервирован.

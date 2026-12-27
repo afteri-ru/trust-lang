@@ -1,8 +1,10 @@
-// C++-рендеринг имени типа (перенесён из types/registry, R37). См. заголовок.
+// C++-рендеринг имени типа (перенесён из types/registry, [target.facts-owner]). См. заголовок.
 #include "transpiler/type/cpp_type_renderer.hpp"
 #include "transpiler/type/type_cpp_facts_view.hpp"
+#include "target/cpp_name_codec.hpp"
 
 #include "types/names.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/types.hpp"
 #include "utils/strings.hpp"
 
@@ -28,19 +30,22 @@ std::string cppTypeLabel(const TypeReadModel& types, TypeId id) {
 /// Файл-приватный (`__::`) тип получает модуль-уникальный суффикс (`internalTypeSuffix`) — та же
 /// формула, что у объявления (`type_decl_emit`); без него одноимённые приватные типы двух модулей
 /// столкнулись бы при их агрегации в один TU.
-std::string nominalCppName(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId id) {
+std::string nominalCppName(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId id, std::optional<std::string_view> leafName = std::nullopt) {
     const std::string_view namespacePath = types.store().namespacePath(id);
     const std::string_view name = types.store().nameOf(id);
     std::string base;
     if (namespacePath.empty()) {
-        base = utils::cppIdent(name);
+        base = leafName.has_value() ? std::string(*leafName) : utils::cppIdent(name);
     } else {
         // Единые точки домена имён: сборка qualified trust-имени + C++-маппинг сегментов. Каждый
         // сегмент namespace-пути, являющийся файл-приватным (`__::`) ТИПОМ того же модуля, получает
         // модуль-уникальный суффикс — та же формула, что у объявления (`struct A__<enc>`): иначе
         // ссылка `A::Type` разошлась бы с объявлением `struct A__<enc> { struct Type … };`.
         const ModuleIndex leafModule = types.store().moduleOf(types.store().desugaredTypeId(id));
+        const std::vector<TypeScopeRole>& roles = types.store().scopeRoles(id);
+        std::string prefix;
         std::size_t pos = 0;
+        std::size_t index = 0;
         while (pos <= namespacePath.size()) {
             const std::size_t sep = namespacePath.find("::", pos);
             const std::string_view segment = (sep == std::string_view::npos) ? namespacePath.substr(pos) : namespacePath.substr(pos, sep - pos);
@@ -48,9 +53,13 @@ std::string nominalCppName(const TypeReadModel& types, const TypeCppFactsView& f
                 if (!base.empty()) {
                     base += "::";
                 }
-                base += utils::cppIdent(segment);
+                const TypeScopeRole role = index < roles.size() ? roles[index] : TypeScopeRole::kNamespace;
+                const bool typeScope = role == TypeScopeRole::kTypeScope;
+                // Extension-namespace (namespace повторяет имя типа в той же области) кодируется
+                // целевым кодеком (`Class$`); class-scope (вложенный тип) — без манглинга.
+                const bool extension = !typeScope && types.hasCppTypeInScope(prefix, segment);
+                base += cppScopeSegment(CppScopeSegment{segment, typeScope ? CppScopeSegmentRole::kTypeScope : CppScopeSegmentRole::kNamespace, extension});
                 if (leafModule.isValid()) {
-                    const std::string_view prefix = namespacePath.substr(0, pos == 0 ? 0 : pos - 2);
                     std::optional<TypeId> owner = types.findType(StorageKey{VisibilityClass::FilePrivate, leafModule, prefix, segment});
                     if (!owner.has_value()) {
                         // Protected (`_::`) тип хранится под module-export ключом (Public не различается
@@ -64,6 +73,11 @@ std::string nominalCppName(const TypeReadModel& types, const TypeCppFactsView& f
                         base += facts.internalTypeSuffix(*owner);
                     }
                 }
+                if (!prefix.empty()) {
+                    prefix += "::";
+                }
+                prefix += segment;
+                ++index;
             }
             if (sep == std::string_view::npos) {
                 break;
@@ -73,7 +87,7 @@ std::string nominalCppName(const TypeReadModel& types, const TypeCppFactsView& f
         if (!base.empty()) {
             base += "::";
         }
-        base += utils::cppIdent(name);
+        base += leafName.has_value() ? std::string(*leafName) : utils::cppIdent(name);
     }
     return base + facts.internalTypeSuffix(id);
 }
@@ -81,27 +95,38 @@ std::string nominalCppName(const TypeReadModel& types, const TypeCppFactsView& f
 std::expected<std::string, std::string> printCppName(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId id, bool isConst);
 
 std::expected<std::string, std::string> printCppRefWrapper(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId id, std::string base) {
-    const RefType rt = typeRefOf(id);
-    // Deleter внешнего ресурса (`@[deleter(D)]`) — ЧАСТЬ типа `trust::Unique<T, D>`.
+    const std::optional<RefType> rt = typeRefOf(id);
+    if (!rt.has_value()) {
+        return base; // значение: вида ссылки нет (ни обёртки, ни суффикса)
+    }
+    // Низкоуровневый const pointee (bit 26 TypeKind) — свойство УЗЛА ссылки: квалификатор ЦЕЛИ
+    // кладётся на базу pointee ДО обёртки вида. Единственный владелец правила — этот вход ([fact.owner]):
+    // оба потребителя (CppTypeRenderer и TypeNameResolver::wrapRefKind) передают base БЕЗ него.
+    if (hasPointeeConstFlag(getTypeKind(id))) {
+        base = "const " + base;
+    }
+    // Deleter внешнего ресурса (`@[deleter(D)@]`) — ЧАСТЬ типа `std::unique_ptr<T, D>`.
     std::string deleterCpp;
-    if (rt == RefType::kUnique) {
-        if (const auto* rd = types.store().getTypeDataAs<RefTypeData>(id); rd && rd->deleterType != INVALID_TYPE_ID) {
-            auto del = printCppName(types, facts, rd->deleterType, false);
+    if (*rt == RefType::kUnique) {
+        const TypeId deleter = refDeleterOf(types.store(), id);
+        if (deleter != INVALID_TYPE_ID) {
+            auto del = printCppName(types, facts, deleter, false);
             if (!del) {
                 return std::unexpected(std::move(del.error()));
             }
             deleterCpp = std::move(*del);
         }
     }
-    // Sync-backend: shared/weak с политикой -> trust::AccessShared<T, Policy> (weak оборачивает его).
+    // Guarded: shared/weak с политикой -> trust::AccessShared<T, Policy> (weak оборачивает его).
     if (rt == RefType::kShared || rt == RefType::kWeak) {
-        if (const auto* rd = types.store().getTypeDataAs<RefTypeData>(id); rd && rd->accessPolicyType != INVALID_TYPE_ID) {
+        const TypeId policyId = refAccessPolicyOf(types.store(), id);
+        if (policyId != INVALID_TYPE_ID) {
             const auto syncId = types.store().builtinIdByName(type::AccessShared);
             if (syncId == INVALID_TYPE_ID) {
                 return std::unexpected(std::format("printType: sync wrapper type '{}' not found in the registry", type::AccessShared));
             }
             auto wrapper = printCppName(types, facts, syncId, false);
-            auto policy = printCppName(types, facts, rd->accessPolicyType, false);
+            auto policy = printCppName(types, facts, policyId, false);
             if (!wrapper) {
                 return std::unexpected(std::move(wrapper.error()));
             }
@@ -109,8 +134,9 @@ std::expected<std::string, std::string> printCppRefWrapper(const TypeReadModel& 
                 return std::unexpected(std::move(policy.error()));
             }
             std::string implArg;
-            if (rd->implType != INVALID_TYPE_ID) {
-                auto impl = printCppName(types, facts, rd->implType, false);
+            const TypeId implId = refImplOf(types.store(), id);
+            if (implId != INVALID_TYPE_ID) {
+                auto impl = printCppName(types, facts, implId, false);
                 if (!impl) {
                     return std::unexpected(std::move(impl.error()));
                 }
@@ -118,31 +144,17 @@ std::expected<std::string, std::string> printCppRefWrapper(const TypeReadModel& 
             }
             const std::string strong = *wrapper + "<" + base + ", " + *policy + (implArg.empty() ? "" : (", " + implArg)) + ">";
             if (rt == RefType::kWeak) {
-                return std::string(refTypeCppTemplateName(RefType::kWeak)) + "<" + strong + ">";
+                return "trust::Weak<" + strong + ">";
             }
             return strong;
         }
     }
-    if (rt == RefType::kUnique) {
-        if (!deleterCpp.empty()) {
-            return refTypeCppName(RefType::kUnique, base, deleterCpp);
-        }
-        const auto wrapId = types.store().builtinIdByName(type::StaticUnique);
-        if (wrapId == INVALID_TYPE_ID) {
-            return std::unexpected(std::format("printType: wrapper type '{}' not found in the registry", type::StaticUnique));
-        }
-        auto wrap = printCppName(types, facts, wrapId, false);
-        if (!wrap) {
-            return std::unexpected(std::move(wrap.error()));
-        }
-        return *wrap + "<" + base + ">";
-    }
-    return refTypeCppName(rt, base, deleterCpp);
+    return refTypeCppName(*rt, base, facts.refCppTemplateOf(*rt), deleterCpp);
 }
 
 std::expected<std::string, std::string> printCppName(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId id, bool isConst) {
     // Константность — ортогональный квалификатор: лидирующий `const `.
-    const RefType rt = typeRefOf(id);
+    const std::optional<RefType> rt = typeRefOf(id);
 
     // Функциональный тип: значение-функция (`std::function<Ret(Args...)>`) либо, при нативном
     // виде ссылки (`& f` → kPtr), указатель/ссылка на функцию (`Ret(*)(Args...)`).
@@ -179,7 +191,7 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
             }
             params.append("...");
         }
-        if (rt == RefType::kPtr || rt == RefType::kRef || rt == RefType::kRref || rt == RefType::kDependent) {
+        if (rt == RefType::kPtr || rt == RefType::kRef || rt == RefType::kRref) {
             // Указатель/ссылка на функцию: `Ret(*)(Args...)` / `Ret(&)(Args...)` / `Ret(&&)(Args...)`.
             // Квалификатор `const` к функции неприменим — не переносим.
             const std::string_view ptrOp = rt == RefType::kPtr ? "*" : (rt == RefType::kRref ? "&&" : "&");
@@ -235,8 +247,8 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
         base += ">";
     } else if (const auto* data = types.store().getTypeDataAs<RefTypeData>(id)) {
         if (typeGroupOf(data->pointeeType) == Group::kVoid) {
-            // `@[reftype("ptr")] Void` → `void*`: база pointee — `void`. Значение типа `Void`
-            // (не pointee ссылки) C++-имени по-прежнему не имеет (ошибка «no fallback» ниже).
+            // `@[reftype("ptr")@] Void` → `void*`: база pointee — `void`. Значение типа `Void`
+            // (не pointee ссылки) C++-имени не имеет (ошибка «no fallback» ниже).
             base = "void";
         } else {
             auto inner = printCppName(types, facts, data->pointeeType, false);
@@ -246,9 +258,10 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
             base = std::move(*inner);
         }
     } else if (const auto* enumData = types.store().getTypeDataAs<EnumTypeData>(types.store().desugaredTypeId(id));
-               enumData != nullptr && enumData->cAbi && !enumData->cppName.empty()) {
-        // C-ABI-перечисление: имя типа = заданный C-тег (R1-владелец — EnumTypeData::cppName).
-        base = enumData->cppName;
+               enumData != nullptr && isCRepresentationEnum(types.store().desugaredTypeId(id), types) && !enumData->cppName.empty()) {
+        // C-представление перечисления: имя типа = C-тег в области объявления
+        // ([fact.owner]-владелец — EnumTypeData::cppName).
+        base = nominalCppName(types, facts, id, enumData->cppName);
     } else if (const std::string_view declared = facts.declaredCppName(id); !declared.empty()) {
         base = std::string(declared);
     } else if (const auto* tp = types.store().getTypeDataAs<TemplateParamTypeData>(types.store().desugaredTypeId(id)); tp != nullptr) {
@@ -256,6 +269,10 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
     } else if (const auto* val = types.store().getTypeDataAs<TemplateValueTypeData>(types.store().desugaredTypeId(id)); val != nullptr) {
         // VALUE-аргумент шаблона (`Box<5>`, `Arr<Int32,4>`): C++-написание — сам литерал (значение, не тип).
         base = val->literal;
+    } else if (types.store().desugaredTypeId(id) == types.getType(type::Void)) {
+        // `Void` в позиции типового аргумента (`AsyncTask<Void>` → `trust::Task<void>`); как значение
+        // типа Void семантика отвергает ([codegen.not-validator]).
+        base = "void";
     } else {
         if (!types.store().hasDescriptor(id)) {
             return std::unexpected(std::format("printType: no descriptor for type id {}", id.raw()));
@@ -299,9 +316,9 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
         }
     }
 
-    // Низкоуровневый const pointee (bit 26 TypeKind) — тоже лидирующий `const ` к базе pointee
-    // (`const int32_t*`, `Shared<const int32_t>`). Часть identity, а не qualifier-байт.
-    if (isConst || hasPointeeConstFlag(getTypeKind(id))) {
+    // Низкоуровневый const pointee (bit 26 TypeKind) и top-level const — оба дают ОДИН лидирующий
+    // `const ` на базе pointee; pointee-флаг применяет владелец обёртки (`printCppRefWrapper`).
+    if (isConst && !hasPointeeConstFlag(getTypeKind(id))) {
         base = "const " + base;
     }
 
@@ -309,6 +326,10 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
 }
 
 } // namespace
+
+std::expected<std::string, std::string> renderCppRefWrapper(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId refTypeId, std::string base) {
+    return printCppRefWrapper(types, facts, refTypeId, std::move(base));
+}
 
 std::expected<std::string, std::string> CppTypeRenderer::render(TypeId id) const {
     return printCppName(m_types, m_facts, id, false);

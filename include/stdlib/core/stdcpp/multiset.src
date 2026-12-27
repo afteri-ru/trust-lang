@@ -4,7 +4,6 @@
 \\builtin\string();
 \\stdcpp\functional();   # функтор-дефолт Compare (`std::less`)
 @[include("<set>")@]
-@[cpp_std("c++11")@]
 std:: {
     <K <~ :IComparable, Compare = :std::less<:K>, Alloc = :allocator<:K>> multiset ::- %std::multiset<K, Compare, Alloc> {
         :value_type ::- :K;

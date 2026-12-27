@@ -2,7 +2,7 @@
 
 # Неразрешённый старт ветки: открытой ветки нет, последующий '-' не должен ронять компилятор.
 x ::= :NoSuchType - :Int8;
-@main() := { @return 0; }
+@main() := { return 0; }
 
 # CHECK: error: type 'NoSuchType' not found
 # CHECK-NOT: Assertion

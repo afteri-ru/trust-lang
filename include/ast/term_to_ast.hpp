@@ -77,9 +77,12 @@ class TermToAstConverter : public TermVisitorDefault {
     /// `-<literal>` (иначе унарный минус даёт IIFE/проверку переполнения для константы).
     AstNodePtr visit_OP_MATH(const trust::TermPtr& term, ConvertServices& ctx) override;
     AstNodePtr visit_ARGUMENT(const trust::TermPtr& term, ConvertServices&) override;
-    /// `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`): класс хранения —
-    /// ArgNode, но собственный Kind (ContextTypeValue), чтобы семантика/кодоген отличали его от
-    /// приёмника `$0`.
+    /// Набор допустимых типов `:A + :B` — `Sequence` (kind `TypeSet`) с членами `TypeSetMember`
+    /// (знак в `m_left` терма-члена, тип в `m_type`).
+    AstNodePtr visit_TYPE_SET(const trust::TermPtr& term, ConvertServices& ctx) override;
+    /// `$*` (TermID::ARGS без аргументов) — системная ссылка на словарь аргументов (SystemRefExpr).
+    AstNodePtr visit_ARGS(const trust::TermPtr& term, ConvertServices& ctx) override;
+    /// `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`).
     AstNodePtr visit_CONTEXT_TYPE_VALUE(const trust::TermPtr& term, ConvertServices& ctx) override;
     /// `:Type(...)`/`(...):Type` - единый узел DictLiteralNode с аннотацией типа (m_type);
     /// класс (кортеж/каст/конструктор) определяет анализатор по типу из реестра. `:Type` без
@@ -139,7 +142,7 @@ AstNodePtr convertChild(ConvertServices& ctx, const trust::TermPtr& term);
 /// Сконвертировать детей Term (m_sequence, m_args, m_left, m_right) и добавить в out.
 void convertChildren(ConvertServices& ctx, const trust::TermPtr& term, std::vector<AstNodePtr>& out);
 
-/// Перенести атрибуты `@[...]`/`?` с терма в готовый узел (единая точка для ручных
+/// Перенести атрибуты `@[...@]`/`?` с терма в готовый узел (единая точка для ручных
 /// терм-конструкторов, которые обходят `convert()`, напр. параметры FuncDecl).
 void attachTermAttrs(ConvertServices& ctx, const trust::TermPtr& term, AstNodePtr& node);
 
@@ -149,9 +152,9 @@ void attachTermAttrs(ConvertServices& ctx, const trust::TermPtr& term, AstNodePt
 /// верхнего уровня неотличим от контейнера тела модуля и его граница теряется.
 void convertModuleBody(ConvertServices& ctx, const trust::TermPtr& term, std::vector<AstNodePtr>& out);
 
-/// Распространить scope-атрибут `@[cpp_std(...)]` (перед областью имён/блоком) на объявления тела,
+/// Распространить scope-атрибут `@[cpp_std(...)@]` (перед областью имён/блоком) на объявления тела,
 /// не имеющие собственного атрибута (локальный приоритет). ОБЯЗАТЕЛЬНА после `convertModuleBody` в
-/// ЛЮБОМ пути конверсии Term→AST (иначе scope-level `@[cpp_std]` не действует на объявления модуля).
+/// ЛЮБОМ пути конверсии Term→AST (иначе scope-level `@[cpp_std@]` не действует на объявления модуля).
 void propagateScopeStdAttributes(ConvertServices& ctx, std::vector<AstNodePtr>& body);
 
 template <class Ctx>

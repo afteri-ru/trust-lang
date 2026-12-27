@@ -22,7 +22,7 @@ std::string_view TypeCppFactsView::nativeTemplateCppName(TypeId id) const {
     const TypeId owner = (td->templateOf != INVALID_TYPE_ID) ? m_types.store().desugaredTypeId(td->templateOf) : m_types.store().desugaredTypeId(id);
     const CppTypeFacts* facts = m_facts.factsOf(m_types.store().cppFactsKeyOf(owner));
     // Пустая строка здесь означает «у шаблона нет C++-имени в фактах» — это отказ рендера
-    // (диагностика выдаётся рендерером), а не признак «не шаблон» (R9).
+    // (диагностика выдаётся рендерером), а не признак «не шаблон» ([diag.fail-closed]).
     return facts != nullptr ? std::string_view(facts->cppTemplate) : std::string_view{};
 }
 
@@ -37,7 +37,7 @@ const CppTypeFacts* TypeCppFactsView::effective(TypeId id) const noexcept {
         return facts;
     }
     // Инстанциация нативного шаблона: целевые факты (include/libs/cppTemplate) объявлены на
-    // абстрактном шаблоне — языковой ключ `templateOf` (R1: один владелец на факт).
+    // абстрактном шаблоне — языковой ключ `templateOf` ([fact.owner]: один владелец на факт).
     if (const auto* nt = m_types.store().getTypeDataAs<NativeTemplateTypeData>(canonical); nt != nullptr && nt->templateOf != INVALID_TYPE_ID) {
         if (const CppTypeFacts* facts = m_facts.factsOf(m_types.store().cppFactsKeyOf(nt->templateOf)); facts != nullptr) {
             return facts;

@@ -5,12 +5,12 @@
 \std();
 Base ::= :Class{ id: Int32 := 1; };
 Derived ::= :Base{ extra: Int32 := 2; };
-ident(p : @[reftype("shared")@] Base): Int32 := { @return 1; };
+ident(p : @[reftype("shared")@] Base): Int32 := { return 1; };
 @main() := {
     &* b := Base();
     &* d := Derived();
     @print("base={} derived={}\n", ident(b), ident(d));
-    @return 0;
+    return 0;
 };
 
 # GEN: shared_upcast_run_main_(

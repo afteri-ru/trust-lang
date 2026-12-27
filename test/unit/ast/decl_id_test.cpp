@@ -1,5 +1,5 @@
 // test/unit/ast/decl_id_test.cpp
-// Идентичность объявления (R23): детерминированный id владельца-модуля, идемпотентное назначение,
+// Идентичность объявления ([identity.declaration-determinism]): детерминированный id владельца-модуля, идемпотентное назначение,
 // независимость от порядка модулей, сохранение при клонировании, политика синтетики.
 #include "ast/ast_nodes.hpp"
 #include "ast/clone.hpp"
@@ -38,6 +38,22 @@ TEST(DeclIdTest, OwnerHashCollisionPredicate) {
     const std::string_view a = "\\pkg\\alpha";
     const std::string_view b = "\\pkg\\beta";
     EXPECT_EQ(declarationOwnerHashCollision(a, b), declarationOwnerHash(a) == declarationOwnerHash(b));
+}
+
+TEST(DeclIdTest, SyntheticIdDeterministicReservedAndOrderIndependent) {
+    const std::uint32_t owner = declarationOwnerHash("\\mod");
+    // Ключ (ownerHash, discriminator) однозначно определяет id; порядок запросов не влияет ([identity.declaration-determinism]/[determinism.reproducibility]).
+    const DeclId later = syntheticDeclId(owner, "sum.count:8");
+    const DeclId first = syntheticDeclId(owner, "sum.count:7");
+    const DeclId repeated = syntheticDeclId(owner, "sum.count:7");
+    EXPECT_EQ(first, repeated);
+    EXPECT_NE(first, later);
+    EXPECT_EQ(first.ownerHash(), owner);
+    EXPECT_GE(first.ordinal(), kSyntheticDeclOrdinalBase);
+    EXPECT_TRUE(first.isValid());
+    // Встроенный домен: разные ключи `shape` не сливаются в одну идентичность.
+    const std::uint32_t builtinOwner = builtinSyntheticOwnerHash();
+    EXPECT_NE(syntheticDeclId(builtinOwner, "tensor.shape"), syntheticDeclId(builtinOwner, "tensor.shape.sparse"));
 }
 
 TEST(DeclIdTest, AssignIsDeterministicAndIdempotent) {

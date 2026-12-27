@@ -7,8 +7,8 @@
 # зафиксирован) — проверка идёт по динамическому C++-типу значения.
 \std();
 
-:Base ::= :Class{ b():Int32 := { @return 1; }; };
-:Derived ::= :Base{ b():Int32 := { @return 2; }; d():Int32 := { @return 3; }; };
+:Base ::= :Class{ b():Int32 := { return 1; }; };
+:Derived ::= :Base{ b():Int32 := { return 2; }; d():Int32 := { return 3; }; };
 
 @main():Int32 := {
   v:Any := Derived();
@@ -42,7 +42,7 @@
       [ :Int32 ] --> { @print("match_int=1\n"); };
       [ ... ] --> { @print("match_other=1\n"); };
   };
-  @return 0;
+  return 0;
 }
 
 # GEN: type_check_runtime_any_main_(

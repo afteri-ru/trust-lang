@@ -14,6 +14,7 @@
     M(UnusedParameter, "unused-parameter", Warning, "Unused function parameter", WG_Wall | WG_Wextra | WG_Wunused)                                             \
     M(Embed, "embed", Warning, "#embed / embed directive", WG_Wall | WG_Wpedantic)                                                                             \
     M(Format, "format", Error, "Format string / argument mismatch", WG_Wall | WG_Wformat)                                                                      \
+    M(FormatExtraArgs, "format-extra-args", Warning, "Format string has unused arguments (the format string may be incomplete)", WG_Wall | WG_Wformat)         \
     M(StackCheckInfer, "stack-check-infer", Warning, "Recursive function not protected by stack guard (with --stack-check=recursion|auto)", WG_None)           \
     M(WidenAny, "widen-any", Warning, "Implicit widening numeric conversion", WG_Wextra | WG_Wconversion)                                                      \
     M(WidenVariant, "widen-variant", Error,                                                                                                                    \
@@ -30,6 +31,14 @@
       "Copying a polymorphic value into a by-value base slices its dynamic type (the copy becomes the base); use a reference/pointer or the exact \
 dynamic cast '~~>' (silence with -Wslicing=ignore)",                                                                                                           \
       WG_None)                                                                                                                                                 \
+    M(SharedValueCast, "shared-value-cast", Warning,                                                                                                           \
+      "Cast '{}' applied to `*` of a smart reference produces a VALUE copy of the pointee: mutations and the dynamic type are lost (upcast of a copy "         \
+      "slices); cast the handle itself instead (e.g. 's ~> :T') (silence with -Wshared-value-cast=ignore)",                                                    \
+      WG_None)                                                                                                                                                 \
+    M(GlobalNameCollision, "global-name-collision", Error,                                                                                                     \
+      "Top-level function '{}' has the same name as imported native C/C++ symbol '{}'; the generated global C++ definition may shadow the C symbol "           \
+      "(e.g. std::round calling ::round); wrap it in an explicit namespace ('Ns:: {{ ... }}')",                                                                \
+      WG_None)                                                                                                                                                 \
     M(Solver, "solver", Warning, "Trust condition(s) present (severity of the presence diagnostic; silence with -Wsolver=ignore)", WG_None)                    \
     M(BuiltinOverride, "builtin-override", Warning,                                                                                                            \
       "Explicit implementation of a built-in type replaces the default standard library implementation (severity; silence with -Wbuiltin-override=ignore)",    \
@@ -37,14 +46,20 @@ dynamic cast '~~>' (silence with -Wslicing=ignore)",                            
     M(Shadow, "shadow", Warning, "Declaration shadows an outer name (variable/parameter)", WG_Wextra)                                                          \
     M(ReservedIdentifier, "reserved-identifier", Warning,                                                                                                      \
       "Identifier encodes to a name reserved by C++ ('__' anywhere or '_' followed by an uppercase letter)", WG_None)                                          \
-    M(WithRefWithoutCapture, "with-ref-without-capture", Warning, "with binding copies a reference without '*'; use '*ref' to lock access", WG_Wextra)         \
+    M(WithWithoutCapture, "with-without-capture", Warning,                                                                                                     \
+      "with binding copies a reference without capture; reference capture is not performed (capture with '*ref', or use the reference directly)", WG_Wextra)   \
     M(DoubleCapture, "double-capture", Warning,                                                                                                                \
       "The same reference is captured ('*ref') more than once in one expression (self-deadlock risk for synchronized references)", WG_Wextra)                  \
     M(ClassMemberDot, "class-member-dot", Warning, "Class field/method should be registered with a leading '.'", WG_Wextra)                                    \
     M(FieldSelectorWithoutObject, "field-selector-without-object", Error,                                                                                      \
-      "Field selector '.name' requires an object ('obj.name'); implicit-this access is not supported", WG_None)                                                \
+      "Field selector '.name' requires an object ('obj.name'); implicit-this access is only available inside an instance method", WG_None)                     \
     M(StaticMemberAsField, "static-member-as-field", Warning, "Accessing a static member of a class as an instance field", WG_Wextra)                          \
-    M(Dependent, "dependent", Warning, "Mutation/move of a source while a dependent view is alive (severity; silence with -Wdependent=ignore)", WG_Wextra)     \
+    M(BaseFieldInit, "base-field-init", Warning,                                                                                                               \
+      "base-qualified assignment '{}' assigns a field of the already-constructed base subobject, not initializes the base; use 'self.<field>' and give the "   \
+      "base "                                                                                                                                                  \
+      "a default constructor or default field values",                                                                                                         \
+      WG_None)                                                                                                                                                 \
+    M(Dependent, "dependent", Error, "Mutation/move of a source while a dependent view is alive (severity; silence with -Wdependent=ignore)", WG_Wextra)       \
     M(NativeRef, "native-ref", Warning, "Use of a native (raw) C++ reference (transitional compat axis; silence with -Wnative-ref=ignore)", WG_Wextra)         \
     M(NativeImportAlias, "native-import-alias", Warning,                                                                                                       \
       "Native class imported with '::=' creates a new nominal class; use '::-' to import the native class preserving its C++ ABI", WG_None)                    \
@@ -52,7 +67,7 @@ dynamic cast '~~>' (silence with -Wslicing=ignore)",                            
       "Derived view outlives its source (region mismatch); keep the view within the source's lifetime", WG_None)                                               \
     M(DependentOwnerMoved, "dependent-owner-moved", Warning, "Source is moved/reset while a derived view is alive", WG_None)                                   \
     M(DependentOwnerMutated, "dependent-owner-mutated", Warning, "Source is mutated while a derived view is alive", WG_None)                                   \
-    M(DependentEscape, "dependent-escape", Warning, "Derived @[dependent] view escapes its scope (returned/stored out)", WG_None)                              \
+    M(DependentEscape, "dependent-escape", Error, "Derived @[dependent@] view escapes its scope (returned/stored out)", WG_None)                               \
     M(UnhandledAttr, "unhandled-attr", Warning,                                                                                                                \
       "Attribute is not handled by the analyzer or the C++ code generator (severity; silence with -Wunhandled-attr=ignore)", WG_None)                          \
     M(ThrowNotException, "throw-not-exception", Error,                                                                                                         \
@@ -62,15 +77,21 @@ dynamic cast '~~>' (silence with -Wslicing=ignore)",                            
     M(EmptyThrow, "empty-throw", Error,                                                                                                                        \
       "Empty unnamed transfer carries no value; use '%|%' to rethrow the caught exception or provide an exception value (silence with -Wempty-throw=ignore)",  \
       WG_None)                                                                                                                                                 \
+    M(UncheckedPtrIndex, "unchecked-ptr-index", Warning,                                                                                                       \
+      "Indexing a raw pointer ('ptr<...>') is not bounds-checked; use a span (StrSpan/ByteSpan::sub) or mark the access '@[inbounds@]' (silence with "         \
+      "-Wunchecked-ptr-index=ignore)",                                                                                                                         \
+      WG_None)                                                                                                                                                 \
+    M(FloatIndex, "float-index", Warning, "Container index is a floating-point value; indices must be integers (silence with -Wfloat-index=ignore)", WG_None)  \
     M(FuncAttrMismatch, "func-attr-mismatch", Error,                                                                                                           \
-      "Manually set '@[func_const]'/'@[func_pure]' contradicts the analyzed function body (its effects read/write global state or write through "              \
+      "Manually set '@[func_const@]'/'@[func_pure@]' contradicts the analyzed function body (its effects read/write global state or write through "            \
       "reference arguments); remove the attribute or fix the body (severity; silence with -Wfunc-attr-mismatch=ignore)",                                       \
       WG_None)                                                                                                                                                 \
     M(CheckArea, "check-area", Warning, "Macro used in a forbidden syntactic area (violates @_CHECK_AREA_; severity; silence with -Wcheck-area=ignore)",       \
       WG_None)                                                                                                                                                 \
     M(RecursiveShared, "recursive-shared", Error,                                                                                                              \
       "Recursive strong (shared) reference cycle in class fields (owning loops leak); break it with 'weak' (severity; silence with "                           \
-      "-Wrecursive-shared=ignore)",                                                                                                                            \
+      "-Wrecursive-shared=ignore, or locally at module/block level via @_OPTION_PUSH_/@_OPTION_(\"recursive-shared\",\"ignore\")/@_OPTION_POP_ "               \
+      "— not inside the class member list)",                                                                                                                   \
       WG_None)                                                                                                                                                 \
     M(RecursiveUnique, "recursive-unique", Error,                                                                                                              \
       "Mutually exclusive ('unique') ownership cycle in class fields (exclusive ownership cannot be mutual; silence with -Wrecursive-unique=ignore)", WG_None) \
@@ -89,23 +110,23 @@ dynamic cast '~~>' (silence with -Wslicing=ignore)",                            
     M(ReflectUnsupported, "reflect-unsupported", Error,                                                                                                        \
       "Compiler builtin is applied to an entity that has no such reflection fact (non-record, forward declaration, non-enum, overload set)", WG_None)          \
     M(ThreadExternalAccess, "thread-external-access", Error,                                                                                                   \
-      "Thread body accesses an external variable without a thread-safe marker ('@[thread_safe]'), a synchronizing access policy, or '@[const]' (severity; "    \
+      "Thread body accesses an external variable without a thread-safe marker ('@[thread_safe@]'), a synchronizing access policy, or '@[const@]' (severity; "  \
       "silence with -Wthread-external-access=ignore)",                                                                                                         \
       WG_None)                                                                                                                                                 \
     M(ThreadUnsafeCall, "thread-unsafe-call", Error,                                                                                                           \
-      "Thread-safe function calls a function/method that has no proven '@[thread]' contract: its effect on shared state is not proven thread-safe "            \
+      "Thread-safe function calls a function/method that has no proven '@[thread@]' contract: its effect on shared state is not proven thread-safe "           \
       "(severity; silence with -Wthread-unsafe-call=ignore)",                                                                                                  \
       WG_None)                                                                                                                                                 \
     M(ThreadUnsafeLaunch, "thread-unsafe-launch", Error,                                                                                                       \
-      "Launch target is not proven thread-safe (no '@[thread]' contract); execution in a separate thread is unsafe (severity; silence with "                   \
+      "Launch target is not proven thread-safe (no '@[thread@]' contract); execution in a separate thread is unsafe (severity; silence with "                  \
       "-Wthread-unsafe-launch=ignore)",                                                                                                                        \
       WG_None)                                                                                                                                                 \
     M(FuncAttrUnverified, "func-attr-unverified", Warning,                                                                                                     \
-      "A manually set '@[func_const]'/'@[func_pure]' could not be verified: the body calls opaque code (native/import) with no analyzable contract "           \
+      "A manually set '@[func_const@]'/'@[func_pure@]' could not be verified: the body calls opaque code (native/import) with no analyzable contract "         \
       "(severity; silence with -Wfunc-attr-unverified=ignore)",                                                                                                \
       WG_None)                                                                                                                                                 \
     M(InboundsAttr, "inbounds-attr", Error,                                                                                                                    \
-      "'@[inbounds]' applies only to the index operator '[]' (unchecked-access opt-out); it is meaningless on other operators or on a range slice (silence "   \
+      "'@[inbounds@]' applies only to the index operator '[]' (unchecked-access opt-out); it is meaningless on other operators or on a range slice (silence "  \
       "with -Winbounds-attr=ignore)",                                                                                                                          \
       WG_None)                                                                                                                                                 \
     M(EmptyRange, "empty-range", Error,                                                                                                                        \
@@ -113,15 +134,32 @@ dynamic cast '~~>' (silence with -Wslicing=ignore)",                            
       "'a..b..-1') "                                                                                                                                           \
       "(severity; silence with -Wempty-range=ignore)",                                                                                                         \
       WG_None)                                                                                                                                                 \
-    M(EnumMatchNot, "enum-match-not-exhaustive", Warning, "match on enum is not exhaustive: some members are not covered and there is no @default branch",     \
+    M(EnumMatchNot, "enum-match-not-exhaustive", Error,                                                                                                        \
+      "match on enum is not exhaustive: some members are not covered and there is no default branch (severity; silence with "                                  \
+      "-Wenum-match-not-exhaustive=ignore)",                                                                                                                   \
+      WG_None)                                                                                                                                                 \
+    M(TypeMatchNot, "type-match-not-exhaustive", Error,                                                                                                        \
+      "match on types is not exhaustive: some dynamic types are not covered and there is no default/branch catch-all (severity; silence with "                 \
+      "-Wtype-match-not-exhaustive=ignore)",                                                                                                                   \
       WG_None)                                                                                                                                                 \
     M(NamingClass, "naming-class", Warning, "Type/class name should be PascalCase (identifier-naming recommendation; enable with -Wnaming)", WG_None)          \
     M(NamingTemplate, "naming-template", Warning,                                                                                                              \
       "Template-definition name should have a 'T' prefix (identifier-naming recommendation; enable with -Wnaming)", WG_None)                                   \
     M(NamingFunction, "naming-function", Warning, "Function/method name should be camelCase (identifier-naming recommendation; enable with -Wnaming)",         \
       WG_None)                                                                                                                                                 \
-    M(NamingLocal, "naming-local", Warning, "Local variable name should be snake_case (identifier-naming recommendation; enable with -Wnaming)", WG_None)
-
+    M(NamingLocal, "naming-local", Warning, "Local variable name should be snake_case (identifier-naming recommendation; enable with -Wnaming)", WG_None)      \
+    M(MemberSuperseded, "member-superseded", Warning,                                                                                                          \
+      "member '{}' of type '{}' is superseded by the type-scope extension '{}'; the extension replaces the member implementation (raise to "                   \
+      "error with -Wmember-superseded=error)",                                                                                                                 \
+      WG_None)                                                                                                                                                 \
+    M(EnumExportIntegral, "enum-export-integral", Error,                                                                                                       \
+      "exported enum '{}' requires an integer value type, but '{}' was resolved (severity; silence with -Wenum-export-integral=ignore)", WG_None)              \
+    M(EnumExportTag, "enum-export-tag", Error,                                                                                                                 \
+      "exported enum '{}' requires a plain C tag argument: @[export(\"TAG\")@] (severity; silence with -Wenum-export-tag=ignore)", WG_None)                    \
+    M(EnumExportTagIs, "enum-export-tag-is", Error,                                                                                                            \
+      "exported enum '{}' tag '{}' must be a plain C identifier without '::' (severity; silence with -Wenum-export-tag-is=ignore)", WG_None)                   \
+    M(EnumMemberAttr, "enum-member-attr", Error,                                                                                                               \
+      "attribute '@[{}@]' is not applicable to a C-enum enumerator of '{}' (variable-only attribute; silence with -Wenum-member-attr=ignore)", WG_None)
 TRUST_DIAG_SET(trust::semantic, DiagId, SEMANTIC_DIAG_LIST)
 
 // SEMANTIC_DIAG_LIST намеренно НЕ #undef'ится: пер-компонентный регистратор диагностик
@@ -184,37 +222,36 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticTypeSet, 12013, "a type set in a lambda parameter is not supported")                                                                             \
     M(SemanticTypeSetIn, 12014, "a type set in a lambda return type is not supported")                                                                         \
     M(SemanticAlias, 12015, "alias name '{}' is already declared in this scope")                                                                               \
-    M(SemanticAmbiguous, 12016, "ambiguous {} '{}': exported by {}; qualify it as '{}'")                                                                       \
+    M(SemanticAmbiguous, 12016, "ambiguous {} '{}': exported by {}; put declarations into distinct namespaces ('ns:: {{ ... }}') or use unique names")         \
     M(SemanticAmbiguousName, 12017, "ambiguous name '{}': found in several 'using' namespaces of one scope; qualify it explicitly")                            \
     M(SemanticAppend, 12018,                                                                                                                                   \
       "append '[]=' to a string container requires a value of the same string family; convert explicitly with toNarrow/toWide/toUtf8/toUtf16/toUtf32")         \
-    M(SemanticArgument, 12019, "argument bound to a '@[thread]' parameter must be a reference to a function ('& name') or a lambda")                           \
+    M(SemanticArgument, 12019, "argument bound to a '@[thread@]' parameter must be a reference to a function ('& name') or a lambda")                          \
     M(SemanticArgumentDoes, 12020, "argument does not satisfy a template parameter bound of operator '{}'")                                                    \
     M(SemanticArgumentDoesNot, 12021, "argument does not satisfy the bound of operator '{}': {}")                                                              \
-    M(SemanticArgumentOf, 12022, "argument {} of the functional value cannot be converted from '{}' to '{}'")                                                  \
-    M(SemanticAttribute, 12023, "attribute '@[{}]' alignment {} exceeds the target maximum {} bytes")                                                          \
-    M(SemanticAttributeApplies, 12024, "attribute '@[{}]' applies only to a named function or method, not to a lambda, variable, parameter or type")           \
-    M(SemanticAttributeAppliesOnly, 12025, "attribute '@[{}]' applies only to functions/parameters, not to a variable/field")                                  \
-    M(SemanticAttributeArgument, 12026, "attribute '@[{}]' argument must be one of 'default', 'hidden', 'protected', 'internal' (got '{}')")                   \
-    M(SemanticAttributeDoes, 12027, "attribute '@[{}]' does not apply to {}")                                                                                  \
-    M(SemanticAttributeDoesNot, 12028, "attribute '@[{}]' does not apply to a type declaration")                                                               \
-    M(SemanticAttributeIs, 12029, "attribute '@[{}]' is not allowed on a Struct member: a POD type cannot be polymorphic")                                     \
+    M(SemanticAttribute, 12023, "attribute '@[{}@]' alignment {} exceeds the target maximum {} bytes")                                                         \
+    M(SemanticAttributeApplies, 12024, "attribute '@[{}@]' applies only to a named function or method, not to a lambda, variable, parameter or type")          \
+    M(SemanticAttributeAppliesOnly, 12025, "attribute '@[{}@]' applies only to functions/parameters, not to a variable/field")                                 \
+    M(SemanticAttributeArgument, 12026, "attribute '@[{}@]' argument must be one of 'default', 'hidden', 'protected', 'internal' (got '{}')")                  \
+    M(SemanticAttributeDoes, 12027, "attribute '@[{}@]' does not apply to {}")                                                                                 \
+    M(SemanticAttributeDoesNot, 12028, "attribute '@[{}@]' does not apply to a type declaration")                                                              \
+    M(SemanticAttributeIs, 12029, "attribute '@[{}@]' is not allowed on a Struct member: a POD type cannot be polymorphic")                                    \
     M(SemanticAttributeIsNot, 12030, "attribute '{}' is not supported on a function return type (qualifiers apply to variable/parameter declarations only)")   \
-    M(SemanticAttributeIsNotSupported, 12031, "attribute '@[{}]' is not supported on an operator method")                                                      \
-    M(SemanticAttributeNodiscard, 12032, "attribute '@[nodiscard]' cannot be applied to a destructor")                                                         \
-    M(SemanticAttributeNodiscardRequires, 12033, "attribute '@[nodiscard]' requires a non-void return type")                                                   \
+    M(SemanticAttributeIsNotSupported, 12031, "attribute '@[{}@]' is not supported on an operator method")                                                     \
+    M(SemanticAttributeNodiscard, 12032, "attribute '@[nodiscard@]' cannot be applied to a destructor")                                                        \
+    M(SemanticAttributeNodiscardRequires, 12033, "attribute '@[nodiscard@]' requires a non-void return type")                                                  \
     M(SemanticAttributeOptional, 12034, "attribute 'optional' is only applicable to a variable, field or function parameter declaration")                      \
-    M(SemanticAttributeConst, 12035, "attribute '@[const]' does not apply to a constructor or destructor (no 'const' qualifier)")                              \
-    M(SemanticAttributeRequires, 12036, "attribute '@[{}]' requires a {}")                                                                                     \
-    M(SemanticAttributeRequiresPositive, 12037, "attribute '@[{}]' requires a positive power-of-two byte count (got '{}')")                                    \
-    M(SemanticAttributeThread, 12038, "attribute '@[thread_safe]' applies to a type definition, not to a function declaration")                                \
-    M(SemanticAttributes, 12039, "attributes '@[{}]' and '@[{}]' are mutually exclusive on the same declaration")                                              \
-    M(SemanticAwaitable, 12040, "@[awaitable] applies to a type declaration, not to a function")                                                               \
+    M(SemanticAttributeConst, 12035, "attribute '@[const@]' does not apply to a constructor or destructor (no 'const' qualifier)")                             \
+    M(SemanticAttributeRequires, 12036, "attribute '@[{}@]' requires a {}")                                                                                    \
+    M(SemanticAttributeRequiresPositive, 12037, "attribute '@[{}@]' requires a positive power-of-two byte count (got '{}')")                                   \
+    M(SemanticAttributeThread, 12038, "attribute '@[thread_safe@]' applies to a type definition, not to a function declaration")                               \
+    M(SemanticAttributes, 12039, "attributes '@[{}@]' and '@[{}@]' are mutually exclusive on the same declaration")                                            \
+    M(SemanticAwaitable, 12040, "@[awaitable@] applies to a type declaration, not to a function")                                                              \
     M(SemanticBase, 12041, "base type '{}' must be a Struct/Class or a native class")                                                                          \
     M(SemanticBaseType, 12042, "base type '{}' of native class '{}' must be a Struct/Class")                                                                   \
     M(SemanticBitwise, 12043, "bitwise '.~.' requires an integer operand")                                                                                     \
-    M(SemanticBoolean, 12044, "boolean conversion '_bool_' must declare the return type ':Bool'")                                                              \
-    M(SemanticBooleanConversion, 12045, "boolean conversion '_bool_' takes no parameters, got {}")                                                             \
+    M(SemanticBoolean, 12044, "boolean conversion 'Bool' must declare the return type ':Bool'")                                                                \
+    M(SemanticBooleanConversion, 12045, "boolean conversion 'Bool' takes no parameters, got {}")                                                               \
     M(SemanticBooleanLiteral, 12046, "boolean literal must be 0 or 1 (found '{}')")                                                                            \
     M(SemanticValueTemplateParamOn, 12530, "value template parameters are not supported on a built-in type implementation")                                    \
     M(SemanticBuilt, 12048, "built-in type '{}' cannot be defined as a user record")                                                                           \
@@ -241,7 +278,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticCannotAssignTypeToWhoseType, 12066,                                                                                                              \
       "cannot assign type '{}' to '{}' whose type was inferred as '{}'; the value types have no single by-value representation (related record types would "   \
       "be sliced) — annotate '{}' explicitly")                                                                                                                 \
-    M(SemanticCannotBe, 12067, "@[{}] cannot be applied to {}; it is only valid on a function declaration or a native type/template declaration")              \
+    M(SemanticCannotBe, 12067, "@[{}@] cannot be applied to {}; it is only valid on a function declaration or a native type/template declaration")             \
     M(SemanticCannotCapture, 12068, "cannot capture exclusive-ownership value '{}' by reference; unique ownership is move-only")                               \
     M(SemanticCannotCaptureExclusive, 12069, "cannot capture exclusive-ownership value '{}' by value; lambda capture-by-value requires a copyable value")      \
     M(SemanticCannotCaptureFunction, 12070, "cannot capture function '{}' in a lambda; use '&{}' to take its address")                                         \
@@ -251,13 +288,15 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticCannotCaptureSmart, 12072, "cannot capture smart reference '{}' by reference; capture the handle by value '[{}]'")                               \
     M(SemanticCannotCaptureType, 12073, "cannot capture type '{}' in a lambda")                                                                                \
     M(SemanticCannotConvert, 12074, "cannot convert '{}' to '{}': tensor element types differ")                                                                \
-    M(SemanticCannotCopy, 12075, "cannot copy a reference '{}' into a value variable '{}'; use '*{}' (locker) to access the value")                            \
+    M(SemanticCannotCopy, 12075, "cannot copy a reference '{}' into a value variable '{}'; use '*{}' to capture and access the value")                         \
     M(SemanticCannotCopyOptional, 12076, "cannot copy optional '{}' into non-optional '{}'; use an explicit optional access")                                  \
     M(SemanticCannotDeduce, 12077, "cannot deduce template parameter for operator '{}': conflicting deductions")                                               \
     M(SemanticCannotDeduceTemplate, 12078, "cannot deduce template parameter '{}' for operator '{}' from the operands")                                        \
     M(SemanticCannotDeduceTemplateParameters, 12079, "cannot deduce template parameters for operator '{}' from the operands")                                  \
     M(SemanticCannotDetermine, 12080, "cannot determine the type of the default value for parameter '{}'")                                                     \
     M(SemanticCannotDynamically, 12081, "cannot dynamically cast to the target: source is neither ':Any' nor a statically known subtype")                      \
+    M(SemanticCastSourceUnsupported, 12650,                                                                                                                    \
+      "cannot dynamically cast from '{}': dereference the reference first ('*') or cast a value, 'ptr', 'shared', or 'weak'")                                  \
     M(SemanticExactCastImpossible, 12602,                                                                                                                      \
       "exact cast '~~>' cannot succeed: the source's dynamic type can never equal the target (unrelated types, a base-type target, or a by-value source)")     \
     M(SemanticCannotInfer, 12082, "cannot infer the arithmetic element type of the range")                                                                     \
@@ -269,7 +308,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticCannotInferTheInnerType, 12087,                                                                                                                  \
       "cannot infer the inner type of optional '{}' from an optional initializer; use '{} := ...' or an explicit '{}? : Optional<...>' type")                  \
     M(SemanticCannotInferTheLambda, 12088,                                                                                                                     \
-      "cannot infer the lambda return type: '@return' values have different types ('{}' and the first return type); annotate the lambda return type "          \
+      "cannot infer the lambda return type: 'return' values have different types ('{}' and the first return type); annotate the lambda return type "           \
       "explicitly")                                                                                                                                            \
     M(SemanticCannotInferTheTensor, 12089, "cannot infer the tensor element type for '{}'; annotate the initializer")                                          \
     M(SemanticCannotInferTheType, 12090,                                                                                                                       \
@@ -278,7 +317,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticCannotInitializeAn, 12092,                                                                                                                       \
       "cannot initialize an exclusive (unique) reference '{}' from another exclusive reference; exclusive ownership is move-only - use swap 'a :=: b' or "     \
       "discard 'a :=: _'")                                                                                                                                     \
-    M(SemanticCannotMake, 12093, "cannot make a non-const reference '{}' from a const reference; declare the target as const (e.g. '&^...' / `@[const]`)")     \
+    M(SemanticCannotMake, 12093, "cannot make a non-const reference '{}' from a const reference; declare the target as const (e.g. '&^...' / `@[const@]`)")    \
     M(SemanticCannotMaterialize, 12094, "cannot materialize Optional type for '{}'")                                                                           \
     M(SemanticCannotMix, 12095, "cannot mix BigInteger/Rational with a floating-point number without an explicit cast")                                        \
     M(SemanticCannotMixNative, 12096, "cannot mix native and smart references: cannot assign '{}' to '{}'")                                                    \
@@ -291,7 +330,9 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticCannotSwapNative, 12101, "cannot swap native references defined at different scope levels ('{}' and '{}')")                                      \
     M(SemanticCannotTake, 12102, "cannot take a mutable reference to an immutable value; use the const-reference operator '&^'")                               \
     M(SemanticCannotTakeReference, 12103, "cannot take a reference to a monopolistic 'unique' owner; use move/swap (':=:' / @move) instead")                   \
-    M(SemanticCannotTakeThe, 12104, "cannot take the address of generic function '{}'; a template has no single signature")                                    \
+    M(SemanticCannotTakeThe, 12104,                                                                                                                            \
+      "cannot take the address of generic function '{}': cannot deduce template arguments; specify explicit type arguments ('&:name<:T>') or an annotated "    \
+      "target type")                                                                                                                                           \
     M(SemanticCannotTakeTheAddress, 12105, "cannot take the address of overloaded function '{}'; the target signature is ambiguous")                           \
     M(SemanticCannotUse, 12106, "cannot use Bool value in arithmetic '{}'; use an explicit integer type or a cast")                                            \
     M(SemanticCannotUseBool, 12107, "cannot use Bool value in arithmetic '{}'; use an explicit integer type or a cast")                                        \
@@ -309,32 +350,31 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticCharacterString, 12115,                                                                                                                          \
       "character/string family mismatch: cannot assign '{}' to '{}' (families are distinct types; use an explicit conversion)")                                \
     M(SemanticCharacterValue, 12116, "character value cannot be used in arithmetic '{}'; use an explicit conversion (e.g. :Int32(ch))")                        \
-    M(SemanticCo, 12117, "co_await operand of type '{}' is not awaitable: expected a frame type marked @[coroutine(awaitable)] or an @[awaitable] type")       \
+    M(SemanticCo, 12117, "co_await operand of type '{}' is not awaitable: expected a frame type marked @[coroutine(awaitable)@] or an @[awaitable@] type")     \
     M(SemanticCollection, 12118,                                                                                                                               \
       "collection literal mixes character/string families: '{}' and '{}' (families are distinct types; use an explicit conversion or a dynamic :Any element)") \
     M(SemanticConstant, 12119, "constant array field '{}' is not supported")                                                                                   \
     M(SemanticConstantField, 12120, "constant field '{}' requires a default value")                                                                            \
     M(SemanticConstructor, 12121, "constructor '{}' must not declare a return type")                                                                           \
-    M(SemanticCoroutine, 12122, "coroutine combinator '{}' is only valid inside a function marked @[coroutine]")                                               \
+    M(SemanticCoroutine, 12122, "coroutine combinator '{}' is only valid inside a function marked @[coroutine@]")                                              \
     M(SemanticCoroutineCombinator, 12123, "coroutine combinator '{}' requires at least one operand")                                                           \
     M(SemanticCoroutineDuplicate, 12124, "@[coroutine({})@]: duplicate capability")                                                                            \
     M(SemanticCoroutineFrame, 12125,                                                                                                                           \
-      "@[coroutine(...)@]: frame capabilities are declared on the frame type declaration (@[coroutine(awaitable|yieldable)]), not on a coroutine function")    \
-    M(SemanticCoroutineFrameType, 12126, "coroutine frame type '{}' has no yield protocol: '|^| v |^|' requires a frame type marked @[coroutine(yieldable)]")  \
+      "@[coroutine(...)@]: frame capabilities are declared on the frame type declaration (@[coroutine(awaitable|yieldable)@]), not on a coroutine function")   \
+    M(SemanticCoroutineFrameType, 12126, "coroutine frame type '{}' has no yield protocol: '|^| v |^|' requires a frame type marked @[coroutine(yieldable)@]") \
     M(SemanticCoroutineFrameTypeIs, 12127, "coroutine frame type '{}' is over Void: return with a value has no form (use 'return;')")                          \
     M(SemanticCoroutineFrameTypeProduces, 12128, "coroutine frame type '{}' produces values with '|^| v |^|': return with a value is not its protocol")        \
     M(SemanticCoroutineFrameTypeRequires, 12129, "coroutine frame type '{}' requires a return value: use return with a value (or a frame over Void)")          \
     M(SemanticCoroutineFunction, 12130,                                                                                                                        \
-      "coroutine function '{}' must return a coroutine frame type (a type marked @[coroutine], e.g. AsyncTask<T>): the declared return type is emitted as "    \
+      "coroutine function '{}' must return a coroutine frame type (a type marked @[coroutine@], e.g. AsyncTask<T>): the declared return type is emitted as "   \
       "the C++ coroutine return type")                                                                                                                         \
-    M(SemanticCoroutineIs, 12131, "coroutine {} is only valid inside a function marked @[coroutine]")                                                          \
+    M(SemanticCoroutineIs, 12131, "coroutine {} is only valid inside a function marked @[coroutine@]")                                                         \
     M(SemanticCoroutineRequires, 12132, "coroutine {} requires an operand")                                                                                    \
     M(SemanticCoroutineUnknown, 12133, "@[coroutine({})@]: unknown capability (expected '{}' or '{}')")                                                        \
     M(SemanticDebug, 12134, "@_DEBUG_SCOPE_: {} (supported options: {})")                                                                                      \
     M(SemanticDeclaration, 12135, "declaration '{}' delegates to itself; bind the native C/C++ member on the right with ':= %{} ...;'")                        \
-    M(SemanticDeclares, 12136, "@[{}] declares a native async protocol (promise_type / operator co_await): {} has no C++ implementation to provide it")        \
+    M(SemanticDeclares, 12136, "@[{}@] declares a native async protocol (promise_type / operator co_await): {} has no C++ implementation to provide it")       \
     M(SemanticDefault, 12137, "default arguments are not supported for a {}")                                                                                  \
-    M(SemanticDefaultArguments, 12138, "default arguments are not supported for native function '{}'")                                                         \
     M(SemanticDefaultArgumentsAre, 12139, "default arguments are not supported in a generic lambda")                                                           \
     M(SemanticDefaultValue, 12140, "default value type '{}' is not convertible to parameter '{}' of type '{}'")                                                \
     M(SemanticDefines, 12141, "'=' defines implementations of pre-declared built-in types; '{}' is not built-in")                                              \
@@ -372,7 +412,6 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticEnum, 12162, "enum '{}' has no member '{}'")                                                                                                     \
     M(SemanticEnumMember, 12163, "enum '{}' member types differ ('{}' vs '{}')")                                                                               \
     M(SemanticEnumMust, 12164, "enum '{}' must have at least one member")                                                                                      \
-    M(SemanticCEnumIntegral, 12521, "C enum '{}' requires an integer value type, but '{}' was resolved")                                                       \
     M(SemanticError10, 12165, "{}")                                                                                                                            \
     M(SemanticError11, 12166, "{}")                                                                                                                            \
     M(SemanticError2, 12167, "{}")                                                                                                                             \
@@ -382,7 +421,6 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticError6, 12171, "{}")                                                                                                                             \
     M(SemanticError7, 12172, "{}")                                                                                                                             \
     M(SemanticError8, 12173, "{}")                                                                                                                             \
-    M(SemanticError9, 12174, "{}")                                                                                                                             \
     M(SemanticExpansion, 12175, "expansion of '... <source>' is not implemented in this position")                                                             \
     M(SemanticExported, 12176, "exported {} uses file-private type '{}'")                                                                                      \
     M(SemanticExtended, 12177, "extended name search cannot be cancelled: it ends with the current scope; use a nested block to limit it")                     \
@@ -408,8 +446,6 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticFunctionSignature, 12195, "function signature may use at most one distinct type set; two different sets would need combined dispatch")           \
     M(SemanticFunctional, 12196, "functional return mismatch: cannot return '{}' as '{}'")                                                                     \
     M(SemanticFunctionalSignature, 12197, "functional signature mismatch: cannot assign '{}' to '{}'")                                                         \
-    M(SemanticFunctionalValue, 12198, "functional value expects at least {} argument(s), got {}")                                                              \
-    M(SemanticFunctionalValueExpects, 12199, "functional value expects at most {} argument(s), got {}")                                                        \
     M(SemanticHolds, 12200, "{} holds an owning 'unique' reference to incomplete type '{}': the full definition is required")                                  \
     M(SemanticImplementation, 12201, "implementation member of built-in type '{}' must be a method")                                                           \
     M(SemanticImplementationOf, 12202, "implementation of built-in type '{}' is not defined; load the standard library (`\\std();`)")                          \
@@ -432,15 +468,15 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticLambda, 12219, "lambda capture '{}' conflicts with a parameter of the same lambda")                                                              \
     M(SemanticLeft, 12220, "left operand of '?.' must be an Optional<Record>, got '{}'")                                                                       \
     M(SemanticLeftOperand, 12221, "left operand of operator ?? must be an Optional<T>, got '{}'")                                                              \
-    M(SemanticLogical, 12222, "logical '!' on '{}' requires a boolean conversion '_bool_(): Bool'")                                                            \
+    M(SemanticLogical, 12222, "logical '!' on '{}' requires a boolean conversion 'Bool(): Bool'")                                                              \
     M(SemanticLogicalOperator, 12223, "logical operator '{}' requires Bool operands, got '{}'")                                                                \
     M(SemanticLogicalRequires, 12224, "logical '!' requires Bool or a boolean-convertible operand, got '{}'")                                                  \
     M(SemanticMacro, 12225, "macro {} can only be used inside a function")                                                                                     \
-    M(SemanticMatcher, 12226, "@[matcher(...)] expects one argument - the name of a predicate function 'bool fn(T_value, T_pattern)'")                         \
-    M(SemanticMatcherIs, 12227, "@[matcher(\"{}\")]: '{}' is not a declared function; a matcher predicate must be declared before this match")                 \
-    M(SemanticMatcherIsNot, 12228, "@[matcher(\"{}\")] is not applicable to type-matching operator '{}'; matcher overrides value comparison")                  \
-    M(SemanticMatcherPredicate, 12229, "@[matcher(\"{}\")]: predicate must return bool (got '{}')")                                                            \
-    M(SemanticMatcherPredicateMust, 12230, "@[matcher(\"{}\")]: predicate must take exactly 2 arguments (T_value, T_pattern), got {}")                         \
+    M(SemanticMatcher, 12226, "@[matcher(...)@] expects one argument - the name of a predicate function 'bool fn(T_value, T_pattern)'")                        \
+    M(SemanticMatcherIs, 12227, "@[matcher(\"{}\")@]: '{}' is not a declared function; a matcher predicate must be declared before this match")                \
+    M(SemanticMatcherIsNot, 12228, "@[matcher(\"{}\")@] is not applicable to type-matching operator '{}'; matcher overrides value comparison")                 \
+    M(SemanticMatcherPredicate, 12229, "@[matcher(\"{}\")@]: predicate must return bool (got '{}')")                                                           \
+    M(SemanticMatcherPredicateMust, 12230, "@[matcher(\"{}\")@]: predicate must take exactly 2 arguments (T_value, T_pattern), got {}")                        \
     M(SemanticMember, 12231,                                                                                                                                   \
       "member '{}' in '='-definition of built-in type '{}' is a forward declaration without implementation; provide a delegate ':= %name ...;' or ':= name "   \
       "...;'")                                                                                                                                                 \
@@ -449,7 +485,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
       "...;'")                                                                                                                                                 \
     M(SemanticMemberIs, 12233, "member '{}' is already declared in this type")                                                                                 \
     M(SemanticMemberPointer, 12234, "member pointer 'mptr' requires a '<Class>::<MemberType>' annotation, got '{}'")                                           \
-    M(SemanticMethod, 12235, "method '{}' marked '@[override]' does not override a virtual method of a base class (same name and signature)")                  \
+    M(SemanticMethod, 12235, "method '{}' marked '@[override@]' does not override a virtual method of a base class (same name and signature)")                 \
     M(SemanticMethodOf, 12236, "method '{}' of native template '{}' cannot be instantiated")                                                                   \
     M(SemanticMethodOfType, 12237, "method '{}' of type '{}' expects {} argument(s), got {}")                                                                  \
     M(SemanticMethodOfTypeIs, 12238, "method '{}' of type '{}' is overloaded; ellipsis in arguments is not supported")                                         \
@@ -459,12 +495,8 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticMustReturn, 12242, "{} must return Void: a pthread body result cannot be delivered through join()")                                              \
     M(SemanticName, 12243, "name alias supports functions and values only; '{}' is not a value or function (use '::-' for types)")                             \
     M(SemanticNamed, 12244, "named arguments are not supported for a {}; use positional arguments")                                                            \
-    M(SemanticNamedArguments, 12245, "named arguments are not supported for native function '{}'")                                                             \
-    M(SemanticNamedArgumentsAre, 12246, "named arguments are not supported for static member '{}'")                                                            \
     M(SemanticNamedArgumentsAreNot, 12247, "named arguments are not supported when calling a functional value; use positional arguments")                      \
-    M(SemanticNamedConstructor, 12248, "named constructor arguments are not implemented for type '{}'")                                                        \
-    M(SemanticNamedDefault, 12249, "named/default arguments are not supported for generic operator '()' of type '{}'")                                         \
-    M(SemanticNamedDefaultArguments, 12250, "named/default arguments are not supported for overloaded generic function '{}'")                                  \
+    M(SemanticNamedConstructor, 12248, "named constructor arguments are not supported for type '{}'")                                                          \
     M(SemanticNamedDefaultArgumentsAre, 12251, "named/default arguments are not supported with ellipsis for '{}'")                                             \
     M(SemanticNamedDefaultArgumentsAreNot, 12252, "named/default arguments are not supported with ellipsis for method '{}'")                                   \
     M(SemanticNamedOutcome, 12253, "named outcome '{}' is not a return label of the current function '{}'")                                                    \
@@ -487,12 +519,14 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticStaticExportRef, 12526,                                                                                                                          \
       "export of static data member '{}' is not allowed: a non-owning reference would escape its lifetime (owning 'shared'/'unique' references and value "     \
       "types are allowed)")                                                                                                                                    \
-    M(SemanticStaticExportMut, 12527, "export of static data member '{}' is not allowed: the member must be immutable (mark it '@[const]')")                   \
+    M(SemanticStaticExportMut, 12527, "export of static data member '{}' is not allowed: the member must be immutable (mark it '@[const@]')")                  \
     M(SemanticNativeField, 12270, "native field '{}' must have an explicit type in a forward declaration")                                                     \
     M(SemanticNativeImport, 12271, "native import of '{}' must declare an explicit return type: write 'name(...):T := %cpp ...;'")                             \
     M(SemanticNativeImportOf, 12272, "native import of variable '{}' must declare an explicit type: write '<name>:Type := %cpp ...;'")                         \
     M(SemanticNativeMethod, 12273, "native method '{}' must have a return type in a forward declaration")                                                      \
-    M(SemanticNativeReference, 12274, "native reference cannot be returned from a function; use a value/smart type or a reference type attribute")             \
+    M(SemanticNativeReference, 12274,                                                                                                                          \
+      "native reference cannot be returned from a function when it may outlive a local object; annotate the local pointer (@[reftype(\"ptr\")@]), return the " \
+      "call directly, or use a value/smart type")                                                                                                              \
     M(SemanticNativeReferenceCannot, 12275, "native reference cannot be stored in a static/global variable '{}' (lifetime escape)")                            \
     M(SemanticNested, 12276, "nested append '[]=' is not implemented yet: append is only allowed on a plain container")                                        \
     M(SemanticNo, 12277, "no matching operator '{}' for type '{}'")                                                                                            \
@@ -505,7 +539,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticOperandType, 12283, "{}: operand type '{}' is incompatible with position type '{}'")                                                             \
     M(SemanticOperator, 12284, "operator '{}' cannot be declared as a class method")                                                                           \
     M(SemanticOperatorCannot, 12285, "operator '{}' cannot compare '{}' and '{}'")                                                                             \
-    M(SemanticOperatorDereference, 12286, "operator '*' (dereference) requires a reference (shared/weak/unique/ptr/ptrptr/dependent), got '{}'")               \
+    M(SemanticOperatorDereference, 12286, "operator '*' (dereference) requires a reference (shared/weak/unique/ptr), got '{}'")                                \
     M(SemanticOperatorIn, 12287, "operator '{}' in this form expects {} parameter(s), got {}")                                                                 \
     M(SemanticOperatorInThis, 12288, "operator '{}' in this form expects {} (prefix) or {} (postfix) parameter(s), got {}")                                    \
     M(SemanticOperatorIs, 12289, "operator '{}' is ambiguous: declared both as a member of '{}' and as a free function")                                       \
@@ -555,7 +589,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticReference, 12324, "reference-captured lambda cannot be a pthread body: capture the value ('[name]') or use a synchronized handle")               \
     M(SemanticReferenceOwnership, 12325, "reference ownership mismatch: cannot assign '{}' to '{}' (shared/weak and unique are different ownership axes)")     \
     M(SemanticReferenceParameter, 12326,                                                                                                                       \
-      "reference parameter '{}' of {} must be marked '@[thread_safe]' or carry a thread-safe access policy (AccessMutex/AccessRwMutex)")                       \
+      "reference parameter '{}' of {} must be marked '@[thread_safe@]' or carry a thread-safe access policy (AccessMutex/AccessRwMutex)")                      \
     M(SemanticReferencePointee, 12327, "reference pointee mismatch: cannot assign '{}' to '{}'")                                                               \
     M(SemanticReferencePointer, 12328,                                                                                                                         \
       "reference/pointer parameter '{}' of {} cannot cross the pthread boundary: a thread body accepts only value/shared/weak parameters (raw/native "         \
@@ -571,13 +605,13 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticRestTarget, 12335, "rest target '{}...' reuses an existing variable; only the source itself may be reused (mutation idiom)")                     \
     M(SemanticRight, 12336, "'{}' right side must be a type, '{}' is not a type")                                                                              \
     M(SemanticShort, 12337,                                                                                                                                    \
-      "short reference markers are not allowed in a function parameter type; use the explicit attribute @[reftype(\"...\")] (&* -> \"shared\", &! -> "         \
+      "short reference markers are not allowed in a function parameter type; use the explicit attribute @[reftype(\"...\")@] (&* -> \"shared\", &! -> "        \
       "\"unique\", &? -> \"weak\")")                                                                                                                           \
     M(SemanticShortReference, 12338,                                                                                                                           \
-      "short reference markers are not allowed in a function return type; use the explicit attribute @[reftype(\"...\")] (&* -> \"shared\", &! -> "            \
+      "short reference markers are not allowed in a function return type; use the explicit attribute @[reftype(\"...\")@] (&* -> \"shared\", &! -> "           \
       "\"unique\", &? -> \"weak\")")                                                                                                                           \
     M(SemanticShortReferenceMarkers, 12339,                                                                                                                    \
-      "short reference markers are only allowed in local scope; use the explicit attribute @[reftype(\"...\")] on the module API (&* -> \"shared\", &! -> "    \
+      "short reference markers are only allowed in local scope; use the explicit attribute @[reftype(\"...\")@] on the module API (&* -> \"shared\", &! -> "   \
       "\"unique\", &? -> \"weak\")")                                                                                                                           \
     M(SemanticSliceViews, 12340, "slice views are unavailable: the 'SeqView' built-in is not registered (load the standard library)")                          \
     M(SemanticSpread, 12341, "spread append '[]= ...' is only supported for a dictionary container")                                                           \
@@ -635,12 +669,12 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticTensorShape, 12393, "tensor shape dimensions must be integer literals")                                                                          \
     M(SemanticTensorSlice, 12394, "tensor slice requires a one-dimensional tensor")                                                                            \
     M(SemanticTensorTo, 12395, "tensor to string requires a one-dimensional tensor")                                                                           \
-    M(SemanticThe, 12396, "the boolean conversion '_bool_' must be declared as a member of a type")                                                            \
+    M(SemanticThe, 12396, "the boolean conversion 'Bool' must be declared as a member of a type")                                                              \
     M(SemanticTheBound, 12397, "the bound of type '{}' has no field '{}'")                                                                                     \
     M(SemanticTheType, 12398,                                                                                                                                  \
       "the type of pack parameter '{}' must use exactly one type parameter declared with '...' (bare 'T...' or a zip pattern such as 'Ctor<T>...')")           \
-    M(SemanticThread, 12399, "thread launch contract '@[thread]' is not supported on a class member's parameter; use a free function")                         \
-    M(SemanticThreadSafe, 12400, "'@[thread_safe]' on '{}' contradicts access policy 'AccessSingleThread' (the object is confined to its own thread)")         \
+    M(SemanticThread, 12399, "thread launch contract '@[thread@]' is not supported on a class member's parameter; use a free function")                        \
+    M(SemanticThreadSafe, 12400, "'@[thread_safe@]' on '{}' contradicts access policy 'AccessSingleThread' (the object is confined to its own thread)")        \
     M(SemanticTrust, 12401, "trust condition(s) present; compile with -Wsolver=ignore to ignore them")                                                         \
     M(SemanticTrustConditions, 12402, "trust conditions cannot be attached to a type alias '{}'; declare a new type with '::='")                               \
     M(SemanticTuple, 12403, "tuple dynamic index is not supported: std::get requires a compile-time constant index")                                           \
@@ -683,7 +717,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticTypeSetMember, 12438, "type set member must name a type")                                                                                        \
     M(SemanticUnable, 12439, "unable to build Optional<target> for a safe cast")                                                                               \
     M(SemanticUnary, 12440, "unary '{}' requires a numeric operand")                                                                                           \
-    M(SemanticUndefined, 12441, "undefined name '{}' in alias target")                                                                                         \
+    M(SemanticUndefined, 12441, "undefined name '{}'")                                                                                                         \
     M(SemanticUndefinedName, 12442, "undefined name '{}' in alias target")                                                                                     \
     M(SemanticUnknown, 12443, "unknown base type '{}'")                                                                                                        \
     M(SemanticUnknownCatch, 12444, "unknown catch type '{}'")                                                                                                  \
@@ -718,18 +752,18 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticArgumentDoesNotSatisfy, 12471, "argument does not satisfy the bound of {}: {}")                                                                  \
     M(SemanticArgumentType, 12472, "argument type is not a member of the parameter's type set bound in the call to {}")                                        \
     M(SemanticAttributeDeleter, 12473, "attribute 'deleter' accepts exactly one argument: the deleter type name")                                              \
-    M(SemanticAttributeDeleterRequires, 12474, "attribute 'deleter' requires a deleter type parameter, e.g. @[deleter(FreeDeleter)]")                          \
+    M(SemanticAttributeDeleterRequires, 12474, "attribute 'deleter' requires a deleter type parameter, e.g. @[deleter(FreeDeleter)@]")                         \
     M(SemanticAttributeDeleterRequiresAn, 12475,                                                                                                               \
       "attribute 'deleter' requires an explicit type annotation (the resource value type cannot be inferred); use '<name> : @[reftype(...)@] @[deleter(D)@] "  \
       "<Type> := <handle>'")                                                                                                                                   \
-    M(SemanticAttributeIsOnly, 12476, "attribute '{}' is only valid for native non-owning views (ptr/ref/rref/ptrptr), got '{}'")                              \
+    M(SemanticAttributeIsOnly, 12476, "attribute '{}' is only valid for native non-owning views (ptr/ref/rref), got '{}'")                                     \
     M(SemanticAttributeIsOnlyValid, 12477, "attribute '{}' is only valid for owning reference kinds 'unique'/'shared', got '{}'")                              \
     M(SemanticAttributeLifetime, 12478, "attribute 'lifetime' accepts at most 2 arguments: area[, name]")                                                      \
     M(SemanticAttributeLifetimeArea, 12479, "attribute 'lifetime' area '{}' does not take a name argument")                                                    \
     M(SemanticAttributeLifetimeAreaRequires, 12480, "attribute 'lifetime' area '{}' requires a name as the second argument")                                   \
-    M(SemanticAttributeLifetimeRequires, 12481, "attribute 'lifetime' requires an area argument, e.g. @[lifetime(self)] or @[lifetime(param, x)]")             \
+    M(SemanticAttributeLifetimeRequires, 12481, "attribute 'lifetime' requires an area argument, e.g. @[lifetime(self)@] or @[lifetime(param, x)@]")           \
     M(SemanticAttributeReftype, 12482, "attribute 'reftype' accepts at most 3 arguments: kind[, access_policy[, impl]]")                                       \
-    M(SemanticAttributeReftypeRequires, 12483, "attribute 'reftype' requires a reference-kind parameter, e.g. @[reftype(\"ptr\")]")                            \
+    M(SemanticAttributeReftypeRequires, 12483, "attribute 'reftype' requires a reference-kind parameter, e.g. @[reftype(\"ptr\")@]")                           \
     M(SemanticCallTo, 12484, "call to overloaded {} is ambiguous: {} matching candidates")                                                                     \
     M(SemanticCallToRequires, 12485, "call to {} requires template-aware resolution: a candidate has a type-pack parameter")                                   \
     M(SemanticCannotDeduceTemplateParameter, 12486, "cannot deduce template parameter for {}: conflicting deductions")                                         \
@@ -737,14 +771,11 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticCannotDeduceTemplateParametersFor, 12488, "cannot deduce template parameters for {} from the call arguments")                                    \
     M(SemanticCannotDeduceThe, 12489, "cannot deduce the parameter type from the type set bound of {} (the argument's type is not fixed)")                     \
     M(SemanticCannotInstantiate, 12490, "cannot instantiate the result of {}: a type parameter pack is not allowed in a single-type position")                 \
-    M(SemanticError1, 12491, "{}")                                                                                                                             \
     M(SemanticImplementationClass, 12492, "implementation class is only valid for reference kinds 'shared'/'weak', got '{}'")                                  \
     M(SemanticImplementationClassRequires, 12493, "implementation class requires an explicit access policy (2nd argument), got kind '{}'")                     \
-    M(SemanticMatching, 12494, "{}: {} matching candidates")                                                                                                   \
     M(SemanticMemberOf, 12495, "member '{}' of '{}' is {}")                                                                                                    \
     M(SemanticNoMatchingOverloadFor, 12496, "no matching overload for {} after argument binding")                                                              \
     M(SemanticNoMatchingOverloadForWith, 12497, "no matching overload for {} with {} argument(s)")                                                             \
-    M(SemanticReferenceKind, 12498, "reference kind 'locker' is an internal guard result (obtained via '*ref'/'with'); it cannot be declared")                 \
     M(SemanticReferenceKindMismatch, 12499, "reference kind mismatch: variable{} is '{}' but its {} is '{}'")                                                  \
     M(SemanticTemplateArgument, 12500, "template argument does not satisfy a template parameter bound in the call to {}")                                      \
     M(SemanticTemplateArgumentDoes, 12501, "template argument does not satisfy the bound of parameter '{}' in the call to {}")                                 \
@@ -755,25 +786,23 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticCannotCopyAn, 12506,                                                                                                                             \
       "cannot copy an exclusive (unique) reference '{}' into '{}'; exclusive ownership is move-only - use swap 'a :=: b' or discard 'a :=: _'")                \
     M(SemanticCannotInferTheLambdaReturn, 12507,                                                                                                               \
-      "cannot infer the lambda return type: the body has both value and void '@return'; annotate the lambda return type explicitly")                           \
+      "cannot infer the lambda return type: the body has both value and void 'return'; annotate the lambda return type explicitly")                            \
     M(SemanticCannotInferTheLambdaReturnType, 12508,                                                                                                           \
       "cannot infer the lambda return type: the returned type carries trust conditions; annotate the lambda return type explicitly")                           \
     M(SemanticCannotInferTheLambdaReturnTypeThe, 12509,                                                                                                        \
-      "cannot infer the lambda return type: the type of an '@return' value is unknown; annotate the lambda return type explicitly")                            \
+      "cannot infer the lambda return type: the type of an 'return' value is unknown; annotate the lambda return type explicitly")                             \
     M(SemanticCannotInitializeWeak, 12510,                                                                                                                     \
-      "cannot initialize a weak reference from a value '{}'; weak requires an existing shared reference (use '& <shared_var>')")                               \
+      "cannot initialize a weak reference from a value '{}'; weak requires an existing shared reference (use '&? <shared_var>')")                              \
     M(SemanticCannotSubstitute, 12511,                                                                                                                         \
       "cannot substitute template parameters into the return type (a type parameter pack is not allowed in a single-type position)")                           \
-    M(SemanticDefaultValueFor, 12512,                                                                                                                          \
-      "default value for parameter '{}' must not reference another parameter (C++ default arguments cannot depend on parameters)")                             \
+    M(SemanticDefaultValueFor, 12512, "default value for parameter '{}' may reference only parameters declared before it")                                     \
     M(SemanticDependent, 12513,                                                                                                                                \
-      "dependent reference '&' cannot be a field '{}' of '{}' (the reference would outlive its owner); use a value or an owning/observing wrapper "            \
+      "dependent view '@[dependent@]' cannot be a field '{}' of '{}' (the view would outlive its owner); use a value or an owning/observing wrapper "          \
       "(shared/weak/unique)")                                                                                                                                  \
     M(SemanticMethodDoes, 12514,                                                                                                                               \
-      "method '{}' does not exist in the base class / interface to be overridden by '@[override]' in '='-definition of built-in type '{}'")                    \
-    M(SemanticNativeReferenceIs, 12515, "native reference is not allowed in a function parameter; use a reference type attribute (@[reftype(...)]) instead")   \
-    M(SemanticOn, 12516, "{} '{}' on a reference is not allowed (no pointer/reference arithmetic); use '*{}' (locker) to access the value")                    \
-    M(SemanticTaking, 12517, "taking a weak reference from a shared variable requires the weak-reference marker; declare '&? {}' instead of '{}'")             \
+      "method '{}' does not exist in the base class / interface to be overridden by '@[override@]' in '='-definition of built-in type '{}'")                   \
+    M(SemanticNativeReferenceIs, 12515, "native reference is not allowed in a function parameter; use a reference type attribute (@[reftype(...)@]) instead")  \
+    M(SemanticOn, 12516, "{} '{}' on a reference is not allowed (no pointer/reference arithmetic); use '*{}' to capture and access the value")                 \
     M(SemanticTypeCarries, 12518,                                                                                                                              \
       "type '{}' carries trust conditions and cannot be auto-deduced; annotate the variable type explicitly (e.g. '{} :{} := ...')")                           \
     M(SemanticUnknownAccess, 12519,                                                                                                                            \
@@ -782,18 +811,18 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
       "member access on reference '{}' is not allowed; dereference it explicitly first ('(*ref).field' or 'x := *ref; x.field')")                              \
     M(SemanticTemplateValueArgument, 12522, "template value argument must be an integer constant expression")                                                  \
     M(SemanticConstMethodMutatingCall, 12524, "mutating method '{}' cannot be called on a const receiver (C++ const-correctness)")                             \
-    M(SemanticConstMethodWritesNonMutableField, 12525, "const method '{}' writes field '{}', which is not marked '@[mutable]'")                                \
+    M(SemanticConstMethodWritesNonMutableField, 12525, "const method '{}' writes field '{}', which is not marked '@[mutable@]'")                               \
     M(SemanticSpecializationNoPrimary, 12531, "explicit specialization of '{}': no matching primary template found")                                           \
     M(SemanticNativeClassSpecialization, 12532, "explicit specialization of native class template '{}' is not implemented")                                    \
     M(SemanticConditionNotBool, 12533, "condition of '{}' must have a logical value (Bool or a boolean-convertible operand), got '{}'")                        \
     M(SemanticOptionalCondition, 12606,                                                                                                                        \
       "condition of '{}' must not use 'Optional' implicitly; write an explicit conversion ('!!opt', 'opt.has_value()' or ':Bool(opt)'), got '{}'")             \
-    M(SemanticInclude, 12534, "malformed @[include] argument '{}': an opening '<'/'\"' must be closed with the matching '>'/'\"'")                             \
+    M(SemanticInclude, 12534, "malformed @[include@] argument '{}': an opening '<'/'\"' must be closed with the matching '>'/'\"'")                            \
     M(SemanticWeakToShared, 12535,                                                                                                                             \
       "cannot assign a weak reference '{}' to a shared reference '{}'; weak -> shared is an upgrade — dereference the weak ('*w') to obtain the owning "       \
       "shared reference")                                                                                                                                      \
     M(SemanticRepeatedBaseClass, 12536,                                                                                                                        \
-      "base '{}' appears more than once in the inheritance of '{}' without '@[virtual]'; repeated (diamond) inheritance requires virtual bases")               \
+      "base '{}' appears more than once in the inheritance of '{}' without '@[virtual@]'; repeated (diamond) inheritance requires virtual bases")              \
     M(SemanticDuplicateDirectBase, 12537, "base class '{}' specified more than once as a direct base class")                                                   \
     M(SemanticCharLiteral, 12538, "a string literal of {} character(s) cannot be used where '{}' is expected: exactly one character is required")              \
     M(SemanticNativeMemberType, 12539,                                                                                                                         \
@@ -805,11 +834,159 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
       "already "                                                                                                                                               \
       "existing member (inherited field or static member), which is not implemented yet")                                                                      \
     M(SemanticDowncastNonPolymorphic, 12543,                                                                                                                   \
-      "downcast '~>'/'as' to '{}' requires a POLYMORPHIC source, but '{}' has no virtual method: add a '@[virtual]' method to the source type (a C++ "         \
+      "downcast '~>'/'as' to '{}' requires a POLYMORPHIC source, but '{}' has no virtual method: add a '@[virtual@]' method to the source type (a C++ "        \
       "'dynamic_cast' on a non-polymorphic source does not compile)")                                                                                          \
     M(SemanticCannotDeduceTheIterableElement, 12544,                                                                                                           \
-      "cannot deduce the element type of '{}': its argument type '{}' does not declare the required member type 'value_type'")
-
+      "cannot deduce the element type of '{}': its argument type '{}' does not declare the required member type 'value_type'")                                 \
+    M(SemanticNativeRefDeref, 12545,                                                                                                                           \
+      "'*' is not applicable to a native reference 'ref': the reference already addresses the object — access it directly (e.g. 'r.field'), without "          \
+      "dereference")                                                                                                                                           \
+    M(SemanticDictWrite, 12607,                                                                                                                                \
+      "':Dictionary' is read-only: keyed assignment 'd[k] = v' / 'd.k = v' is not supported; append named elements with 'd []= ... (name=value,);' "           \
+      "(or 'd.extend((name=value,));'), or use 'std::unordered_map'/'std::map' for a mutable map")                                                             \
+    M(SemanticArrayInitializer, 12546,                                                                                                                         \
+      "array literal has {} element(s), but the declared fixed size requires {}; use '... expr ...' or '...' to fill the remaining positions")                 \
+    M(SemanticBaseNoDefaultConstructor, 12547,                                                                                                                 \
+      "base class '{}' has no default constructor; initialize it with a leading ':Base(args);' statement in the constructor of '{}', or add a "                \
+      "default constructor or default field values to the base")                                                                                               \
+    M(SemanticNativeReferenceField, 12548,                                                                                                                     \
+      "native pointer/reference field '{}' is not supported in a trust class '{}' (a raw reference may outlive its owner); use a value, 'shared'/'weak', "     \
+      "an arena index, or keep the class as a native '::-'-import")                                                                                            \
+    M(SemanticNonConstRefTemporary, 12549,                                                                                                                     \
+      "non-const reference parameter '{}' cannot bind to a temporary or const value; pass an lvalue or use a const reference "                                 \
+      "('@[reftype(\"ref\")@] T^')")                                                                                                                           \
+    M(SemanticSizeofArgument, 12550, "operator '{}' requires exactly one type or expression operand")                                                          \
+    M(SemanticBaseInitializer, 12551, "base initializer '{}' must name a direct base class in a constructor")                                                  \
+    M(SemanticStaticViewRequires, 12552, "attribute '@[static_view@]' is not satisfied by '{}': {}")                                                           \
+    M(SemanticArgRefUnavailable, 12553, "positional argument reference '{}' is not available in this context")                                                 \
+    M(SemanticSystemRefUnavailable, 12554, "system reference '{}' is not available in this context")                                                           \
+    M(SemanticNamedBlockOutsideFunction, 12555, "named block '{}' is only allowed inside a function")                                                          \
+    M(SemanticCodeBlockOutsideFunction, 12556, "unnamed code block is only allowed inside a function")                                                         \
+    M(SemanticNamespaceBlockInFunction, 12557, "namespace block is not allowed inside a function")                                                             \
+    M(SemanticRethrowOutsideCatch, 12558, "rethrow (`%|%`) is only allowed inside a catch block (no active exception to rethrow)")                             \
+    M(SemanticBaseQualifiedFieldOutsideMember, 12559, "base-qualified field '{}' is only valid inside a member function")                                      \
+    M(SemanticMultiDimArray, 12560, "multi-dimensional arrays are not implemented yet: they are translated as tensors (LibTorch)")                             \
+    M(SemanticTensorElementUnknown, 12561, "tensor element type is unknown; annotate the initializer or use ':Elem[dims]'")                                    \
+    M(SemanticTensorRequiresShape, 12562, "tensor type requires an element type and shape (use ':Tensor[dims](:Elem)')")                                       \
+    M(SemanticTypeSetAsValue, 12563, "type set is allowed only as a type, not as a value")                                                                     \
+    M(SemanticTypeSetStructuralValue, 12564, "type set '{}' has a structural branch and no C++ value representation")                                          \
+    M(SemanticClosureInTypePosition, 12565, "a closure type has no C++ type name and cannot be used in this position")                                         \
+    M(SemanticMemberRequirementValue, 12566, "member requirement has no C++ representation; it is allowed only as a structural pattern")                       \
+    M(SemanticTypeSetMemberUnresolved, 12567, "cannot resolve the C++ type of a member of type set '{}'")                                                      \
+    M(SemanticNestedTemplatedRecord, 12568, "nested templated record is not supported yet")                                                                    \
+    M(SemanticExportNameUnreachable, 12569, "export name '{}' is not reachable from the enclosing namespace '{}'")                                             \
+    M(SemanticCLinkageExportType, 12570, "C-linkage export '{}' requires C-compatible types (no C++ namespaces/templates)")                                    \
+    M(SemanticCppAttrsOnNativeClass, 12571, "C++ attributes cannot be applied to native class '{}': no C++ declaration is generated for it")                   \
+    M(SemanticComptimeStringConst, 12572,                                                                                                                      \
+      "'@[comptime@]' is not applicable to string constant '{}': the owning string type is not constexpr-constructible; use a non-owning view `@[comptime@] "  \
+      "{} : StrSpan := \"...\"` (or expose it via an exported function)")                                                                                      \
+    M(SemanticVariadicOperator, 12573, "operator '{}' with a variadic '...' parameter cannot be represented as a C++ operator")                                \
+    M(SemanticAppendUnsupported, 12574, "append '[]=' is not supported for container type '{}'")                                                               \
+    M(SemanticNativeOperatorNoInfix, 12575, "native operator '{}' has no C++ infix form; bind the member to a free function with ':= %fn'")                    \
+    M(SemanticPrintfWideFormat, 12576, "printf-style formatting of a wide string literal is not supported; use a narrow literal or std::format style")         \
+    M(SemanticNativeTemplateCtorForm, 12577,                                                                                                                   \
+      "constructor of native template '{}' requires the generic template form: write ':<Template><...>(...)' (the instance-alias name '{}' is not a "          \
+      "constructor), or annotate the target with an explicit type")                                                                                            \
+    M(SemanticNativeTemplateCtorInstance, 12578, "constructor of native template '{}' must produce a native template instance, got '{}'")                      \
+    M(SemanticAssertCondition, 12579, "assert/verify requires a condition argument")                                                                           \
+    M(SemanticAssertMessageLiteral, 12580, "assert/verify message must be a narrow (StrChar) or wide (StrWChar) string literal")                               \
+    M(SemanticAssertFormatLiteral, 12581, "assert/verify format message must be a double-quoted string literal")                                               \
+    M(SemanticTCharProvider, 12582, "TChar must be implemented as wchar_t, char16_t or char32_t (found '{}')")                                                 \
+    M(SemanticAwaitOperand, 12583, "coroutine await has no operand")                                                                                           \
+    M(SemanticCppStandardTooLow, 12584, "{} requires {} or newer, but the target C++ standard is {} (--cpp-standard)")                                         \
+    M(SemanticCppStandardRemoved, 12585, "{} is deprecated or removed in {} and later, but the target C++ standard is {} (--cpp-standard)")                    \
+    M(SemanticNestedTypeUnsupported, 12586, "nested type declaration is not supported in code generation")                                                     \
+    M(SemanticVoidValueType, 12587, "type '{}' is a sentinel without a value representation and cannot be used as a value type")                               \
+    M(SemanticStatementInValuePosition, 12588,                                                                                                                 \
+      "a statement construct cannot be used as a value here; a block '{{ ... }}' is a statement, not an expression — assign the value inside the block or "    \
+      "use an expression (e.g. the '$^' last-result pseudo-variable)")                                                                                         \
+    M(SemanticIifArity, 12589, "intrinsic 'iif' requires exactly three positional arguments: condition, true-branch, false-branch; got {}")                    \
+    M(SemanticIifNamed, 12590, "intrinsic 'iif' does not accept named arguments; pass the condition and both branches positionally")                           \
+    M(SemanticIifVoid, 12591, "branch {} of 'iif' has no value (Void); both branches must be value expressions")                                               \
+    M(SemanticIifBranches, 12592, "branches of 'iif' have incompatible types '{}' and '{}'; both must be convertible to a common value type")                  \
+    M(SemanticIntegerLiteralRange, 12608, "integer literal '{}' is out of range for type '{}'")                                                                \
+    M(SemanticSharedFromThisCall, 12609, "{}() takes no arguments")                                                                                            \
+    M(SemanticSharedFromThisOnly, 12610, "{}() is available only inside a method of a class marked with '@[enable_shared_from_this@]'")                        \
+    M(SemanticEnableSharedFromThisStruct, 12611, "'@[enable_shared_from_this@]' applies only to a complete ':Class' definition")                               \
+    M(SemanticStringConversion, 12612,                                                                                                                         \
+      "cannot pass 'StrChar' (trust::TString<char>) to native constructor '{}': 'StrChar' is not std::string; convert explicitly via ':std::string(s)'")       \
+    M(SemanticWeakFromShared, 12613, "cannot implicitly convert shared '{}' to weak; create a weak reference explicitly with '&?' (e.g. 'w = &? x')")          \
+    M(SemanticWeakRequiresShared, 12616, "weak reference requires a shared operand; got '{}'")                                                                 \
+    M(SemanticPromoteRequiresUnique, 12638, "ownership promotion 'to_shared' requires a unique operand; got '{}'")                                             \
+    M(SemanticDemoteRequiresShared, 12639, "ownership demotion 'to_unique' requires a shared operand; got '{}'")                                               \
+    M(SemanticOwnershipConversionArgs, 12640, "{}() takes exactly one argument; got {}")                                                                       \
+    M(SemanticOwnershipConversionConst, 12641, "cannot move a const reference in '{}()'")                                                                      \
+    M(SemanticOwnershipConversionPolicy, 12642, "ownership conversion '{}' is not supported for '{}' (access policy is not convertible)")                      \
+    M(SemanticReferenceMarkerNotExpression, 12617,                                                                                                             \
+      "reference-kind marker cannot be used as an expression operator; create the reference at declaration or with '&'/'&?'")                                  \
+    M(SemanticSelfToShared, 12614,                                                                                                                             \
+      "cannot implicitly convert 'self' to owning '{}': that creates an independent copy and loses object identity; use '@[enable_shared_from_this@]' + "      \
+      "'shared_from_this()', or copy explicitly")                                                                                                              \
+    M(SemanticLockMismatch, 12615,                                                                                                                             \
+      "cannot convert reference '{}' to '{}': access policy/lock differs (synchronized and plain references are different types); use the matching "           \
+      "policy on both sides")                                                                                                                                  \
+    M(SemanticMatchBindingOp, 12618, "match binding requires the type-matching operator '~'; operator '{}' does not narrow the scrutinee type")                \
+    M(SemanticMatchBindingSingle, 12619, "match binding requires a single pattern in the case branch (pattern list with '||' has no single narrowed type)")    \
+    M(SemanticMatchBindingPattern, 12620, "match binding requires a nominal type pattern (e.g. 'case(x:Derived)')")                                            \
+    M(SemanticMatchBindingUnsupported, 12621, "match binding is not supported here: {}")                                                                       \
+    M(SemanticMatchBindingUnreachable, 12622, "match binding is unreachable: type '{}' is not related to the scrutinee type '{}'")                             \
+    M(SemanticMatchBindingName, 12623, "match binding name must be a simple local name (got '{}')")                                                            \
+    M(SemanticContainerNotTemplate, 12624,                                                                                                                     \
+      "attribute '@[container@]' applies only to a template declaration (native '::-', '=' implementation, or record template); '{}' cannot carry it")         \
+    M(SemanticReleasesNotMethod, 12625, "attribute '@[releases@]' applies only to a method of a type; '{}' is not a method")                                   \
+    M(SemanticFunctionAddressNonGeneric, 12626, "cannot use explicit template arguments with non-generic function '{}'")                                       \
+    M(SemanticFunctionTemplateArgCount, 12627, "function '{}' expects {} template argument(s), but {} provided")                                               \
+    M(SemanticCannotTakeAddressOfType, 12628, "cannot take the address of type '{}'")                                                                          \
+    M(SemanticFunctionAddressDeduction, 12629, "cannot deduce template arguments for the address of generic function '{}' from the target type")               \
+    M(SemanticFunctionAddressBound, 12630, "template argument for the address of generic function '{}' does not satisfy the bound: {}")                        \
+    M(SemanticFunctionAddressMismatch, 12631, "the target type does not match the instantiated signature of function '{}'")                                    \
+    M(SemanticFunctionTemplateArgUnresolved, 12632, "cannot resolve a template argument for function '{}'")                                                    \
+    M(SemanticFunctionAddressNotFunction, 12633, "cannot take the address of '{}'; '&:' requires a function name")                                             \
+    M(SemanticDefaultSelfReference, 12634, "default value for parameter '{}' must not reference 'self' (the default is evaluated outside the object context)") \
+    M(SemanticDefaultLambdaParameterReference, 12635,                                                                                                          \
+      "default value for lambda parameter '{}' must not reference other parameters (a C++ lambda default argument cannot refer to a parameter)")               \
+    M(SemanticConstructorNamedNoTarget, 12636,                                                                                                                 \
+      "named arguments for constructor of generic type '{}' require a concrete target type (e.g. ':T<...>(...)' or a typed variable)")                         \
+    M(SemanticNoneUnsupported, 12637,                                                                                                                          \
+      "the none literal '_' is valid only for 'Optional'/'shared'/'weak'/'unique' targets; target type '{}' cannot hold an empty value")                       \
+    M(SemanticAtomicPointeeUnsupported, 12643,                                                                                                                 \
+      "atomic<{}> is not supported: only value types and shared<T> (C++20 std::atomic<std::shared_ptr<T>>) are allowed")                                       \
+    M(SemanticDeleterAccessPolicyUnsupported, 12644,                                                                                                           \
+      "attribute 'deleter' is not supported on a synchronized reference (access policy present); use a plain 'shared' or manage the resource explicitly")      \
+    M(SemanticRefContractRequires, 12645, "attribute 'ref_contract' requires an ownership argument (intrusive|shared|unique|weak|raw|ref|value)")              \
+    M(SemanticRefContractUnknown, 12646, "attribute 'ref_contract' has unknown ownership '{}'")                                                                \
+    M(SemanticRefContractRestricted, 12647, "attribute '@[ref_contract@]' applies only to a native import template or class ('::-'); '{}' cannot carry it")    \
+    M(SemanticRefContractUnknownAxis, 12648, "attribute 'ref_contract' has unknown {} '{}'")                                                                   \
+    M(SemanticRefContractGuardRequires, 12649, "attribute 'ref_contract' guard '{}' requires access 'guarded'")                                                \
+    M(SemanticFinalMethod, 12656, "method '{}' marked '@[final@]' must be virtual ('@[virtual@]'/'@[override@]') or override a virtual base method")           \
+    M(SemanticMethodIsFinal, 12657, "method '{}' overrides final method '{}' of base class '{}'")                                                              \
+    M(SemanticBaseIsFinal, 12658, "cannot inherit from final class '{}'")                                                                                      \
+    M(SemanticDotOperatorName, 12659, "operator '.' must be declared as '_dot_(name: StrChar): T' (the parameter must be StrChar)")                            \
+    M(SemanticDotOperatorResult, 12660, "operator '.' of '{}' must return a concrete value type (not Void/unknown) for member '{}'")                           \
+    M(SemanticDotOperatorNotCallable, 12661, "operator '.' of '{}' returned type '{}' for member '{}', which is not callable")                                 \
+    M(SemanticExtensionConflictArgs, 12663, "free extension '{}' cannot be called with this receiver and arguments")                                           \
+    M(SemanticExtensionQualifiedAmbiguous, 12664, "call '{}' is ambiguous between a static member and an instance method/extension")                           \
+    M(SemanticRuntimeDispatchOpen, 12666,                                                                                                                      \
+      "call '{}' on a statically undetermined receiver type '{}': runtime dispatch is not generated for an open set; use 'match' or an explicit cast")         \
+    M(SemanticRuntimeDispatchIncomplete, 12667,                                                                                                                \
+      "call '{}' on '{}' has no applicable implementation for alternative '{}'; cover all alternatives or use 'match'")                                        \
+    M(SemanticRuntimeDispatchReturn, 12668,                                                                                                                    \
+      "runtime dispatch of '{}' on '{}': implementation for alternative '{}' returns '{}' but alternative '{}' returns '{}' (return types must match)")        \
+    M(SemanticRuntimeDispatchUnsupported, 12669, "call '{}' on '{}': runtime dispatch is not supported: {}")                                                   \
+    M(SemanticRuntimeDispatchEmpty, 12671, "call '{}' on '{}': runtime dispatch has no enumerable alternatives")                                               \
+    M(SemanticTypeNameConflictsWithNamespace, 12672,                                                                                                           \
+      "type '{}' conflicts with namespace area '{}': a class/type cannot repeat the name of a namespace declared in the same scope")                           \
+    M(SemanticExtensionReceiver, 12673,                                                                                                                        \
+      "free function '{}' cannot be called through '.': receiver of type '{}' does not match parameter '{}' (only exact match, reference binding and base "    \
+      "upcast are allowed)")                                                                                                                                   \
+    M(SemanticSupersedeAttributeRequired, 12674,                                                                                                               \
+      "type-scope extension '{}' of type '{}' matches member '{}' but is not marked '@[supersede@]'; add '@[supersede@]' to supersede the member or rename "   \
+      "the extension")                                                                                                                                         \
+    M(SemanticSupersedeNoTarget, 12675, "'@[supersede@]' on '{}' has no matching member '{}' of type '{}' to supersede")                                       \
+    M(SemanticSupersedeNotMember, 12676,                                                                                                                       \
+      "'@[supersede@]' applies only to a free function declared in the type's namespace area; '{}' is not a type member definition")                           \
+    M(SemanticInstanceMemberWithoutReceiver, 12677,                                                                                                            \
+      "instance member '{}' of '{}' requires an object; the implicit receiver is not available here (static method, lambda, or outside a method)")
 TRUST_ERROR_SET(trust::semantic, ErrorId, SEMANTIC_ERROR_LIST)
 
 #undef SEMANTIC_ERROR_LIST

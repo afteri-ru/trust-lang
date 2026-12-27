@@ -1,6 +1,6 @@
 #pragma once
 
-// Порт чтения целевых C++-фактов ТИПА на стороне кодогена (R37). Факты живут ВНЕ языковой
+// Порт чтения целевых C++-фактов ТИПА на стороне кодогена ([target.facts-owner]). Факты живут ВНЕ языковой
 // модели — в компоненте `target` (`TargetContract::typeCppFacts()`); здесь — ЕДИНЫЙ аксессор
 // для кодогена, объединяющий карту фактов с ЯЗЫКОВЫМИ предикатами адресации `types`
 // (канонизация `TypeStore::cppFactsKeyOf`, абстрактный контейнер `BuiltinRegistry::abstractBuiltinOf`).
@@ -9,7 +9,7 @@
 //   * `effective` — факты типа, иначе абстрактного нативного шаблона (`templateOf`), иначе
 //     абстрактного builtin-типа структурного контейнера (`Array<T>`→`:Array` и т.п.);
 //   * `preprocIncludesOf`/`linkLibsOf` — из `effective`; include значения-функции — целевой факт
-//     контракта (`TargetContract::functionValueIncludes()`), не литерал кодогена (R37).
+//     контракта (`TargetContract::functionValueIncludes()`), не литерал кодогена ([target.facts-owner]).
 // Читает `types` только через публичный `type_read.hpp` (без прямого include internal-подкаталогов).
 
 #include "target/type_cpp_facts.hpp"
@@ -43,13 +43,17 @@ class TypeCppFactsView {
     /// Заголовки include типа (из `effective`; спец-случай `std::function` для сигнатур).
     [[nodiscard]] const std::vector<std::string>& preprocIncludesOf(TypeId id) const noexcept;
     [[nodiscard]] std::string_view preprocIncludeOf(TypeId id) const noexcept;
-    /// Логические библиотеки (`@[link]`) типа (из `effective`).
+    /// Логические библиотеки (`@[link@]`) типа (из `effective`).
     [[nodiscard]] std::vector<std::string> linkLibsOf(TypeId id) const;
     /// Есть ли у типа ПОЛЬЗОВАТЕЛЬСКАЯ реализация (не seed) — предикат «реализовано».
     [[nodiscard]] bool isImplemented(TypeId id) const noexcept;
     /// C++-имя материализуемого `Any` из фактов реализации; отсутствие реализации — FAULT
     /// (provider-gate обязан отработать до кодогена; fallback-имени нет).
     [[nodiscard]] std::string_view anyCppName() const;
+    /// C++-имя шаблона обёртки вида ссылки из целевых фактов (`std::shared_ptr`, …).
+    [[nodiscard]] std::string_view refCppTemplateOf(RefType kind) const noexcept { return m_facts.refCppTemplateOf(kind); }
+    /// Include-директивы вида ссылки (`sync` добавляет заголовок синхронизации).
+    [[nodiscard]] std::vector<std::string> refIncludesOf(RefType kind, bool sync) const { return m_facts.refIncludesOf(kind, sync); }
 
     /// Модуль-уникальный СУФФИКС C++-имени файл-приватного (`__::`) ТИПА (`__<enc>`; пусто —
     /// тип не файл-приватен/нет резолвера модулей). Та же формула, что у объявления типа

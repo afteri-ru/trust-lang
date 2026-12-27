@@ -79,8 +79,40 @@ void ExprFacts::setExprState(AstNodeBase* node, QualType state) {
         node->as<CallExpr>()->resultState = state;
         return;
     }
-    if (node->is<ArgNode>()) {
-        node->as<ArgNode>()->resultType = state;
+    if (node->is<Parameter>()) {
+        node->as<Parameter>()->resultType = state;
+        return;
+    }
+    if (node->is<Capture>()) {
+        node->as<Capture>()->resultType = state;
+        return;
+    }
+    if (node->is<CallArgument>()) {
+        node->as<CallArgument>()->resultType = state;
+        return;
+    }
+    if (node->is<ElementMember>()) {
+        node->as<ElementMember>()->resultType = state;
+        return;
+    }
+    if (node->is<TypeInfoExpr>()) {
+        node->as<TypeInfoExpr>()->resultType = state;
+        return;
+    }
+    if (node->is<ContextTypeValue>()) {
+        node->as<ContextTypeValue>()->resultType = state;
+        return;
+    }
+    if (node->is<SystemRefExpr>()) {
+        node->as<SystemRefExpr>()->resultType = state;
+        return;
+    }
+    if (node->is<SelfExpr>()) {
+        node->as<SelfExpr>()->resultType = state;
+        return;
+    }
+    if (node->is<ArgRefExpr>()) {
+        node->as<ArgRefExpr>()->resultType = state;
         return;
     }
     if (kind == ParserToken::Kind::AwaitExpr) {

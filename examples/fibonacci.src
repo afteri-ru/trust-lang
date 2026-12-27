@@ -7,7 +7,7 @@
 # this outcome is caught using the try ... catch.
 
 \std();
-@func parse_bigint(s:StrChar):BigInteger {
+func parse_bigint(s:StrChar):BigInteger {
     try {
         {% return trust::BigInteger($s); %};
     } catch(:std::exception) {

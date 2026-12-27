@@ -3,6 +3,6 @@
 # Имя типа — не значение: захват типа в лямбду запрещён.
 MyT ::= :Int32;
 @main() := {
-    g := [MyT](x : Int32) : Int32 { @return x; };
+    g := [MyT](x : Int32) : Int32 { return x; };
 }
 # CHECK: error: cannot capture type 'MyT' in a lambda

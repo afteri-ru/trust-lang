@@ -20,7 +20,7 @@ After all, in the life of almost any programmer there may come a moment when a b
 
 And since for any language (not only a programming one) everything starts with the analysis of its grammar, the very first task of the creator will be the choice of tools for the syntax analysis of the source text.
 
-This is a story — notes for memory about the torments of choosing a lexer-parser bundle for parsing the grammar of TrustLang. And also an attempt to describe and systematize conclusions about the features of the different analyzers that I had to work with when choosing a parser for parsing the grammar of my own programming language.
+This is a story — notes for memory about the torments of choosing a lexer-parser bundle for parsing the grammar of TrustLang. And also an attempt to describe and systematize conclusions about the features of the different compilers that I had to work with when choosing a parser for parsing the grammar of my own programming language.
 
 ### Terms used.
 So that it is clear what will be discussed further.
@@ -31,7 +31,7 @@ So that it is clear what will be discussed further.
    
 ## Attempt No. 1 — Flex + Bison
 
-[GitHub - westes/flex: The Fast Lexical Analyzer - scanner generator for lexing in C and C++](https://github.com/westes/flex)
+[GitHub - westes/flex: The Fast Lexical Compiler - scanner generator for lexing in C and C++](https://github.com/westes/flex)
 [Bison - GNU Project - Free Software Foundation](https://www.gnu.org/software/bison/)
 
 After reading some clever books, I started with the classics: Flex + Bison. These are old and long-refined applications with the widest configuration capabilities, with which one can describe the syntax and obtain the source files of the lexer and parser for a language with almost any grammar.
@@ -53,7 +53,7 @@ Therefore the search for a lexer + parser bundle continued, and after reading an
 ## Attempt No. 3 — a parser on regexes, re2c
 
 From the description of [re2c](https://re2c.org/):
-> In essence, with this thing one can write lexical analyzers on the fly in a few minutes.
+> In essence, with this thing one can write lexical compilers on the fly in a few minutes.
 
 ```c++
     /*!re2c
@@ -95,7 +95,7 @@ Then another unclear behavior surfaced in another place. As a result, I decided 
 
 ## Attempt No. 5 — the foreign parser ANTLR
 
-I decided to refuse the use of [ANTLR](https://www.antlr.org/) (from English ANother Tool for Language Recognition) — a generator of top-down analyzers for formal languages — right away because it is written in Java.
+I decided to refuse the use of [ANTLR](https://www.antlr.org/) (from English ANother Tool for Language Recognition) — a generator of top-down compilers for formal languages — right away because it is written in Java.
 
 There are no religious preferences in this, since I was looking for a parser generator that could be made embedded directly into the runtime environment, and in the case of ANTLR and the JRE this would be difficult.
 
@@ -130,7 +130,7 @@ Such an assumption is very useful at the initial stage of creating a language (o
 
 ## Macros and modification of the grammar at Runtime
 
-However powerful flex+bison may be, this bundle has one architectural problem. The logic of flex and bison is built on finite state machines, and it is impossible to change the grammar of the language during the execution of the application, all the more so because Bison itself calls the lexer to obtain the next portion of data, and it is very difficult to slip modified data to it right during operation. And one so wanted to make it possible to expand macros and modify the syntax in a single pass of the analyzer!
+However powerful flex+bison may be, this bundle has one architectural problem. The logic of flex and bison is built on finite state machines, and it is impossible to change the grammar of the language during the execution of the application, all the more so because Bison itself calls the lexer to obtain the next portion of data, and it is very difficult to slip modified data to it right during operation. And one so wanted to make it possible to expand macros and modify the syntax in a single pass of the compiler!
 
 For this, I had to redo the logic of flex+bison so that the parser received data from the lexer not directly from yylex, but through a function — a proxy. This intermediate function puts the read lexemes into an internal buffer. The data in the buffer is analyzed for the presence of macros, and only after their expansion are the lexemes given to the parser from the top of the buffer one at a time. More about TrustLang macros can be read [here](/en/blog/implementation/dsl-with-macros/).
 

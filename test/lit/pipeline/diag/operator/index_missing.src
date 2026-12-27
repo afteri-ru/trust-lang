@@ -6,6 +6,6 @@
 @main() := {
     a : P := :P(1);
     @print("{}\n", a[0]);
-    @return 0;
+    return 0;
 }
 # CHECK: error: type 'P' has no operator '[]'

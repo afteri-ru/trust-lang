@@ -1,0 +1,26 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+# Контракт find-семейства строк: `UInt64`, npos = StrChar::npos (как std::basic_string).
+# Привязки прямые (`%find`/…); результат имеет тип `UInt64` и в прямом выражении (сравнение/печать).
+\std();
+@main(): Int32 := {
+    s : StrChar := "a\nb";
+    npos : UInt64 := StrChar::npos;
+    p0 : UInt64 := s.find("zz");
+    ok0 := (p0 == npos) && (s.rfind("zz") == npos);
+    ok1 := (s.find_first_of("z") == npos);
+    ok2 := (s.find_last_of("z") == npos);
+    ok3 := (s.find_first_not_of("ab\n") == npos);
+    ok4 := (s.find_last_not_of("ab\n") == npos);
+    ok5 := (s.find_first_of("\n", 2) == npos) && (s.find_last_of("a", 0) == 0);
+    ok6 := (s.find("b") == 2) && (s.rfind("a") == 0) && (s.find_first_of("b", 1) == 2);
+    @print("{} {} {} {} {} {} {}\n", s.find_first_of("z") == npos, s.find_last_of("z") == npos,
+           s.find_first_not_of("ab\n") == npos, s.find_last_not_of("ab\n") == npos,
+           s.find_first_of("\n", 2) == npos, s.find("zz") == npos, s.find("b"));
+    if (!(ok0 && ok1 && ok2 && ok3 && ok4 && ok5 && ok6)) {
+        return 1;
+    };
+    return 0;
+};
+# GEN: (s).find_first_of(
+# CHECK: true true true true true true 2

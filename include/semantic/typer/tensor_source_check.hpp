@@ -1,6 +1,6 @@
 #pragma once
 
-// semantic/typer/tensor_source_check.hpp - ЕДИНСТВЕННЫЙ владелец (R2) правил:
+// semantic/typer/tensor_source_check.hpp - ЕДИНСТВЕННЫЙ владелец ([fact.single-derivation]) правил:
 //   1) «статическая форма tensor-литерала из вложенности» (inferTensorShapeFromNesting);
 //   2) «источник-литерал (строка/словарь/диапазон) совместим со статической формой тензора-цели».
 // Общий для ОБЕИХ поверхностей объявленной конверсии источник→тензор:
@@ -39,10 +39,10 @@ namespace trust::tensor_source {
     bool anyArray = false;
     bool anyScalar = false;
     for (const auto& el : node.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+        if (!el || !el->is<ElementMember>()) {
             continue;
         }
-        const auto& a = static_cast<const ArgNode&>(*el);
+        const auto& a = static_cast<const ElementMember&>(*el);
         if (!a.m_value) {
             continue;
         }

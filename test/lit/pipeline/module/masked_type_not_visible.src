@@ -7,12 +7,12 @@
 
 //--- main.src
 \lib(api);
-take(p:Point):Int32 := { @return 0; };
-@main():Int32 := { @return api(); };
+take(p:Point):Int32 := { return 0; };
+@main():Int32 := { return api(); };
 
 //--- lib.src
 \lib;
 :Point ::= :Struct{ x:Int32 := _; };
-api():Int32 := { @return 0; };
+api():Int32 := { return 0; };
 
 # CHECK: error: type 'Point' not found

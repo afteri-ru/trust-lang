@@ -6,11 +6,11 @@
 \exceptions();
 
 @classify(o:std::exception):Bool := {
-  @return o ~ :Error;
+  return o ~ :Error;
 };
 
 @main():Int32 := {
-  @return 0;
+  return 0;
 }
 
 # CHECK: error: runtime type information is disabled (-fno-runtime-type-info)

@@ -160,7 +160,7 @@
         },
         {
           "name": "keyword.macro.trust",
-          "match": "@[\\p{L}_][\\p{L}\\p{N}_]*"
+          "match": "@[\\p{L}_@][\\p{L}\\p{N}_]*"
         },
         {
           "name": "variable.language.trust",

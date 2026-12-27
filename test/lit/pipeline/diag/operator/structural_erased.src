@@ -10,7 +10,7 @@
 @main():Int32 := {
     a:Any := 5;
     r := a ~~ :Dog;
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: structural type check '~~' is compile-time only

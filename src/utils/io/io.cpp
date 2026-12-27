@@ -9,7 +9,7 @@
 namespace trust {
 
 // Канал вывода процесса (не факт компилятора): приёмник stdout/stderr, подменяемый на время
-// (тесты/встраивание) через RAII-пару setOuts/setErrs. E9 запрещает мутабельные процессные
+// (тесты/встраивание) через RAII-пару setOuts/setErrs. [pipeline.process-owner] запрещает мутабельные процессные
 // ГЛОБАЛЫ-ФАКТЫ; здесь хранится окружение вывода, а не состояние компиляции.
 static std::ostream* s_out = &std::cout;
 static std::ostream* s_err = &std::cerr;

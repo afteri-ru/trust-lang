@@ -4,7 +4,7 @@
 # (ровно один элемент семьи) и семейства. Иначе — явная диагностика (а не битый C++/молчание).
 \std();
 
-fun(ch: Char): Int32 := { @return :Int32(ch); };
+fun(ch: Char): Int32 := { return :Int32(ch); };
 
 @main():Int32 := {
     a : Char := "ab";      # размер 2
@@ -12,7 +12,7 @@ fun(ch: Char): Int32 := { @return :Int32(ch); };
     s : StrChar := "abc";
     c : Char := s;         # строковое значение (не литерал)
     d := fun("xy");        # аргумент: размер 2
-    @return 0;
+    return 0;
 };
 # CHECK: error: a string literal of 2 character(s) cannot be used where 'Char' is expected: exactly one character is required
 # CHECK: error: character/string family mismatch: cannot assign 'StrChar16' to 'Char'

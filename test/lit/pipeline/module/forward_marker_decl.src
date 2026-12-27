@@ -7,8 +7,8 @@
 
 //--- main.src
 \lib(Handle);
-peek(h: &! Handle):Int32 := { @return 0; };
-@main():Int32 := { @return 0; };
+peek(h: &! Handle):Int32 := { return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib.src
 \lib {

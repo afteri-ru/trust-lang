@@ -1,5 +1,5 @@
 // Стадия `Optimize`: оркестрация зон (binding → eligibility/declaration → usage → eligibility/usage →
-// decision → materialize). Зоны решений не содержат — только вызов и запись (R19).
+// decision → materialize). Зоны решений не содержат — только вызов и запись ([pipeline.declarative]).
 
 #include "optimize/stage.hpp"
 
@@ -44,7 +44,7 @@ const OptimizeDiagnosticsRegistrar g_optimize_diag_registrar;
 
 representation::RepresentationTable buildRepresentations(const OptimizeInputs& inputs) {
     // Порт канонизатора набора и модель — ОДИН реестр: иначе TypeId интернированного набора
-    // считались бы по чужому реестру (R7/R1). Проверка — в точке входа стадии.
+    // считались бы по чужому реестру ([fact.lazy-projection]/[fact.owner]). Проверка — в точке входа стадии.
     EXPECT(&inputs.closures.readTypes() == &inputs.semantics.typeSystem().read() && "the union-closure port must use the semantic model's registry");
     const std::optional<std::string_view> limitName = inputs.options.flagValueByName(diag::flag_id::kArgTypeLimit);
     EXPECT(limitName.has_value() && "arg-type-limit must be registered with its default value");

@@ -17,13 +17,13 @@
       [ :IView ] --> { @print("import_match=1\n"); };
       [ ... ] --> { @print("import_match=0\n"); };
   };
-  @return 0;
+  return 0;
 }
 
 //--- lib.src
 \lib {
-    :IView ::= :Class{ v():Int32 := { @return 1; }; };
-    :Widget ::= :Class{ v():Int32 := { @return 2; }; };
+    :IView ::= :Class{ v():Int32 := { return 1; }; };
+    :Widget ::= :Class{ v():Int32 := { return 2; }; };
 };
 
 # CHECK: import_iface=true

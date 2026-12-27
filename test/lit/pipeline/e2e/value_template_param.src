@@ -10,13 +10,13 @@
 \std();
 
 <N:Int32> getn(): Int32 := {
-    @return N;
+    return N;
 };
 
 @main(): Int32 := {
     n : Int32 := :getn<5>();
     @print("n={}\n", n);
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

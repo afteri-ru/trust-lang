@@ -15,7 +15,7 @@ Pool : AsyncPool := AsyncPool(1);
     @print("[child] step 2\n");
     @co_await Pool.schedule();
     @print("[child] step 3\n");
-    @return 3;
+    return 3;
 };
 
 @coroutine parent():AsyncTask<Int32> := {
@@ -23,14 +23,14 @@ Pool : AsyncPool := AsyncPool(1);
     t : AsyncTask<Int32> := child();
     n : Int32 := @co_await t;
     @print("[parent] child={}\n", n);
-    @return n + 1;
+    return n + 1;
 };
 
 @main():Int32 := {
     @print("[main] start\n");
     r := sync_wait(parent());
     @print("[main] result={}\n", r);
-    @return 0;
+    return 0;
 };
 
 # GEN: switch_main_(

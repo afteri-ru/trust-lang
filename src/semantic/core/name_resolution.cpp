@@ -1,12 +1,17 @@
+#include "semantic/core/type_materialization.hpp"
 #include "semantic/core/name_resolution.hpp"
+#include "analysis/builtin_catalog.hpp"
 #include "semantic/decl/attr_applicability.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/core/local_name.hpp"
+#include "semantic/core/namespace_hint.hpp"
 #include "semantic/core/deprecated_use.hpp"
 #include "semantic/core/reflect_expander.hpp"
 #include "semantic/core/type_predicates.hpp"
+#include "types/registry/type_predicates.hpp"
 #include "diag/flag_values.hpp"
 #include "semantic/typer/ellipsis.hpp"
+#include "ast/value_slots.hpp"
 #include "semantic/solver.hpp"
 #include "semantic/ref/stack_check.hpp"
 #include "symbols/symbol_table.hpp"
@@ -15,9 +20,12 @@
 #include "semantic/typer/binary_typer.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ref_syntax.hpp"
+#include "ast/binary_op.hpp"
+#include "symbols/table/symbol.hpp"
 #include "semantic/ref/ref_kind.hpp"
 #include "ast/token.hpp"
 #include "ast/enum_variant_decl.hpp"
+#include "ast/declaration_ids.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
 #include "diag/registry.hpp"
@@ -38,7 +46,7 @@ namespace trust {
 namespace {
 
 /// Frame-тип текущей корутинной функции: аннотация возврата материализована семантикой
-/// (`IdentType::resolvedTypeId`) при построении сигнатуры — повторного резолва имени нет (R2).
+/// (`IdentType::resolvedTypeId`) при построении сигнатуры — повторного резолва имени нет ([fact.single-derivation]).
 TypeId coroutineFrameTypeOf(const FuncDecl& fn) {
     if (fn.m_type == nullptr || fn.m_type->kind() != ParserToken::Kind::TypeName) {
         return INVALID_TYPE_ID;
@@ -46,17 +54,213 @@ TypeId coroutineFrameTypeOf(const FuncDecl& fn) {
     return fn.m_type->as<IdentType>()->resolvedTypeId;
 }
 
+/// Объявленный тип возврата функции/лямбды — с учётом квалификаторов аннотации (`IdentType::
+/// resolvedState`, напр. `@[reftype(ptr)@] Char^` → `const char*`): resolveTypeRef возвращает
+/// только базу. Единый владелец разбора аннотации возврата (целевой тип для `return` и проверка
+/// возвращаемого значения). nullopt — аннотации нет или она не разрешилась.
+std::optional<TypeId> declaredFunctionReturnType(AnalysisContext& actx, const FuncDecl& func) {
+    if (func.m_type == nullptr) {
+        return std::nullopt;
+    }
+    const std::optional<TypeId> targetBase = actx.types().resolveTypeRef(*func.m_type);
+    if (!targetBase.has_value() || *targetBase == INVALID_TYPE_ID) {
+        return std::nullopt;
+    }
+    TypeId targetId = *targetBase;
+    if (func.m_type->kind() == ParserToken::Kind::TypeName) {
+        const auto& it = static_cast<const IdentType&>(*func.m_type);
+        if (it.resolvedState.isValid() && it.resolvedState.getTypeId() != INVALID_TYPE_ID) {
+            targetId = it.resolvedState.getTypeId();
+        }
+    }
+    return targetId;
+}
+
+/// Целевой тип аргументов вызова до их типизации: единственный владелец правила «позиция/`.name`
+/// аргумента → объявленный тип параметра» для свободных/статических функций, методов,
+/// конструкторов и call-операторов. Цель ставится только для конкретных (без типовых параметров)
+/// типов параметров; дедукция шаблонных параметров остаётся за разрешением вызова.
+void setExpectedFromCallParams(AnalysisContext& actx, const CallExpr& call, TypeId signature, const CallableParamInfo& info) {
+    if (!call.m_args || call.m_args->empty() || signature == INVALID_TYPE_ID) {
+        return;
+    }
+    const TypeReadModel& read = actx.ctx().readTypes();
+    const auto* fd = read.store().getTypeDataAs<FunctionTypeData>(read.store().desugaredTypeId(signature));
+    if (fd == nullptr) {
+        return;
+    }
+    const std::size_t slotCount = info.slots.size();
+    std::size_t positional = 0;
+    for (const AstNodePtr& raw : *call.m_args) {
+        const ast::SyntaxArgumentView view = ast::syntaxArgumentViewOf(raw);
+        std::size_t slot = slotCount;
+        if (!view.name.empty()) {
+            for (std::size_t i = 0; i < slotCount; ++i) {
+                if (info.slots[i].name == view.name) {
+                    slot = i;
+                    break;
+                }
+            }
+        } else {
+            slot = positional++;
+        }
+        if (view.value == nullptr || slot >= fd->paramTypes.size()) {
+            continue;
+        }
+        const TypeId paramType = fd->paramTypes[slot];
+        if (paramType == INVALID_TYPE_ID) {
+            continue;
+        }
+        std::vector<TypeId> templateParams;
+        collectTemplateParams(read, paramType, templateParams);
+        if (templateParams.empty()) {
+            actx.state().setExpectedType(view.value, paramType);
+        }
+    }
+}
+
+/// Тип получателя для `receiver.method(...)` без полной типизации выражения (только простой
+/// идентификатор локального/глобального значения или `$0`).
+[[nodiscard]] TypeId simpleReceiverType(AnalysisContext& actx, const AstNodeBase* receiver) {
+    if (receiver == nullptr) {
+        return INVALID_TYPE_ID;
+    }
+    if (receiver->kind() == ParserToken::Kind::SelfExpr) {
+        if (const Symbol* self = actx.symbols().resolve("$0"); self != nullptr) {
+            return self->type.getTypeId();
+        }
+        return INVALID_TYPE_ID;
+    }
+    if (receiver->kind() == ParserToken::Kind::ArgRefExpr && receiver->as<ArgRefExpr>()->argIndex == 0) {
+        if (const Symbol* self = actx.symbols().resolve("$0"); self != nullptr) {
+            return self->type.getTypeId();
+        }
+        return INVALID_TYPE_ID;
+    }
+    if (receiver->kind() != ParserToken::Kind::Ident) {
+        return INVALID_TYPE_ID;
+    }
+    const std::string name(requiredText(*receiver));
+    const Symbol* sym = actx.symbols().resolve("$" + name);
+    if (sym == nullptr) {
+        sym = actx.symbols().resolve(name);
+    }
+    return sym != nullptr ? sym->type.getTypeId() : INVALID_TYPE_ID;
+}
+
+/// Ищет единственную сигнатуру и метаданные параметров вызываемой сущности для
+/// предварительной передачи целевого типа аргументам: свободные/статические функции,
+/// методы `x.m(...)`, конструкторы `T(...)` и call-операторы значения.
+[[nodiscard]] bool callParamSource(AnalysisContext& actx, const CallExpr& call, const Symbol* sym, TypeId& signatureOut, CallableParamInfo& paramsOut) {
+    const TypeReadModel& read = actx.ctx().readTypes();
+    const auto fromRecord = [&](const CallableOverload& record) -> bool {
+        if (record.signature == INVALID_TYPE_ID) {
+            return false;
+        }
+        signatureOut = record.signature;
+        paramsOut = record.params;
+        return true;
+    };
+    if (sym != nullptr && sym->overloads.size() == 1) {
+        if (const CallableOverload* record = read.callables().find(sym->overloads.front()); record != nullptr && fromRecord(*record)) {
+            return true;
+        }
+    }
+    if (call.m_callee == nullptr) {
+        return false;
+    }
+    if (call.m_callee->kind() == ParserToken::Kind::MemberAccess) {
+        const auto* access = call.m_callee->as<Binary>();
+        if (access == nullptr || access->m_left == nullptr || access->m_right == nullptr || access->m_right->kind() != ParserToken::Kind::Ident) {
+            return false;
+        }
+        const TypeId receiverType = simpleReceiverType(actx, access->m_left.get());
+        if (receiverType == INVALID_TYPE_ID) {
+            return false;
+        }
+        const TypeId canonical = read.store().desugaredTypeId(receiverType);
+        if (const std::optional<MethodRef> info = read.methods().findMethodInfo(canonical, requiredText(*access->m_right));
+            info.has_value() && info->entries.size() == 1) {
+            return fromRecord(info->entries.front());
+        }
+        return false;
+    }
+    if (call.m_callee->kind() != ParserToken::Kind::Ident) {
+        return false;
+    }
+    const std::string name(requiredText(*call.m_callee));
+    // Конструктор по имени типа: `C(...)` / `C(.a=...)` — набор конструкторов владельца.
+    if (const auto typeId = actx.types().lookupTypeName(name); typeId.has_value() && *typeId != INVALID_TYPE_ID) {
+        const TypeId canonical = read.store().desugaredTypeId(*typeId);
+        const std::vector<CallableId> ctors = read.methods().constructorDecls(canonical);
+        if (ctors.size() == 1) {
+            if (const CallableOverload* record = read.callables().find(ctors.front()); record != nullptr) {
+                return fromRecord(*record);
+            }
+        }
+        return false;
+    }
+    // Вызов значения с call-оператором (`g(...)`): тип символа-значения — запись с `_call_`.
+    if (sym != nullptr && sym->type.isValid() && (sym->decl == nullptr || !sym->decl->is<FuncDecl>())) {
+        const TypeId canonical = read.store().desugaredTypeId(sym->type.getTypeId());
+        if (const std::optional<MethodRef> info = read.methods().findMethodInfo(canonical, op::callFunctionName());
+            info.has_value() && info->entries.size() == 1) {
+            return fromRecord(info->entries.front());
+        }
+    }
+    return false;
+}
+
+void propagateMethodArgumentExpectedTypes(AnalysisContext& actx, const Binary& access) {
+    if (access.m_left == nullptr || access.m_right == nullptr || !access.m_right->is<CallExpr>()) {
+        return;
+    }
+    const CallExpr& call = *access.m_right->as<CallExpr>();
+    if (call.m_callee == nullptr || call.m_callee->kind() != ParserToken::Kind::Ident) {
+        return;
+    }
+    TypeId receiverType = simpleReceiverType(actx, access.m_left.get());
+    if (receiverType == INVALID_TYPE_ID) {
+        receiverType = actx.facts().exprType(*access.m_left);
+    }
+    if (receiverType == INVALID_TYPE_ID) {
+        return;
+    }
+    const TypeReadModel& read = actx.ctx().readTypes();
+    const TypeId canon = read.store().desugaredTypeId(receiverType);
+    const std::optional<MethodRef> info = read.methods().findMethodInfo(canon, requiredText(*call.m_callee));
+    if (info.has_value() && info->entries.size() == 1) {
+        const CallableOverload entry = info->entries.front();
+        setExpectedFromCallParams(actx, call, entry.signature, entry.params);
+    }
+}
+
+void propagateCallArgumentExpectedTypes(AnalysisContext& actx, const CallExpr& call, const Symbol* sym) {
+    if (!call.m_args || call.m_args->empty()) {
+        return;
+    }
+    TypeId signature = INVALID_TYPE_ID;
+    CallableParamInfo params;
+    if (callParamSource(actx, call, sym, signature, params)) {
+        setExpectedFromCallParams(actx, call, signature, params);
+    }
+}
+
+} // namespace
+
+namespace semantic {
+
 /// Условие управляющей конструкции (`if`/`while`/`do-while`) обязано иметь ЛОГИЧЕСКОЕ значение
 /// (Bool либо определённая конверсия к bool — как у `!x`). Механического приведения к
 /// несуществующему логическому значению нет: иначе — ошибка (а оператор, дающий признак, сам
 /// возвращает `:Bool`).
-void checkConditionHasLogicalValue(AnalysisContext& actx, const AstNodeBase* cond, std::string_view construct) {
+bool checkConditionHasLogicalValue(AnalysisContext& actx, const AstNodeBase* cond, std::string_view construct) {
     if (cond == nullptr || isNoneMarker(cond)) {
-        return; // `if consteval` — маркер `_`, не значение
+        return true; // `if consteval` — маркер `_`, не значение
     }
     const TypeId type = actx.facts().exprType(*cond);
     if (type == INVALID_TYPE_ID) {
-        return; // тип не выведен — диагностика уже выдана выше
+        return true; // тип не выведен — диагностика уже выдана выше
     }
     const TypeReadModel& reg = actx.ctx().readTypes();
     const TypeId canon = reg.store().desugaredTypeId(type);
@@ -66,24 +270,31 @@ void checkConditionHasLogicalValue(AnalysisContext& actx, const AstNodeBase* con
     // преобразование, поэтому `!!opt` корректен. Числовые/строковые/контейнерные собственные bool —
     // как раньше (ниже).
     if (isOptionalTypeId(reg, canon)) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOptionalCondition, cond->range(), std::string(construct),
-                                      std::string(reg.printer().typeNameOf(canon)));
-        return;
+        DiagnosticEntry* entry = actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOptionalCondition, cond->range(), std::string(construct),
+                                                               std::string(reg.printer().typeNameOf(canon)));
+        if (entry != nullptr && !cond->range().isInvalid()) {
+            const std::string_view text = actx.ctx().source().textOf(cond->range());
+            if (!text.empty()) {
+                actx.ctx().diag().fixit(entry, cond->range(), "!!(" + std::string(text) + ")");
+            }
+        }
+        return false;
     }
     // Скаляры/строки/Optional/`:Any`/контейнеры и native-типы несут собственный C++-bool и
     // эмитятся как есть. От trust-класса/записи требуется ОБЪЯВЛЕННАЯ логическая конверсия
-    // (`_bool_`): иначе условие недопустимо (механического приведения к несуществующему значению нет).
+    // (`Bool`): иначе условие недопустимо (механического приведения к несуществующему значению нет).
     if (!reg.store().isRecordType(canon)) {
-        return;
+        return true;
     }
     if (hasLogicalValue(actx, type)) {
-        return;
+        return true;
     }
     actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConditionNotBool, cond->range(), std::string(construct),
                                   std::string(reg.printer().typeNameOf(canon)));
+    return false;
 }
 
-} // namespace
+} // namespace semantic
 
 // Регистрирует на static-init severity-диагностики и feature-флаги, которыми владеет
 // компонент semantic (сообщаются в name_resolution.cpp / lint.cpp / pass_runner.cpp).
@@ -294,7 +505,7 @@ void NameResolutionPass::analyzeNode(AstNodePtr& self) {
     // `optional` — квалификатор объявления; иной носитель в финальном AST (функция/тип/
     // выражение) — явная ошибка. Роли аргументов/элементов проверяются в своих местах.
     if (const auto* attrNode = self->as_attr();
-        attrNode != nullptr && attrNode->has_attr(m_actx.ctx().attrs(), attr::Optional) && !self->is<VarDecl>() && !self->is<ArgNode>()) {
+        attrNode != nullptr && attrNode->has_attr(m_actx.ctx().attrs(), attr::Optional) && !self->is<VarDecl>() && !self->is<Parameter>()) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeOptional, self->range());
     }
 
@@ -325,8 +536,8 @@ void NameResolutionPass::analyzeNode(AstNodePtr& self) {
     // ни последующие не видят элементы как выражения.
     if (self && self->kind() == ParserToken::Kind::TypeSet) {
         for (AstNodePtr& member : static_cast<Sequence&>(*self).m_body) {
-            if (member && member->kind() == ParserToken::Kind::ArgNode) {
-                ArgNode& arg = static_cast<ArgNode&>(*member);
+            if (member && member->is<TypeSetMember>()) {
+                auto& arg = static_cast<TypeSetMember&>(*member);
                 if (arg.m_type && arg.m_type->kind() == ParserToken::Kind::DictLiteral) {
                     arg.m_type->as<DictLiteralNode>()->isRequirement = true;
                 }
@@ -398,7 +609,11 @@ const NameResolutionPass::NodeHandlerTable& NameResolutionPass::semaActions() {
         t[kindIndex(K::WhenAll)] = &NameResolutionPass::doWhen;
         t[kindIndex(K::WhenAny)] = &NameResolutionPass::doWhen;
         t[kindIndex(K::Ident)] = &NameResolutionPass::doIdentOrArg;
-        t[kindIndex(K::ArgNode)] = &NameResolutionPass::doIdentOrArg;
+        t[kindIndex(K::LastResultRef)] = &NameResolutionPass::doSystemRef;
+        t[kindIndex(K::ParentRef)] = &NameResolutionPass::doSystemRef;
+        t[kindIndex(K::ArgsDictRef)] = &NameResolutionPass::doSystemRef;
+        t[kindIndex(K::ArgRefExpr)] = &NameResolutionPass::doArgRef;
+        t[kindIndex(K::SelfExpr)] = &NameResolutionPass::doSelfExpr;
         t[kindIndex(K::ContextTypeValue)] = &NameResolutionPass::doContextTypeValue;
         t[kindIndex(K::TypeInfoRef)] = &NameResolutionPass::doTypeInfoRef;
         t[kindIndex(K::EmbedExpr)] = &NameResolutionPass::doEmbedExpr;
@@ -427,7 +642,7 @@ void NameResolutionPass::doLoop(AstNodePtr& self, bool) {
     semantic::checkAttrApplicability(m_actx.ctx(), {self.get()}, semantic::AttrCarrier::Statement);
     enterScope(*self);
     analyzeChildren(self);
-    checkConditionHasLogicalValue(m_actx, static_cast<WhileStmt&>(*self).m_cond.get(), "while");
+    semantic::checkConditionHasLogicalValue(m_actx, static_cast<WhileStmt&>(*self).m_cond.get(), "while");
     exitScope();
 }
 
@@ -435,7 +650,7 @@ void NameResolutionPass::doDoWhile(AstNodePtr& self, bool) {
     semantic::checkAttrApplicability(m_actx.ctx(), {self.get()}, semantic::AttrCarrier::Statement);
     enterScope(*self);
     analyzeChildren(self);
-    checkConditionHasLogicalValue(m_actx, static_cast<DoWhileStmt&>(*self).m_cond.get(), "do-while");
+    semantic::checkConditionHasLogicalValue(m_actx, static_cast<DoWhileStmt&>(*self).m_cond.get(), "do-while");
     exitScope();
 }
 
@@ -449,7 +664,7 @@ void NameResolutionPass::doFuncDecl(AstNodePtr& self, bool) {
     const bool typeMemberDecl = m_actx.namespaces().insideTypeBody() && m_actx.namespaces().currentFunc() == nullptr;
     if (!typeMemberDecl && !name.empty() && name.front() == '.') {
         m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject,
-                            "field selector '{}' requires an object ('obj{}'); implicit-this access is not supported", name, name);
+                            "field selector '{}' requires an object ('obj{}'); implicit-this access is only available inside an instance method", name, name);
         return;
     }
     analyzeFuncDeclNode(self);
@@ -477,7 +692,7 @@ void NameResolutionPass::doDict(AstNodePtr& self, bool) {
     if (self && self->as<DictLiteralNode>()->isRequirement) {
         // ОБРАЗЕЦ: тело — ТРЕБОВАНИЯ к членам, а не объявления; стандартные атрибуты невыразимы.
         for (const AstNodePtr& el : self->as<DictLiteralNode>()->m_body) {
-            if (el && el->kind() == ParserToken::Kind::ArgNode) {
+            if (el && el->is<ElementMember>()) {
                 semantic::checkAttrApplicability(m_actx.ctx(), {el.get()}, semantic::AttrCarrier::LiteralElement);
             }
         }
@@ -488,10 +703,10 @@ void NameResolutionPass::doDict(AstNodePtr& self, bool) {
     m_typer.analyzeDictLiteral(dict);
     // Члены `:Enum`/`:Variant` — объявления (атрибуты проверяет их анализатор); элемент обычного
     // литерала объявлением не является, поэтому стандартные атрибуты на нём отвергаются.
-    // Форму различает единый предикат `enumVariantDeclKindOf` (R2): префикс `:Enum(...)` — type-call.
+    // Форму различает единый предикат `enumVariantDeclKindOf` ([fact.single-derivation]): префикс `:Enum(...)` — type-call.
     if (enumVariantDeclKindOf(dict) == EnumVariantDeclKind::None) {
         for (const AstNodePtr& el : dict.m_body) {
-            if (el && el->kind() == ParserToken::Kind::ArgNode) {
+            if (el && el->is<ElementMember>()) {
                 semantic::checkAttrApplicability(m_actx.ctx(), {el.get()}, semantic::AttrCarrier::LiteralElement);
             }
         }
@@ -503,7 +718,7 @@ void NameResolutionPass::doArray(AstNodePtr& self, bool) {
     auto& array = *self->as<DictLiteralNode>();
     m_typer.analyzeArrayInit(array);
     for (const AstNodePtr& el : array.m_body) {
-        if (el && el->kind() == ParserToken::Kind::ArgNode) {
+        if (el && el->is<ElementMember>()) {
             semantic::checkAttrApplicability(m_actx.ctx(), {el.get()}, semantic::AttrCarrier::LiteralElement);
         }
     }
@@ -521,7 +736,7 @@ void NameResolutionPass::doCall(AstNodePtr& self, bool consumed) {
             return; // ErrorExpr уже содержит причину
         }
     }
-    // `@[deprecated]` на вызываемой сущности: предупреждение об использовании (дедупликация — в
+    // `@[deprecated@]` на вызываемой сущности: предупреждение об использовании (дедупликация — в
     // `reportDeprecatedUse`).
     if (self) {
         AstNodeBase* callee = self->as<CallExpr>()->m_callee.get();
@@ -529,6 +744,16 @@ void NameResolutionPass::doCall(AstNodePtr& self, bool consumed) {
             if (const Symbol* s = resolveSimple(callee, requiredText(*callee)); s != nullptr && s->decl != nullptr) {
                 semantic::reportDeprecatedUse(m_actx.ctx(), *s->decl, self->range());
             }
+        }
+        // Целевой тип аргумента вложенного свободного вызова (`g(f())`): контекст вычисляет
+        // именованный помощник; обход узла остаётся ответственностью прохода.
+        auto& call = static_cast<CallExpr&>(*self);
+        if (!consumed) {
+            const Symbol* sym = nullptr;
+            if (callee != nullptr && callee->kind() == ParserToken::Kind::Ident) {
+                sym = resolveSimple(callee, requiredText(*callee));
+            }
+            propagateCallArgumentExpectedTypes(m_actx, call, sym);
         }
     }
     finishTraverse(self);
@@ -562,14 +787,45 @@ void NameResolutionPass::doAccess(AstNodePtr& self, bool) {
     // Доступ к элементу словаря: объект анализируется, поле-имя не резолвится.
     auto& access = *self->as<Binary>();
     if (self->kind() == ParserToken::Kind::MemberAccess && !access.m_left) {
-        // Dot-сигил без объекта: имя защищено от макроса (лексический слой), но доступа к
-        // несуществующему «текущему объекту» язык не имеет. Явная ошибка вместо тихого
-        // `{}.at("name")` в кодогене.
-        m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject, "field selector '.{}' requires an object ('obj.{}')",
-                            requiredText(*access.m_right), requiredText(*access.m_right));
-        m_actx.facts().setExprType(self.get(), INVALID_TYPE_ID);
+        // Dot-сигил без объекта: имя защищено от макроса (лексический слой). В экземплярном
+        // методе это член текущего объекта `$0.member`; вне приёмника — явная ошибка.
+        std::string memberName;
+        if (access.m_right != nullptr) {
+            if (access.m_right->kind() == ParserToken::Kind::Ident) {
+                memberName = std::string(utils::stripMemberDotSigil(requiredText(*access.m_right)));
+            } else if (access.m_right->kind() == ParserToken::Kind::CallExpr && access.m_right->as<CallExpr>()->m_callee != nullptr) {
+                memberName = std::string(utils::stripMemberDotSigil(requiredText(*access.m_right->as<CallExpr>()->m_callee)));
+            }
+        }
+        if (!m_actx.namespaces().hasImplicitReceiver()) {
+            const TypeId current = m_actx.namespaces().currentTypeBodyId();
+            bool isInstanceMember = false;
+            if (current != INVALID_TYPE_ID && !memberName.empty()) {
+                const TypeReadModel& read = m_actx.ctx().readTypes();
+                const TypeId canon = read.store().desugaredTypeId(current);
+                const auto info = read.methods().findMethodInfo(canon, memberName);
+                isInstanceMember =
+                    read.store().findFieldAccess(canon, memberName).has_value() || (info.has_value() && !info->key.isStatic && !info->entries.empty());
+            }
+            if (isInstanceMember) {
+                const TypeReadModel& read = m_actx.ctx().readTypes();
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticInstanceMemberWithoutReceiver, self->range(), memberName,
+                                                std::string(read.printer().typeNameOf(current)));
+            } else {
+                m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject, "field selector '.{}' requires an object ('obj.{}')",
+                                    memberName, memberName);
+            }
+            self = std::make_shared<ErrorExpr>(std::move(self));
+            return;
+        }
+        auto selfExpr = std::make_shared<SelfExpr>(ParserToken::Kind::SelfExpr, "$0");
+        selfExpr->setRange(access.range());
+        access.m_left = std::move(selfExpr);
+        propagateMethodArgumentExpectedTypes(m_actx, access);
+        m_access.analyzeAccess(access);
         return;
     }
+    propagateMethodArgumentExpectedTypes(m_actx, access);
     m_access.analyzeAccess(access);
 }
 
@@ -588,6 +844,45 @@ void NameResolutionPass::doAssign(AstNodePtr& self, bool consumed) {
     if (handleUsingImport(*self)) {
         self = std::make_shared<Sequence>(ParserToken::Kind::sequence);
         return;
+    }
+    // Простое присваивание: LHS типизируем ДО RHS, чтобы целевой тип присваивания (`x = make()`
+    // при явном типе `x`) был известен и передан вложенному вызову как ожидаемый (target-directed).
+    if (!consumed && self && self->is<Binary>()) {
+        auto& assign = *self->as<Binary>();
+        if (isPlainAssignOp(assign.m_op) && assign.m_left && assign.m_right) {
+            analyzeNode(assign.m_left);
+            TypeId target = INVALID_TYPE_ID;
+            if (assign.m_left->kind() == ParserToken::Kind::Ident) {
+                if (const Symbol* sym = m_actx.symbols().resolve(requiredText(*assign.m_left));
+                    sym != nullptr && sym->type.isValid() && !sym->type.isInferred()) {
+                    target = sym->type.getTypeId();
+                }
+            } else {
+                const QualType lhsState = m_actx.facts().exprState(*assign.m_left);
+                if (lhsState.isValid() && !lhsState.isInferred()) {
+                    target = lhsState.getTypeId();
+                }
+            }
+            if (target != INVALID_TYPE_ID) {
+                m_actx.state().setExpectedType(assign.m_right.get(), target);
+            }
+            analyzeNode(assign.m_right);
+            // Остальные traversed-слоты узла (например, индексы при доступе/trust-условия) — как в
+            // общем `analyzeChildren`, без повторного обхода уже разобранных left/right.
+            std::vector<AstNodePtr*> remainingSlots;
+            self->collectChildren(remainingSlots);
+            for (AstNodePtr* child : remainingSlots) {
+                if (child == nullptr || !*child) {
+                    continue;
+                }
+                if (child->get() == assign.m_left.get() || child->get() == assign.m_right.get()) {
+                    continue;
+                }
+                analyzeNode(*child);
+            }
+            analyzeNodeTail(self);
+            return;
+        }
     }
     doTraverse(self, consumed);
 }
@@ -609,7 +904,7 @@ void NameResolutionPass::doBranch(AstNodePtr& self, bool) {
         }
         if (n.m_cond) {
             analyzeNode(n.m_cond);
-            checkConditionHasLogicalValue(m_actx, n.m_cond.get(), "if");
+            semantic::checkConditionHasLogicalValue(m_actx, n.m_cond.get(), "if");
         }
         if (n.m_body) {
             analyzeNode(n.m_body);
@@ -625,6 +920,7 @@ void NameResolutionPass::doBranch(AstNodePtr& self, bool) {
         if (m.m_value) {
             analyzeNode(m.m_value);
         }
+        // Проход 1: паттерны (типы/значения материализуются до синтеза планов и биндингов).
         for (auto& c : m.m_cases) {
             for (auto& pattern : c.patterns) {
                 AstNodePtr& p = pattern.node;
@@ -654,9 +950,21 @@ void NameResolutionPass::doBranch(AstNodePtr& self, bool) {
                     analyzeNode(p);
                 }
             }
-            if (c.body) {
-                analyzeNode(c.body);
+        }
+        // Синтез scrutinee-временной, matcher, планов type-ветвей и биндингов — ДО тел ветвей:
+        // тело ветки использует биндинг `case(x:T)` с уже суженным статическим типом.
+        prepareMatchAnalysis(m);
+        // Проход 2: тела ветвей — каждая в своём скоупе; биндинг виден только в теле своей ветки.
+        for (auto& c : m.m_cases) {
+            if (!c.body) {
+                continue;
             }
+            enterScope(*c.body);
+            for (auto& pattern : c.patterns) {
+                declareMatchBinding(pattern);
+            }
+            analyzeNode(c.body);
+            exitScope();
         }
         if (m.m_default) {
             analyzeNode(m.m_default);
@@ -683,7 +991,7 @@ void NameResolutionPass::doVarDecl(AstNodePtr& self, bool consumed) {
     if (!typeMemberDecl && !name.empty() && name.front() == '.') {
         // `.x := ...` вне тела класса: dot-сигил обозначает поле/метку, а не имя переменной.
         m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject,
-                            "field selector '{}' requires an object ('obj{}'); implicit-this access is not supported", name, name);
+                            "field selector '{}' requires an object ('obj{}'); implicit-this access is only available inside an instance method", name, name);
         return;
     }
     if (!consumed) {
@@ -727,20 +1035,60 @@ void NameResolutionPass::doIdentOrArg(AstNodePtr& self, bool consumed) {
         // `$^` - псевдопеременная «результат последней операции» (read-only). Простой случай
         // переписан ПРЕ-семантически (captureLastResult); этот guard - страховка для листа,
         // который проход не покрыл (напр. `$^` в составе составного sink).
-        if (requiredText(*self) == "$^") {
-            reportResultCaptureError(self);
-        } else if (requiredText(*self) == "$0") {
-            // Текущий объект: тип - из символа `$0`, объявленного в класс-скоупе метода.
-            if (Symbol* selfSym = m_actx.symbols().resolveMutable("$0"); selfSym != nullptr) {
-                if (auto* arg = self->as<ArgNode>(); arg != nullptr) {
-                    arg->resultType = selfSym->type;
-                }
-                m_actx.facts().setExprType(self.get(), selfSym->type.getTypeId());
-            } else {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::Semantic0Current, self->range());
+        if (self->is<IdentName>()) {
+            if (tryImplicitMemberReference(self)) {
+                return;
             }
-        } else if (self->is<IdentName>()) {
             handleIdent(self);
+        }
+    }
+    finishTraverse(self);
+}
+
+void NameResolutionPass::doArgRef(AstNodePtr& self, bool consumed) {
+    if (!consumed) {
+        auto* ref = self->as<ArgRefExpr>();
+        EXPECT(ref != nullptr && "doArgRef: node must be ArgRefExpr");
+        if (ref->argIndex == 0) {
+            // `$0` в методе экземпляра — текущий объект. Роль определяет семантика, не парсер:
+            // при доступном приёмнике узел понижается до семантического SelfExpr.
+            Symbol* selfSym = m_actx.namespaces().hasImplicitReceiver() ? m_actx.symbols().resolveMutable("$0") : nullptr;
+            if (selfSym != nullptr) {
+                auto selfExpr = std::make_shared<SelfExpr>(ParserToken::Kind::SelfExpr, "$0");
+                selfExpr->setRange(self->range());
+                m_actx.facts().setExprState(selfExpr.get(), selfSym->type);
+                self = selfExpr;
+                return;
+            }
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::Semantic0Current, self->range());
+        } else {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgRefUnavailable, self->range(), std::format("${}", ref->argIndex));
+            m_actx.facts().setExprType(self.get(), INVALID_TYPE_ID);
+        }
+    }
+    finishTraverse(self);
+}
+
+void NameResolutionPass::doSystemRef(AstNodePtr& self, bool consumed) {
+    if (!consumed) {
+        if (self->kind() == ParserToken::Kind::LastResultRef) {
+            reportResultCaptureError(self);
+        } else {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSystemRefUnavailable, self->range(), requiredText(*self));
+            m_actx.facts().setExprType(self.get(), INVALID_TYPE_ID);
+        }
+    }
+    finishTraverse(self);
+}
+
+void NameResolutionPass::doSelfExpr(AstNodePtr& self, bool consumed) {
+    if (!consumed) {
+        // Текущий объект: тип - из символа `$0`, объявленного в класс-скоупе метода.
+        Symbol* selfSym = m_actx.namespaces().hasImplicitReceiver() ? m_actx.symbols().resolveMutable("$0") : nullptr;
+        if (selfSym != nullptr) {
+            m_actx.facts().setExprState(self.get(), selfSym->type);
+        } else {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::Semantic0Current, self->range());
         }
     }
     finishTraverse(self);
@@ -750,9 +1098,9 @@ void NameResolutionPass::doContextTypeValue(AstNodePtr& self, bool consumed) {
     // `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`), тип — нативный
     // `:TypeInfo`. Текущий объект доступен только в теле метода (символ `$0` в класс-скоупе).
     if (!consumed) {
-        if (m_actx.symbols().resolveMutable("$0") != nullptr) {
+        if (m_actx.namespaces().hasImplicitReceiver() && m_actx.symbols().resolveMutable("$0") != nullptr) {
             const TypeId typeInfo = m_actx.ctx().readTypes().getType(type::TypeInfo);
-            if (auto* arg = self->as<ArgNode>(); arg != nullptr) {
+            if (auto* arg = self->as<ContextTypeValue>(); arg != nullptr) {
                 arg->resultType = QualType::fromTypeId(typeInfo);
             }
             m_actx.facts().setExprType(self.get(), typeInfo);
@@ -768,7 +1116,7 @@ void NameResolutionPass::doTypeInfoRef(AstNodePtr& self, bool consumed) {
     // тип выражения — нативный `:MetaInfo`.
     if (!consumed) {
         const TypeId metaInfo = m_actx.ctx().readTypes().getType(type::MetaInfo);
-        if (auto* arg = self->as<ArgNode>(); arg != nullptr) {
+        if (auto* arg = self->as<TypeInfoExpr>(); arg != nullptr) {
             arg->resultType = QualType::fromTypeId(metaInfo);
         }
         m_actx.facts().setExprType(self.get(), metaInfo);
@@ -814,6 +1162,16 @@ void NameResolutionPass::handleReturnStmt(AstNodePtr& self) {
     // узел самодостаточен, транспилятору не нужен текущий контекст функции).
     auto& js = *self->as<JumpStmt>();
     js.m_funcDecl = m_actx.namespaces().currentFunc();
+    const bool returnHasValue = js.m_value != nullptr && !isNoneMarker(js.m_value.get());
+    // Целевой (ожидаемый) тип возвращаемого значения: объявленный возврат функции/лямбды —
+    // цель для выражения `return` (`return make()` в `f(): T` выводит типовые параметры,
+    // встречающиеся в возврате вызова, из T). Регистрируется ДО обхода выражения.
+    if (js.m_funcDecl != nullptr && js.m_value != nullptr && js.m_funcDecl->m_type != nullptr) {
+        if (const std::optional<TypeId> declaredReturn = declaredFunctionReturnType(m_actx, *js.m_funcDecl);
+            declaredReturn.has_value() && *declaredReturn != INVALID_TYPE_ID) {
+            m_actx.state().setExpectedType(js.m_value.get(), *declaredReturn);
+        }
+    }
     // Форма co_return vs протокол frame-типы: значение требует return_value, пустая — return_void
     // (у генератора — только пустая форма, у frame над Void — только пустая). Проверка ДО кодогена.
     if (js.m_funcDecl != nullptr && js.m_funcDecl->has_attr(m_actx.ctx().attrs(), attr::Coroutine)) {
@@ -823,7 +1181,7 @@ void NameResolutionPass::handleReturnStmt(AstNodePtr& self) {
             const bool yieldable = reg.isYieldableFrameType(frame);
             const TypeId voidType = reg.read().getType(type::Void);
             const TypeId element = reg.frameResultTypeOf(frame); // frame-тип всегда даёт тип результата
-            if (js.m_value != nullptr) {
+            if (returnHasValue) {
                 if (yieldable) {
                     m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineFrameTypeProduces, js.range(),
                                                     m_actx.ctx().readTypes().printer().typeNameOf(frame));
@@ -856,23 +1214,30 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
     if (!jump.m_value || jump.m_funcDecl == nullptr || !jump.m_funcDecl->m_type) {
         return;
     }
-    const std::optional<TypeId> targetBase = m_actx.types().resolveTypeRef(*jump.m_funcDecl->m_type);
-    if (!targetBase.has_value() || *targetBase == INVALID_TYPE_ID) {
+    const std::optional<TypeId> declaredReturn = declaredFunctionReturnType(m_actx, *jump.m_funcDecl);
+    if (!declaredReturn.has_value() || *declaredReturn == INVALID_TYPE_ID) {
         return;
     }
-    // Аннотация возврата может нести квалификаторы (`@[reftype(ptr)] Char^` → `const char*`): они
-    // материализованы в `IdentType::resolvedState`, а `resolveTypeRef` возвращает только БАЗУ. Без
-    // учёта qualifier'ов цель выглядела бы значением (`Char`) и ошибочно отвергала C-строку/вид
-    // (TL-B003). Полный тип — тот же, что эмитит кодоген.
-    TypeId targetId = *targetBase;
-    if (jump.m_funcDecl->m_type->kind() == ParserToken::Kind::TypeName) {
-        const auto& it = static_cast<const IdentType&>(*jump.m_funcDecl->m_type);
-        if (it.resolvedState.isValid() && it.resolvedState.getTypeId() != INVALID_TYPE_ID) {
-            targetId = it.resolvedState.getTypeId();
-        }
-    }
+    const TypeId targetId = *declaredReturn;
     const TypeReadModel& reg = m_actx.ctx().readTypes();
     const TypeId targetCanon = reg.store().desugaredTypeId(targetId);
+    // `return _;`: `_` — none-литерал. Пустое значение допустимо для собственных обёрток
+    // (`Optional`/`shared`/`weak`/`unique`) и как пустой возврат в `Void`; для значения — ошибка.
+    if (isNoneMarker(jump.m_value.get())) {
+        if (jump.m_funcDecl->has_attr(m_actx.ctx().attrs(), attr::Coroutine)) {
+            return; // пустая форма корутины уже проверена протоколом frame-типа
+        }
+        const bool optionalTarget = isOptionalTypeId(reg, targetCanon);
+        const bool voidTarget = typeGroupOf(getTypeKind(targetCanon)) == Group::kVoid;
+        if (!isNoneLiteralTargetType(reg, targetCanon) && !voidTarget) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoneUnsupported, jump.m_value->range(), reg.printer().typeNameOf(targetCanon));
+        }
+        return;
+    }
+    // Target-directed литерал-массив в `return`: тип элемента берётся из объявленного возврата.
+    if (jump.m_value != nullptr && jump.m_value->kind() == ParserToken::Kind::ArrayInit && reg.store().isArrayType(getUnqualifiedType(targetId))) {
+        m_typer.materializeArrayLiteralForTarget(*const_cast<DictLiteralNode*>(static_cast<const DictLiteralNode*>(jump.m_value.get())), targetId);
+    }
     const TypeId source = m_actx.facts().exprType(*jump.m_value);
     if (source == INVALID_TYPE_ID) {
         return; // тип значения уже диагностирован
@@ -886,7 +1251,7 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
         bool positional = !dl.prefix && dl.m_type == nullptr && !dl.m_body.empty();
         std::size_t provided = 0;
         for (const auto& el : dl.m_body) {
-            if (!el || el->kind() != ParserToken::Kind::ArgNode || !static_cast<const ArgNode&>(*el).text().empty()) {
+            if (!el || !el->is<ElementMember>() || !static_cast<const ElementMember&>(*el).text().empty()) {
                 positional = false;
                 break;
             }
@@ -907,7 +1272,7 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
     // Возврат элемента-`Char` (значение, не view/указатель): односимвольный строковый литерал
     // коэрцируется в символ СВОЕЙ семьи; чужая семья/размер≠1/не-литерал — явная диагностика
     // (иначе C++ получил бы `return " ";` в `char f()`). Символ-не-число: арифметики нет.
-    if (typeGroupOf(targetCanon) == Group::kChars && typeRefOf(getTypeKind(targetCanon)) == RefType::kValue) {
+    if (typeGroupOf(targetCanon) == Group::kChars && !typeRefOf(getTypeKind(targetCanon)).has_value()) {
         const Group sg = reg.groupOf(source);
         if (sg == Group::kStrings) {
             if (is_string_literal_kind(jump.m_value->kind())) {
@@ -935,6 +1300,15 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
         return;
     }
     if (reg.store().getTypeDataAs<FunctionTypeData>(targetCanon) == nullptr) {
+        // Референциальные/optional-конверсии и `self` → owning shared проверяются ЕДИНЫМ
+        // правилом позиции (как присваивание/инициализация): иначе ошибка доходила до кодогена.
+        const std::optional<RefType> srt = typeRefOf(getTypeKind(source));
+        const std::optional<RefType> drt = typeRefOf(getTypeKind(targetCanon));
+        const bool targetOptional = isOptionalTypeId(reg, targetCanon);
+        const bool selfToShared = jump.m_value->kind() == ParserToken::Kind::SelfExpr && drt.has_value() && refOwnershipOf(*drt) == RefOwnership::kShared;
+        if (srt.has_value() || drt.has_value() || targetOptional || selfToShared) {
+            m_typer.checkAssignmentType(jump.m_value.get(), source, targetId, "return value");
+        }
         return;
     }
     if (!functionValueTypesCompatible(reg, source, targetId)) {
@@ -944,7 +1318,7 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
 }
 
 void NameResolutionPass::handleCoroutineTransfer(AstNodePtr& self) {
-    // Маркер корутины в TrustLang — атрибут @[coroutine] функции, а НЕ наличие `co_*`-операции
+    // Маркер корутины в TrustLang — атрибут @[coroutine@] функции, а НЕ наличие `co_*`-операции
     // (обратно C++). await/yield вне такой функции — ошибка.
     const FuncDecl* fn = m_actx.namespaces().currentFunc();
     const bool coroutine = fn != nullptr && fn->has_attr(m_actx.ctx().attrs(), attr::Coroutine);
@@ -978,6 +1352,57 @@ void NameResolutionPass::handleWhen(AstNodePtr& self) {
     if (when.m_body.empty()) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineCombinator, self->range(), what);
     }
+}
+
+bool NameResolutionPass::tryImplicitMemberReference(AstNodePtr& self) {
+    if (!self || !self->is<IdentName>()) {
+        return false;
+    }
+    const std::string name(requiredText(*self));
+    if (name.empty() || name.front() == '$' || name.front() == '@' || utils::isQualifiedName(name)) {
+        return false;
+    }
+    const TypeId current = m_actx.namespaces().currentTypeBodyId();
+    if (current == INVALID_TYPE_ID) {
+        return false;
+    }
+    // Локальная переменная/параметр/типовой параметр затеняет член (C++-модель).
+    if (const Symbol* local = resolveSimple(nullptr, name); local != nullptr && local->storage == Storage::Local) {
+        return false;
+    }
+    const TypeReadModel& read = m_actx.ctx().readTypes();
+    const TypeId canon = read.store().desugaredTypeId(current);
+    const bool hasField = read.store().findFieldAccess(canon, name).has_value();
+    bool hasInstanceMethod = false;
+    if (const std::optional<MethodRef> info = read.methods().findMethodInfo(canon, name); info.has_value() && !info->key.isStatic && !info->entries.empty()) {
+        hasInstanceMethod = true;
+    }
+    if (!hasField && !hasInstanceMethod) {
+        return false;
+    }
+    if (!m_actx.namespaces().hasImplicitReceiver()) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticInstanceMemberWithoutReceiver, self->range(), name,
+                                        std::string(read.printer().typeNameOf(canon)));
+        self = std::make_shared<ErrorExpr>(std::move(self));
+        return true;
+    }
+    if (!hasField) {
+        return false; // метод-вызов (`m(args)`) разрешается штатным implicit-member-путём
+    }
+    // Своё поле уже разрешено символом класс-скоупа (Storage::Field): сохраняем штатный путь
+    // (монотонный вывод типа поля, потоковые проверки), не подменяя его доступом через `$0`.
+    if (const Symbol* own = resolveSimple(nullptr, name); own != nullptr && own->storage == Storage::Field) {
+        return false;
+    }
+    auto selfExpr = std::make_shared<SelfExpr>(ParserToken::Kind::SelfExpr, "$0");
+    selfExpr->setRange(self->range());
+    auto member = std::make_shared<IdentName>(name);
+    member->setRange(self->range());
+    auto access = std::make_shared<Binary>(ParserToken::Kind::MemberAccess, selfExpr, member);
+    access->setRange(self->range());
+    m_access.analyzeAccess(*access);
+    self = access;
+    return true;
 }
 
 void NameResolutionPass::handleIdent(AstNodePtr& self) {
@@ -1079,7 +1504,7 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
         return nullptr;
     }
     const Symbol* sym = resolveSimple(&node, name);
-    // Использование устаревшего объявления (`@[deprecated]`) — предупреждение с текстом атрибута.
+    // Использование устаревшего объявления (`@[deprecated@]`) — предупреждение с текстом атрибута.
     if (sym != nullptr && sym->decl != nullptr && sym->decl != &node) {
         semantic::reportDeprecatedUse(m_actx.ctx(), *sym->decl, node.range());
     }
@@ -1096,16 +1521,41 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotUseFunction, node.range(), name);
         }
     }
-    // Зарегистрированные runtime-символы (например trust::_abort_) и интринсики языка
-    // (например trust::intrinsic_assert) - известные имена (публичный
-    // runtime-заголовок / распознаваемые компилятором); «undefined name» для них не выдаём
-    // (транспилер эмитит их разворачиванием на этапе генерации, см. CppTranspiler::emitIntrinsic).
-    const bool isRuntime = !sym && (m_actx.types().isRegisteredRuntimeSymbol(name) || m_actx.types().isRegisteredIntrinsic(name));
+    // Встроенные вызываемые операции (интринсики/рантайм-символы) — известные имена: категория и
+    // идентичность берутся из единого дескриптора каталога, не из текста потребителей. «undefined
+    // name» для них не выдаём; идентичность материализуется на узле (`IdentName::resolvedBuiltin`).
+    const std::optional<BuiltinCallableDescriptor> builtin = sym == nullptr ? builtinCallableByName(name) : std::nullopt;
+    const bool isRuntime = !sym && builtin.has_value();
     TRUST_DEBUG("resolve", "name '{}' -> {}", name, sym ? "resolved" : (isRuntime ? "runtime" : "undefined"));
+    // Владелец квалифицированного члена `Type::member` (статическая или явная instance-форма):
+    // тип-получатель резолвится здесь (name resolution) и материализуется на узле; потребители
+    // читают факт и не разбирают владельца из текста callee ([call.single-entity-and-axes]).
+    TypeId qualifiedOwner = INVALID_TYPE_ID;
+    std::optional<MethodRef> qualifiedStaticInfo;
+    if (node.kind() == ParserToken::Kind::Ident && utils::isQualifiedName(name)) {
+        const std::string_view typePart = utils::namespacePathOf(name);
+        const std::string_view memberPart = utils::shortNameOf(name);
+        if (!typePart.empty() && !memberPart.empty() && typePart.front() != ':') {
+            if (const auto tid = m_actx.types().lookupTypeName(typePart); tid.has_value() && *tid != INVALID_TYPE_ID) {
+                qualifiedStaticInfo = m_actx.ctx().readTypes().methods().findStaticMethodInfo(*tid, memberPart);
+                if (qualifiedStaticInfo.has_value() && !qualifiedStaticInfo->entries.empty()) {
+                    qualifiedOwner = *tid;
+                } else if (const auto inst = m_actx.ctx().readTypes().methods().findMethodInfo(*tid, memberPart); inst.has_value() && !inst->key.isStatic) {
+                    qualifiedOwner = *tid;
+                }
+            }
+        }
+    }
     // Стабильная ссылка на объявление для пост-проходных flow-анализов (DA): SymbolTable
     // после обхода недоступна, а resolvedDecl переживает pop скоупов (узел AST).
     if (node.kind() == ParserToken::Kind::Ident) {
         if (auto* ident = node.as<IdentName>()) {
+            if (builtin.has_value()) {
+                ident->resolvedBuiltin = builtin->decl;
+            }
+            if (qualifiedOwner != INVALID_TYPE_ID) {
+                ident->resolvedStaticOwner = qualifiedOwner;
+            }
             ident->resolvedDecl = sym ? sym->decl : nullptr;
             ident->valueType = QualType{};
             // Идентификатор, обозначающий ТИП (ctor/static/enum/alias-base/имя объявления):
@@ -1138,20 +1588,49 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
         // «undefined name» — решение о статическом члене принимает семантика доступа (§4.7).
         if (auto* ident = node.as<IdentName>()) {
             if (const auto tid = m_actx.types().lookupTypeName(name); tid.has_value() && *tid != INVALID_TYPE_ID) {
-                ident->resolvedTypeId = *tid;
+                materializeResolvedTypeId(*ident, *tid);
                 return sym;
+            }
+            // `Type::StaticMember` (напр. `StrChar::npos`) / `X::m(...)` (явная instance-форма):
+            // владелец материализован выше (`resolvedStaticOwner`); здесь — тип значения статики
+            // и отказ от «undefined name» (разрешение вызова выполняет CallTyper).
+            if (qualifiedOwner != INVALID_TYPE_ID) {
+                if (qualifiedStaticInfo.has_value() && !qualifiedStaticInfo->entries.empty()) {
+                    if (const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(qualifiedStaticInfo->entries.front().signature);
+                        fd != nullptr && fd->returnType != INVALID_TYPE_ID) {
+                        ident->valueType = QualType::fromTypeId(fd->returnType);
+                        m_actx.facts().setExprType(ident, fd->returnType);
+                        return nullptr;
+                    }
+                }
+                return nullptr;
             }
         }
         if (!m_usingAmbiguityReported) {
+            // Член текущего типа без объекта: в экземплярном методе поле уже переписано на `$0.field`
+            // (`tryImplicitMemberReference`), а метод (`m(args)`) разрешается общим implicit-member
+            // путём типизации вызова — поэтому имя не диагностируется как undefined.
+            const TypeId currentType = m_actx.namespaces().currentTypeBodyId();
+            if (currentType != INVALID_TYPE_ID && m_actx.namespaces().hasImplicitReceiver() && !name.empty() && name.front() != '@' && name.front() != '$' &&
+                name.find("::") == std::string_view::npos) {
+                const TypeReadModel& reg = m_actx.ctx().readTypes();
+                const TypeId curCanon = reg.store().desugaredTypeId(currentType);
+                const std::optional<MethodRef> member = reg.methods().findMethodInfo(curCanon, name);
+                if ((member.has_value() && !member->key.isStatic && !member->entries.empty()) || reg.store().findFieldAccess(curCanon, name).has_value()) {
+                    return sym;
+                }
+            }
             auto* undefinedEntry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUndefined, node.range(), name);
             // Имя резолвится позиционно; объявленное ниже требует предварительного объявления (core-форма,
-            // не `@forward`: DSL-макрос может быть не определён/переопределён; сигнатура ещё не разобрана).
+            // не `forward`: DSL-макрос может быть не определён/переопределён; сигнатура ещё не разобрана).
             if (undefinedEntry != nullptr && !name.empty() && name.front() != '@' && name.front() != '$' && name.find("::") == std::string_view::npos) {
+                reportQualifiedNamespaceHint(m_actx, node.range(), name);
                 m_actx.ctx().diag().reportNote(
                     node.range(),
                     "names are resolved positionally ('{}' must be declared before use); if it is defined later in this file, add a forward "
-                    "declaration '{}(...): Ret := ...;' before its first use",
-                    name, name);
+                    "declaration at module top level with the actual signature and a body of just an ellipsis "
+                    "('name(params): Ret := ...;') before its first use",
+                    name);
             }
         }
         m_usingAmbiguityReported = false;
@@ -1199,6 +1678,9 @@ Symbol* NameResolutionPass::resolveSimple(AstNodeBase* node, std::string_view na
     }
     // как есть (глобальная/параметр/квалифицированная/сигилная).
     if (Symbol* s = m_actx.symbols().resolveMutable(name)) {
+        if (s->decl != nullptr && s->decl->is<FuncDecl>() && m_actx.types().injectedClassNameType(name).has_value()) {
+            return nullptr; // injected-class-name: конструктор не затеняет имя типа
+        }
         normalizeResolvedRef(node, *s);
         return s;
     }
@@ -1242,6 +1724,9 @@ Symbol* NameResolutionPass::resolveSimple(AstNodeBase* node, std::string_view na
         if (!path.empty()) {
             const std::string qualified = utils::qualifyTrustName(path, name);
             if (Symbol* s = m_actx.symbols().resolveMutable(qualified)) {
+                if (s->decl != nullptr && s->decl->is<FuncDecl>() && m_actx.types().injectedClassNameType(name).has_value()) {
+                    return nullptr; // injected-class-name: конструктор не затеняет имя типа
+                }
                 // Кодоген адресует статический член по квалифицированному имени (`C::N`).
                 if (node != nullptr && node->kind() == ParserToken::Kind::Ident) {
                     HasText* text = node->as_text();

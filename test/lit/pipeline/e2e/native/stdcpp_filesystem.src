@@ -14,8 +14,8 @@
 # HOST: std=c++23
 # HOST: platform=lin build=checked
 # FAST: build=fast
-# WIN: windows
 # WIN: "win"
+# WIN: "windows"
 # WIN-NOT: "lin"
 # WIN: c++20
 
@@ -25,18 +25,18 @@
 # Выбор реализации по ЦЕЛЕВОЙ ОС: ветви — сырые последовательности ``...``; строки компилируются под цель.
 platformName(): StrChar :=
     @_OPTION_SWITCH_(@_TARGET_OS_,
-        "windows", ``{ @return "win"; }``,
-        "linux",   ``{ @return "lin"; }``,
-        _,         ``{ @return "other"; }``);
+        "windows", ``{ return "win"; }``,
+        "linux",   ``{ return "lin"; }``,
+        _,         ``{ return "other"; }``);
 
 # Выбор по FEATURE-флагу (не по платформе): флаг `assert` включается `-Wassert`.
 buildKind(): StrChar :=
-    @_OPTION_IIF_("assert", ``{ @return "checked"; }``, ``{ @return "fast"; }``);
+    @_OPTION_IIF_("assert", ``{ return "checked"; }``, ``{ return "fast"; }``);
 
 @main(): Int32 := {
     @print("os={} std={}\n", @_TARGET_OS_, @_TARGET_CPP_STANDARD_);
     @print("platform={} build={}\n", platformName(), buildKind());
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

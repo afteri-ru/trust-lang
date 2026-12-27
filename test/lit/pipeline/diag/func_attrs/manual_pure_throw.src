@@ -3,6 +3,6 @@
 #
 # Проверяемая целочисленная арифметика/деление бросает исход: ручной func_pure противоречив.
 @[func_pure@]
-f(x: Int32, y: Int32): Int32 := { @return x // y; };
+f(x: Int32, y: Int32): Int32 := { return x // y; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

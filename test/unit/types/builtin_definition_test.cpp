@@ -111,7 +111,7 @@ TEST_F(BuiltinImplementationFixture, ResetKeepsPredeclarationFactsArePerRun) {
     // Целевые C++-факты прогона живут в контракте цели (`TargetContract`, per-run, создаётся
     // `Pipeline`), а НЕ в реестре типов: `reset()` реестра их не трогает. Свежий контракт прогона
     // (как у нового `Pipeline`) определения провайдера не несёт — провайдер приходит только из
-    // stdlib-модуля (R1/R37).
+    // stdlib-модуля ([fact.owner]/[target.facts-owner]).
     TargetContract freshTarget;
     m_ctx.setTarget(&freshTarget);
     EXPECT_TRUE(test::cppFactsViewOf(m_ctx).declaredCppName(reg.read().getType("Rational")).empty());

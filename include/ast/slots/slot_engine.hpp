@@ -115,18 +115,21 @@ class AstSlotVisitor {
         }                                     \
     }
 
-#define AST_ROW_CaseList(field, walk, filter)       \
-    AST_SLOT_IF_KIND(filter) {                      \
-        for (auto& case_ : field) {                 \
-            for (auto& pattern_ : case_.patterns) { \
-                if (pattern_.node) {                \
-                    v.owned(pattern_.node, walk);   \
-                }                                   \
-            }                                       \
-            if (case_.body) {                       \
-                v.owned(case_.body, walk);          \
-            }                                       \
-        }                                           \
+#define AST_ROW_CaseList(field, walk, filter)                      \
+    AST_SLOT_IF_KIND(filter) {                                     \
+        for (auto& case_ : field) {                                \
+            for (auto& pattern_ : case_.patterns) {                \
+                if (pattern_.node) {                               \
+                    v.owned(pattern_.node, walk);                  \
+                }                                                  \
+                if (pattern_.binding) {                            \
+                    v.owned(pattern_.binding, SlotWalk::Internal); \
+                }                                                  \
+            }                                                      \
+            if (case_.body) {                                      \
+                v.owned(case_.body, walk);                         \
+            }                                                      \
+        }                                                          \
     }
 
 /// `std::vector<DestructureDecl::Target>`: владеемые узлы внутри struct-элемента (name/typeNode).
@@ -189,15 +192,11 @@ class AstSlotVisitor {
         }                                              \
     }
 
-/// `std::optional<std::vector<BoundArgument>>`: невладеющий `value` внутри записи (признак/default-
-/// владелец — данные записи, не ребёнок). Ремап невладеющих ссылок идёт по `value`.
-#define AST_ROW_BoundArgOptList(field, walk, filter) \
-    AST_SLOT_IF_KIND(filter) {                       \
-        if (field) {                                 \
-            for (auto& slot_ : *field) {             \
-                v.nonOwning(slot_.value);            \
-            }                                        \
-        }                                            \
+/// `BoundArgOptList std::optional<std::vector<BoundArgument>>` — устаревшая форма (перенесена в `CallResolution`).
+/// `CallResolution`: невладеющий `value` bound-аргументов ремапится как слот узла.
+#define AST_ROW_CallResolution(field, walk, filter)                                               \
+    AST_SLOT_IF_KIND(filter) {                                                                    \
+        field.visitBoundArgumentValues([&](const AstNodeBase*& value_) { v.nonOwning(value_); }); \
     }
 
 /// Тело из `Definition m_definition` (`field.body()`, optional-вектор): обходим только когда

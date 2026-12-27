@@ -12,16 +12,18 @@ namespace trust {
 
 class Binary;
 class TypeSystem;
+class ContainerTyper;
 
 /// Есть ли у типа логическое значение (Bool либо определённая конверсия к bool: число/символ/
-/// строка/Optional/`:Any`/пользовательский `_bool_`). ЕДИНАЯ классификация с `!x`; потребители
+/// строка/Optional/`:Any`/пользовательский `Bool`). ЕДИНАЯ классификация с `!x`; потребители
 /// (условия `if`/`while`/`do-while`) при `false` обязаны выдать ошибку.
 [[nodiscard]] bool hasLogicalValue(AnalysisContext& actx, TypeId type);
 
 class BinaryTyper : public TyperBase {
   public:
-    BinaryTyper(AnalysisContext& actx, NameResolutionPass& core)
-    : TyperBase(actx, core) {}
+    BinaryTyper(AnalysisContext& actx, NameResolutionPass& core, ContainerTyper& container)
+    : TyperBase(actx, core)
+    , m_container(container) {}
 
     void typeAppendStmt(Binary& b);
     void typeBinaryNode(Binary& b);
@@ -56,6 +58,8 @@ class BinaryTyper : public TyperBase {
     /// Динамический каст `~>`/`~>?`: результат — тип-цель; `:Any`→runtime, статический подтип→элизия.
     TypeId typeCastBinaryResult(Binary& b, TypeId lt, TypeId rt);
     void checkDoubleCapture(const Binary& b);
+
+    ContainerTyper& m_container;
 };
 
 } // namespace trust

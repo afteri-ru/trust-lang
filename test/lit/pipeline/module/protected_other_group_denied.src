@@ -9,10 +9,10 @@
 
 //--- main.src
 \\sub\lib();
-@main():Int32 := { @return h(); };
+@main():Int32 := { return h(); };
 
 //--- sub/lib.src
 \\sub\lib;
-_:: { h():Int32 := { @return 1; }; };
+_:: { h():Int32 := { return 1; }; };
 
 # CHECK: error: undefined name 'h'

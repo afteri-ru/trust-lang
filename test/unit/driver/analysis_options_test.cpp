@@ -147,7 +147,7 @@ TEST(AnalysisOptions, UnknownWOptionReturnsError) {
 }
 
 } // namespace
-// Список имён стек-чека: имя эмитится в C++ дословно (определение может быть в другой TU, R53),
+// Список имён стек-чека: имя эмитится в C++ дословно (определение может быть в другой TU, [antipatterns.forbidden]),
 // поэтому валидатор опции обязан проверить ФОРМУ (квалифицированный идентификатор-путь).
 TEST(AnalysisOptions, StackCheckFunctionsRejectsNonIdentifierSpelling) {
     Context ctx;

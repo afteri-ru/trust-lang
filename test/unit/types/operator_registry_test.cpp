@@ -115,7 +115,7 @@ TEST(OperatorRegistryTest, ArithmeticBitwiseUnary) {
     EXPECT_EQ(functionNameOfSymbolOfArity("%=", Arity::kBinary), "_imod_");
 }
 
-/// C++-написание — целевой кодек контракта бэкенда (R37), не языковой реестр.
+/// C++-написание — целевой кодек контракта бэкенда ([target.facts-owner]), не языковой реестр.
 TEST(OperatorRegistryTest, CppNames) {
     EXPECT_EQ(TargetContract::cppOperatorName("=="), "operator==");
     EXPECT_EQ(TargetContract::cppOperatorName("!="), "operator!=");

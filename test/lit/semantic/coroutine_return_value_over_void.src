@@ -1,11 +1,11 @@
 # RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
 #
 # Frame над Void (`AsyncTask<Void>`): у promise есть только return_void, поэтому форма со значением
-# (`@return v` -> co_return v) не имеет представления и диагностируется.
+# (`return v` -> co_return v) не имеет представления и диагностируется.
 \std();
 
 @[coroutine@]  bad():AsyncTask<Void> := {
-    @return 1;
+    return 1;
 };
 
 @main() := { print("x"); }

@@ -21,7 +21,7 @@ class TypeIncludeCollector {
 
     void collectLinkLib(const AstNodeAttr& node);
     void collectInclude(const AstNodeAttr& node);
-    void recordRequiredInclude(std::string_view include);
+    void recordRequiredInclude(std::string_view include, bool userInclude = false);
     void recordUsedType(TypeId type_id);
     void collectTypeIncludes();
     /// POD-проверка конкретной инстанциации Struct-шаблона (при первом использовании типа).
@@ -33,7 +33,7 @@ class TypeIncludeCollector {
     void emitCollectedIncludes(MapperFile output_idx);
 
   private:
-    /// Регистрация POD-проверки при первом использовании типа (R42: порядок объявлений).
+    /// Регистрация POD-проверки при первом использовании типа ([determinism.reproducibility]: порядок объявлений).
     void recordStructPodAssert(TypeId id);
     /// Регистрация static_assert интерфейсных границ инстанцированного native-шаблона.
     void recordNativeInterfaceAsserts(TypeId id);

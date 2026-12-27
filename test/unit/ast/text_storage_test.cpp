@@ -263,7 +263,7 @@ TEST(TextStorageTest, OwnedDocumentationSurvivesTermRelease) {
     EXPECT_EQ(decl->documentation, "/// owned doc");
 }
 
-// Прогон НЕ уходит в процессный пул: тексты компиляции принадлежат пулу прогона (E9/R1).
+// Прогон НЕ уходит в процессный пул: тексты компиляции принадлежат пулу прогона ([pipeline.process-owner]/[fact.owner]).
 TEST(StringInternerTest, PipelineRunDoesNotInternIntoProcessPool) {
     const std::string_view probeName = "run_pool_probe_name_zz";
     ASSERT_FALSE(manualStringInterner().owns(probeName)) << "probe name must be unique to this test";
@@ -549,11 +549,11 @@ TEST(TextStorageTest, TemplateParameterListsAreWalkedForText) {
     StringInternerScope scope(pool);
 
     FuncDecl func("func_template");
-    func.m_templateParams = std::vector<AstNodePtr>{std::make_shared<ArgNode>("T_func")};
+    func.m_templateParams = std::vector<AstNodePtr>{std::make_shared<TemplateParam>("T_func")};
     ClassDecl cls("class_template");
-    cls.m_templateParams = std::vector<AstNodePtr>{std::make_shared<ArgNode>("T_class")};
+    cls.m_templateParams = std::vector<AstNodePtr>{std::make_shared<TemplateParam>("T_class")};
     RecordDecl record("record_template");
-    record.m_templateParams = std::vector<AstNodePtr>{std::make_shared<ArgNode>("T_record")};
+    record.m_templateParams = std::vector<AstNodePtr>{std::make_shared<TemplateParam>("T_record")};
 
     expectAstTextInterned(func, pool, std::string_view{});
     expectAstTextInterned(cls, pool, std::string_view{});

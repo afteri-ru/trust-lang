@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Экспортированный статический `const` value-тип (`@[export("Owner::MEMBER")]`, P2-3):
+# Экспортированный статический `const` value-тип (`@[export("Owner::MEMBER")@]`, P2-3):
 # символ реально определён и слинкован; значение доступно как `Point.ORIGIN`.
 
 \std();
@@ -16,7 +16,7 @@ Point ::= :Class {
 
 @main():Int32 := {
     @print("{}\n", Point.ORIGIN);
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

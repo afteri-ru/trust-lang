@@ -8,11 +8,11 @@
 
 //--- main.src
 \facade(f);
-@main():Int32 := { @return f(); };
+@main():Int32 := { return f(); };
 
 //--- lib.src
 \lib;
-f():Int32 := { @return 1; };
+f():Int32 := { return 1; };
 
 //--- facade.src
 \facade {

@@ -354,7 +354,7 @@ A class (implemented partially) is a data type with the help of which one of the
 When creating an instance of a class, a new variable is created that retains information about its parent
 and inherits properties and methods from it. The "class" data type is similar to a dictionary,
 but all properties must have names (although access to the properties of a class by index is also possible).
-A literal of the "Class" type in the program text is written in parentheses without a trailing comma, i.e. () is an empty class, (1, 2= "2", name=3).
+A literal of the "Class" type in the program text is written in parentheses without a trailing comma, i.e. is an empty class, (1, 2= "2", name=3).
 
 For now the remaining details of classes are not fully implemented, therefore I will not describe them, since in the final version the syntax of classes and the definition of their methods may change.
 
@@ -471,7 +471,7 @@ Despite the dynamic typing of the language, if the type of a variable is specifi
 and to assign a value of an incompatible type to the variable an explicit conversion is required.
 
 Since the symbolic names of types relate to implementation details, an explicit conversion to a concrete data type is performed by calling a function with the system name,
-i.e. Bool(), StrWide(), Long, etc. Moreover, for tensors such a conversion changes only the data type, but the dimensionality of the tensor does not change.
+i.e. Bool, StrWide, Long, etc. Moreover, for tensors such a conversion changes only the data type, but the dimensionality of the tensor does not change.
 
 To convert any data type to a string, one can also use the string concatenation operator, which converts any data type to a string representation.
 But since there are two string types (byte and wide strings), the string type is determined by the first argument in the concatenation operator, i.e.
@@ -559,14 +559,14 @@ The result of the operation will be true if the right operand contains the name 
     var ~ "class";
     var ~ name; 
 
-    (field1="value", field2=2, field3="33",) ~~ (); # True (i.e. the left operand is a dictionary)
+    (field1="value", field2=2, field3="33",) ~~; # True (i.e. the left operand is a dictionary)
     (field1="value", field2=2, field3="33",) ~~ (field1=_); # Also true (since the field field1 is present in the left operand)
 ~~~
 
 
-Duck typing "~~" — an approximate analog of the isinstance() function in Python, which for simple types compares the compatibility of the type of the left operand with respect to the right one, and for dictionaries and classes the left operand is checked for the presence of all the field names present in the right operand. i.e.
+Duck typing "~~" — an approximate analog of the isinstance function in Python, which for simple types compares the compatibility of the type of the left operand with respect to the right one, and for dictionaries and classes the left operand is checked for the presence of all the field names present in the right operand. i.e.
 ~~~bash
-    (field1="value", field2=2, field3="33",) ~~ (); # True (i.e. the left operand is a dictionary)
+    (field1="value", field2=2, field3="33",) ~~; # True (i.e. the left operand is a dictionary)
     (field1="value", field2=2, field3="33",) ~~ (field1=_); # Also true (since the field field1 is present in the left operand)
     (field1="value", field2=2, field3="33",) ~~ (not_found=_); # False, since the field not_found is absent in the left operand
 ~~~

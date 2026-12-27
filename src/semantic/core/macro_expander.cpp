@@ -2,6 +2,7 @@
 
 #include "ast/ident_name.hpp"
 #include "ast/token.hpp"
+#include "target/cpp_name_codec.hpp"
 #include "types/call.hpp"
 #include "target/target.hpp"
 #include "utils/error.hpp"
@@ -114,7 +115,15 @@ std::string ContextMacroExpander::cppCurrentFuncName() const {
         EXPECT(!symbol.empty() && "cppCurrentFuncName: the current operator function is not registered in the operator registry");
         return m_actx.ctx().target().cppOperatorName(symbol);
     }
-    return utils::qualifiedCppName(m_actx.namespaces().qualifiedFuncName());
+    const std::string qualified = m_actx.namespaces().qualifiedFuncName();
+    const std::string_view ns = utils::namespacePathOf(qualified);
+    const std::string_view shortName = utils::shortNameOf(qualified);
+    const std::string cppNs =
+        cppNamespacePath(ns, [this](std::string_view prefix, std::string_view segment) { return m_actx.registry().read().hasCppTypeInScope(prefix, segment); });
+    if (cppNs.empty()) {
+        return utils::cppIdent(shortName);
+    }
+    return cppNs + "::" + utils::cppIdent(shortName);
 }
 
 void ContextMacroExpander::expandQualifierName(AstNodePtr& self) {
@@ -166,7 +175,7 @@ void ContextMacroExpander::expandLabel(AstNodePtr& self) {
         if (!m_actx.namespaces().requireFunction(*self, "@_FUNCDNAME_")) {
             return;
         }
-        // C++-имя - ЕДИНАЯ проекция (qualifiedCppName): квалифицированные функции получают
+        // C++-имя - ЕДИНАЯ проекция (целевой кодек scope-пути): квалифицированные функции получают
         // namespace-путь, операторы - operator<sym>; `nameToCpp` по всему имени запрещён.
         expanded = cppCurrentFuncName();
     } else {

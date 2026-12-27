@@ -7,10 +7,10 @@
 #   `~~~`              - то же + точный набор ПОЛЕЙ;  `~` - номинальное наследование.
 \std();
 
-:Dog ::= :Class{ age:Int32 := _; name:Int8 := _; v():Int32 := { @return 1; }; };
-:ConstV ::= :Class{ v^():Int32 := { @return 5; }; };   # константный метод (ключ с cv)
-:PlainV ::= :Class{ v():Int32 := { @return 6; }; };    # не-константный метод
-:IView ::= :Class{ v():Int32 := { @return 7; }; };
+:Dog ::= :Class{ age:Int32 := _; name:Int8 := _; v():Int32 := { return 1; }; };
+:ConstV ::= :Class{ v^():Int32 := { return 5; }; };   # константный метод (ключ с cv)
+:PlainV ::= :Class{ v():Int32 := { return 6; }; };    # не-константный метод
+:IView ::= :Class{ v():Int32 := { return 7; }; };
 :NoV ::= :Class{ age:Int32 := _; };
 
 @main():Int32 := {
@@ -28,7 +28,7 @@
   pv := :PlainV();
   @print("const_ok={}\n", cv <~ :ConstV);
   @print("const_req_nonconst={}\n", pv <~ :ConstV);
-  @return 0;
+  return 0;
 }
 
 # GEN: type_check_members_main_(

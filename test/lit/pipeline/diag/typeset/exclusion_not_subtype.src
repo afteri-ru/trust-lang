@@ -2,6 +2,6 @@
 
 # '-' допустим только для подтипа начального типа ветки.
 x ::= :Int16 - :Float32;
-@main() := { @return 0; }
+@main() := { return 0; }
 
 # CHECK: error: type 'Float32' must be narrower than the type set branch start

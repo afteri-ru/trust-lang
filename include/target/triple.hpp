@@ -1,6 +1,6 @@
 #pragma once
 
-// Целевая платформа как ЕДИНЫЙ факт (R1/R37/E20): таксономия OS/arch и разбор triple живут
+// Целевая платформа как ЕДИНЫЙ факт ([fact.owner]/[target.facts-owner]/[toolchain.outside-pipeline]): таксономия OS/arch и разбор triple живут
 // в компоненте `target` (владелец целевых фактов), а не в `utils`/потребителях. Публичный
 // контракт не содержит LLVM-типов; разбор triple — `src/target/triple.cpp` (авторитет — llvm::Triple).
 

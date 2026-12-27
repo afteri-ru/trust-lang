@@ -149,12 +149,12 @@ TEST(TextModelTest, TypeNameStripsColonAndCaret) {
     EXPECT_TRUE(type.has_attr(*attrs.lookup(attr::Const)));
 }
 
-TEST(TextModelTest, ArgNodeNormalizesNameAndAppliesConst) {
+TEST(TextModelTest, ParameterNormalizesNameAndAppliesConst) {
     StringInterner pool;
     StringInternerScope scope(pool);
     AttrPool attrs;
     const TermPtr term = Term::Create(TermID::NAME, "argv^");
-    ArgNode arg(term, nullptr, nullptr, &attrs);
+    Parameter arg(term, nullptr, nullptr, &attrs);
 
     EXPECT_EQ(arg.text(), "argv");
     EXPECT_TRUE(arg.has_attr(*attrs.lookup(attr::Const)));
@@ -321,9 +321,22 @@ constexpr bool isTextCarrierKind(ParserToken::Kind k) noexcept {
         TEXT_CARRIER_KIND(VarDecl)
         TEXT_CARRIER_KIND(ClassDecl)
         TEXT_CARRIER_KIND(StructDecl)
-        TEXT_CARRIER_KIND(ArgNode)
+        TEXT_CARRIER_KIND(Parameter)
+        TEXT_CARRIER_KIND(TemplateParam)
+        TEXT_CARRIER_KIND(Capture)
+        TEXT_CARRIER_KIND(PositionalArgument)
+        TEXT_CARRIER_KIND(NamedArgument)
+        TEXT_CARRIER_KIND(DictElement)
+        TEXT_CARRIER_KIND(EnumMember)
+        TEXT_CARRIER_KIND(VariantMember)
+        TEXT_CARRIER_KIND(TypeSetMember)
+        TEXT_CARRIER_KIND(ArgRefExpr)
+        TEXT_CARRIER_KIND(SelfExpr)
         TEXT_CARRIER_KIND(ContextTypeValue)
         TEXT_CARRIER_KIND(TypeInfoRef)
+        TEXT_CARRIER_KIND(LastResultRef)
+        TEXT_CARRIER_KIND(ParentRef)
+        TEXT_CARRIER_KIND(ArgsDictRef)
         TEXT_CARRIER_KIND(ScopeBlock)
         TEXT_CARRIER_KIND(ModuleDecl)
 #undef TEXT_CARRIER_KIND

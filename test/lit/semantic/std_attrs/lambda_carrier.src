@@ -9,15 +9,15 @@
 # типам параметров, возврату и захватам — иначе атрибуты молча теряются.
 x:Int32 := 1;
 
-badParam := [](@[always_inline@] a:Int32) { @return a; };
+badParam := [](@[always_inline@] a:Int32) { return a; };
 
-badType := [](b: @[deprecated@] Int32) { @return b; };
+badType := [](b: @[deprecated@] Int32) { return b; };
 
-badRet := [](c:Int32): @[deprecated@] Int32 { @return c; };
+badRet := [](c:Int32): @[deprecated@] Int32 { return c; };
 
-badCapture := [@[maybe_unused@] x]() { @return x; };
+badCapture := [@[maybe_unused@] x]() { return x; };
 
 # Матрица атрибутов не знает функциональных атрибутов (noexcept): reject даёт function_attrs.
-badCaptureFn := [@[noexcept@] x]() { @return x; };
+badCaptureFn := [@[noexcept@] x]() { return x; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

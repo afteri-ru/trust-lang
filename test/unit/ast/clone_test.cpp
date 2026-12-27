@@ -3,6 +3,7 @@
 // разделяемых поддеревьев и ремап ВСЕХ невладеющих ссылок (декларативный реестр в clone.cpp).
 #include "ast/ast_nodes.hpp"
 #include "ast/clone.hpp"
+#include "ast/value_slots.hpp"
 #include "ir/lowering.hpp"
 
 #include <gtest/gtest.h>
@@ -43,7 +44,7 @@ TEST(CloneTest, RemapsAllDeclaredNonOwningSlots) {
     auto decl = std::make_shared<VarDecl>("x", nullptr, intLit());
     auto use = std::make_shared<IdentName>("x");
     use->resolvedDecl = decl.get();
-    auto arg = std::make_shared<ArgNode>("x");
+    auto arg = std::make_shared<Capture>("x");
     arg->resolvedDecl = decl.get();
 
     auto binary = std::make_shared<Binary>(ParserToken::Kind::MathOp, use, intLit());
@@ -52,7 +53,7 @@ TEST(CloneTest, RemapsAllDeclaredNonOwningSlots) {
     typedVar->m_typeDecl = decl.get();
     auto ret = std::make_shared<JumpStmt>(ParserToken::Kind::ReturnStmt);
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("g"));
-    call->boundArgs = std::vector<BoundArgument>{BoundArgument{use.get(), {}}};
+    call->callResolution.setBoundArguments(std::vector<BoundArgument>{BoundArgument{use.get(), {}}});
 
     auto fn = std::make_shared<FuncDecl>("f");
     std::vector<AstNodePtr> body;
@@ -88,12 +89,12 @@ TEST(CloneTest, RemapsAllDeclaredNonOwningSlots) {
     EXPECT_EQ(retClone.m_funcDecl, &fnClone) << "JumpStmt::m_funcDecl";
 
     const auto& callClone = static_cast<const CallExpr&>(*out[4]);
-    ASSERT_TRUE(callClone.boundArgs.has_value());
-    ASSERT_EQ(callClone.boundArgs->size(), 1u);
-    EXPECT_EQ((*callClone.boundArgs)[0].value, identClone) << "CallExpr::boundArgs";
+    ASSERT_TRUE(ast::callSiteOf(callClone).hasBoundArguments());
+    ASSERT_EQ(ast::callSiteOf(callClone).boundArgumentCount(), 1u);
+    EXPECT_EQ(ast::callSiteOf(callClone).boundArguments()[0].value, identClone) << "CallExpr::boundArguments";
 
-    const auto& argClone = static_cast<const ArgNode&>(*out[5]);
-    EXPECT_EQ(argClone.resolvedDecl, declClone) << "ArgNode::resolvedDecl";
+    const auto& argClone = static_cast<const Capture&>(*out[5]);
+    EXPECT_EQ(argClone.resolvedDecl, declClone) << "Capture::resolvedDecl";
 }
 
 TEST(CloneTest, LoweredWrapperHasNoOrigin) {

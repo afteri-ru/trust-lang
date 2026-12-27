@@ -2,7 +2,7 @@
 
 > scope: include/analysis
 > role: persistent-memory
-> last_reviewed: 2026-12-05
+> last_reviewed: 2026-12-27
 > review_period: 30
 
 ## Architecture
@@ -16,10 +16,37 @@
 
 ## Facts and invariants
 
+- **⚠ `builtin_catalog.hpp` — единый нейтральный каталог идентичности встроенных операций ([call.single-entity-and-axes]):**
+  `BuiltinOpKind` (`kIntrinsic`/`kRuntimeSymbol`), `IntrinsicId`, `RuntimeSymbolId`,
+  `builtinTensorMethodDeclId` / обратный `tensorMethodIdOfDecl`, `builtinStdFormatDeclId`, `ArgumentLowering` (`kDeclared`/`kPassthrough`/
+  `kPrintFormatArgs`, `runtimeSymbolArgumentLowering`) и их детерминированные синтетические `DeclId`
+  (аналог `Builtin::ID` Clang/`LangItem` Rust). Единый дескриптор `BuiltinCallableDescriptor` (строгий
+  sum-type операции + проекции `kind`/`sourceName`/`signature`/`checker`/`lowering` из того же X-macro)
+  читается по `DeclId` (`builtinCallableOfDecl`) или по имени (`builtinCallableByName`); name resolution
+  материализует его идентичность на `IdentName::resolvedBuiltin`, потребители текст callee не разбирают.
+  Tensor-методы и целевая функция `std::format` — синтетические объявления (`CallableOverload` с
+  `signatureDependent`), а не `BuiltinOp`. Только
+  compile-time seed-метаданные; рантайм-вид операции хранится в записи `BuiltinOp` единого
+  `CallableRegistry` (`types`). Целевые C++-факты (C++-символ/заголовки) в каталог не входят ([target.facts-owner]) —
+  они у `target`, связь по типизированному id.
+- **⚠ Нейтральный каталог операций представления — `representation_operations.hpp` ([representation.operation-catalog]):**
+  X-macro `TRUST_REPRESENTATION_OPERATION_TABLE` (`id, name, owner`); `owner` — семантический
+  владелец проверки ([codegen.not-validator], до HIR). Требуемые семантические факты каталог не дублирует (их читают
+  через аксессоры владельцев — `runtimeCheckOf`, `LogicalConversion`, lowering). Capability-столбцы
+  бэкендов (C++ — `target/representation_ops.hpp`, LLVM — `llvmgen/representation_ops.hpp`, SMT —
+  `solver/representation_ops.hpp`) ключуются `RepresentationOperation` per-operation. Второго перечня
+  операций у бэкенда нет; отсутствие записи в столбце — `FAULT` (fail-closed). Материализованные
+  факты AST → операция (единственное сопоставление) — `representation_operation_facts.hpp`
+  (`RefTakeExpr::TakeLowering`, `LogicalConversion`, `RuntimeCheckKind`, `RefMakeExpr::MakeLowering`).
+  Capability-записи `ResetHandle`/`ResetOptional`/`RefCopyValue`/`CovariantSharedUpcast`/`CovariantPtrUpcast`
+  не порождаются отдельным AST-фактом: сброс и ковариантность исполняются через таблицу [reference.operation-contract]
+  (`ref_operation`/`ref_conversion`) и столбцы бэкендов; второй факт-маппинг не вводится.
+
 - **⚠ Поведенческие режимы приходят ДАННЫМИ:** значения разрешают владельцы флагов —
-  `semantic` (`semantic::behavioralModesFromOptions`: solver/stack-check) и `transpiler`
-  (`transpiler::codegenModes`: `-foverflow-check`/`-fcomments`/`-Wbacktrace`); композиция обеих частей —
-  единая точка `pipeline::codegenBehavioralModes`. Потребители
+  `semantic` (`semantic::behavioralModesFromOptions`: solver/stack-check+RTTI/method-tables/reflection) и
+  `transpiler` (`transpiler::codegenModes`: `-foverflow-check`/`-fcomments`/`-Wbacktrace`/`-fmacro-isolation`). Host разрешает
+  BASELINE (`semantic`-часть) и передаёт стадиям `StageContext::modes`; свои кодоген-флаги C++-плагин
+  применяет САМ (`transpiler::codegenModes`) внутри своей роли. Потребители
   (кодоген, верификатор) НЕ обращаются к `diag::Options`/`FlagKind` — иначе появились бы
   зависимости `transpiler`/`solver` → `semantic`.
 - **⚠ `runtime_checks.hpp` — единый предикат «какая проверка нужна узлу»** по ФАКТАМ семантики

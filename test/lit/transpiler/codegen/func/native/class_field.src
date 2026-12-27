@@ -11,7 +11,7 @@ MyStr ::= %std::string {
     s: MyStr := 0;
     d: @[reftype(ptr)@] Char^ := s.data;
     n: UInt64 := s.size();
-    @return 0;
+    return 0;
 }
 
 # CHECK: #include <string>

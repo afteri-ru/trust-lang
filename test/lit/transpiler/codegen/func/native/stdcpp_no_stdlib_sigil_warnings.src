@@ -9,11 +9,11 @@
 \\stdcpp\map();
 \\stdcpp\unordered_map();
 
-cmpm(a: @[reftype("ref")@] std::map<:StrChar,:Int32>, b: @[reftype("ref")@] std::map<:StrChar,:Int32>): Bool := { @return a == b; };
-cmpu(a: @[reftype("ref")@] std::unordered_map<:StrChar,:Int32>, b: @[reftype("ref")@] std::unordered_map<:StrChar,:Int32>): Bool := { @return a == b; };
+cmpm(a: @[reftype("ref")@] std::map<:StrChar,:Int32>, b: @[reftype("ref")@] std::map<:StrChar,:Int32>): Bool := { return a == b; };
+cmpu(a: @[reftype("ref")@] std::unordered_map<:StrChar,:Int32>, b: @[reftype("ref")@] std::unordered_map<:StrChar,:Int32>): Bool := { return a == b; };
 
 @main(): Int32 := {
-    @return 0;
+    return 0;
 }
 # CHECK-NOT: type-arg-no-sigil
 # CHECK: int32_t stdcpp_no_stdlib_sigil_warnings_main_

@@ -4,8 +4,8 @@
 # приёмник метода `(*this)`. Вне метода `$0` недопустим.
 :Point ::= :Class{
     x: Int32 := _;
-    samex(o: Point): Bool := { @return $0.x == o.x; };
+    samex(o: Point): Bool := { return $0.x == o.x; };
 };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: struct Point {
 # CHECK: return (((*this)).x == (o).x);

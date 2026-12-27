@@ -2,6 +2,6 @@
 
 # Типовой параметр, не встречающийся в сигнатуре, невыводим при вызове (C++ deduction fails):
 # явная диагностика на объявлении вместо невалидного C++.
-<T,U> f(a:U):Int32 := { @return 1; };
-@main():Int32 := { @return 0; }
+<T,U> f(a:U):Int32 := { return 1; };
+@main():Int32 := { return 0; }
 # CHECK: error: template parameter 'T' is not used in the signature

@@ -1,3 +1,4 @@
+#include "semantic/core/type_materialization.hpp"
 #include "semantic/decl/type_declaration.hpp"
 #include "semantic/decl/attr_applicability.hpp"
 #include "semantic/decl/decl_analyzer.hpp"
@@ -7,6 +8,7 @@
 #include "semantic/decl/func_signature_check.hpp"
 #include "semantic/typer/call_binding.hpp"
 #include "semantic/solver.hpp"
+#include "symbols/decl_binders.hpp"
 #include "symbols/symbol_table.hpp"
 #include "semantic/typer/type_inference.hpp"
 #include "semantic/typer/template_param.hpp"
@@ -24,6 +26,8 @@
 #include "types/call.hpp"
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
+#include "types/type/method_key.hpp"
+#include "types/type/reference_contract.hpp"
 #include "types/names.hpp"
 #include "target/target.hpp"
 #include "target/cpp_include.hpp"
@@ -51,39 +55,52 @@ std::optional<TypeId> resolveClassFieldType(AnalysisContext& actx, VarDecl& vd, 
     return ftype;
 }
 
-/// Материализует аннотации сигнатуры члена нативного класса (параметры + возврат): неразрешённое
-/// имя типа — обычная диагностика `type '{}' not found`, а не ICE в HIR-верификаторе. Член
-/// нативного интерфейса НЕ проходит `declareFuncParams` (свободно-функциональный путь), поэтому
-/// резолв аннотаций обязан быть выполнен здесь (единая точка для статических и экземплярных членов).
-void materializeMemberSignatureTypes(AnalysisContext& actx, FuncDecl& f) {
-    // Собственные типовые параметры метода (`<F> m(x: F)`) активны только внутри своего scope
-    // (парного `SignatureTemplateScope` в `registerMethodSignature`). Без него `resolveTypeRef`
-    // ложно не находит `F`/`T` — scope обязан стоять вокруг резолва.
-    const bool scoped = f.m_templateParams.has_value();
-    if (scoped) {
-        actx.types().pushFuncTemplateParamScope(f);
+struct StaticViewShape {
+    bool ok = false;
+    std::string reason;
+};
+
+/// Проверка capability `static_view` по поверхности объявления нативного импорта:
+/// `@[dependent@]` + const `.size^(): UInt64` + const `.data^(): ptr const Elem^`.
+/// ЕДИНЫЙ предикат для автоматической расстановки и проверки явного `@[static_view@]`.
+StaticViewShape checkStaticViewShape(AnalysisContext& actx, TypeId cls, const ClassDecl& ncd, bool importAlias) {
+    if (!importAlias) {
+        return {false, "only a native import ('::-') can be a static view"};
     }
-    const auto resolveAnnotation = [&](const AstNodeBase* typeNode) {
-        if (typeNode == nullptr) {
-            return;
+    const AttrPool& attrs = actx.ctx().attrs();
+    if (!ncd.has_attr(attrs, attr::Dependent)) {
+        return {false, "it must also be marked '@[dependent@]' (non-owning view contract)"};
+    }
+    TypeSystem& reg = actx.registry();
+    const auto methodReturn = [&](const char* name) -> const FunctionTypeData* {
+        const auto ref = reg.methods().findMethodInfo(cls, trustMethodKey(name, /*isConst=*/true));
+        if (!ref.has_value() || ref->entries.empty()) {
+            return nullptr;
         }
-        // resolveTypeRef сам выдаёт диагностику для неоднозначных имён; здесь — только
-        // «имя типа не найдено» (та же реакция, что у свободной функции в `declareFuncParams`).
-        if (!actx.types().resolveTypeRef(*typeNode).has_value()) {
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNot, typeNode->range(), requiredText(*typeNode));
+        const TypeId sig = reg.store().desugaredTypeId(ref->entries.front().signature);
+        const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(sig);
+        if (fd == nullptr || !fd->paramTypes.empty() || fd->variadicType != INVALID_TYPE_ID || fd->paramPackType != INVALID_TYPE_ID) {
+            return nullptr;
         }
+        return fd;
     };
-    if (f.m_params) {
-        for (const auto& p : *f.m_params) {
-            if (p && p->kind() == ParserToken::Kind::ArgNode) {
-                resolveAnnotation(p->as<ArgNode>()->m_type.get());
-            }
-        }
+    const auto* size = methodReturn("size");
+    if (size == nullptr) {
+        return {false, "missing const method '.size^(): UInt64'"};
     }
-    resolveAnnotation(f.m_type.get());
-    if (scoped) {
-        actx.types().popTemplateParamScope();
+    const TypeId uint64 = actx.ctx().readTypes().getType(type::UInt64);
+    if (reg.store().desugaredTypeId(size->returnType) != reg.store().desugaredTypeId(uint64)) {
+        return {false, "const method '.size^' must return UInt64"};
     }
+    const auto* data = methodReturn("data");
+    if (data == nullptr) {
+        return {false, "missing const method '.data^(): @[reftype(\"ptr\")@] Elem^'"};
+    }
+    const TypeKind dataKind = getTypeKind(reg.store().desugaredTypeId(data->returnType));
+    if (typeRefOf(dataKind) != RefType::kPtr || !hasPointeeConstFlag(dataKind)) {
+        return {false, "const method '.data^' must return a pointer to const element ('@[reftype(\"ptr\")@] Elem^')"};
+    }
+    return {true, {}};
 }
 
 /// Binder-контекст метода: типовые параметры КЛАССА (позиции 0..N-1), затем собственные
@@ -98,6 +115,12 @@ TemplateBinders combinedBinders(const TemplateBinders& classBinders, const FuncD
 } // namespace
 
 void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, bool importAlias) {
+    // Топ-level объявление без квалификации несёт модуль: по нему единое правило foreign/duplicate
+    // (`bindTypeName`) отличает одноимённый тип другого модуля (неоднозначность имени) от дубля в
+    // своём модуле. Квалифицированные имена в namespace-блоках (`filesystem::path`) — не top-level.
+    if (ownerModule.isValid() && !utils::isQualifiedName(ncd.text())) {
+        ncd.module = ownerModule;
+    }
     MapperRange range = ncd.range();
     const std::string trustName{ncd.text()};
     // Явная специализация НАТИВНОГО шаблон-класса не реализована (для record-шаблонов — реализована
@@ -108,12 +131,8 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     }
     const std::string cppName{m_actx.ctx().declCppFacts().cppNameOf(ncd.declId())};
 
-    // `@[dependent]` на классе помечает ВСЕ его производные типы (см. dependent_flow). Метка
-    // регистрируется в TypeSystem, чтобы borrow-анализ видел классы, пришедшие ИМПОРТОМ
-    // (их AST не входит в корневой AST программы).
-    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
-        m_actx.registry().annotations().markDependentClass(trustName);
-    }
+    // `@[dependent@]` на классе помечает тип (и производные типы — см. dependent_type.hpp).
+    // Метка регистрируется по TypeId после регистрации типа.
 
     // Обобщённая форма `<T1,T2> Pair ::= <T1,T2> %std::pair { ... }` и явная регистрируются
     // одинаково (cppName `std::pair`); маппинг `Pair<A,B>`→`std::pair<A,B>` происходит при
@@ -122,12 +141,15 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeClassMustHave, range);
         return;
     }
-    if (utils::stripTypeSigil(trustName) == type_category::Function) {
+    if (semantic::isGlobalTypeNameInScope(m_actx, trustName) && utils::shortNameOf(utils::stripTypeSigil(trustName)) == type_category::Function) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNameFunction, range);
         return;
     }
     if (cppName.empty()) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeClassMust, range, trustName);
+        return;
+    }
+    if (!semantic::checkTypeNameConflictsWithNamespace(m_actx, trustName, range)) {
         return;
     }
 
@@ -137,7 +159,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     bool hasPackParam = false;
     if (ncd.m_templateParams) {
         for (const auto& p : *ncd.m_templateParams) {
-            if (p && p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
+            if (p && p->is<TemplateParam>() && p->as<TemplateParam>()->isTypePack) {
                 hasPackParam = true;
             }
         }
@@ -151,7 +173,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     // on-use при использовании типа (как у нативного шаблона-типа). '@'-префикс (пакет
     // stdlib.trust) пробрасывается как есть - заголовок доступен через -Istdlib/include.
     // Объемлющие namespace-области с `@[include(...)@]` наследуются ВСЕ: единый факт области
-    // читается через NamespaceScope (R1/R2), тип материализует его в CppTypeFacts.
+    // читается через NamespaceScope ([fact.owner]/[fact.single-derivation]), тип материализует его в CppTypeFacts.
     std::vector<std::string> preprocIncludes;
     {
         const AttrPool& attrs = m_actx.ctx().attrs();
@@ -170,8 +192,8 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
         }
     }
 
-    // Логические библиотеки из `@[link("name")]` — применяются ON-USE (recordUsedType);
-    // `@[link(...)]` области наследуются так же, как include.
+    // Логические библиотеки из `@[link("name")@]` — применяются ON-USE (recordUsedType);
+    // `@[link(...)@]` области наследуются так же, как include.
     std::vector<std::string> linkLibs;
     {
         const AttrPool& attrs = m_actx.ctx().attrs();
@@ -200,7 +222,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     // ГЕНЕРИРУЕМЫЙ класс-обёртка публикуется ПАКЕТНЫМ заголовком СВОЕГО модуля (артефакты
     // агрегируются — один заголовок на пакет): тип СВОЕГО пакета (программы) — в том же
     // агрегированном заголовке (include не нужен); тип чужого пакета (stdlib) — через `stdlib.hppt`.
-    // `@[include]` при этом остаётся инклудом БАЗИСА и собирается кодогеном при эмиссии самой обёртки.
+    // `@[include@]` при этом остаётся инклудом БАЗИСА и собирается кодогеном при эмиссии самой обёртки.
     if (wrapperize) {
         preprocIncludes.clear();
         if (ModuleResolver* resolver = m_actx.ctx().moduleResolver(); resolver != nullptr && ownerModule.isValid() && resolver->isStdlibModule(ownerModule)) {
@@ -210,13 +232,74 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     if (!ncd.m_templateParams.has_value()) {
         cls = m_actx.registry().registrar().registerNativeClass(trustName, range, native_keys.front());
     } else {
-        cls = m_actx.registry().registrar().registerNativeTemplate(trustName, range, native_keys.front());
+        cls = m_actx.registry().registrar().registerNativeTemplate(trustName, range, native_keys.front(), /*process_pool=*/false);
     }
     if (cls == INVALID_TYPE_ID) {
         return; // дубликат - диагностика сформирована реестром
     }
+    semantic::materializeTypeScopeRoles(m_actx, cls);
+    // `@[dependent@]` на классе помечает тип (наследование/инстансы — те же базы/абстрактный
+    // шаблон, см. `types/registry/dependent_type.hpp`). Ключ — канонический TypeId.
+    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
+        m_actx.registry().annotations().markDependentType(m_actx.ctx().readTypes().store().desugaredTypeId(cls));
+    }
+    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Final)) {
+        m_actx.registry().registrar().markFinal(cls);
+    }
+    // `@[container@]` — только на шаблоне: элементы контейнера читаются из типовых аргументов инстанса.
+    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Container)) {
+        if (ncd.m_templateParams.has_value()) {
+            m_actx.registry().annotations().markContainerType(m_actx.ctx().readTypes().store().desugaredTypeId(cls));
+        } else {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticContainerNotTemplate, ncd.range(), trustName);
+        }
+    }
+    // `@[ref_contract(<ownership>)@]` — единый контракт ссылки для импортируемого шаблона/класса
+    // (`::-`): потребители получают capability тем же аксессором, что и встроенные виды ([fact.owner]).
+    if (ncd.has_attr(m_actx.ctx().attrs(), attr::RefContract)) {
+        const AttrPool& attrs = m_actx.ctx().attrs();
+        const auto refContractId = attrs.lookup(attr::RefContract);
+        const std::vector<std::string>* refContractArgs = refContractId.has_value() ? ncd.attr_args(*refContractId) : nullptr;
+        if (!importAlias) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractRestricted, ncd.range(), trustName);
+        } else if (refContractArgs == nullptr || refContractArgs->empty() || refContractArgs->at(0).empty() || refContractArgs->size() > 3) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractRequires, ncd.range());
+        } else if (const std::optional<RefOwnership> ownership = refOwnershipFromString(refContractArgs->at(0)); !ownership.has_value()) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractUnknown, ncd.range(), refContractArgs->at(0));
+        } else {
+            RefAccessMode access = RefAccessMode::kNone;
+            RefGuardKind guard = RefGuardKind::kNone;
+            bool valid = true;
+            if (refContractArgs->size() >= 2) {
+                const std::optional<RefAccessMode> parsed = refAccessModeFromString(refContractArgs->at(1));
+                if (parsed.has_value()) {
+                    access = *parsed;
+                } else {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractUnknownAxis, ncd.range(), "access", refContractArgs->at(1));
+                    valid = false;
+                }
+            }
+            if (valid && refContractArgs->size() >= 3) {
+                const std::optional<RefGuardKind> parsed = refGuardKindFromString(refContractArgs->at(2));
+                if (parsed.has_value()) {
+                    guard = *parsed;
+                } else {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractUnknownAxis, ncd.range(), "guard", refContractArgs->at(2));
+                    valid = false;
+                }
+            }
+            if (valid && guard != RefGuardKind::kNone && access != RefAccessMode::kGuarded) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRefContractGuardRequires, ncd.range(), refContractArgs->at(2));
+                valid = false;
+            }
+            if (valid) {
+                m_actx.registry().annotations().markRefContract(m_actx.ctx().readTypes().store().desugaredTypeId(cls),
+                                                                referenceContractForAxes(*ownership, access, guard));
+            }
+        }
+    }
     // Целевые C++-факты типа (C++-имя/шаблон/include/libs) — в контракт цели (`target`), НЕ в
-    // языковую модель (R1/R37). Ключ — канонический (`TypeStore::cppFactsKeyOf`).
+    // языковую модель ([fact.owner]/[target.facts-owner]). Ключ — канонический (`TypeStore::cppFactsKeyOf`).
     {
         CppTypeFacts facts;
         if (ncd.m_templateParams.has_value()) {
@@ -232,9 +315,9 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     m_actx.types().aliasTypeKeys(cls, native_keys, range);
     // Идентичность типа на УЗЛЕ-объявлении (ClassDecl) — для проверки доступа к членам из
     // контекста тела класса (`NamespaceScope::currentTypeBodyId`).
-    ncd.resolvedTypeId = cls;
+    materializeResolvedTypeId(ncd, cls);
 
-    // Frame-тип и его возможности (`@[coroutine(awaitable, yieldable)]`): протокол — ОДИН факт
+    // Frame-тип и его возможности (`@[coroutine(awaitable, yieldable)@]`): протокол — ОДИН факт
     // (Sequence невозможен без frame-метки); неизвестный/повторный токен — ошибка, а не тихий игнор.
     const AttrPool& attrPool = m_actx.ctx().attrs();
     const TypeId asyncKey = m_actx.ctx().readTypes().store().desugaredTypeId(cls);
@@ -301,13 +384,13 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
             ps.name = stableSymbolName(std::string(requiredText(*p)));
             // ПАКЕТ-параметр (`<T...>`): переменная арность — фиксированную арность НЕ объявляем
             // (иначе строгая проверка отвергала бы `StdTuple<A,B,C>` при одном объявленном слоте).
-            if (p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
+            if (p->is<TemplateParam>() && p->as<TemplateParam>()->isTypePack) {
                 hasPackParam = true;
             }
             // VALUE-параметр (NTTP `<N:Int32>`): compile-time ЗНАЧЕНИЕ своего типа, а не типовой
             // параметр (в identity типов, как и у функций, не входит).
-            if (p->is<ArgNode>()) {
-                if (const std::optional<TypeId> valueType = semantic::valueTemplateParamType(m_actx.types(), *p->as<ArgNode>()); valueType.has_value()) {
+            if (p->is<TemplateParam>()) {
+                if (const std::optional<TypeId> valueType = semantic::valueTemplateParamType(m_actx.types(), *p->as<TemplateParam>()); valueType.has_value()) {
                     ps.type = QualType::fromTypeId(*valueType);
                     ps.decl = p.get();
                     ps.storage = Storage::Local;
@@ -321,9 +404,9 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
             // ДЕФОЛТ (`<T, Alloc = allocator<T>>`): `m_type` несёт тип-паттерн дефолта (не границу) —
             // резолвим его в типе владельца (объявленные выше параметры уже в скоупе) и регистрируем как
             // дефолт; параметр интернируется БЕЗ границы. ЕДИНЫЙ путь с `=`-декларациями builtin
-            // (`type_decl_analyzer`): арность/дефолты native-шаблона — факт `.src`-объявления (R1/R57).
-            if (p->is<ArgNode>()) {
-                const auto& binder = *p->as<ArgNode>();
+            // (`type_decl_analyzer`): арность/дефолты native-шаблона — факт `.src`-объявления ([fact.owner]/[naming.generic-vs-concrete]).
+            if (p->is<TemplateParam>()) {
+                const auto& binder = *p->as<TemplateParam>();
                 if (binder.isTemplateDefault) {
                     const TypeId def =
                         binder.m_type ? getUnqualifiedType(m_actx.types().resolveTypeRef(*binder.m_type).value_or(INVALID_TYPE_ID)) : INVALID_TYPE_ID;
@@ -339,8 +422,8 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                 }
             }
             // Граница (`<T:Bound>`) — через единый `templateParamTypeId` (как record-шаблоны и `=`-декларации).
-            const TypeId pt = p->is<ArgNode>()
-                                  ? semantic::templateParamTypeId(m_actx.types(), m_actx.registry(), *p->as<ArgNode>(), cls, /*depth=*/0, paramIndex)
+            const TypeId pt = p->is<TemplateParam>()
+                                  ? semantic::templateParamTypeId(m_actx.types(), m_actx.registry(), *p->as<TemplateParam>(), cls, /*depth=*/0, paramIndex)
                                   : m_actx.registry().interner().getOrCreateTemplateParamType(requiredText(*p), cls, /*depth=*/0, paramIndex);
             ps.type = QualType::fromTypeId(pt);
             ps.decl = p.get();
@@ -350,7 +433,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
             declaredDefaults.push_back(INVALID_TYPE_ID);
             ++paramIndex;
         }
-        // Арность/дефолты native-шаблона — факт из объявления (единый источник, R1); общий путь
+        // Арность/дефолты native-шаблона — факт из объявления (единый источник, [fact.owner]); общий путь
         // резолвера валидирует аргументы по нему без хардкода имён/арности в компиляторе. Пакетные
         // шаблоны фиксированную арность не объявляют (переменная арность) — валидация для них пропускается.
         if (!hasPackParam) {
@@ -384,7 +467,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
             continue;
         }
         // `member = value` в теле нативного класса — ПРИСВАИВАНИЕ существующему члену, а не
-        // объявление: явная ошибка (R9), иначе дальнейший `requiredText(*member)` увидел бы текст '='.
+        // объявление: явная ошибка ([diag.fail-closed]), иначе дальнейший `requiredText(*member)` увидел бы текст '='.
         if (member->kind() == ParserToken::Kind::AssignOp) {
             const auto* assign = member->as<Binary>();
             const AstNodeBase* target = (assign != nullptr) ? assign->m_left.get() : nullptr;
@@ -449,8 +532,8 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
         const Decl* memberDecl = member->is<FuncDecl>() ? static_cast<const Decl*>(member->as<FuncDecl>())
                                                         : (member->is<VarDecl>() ? static_cast<const Decl*>(member->as<VarDecl>()) : nullptr);
         if (memberDecl != nullptr && memberDecl->bindsNativeCpp() && !isIndexOperator) {
-            // `@[export]` на члене отвергает единая матрица (носитель NativeMember, вызов выше) — не
-            // дублируем; явный `@[export]` на члене — ошибка (член публикуется проекцией владельца).
+            // `@[export@]` на члене отвергает единая матрица (носитель NativeMember, вызов выше) — не
+            // дублируем; явный `@[export@]` на члене — ошибка (член публикуется проекцией владельца).
             const AstNodeAttr* memberAttrs = member->as_attr();
             const auto exportId = m_actx.ctx().attrs().lookup(attr::Export);
             const bool exportOnMember = memberAttrs != nullptr && exportId.has_value() && memberAttrs->has_attr(*exportId);
@@ -494,7 +577,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
         // Сигнатуру члена материализуем ДО регистрации: неразрешённая аннотация обязана дать
         // обычную диагностику (иначе HIR-верификатор падает ICE). См. `materializeMemberSignatureTypes`.
         if (member->kind() == ParserToken::Kind::FuncDecl) {
-            materializeMemberSignatureTypes(m_actx, static_cast<FuncDecl&>(*member));
+            semantic::materializeMemberSignatureTypes(m_actx, static_cast<FuncDecl&>(*member));
         }
         // '^' нормализуется AST в attr::Const — константность читаем из атрибута.
         const AstNodeAttr* memberAttr = member->as_attr();
@@ -512,7 +595,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
         // Оператор-метод (FuncDecl с m_isOperator): имя - СИМВОЛ (`==`, `()`, `[]`), правило
         // ведущей '.' к нему НЕ применяется (оператор не именованный член класса).
         const bool isOperatorMember = member->kind() == ParserToken::Kind::FuncDecl && static_cast<const FuncDecl&>(*member).m_isOperator;
-        // Логическая конверсия `_bool_` — тоже не именованный член (dunder-символ), правило '.' не применять.
+        // Логическая конверсия `Bool` — тоже не именованный член (dunder-символ), правило '.' не применять.
         const bool isBoolConversionMember =
             member->kind() == ParserToken::Kind::FuncDecl && static_cast<const FuncDecl&>(*member).text() == op::boolConversionFunctionName();
 
@@ -523,22 +606,26 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
             // в скоупе (анализатор имён).
             if (member->kind() == ParserToken::Kind::FuncDecl) {
                 auto& f = static_cast<FuncDecl&>(*member);
+                f.m_nativeInterfaceMember = true;
                 // Статический член нативного класса: C++-объявление не эмитится, а C++-имя и
-                // `@[include]` кодоген берёт из типа-владельца (`m_nativeOwner`). Отдельной
+                // `@[include@]` кодоген берёт из типа-владельца (`m_nativeOwner`). Отдельной
                 // нативной привязки у члена НЕТ: проекция владельца — единственный источник.
                 f.m_nativeOwner = cls;
                 const TemplateBinders memberBinders = combinedBinders(classBinders, f);
-                const bool isVirtual = f.has_attr(m_actx.ctx().attrs(), attr::Virtual) || f.has_attr(m_actx.ctx().attrs(), attr::Override);
+                const bool isVirtual = semantic::methodDeclaresVirtual(m_actx.ctx().attrs(), f);
                 const auto ft = semantic::registerMethodSignature(m_actx, cls, staticKey, f, memberBinders, "static member", bare, isVirtual);
                 if (!ft) {
                     continue;
+                }
+                if (!f.hasBody()) {
+                    analyzeCallableDefaults(f);
                 }
                 Symbol ss;
                 ss.name = stableSymbolName(mname);
                 ss.type = QualType::fromTypeId(*ft);
                 ss.decl = member.get();
                 ss.storage = Storage::Static;
-                ss.overloads.push_back(SymbolOverload{*ft, callableParamInfo(f), member.get()});
+                ss.overloads.push_back(f.declId()); // запись уже создана registerMethodSignature (тот же DeclId)
                 const DeclResult sr = m_actx.symbols().declareOrComplete(ss);
                 if (sr == DeclResult::AlreadyRegistered) {
                     continue; // идемпотентная повторная регистрация (ромбовидный/повторный импорт)
@@ -554,11 +641,11 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                 if (!ftype) {
                     continue;
                 }
-                // Тип статического члена материализуется в узел (факт семантики R6): кодоген печатает
-                // определение `<owner>::<member> = init;` по `inferredType`, не резолвя имя (R39).
-                // Квалификаторы аннотации типа (`@[reftype(ptr)] Char^`) живут в `IdentType::resolvedState`
+                // Тип статического члена материализуется в узел (факт семантики [layer.syntax-semantics-boundary]): кодоген печатает
+                // определение `<owner>::<member> = init;` по `inferredType`, не резолвя имя ([backend.no-reanalysis]).
+                // Квалификаторы аннотации типа (`@[reftype(ptr)@] Char^`) живут в `IdentType::resolvedState`
                 // (их применил `resolveTypeRef`); attrs узла объявления применяет `applyRefAttrs`.
-                // Без этого нативный указатель-статик терял вид ссылки (R1/R2).
+                // Без этого нативный указатель-статик терял вид ссылки ([fact.owner]/[fact.single-derivation]).
                 QualType fieldState = QualType::fromTypeId(*ftype);
                 if (vd.m_type && vd.m_type->kind() == ParserToken::Kind::TypeName) {
                     const auto& annotation = static_cast<const IdentType&>(*vd.m_type);
@@ -574,13 +661,13 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                     m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStaticMemberIs, vd.range(), bare);
                     continue;
                 }
-                m_actx.registry().methods().addMethod(cls, staticKey, memberFn);
+                m_actx.registry().methods().addMethod(cls, staticKey, memberFn, vd.declId(), {}, {}, {}, Visibility::Public);
                 Symbol ss;
                 ss.name = stableSymbolName(mname);
                 ss.type = fieldState;
                 ss.decl = member.get();
                 ss.storage = Storage::Static;
-                vd.m_nativeOwner = cls; // C++-имя и @[include] печатает кодоген по владельцу
+                vd.m_nativeOwner = cls; // C++-имя и @[include@] печатает кодоген по владельцу
                 m_actx.symbols().declare(ss);
                 m_actx.symbols().declareGlobal(ss); // персистентно: поиск по `... = ns`
             }
@@ -596,8 +683,9 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
         const MethodKey& ikey = instanceKey;
         if (member->kind() == ParserToken::Kind::FuncDecl) {
             auto& f = static_cast<FuncDecl&>(*member);
+            f.m_nativeInterfaceMember = true;
             const TemplateBinders memberBinders = combinedBinders(classBinders, f);
-            const bool isVirtual = f.has_attr(m_actx.ctx().attrs(), attr::Virtual) || f.has_attr(m_actx.ctx().attrs(), attr::Override);
+            const bool isVirtual = semantic::methodDeclaresVirtual(m_actx.ctx().attrs(), f);
             // Оператор-метод нативного класса: валидация формы + запись в MethodTable — общей точкой
             // `registerMemberOperator` (та же, что у user-record); иначе объявление принималось бы
             // МОЛЧА (асимметрия).
@@ -606,20 +694,29 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                     continue;
                 }
             } else {
-                // Логическая конверсия `_bool_(): Bool` — member, без параметров.
+                // Логическая конверсия `Bool(): Bool` — member, без параметров.
                 if (f.text() == op::boolConversionFunctionName() && !semantic::validateBoolConversionDecl(m_actx.ctx(), f, /*isMember=*/true)) {
                     continue;
                 }
-                if (!f.hasBody() && !f.m_type) {
+                const std::string ctorName{utils::shortNameOf(utils::stripTypeSigil(trustName))};
+                if (!f.hasBody() && !f.m_type && bare != ctorName) {
                     m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeMethod, f.range(), bare);
                     continue;
                 }
                 if (!semantic::registerMethodSignature(m_actx, cls, ikey, f, memberBinders, "method", bare, isVirtual)) {
                     continue;
                 }
+                if (bare == ctorName) {
+                    // Индекс конструкторов владельца ([fact.delegated]): native ctor регистрируется по TypeId.
+                    m_actx.registry().methods().addConstructor(cls, f.declId());
+                }
+            }
+            semantic::applyMethodAnalyticAttrs(m_actx, f, bare);
+            if (!f.hasBody()) {
+                analyzeCallableDefaults(f);
             }
             if (f.bindsNativeCpp()) {
-                // Нативная привязка члена — делегат целевого C++-вызова (R37): `%seq_at` (проверяемая
+                // Нативная привязка члена — делегат целевого C++-вызова ([target.facts-owner]): `%seq_at` (проверяемая
                 // индексация) ИЛИ расширение `%fn`/`%trust::fn` (free-функция/шаблон для данного типа).
                 // Spelling сохраняется ЦЕЛИКОМ — форму (member vs free) выводит кодоген (`::` ⇒ free).
                 const std::string_view native = m_actx.ctx().declCppFacts().cppNameOf(f.declId());
@@ -629,6 +726,12 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
             }
         } else if (member->kind() == ParserToken::Kind::VarDecl) {
             auto& vd = static_cast<VarDecl&>(*member);
+            if (vd.has_attr(m_actx.ctx().attrs(), attr::Container)) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticContainerNotTemplate, vd.range(), bare);
+            }
+            if (vd.has_attr(m_actx.ctx().attrs(), attr::Releases)) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReleasesNotMethod, vd.range(), bare);
+            }
             const auto ftype = resolveClassFieldType(m_actx, vd, bare);
             if (!ftype) {
                 continue;
@@ -638,7 +741,18 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMemberIs, vd.range(), bare);
                 continue;
             }
-            m_actx.registry().methods().addMethod(cls, ikey, memberFn, {}, {}, {}, vd.visibility);
+            m_actx.registry().methods().addMethod(cls, ikey, memberFn, vd.declId(), {}, {}, {}, vd.visibility);
+        }
+    }
+
+    // Capability `static_view`: вычисляется по структуре объявления автоматически; явный
+    // `@[static_view@]` проверяется тем же предикатом и при несоответствии даёт диагностику.
+    {
+        const StaticViewShape shape = checkStaticViewShape(m_actx, cls, ncd, importAlias);
+        if (shape.ok) {
+            m_actx.registry().markStaticViewType(cls);
+        } else if (ncd.has_attr(m_actx.ctx().attrs(), attr::StaticView)) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStaticViewRequires, ncd.range(), trustName, shape.reason);
         }
     }
 
@@ -663,7 +777,7 @@ void DeclAnalyzer::validateClassBases(ClassDecl& ncd, std::string_view typeName)
         if (!base.type) {
             continue;
         }
-        // Единая матрица применимости: база — носитель BaseClass (допускает `@[virtual]`).
+        // Единая матрица применимости: база — носитель BaseClass (допускает `@[virtual@]`).
         semantic::checkAttrApplicability(m_actx.ctx(), {base.type.get()}, semantic::AttrCarrier::BaseClass);
         std::string baseText;
         const TypeId baseId = semantic::resolveBaseTypeRef(m_actx, *base.type, baseText);
@@ -672,6 +786,10 @@ void DeclAnalyzer::validateClassBases(ClassDecl& ncd, std::string_view typeName)
         }
         if (!m_actx.ctx().readTypes().store().isRecordType(baseId)) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBaseType, base.type->range(), baseText, typeName);
+            continue;
+        }
+        if (m_actx.ctx().readTypes().store().isFinalType(baseId)) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBaseIsFinal, base.type->range(), baseText);
         }
     }
 }

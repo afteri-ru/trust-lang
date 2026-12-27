@@ -5,7 +5,7 @@
 @main() := {
     x : Int32 := 1;
     y : Int32 := x.%foo;
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: syntax error, unexpected PERCENT

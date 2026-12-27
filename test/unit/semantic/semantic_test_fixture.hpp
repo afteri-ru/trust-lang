@@ -45,7 +45,7 @@ class ErrsFixture : public ::testing::Test {
 
     void TearDown() override { setErrs(m_prev_err); }
 
-    /// WRITER-доступ к реестру типов прогона (зона записи, E1): фасад `Context` мутабельный
+    /// WRITER-доступ к реестру типов прогона (зона записи, [types.owner-of-form]): фасад `Context` мутабельный
     /// реестр не отдаёт — тесты зоны записи берут его у владельца фикстуры.
     [[nodiscard]] TypeSystem& types() { return *m_types; }
 

@@ -5,14 +5,14 @@
 \mem();
 \\builtin\string();
 
-Base ::= :Class{ @[virtual@] f(): Int32 := { @return 1; }; };
-Derived ::= :Base{ @[override@] f(): Int32 := { @return 2; }; };
+Base ::= :Class{ @[virtual@] f(): Int32 := { return 1; }; };
+Derived ::= :Base{ @[override@] f(): Int32 := { return 2; }; };
 
 @main() := {
   $d : Derived := Derived();
   &* b := $d;
   @print("f={}\n", (*b).f());
-  @return 0;
+  return 0;
 };
 
 # GEN: shared_member_method_run_main_(

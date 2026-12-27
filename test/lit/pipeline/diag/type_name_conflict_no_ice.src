@@ -3,7 +3,7 @@
 # RUN: %trust -q --temp-dir $TD --emit-cpp $TD/case.src > %t.out 2>&1 ; true
 # RUN: %FileCheck %s <%t.out
 #
-# R56 (обратная связь TL-1004): конфликт квалифицированного имени типа, выразимый в тексте
+# [ice.only-unreachable] (обратная связь TL-1004): конфликт квалифицированного имени типа, выразимый в тексте
 # программы, обязан давать ДИАГНОСТИКУ, а не ICE. Ранее: `fatal: internal compiler error [contract]`
 # в `TypeNameIndex::aliasKey` (module-qualified ключ уже принадлежит другому типу).
 # Сценарий: forward-тип в одном модуле, определение в другом, ссылка из третьего.
@@ -14,7 +14,7 @@
 @main():Int32 := {
     x : &*Holder := Holder();
     @print("{}\n", (*x).val);
-    @return 0;
+    return 0;
 };
 
 //--- b.src

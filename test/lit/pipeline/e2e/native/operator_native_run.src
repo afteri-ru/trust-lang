@@ -5,7 +5,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
 # Операторы нативного алиаса: для НАТИВНОГО получателя эмитится ИНФИКСНАЯ форма (C++-операторы
-# std-типов — свободные; `(a).operator==(b)` невыразим). `_bool_` — `static_cast<bool>`.
+# std-типов — свободные; `(a).operator==(b)` невыразим). `Bool` — `static_cast<bool>`.
 
 \\stdcpp\string();
 
@@ -13,7 +13,7 @@ MyStr ::- %std::string {
     .size(): UInt64 := ...;
     `==`(o: @[reftype("ref")@] MyStr): Bool := ...;
     `+`(o: @[reftype("ref")@] MyStr): MyStr := ...;
-    _bool_(): Bool := ...;
+    Bool(): Bool := ...;
 };
 
 @main(): Int32 := {
@@ -21,7 +21,7 @@ MyStr ::- %std::string {
     b: MyStr := MyStr("cd");
     c: MyStr := a + b;
     @print("eq={} ne={} len={}\n", a == a, a == b, c.size());
-    @return 0;
+    return 0;
 };
 
 # GEN-DAG: a + b

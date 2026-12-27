@@ -21,7 +21,7 @@
     };
     bk := big.keys();
     @print("big={} first={} last={}\n", big.size(), bk[0], bk[9999]);
-    @return 0;
+    return 0;
 };
 # GEN: trust::OrderedMap<
 # CHECK: size=3 first=b sorted=a c

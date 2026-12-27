@@ -3,5 +3,5 @@
 # Имя headerless-программы проецируется в C++-идентификатор entry-функции (`<stem>_main_`).
 # Недопустимый stem (этот файл называется `bad-name.src`) обязан дать диагностику TrustLang,
 # а не сгенерировать невалидный C++ (`bad-name_main_`) с ошибкой C++-компилятора (TL-BUG-013).
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: error: invalid module name 'bad-name': must start with a lowercase latin letter and match [a-z0-9_]

@@ -20,7 +20,7 @@
     --c;
     c--;
     @print("{} {}\n", a, *c);
-    @return 0;
+    return 0;
 }
 # CHECK: int32_t operator*()
 # CHECK: int32_t operator++()

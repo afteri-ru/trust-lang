@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# Методы в теле класса разделяются переводом строки: закрытие тела (`}`) не «прилипает»
+# к следующей сигнатуре, а перед `};` есть новая строка.
+\std();
+:Pair ::= :Class{
+    a: Int32 := 0;
+    get(): Int32 := { return self.a; };
+    set(v: Int32): Void := { self.a = v; };
+};
+# CHECK: int32_t get(){{.*}} {
+# CHECK: }
+# CHECK-NEXT: void set(int32_t v){{.*}} {
+# CHECK: }
+# CHECK-NEXT: };

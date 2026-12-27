@@ -6,11 +6,11 @@
 # Module isolation: оператор над инстансом нативного шаблона привязан к модулю АБСТРАКТНОГО шаблона.
 \\stdcpp\map();
 
-val(m: @[reftype("ref")@] std::map<:StrChar, :Int32>, k: StrChar): Int32 := { @return m[k]; };
-cmp(a: @[reftype("ref")@] std::map<:StrChar, :Int32>, b: @[reftype("ref")@] std::map<:StrChar, :Int32>): Bool := { @return a == b; };
+val(m: @[reftype("ref")@] std::map<:StrChar, :Int32>, k: StrChar): Int32 := { return m[k]; };
+cmp(a: @[reftype("ref")@] std::map<:StrChar, :Int32>, b: @[reftype("ref")@] std::map<:StrChar, :Int32>): Bool := { return a == b; };
 
 @main() := {
-    @return 0;
+    return 0;
 }
 # CHECK: (m)[static_cast<trust::TString<char, std::allocator<char>>>(k)]
 # CHECK: static_cast<std::map<trust::TString<char, std::allocator<char>>, int32_t, std::less<trust::TString<char, std::allocator<char>>>, std::allocator<trust::MapValue<trust::TString<char, std::allocator<char>>, int32_t>>>&>(a) == static_cast<std::map<trust::TString<char, std::allocator<char>>, int32_t, std::less<trust::TString<char, std::allocator<char>>>, std::allocator<trust::MapValue<trust::TString<char, std::allocator<char>>, int32_t>>>&>(b)

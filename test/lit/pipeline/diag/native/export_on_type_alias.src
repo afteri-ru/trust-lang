@@ -3,5 +3,5 @@
 # Экспорт на объявлении типа недопустим: тип не публикует C/C++-символ.
 @[export("X")@]
 A ::= :Int32;
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: does not apply to a type

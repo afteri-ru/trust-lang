@@ -19,7 +19,7 @@
     @print("made={} exists_after_create={}\n", made, std::filesystem::exists(sub));
     removed := std::filesystem::remove(sub);
     @print("removed={} gone_after_remove={}\n", removed, std::filesystem::exists(sub));
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

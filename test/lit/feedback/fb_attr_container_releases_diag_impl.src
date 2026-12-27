@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --no-stdlib --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# R21/attrs: в `=`-реализации builtin @[container@] на методе невалиден; @[releases@] на методе
+# допустим у любого типа (не только шаблона-контейнера) — диагностики нет.
+Str = %std::string {
+    @[container@]
+    size^(): UInt64 := %size ...;
+    @[releases@]
+    empty^(): Bool := %empty ...;
+};
+@main(): Int32 := { return 0; };
+# CHECK: error: attribute '@[container@]' applies only to a template declaration
+# CHECK-NOT: attribute '@[releases@]'

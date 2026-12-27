@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Struct — строго POD: поле с заведомо не-POD типом (класс-инстанс) отвергается СЕМАНТИКОЙ
-# в точке объявления (R13), а не ошибкой C++ static_assert. Частичный предикат (R4).
+# в точке объявления ([write-point-check]), а не ошибкой C++ static_assert. Частичный предикат ([fact.delegated]).
 
 :Animal ::= :Class{ name:Int32 := 1; };
 :Bad ::= :Struct{ a:Animal := _; };

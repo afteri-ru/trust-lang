@@ -1,11 +1,11 @@
 # RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
 #
 # Форма co_return сверяется с протоколом: генератор (yieldable) поддерживает только пустую форму
-# (`@return;` -> co_return;), `@return v` -> co_return v требует return_value у promise.
+# (`return;` -> co_return;), `return v` -> co_return v требует return_value у promise.
 \std();
 
 @[coroutine@]  bad():SyncGenerator<Int32> := {
-    @return 1;
+    return 1;
 };
 
 @main() := { print("x"); }

@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (issue 09): C++-комментарий `//` — адресная диагностика (в TrustLang `//` —
+# целочисленное деление), без каскада `unexpected OPERATOR_DIV` на следующем токене.
+\std();
+
+@main(): Int32 := {
+  // C++-style comment
+  return 0;
+};
+# CHECK: error: '//' is the integer-division operator in TrustLang, not a comment
+# CHECK: fix-it: replace with '#'
+# CHECK-NOT: unexpected OPERATOR_DIV

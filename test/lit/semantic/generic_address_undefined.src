@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `&:name`, где имя не найдено ни как тип, ни как символ → undefined name.
+@main() := {
+    f := &:missing;
+}
+# CHECK: error: undefined name 'missing'

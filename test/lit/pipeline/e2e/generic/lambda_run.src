@@ -7,11 +7,11 @@
 # Generic-лямбда как значение: один и тот же closure вызывается с разными типами.
 \std();
 @main() := {
-    id := <T> [](x: T): T { @return x; };
+    id := <T> [](x: T): T { return x; };
     a : Int32 := id(7:Int32);
     b := id("s");
     @print("int={} str={}\n", a, b);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

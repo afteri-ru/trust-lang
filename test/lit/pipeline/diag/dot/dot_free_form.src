@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Перегружаемый `.` — только member-форма (свободное объявление запрещено).
+
+_dot_(obj: Obj, name:StrChar): Int32 := { return 1; };
+
+Obj ::= :Class{ x:Int32 := 0; };
+# CHECK: error: operator '.' must be declared as a class method

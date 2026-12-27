@@ -4,6 +4,6 @@
 # доступ `d.name` неоднозначен. Повтор имени — ошибка (позиционные элементы имени не имеют).
 @main():Int32 := {
     d : Dictionary := (a=1, b=2, a=3,);
-    @return d.a;
+    return d.a;
 };
 # CHECK: duplicate dictionary key 'a'

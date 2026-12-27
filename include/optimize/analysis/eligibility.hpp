@@ -28,8 +28,8 @@ namespace trust::optimize {
 /// ОДИН X-macro список: enum и текст причины (второй таблицы «причина → текст» нет).
 #define INELIGIBILITY_LIST(M)                                                                                              \
     M(None, "")                                                                                                            \
-    M(ExternalAbi, "the function has an external C/C++ ABI (@[export]/native); representation derivation is not applied") \
-    M(InterfacePublished, "the function is published by a module header; the interface keeps language types")             \
+    M(ExternalAbi, "the function has an external C/C++ ABI (@[export@]/native); representation derivation is not applied") \
+    M(InterfacePublished, "the function is published by a module header; the interface keeps language types")              \
     M(Operator, "the operator signature is fixed by the language")                                                         \
     M(Template, "the function is generic (a C++ template); parameter representations are not derived")                     \
     M(PackShape, "variadic/parameter-pack arity is not fixed")                                                             \

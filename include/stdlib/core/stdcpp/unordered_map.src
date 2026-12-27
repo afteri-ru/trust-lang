@@ -6,13 +6,14 @@
 \\stdcpp\functional(); # функторы-дефолты Hash/KeyEqual (`std::hash`/`std::equal_to`); `std::pair<const K,V>`-хелпер
 \\stdcpp\key_constraints(); # интерфейс-ограничение ключа `:IHashable`
 @[include("@trust/container_support.hpp")@]
-@[cpp_std("c++11")@]
 std:: {
+    @[container@]
     <K <~ (:IEquatable, :IHashable), V, Hash = :std::hash<:K>, KeyEq = :std::equal_to<:K>, Alloc = :allocator<:std::MapValue<:K,:V>>> unordered_map ::- %std::unordered_map<K, V, Hash, KeyEq, Alloc> {
         # Элемент итерации/`value_type` C++-класса — из определения импортированного шаблона.
         :value_type ::- :std::pair<:K,:V>;
         .size(): UInt64 := ...;
         .empty(): Bool := ...;
+        @[releases@]
         .clear(): Void := ...;
         .at(k: K): V := ...;
         .count(k: K): UInt64 := ...;
@@ -38,7 +39,5 @@ std:: {
 };
 
 # Сравнение `std::unordered_map` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
-@[cpp_std("c++11")@]
 <K,V> _eq_(a: @[reftype("ref")@] std::unordered_map<:K,:V>, b: @[reftype("ref")@] std::unordered_map<:K,:V>): Bool := ...;
-@[cpp_std("c++11")@]
 <K,V> _ne_(a: @[reftype("ref")@] std::unordered_map<:K,:V>, b: @[reftype("ref")@] std::unordered_map<:K,:V>): Bool := ...;

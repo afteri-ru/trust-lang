@@ -3,9 +3,9 @@
 # Запись в глобальное состояние не даёт ни const, ни pure (атрибут не устанавливается).
 counter : Int32 := 0;
 
-writeCounter(): Int32 := { counter = 1; @return counter; };
+writeCounter(): Int32 := { counter = 1; return counter; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: int32_t writeCounter()
 # CHECK-NOT: __attribute__((const)) int32_t writeCounter

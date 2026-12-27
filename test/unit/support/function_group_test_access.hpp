@@ -1,7 +1,7 @@
 #ifndef FUNCTION_GROUP_TEST_ACCESS_HPP
 #define FUNCTION_GROUP_TEST_ACCESS_HPP
 // Единственный seam ручных фикстур `FunctionGroup`: производственный код пишет подзаписи только через
-// зоны-владельцы (R1 критерий 2), а тесты собирают группу напрямую.
+// зоны-владельцы ([fact.owner] критерий 2), а тесты собирают группу напрямую.
 #include "optimize/analysis/binding.hpp"
 
 #include <cstddef>

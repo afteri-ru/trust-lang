@@ -5,6 +5,6 @@
 # Имя модуля — не префикс разрешения и модуль сам не загружает: без импорта `f` не разрешается.
 
 //--- main.src
-@main():Int32 := { @return f(); };
+@main():Int32 := { return f(); };
 
 # CHECK: error: undefined name 'f'

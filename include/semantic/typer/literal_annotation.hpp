@@ -66,6 +66,27 @@ inline LiteralAnnotResult annotatedLiteralType(const Literal& lit, std::optional
 // Знак-учитывающая проверка влезания целого литерала в целевой тип (разбор — int_literal.hpp).
 inline bool intFitsTarget(std::string_view text, TypeKind targetKind) noexcept {
     const Group g = typeGroupOf(targetKind);
+    // Символьные цели: Char — знаковый 8-битный байт; Char8/Char16/Char32 — беззнаковые
+    // кодовые единицы; WChar/TChar зависят от платформы/provider — не судим статически.
+    if (g == Group::kChars) {
+        const std::uint8_t family = typeDataOf(targetKind);
+        ParsedIntLiteral v;
+        if (!parseIntegerLiteral(text, v)) {
+            return false;
+        }
+        if (family == kStringFamilyChar) {
+            return fitsSignedIntMagnitude(v, 8);
+        }
+        if (family == kStringFamilyChar8 || family == kStringFamilyChar16 || family == kStringFamilyChar32) {
+            const unsigned width = family == kStringFamilyChar8 ? 8 : (family == kStringFamilyChar16 ? 16 : 32);
+            if (v.negative || v.exceedsUInt64) {
+                return false;
+            }
+            const unsigned long long maxValue = static_cast<unsigned long long>(std::numeric_limits<uint32_t>::max()) >> (32 - width);
+            return v.magnitude <= maxValue;
+        }
+        return true;
+    }
     if (g != Group::kIntegers && g != Group::kUnsigned) {
         return true; // не-целая цель (float) — целочисленный литерал считается безопасным
     }

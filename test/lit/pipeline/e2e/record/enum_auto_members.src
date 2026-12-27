@@ -16,7 +16,7 @@ Shift ::= (A=-5, B=100, C,):Enum;
   @print("all={} {} {}\n", Color.RED, Color.GREEN, Color.BLUE);
   @print("shrunk={} {} {}\n", Shift.A, Shift.B, Shift.C);
   @print("fromval={}\n", Shift.fromValue(100));
-  @return 0;
+  return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

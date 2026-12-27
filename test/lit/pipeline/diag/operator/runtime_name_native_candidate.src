@@ -8,7 +8,7 @@
   x:Int32 := 5;
   n := "Int32";
   r := x ~ n;
-  @return 0;
+  return 0;
 }
 
 # CHECK: error: type name from a runtime variable requires a nominal trust type or :Any on the left

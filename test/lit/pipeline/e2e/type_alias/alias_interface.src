@@ -10,14 +10,14 @@
 
 //--- main.src
 \lib(ApiInt, make);
-@main():Int32 := { $v: ApiInt := make(); @return v - 7; };
+@main():Int32 := { $v: ApiInt := make(); return v - 7; };
 
 //--- lib.src
 \lib {
     :ApiInt ::- :Int32;
     make():ApiInt := ...;
 };
-make():Int32 := { @return 7; };
+make():Int32 := { return 7; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

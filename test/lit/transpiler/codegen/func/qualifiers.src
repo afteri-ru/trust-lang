@@ -1,10 +1,10 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Квалификаторы функций из атрибутов:
-#   FuncConst   (@[func_const])   -> __attribute__((const))  (лидирующий),
-#   FuncPure    (@[func_pure])    -> __attribute__((pure))   (лидирующий),
-#   Comptime    (@[comptime])     -> consteval               (лидирующий),
-#   NoExcept    (@[noexcept])     -> noexcept                (завершающий).
+#   FuncConst   (@[func_const@])   -> __attribute__((const))  (лидирующий),
+#   FuncPure    (@[func_pure@])    -> __attribute__((pure))   (лидирующий),
+#   Comptime    (@[comptime@])     -> consteval               (лидирующий),
+#   NoExcept    (@[noexcept@])     -> noexcept                (завершающий).
 
 @[noexcept@] f():Void := { };
 # CHECK: void f() noexcept {

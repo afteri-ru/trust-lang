@@ -22,7 +22,7 @@ namespace trust {
 
 /// Дескриптор severity-диагностики (генерируется TRUST_DIAG_SET из данных компоненты).
 /// Категория `-Whelp` у severity-диагностик одна (`DiagGroup::Diagnostics`) и задаётся в
-/// `Options::add`, а не хранится в каждой записи (R1).
+/// `Options::add`, а не хранится в каждой записи ([fact.owner]).
 struct DiagDesc {
     std::string_view name;
     std::string_view help;
@@ -42,14 +42,14 @@ struct FlagDesc {
 };
 
 /// Дескриптор error-кода (генерируется TRUST_ERROR_SET). `code` — СТАБИЛЬНЫЙ внешний числовой
-/// идентификатор (единственное хранилище, R1); `message` — человеческий текст (владелец — таблица;
+/// идентификатор (единственное хранилище, [fact.owner]); `message` — человеческий текст (владелец — таблица;
 /// call-site передаёт только аргументы). Enum — ключ-индекс этой же таблицы (одна запись на код).
 struct ErrorDesc {
     std::uint32_t code;
     std::string_view message;
 };
 
-/// Плоский вид таблицы error-кодов компоненты (указатель на статический массив; НЕ копия — R1).
+/// Плоский вид таблицы error-кодов компоненты (указатель на статический массив; НЕ копия — [fact.owner]).
 using ErrorTable = std::span<const ErrorDesc>;
 
 /// Регистрация error-таблицы компоненты (static-init; реестр хранит УКАЗАТЕЛИ, не копии).
@@ -122,23 +122,22 @@ void forEachErrorTable(const std::function<void(std::string_view component, Erro
 // TRUST_ERROR_SET(NS, ENUM, LIST): error-коды компоненты. Формат строки M(EnumName, id, "message").
 // Генерирует enum ENUM : uint32_t (КЛЮЧ-ИНДЕКС записи) и ADL-доступы errorCode/errorMessage.
 // ЕДИНСТВЕННОЕ хранилище факта — массив записей k<ENUM>Descs: code (стабильный внешний id) и
-// message (владелец текста). Enum-значение не является вторым носителем кода (R1).
+// message (владелец текста). Enum-значение не является вторым носителем кода ([fact.owner]).
 // Эмиссия — DiagnosticEngine::reportError (severity фиксирована Error, опции -W не применяются);
 // регистрация как `-W`-опция не выполняется. ЕДИНЫЙ механизм реестра диагностик компоненты:
 // TRUST_DIAG_SET (warnings/messages) + TRUST_ERROR_SET (errors) — в одном заголовке.
 #define TRUST_ER_ENUM(name, id, msg) name,
 #define TRUST_ER_DESC(name, id, msg) {id, msg},
-#define TRUST_ERROR_SET(NS, ENUM, LIST)                                           \
-    namespace NS {                                                                \
-    enum class ENUM : std::uint32_t { LIST(TRUST_ER_ENUM) };                      \
-    inline constexpr ::trust::ErrorDesc k##ENUM##Descs[] = {LIST(TRUST_ER_DESC)}; \
-    constexpr std::string_view errorMessage(ENUM k) noexcept {                    \
-        return k##ENUM##Descs[static_cast<std::size_t>(k)].message;               \
-    }                                                                             \
-    constexpr std::uint32_t errorCode(ENUM k) noexcept {                          \
-        return k##ENUM##Descs[static_cast<std::size_t>(k)].code;                  \
-    }                                                                             \
-    [[maybe_unused]] inline const bool k##ENUM##Registered =                      \
-        ::trust::registerErrorTable(#NS, ::trust::ErrorTable{k##ENUM##Descs,      \
-            sizeof(k##ENUM##Descs) / sizeof(k##ENUM##Descs[0])});                 \
+#define TRUST_ERROR_SET(NS, ENUM, LIST)                                                                                            \
+    namespace NS {                                                                                                                 \
+    enum class ENUM : std::uint32_t { LIST(TRUST_ER_ENUM) };                                                                       \
+    inline constexpr ::trust::ErrorDesc k##ENUM##Descs[] = {LIST(TRUST_ER_DESC)};                                                  \
+    constexpr std::string_view errorMessage(ENUM k) noexcept {                                                                     \
+        return k##ENUM##Descs[static_cast<std::size_t>(k)].message;                                                                \
+    }                                                                                                                              \
+    constexpr std::uint32_t errorCode(ENUM k) noexcept {                                                                           \
+        return k##ENUM##Descs[static_cast<std::size_t>(k)].code;                                                                   \
+    }                                                                                                                              \
+    [[maybe_unused]] inline const bool k##ENUM##Registered =                                                                       \
+        ::trust::registerErrorTable(#NS, ::trust::ErrorTable{k##ENUM##Descs, sizeof(k##ENUM##Descs) / sizeof(k##ENUM##Descs[0])}); \
     }

@@ -3,7 +3,7 @@
 # L3: ссылочный захват `[&z]` — C++-алиас; тело использует имя как значение.
 @main() := {
     z := 10;
-    g := [&z](x : Int32) : Int32 { @return x + z; };
+    g := [&z](x : Int32) : Int32 { return x + z; };
     y := g(5);
 }
 # CHECK: std::function<int32_t(int32_t)> g = [&z](int32_t x) -> int32_t {

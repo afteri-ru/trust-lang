@@ -69,7 +69,7 @@ namespace semantic {
 }
 
 /// Разбор списка имён функций (флаг StackCheckFunctions, comma/space-separated). Имя эмитится в C++
-/// ДОСЛОВНО — его определение может находиться в другой единице трансляции (R53), поэтому валидной
+/// ДОСЛОВНО — его определение может находиться в другой единице трансляции ([antipatterns.forbidden]), поэтому валидной
 /// обязана быть ФОРМА имени: квалифицированный идентификатор-путь. `nullopt` — есть невалидный токен.
 [[nodiscard]] inline std::optional<std::vector<std::string>> parseStackCheckFunctionNames(std::string_view value) {
     std::vector<std::string> names;

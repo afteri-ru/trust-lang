@@ -11,7 +11,7 @@
     m["b"] = 2;
     m["a"] = 42;
     @print("{} {} {}\n", m["a"], m["b"], m.size());
-    @return 0;
+    return 0;
 };
 # GEN: (m).put(
 # GEN: (m).at(

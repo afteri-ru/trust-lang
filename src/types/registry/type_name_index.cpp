@@ -52,6 +52,26 @@ std::optional<TypeId> TypeNameIndex::findExportByName(std::string_view name) con
     return found;
 }
 
+bool TypeNameIndex::hasCppTypeInScope(std::string_view scopePath, std::string_view name) const noexcept {
+    // Любое объявленное в области имя типа (пользовательское, stdlib, builtin, native) делает
+    // одноимённую namespace-область extension-namespace: C++ namespace `Class$` не совпадает с
+    // классом и кодируется единым целевым кодеком. Builtin-ядро живёт в отдельном домене имён
+    // (глобальная область), поэтому для него проверяется `m_builtin`.
+    for (const auto& [registered, id] : m_name_to_id) {
+        if (registered.namespacePath != scopePath || registered.name != name) {
+            continue;
+        }
+        if (registered.visibility != VisibilityClass::Exported && registered.visibility != VisibilityClass::ModuleExport) {
+            continue;
+        }
+        if (m_store.isFilePrivate(id) || m_store.isProtected(id)) {
+            continue;
+        }
+        return true;
+    }
+    return m_builtin != nullptr && scopePath.empty() && m_builtin->containsType(name);
+}
+
 bool TypeNameIndex::isBuiltinTypeName(std::string_view name) const noexcept {
     return m_builtin != nullptr && m_builtin->name_to_id.find(exportedKeyOf(name)) != m_builtin->name_to_id.end();
 }
@@ -76,8 +96,9 @@ void TypeNameIndex::reportDuplicate(const StorageKey& key, std::string_view name
 }
 
 bool TypeNameIndex::reserve(const StorageKey& key, std::string_view name, MapperRange sourceRange) {
-    // Встроенные имена — отдельный домен: одноимённый пользовательский тип запрещён.
-    if (m_name_to_id.find(key) != m_name_to_id.end() || isBuiltinTypeName(name)) {
+    // Встроенные имена — отдельный ГЛОБАЛЬНЫЙ домен: в namespace-области одноимённый
+    // пользовательский тип допустим (`Sass::String` != глобальный builtin `String`).
+    if (m_name_to_id.find(key) != m_name_to_id.end() || (key.namespacePath.empty() && isBuiltinTypeName(key.name))) {
         reportDuplicate(key, name, sourceRange);
         return false;
     }
@@ -107,7 +128,7 @@ void TypeNameIndex::aliasKey(TypeId id, const StorageKey& key, MapperRange range
         return;
     }
     // Квалифицированный ключ занят другим типом — пользовательски-выразимый конфликт имён:
-    // диагностика слоя владельца, НЕ ICE (R56/R9): конфликт выразим в тексте программы.
+    // диагностика слоя владельца, НЕ ICE ([ice.only-unreachable]/[diag.fail-closed]): конфликт выразим в тексте программы.
     const MapperRange prevRange = m_store.getTypeSourceRange(it->second);
     if (!prevRange.isInvalid()) {
         diag::reportWithOptions(m_diag, m_opts, diag::DiagId::ParseError, prevRange, "previous declaration of type '{}'", key.name);

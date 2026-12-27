@@ -6,6 +6,8 @@
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/core/macro_expander.hpp"
 #include "semantic/verify/verify_typed_ast.hpp"
+#include "semantic/verify/representation_checks.hpp"
+#include "semantic/verify/ast_checks.hpp"
 #include "semantic/verify/lint.hpp"
 #include "semantic/verify/naming.hpp"
 #include "semantic/verify/function_attrs.hpp"
@@ -15,15 +17,69 @@
 #include "semantic/ref/ref_cycle.hpp"
 #include "semantic/core/capture_last_result.hpp"
 #include "semantic/core/chained_comparison.hpp"
+#include "module_api/module_resolver.hpp"
 #include "ast/ast_nodes.hpp"
 #include "diag/diag.hpp"
 #include "types/type_system.hpp"
 #include "utils/utils.hpp"
 #include <exception>
+#include <memory>
+#include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
 namespace trust {
+
+namespace {
+
+/// Тела импортируемых модулей живут в `ModuleNode::parts()[].body` (вне `children()` корня):
+/// пост-семантические проверки обязаны видеть тот же набор узлов, что анализировала семантика.
+/// Тело части разделяется между сайтами импорта — дедупликация по адресу вектора.
+void collectImportPartRoots(const AstNodeBase* node, std::vector<AstNodePtr>& out, std::unordered_set<const AstNodeBase*>& visited,
+                            std::unordered_set<const void*>& seen_bodies, const ModuleResolver* resolver) {
+    if (node == nullptr || !visited.insert(node).second) {
+        return;
+    }
+    if (node->kind() == ParserToken::Kind::ModuleDecl) {
+        const auto& mn = static_cast<const ModuleNode&>(*node);
+        if (mn.isImport()) {
+            for (const ModuleNode::ModulePart& part : mn.parts()) {
+                if (resolver != nullptr && resolver->isStdlibModule(part.index)) {
+                    continue; // stdlib-тела компилируются своим пакетом; их проверки не дублируем
+                }
+                if (!part.body || !seen_bodies.insert(part.body.get()).second) {
+                    continue;
+                }
+                // Корень — синтетический ModuleNode (как у главного модуля): сохраняет контекст
+                // «тело модуля» (интерфейсный блок/скрипт-операторы), а не плоский список операторов.
+                const std::string name = resolver != nullptr ? std::string(resolver->moduleLogicalName(part.index)) : std::string{};
+                auto wrapper = std::make_shared<ModuleNode>(part.index, name);
+                wrapper->m_body = *part.body;
+                out.push_back(std::move(wrapper));
+                for (const AstNodePtr& child : *part.body) {
+                    collectImportPartRoots(child.get(), out, visited, seen_bodies, resolver);
+                }
+            }
+            return;
+        }
+    }
+    for (const AstNodePtr& child : node->children()) {
+        collectImportPartRoots(child.get(), out, visited, seen_bodies, resolver);
+    }
+}
+
+std::vector<AstNodePtr> collectPostCheckRoots(const std::vector<AstNodePtr>& main_roots, const ModuleResolver* resolver) {
+    std::vector<AstNodePtr> roots = main_roots;
+    std::unordered_set<const AstNodeBase*> visited;
+    std::unordered_set<const void*> seen_bodies;
+    for (const AstNodePtr& root : main_roots) {
+        collectImportPartRoots(root.get(), roots, visited, seen_bodies, resolver);
+    }
+    return roots;
+}
+
+} // namespace
 
 void reportInternalError(DiagnosticEngine& diag, bool recover, std::string_view what) {
     if (!recover) {
@@ -65,7 +121,7 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes, bool resetRegis
     // Рекомендации по именованию (off by default; -Wnaming). Отдельный анализатор, не входит в lint.
     hooks.push_back(std::make_unique<NamingHook>(*m_analysis));
     hooks.push_back(std::make_unique<SymbolCollectorHook>(*m_analysis));
-    // Нативные (сырые) C++-ссылки: NR1–NR4 (инвалидация @[dependent]/weak — flow-анализ DependentFlowPass).
+    // Нативные (сырые) C++-ссылки: NR1–NR4 (инвалидация @[dependent@]/weak — flow-анализ DependentFlowPass).
     hooks.push_back(std::make_unique<NativeRefHook>(*m_analysis));
     // Гарантия модели памяти (REFType.md §11.11): включён всегда, настраиваются только severity.
     hooks.push_back(std::make_unique<RefCycleHook>(*m_analysis));
@@ -103,9 +159,9 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes, bool resetRegis
     try {
         core.run(ast_nodes);
     } catch (const FatalError&) {
-        throw; // Fatal уже выведен единой моделью диагностики (R31); не переклассифицируем
+        throw; // Fatal уже выведен единой моделью диагностики ([diag.single-model]); не переклассифицируем
     } catch (const ice::InternalCompilerError& error) {
-        // ICE уже опубликован владельцем (R31). CLI-политика — прервать прогон (R32),
+        // ICE уже опубликован владельцем ([diag.single-model]). CLI-политика — прервать прогон ([diag.ice-and-recovery]),
         // LSP — зафиксировать частичный результат и продолжить.
         if (!m_recoverOnInternalError) {
             throw;
@@ -123,7 +179,7 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes, bool resetRegis
     }
     if (!crashed) {
         // Решения о неявных конверсиях фиксируются на узле ДО lowering/кодогена:
-        // эмиттеры печатают приведение по argCasts, не пересчитывая его из сигнатуры.
+        // эмиттеры печатают приведение по CallResolution::argumentCasts, не пересчитывая его из сигнатуры.
         materializeArgCasts(ast_nodes, m_ctx);
     }
     core.finalize();
@@ -144,6 +200,16 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes, bool resetRegis
         if (const auto violation = verifyTypedAst(m_registry, ast_nodes)) {
             reportInternalError(m_ctx.diag(), m_recoverOnInternalError, *violation);
         }
+    }
+
+    // Контекстные/представимые проверки ([diag.layer-matches-check]/[ice.only-unreachable]): пользовательски-выразимые условия
+    // диагностирует анализатор ДО HIR/кодогена; кодоген — не валидатор.
+    if (!crashed && !m_analysis->hasErrors()) {
+        const std::vector<AstNodePtr> check_roots = collectPostCheckRoots(ast_nodes, m_ctx.moduleResolver());
+        checkRepresentationConstraints(m_ctx, check_roots);
+        reportUnhandledAttributes(m_ctx, check_roots);
+        reportThrowNotException(m_ctx, check_roots);
+        reportIndexTypeWarnings(m_ctx, check_roots);
     }
 
     // HIR и flow-анализы выполняет `Pipeline` (фазы: semantic → buildHir → verify → flow).

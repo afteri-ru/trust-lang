@@ -1,0 +1,21 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only '%trust -q -c %s -o %t.o > %t.c.log 2>&1'
+#
+# Обратная связь (issue 04): прямой C++-ABI экспорт с `std::string` (точный манглинг для
+# замены TU): `\\stdcpp\string()` + `@[export("ns::fn")@]` на верхнем уровне модуля.
+\std();
+\\stdcpp\string();
+
+@[export("Legacy::trim")@]
+trim(s: std::string): std::string := { return s; };
+
+@[export("Legacy::touch")@]
+touch(s: @[reftype("ref")@] std::string^): Int32 := { return :Int32(s.size()); };
+
+@main(): Int32 := {
+  a : std::string := :std::string("hello");
+  @print("{} {}\n", :Int32(a.size()), touch(a));
+  return 0;
+};
+# GEN: namespace Legacy { {{.*}}std::string trim(std::string s)
+# GEN: namespace Legacy { {{.*}}int32_t touch(const std::string& s)

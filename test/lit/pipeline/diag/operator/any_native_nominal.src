@@ -8,7 +8,7 @@
 @main():Int32 := {
   a:Any := 5;
   r := a ~ :Error;
-  @return 0;
+  return 0;
 }
 
 # CHECK: error: runtime nominal check '~' on a type-erased value requires a runtime descriptor

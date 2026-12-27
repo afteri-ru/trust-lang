@@ -14,5 +14,5 @@
     # CHECK: d.at("x").getAs<int8_t>()
     print("y={}\n", d.y);
     # CHECK: d.at("y").getAs<int8_t>()
-    @return 0;
+    return 0;
 }

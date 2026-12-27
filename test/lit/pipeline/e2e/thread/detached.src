@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
-# RUN: %run-if-full 'grep -q -- "-pthread" $TD/build.conf'
+# RUN: grep -q -- '-pthread' $TD/build.conf
 # RUN: %run-if-full '$TD/app > %t.run.out && %FileCheck %s <%t.run.out'
 #
 # Отсоединённый запуск разрешён только для guarded-задачи (иначе ошибка тела была бы потеряна).
@@ -9,7 +9,7 @@
 \std();
 done : @[reftype("shared", AccessMutex)@] Int32 := 0;
 
-@[thread]
+@[thread@]
 body(): Void := {
     *done = 1;
 };
@@ -24,7 +24,7 @@ onError(): Void := {
     t : PThread := PThread::spawn(ThreadJob::createGuarded(&body, &onError), a);
     while (*done == 0) { };
     print("{}\n", *done);
-    @return 0;
+    return 0;
 };
 
 # GEN: detached_main_(

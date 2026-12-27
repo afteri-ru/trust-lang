@@ -19,14 +19,14 @@
 
 //--- main.src
 \lib(Point, make);
-@main():Int32 := { $p: Point := make(); @return p.x - 5; };
+@main():Int32 := { $p: Point := make(); return p.x - 5; };
 
 //--- lib.src
 \lib {
     :Point ::= :Struct{ x:Int32 := _; };
     make():Point := ...;
 };
-make():Point := { @return Point(5); };
+make():Point := { return Point(5); };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

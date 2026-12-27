@@ -1,8 +1,8 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Незакрытый разделитель в `@[include]` — ошибка ввода: открытый '<'/'"' без закрывающего НЕ
+# Незакрытый разделитель в `@[include@]` — ошибка ввода: открытый '<'/'"' без закрывающего НЕ
 # трактуется как «голое имя». Проверка единая для всех носителей (здесь — нативная функция).
 @[include("<vector")@]
 f(x:Int32):Int32 := %abs...;
 
-# CHECK: error: malformed @[include] argument '<vector'
+# CHECK: error: malformed @[include@] argument '<vector'

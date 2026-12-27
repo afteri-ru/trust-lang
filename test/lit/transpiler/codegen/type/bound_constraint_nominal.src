@@ -3,15 +3,15 @@
 # Генерируемый C++-constraint из НОМИНАЛЬНОЙ границы: `std::derived_from` — вторая проверка
 # контракта trust на инстанцировании шаблона.
 :Base ::= :Class{
-    v():Int32 := { @return 1; };
+    v():Int32 := { return 1; };
 };
 :Derived ::= :Base{
-    v():Int32 := { @return 2; };
+    v():Int32 := { return 2; };
 };
 
-<T ~ :Base> f(x:T):Int32 := { @return 1; };
+<T ~ :Base> f(x:T):Int32 := { return 1; };
 
-@main() := { d := :Derived(); a : Int32 := f(d); @return a; }
+@main() := { d := :Derived(); a : Int32 := f(d); return a; }
 
 # CHECK: #include <concepts>
 # CHECK: template <typename T> requires ((std::derived_from<T, Base>)) int32_t f(T x)

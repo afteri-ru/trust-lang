@@ -9,7 +9,7 @@
 
 //--- a/b_c.src
 \\a\b_c;
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: m_a_b__c_main_
 # CHECK-NOT: a_b_c_main_

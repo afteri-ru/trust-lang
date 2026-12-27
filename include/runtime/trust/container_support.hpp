@@ -3,7 +3,7 @@
 // Member-extension support for the `\stdcpp\*` container models: pulls the STL headers AND defines
 // the free-function adapters whose C++ member signature is not 1:1 with the trust declaration
 // (declared as `.insert(k: K, v: V): Void := %trust::mapInsert ...;` → `trust::mapInsert((m), k, v)`).
-// Used as the single namespace-block `@[include]` of the map/unordered_map models (a scope carries
+// Used as the single namespace-block `@[include@]` of the map/unordered_map models (a scope carries
 // one include, so the STL header must come in transitively from here).
 
 #include <functional>

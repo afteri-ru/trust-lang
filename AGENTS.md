@@ -49,15 +49,15 @@
 - Check for existing implementations before writing new code.
 - Avoid duplicating logic or checks.
 - Prefer `static_assert` and type system over runtime checks.
-- **Один владелец факта — единственный путь вычисления (R1):** у каждого факта компилятора ровно одно
+- **Один владелец факта — единственный путь вычисления ([fact.owner]):** у каждого факта компилятора ровно одно
   хранимое представление и ровно один именованный аксессор; второе хранилище запрещено, проекция читается
   только через аксессор владельца. Полный перечень требований и целевая модель — `ARCHITECTURE.md` (§3);
   этапы переделки — `.clinerules/backlog/arch-NN-*.md`.
-- **Единственный вход вычисления (R2):** производное вычисляется одним именованным вызовом (мемо + защита
+- **Единственный вход вычисления ([fact.single-derivation]):** производное вычисляется одним именованным вызовом (мемо + защита
   от циклов); пересчёт мимо владельца запрещён.
-- **Запрещён ordinal coupling (R14):** два независимых контейнера одного набора не связываются по индексу;
+- **Запрещён ordinal coupling ([fact.no-ordinal-coupling]):** два независимых контейнера одного набора не связываются по индексу;
   связь — по ключу (имя/id) либо один контейнер записей.
-- **Контракт ≠ реализация (R15):** интерфейс владеет именами и контрактами, реализация добавляет члены
+- **Контракт ≠ реализация ([builtin.contract-not-implementation]):** интерфейс владеет именами и контрактами, реализация добавляет члены
   единственным оверлеем; слияние — ровно один запрос.
 - **Architecture anti-patterns (запрещены):** `double-bookkeeping` (вторая запись о том же факте),
   `shadow-cache` (локальная копия факта без владельца и инвалидации), `recompute-instead-of-query`
@@ -65,7 +65,7 @@
   `stringly-typed identity` (типизированный факт представляется текстом и разбирается из текста вместо
   типизированного идентификатора/поля таблицы; **строковая идентификация — имя как ключ — сохраняется**),
   `eager-derived-materialization`.
-- **Чтение производного — только через аксессор владельца;** новый потребитель не копирует данные (R1/R12).
+- **Чтение производного — только через аксессор владельца;** новый потребитель не копирует данные ([fact.owner]/[layer.owner-transfer]).
 - **Имя аксессора — по факту:** `fieldsOf`/`identityOf`/`is<Predicate>`; стиль имён (`getData`/`getInfo` и т.п.)
   — предмет `CODESTYLE.md`, а не отдельного архитектурного id.
 - **Инвариант, обязанный выполняться всегда → `EXPECT(...)`/`FAULT(...)` с диагностикой.** `EXPECT` работает
@@ -86,9 +86,9 @@
   - `EXPECT(expr && "description")` - description is added via `&& "..."`.
   - A bare `EXPECT(expr)` without a description is allowed for obvious checks only.
 
-- **`EXPECT`/`FAULT` (ICE) — только для недостижимого из пользовательского кода** (`ARCHITECTURE.md` R56).
+- **`EXPECT`/`FAULT` (ICE) — только для недостижимого из пользовательского кода** (`ARCHITECTURE.md` [ice.only-unreachable]).
   Любое условие, **выразимое синтаксисом/пользовательским вводом** (конфликт имён, неоднозначная форма
-  объявления, невалидная комбинация), закрывается **диагностикой** слоя-владельца (R9/R32/R55); `EXPECT` для
+  объявления, невалидная комбинация), закрывается **диагностикой** слоя-владельца ([diag.fail-closed]/[diag.ice-and-recovery]/[diag.layer-matches-check]); `EXPECT` для
   него запрещён. «Пользовательски-выразимо» = достижимо репро-примером на `.src`; проверка — поведенческим
   тестом (нет ICE на well-formed и на пользовательски-невалидном входе) и краш-регресс-набором.
 
@@ -96,7 +96,7 @@
   `DiagnosticEngine::fixit`). Если диагностика вызвана чисто синтаксической однозначной ошибкой формы
   (неверная запись маркера/разделителя, пропущенный `;`, лишние/недостающие скобки), она **сопровождается
   fix-it** с точной заменой; тест проверяет и диагностику, и fix-it. Fix-it не является источником истины и
-  не ослабляет fail-closed (R9).
+  не ослабляет fail-closed ([diag.fail-closed]).
 
 ### 6. No Implicit Backward Compatibility
 
@@ -146,10 +146,11 @@
 - Write tests for additions and modifications: normal paths, edge cases, errors.
 - Never remove, skip, or disable tests without explicit permission.
 - Fix underlying code on failure -- do not silence the test.
-- **Тяжёлый тест, компилирующий реальный C++, обязан быть двухфазным:** лёгкая фаза (`--emit-cpp` +
-  `%FileCheck`, проверка сгенерированного C++) выполняется всегда; гейтится только тяжёлая фаза
+- **Тяжёлый тест, компилирующий реальный C++, обязан разделять фазы:** лёгкая фаза (`--emit-cpp` +
+  `%FileCheck`, проверка сгенерированного C++) выполняется всегда; compile-only фаза (`%trust -c` под
+  `%compile-only`) — always-on, ловит невалидный C++ без стоимости link/run; гейтится только тяжёлая фаза
   (compile+link+run) через `%run-if-full`. Тест целиком НЕ пропускается — пропускается только тяжёлая часть
-  (`SKIP heavy part`), лёгкая всегда проверяет кодоген.
+  (`SKIP heavy part`), лёгкая и compile-only всегда проверяют кодоген.
 
 #### 10.1 Large refactor with mass edits: test isolation (sanctioned exception)
 
@@ -206,12 +207,29 @@ Rules: the switch is TEMPORARY and explicit — leaving it ON in a finished stag
 a permanent "skip tests" default is forbidden (§10). Intermediate red build/test is allowed
 only inside the stage boundaries (see the consistency-break exception in `.clinerules/TASK.md`).
 
+#### 10.2 No partial stage completion (ledger полноты согласованного скоупа)
+
+**Согласованный скоуп закрывается по пунктам, а не по факту зелёной сборки.**
+
+- Согласованный скоуп в `.tasklog/<taskid>.md` — нумерованный checklist проверяемых пунктов.
+  Для каждого пункта ведётся статус `DONE` (с доказательством: файл/символ/тест/команда),
+  `REJECTED` (только явное решение пользователя) или `OPEN` (что осталось и почему).
+- Definition of Done этапа закрыт только когда ВСЕ его пункты `DONE`/`REJECTED`;
+  частично реализованный этап имеет `OPEN` и не числится выполненным.
+- Задача НЕ завершена при наличии `OPEN`-пункта в согласованном скоупе. Зелёные
+  `_build/trust-build.sh` и `run_tests` — необходимое, но недостаточное условие.
+- Остаток нельзя молча исключить, переформулировать как выполненное или отложить в backlog
+  без явного согласия пользователя: он либо устраняется, либо пункт переоткрывается (`OPEN`).
+- FINAL-аудит проверяет каждый пункт по фактическому коду и тестам, а не по тексту плана;
+  найденный остаток блокирует завершение задачи. AUTONOMY не отменяет полноту согласованного
+  скоупа: автономные решения касаются способа выполнения, а не подмены/отбрасывания пунктов.
+
 - Tests **MUST** never be silently skipped - missing test infrastructure (GTest, lit, python3, etc.) is a **BUILD FAILURE, not a silent skip or GTEST_SKIP()**.
 - Do not delete generated/output files unless asked.
 - All tests **MUST** be executed with a timeout (e.g., via `timeout` command) to prevent infinite loops or resource exhaustion.
 - **Ожидание фоновой сборки/тестов:** при опросе фоновых команд использовать РАЗНЫЕ интервалы и не повторять одинаковые паузы подряд; одинаковые повторяющиеся вызовы могут быть ошибочно приняты за зацикливание модели.
 - **Tests are ALWAYS adapted to code changes, NEVER the reverse.** If a change intentionally alters behavior/structure (incl. AST/term shape, grammar, codegen), update the affected tests to reflect the new contract. Do NOT revert/weaken a correct change to keep outdated tests passing. This also applies to parser tests that pin internal term/AST structure: they must be updated alongside the change.
-- **Тест обязан проверять ТРЕБУЕМОЕ (целевое) поведение, а не фиксировать текущее.** Тест — КОНТРОЛЬ требований, а не спецификация: требования фиксируются в `ARCHITECTURE.md` (каталог R/E) и `MEMORY.md` компонента; тест проверяет соответствие им и падает при нарушении. Тест, закрепляющий ошибочное/нецелевое поведение (в т.ч. «зелёный» тест на баг, ослабленное ожидание, `GTEST_SKIP` на месте проверки), — дефект теста. Изменение требования ради «зелёного» теста запрещено: правка теста допустима только после того, как целевое поведение установлено архитектурой.
+- **Тест обязан проверять ТРЕБУЕМОЕ (целевое) поведение, а не фиксировать текущее.** Тест — КОНТРОЛЬ требований, а не спецификация: требования фиксируются в `ARCHITECTURE.md` (каталог требований) и `MEMORY.md` компонента; тест проверяет соответствие им и падает при нарушении. Тест, закрепляющий ошибочное/нецелевое поведение (в т.ч. «зелёный» тест на баг, ослабленное ожидание, `GTEST_SKIP` на месте проверки), — дефект теста. Изменение требования ради «зелёного» теста запрещено: правка теста допустима только после того, как целевое поведение установлено архитектурой.
 - **Запрещено использовать наблюдаемое (ошибочное) поведение теста как аргумент для подгонки кода под неверные ожидания.** Нельзя менять/ослаблять корректный код, чтобы «удовлетворить» неверный тест; нельзя объявлять задачу выполненной на основании зелёного теста, чьё ожидание не соответствует целевому поведению. Правильное действие — исправить тест под целевой контракт (и, при необходимости, устранить дефект в коде). Ссылка на «тест так ожидает» не является основанием ни для правки кода в сторону неверного поведения, ни для отказа от требования `ARCHITECTURE.md`.
 
 ### 11. Architecture and Persistent Memory (`MEMORY.md`)
@@ -249,15 +267,14 @@ only inside the stage boundaries (see the consistency-break exception in `.cline
   (намеренно публичные, напр. `runtime/trust`). Подкаталог рекурсивен, классификация — по длиннейшему
   объявленному префиксу (`cmake/internal_dirs.cmake`).
 - Реализация не лежит в корне `src/<c>/`: компонент, спроектированный как одна единица трансляции,
-  объявляется явно (`_root_tu_by_design` в `cmake/check_subdir_layout.cmake`) — намерение, а не размер
-  реализации. Корневой TU вне этого объявления — долг allowlist'а, который только сокращается.
-- Корень компонента не добавляется в публичные include-пути (`INCLUDE_PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}`
-  запрещён): иначе граница обходится короткой формой `#include "<dir>/..."`.
-- Гейты: `subdir_layout_guard` (раскладка), `internal_boundary_guard` (чужие internal-подкаталоги),
-  `public_api_guard` (полнота/доступность API), `component_kind_guard` (вид компонента и чистота
-  декларации; `PUBLIC_COMPILE_OPTIONS` не ослабляет `-Werror`). Существующий долг
-  фиксируется allowlist'ом в `cmake/check_subdir_layout.cmake` и может только сокращаться:
-  неиспользованная запись — ошибка.
+  объявляет флаг `ROOT_TU` в СВОЁМ манифесте (`trust_component(<c> ROOT_TU ...)`) — намерение рядом с
+  компонентом, а не в центральном списке.
+- Публичность include — ФИЗИЧЕСКАЯ (`cmake/header_view.cmake`): цель видит своё дерево + публичные виды
+  объявленных деп; чужой internal-заголовок или необъявленная депа — ошибка компиляции. Каталог,
+  достижимый из публичных заголовков, объявляется `PUBLIC_DIRS` (declaration = reality).
+- Гейты (проверки среды сборки, §16): `subdir_layout_guard` (раскладка + `ROOT_TU`),
+  `public_api_guard` (полнота/объявленность API, классификация подкаталогов), `component_kind_guard`
+  (вид компонента и чистота декларации; `PUBLIC_COMPILE_OPTIONS` не ослабляет `-Werror`).
 - Термин для каталога — «internal-подкаталог» / «публичный подкаталог» («зона»/`zone` — запрещены).
 
 ### 12. Keep file `MEMORY.md` and `README.md` Synchronized
@@ -296,11 +313,13 @@ only inside the stage boundaries (see the consistency-break exception in `.cline
   автоматически при configure — рукописного Makefile-прокси нет). `-j` вручную
   НЕ передаётся — число задач вычисляется из ДОСТУПНОЙ памяти (MemAvailable) и запаса в cgroup.
 - Тесты: `timeout 900 _build/trust-build.sh --target run_tests`.
-- Двухфазные тяжёлые lit-тесты (`TRUST_LIT_FULL`): тест, компилирующий реальный C++, обязан иметь
-  **лёгкую фазу** (`--emit-cpp` + `%FileCheck`, проверка сгенерированного C++), выполняемую **всегда**, и
-  **тяжёлую фазу** (compile+link+run), обёрнутую подстановкой `%run-if-full` (helper `test/lit/run-heavy.sh`).
-  **В dev по умолчанию опция OFF**: тяжёлая фаза пропускается (helper печатает `SKIP heavy part:
-  TRUST_LIT_FULL=OFF`, rc 0), лёгкая — нет; тест остаётся в отчёте `PASS` (не `UNSUPPORTED`).
+- Трёхфазные тяжёлые lit-тесты (`TRUST_LIT_FULL`): тест, компилирующий реальный C++, обязан иметь
+  **лёгкую фазу** (`--emit-cpp` + `%FileCheck`, проверка сгенерированного C++), выполняемую **всегда**;
+  **compile-only фазу** (`%trust -c` под подстановкой `%compile-only`, always-on — выполняется и при
+  `TRUST_LIT_FULL=OFF`, ловит невалидный C++ без стоимости link/run); и
+  **тяжёлую фазу** (compile+link+run), обёрнутую подстановкой `%run-if-full`.
+  **В dev по умолчанию опция OFF**: тяжёлая фаза пропускается (подстановка печатает `SKIP heavy part:
+  TRUST_LIT_FULL=OFF`, rc 0), лёгкая и compile-only — нет; тест остаётся в отчёте `PASS` (не `UNSUPPORTED`).
   **Перед завершением задачи обязателен полный прогон**: `cmake -B _build -DTRUST_LIT_FULL=ON`, затем
   `timeout 900 _build/trust-build.sh --target run_tests`. **В release `TRUST_LIT_FULL=ON` всегда**
   (`OFF` — `FATAL_ERROR`). Опция влияет только на lit; `ctest`/`examples`/`integration`/`vscode`/`package`

@@ -2,7 +2,7 @@
 
 > scope: include/location
 > role: persistent-memory
-> last_reviewed: 2026-12-10
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -10,7 +10,7 @@
 Header-only: примитивы позиций и идентификаторов файлов, параметризованные **тегом пространства** —
 builder-space `MapperFile` vs reader-space `ReaderFile`. Используется `diag` и всеми, кто оперирует
 файлами/позициями. Зоны: strong-type идентичности модуля (`ModuleIndex`) и объявления (`DeclId`: `ownerHash`
-модуля + ordinal; R23); единая формула C++-имени модуля (encoder + `ModuleNameLookup`) — см. Facts.
+модуля + ordinal; [identity.declaration-determinism]); единая формула C++-имени модуля (encoder + `ModuleNameLookup`) — см. Facts.
 Зависит только от `utils`; нижестоящих компонентов нет.
 
 ## Facts and invariants
@@ -29,7 +29,7 @@ builder-space `MapperFile` vs reader-space `ReaderFile`. Используетс�
   `stdlib.hppt`/`stdlib.cppt` общей формулой. Повторять формулу/расширения вне владельца запрещено.
 - **`ModuleNameLookup` — невладеющий провайдер** логического имени; реализация — `ModuleResolver`.
 - **⚠ `DeclNodeIndex` (`decl_node_index.hpp`) — производный индекс `DeclId → узел`:** заполняется
-  владельцем `DeclId` (`assignDeclarationIds`); хранится в `Context` один прогон, ASТ не копирует (R1).
+  владельцем `DeclId` (`assignDeclarationIds`); хранится в `Context` один прогон, ASТ не копирует ([fact.owner]).
   Адресация default-выражений объявления по id — только через него.
 - **⚠ `DeclId`-домен — 32-битный хеш логического имени:** два РАЗНЫХ имени могут дать один
   `ownerHash`, а это молчаливое слияние ключей `DeclCppFacts` двух модулей. Коллизию проверяет
@@ -51,12 +51,9 @@ builder-space `MapperFile` vs reader-space `ReaderFile`. Используетс�
   offset (~2MB); выходной 7 бит index (0..127, ровно 128 файлов) + 24 бита offset (~16MB). Границы
   зафиксированы `static_assert`/`EXPECT`. **⚠ Выходной индекс хранится НАПРЯМУЮ** (не `index+1`):
   флаг бита 31 уже отличает валидный выходной raw от «невалидного» `raw==0`, поэтому 7 бит дают ровно
-  128 выходов; входной — по-прежнему `index+1`.
+  128 выходов; входной — `index+1`.
 - **⚠ Порядок `RangeType` — begin, затем end:** `operator<=>` обязан согласовываться с `operator==`
   (`(a <=> b) == 0` ⇔ `a == b`); иначе диапазоны с одинаковым началом считались бы эквивалентными при
   разных концах, и `std::sort` зависел бы от порядка входа.
 - Значения — POD, передаются по значению, не владеют ничем.
 
-## Decisions
-
-## Relations

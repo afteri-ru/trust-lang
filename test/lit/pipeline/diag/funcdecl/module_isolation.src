@@ -9,7 +9,7 @@
 \user;
 \api();
 _eq_(a: T, b: T): Bool := { return true; };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- api.src
 \api;

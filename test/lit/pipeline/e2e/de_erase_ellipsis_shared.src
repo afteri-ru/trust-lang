@@ -6,12 +6,12 @@
 # иначе запись одного узла конфликтует (ICE) либо теряется.
 \std();
 
-f(x, y):Int32 := { @return 0; };
+f(x, y):Int32 := { return 0; };
 
 @main():Int32 := {
     v : Int32 := 7;
     @print("{} {}\n", f(... v ...), f(:Int32(1), :Float64(1.5)));
-    @return 0;
+    return 0;
 }
 # GEN: int32_t f(int32_t x
 # GEN: std::variant<

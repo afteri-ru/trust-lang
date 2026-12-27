@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# @[dependent] наследуется ПРОИЗВОДНЫМИ типами: специализация Box<Int32> dependent-шаблона
+# @[dependent@] наследуется ПРОИЗВОДНЫМИ типами: специализация Box<Int32> dependent-шаблона
 # тоже считается зависимой от источника.
 @include("<optional>")
 @[dependent@]
@@ -8,7 +8,7 @@
 
 @main():Int32 := {
     a : Int32 := 1;
-    b : Box<Int32> := Box(a);
+    b : Box<Int32> := :Box<Int32>(a);
     a = 2;
     @print("{}\n", b);
     return 0;

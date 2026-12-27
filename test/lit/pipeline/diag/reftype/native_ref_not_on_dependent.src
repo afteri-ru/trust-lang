@@ -1,13 +1,12 @@
 # RUN: %trust -q -Wextra --emit-cpp -Wsigil=ignore %s > %t.out 2>&1
 # RUN: %FileCheck %s <%t.out
 
-# Безопасный зависимый заём (`dependent`, маркер `&`) НЕ является нативной сырой ссылкой:
-# разыменование `*r` не даёт -Wnative-ref (в отличие от `ptr`/`ref`).
+# Заём `&` — обычная ссылка `T&`: используется напрямую (без `*`), -Wnative-ref не выдаётся.
 \std();
 @main():Int32 := {
     v : Int32 := 5;
     r : &Int32 := & v;
-    y : Int32 := *r;
+    y : Int32 := r;
     return y - y;
 };
 # CHECK-NOT: native-ref

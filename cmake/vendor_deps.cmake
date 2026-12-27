@@ -5,7 +5,7 @@
 # Scope: DOWNLOAD + EXTRACT only (into contrib/, git-ignored — NOT the build directory). This module
 # carries NO selection policy: WHICH plugin serves WHICH device, its driver minimum and its runtime
 # libtorch preload list come from the SINGLE-OWNER in-code table
-# (include/runtime/backends/tensor_backend_variants.def, read by BOTH this module and the runtime).
+# (include/runtime/providers/tensor_provider_variants.def, read by BOTH this module and the runtime).
 # The loader (runtime) makes the choice; the build just builds.
 #
 # The libtorch RUNTIME search (how a loaded plugin finds libtorch) is likewise a runtime concern:
@@ -21,13 +21,13 @@ set(TRUST_TORCH_VERSION "2.15.0")
 set(TRUST_STDEXEC_VERSION "v0.11.0")
 
 # -- Which torch variants the build produces --
-# The PROVIDER set and its runtime facts live in include/runtime/backends/tensor_backend_variants.def
+# The PROVIDER set and its runtime facts live in include/runtime/providers/tensor_provider_variants.def
 # (read by BOTH the runtime and this module). Build-only coordinates (archive directory, link
 # libraries) belong to the build, not to the provider list, and are declared here keyed by the
 # SAME suffix; a configure-time check keeps the two sets in sync. CPU is always present.
-set(_trust_variant_def "${CMAKE_SOURCE_DIR}/include/runtime/backends/tensor_backend_variants.def")
+set(_trust_variant_def "${CMAKE_SOURCE_DIR}/include/runtime/providers/tensor_provider_variants.def")
 if(NOT EXISTS "${_trust_variant_def}")
-    message(FATAL_ERROR "tensor backend variant table not found: ${_trust_variant_def}")
+    message(FATAL_ERROR "tensor provider variant table not found: ${_trust_variant_def}")
 endif()
 file(STRINGS "${_trust_variant_def}" _trust_variant_rows REGEX "^TRUST_TENSOR_VARIANT\\(")
 if(NOT _trust_variant_rows)

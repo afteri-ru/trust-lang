@@ -18,7 +18,7 @@ _pos_(a: Q): Int32 := { return a.y + 200; };
     p : P := :P(5);
     q : Q := :Q(6);
     @print("b={} u={} m={} f={} neg={}\n", +n, +n, +p, +q, -n);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

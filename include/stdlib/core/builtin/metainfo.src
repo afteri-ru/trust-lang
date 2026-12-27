@@ -5,7 +5,6 @@
 # Loaded explicitly by the umbrella `\std();` (or `\\builtin\metainfo();`). Required whenever a
 # reflected type value is MATERIALIZED (stored/printed).
 @[include("@trust/meta_info.hpp")@]
-@[cpp_std("c++11")@]
 # Операторы сравнения: C++-символ (free `operator==`/`operator!=`) выводится из символа оператора
 # (контракт бэкенда), привязка `%...` не требуется — как у внешнего native-класса. Равенство — по
 # типовой ИДЕНТИЧНОСТИ.

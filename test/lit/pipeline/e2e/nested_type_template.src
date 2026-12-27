@@ -11,12 +11,12 @@
 \std();
 <T> :Box ::= :Class{
   :Kind ::= (A=0, B=1,):Enum;
-  pickA():Kind := { @return Kind.A; };
-  pickB():Kind := { @return Kind.B; };
+  pickA():Kind := { return Kind.A; };
+  pickB():Kind := { return Kind.B; };
 };
 <T> :Wrap ::= :Class{
   :Shape ::= (Circle:Float64, Empty,):Variant;
-  mk():Shape := { @return Shape.Empty; };
+  mk():Shape := { return Shape.Empty; };
 };
 
 @main():Int32 := {
@@ -24,7 +24,7 @@
   @print("{} {}\n", b.pickA(), b.pickB());
   w : Wrap<Int32> := Wrap();
   @print("{} {}\n", w.mk(), w.mk());
-  @return 0;
+  return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

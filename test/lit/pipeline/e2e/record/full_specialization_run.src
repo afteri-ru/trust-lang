@@ -16,7 +16,7 @@
     get(): T := { return value; };
 };
 
-# Полная специализация для Int32.
+# Полная специализация для Int32 (свой метод spec() объявлен только в специализации).
 :Box<:Int32> ::= :Class{
     value: Int32 := _;
     set(v: Int32) := { value = v; };
@@ -27,6 +27,7 @@
 b : Box<Int32> := Box();
 b.set(100);
 @print("int={}\n", b.get());
+@print("spec={}\n", b.spec());
 
 # Обобщённая форма другого аргумента: первичный шаблон.
 g : Box<Int32> := Box();
@@ -37,4 +38,5 @@ g.set(7);
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
 
 # CHECK: int=100
+# CHECK: spec=100
 # CHECK: generic=7

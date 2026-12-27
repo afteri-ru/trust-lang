@@ -2,7 +2,7 @@
 
 > scope: include/toolchain/runtime (+ src/toolchain/runtime)
 > role: persistent-memory
-> last_reviewed: 2026-11-23
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -22,8 +22,6 @@ Internal-подкаталог `toolchain`: поиск `trust-runtime` и toolcha
   `prependToolchainLibraryPath`. Запуск сгенерированной программы ОБЯЗАН подготовить
   `LD_LIBRARY_PATH` (`prependToolchainLibraryPath`), иначе плагин (напр. `libtrust_tensor.so`) не
   грузится; на кеш-пути `--run` компиляции нет, поэтому путь загрузчика готовит сам запуск.
-
-## Decisions
 
 ## Relations
 

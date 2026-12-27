@@ -1,0 +1,22 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# [call.single-resolver]: `[]` (позиционная и именованная/с-default форма) идёт ЕДИНЫМ резолвером:
+# счётчик аргументов в диагностике — по ОБЪЯВЛЕННЫМ аргументам (получатель неявный), одинаков для
+# обеих форм записи.
+\std();
+
+C ::= :Class{
+    v: Int32 := 0;
+    _getitem_(i: Int32): Int32 := { return i; };
+};
+
+@main(): Int32 := {
+    c := C();
+    a := c["s"];
+    b := c[.i = "s"];
+    return a + b;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error: no matching overload for operator '[]' of 'C' with 1 argument(s)
+# CHECK: error: no matching overload for operator '[]' of 'C' with 1 argument(s)

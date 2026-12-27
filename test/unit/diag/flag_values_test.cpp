@@ -1,5 +1,5 @@
 // test/unit/diag/flag_values_test.cpp
-// R9: недопустимое значение поведенческой опции — ошибка (nullopt/false), а не тихий
+// [diag.fail-closed]: недопустимое значение поведенческой опции — ошибка (nullopt/false), а не тихий
 // fallback. Единый разбор значений флагов (`-f<name>=<value>`), используемый драйвером
 // и валидаторами реестра.
 #include "diag/flag_values.hpp"

@@ -1,17 +1,17 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.app %s'
-# RUN: %run-if-full '%t.app && echo "PASS"'
+# RUN: %t.app && echo "PASS"
 #
 # Цепочки алиасов: цель `b::` — сам namespace-алиас (`b :- ns::;`) — «алиас и есть алиас».
 # Запись реестра хранит КОНЕЧНУЮ цель, поэтому `a :- b::;` схлопывается на `ns` (см.
 # hierarchy#alias-limits). `a::g()` разворачивается в `ns::g()`.
 
 ns:: {
-    g():Int32 := { @return 1; };
+    g():Int32 := { return 1; };
 };
 b :- ns::;
 a :- b::;
-@main():Int32 := { @return a::g() - 1; };
+@main():Int32 := { return a::g() - 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

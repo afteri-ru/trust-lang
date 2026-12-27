@@ -48,7 +48,7 @@ struct StackCheckGuard {
     long size = 0; ///< @[stack_check(N)@] → check_overflow(N); 0 = limit (check_stack_limit)
 };
 
-/// Защита стека функции из атрибута @[stack_check]: size==0 → check_stack_limit(),
+/// Защита стека функции из атрибута @[stack_check@]: size==0 → check_stack_limit(),
 /// size>0 → check_overflow(N). Семантика уже проверила неотрицательность/целочисленность.
 [[nodiscard]] std::optional<StackCheckGuard> stackCheckGuardOf(const FuncDecl& func, const AttrPool& attrs);
 
@@ -124,12 +124,15 @@ struct OutputState {
     MapperFile out;
     std::vector<ScopeContext> scopeStack;
     std::vector<std::string> namespaceStack;
+    /// Абсолютные trust-пути открытых namespace-областей (параллельно `namespaceStack`): нужны
+    /// extension-предикату вложенных блоков (`A:: { C:: ... }` → `A::C`).
+    std::vector<std::string> trustNamespaceStack;
     ModuleIndex currentModule = ModuleIndex::invalid();
     std::string selfHeaderInclude;
     /// Препендить `selfHeaderInclude` первой директивой `generateToFile`. `false` — модуль
     /// дописывается в TU, чей пакетный заголовок уже включён (один TU на пакет); при этом
     /// `selfHeaderInclude` СОХРАНЯЕТСЯ как сигнал «диапазоны объявлений принадлежат заголовку»
-    /// (R40: `recordRange=false` в карте).
+    /// ([artifacts.source-map]: `recordRange=false` в карте).
     bool prependSelfInclude = true;
     /// Директива `#include "<own>.hppt"` собственного заголовка модуля: при генерации
     /// заголовка/`.cppt` include типа из ТОГО ЖЕ модуля не эмитится (self-include бессмыслен).
@@ -141,25 +144,28 @@ struct OutputState {
     [[nodiscard]] int indentLevel() const noexcept { return scopeStack.empty() ? 0 : scopeStack.back().indent; }
     [[nodiscard]] std::string indentPrefix() const { return std::string(static_cast<std::size_t>(indentLevel()) * 4, ' '); }
     /// C++-имя сущности внутри текущих namespace-областей: `<ns>::...::<name>`.
-    /// `namespaceStack` хранит уже закодированные C++-пути (`utils::cppNamespacePath`), поэтому здесь
-    /// только конкатенация — кодек применяется один раз, на входе стека (R5).
+    /// `namespaceStack` хранит уже закодированные C++-пути (целевой кодек), поэтому здесь
+    /// только конкатенация — кодек применяется один раз, на входе стека ([fact.canonicalizer]).
     [[nodiscard]] std::string qualifiedCppName(std::string_view name) const;
 };
 
 /// Переключатели текущей точки эмиссии.
 struct EmitModeState {
     int exprDepth = 0;
+    /// Корень условия (`if`/`while`/`do-while`) уже изолирован внешними скобками конструкции:
+    /// бинарное выражение на глубине 1 эмитится без собственной пары скобок (`if (a == b)`).
+    bool rootBinaryUnparenthesized = false;
     bool inDefaultArg = false;
     bool inCppBlock = false;
     bool forwardDeclOnly = false;
     /// Идёт эмиссия ИНТЕРФЕЙСА модуля (header-проход, `generateHeaderToFile`) — «публикация/загрузка»,
     /// а НЕ использование потребителем. Отличается от `forwardDeclOnly` тем, что НЕ снимается
-    /// `BodyEmitInHeaderGuard` при эмиссии тела в заголовке. Гейт `@[cpp_std]` типа (R37) на этот
+    /// `BodyEmitInHeaderGuard` при эмиссии тела в заголовке. Гейт `@[cpp_std@]` типа ([target.facts-owner]) на этот
     /// проход НЕ срабатывает: ре-экспорт c++20-типа (`\std();`) не должен отвергать программу.
     bool interfaceEmit = false;
 };
 
-/// Факты объявлений: identity объявления (`DeclId`, R23) → значение/индекс по тексту.
+/// Факты объявлений: identity объявления (`DeclId`, [identity.declaration-determinism]) → значение/индекс по тексту.
 /// Адресная идентичность узлов не используется: `DeclId` переживает клонирование AST→HIR.
 struct DeclFacts {
     /// Объявления, чьи ОПРЕДЕЛЕНИЯ заголовок модуля уже опубликовал: `.cppt` их не повторяет
@@ -173,16 +179,25 @@ struct DeclFacts {
     std::set<DeclId> declaredByHeader;
     std::map<DeclId, StackCheckGuard> stackCheck;
     std::map<DeclId, std::string> functionNames;
+    /// C++-область default-аксессора функции по `DeclId` (namespace-префикс, где аксессор
+    /// определяется; пусто — глобальная область). Записывается при эмиссии объявления тем же
+    /// владельцем, что и C++-имя ([fact.owner]): кодоген не разбирает `::` на сайте вызова.
+    std::map<DeclId, std::string> functionScopes;
     /// Поиск по spelling, введённому пользователем (`--stack-check-functions`), — не identity
     /// объявления: второй кандидат с тем же текстом делает запись неоднозначной.
     /// Запись существует ТОЛЬКО ради раннего предупреждения; эмиссия печатает строку дословно
-    /// (определение функции может быть в другой единице трансляции, R53).
+    /// (определение функции может быть в другой единице трансляции, [antipatterns.forbidden]).
     std::unordered_map<std::string, TextDeclarationIndex> userNamesByText;
     std::set<std::string> forwardFunctionDefaults;
 
     void registerStackCheck(const AstNodeBase& decl, StackCheckGuard guard);
-    void registerFunctionName(const AstNodeBase& decl, std::string cppName, std::string_view trustText);
+    void registerFunctionName(const AstNodeBase& decl, std::string cppName, std::string_view trustText, std::string defaultScope = {});
     [[nodiscard]] const StackCheckGuard* findStackCheck(DeclId decl) const noexcept;
+    /// C++-имя функции по `DeclId` (запроектировано при эмиссии объявления) — кодоген читает
+    /// итоговое C++-имя без строкового дубля trust-имени на узле вызова.
+    [[nodiscard]] std::string_view functionCppNameOf(DeclId decl) const noexcept;
+    /// Область default-аксессора функции по `DeclId` (пусто — глобальная область).
+    [[nodiscard]] std::string_view functionScopeOf(DeclId decl) const noexcept;
     [[nodiscard]] TextLookup lookupFunctionCppNameByText(std::string_view text) const;
     [[nodiscard]] bool isPublishedByHeader(const AstNodeBase* node) const;
     [[nodiscard]] bool isDeclaredByHeader(const AstNodeBase* node) const;
@@ -195,12 +210,16 @@ struct DeclFacts {
 struct EmissionAccumulators {
     std::set<std::string> packageHeaders;
     std::set<std::string> requiredIncludes;
+    /// Внешние (`@[include("...")@]`/namespace) заголовки пользователя: эмитятся ПОСЛЕ
+    /// compiler/system-инклюдов, чтобы их макросы не ломали заголовки stdlib/стандартной библиотеки;
+    /// затем macro-guard изолирует trust-идентификаторы.
+    std::set<std::string> userIncludes;
     std::set<TypeId> usedTypes;
     std::vector<std::string> structPodAsserts;
     /// static_assert-проверки интерфейсных границ native-шаблонов (на инстанцирование).
     std::vector<std::string> nativeInterfaceAsserts;
     std::set<std::string> linkLibs;
-    /// Активные C++-зависимости namespace-области (`@[include]`/`@[link]` перед `ns:: { ... }`).
+    /// Активные C++-зависимости namespace-области (`@[include@]`/`@[link@]` перед `ns:: { ... }`).
     std::vector<std::string> scopeIncludes;
     std::vector<std::string> scopeLinkLibs;
 };
@@ -219,7 +238,7 @@ struct ResultBinding {
     std::string cpp;
 };
 
-/// Кодоген получает ЕДИНЫЙ read-model порт прогона (`RunServices`, R12/E4) — тот же, что стадии
+/// Кодоген получает ЕДИНЫЙ read-model порт прогона (`RunServices`, [layer.owner-transfer]/[session.facade-not-owner]) — тот же, что стадии
 /// бэкенда; мутабельного `Context` кодоген НЕ видит. Псевдоним документирует назначение порта
 /// у кодогена; определение — `session/run_services.hpp` (единственный источник, AGENTS §4).
 using CodegenServices = RunServices;
@@ -230,7 +249,7 @@ class CppEmitContext {
     explicit CppEmitContext(CodegenServices services, analysis::BehavioralModes behavioral = {},
                             const representation::RepresentationTable* representations = nullptr);
 
-    /// Единственный sink вывода кодогена (R1 по имени): append в текущий артефакт прогона.
+    /// Единственный sink вывода кодогена ([fact.owner] по имени): append в текущий артефакт прогона.
     void append(std::string_view text) { routeAppend(m_output.out, text); }
     /// Append в явно названный артефакт (заголовок/исходник модуля).
     void appendTo(MapperFile file, std::string_view text) { routeAppend(file, text); }
@@ -247,6 +266,10 @@ class CppEmitContext {
         m_captureTarget.reset();
     }
 
+    /// Сбросить хвост вывода к метке `mark`, если после неё напечатаны только пробельные
+    /// символы (пустая namespace-обёртка/«сиротский» отступ без объявлений).
+    void discardWhitespaceOnly(MapperFile file, std::size_t mark);
+
     /// Направить последующие `append`(в `file`) в HOST-POSTLUDE-секцию выходного файла (эмитится
     /// ПОСЛЕ тела, после всех `namespace`). `nullopt` — обычный режим. Нужно для `std::formatter<T>` и
     /// out-of-line кода для типа, объявленного внутри `namespace` (специализация обязана быть глобальной).
@@ -257,35 +280,13 @@ class CppEmitContext {
     /// только разрешённых функций (порядок сохраняется).
     std::vector<std::string> resolveStackCheckAddresses(const std::vector<std::string>& names);
 
-    /// Fail-closed гейт целевого стандарта C++ (R37): если конструкция `what` (напр. `if consteval`)
-    /// требует уровня выше целевого (`--cpp-standard`) — диагностика-ошибка `CppStandardTooLow`.
-    /// Эмиссию останавливает ошибка; тихого пропуска/подмены нет.
-    void requireCppFeature(CppFeature feature, MapperRange range, std::string_view what) const;
-
-    /// Тот же гейт для НЕ-конструкции с уже известным минимальным стандартом. Единственный владелец
-    /// проверки `supportsCppStandard` в кодогене; `requireCppFeature` делегирует сюда.
-    void requireCppStandard(CppStandard required, MapperRange range, std::string_view what) const;
-
-    /// Гейт целевого стандарта для СТАНДАРТНЫХ C++-атрибутов узла объявления (R37): [[deprecated]]
-    /// (C++14), [[nodiscard]]/[[maybe_unused]] (C++17), [[no_unique_address]] (C++20). Ставится в
-    /// точках, где attr-префикс узла попадает в вывод; невыразимый на целевом стандарте атрибут —
-    /// диагностика `CppStandardTooLow` (fail-closed). GNU-атрибуты (`[[gnu::*]]`) версии не требуют.
-    void gateStdAttrs(const AstNodeAttr& node, MapperRange range) const;
-
-    /// Декларативное требование стандарта `@[cpp_std("<min>"[, "<removed>"])]` объявления.
+    /// Декларативное требование стандарта `@[cpp_std("<min>"[, "<removed>"])@]` объявления.
     struct CppStdRequirement {
         CppStandard min;                    ///< минимальный стандарт (обязателен)
         std::optional<CppStandard> removed; ///< стандарт, в котором объявление deprecated/удалено (опционально)
     };
     /// Требование стандарта у объявления (`nullopt` — атрибута нет).
     [[nodiscard]] std::optional<CppStdRequirement> declaredCppStdOf(const AstNodeAttr& node) const;
-    /// Гейт `@[cpp_std]`: при недостатке/устаревании целевого стандарта — диагностика `CppStandardTooLow` (fail-closed).
-    void requireDeclaredCppStandard(const AstNodeAttr& node, MapperRange range, std::string_view what) const;
-
-    /// Гейт `@[cpp_std]`, объявленного на самом ТИПЕ (`CppTypeFacts` типа). Проверяется ON-USE
-    /// (при материализации C++-имени типа), а НЕ при эмиссии объявления: тип регистрируется всегда.
-    void requireDeclaredTypeCppStandard(TypeId typeId, MapperRange range, std::string_view what) const;
-
     /// C++-имя сущности (единая точка для значений/функций). Модуль в имя не входит.
     [[nodiscard]] std::string cppName(std::string_view trustName, CppEntityKind kind) const;
 
@@ -302,21 +303,21 @@ class CppEmitContext {
     [[nodiscard]] std::string operatorCppName(std::string_view symbol, std::string_view trustNamespacePath) const;
 
     /// C++-имя именованной реализации оператора — его dunder-идентичность (`_add_`→`_add_`;
-    /// изоляция — `namespace trust`). Единственный источник этого факта — целевой кодек (`target`, R37/R1).
+    /// изоляция — `namespace trust`). Единственный источник этого факта — целевой кодек (`target`, [target.facts-owner]/[fact.owner]).
     [[nodiscard]] std::string operatorImplName(std::string_view functionName) const;
 
     /// C++-глиф оператора для инфиксной эмиссии (целевой кодек; `//`/`//=` → пусто). Второй
-    /// таблицы trust-глиф→C++-глиф в кодогене нет (R1/R37).
+    /// таблицы trust-глиф→C++-глиф в кодогене нет ([fact.owner]/[target.facts-owner]).
     [[nodiscard]] std::string_view operatorCppGlyph(std::string_view symbol) const;
 
     /// Порт целевых C++-фактов типа: карта фактов (`target`) + языковые предикаты адресации `types`.
     [[nodiscard]] TypeCppFactsView cppFactsView() const;
 
-    /// C/C++-имя нативной привязки объявления — ЧТЕНИЕ у владельца (`target::DeclCppFacts`, R1/R12),
+    /// C/C++-имя нативной привязки объявления — ЧТЕНИЕ у владельца (`target::DeclCppFacts`, [fact.owner]/[layer.owner-transfer]),
     /// без локальной копии. Пусто — привязки нет (объявление не нативное/не экспортное).
     [[nodiscard]] std::string_view nativeCppNameOf(const AstNodeBase* decl) const noexcept;
 
-    /// Представление слота значения (владелец факта — стадия `Optimize`, R39). `nullopt` — факта нет,
+    /// Представление слота значения (владелец факта — стадия `Optimize`, [backend.no-reanalysis]). `nullopt` — факта нет,
     /// кодоген выводит C++-тип из языкового типа слота. Специализированный слот базовой записи не
     /// имеет: его представление читается из активной единицы по ПОЗИЦИИ (`representationOfParameter`).
     [[nodiscard]] std::optional<TypeId> representationOf(const AstNodeBase* slot) const {
@@ -334,14 +335,14 @@ class CppEmitContext {
         return representation != nullptr ? std::optional<TypeId>(*representation) : std::nullopt;
     }
 
-    /// Единица специализации, выбранная САЙТОМ вызова (вхождение, R14): из неё читается представление
+    /// Единица специализации, выбранная САЙТОМ вызова (вхождение, [fact.no-ordinal-coupling]): из неё читается представление
     /// параметра для аргумента этой позиции. `nullptr` — сайт не специализируется (T1/T2: базовые
     /// записи) либо функция не специализирована.
     [[nodiscard]] const representation::SpecializationUnit* specializationUnitOf(const CallExpr& call) const noexcept {
         return m_representations != nullptr ? m_representations->specializationUnitOf(call) : nullptr;
     }
 
-    /// Единицы специализации объявления (порядок вставки — порядок эмиссии, R42).
+    /// Единицы специализации объявления (порядок вставки — порядок эмиссии, [determinism.reproducibility]).
     [[nodiscard]] const std::vector<representation::SpecializationUnit>* specializationsOf(const AstNodeBase* decl) const noexcept {
         return m_representations != nullptr ? m_representations->specializationsOf(decl) : nullptr;
     }
@@ -353,7 +354,7 @@ class CppEmitContext {
     /// Пусто — не задан (unit-кодоген без импортов); сайт импорта тогда FAULT (нет второго режима).
     std::function<std::string(ModuleIndex)> packageHeaderOf;
 
-    /// Факт представления значений (владелец — стадия `Optimize`, R39): `nullptr` — кодоген
+    /// Факт представления значений (владелец — стадия `Optimize`, [backend.no-reanalysis]): `nullptr` — кодоген
     /// использует языковой тип слота. Читается через `representationOf`, не пересчитывается.
     const representation::RepresentationTable* m_representations = nullptr;
 
@@ -365,7 +366,7 @@ class CppEmitContext {
     std::unordered_set<uint64_t> emittedGenericLambdas;
 
     /// Поведенческие режимы кодогена — ДАННЫЕ, разрешённые владельцем флагов (`transpiler`,
-    /// `codegenModes`) один раз за прогон. Кодоген НЕ читает `diag::Options`/`FlagKind` (R39).
+    /// `codegenModes`) один раз за прогон. Кодоген НЕ читает `diag::Options`/`FlagKind` ([backend.no-reanalysis]).
     analysis::BehavioralModes m_behavioral;
 
     OutputState m_output;
@@ -400,8 +401,8 @@ class CppEmitContext {
     std::optional<MapperFile> m_captureTarget;
 };
 
-/// RAII-обёртка активных include/link namespace-области: на входе в `ScopeBlock` с `@[include]`/
-/// `@[link]` директивы кладутся в стек эмиссии, на выходе — снимаются (ранние return не оставляют
+/// RAII-обёртка активных include/link namespace-области: на входе в `ScopeBlock` с `@[include@]`/
+/// `@[link@]` директивы кладутся в стек эмиссии, на выходе — снимаются (ранние return не оставляют
 /// мусор). Собирает `ScopeBlock` как единственного владельца факта (NamespaceScope — семантика).
 class ScopeIntegrationGuard {
   public:

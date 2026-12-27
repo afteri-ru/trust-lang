@@ -1,3 +1,4 @@
+# REQUIRES: smt-backend
 # RUN: %trust --solver-mode=export -o %t.smt2 %s > %t.out 2>&1
 # RUN: %FileCheck --check-prefix=SM2 %s <%t.smt2
 # RUN: %FileCheck --check-prefix=MAP %s <%t.smt2.map
@@ -34,3 +35,4 @@ neg(x:Int32):Int32 trust_pre( x <= 0 ) trust_post( neg < 0 ) := { return x - 1; 
 # MAP: symbol=neg_x
 # MAP: assert=0
 # MAP: assert=1
+

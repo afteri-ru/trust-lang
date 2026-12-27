@@ -16,6 +16,6 @@ _eq_(a: B, b: D): Bool := { return false; };
     a : D := :D();
     b : D := :D();
     @print("{}\n", a == b);
-    @return 0;
+    return 0;
 }
 # CHECK: error: operator '==' is ambiguous for types 'D' and 'D'

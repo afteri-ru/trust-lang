@@ -44,6 +44,11 @@ namespace {
                     return "flow verify: Call without a site" + where;
                 }
                 break;
+            case MirOp::InitDone:
+                if (element.place == nullptr || element.site == nullptr) {
+                    return "flow verify: InitDone without place/site" + where;
+                }
+                break;
             case MirOp::ScopeExit:
                 if (element.scope == nullptr || element.place == nullptr || element.site == nullptr) {
                     return "flow verify: ScopeExit without scope/place/site" + where;

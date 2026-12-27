@@ -1,0 +1,11 @@
+# REQUIRES: no-llvm-backend
+# RUN: %not %trust -q --backend=llvm %s 2>&1 | %FileCheck %s --check-prefix=ERR
+# RUN: %not %trust -q --emit-llvm %s 2>&1 | %FileCheck %s --check-prefix=ERR
+#
+# Without the LLVM backend plugin (libtrust-llvm.so absent / TRUST_BUILD_LLVM_BACKEND=OFF) the CLI
+# rejects the backend selection and --emit-llvm fail-closed - no silent no-op.
+# ERR: error: the LLVM backend is not available
+
+@main() : Int32 := {
+    return 0;
+};

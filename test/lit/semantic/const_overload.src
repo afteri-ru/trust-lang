@@ -4,13 +4,13 @@
 # «duplicate declaration», C++ получает ОБА варианта.
 :A ::= :Class{
     v : Int32 := 1;
-    get^() : Int32 := { @return v; };
-    get() : Int32 := { @return v + 1; };
+    get^() : Int32 := { return v; };
+    get() : Int32 := { return v + 1; };
 };
 
 @main():Int32 := {
     a : A := A();
-    @return a.get^();
+    return a.get^();
 }
 # CHECK: get() const
 # CHECK: get(){{( noexcept)?}} {

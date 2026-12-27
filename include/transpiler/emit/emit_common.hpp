@@ -6,6 +6,8 @@
 // компилировались независимо (по одному TU на компонент).
 
 #include "types/type_read.hpp"
+#include "transpiler/emit/cpp_names.hpp"
+#include "types/registry/type_predicates.hpp"
 #include "transpiler/type/cpp_type_renderer.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/token.hpp"
@@ -17,9 +19,11 @@
 #include "transpiler/emit/expr_emit_util.hpp"
 #include "types/call.hpp"
 #include "types/visibility.hpp"
+#include "types/type/scope_role.hpp"
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
+#include "target/cpp_name_parts.hpp"
 #include "utils/error.hpp"
 #include "utils/strings.hpp"
 
@@ -41,13 +45,7 @@ namespace trust {
 /// Цель — инстанциация builtin `Optional<T>` (для `_` в позиции значения → `std::nullopt`).
 /// Единственное правило «optional-цель» для кодогена (stmt: сброс `x = _`; expr: пустой аргумент).
 [[nodiscard]] inline bool isOptionalCppTarget(const TypeReadModel& types, TypeId id) {
-    if (id == INVALID_TYPE_ID) {
-        return false;
-    }
-    const auto* nt = types.store().getTypeDataAs<NativeTemplateTypeData>(types.store().desugaredTypeId(id));
-    const TypeId base = types.findType(type_category::Optional).value_or(INVALID_TYPE_ID);
-    return nt != nullptr && nt->templateOf != INVALID_TYPE_ID && base != INVALID_TYPE_ID &&
-           types.store().desugaredTypeId(nt->templateOf) == types.store().desugaredTypeId(base);
+    return isOptionalInstanceType(id, types);
 }
 
 /// RAII-обёртка пары mapStart/mapStop: mapStart в конструкторе, mapStop в деструкторе.
@@ -165,34 +163,34 @@ inline std::string podAssertText(std::string_view cppName, std::string_view trus
 }
 
 /// Элемент литерала словаря/коллекции (имя/метка, узел значения, тип из семантики, диапазон).
-/// Единый источник чтения элементов `m_body` (ArgNode) для кодогенерации словарей/диапазонов и
+/// Единый источник чтения элементов `m_body` (ElementMember) для кодогенерации словарей/диапазонов и
 /// членов Enum/Variant (диапазон нужен name-маппингу членов).
 struct DictElement {
     std::string name;         ///< имя/метка элемента ("" - позиционный)
     const AstNodeBase* value; ///< узел значения (nullptr - пустой элемент)
     QualType resultType;      ///< тип значения (из семантики; identity + квалификаторы)
-    MapperRange range;        ///< исходный диапазон элемента (ArgNode)
-    const AstNodeAttr* attr;  ///< атрибуты элемента-ArgNode (nullptr - нет)
+    MapperRange range;        ///< исходный диапазон элемента (ElementMember)
+    const AstNodeAttr* attr;  ///< атрибуты элемента-ElementMember (nullptr - нет)
 };
 
 /// Режим именования/значения элемента `m_body`:
-/// - `kRaw` — имя = текст ArgNode, значение = `m_value` (обычный словарь/коллекция);
+/// - `kRaw` — имя = текст ElementMember, значение = `m_value` (обычный словарь/коллекция);
 /// - `kSumMember` — имя члена сумы через `enumVariantMemberName`, значение БЕЗНАРНОГО члена
 ///   (`HIGH`) обнуляется (там Ident — это имя, а не значение).
 enum class DictElementNaming { kRaw, kSumMember };
 
 /// Собирает элементы литерала (`DictLiteralNode::m_body`) в единый список DictElement. Пропускает
-/// не-ArgNode элементы. ЕДИНЫЙ сборщик для эмиттеров выражений (dict/typed construction), диапазонов и
+/// не-ElementMember элементы. ЕДИНЫЙ сборщик для эмиттеров выражений (dict/typed construction), диапазонов и
 /// объявлений Enum/Variant (различие — `DictElementNaming`, а не второй копией цикла).
 inline std::vector<DictElement> dictElements(const DictLiteralNode& n, DictElementNaming naming = DictElementNaming::kRaw) {
     const bool sumMember = naming == DictElementNaming::kSumMember;
     std::vector<DictElement> out;
     out.reserve(n.m_body.size());
     for (const auto& el : n.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+        if (!el || !el->is<ElementMember>()) {
             continue;
         }
-        const auto& a = static_cast<const ArgNode&>(*el);
+        const auto& a = static_cast<const ElementMember&>(*el);
         if (sumMember) {
             const bool bareMember = isBareEnumVariantMember(a);
             out.push_back(DictElement{enumVariantMemberName(a), bareMember ? nullptr : a.m_value.get(), a.resultType, a.range(), a.as_attr()});
@@ -204,7 +202,7 @@ inline std::vector<DictElement> dictElements(const DictLiteralNode& n, DictEleme
 }
 
 /// Элемент литерала по ИМЕНИ члена — связь «член формы (реестр) ↔ элемент AST» по ключу, а не по
-/// индексу двух контейнеров (R14: ordinal coupling запрещён). nullptr — элемента с таким именем
+/// индексу двух контейнеров ([fact.no-ordinal-coupling]: ordinal coupling запрещён). nullptr — элемента с таким именем
 /// в литерале нет (нарушение инварианта вызывающим; вызывающий обязан дать EXPECT/FAULT).
 inline const DictElement* dictElementByName(const std::vector<DictElement>& elements, std::string_view name) {
     for (const DictElement& element : elements) {
@@ -215,7 +213,7 @@ inline const DictElement* dictElementByName(const std::vector<DictElement>& elem
     return nullptr;
 }
 
-/// Элементы AST-литерала Enum/Variant в порядке ЧЛЕНОВ РЕЕСТРА, найденные по ИМЕНИ (R14).
+/// Элементы AST-литерала Enum/Variant в порядке ЧЛЕНОВ РЕЕСТРА, найденные по ИМЕНИ ([fact.no-ordinal-coupling]).
 /// Единая сверка «реестр ↔ AST»: число и имена обязаны совпасть (иначе EXPECT). Возвращает
 /// СОБСТВЕННЫЙ вектор (копии): вызывающий держит его живым, указатели на элементы остаются валидны.
 inline std::vector<DictElement> enumVariantRegistryOrder(const DictLiteralNode& dict, const std::vector<std::string>& memberNames) {
@@ -232,7 +230,7 @@ inline std::vector<DictElement> enumVariantRegistryOrder(const DictLiteralNode& 
 }
 
 /// Документирующие комментарии: маркер хвостового дока (`///<`, `##<`, `/**<`) — часть текста
-/// владельца (`AstNodeBase::documentation`); отдельного поля «вид дока» нет (R1/R53).
+/// владельца (`AstNodeBase::documentation`); отдельного поля «вид дока» нет ([fact.owner]/[antipatterns.forbidden]).
 [[nodiscard]] inline bool isTrailingDocLine(std::string_view line) noexcept {
     return line.starts_with("///<") || line.starts_with("##<") || line.starts_with("/**<") || line.starts_with("/*!<");
 }
@@ -273,27 +271,9 @@ inline std::vector<DictElement> enumVariantRegistryOrder(const DictLiteralNode& 
 }
 
 /// C++-имя, разложенное на namespace-сегменты и собственное имя сущности.
-/// ЕДИНАЯ точка разбора `ns::sub::name` (класс в native-namespace, экспорт-функция, статический
-/// член): сегменты НЕ манглятся кодеком C++-имени (они уже C++-идентификаторы), собственное имя -
-/// последний сегмент как есть.
-struct CppQualifiedParts {
-    std::vector<std::string> namespaces;
-    std::string name;
-};
-
-inline CppQualifiedParts splitCppName(std::string_view cppName) {
-    CppQualifiedParts out;
-    std::string_view rest = cppName;
-    for (std::size_t sep = rest.find("::"); sep != std::string_view::npos; sep = rest.find("::")) {
-        out.namespaces.emplace_back(rest.substr(0, sep));
-        rest.remove_prefix(sep + 2);
-    }
-    out.name = std::string(rest);
-    return out;
-}
-
+/// ЕДИНАЯ точка разбора `ns::sub::name` — `target/cpp_name_parts.hpp` (общая с семантикой).
 /// Плоские C++-namespace-сегменты уже открытых областей: `OutputState::namespaceStack` хранит готовые
-/// пути (`utils::cppNamespacePath`), в т.ч. многосегментные (`a::b`), поэтому каждый путь разбивается
+/// пути (целевой кодек `target/cpp_name_codec.hpp`), в т.ч. многосегментные (`a::b`), поэтому каждый путь разбивается
 /// на сегменты. Порядок — от внешней области к внутренней.
 [[nodiscard]] inline std::vector<std::string> openNamespaceSegments(const std::vector<std::string>& namespaceStack) {
     std::vector<std::string> segments;
@@ -310,43 +290,6 @@ inline CppQualifiedParts splitCppName(std::string_view cppName) {
 }
 
 /// Строковая форма namespace-пути из сегментов (`a` + `b` → `a::b`) — для диагностик.
-[[nodiscard]] inline std::string namespacePathString(const std::vector<std::string>& segments) {
-    std::string path;
-    for (const std::string& ns : segments) {
-        path += (path.empty() ? "" : "::");
-        path += ns;
-    }
-    return path;
-}
-
-/// namespace-сегменты, которые ещё нужно открыть, чтобы полное C++-имя `target` было достижимо из
-/// уже открытых `openStack` (символ в `@[export("a::b::c")]` — ПОЛНОЕ C++-имя, R53): совпавший
-/// префикс уже открыт областью (`ns:: { ... }`) и повторно не открывается. `nullopt` — `openStack`
-/// не является префиксом `target`: символ недостижим из текущей области (не «глубже», а вне неё).
-[[nodiscard]] inline std::optional<std::vector<std::string>> namespacesToOpenForFullName(
-    const std::vector<std::string>& target, const std::vector<std::string>& openStack) {
-    if (openStack.size() > target.size()) {
-        return std::nullopt;
-    }
-    for (std::size_t i = 0; i < openStack.size(); ++i) {
-        if (openStack[i] != target[i]) {
-            return std::nullopt;
-        }
-    }
-    return std::vector<std::string>(target.begin() + static_cast<std::ptrdiff_t>(openStack.size()), target.end());
-}
-
-/// Квалифицированное C++-имя trust-сущности: namespace-сегменты через `nameToCpp`
-/// (`ns::sub` → `ns::sub`). ЕДИНАЯ точка маппинга сегментов - utils::cppNamespacePath
-/// (общая с печатью типов).
-using utils::cppNamespacePath;
-
-/// C++-only имя (namespace/template), несовместимое с C-сцеплением экспорта: `std::string`,
-/// `Foo<T>`. ЕДИНЫЙ предикат для функции и переменной (`@[export]`/`@[link]` с `extern "C"`).
-[[nodiscard]] inline bool requiresCppLinkage(std::string_view cppTypeName) noexcept {
-    return cppTypeName.find('<') != std::string_view::npos || cppTypeName.find("::") != std::string_view::npos;
-}
-
 /// Открытие C++-namespace-сегмента. `inlineForm` — определение продолжается на той же строке
 /// (`namespace ns { `, напр. определение функции/метода), иначе сегмент открывается со своей
 /// строки (`namespace ns {\n`, напр. класс/переменная). ЕДИНАЯ точка форматирования.
@@ -429,8 +372,8 @@ inline std::string cppGnuAttr(const CppAttrSource& src, std::string_view name, s
 }
 
 /// [[gnu::visibility("default")]]. Принудительная default-видимость экспортируемого символа:
-/// при глобальном `-fvisibility=hidden` `@[export]` обязан публиковать символ (эмитится
-/// кодогеном, если явный `@[visibility]` не задан). См. `@[export]` в decl_func/decl_var.
+/// при глобальном `-fvisibility=hidden` `@[export@]` обязан публиковать символ (эмитится
+/// кодогеном, если явный `@[visibility@]` не задан). См. `@[export@]` в decl_func/decl_var.
 [[nodiscard]] inline std::string cppDefaultVisibilityAttr() {
     return "[[gnu::visibility(\"default\")]] ";
 }
@@ -555,6 +498,20 @@ inline std::string cppGnuAttrAligned(const CppAttrSource& src) {
     return out;
 }
 
+/// Атрибуты перечислителя CPlain-`:Enum` (позиция ПОСЛЕ имени): только применимые к C++
+/// enumerator (deprecated/maybe_unused/unused/visibility/aligned); `section`/`used` — свойства
+/// переменной и на перечислителе невыразимы (семантика диагностирует `-Wenum-member-attr`).
+[[nodiscard]] inline std::string cppEnumMemberAttrPrefix(const AttrPool& pool, const AstNodeAttr& node) {
+    const CppAttrSource src{&pool, &node};
+    std::string out;
+    out += cppStdAttr(src, attr::Deprecated, "deprecated");
+    out += cppStdAttr(src, attr::MaybeUnused, "maybe_unused");
+    out += cppGnuAttr(src, attr::Unused, "unused");
+    out += cppGnuAttrString(src, attr::Visibility, "visibility");
+    out += cppGnuAttrAligned(src);
+    return out;
+}
+
 /// Атрибут, который C++ принимает только на ОПРЕДЕЛЕНИИ static-члена (`[[gnu::used]]`):
 /// на не-определяющей декларации clang игнорирует его (warning-as-error).
 [[nodiscard]] inline std::string cppMemberDefinitionAttrPrefix(const AttrPool& pool, const AstNodeAttr& node) {
@@ -577,7 +534,7 @@ inline std::string cppGnuAttrAligned(const CppAttrSource& src) {
     return {};
 }
 
-/// Ветвь `if`: `if constexpr (cond)` — присутствие `@[comptime]` помечает compile-time ветвь
+/// Ветвь `if`: `if constexpr (cond)` — присутствие `@[comptime@]` помечает compile-time ветвь
 /// (невыбранная ветвь отбрасывается до типовой проверки и кодогена, как в C++ `if constexpr`).
 [[nodiscard]] inline std::string cppIfConstexpr(const AttrPool& pool, const AstNodeAttr& node) {
     const CppAttrSource src{&pool, &node};
@@ -603,7 +560,7 @@ struct CppBase {
     /// true — имя базиса печатается БЕЗ спецификатора доступа (рантайм-базис `trust::Enum<...>`:
     /// наследование всегда публичное, `public` избыточен).
     bool omitAccessKeyword = false;
-    /// true — виртуальное наследование C++ (`@[virtual]` перед базой): печатается `virtual public Base`.
+    /// true — виртуальное наследование C++ (`@[virtual@]` перед базой): печатается `virtual public Base`.
     bool isVirtual = false;
 };
 
@@ -618,7 +575,8 @@ struct CppClassFrame {
 };
 
 [[nodiscard]] inline CppClassFrame cppClassFrame(std::string_view keyword, std::string_view templateHeader, const std::vector<std::string>& namespaces,
-                                                 std::string_view attributes, std::string_view className, const std::vector<CppBase>& bases) {
+                                                 std::string_view attributes, std::string_view className, const std::vector<CppBase>& bases,
+                                                 bool isFinal = false) {
     CppClassFrame frame;
     for (const std::string& ns : namespaces) {
         frame.open += "namespace " + ns + " {\n";
@@ -632,6 +590,9 @@ struct CppClassFrame {
     frame.open += attributes;
     frame.nameOffset = static_cast<uint32_t>(frame.open.size());
     frame.open += className;
+    if (isFinal) {
+        frame.open += " final";
+    }
     if (!bases.empty()) {
         frame.open += " : ";
         for (std::size_t i = 0; i < bases.size(); ++i) {
@@ -683,8 +644,8 @@ enum class CppEntityKind : uint8_t {
 /// только ОДИН сегмент: квалифицированное имя разбирается здесь (иначе `ns::x` был бы экранирован).
 /// Модуль в имя НЕ входит: изоляция одноимённых экспортов разных модулей - ответственность
 /// программиста через области имён `ns:: { ... }` (ABI полностью совместим с C++).
-inline std::string cppName(std::string_view trustName, CppEntityKind kind) {
-    // C++-написание оператора — целевой кодек контракта цели (R37): здесь только не-операторы.
+inline std::string cppName(const TypeReadModel& reg, std::string_view trustName, CppEntityKind kind) {
+    // C++-написание оператора — целевой кодек контракта цели ([target.facts-owner]): здесь только не-операторы.
     EXPECT(kind != CppEntityKind::kOperator && "cppName: operator spelling belongs to the target contract (CppEmitContext::cppName)");
     if (kind == CppEntityKind::kEntry) {
         return std::string(trustName);
@@ -695,7 +656,7 @@ inline std::string cppName(std::string_view trustName, CppEntityKind kind) {
     if (kind == CppEntityKind::kField) {
         return utils::cppIdent(bare);
     }
-    return utils::qualifiedCppName(bare);
+    return qualifiedCppName(reg, bare);
 }
 
 /// ЕДИНЫЙ кодек C++-имени аксессора default-аргумента: детерминирован от `(DeclId, slot)`.
@@ -705,6 +666,31 @@ inline std::string cppName(std::string_view trustName, CppEntityKind kind) {
 [[nodiscard]] inline std::string defaultAccessorName(DeclId decl, std::uint32_t slot) {
     EXPECT(decl.isValid() && "default accessor requires a declaration identity");
     return "trust_default_" + std::to_string(decl.ownerHash()) + "_" + std::to_string(decl.ordinal()) + "_" + std::to_string(slot);
+}
+
+/// Тип вложен в тело класса/record-владельца (последний сегмент namespacePath — TypeScope).
+[[nodiscard]] inline bool isNestedTypeInOwner(const TypeReadModel& reg, TypeId id) noexcept {
+    const auto& roles = reg.store().scopeRoles(reg.store().desugaredTypeId(id));
+    return !roles.empty() && roles.back() == TypeScopeRole::kTypeScope;
+}
+
+/// Имя синтетического helper-метода перечисления (`count`/`fromName`/`fromValue`).
+[[nodiscard]] inline bool isEnumHelperMethodName(std::string_view name) noexcept {
+    return name == enum_helper::Count || name == enum_helper::FromName || name == enum_helper::FromValue;
+}
+
+/// C++-имя helper-функции C-представления перечисления (`count`/`fromName`/`fromValue`):
+/// верхний уровень — свободная функция в области имени enum (`<EnumCpp>$::<helper>`), вложенный —
+/// статический член класса-владельца (`<OwnerCpp>::<EnumShort>_<helper>`).
+[[nodiscard]] inline std::string cEnumHelperCpp(const std::string& enumCpp, bool nested, std::string_view helperName) {
+    if (!nested) {
+        return enumCpp + "$::" + std::string(helperName);
+    }
+    const std::size_t sep = enumCpp.rfind("::");
+    EXPECT(sep != std::string::npos && "nested enum C++ name must be qualified");
+    const std::string owner = enumCpp.substr(0, sep);
+    const std::string shortName = enumCpp.substr(sep + 2);
+    return owner + "::" + shortName + "_" + std::string(helperName);
 }
 
 } // namespace trust

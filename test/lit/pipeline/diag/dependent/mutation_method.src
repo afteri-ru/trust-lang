@@ -6,6 +6,6 @@
     a := [1, 2, 3,];
     it : IterRandomAccess<Int32> := IterRandomAccess(a);
     a.push_back(4);
-    @return 0;
+    return 0;
 }
 # CHECK: error: cannot change the owner 'a' while dependent variable(s) 'it' are alive

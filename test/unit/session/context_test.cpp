@@ -699,7 +699,7 @@ TEST(ContextTest, MacroDocsAreInternedInRunPoolAndLiveWithContext) {
     EXPECT_NE(doc->find("durable macro doc"), std::string_view::npos);
 }
 
-// Два последовательных прогона в одном процессе не разделяют мутабельное состояние доков (E9/R1).
+// Два последовательных прогона в одном процессе не разделяют мутабельное состояние доков ([pipeline.process-owner]/[fact.owner]).
 TEST(ContextTest, MacroDocsDoNotLeakBetweenRuns) {
     {
         Context first;

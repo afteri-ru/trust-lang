@@ -5,6 +5,6 @@
 
 first(s: StrChar): Int64 := {
     $p := s.data();
-    @return :Int64($p[0]);
+    return :Int64($p[0]);
 };
 # CHECK: (p)[0]

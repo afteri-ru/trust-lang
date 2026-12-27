@@ -5,12 +5,12 @@
 # решаются независимо (T1/T2). Ранее любой неконкретный аргумент снимал решение всей функции.
 \std();
 
-pick(x, y):Int32 := { @return 0; };
+pick(x, y):Int32 := { return 0; };
 
 @main():Int32 := {
     a : Any := :Int8(1);
     @print("{} {}\n", pick(:Int8(2), a), pick(:Int8(3), :Float64(1.5)));
-    @return 0;
+    return 0;
 }
 # GEN: int32_t pick(int8_t x, trust::Any y)
 # CHECK: 0 0

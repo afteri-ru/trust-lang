@@ -6,12 +6,12 @@
 \std();
 
 <N:Int32> getn(): Int32 := {
-    @return N;
+    return N;
 };
 
 @main(): Int32 := {
     a : Int32 := :getn<5>();
-    @return a;
+    return a;
 };
 # CHECK: template <int32_t N>
 # CHECK: getn<5>()

@@ -5,7 +5,7 @@
 \std();
 @main() := {
     @print("{} {}\n", true, false);
-    @return 0;
+    return 0;
 };
 # Логические литералы эмитятся как `true`/`false` (тип bool) → печатаются `true false`.
 

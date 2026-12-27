@@ -6,7 +6,7 @@
 \std();
 @main() := {
     x : Int32 := 1;
-    f := [x]() : Int32 { x = x + 1; @return x; };
+    f := [x]() : Int32 { x = x + 1; return x; };
     a := f();
     b := f();
     @print("{},{},{}\n", x, a, b);

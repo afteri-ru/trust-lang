@@ -3,12 +3,12 @@
 # Рекурсия: неподвижная точка сходится; тело не обращается к глобальному состоянию и не бросает
 # (беззнаковая арифметика без рантайм-проверок), поэтому функция получает func_const.
 count(n: UInt32): UInt32 := {
-    @if(n == 0) {
-        @return 0;
+    if(n == 0) {
+        return 0;
     };
-    @return count(n - 1);
+    return count(n - 1);
 };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: __attribute__((const)) uint32_t count(uint32_t n)

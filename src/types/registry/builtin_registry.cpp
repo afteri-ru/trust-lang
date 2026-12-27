@@ -26,6 +26,16 @@ TypeId abstractBuiltinOfType(const TypeStore& store, TypeId id) noexcept {
 
 TypeId memberOwnerBuiltinOf(const TypeStore& store, TypeId id) noexcept {
     const TypeId canonical = store.desugaredTypeId(id);
+    // Handle-API видов ссылок: методы ссылочной обёртки принадлежат builtin-маркеру вида
+    // (`shared<T>`/`shared<T,Policy>` → SharedHandle, `weak<...>` → WeakHandle). Политика
+    // в маппинг не входит: контракт handle-API единый для всех backend'ов (REFType.md §10 L2).
+    const std::optional<RefType> refKind = typeRefOf(canonical);
+    if (refKind == RefType::kShared) {
+        return store.builtinIdByName(type::SharedHandle);
+    }
+    if (refKind == RefType::kWeak) {
+        return store.builtinIdByName(type::WeakHandle);
+    }
     const TypeId abstractOwner = abstractBuiltinOfType(store, canonical);
     if (abstractOwner != INVALID_TYPE_ID) {
         return abstractOwner;

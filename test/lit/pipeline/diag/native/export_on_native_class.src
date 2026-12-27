@@ -6,5 +6,5 @@
 MyStr ::- %std::string {
     size(): UInt64 := ...;
 };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: does not apply to a type

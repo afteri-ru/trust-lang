@@ -6,10 +6,11 @@
 # границы, отрицательный индекс от конца), остальные члены — forward-формы (`:= ...`).
 
 @[include("@trust/sequence_access.hpp")@]
-@[cpp_std("c++11")@]
 @[dependent@]
 <Elem> TSeqView ::- %trust::TSeqView<Elem> {
     .size^(): UInt64 := ...;
     .empty^(): Bool := ...;
+    @[dependent@]
+    .data^(): @[reftype("ptr")@] Elem^ := ...;
     _getitem_(i: Int64): Elem := %seq_at ...;
 };

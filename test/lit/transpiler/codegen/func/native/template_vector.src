@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Импорт нативного C++-шаблона `<vector>` — как у строк: `vector`/`std::vector` — квалифицированные
-# алиасы builtin `:Vector` (`.src`, R57); интерфейс/эмиссия ЕДИНЫЕ, литерал коэрцируется к цели.
+# алиасы builtin `:Vector` (`.src`, [naming.generic-vs-concrete]); интерфейс/эмиссия ЕДИНЫЕ, литерал коэрцируется к цели.
 \std();
 \\stdcpp\vector();
 

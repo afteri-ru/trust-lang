@@ -5,11 +5,11 @@
 \exceptions();
 
 @classify(o:std::exception):Bool := {
-  @return o ~ :Error;
+  return o ~ :Error;
 };
 
 @main():Int32 := {
-  @return 0;
+  return 0;
 }
 
 # CHECK: #include "stdlib/type_match.hpp"

@@ -5,6 +5,6 @@
 # (иначе языковая поверхность зависела бы от загружаемых файлов).
 
 @@ true @@@@;
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: error: macro group 'true' is defined in the DSL base scope; a file cannot remove it

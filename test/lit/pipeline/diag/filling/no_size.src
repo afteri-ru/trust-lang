@@ -5,7 +5,7 @@
 @main() := {
     v := [2, ... 42 ...,];
     w := :Array(1, ... 2 ...);
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: FILLING '... expr ...' requires a known number of positions (specify the array size or the callee signature)

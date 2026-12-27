@@ -241,7 +241,7 @@ TermPtr Macro::EvalOpMacros(TermPtr& term) {
         } catch (const ice::InternalCompilerError&) {
             throw; // ICE уже опубликован каналом: best-effort метаданные не должны его глотать
         } catch (const FatalError&) {
-            throw; // Fatal опубликован единой моделью (R31)
+            throw; // Fatal опубликован единой моделью ([diag.single-model])
         } catch (const std::exception& e) {
             // Метаданные для LSP (имя/класс/коллбек) — best-effort, но ошибка не теряется.
             m_ctx.diag().report(Severity::Warning, macro->m_mapperRange, syntax::DiagId::MacroMetadataError, "macro registration metadata error: {}", e.what());
@@ -719,13 +719,17 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
                        t->m_mapperRange.end <= call_range.end;
             };
 
-            // Назначает диапазоны токенам раскрытого тела: только первый и последний вставляемые
-            // токены получают range вызова (место использования в исходнике); промежуточные -
-            // invalid (не регистрируются в source-map). Правило применяется ко ВСЕМ токенам,
-            // включая реальные аргументы: они НЕ сохраняют точную позицию сайта вызова, т.к. тело
-            // макроса может переставлять аргументы (`@$cm = @$cd` при обратном порядке аргументов
-            // на сайте вызова даёт begin > end в ASSIGN). Токены предопределённых макросов
-            // (напр. @_MODULE_NAME_) получают range сайта вызова (граница или промежуточный).
+            // Диапазоны токенов раскрытого тела: первый и последний вставляемые токены получают
+            // range вызова; реальные пользовательские аргументы (in_call_range) СОХРАНЯЮТ свою
+            // исходную позицию ([diag.expansion-provenance]: диагностика внутри аргумента несёт место использования);
+            // остальные токены шаблона DSL-определения — invalid (не регистрируются в source-map).
+            // Диапазон transfer-оператора (`%| ... |%`) строится от TRANSFER_BEGIN: именно он
+            // становится range-носителем JumpStmt. Без call_range клик по `return`/`throw`
+            // остаётся без source-map mapping (keyword-макрос раскрывается в несколько токенов).
+            auto isTransferCarrier = [](const TermPtr& t) {
+                return t && (t->getTermID() == TermID::TRANSFER_BEGIN || t->getTermID() == TermID::TRANSFER_RETHROW ||
+                             t->getTermID() == TermID::TRANSFER_BREAK || t->getTermID() == TermID::TRANSFER_CONTINUE);
+            };
             auto assign_call_site_ranges = [&](SequenceType& block) {
                 const size_t n = block.size();
                 for (size_t i = 0; i < n; ++i) {
@@ -733,7 +737,10 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
                     if (!t) {
                         continue;
                     }
-                    if (callRangeValid && (i == 0 || i == n - 1)) {
+                    if (in_call_range(t)) {
+                        continue; // пользовательский аргумент — сохраняем точную позицию сайта вызова
+                    }
+                    if (callRangeValid && (i == 0 || i == n - 1 || isTransferCarrier(t))) {
                         t->m_mapperRange = call_range;
                     } else {
                         t->m_mapperRange = {};
@@ -745,7 +752,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
                 parser.m_ctx.source().addMacroMapping(call_range, {def_range.begin, def_range.end});
             }
 
-            // Сохраняем m_docs токена-вызова (напр. `@func`) ДО erase: после раскрытия вложенного
+            // Сохраняем m_docs токена-вызова (напр. `func`) ДО erase: после раскрытия вложенного
             // макроса перенесём их на первый термин раскрытия, чтобы документирующий комментарий
             // макроса (`## expanded macro ...`) дошёл до итогового терма-объявления.
             std::vector<TermPtr> callDocs;
@@ -758,7 +765,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
 
             parser.m_macro_analisys_buff.erase(parser.m_macro_analisys_buff.begin(), parser.m_macro_analisys_buff.begin() + size_remove);
 
-            // Цепочка раскрытия (R50) — не RAII-стек: диагностики тела выдаются после раскрытия, а пара
+            // Цепочка раскрытия ([diag.expansion-provenance]) — не RAII-стек: диагностики тела выдаются после раскрытия, а пара
             // `use → definition` (`addMacroMapping`) читается в DiagnosticEngine::emitUser().
 
             SequenceType macro_block;
@@ -771,7 +778,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             }
 
             // Переносим m_docs токена-вызова на первый термин раскрытия (цепочка вложенных
-            // макросов: @primeFn -> @func -> терм-объявление). Если в раскрытии есть оператор
+            // макросов: @primeFn -> func -> терм-объявление). Если в раскрытии есть оператор
             // присваивания `:=` (CREATE_NAME) или `=` (ASSIGN), m_docs кладём на него: в правиле
             // assign_seq результат = сам оператор (`:=`), поэтому док дойдёт до терма-объявления;
             // иначе - на первый термин.
@@ -817,7 +824,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             // term_to_ast превратит m_docs объявляющего термина в AstNodeBase::documentation.
             // Текст: описание макроса (если есть) + `## expanded macro '<имя>' defined at <файл>:<строка>`
             // (локация определения макроса - def_range). Перенос m_docs через вложенные макросы
-            // (@func) реализован в expandMacros/parser (см. макрос `func` в dsl).
+            // (func) реализован в expandMacros/parser (см. макрос `func` в dsl).
             if (multiline && !macro_block.empty()) {
                 std::string desc;
                 if (!macro_done->m_sequence.empty() && !macro_done->m_sequence.front()->m_docs.empty()) {
@@ -866,6 +873,12 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             }
 
             const std::string call_name = parser.m_macro_analisys_buff[0]->toString();
+            if (call_name == "case" || call_name == "default") {
+                // Ветви `switch` — единая адресная диагностика braced-формы вместо каскада
+                // «macro does not match any pattern» на каждую ветвь.
+                parser.m_ctx.diag().reportError(trust::syntax::ErrorId::SwitchBranchSyntax, parser.m_macro_analisys_buff[0]->m_mapperRange);
+                return ExpandMacroResult::Break;
+            }
             const std::string exp_str = (best.expected.empty() || best.expected == "@@") ? "end of pattern" : "'" + best.expected + "'";
             const std::string found_str = (best.found.empty() || best.found.rfind("@@", 0) == 0) ? "end of input" : "'" + best.found + "'";
             std::string msg = "macro '" + call_name +

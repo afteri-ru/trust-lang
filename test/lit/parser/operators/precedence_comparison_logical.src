@@ -10,8 +10,8 @@
     a:Char := :Char(10);
     b:Char := :Char(12);
     ok:Bool := a == :Char(10) || b == :Char(12);
-    @if(ok) { @print("prec_ok\n"); } @else { @print("prec_bad\n"); };
-    @return 0;
+    if(ok) { @print("prec_ok\n"); } else { @print("prec_bad\n"); };
+    return 0;
 }
 
 # GEN: precedence_comparison_logical_main_(

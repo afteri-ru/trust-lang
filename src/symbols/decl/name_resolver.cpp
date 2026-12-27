@@ -2,6 +2,8 @@
 
 #include "location/namespace_alias.hpp"
 #include "symbols/decl/decl_registry.hpp"
+#include "symbols/decl_binders.hpp"
+#include "symbols/scope_path.hpp"
 #include "ast/ast_nodes.hpp"
 #include "types/names.hpp"
 #include "utils/error.hpp"
@@ -9,6 +11,8 @@
 #include "utils/strings.hpp"
 
 #include <algorithm>
+#include <string>
+#include <vector>
 
 namespace trust {
 
@@ -25,26 +29,31 @@ bool isEntryOfModule(const StorageKey& key, ModuleIndex module) noexcept {
 
 } // namespace
 
-void ensureOverloadView(Symbol& symbol, std::string_view namespacePath) {
+void ensureOverloadView(Symbol& symbol, std::string_view namespacePath, CallableRegistry& callables) {
     if (symbol.overloads.empty() && symbol.decl != nullptr && symbol.decl->is<FuncDecl>()) {
-        symbol.overloads.push_back(SymbolOverload{symbol.type.getTypeId(), CallableParamInfo{}, symbol.decl, internText(namespacePath)});
-    }
-    for (SymbolOverload& overload : symbol.overloads) {
-        if (overload.namespacePath.empty()) {
-            overload.namespacePath = internText(namespacePath);
+        const DeclId id = declarationIdOf(*symbol.decl);
+        EXPECT(id.isValid() &&
+               "ensureOverloadView: function symbol declaration has no DeclId ([identity.declaration-determinism]/[call.single-entity-and-axes])");
+        if (!callables.contains(id)) {
+            callables.add(callableOverloadOfDecl(symbol.decl, symbol.type.getTypeId(), CallableParamInfo{}, internText(namespacePath)));
         }
+        symbol.overloads.push_back(id);
+    }
+    for (const CallableId id : symbol.overloads) {
+        callables.setNamespacePathIfEmpty(id, internText(namespacePath));
     }
 }
 
 NameResolver::NameResolver(ScopeStack& scopes, AliasRegistry& aliases, ModuleSurface& surface, ImportSiteRegistry& imports, ModuleContext& module,
-                           SymbolArena& arena, const StorageKeyFactory& keys)
+                           SymbolArena& arena, const StorageKeyFactory& keys, CallableRegistry* callables)
 : m_scopes(&scopes)
 , m_aliases(&aliases)
 , m_surface(&surface)
 , m_imports(&imports)
 , m_module(&module)
 , m_arena(&arena)
-, m_keys(&keys) {
+, m_keys(&keys)
+, m_callables(callables) {
 }
 
 void NameResolver::rebind(ScopeStack& scopes, AliasRegistry& aliases, ModuleSurface& surface, ImportSiteRegistry& imports, ModuleContext& module,
@@ -62,8 +71,8 @@ bool NameResolver::isSiteActive(const ImportSite& site) const {
     if (site.scopeRange.isInvalid()) {
         return true; // сайт уровня файла/модуля действует на всей территории модуля
     }
-    for (std::size_t i = 0; i < m_scopes->depth(); ++i) {
-        const Scope& scope = m_scopes->at(i);
+    for (std::size_t i = 0; i < m_scopes->lookupDepth(); ++i) {
+        const Scope& scope = m_scopes->lookupAt(i);
         if (scope.creator != nullptr && !scope.creator->range().isInvalid() && scope.creator->range().begin.asPacked() == site.scopeRange.begin.asPacked()) {
             return true;
         }
@@ -103,9 +112,9 @@ Symbol* NameResolver::findKeyWithDecl(const StorageKey& key, const AstNodeBase* 
     if (decl == nullptr) {
         return nullptr;
     }
-    for (std::size_t i = m_scopes->depth(); i-- > 0;) {
-        auto found = m_scopes->at(i).symbols.find(key);
-        if (found == m_scopes->at(i).symbols.end()) {
+    for (std::size_t i = m_scopes->lookupDepth(); i-- > 0;) {
+        auto found = m_scopes->lookupAt(i).symbols.find(key);
+        if (found == m_scopes->lookupAt(i).symbols.end()) {
             continue;
         }
         // Ключ занят ДРУГИМ объявлением (локальная/иная сущность с тем же spelling):
@@ -133,9 +142,9 @@ Symbol* NameResolver::findExportedMutable(ModuleIndex module, std::string_view q
     // Идентичность модуля: ключ уникален, локальное имя ссылку не затеняет.
     const StorageKey identity = moduleExportKey(module, nsPath, name);
     Symbol* sym = nullptr;
-    for (std::size_t i = m_scopes->depth(); i-- > 0;) {
-        auto found = m_scopes->at(i).symbols.find(identity);
-        if (found != m_scopes->at(i).symbols.end()) {
+    for (std::size_t i = m_scopes->lookupDepth(); i-- > 0;) {
+        auto found = m_scopes->lookupAt(i).symbols.find(identity);
+        if (found != m_scopes->lookupAt(i).symbols.end()) {
             sym = &found->second;
             break;
         }
@@ -199,9 +208,9 @@ Symbol* NameResolver::findExportedMutable(ModuleIndex module, std::string_view q
     // File-private (`__::`) объявление видно только СВОЕМУ модулю.
     if (module == m_module->currentModule()) {
         const StorageKey privateKey = moduleKey(module, nsPath, name, /*importHidden=*/false);
-        for (std::size_t i = m_scopes->depth(); i-- > 0;) {
-            auto found = m_scopes->at(i).symbols.find(privateKey);
-            if (found != m_scopes->at(i).symbols.end()) {
+        for (std::size_t i = m_scopes->lookupDepth(); i-- > 0;) {
+            auto found = m_scopes->lookupAt(i).symbols.find(privateKey);
+            if (found != m_scopes->lookupAt(i).symbols.end()) {
                 return &found->second;
             }
         }
@@ -221,10 +230,10 @@ Symbol* lookupInScope(Scope& scope, const StorageKey& key) {
 
 Symbol* NameResolver::resolveImpl(std::string_view name, bool materialize) const {
     // Namespace-алиас: самый ДЛИННЫЙ привязанный префикс в ближайшем скоупе (вложенные алиасы).
-    for (std::size_t i = m_scopes->depth(); i-- > 0;) {
+    for (std::size_t i = m_scopes->lookupDepth(); i-- > 0;) {
         const NamespaceAliasRecord* best = nullptr;
         std::string_view bestRest;
-        for (const std::size_t ref : m_scopes->at(i).aliasRefs) {
+        for (const std::size_t ref : m_scopes->lookupAt(i).aliasRefs) {
             const NamespaceAliasRecord& alias = m_aliases->aliasAt(ref);
             if (alias.owner != m_module->currentModule()) {
                 continue; // алиас другого модуля (перенесённый из его тела) не виден
@@ -246,7 +255,8 @@ Symbol* NameResolver::resolveImpl(std::string_view name, bool materialize) const
         if (best->targetModule.isValid()) {
             if (Symbol* found = findExportedMutable(best->targetModule, qualified, ResolveOptions{.viaAlias = true})) {
                 if (materialize) {
-                    ensureOverloadView(*found, utils::namespacePathOf(qualified));
+                    EXPECT(m_callables != nullptr && "NameResolver: callable registry is not injected");
+                    ensureOverloadView(*found, utils::namespacePathOf(qualified), *m_callables);
                 }
                 return found;
             }
@@ -261,8 +271,8 @@ Symbol* NameResolver::resolveImpl(std::string_view name, bool materialize) const
 Symbol* NameResolver::resolveImplNoAlias(std::string_view name, bool materialize) const {
     // Плоский ключ (exported, без namespace-пути) — ключ локальных объявлений и flat-экспорта.
     const StorageKey flat = exportedKeyOf(name);
-    for (std::size_t i = m_scopes->depth(); i-- > 0;) {
-        Scope& scope = m_scopes->at(i);
+    for (std::size_t i = m_scopes->lookupDepth(); i-- > 0;) {
+        Scope& scope = m_scopes->lookupAt(i);
         // Модульный уровень: видимость имени определяется ключом — private текущего модуля,
         // import-hidden (file-local) и плоский экспорт.
         if (scope.kind == ScopeKind::ModuleRoot) {
@@ -293,6 +303,83 @@ Symbol* NameResolver::resolveImplNoAlias(std::string_view name, bool materialize
             return found;
         }
     }
+    // Квалифицированное имя `Ns::f` внутри активного namespace-блока `Ns:: { ... }`:
+    // объявления блока ещё не перенесены в корневой скоуп (перенос — на выходе из блока), но
+    // видимы относительно охватывающей области имён (как в C++: declaration visible в namespace).
+    if (utils::isQualifiedName(name)) {
+        const std::string_view requestedPrefix = utils::namespacePathOf(name);
+        const std::string_view shortName = utils::shortNameOf(name);
+        if (!requestedPrefix.empty() && !shortName.empty()) {
+            struct NamespaceScopeRef {
+                std::string path;
+                std::size_t scopeIndex;
+            };
+            std::vector<NamespaceScopeRef> namespaces;
+            std::string cumulative;
+            for (std::size_t i = 0; i < m_scopes->lookupDepth(); ++i) {
+                const Scope& scope = m_scopes->lookupAt(i);
+                const AstNodeBase* creator = scope.creator;
+                if (creator == nullptr || creator->kind() != ParserToken::Kind::ScopeBlock) {
+                    continue;
+                }
+                const auto& sb = static_cast<const ScopeBlock&>(*creator);
+                if (sb.isModuleInterface() || !sb.isNamespaceScope() || sb.is_hidden()) {
+                    continue;
+                }
+                const std::string_view text = sb.text();
+                const bool isCodeBlock = text.empty() || text == "{" || text == "::";
+                const bool isLabel = !isCodeBlock && text.find("::") == std::string_view::npos;
+                if (isCodeBlock || isLabel) {
+                    continue;
+                }
+                for (const std::string_view seg : namespaceSegmentsOf(text)) {
+                    if (seg.empty()) {
+                        continue;
+                    }
+                    if (!cumulative.empty()) {
+                        cumulative += "::";
+                    }
+                    cumulative.append(seg);
+                }
+                namespaces.push_back(NamespaceScopeRef{cumulative, i});
+            }
+            const auto matchesRequestedPrefix = [&](const std::string& path) {
+                if (path == requestedPrefix) {
+                    return true;
+                }
+                if (path.size() <= requestedPrefix.size() + 2) {
+                    return false;
+                }
+                return path.compare(path.size() - requestedPrefix.size() - 2, 2, "::") == 0 &&
+                       path.compare(path.size() - requestedPrefix.size(), requestedPrefix.size(), requestedPrefix) == 0;
+            };
+            for (auto it = namespaces.rbegin(); it != namespaces.rend(); ++it) {
+                if (!matchesRequestedPrefix(it->path)) {
+                    continue;
+                }
+                Scope& scope = m_scopes->at(it->scopeIndex);
+                for (const StorageKey& key : m_keys->variants(m_module->currentModule(), shortName)) {
+                    if (scope.ambiguous.count(key) != 0) {
+                        if (Symbol* merged = mergeAmbiguousCallables(scope, key)) {
+                            if (materialize) {
+                                EXPECT(m_callables != nullptr && "NameResolver: callable registry is not injected");
+                                ensureOverloadView(*merged, utils::namespacePathOf(name), *m_callables);
+                            }
+                            return merged;
+                        }
+                        continue;
+                    }
+                    if (Symbol* found = lookupInScope(scope, key)) {
+                        if (materialize) {
+                            EXPECT(m_callables != nullptr && "NameResolver: callable registry is not injected");
+                            ensureOverloadView(*found, utils::namespacePathOf(name), *m_callables);
+                        }
+                        return found;
+                    }
+                }
+            }
+        }
+    }
     return nullptr;
 }
 
@@ -306,9 +393,9 @@ Symbol* NameResolver::resolveBinding(std::string_view name) const {
 
 const std::vector<ModuleIndex>* NameResolver::ambiguousModules(std::string_view name) const {
     const StorageKey flat = exportedKeyOf(name);
-    for (std::size_t i = m_scopes->depth(); i-- > 0;) {
-        const auto it = m_scopes->at(i).ambiguous.find(flat);
-        if (it != m_scopes->at(i).ambiguous.end()) {
+    for (std::size_t i = m_scopes->lookupDepth(); i-- > 0;) {
+        const auto it = m_scopes->lookupAt(i).ambiguous.find(flat);
+        if (it != m_scopes->lookupAt(i).ambiguous.end()) {
             return &it->second.modules;
         }
     }
@@ -317,8 +404,8 @@ const std::vector<ModuleIndex>* NameResolver::ambiguousModules(std::string_view 
 
 UsingResolveResult NameResolver::resolveUsing(std::string_view name) const {
     UsingResolveResult result;
-    for (std::size_t i = m_scopes->depth(); i-- > 0;) {
-        Scope& scope = m_scopes->at(i);
+    for (std::size_t i = m_scopes->lookupDepth(); i-- > 0;) {
+        Scope& scope = m_scopes->lookupAt(i);
         if (scope.usingRefs.empty()) {
             continue;
         }
@@ -344,7 +431,8 @@ UsingResolveResult NameResolver::resolveUsing(std::string_view name) const {
         }
         // Несколько целей в ОДНОМ скоупе: callable-наборы сливаются, выбор — по аргументам.
         std::vector<const Symbol*> candidates(hits.begin(), hits.end());
-        Symbol* merged = mergeCallableCandidates(candidates, /*rejectDuplicateSignatures=*/false, *m_arena);
+        EXPECT(m_callables != nullptr && "NameResolver: callable registry is not injected");
+        Symbol* merged = mergeCallableCandidates(candidates, /*rejectDuplicateSignatures=*/false, *m_arena, *m_callables);
         if (merged == nullptr) {
             result.ambiguous = true;
             return result;
@@ -370,7 +458,8 @@ Symbol* NameResolver::mergeAmbiguousCallables(const Scope& scope, const StorageK
         }
         candidates.push_back(candidate);
     }
-    return mergeCallableCandidates(candidates, /*rejectDuplicateSignatures=*/true, *m_arena);
+    EXPECT(m_callables != nullptr && "NameResolver: callable registry is not injected");
+    return mergeCallableCandidates(candidates, /*rejectDuplicateSignatures=*/true, *m_arena, *m_callables);
 }
 
 } // namespace trust

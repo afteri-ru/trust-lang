@@ -1,291 +1,178 @@
 ---
-title: Classes
+title: Classes and structures
 weight: 5
 tags: [types, oop, collections]
+description: Classes, structures, inheritance and C++ interop
 ---
 
-The data type `:Class` is similar to a dictionary, but all its fields must have names (access to properties by
-index is also possible). When creating an instance of a class, a new type is created that copies the properties and
-methods of all parents. Unlike a dictionary, the set of fields of a class is determined at compile time
-and can only be extended relative to the parent types.
+The compound types `:Struct` and `:Class` describe data types with named fields and methods.
+The set of fields is fixed at compile time and can be extended in descendants.
+Both types are generated as a C++ `struct`, but `:Struct` is checked for triviality (POD),
+whereas `:Class` may contain virtual functions and non-trivial data types.
 
-**Status:** the basic `:Struct` (strictly POD) and `:Class` (inheritance) are implemented, generated in C++ as
-`struct`; virtual methods `@[virtual@]`/`@[override@]`, user constructors and destructors are implemented.
-Static members (`Type::Name`, `@::`). Template operators are in the backlog. Of the "object-oriented" types, the enumerations
-`:Enum`, the variants `:Variant` and the tuples `:Tuple` are also implemented (see [Dictionaries and sets](dicts/)), as well as
-the forward declaration of native C++ classes (`String ::- %std::string { ... };` — see
-[Native types](native/)) and user **template classes** (`<T> :Box ::= :Class{...}` — see
-[Generic programming](generics/#class-template)). The current implementation boundaries — in
-[Implementation status](../status/).
+## Brief {#brief}
 
-The declaration of `:Struct`/`:Class` — via `::=` with a body whose members are specified by the operator `:=`
-(`Name ::= :Base{ ... };`):
+- type declaration — `Name ::= :Class{ ... };`, its members — by the `:=` operator;
+- fields and methods can be `public`/`protected`/`private` (the markers `::`, `_::`, `__::`);
+- inheritance, virtual methods and operator overloading are supported;
+- a class can be extended with new methods without [changing the source definition](/en/docs/types/native/#native-class-member-impl);
+- the generated C++ `struct` is directly available to C++ code, and native C++ classes — to TrustLang code (C++ ABI).
 
-```python
-Point ::= :Struct{ x:Int32 := _; y:Int32 := _; };      # strictly POD; fields WITHOUT a value (`:= _`)
-Animal ::= :Class{ name:Int32 := 0; speak():Int32 := { ... }; };  # Class: default is allowed
-Dog ::= :Animal{ age:Int32 := _; };                    # inheritance (Class)
-Iface ::= :Class ...;                                  # forward declaration (form without a body)
-```
+## Minimal example {#example}
 
-Both types are generated as a C++ `struct` (members are public by default); `:Struct` additionally gets a
-`static_assert` for POD (`std::is_trivial_v && std::is_standard_layout_v`). The C++ access of
-methods and fields is set by **standalone markers** in the class body (see
-[Member access](#member-visibility)). A leading `_`/`__` in a member NAME stays a naming
-convention (it affects autocompletion) and no longer restricts access. A bare member name (`obj.field`,
-`obj.method()`) is transferred into a direct access to the `struct` member. An instance member can be
-declared with a leading dot sigil (`.field:Int32 := 0;`, `.method():T := ...;`): the dot is an instance-member
-marker and protects the name from macro substitution. Field access requires an explicit object (`c.field`);
-`.field` without an object is an error (access to the "current object" is not implemented).
-
-### Inheritance access {#inheritance-access}
-
-In the parent class list, the inheritance access is specified by a **standalone marker** — an ordinary
-list element that applies to ALL subsequent bases until the next switch (the enumeration order is kept):
-
-| Marker | C++ | Macro |
-|---|---|---|
-| `::` | `public` | `public` |
-| `_::` | `protected` | `protected` |
-| `__::` | `private` | `private` |
-
-The markers coincide with the namespace-area visibility markers
-(see [Hierarchy](../syntax/hierarchy/#visibility)).
-
-```python
-:A ::= :Class{ a:Int32 := _; };
-:B ::= :Class{ b:Int32 := _; };
-:D ::= __::, :A, ::, :B{ };    # struct D : private A, public B
-:E ::= protected, :A{ };       # struct E : protected A
-```
-
-The default without a marker is **`public` for all types**; `private`/`protected` are set only by an
-explicit marker. Therefore built-in type implementations state a public base explicitly
-(`StrChar = %trust::StrChar, ::, %std::string { ... }`). Any other area name in the marker position
-(`foo::`) is a compilation error.
-### Virtual inheritance {#virtual-inheritance}
-
-A base type may be prefixed with the `@[virtual@]` attribute — C++ virtual inheritance (emitted as
-`: virtual public Base`). The virtual base sub-object is single for the whole hierarchy, which
-removes the ambiguity of diamond inheritance:
-
-```python
-:A ::= :Class{ v:Int32 := 7; };
-:B ::= @[virtual@] :A{ };
-:C ::= @[virtual@] :A{ };
-:D ::= :B, :C{ };          # struct D : public B, public C;  a single A sub-object
-```
-
-If a base is reached more than once along **non-virtual** paths, the compiler reports an error.
-Two cases are distinguished:
-
-- **Diamond** (`D → B → A`, `D → C → A` without `@[virtual@]` on the edges `B→A`/`C→A`): repeated
-  inheritance requires virtual bases. For a **single** `A` sub-object, **every** edge leading into `A`
-  must be virtual (a single non-virtual edge is enough to produce an extra sub-object). `virtual` is
-  written on the edge in the derived class (as in C++, where virtualness is a property of the base
-  specifier, not of the class itself; a class cannot be declared "always virtual").
-- **Direct repetition** of a base in one list (`:A, :A`) is an error **regardless** of `@[virtual@]`:
-  in C++ the same class cannot be listed as a direct base twice, and `virtual` does not fix it.
-
-
-
-### Member access {#member-visibility}
-
-The C++ access of **methods and fields** is set in the class body by the same **standalone marker** — a
-separate member that applies to ALL subsequent methods/fields until the next switch:
-
-| Marker | C++ | Macro |
-|---|---|---|
-| `::` | `public` | `public` |
-| `_::` | `protected` | `protected` |
-| `__::` | `private` | `private` |
-
-The markers are the same as those of namespace areas and inheritance access. A marker is an ordinary body
-member, so it ends with `;`. The default is **`public`**. Members are emitted in C++ **in declaration order**
-(a method may precede a field): when the level changes the codegen prints a
-`public:`/`protected:`/`private:` section.
-
-```python
+```trust
+Point  ::= :Struct{ x:Int32 := _; y:Int32 := _; };                 # POD structure
 Animal ::= :Class{
-    name:Int32 := 1;
-    speak():Int32 := { return name; };   # public (default)
-    __::;                                # from here — private
-    secret:Int32 := 2;
-    hidden():Int32 := { return secret; };
-    _::;                                 # from here — protected
-    prot():Int32 := { return 3; };
-    ::;                                  # public again
-    open():Int32 := { return 4; };
+    name:Int32 := 0;
+    speak():Int32 := { return 1; };
 };
+Dog ::= :Animal{ age:Int32 := _; };                               # inheritance
+
+p := :Point(.x=1, .y=2);        # named field initialization
 ```
 
-Any other area name in the marker position (`foo::;`) is a compilation error.
+```trust
+a := :Dog();
+a.speak();                       # method call
+```
 
-**Access checking.** Accessing a `private` member outside its class, or a `protected` member outside the
-class and its descendants, is a compilation error (as in C++), not a deferred C++ error. Inside the class any
-own member is accessible; a base class's `protected` member is accessible from a descendant only through an
-object of the descendant type (`o.prot()` where `o` has the descendant type).
+## Declaration, fields and methods {#members}
+
+```trust
+Animal ::= :Class{ name:Int32 := 0; speak():Int32 := { return 1; }; };
+Node   ::= :Class{ next : @[reftype("shared")@] Node := _; };     # self-reference is allowed
+```
+
+- `field:Type := value` — a field with a default value; `field:Type := _` — without a value;
+- `member() := ...` — a forward declaration of a method that must be defined later;
+- static members are addressed as `Type::Name`;
+- forward declaration of a type — `Name ::= :Class ...;` (incomplete type).
+
 ### Nested types {#nested-types}
 
-Inside a class body (`:Class{ … }` / `:Struct{ … }`) you can declare a **nested type** — the leading `:`
-distinguishes a type declaration from a field/method (`:Type ::= …;`). The nested type belongs to the owner class:
+Classes can contain nested types. A type is given with a leading `:` and the type creation operator is used.
+Inside the class a nested type is addressed by its short name, outside by the full one — `Class::Type`:
 
-- addressed from outside as `Class::Type`; by its short name `Type` it is visible only inside the class body;
-- the nested type is a **true nested C++ type** (`Owner::Type`), not a separate global name;
-- **all declaration kinds** are supported: `:Enum`, `:Variant`, `:CEnum`, a nested **record/class**
-  (`:Type ::= :Class{ … };` → `struct Owner { struct Type { … }; }`) and a nested **alias**
-  (`:Type ::= <T>;` — a new nominal name; `:Type ::- <T>;` — a second name, a synonym);
-- aliases are emitted as a C++ `using` inside the owner body, so the C++ identifier matches the trust name
-  (`:Type ::= :Int32;` → `using Type = trust::Nominal<struct Type_tag, int32_t>;`;
-  `:Type ::- :Int32;` → `using Type = int32_t;`); at the top level `::-` also emits a `using`;
-- enum/variant members are addressable as `Class::Type.MEMBER` / `Class::Type.Alt`; `@print` works both
-  inside the owner's methods and outside;
-- a **template owner** (`<T> Box ::= :Class{ :Type ::= …; }`) is supported: out-of-class member
-  definitions of the nested type get a `template<…>` header and the `Box<T>::Type::` qualification;
-- limitations (explicit compilation error): a nested record **with its own** template parameter list, and
-  addressing a template-owner nested type from outside (`Box<Int32>::Kind`), are not yet supported.
-
-```python
+```trust
 Expression ::= :Class{
-    :Type ::= (NONE=0, BOOLEAN=1,):Enum;   # nested enum; address — Expression::Type
-    kind:Type := Type.NONE;                # short name inside the body
+    :Type ::= (NONE=0, BOOLEAN=1,):Enum;   # outside: Expression::Type
+    kind:Type := Type.NONE;                # inside the body — short name
 };
-
-k := Expression::Type.BOOLEAN;             # qualified name from outside
+k := Expression::Type.BOOLEAN;
 ```
 
+## Inheritance and visibility {#inheritance-access}
 
+The inheritance variant is set by a marker in the base class list (it applies to all following base class names until a new marker).
+Visibility of class members uses the same marker in the class body (by default all methods and fields are `public`):
 
-Rules of values and declarations:
+| Marker | C++ / DSL macro name |
+|---|---|
+| `::` | `public` |
+| `_::` | `protected` |
+| `__::` | `private` |
 
-- `member := ...` — a **method prototype** (a declaration without a body) inside a class definition. A class with a body
-  (even if all methods are prototypes) is a **complete definition** (`struct c_Name { ... };`) —
-  in C++ prototypes exist only inside a definition, not in a forward declaration.
-- `member := _` — **absence of a value** (a field without a default value).
-- `field:Type := <value>` — a field with a default value.
-- `:Name ::= :Base ...;` (the form **without a body**) — a **forward declaration** → C++ incomplete type
-  `struct c_Name;`. The type name is already registered and visible, therefore **later the same name can be
-  defined further** (`:Name ::= :Base { ... };`); a repeated *definition* is an error. In C++ a forward declaration
-  contains no members (neither fields nor methods); the type is incomplete.
-- **Self-references are allowed (injected-class-name):** the record/class type name is visible inside its own
-  body — in any `namespace` and regardless of member order (declaring a constructor `C(...)` does NOT hide the
-  type `C`), so no forward declaration is needed:
-  `:Node ::= :Class{ next : @[reftype("shared")@] Node := _; }`. References (`shared`/`weak`/`unique`-pointer)
-  to an incomplete type are allowed; a value field of itself is an infinite-size error (see below).
-- **Static members are accessible without qualification inside the type body:** `@::N` is read as `N` in a
-  method/field (codegen addresses `Type::N`); outside the body — only `Type::N`.
-- **`:=` declares a member, `=` assigns to an existing one:** a new member (field/method) is declared
-  only with `:=`; the `member = value` form in a class body — an assignment to an existing member
-  (inherited field / static member) — is not implemented yet and gives an explicit compile error.
-- `field := ...` is not allowed: in C++ a data member cannot be forward-declared (it exists only in a definition).
-  The general difference between declaration forms and aliases is in the table
-  [Declaration, definition and alias](../operators/create/#declaration-vs-alias).
+```trust
+Animal ::= :Class{
+    name:Int32 := 1;    # public (default)
+    @private;           # from here on — private
+    secret:Int32 := 2;
+};
+```
 
-**Recursive/cyclic references in fields** are forbidden statically (the analyzer `RefCycleHook`) so as not to
-allow leaks and inexpressible types: `-Wrecursive-shared` — a cycle with a `shared` edge (refcount leak;
-broken by a `weak` back-reference), `-Wrecursive-unique` — mutual `unique` ownership of two types,
-`-Wrecursive-value` — recursion by value (`value`/default `unique` = inline, infinite size). All —
-default `error`, switched by `-Wrecursive-*=ignore|warning|error`. Self-reference by a `unique` pointer is a
-legal owned list and is not diagnosed.
+### Virtual inheritance {#virtual-inheritance}
 
-**Module loading** cycles are forbidden (the import graph is a DAG), so mutually recursive **nominal
-types in different modules** cannot be expressed directly. Runtime data cycles (references between
-objects) are allowed; for mutual types use a shared third module with the types, a forward handle,
-or `:Any` on one side.
+The `@[virtual@]` attribute before a base enables virtual inheritance (one subobject of the base for the whole
+hierarchy, diamond inheritance without ambiguity):
 
-For **`:Struct`** (strictly POD) a default field value is **forbidden** by the analyzer (NSDMI violates
-triviality): the field is declared as `field:Type := _;`. For **`:Class`** the field value is not checked —
-both `:= <value>` (emitted as a C++ default member initializer) and `:= _` (without an initializer) are allowed.
+```trust
+:Base ::= :Class{ v:Int32 := 7; };
+:B ::= @[virtual@] :Base{ };
+:C ::= @[virtual@] :Base{ };
+:D ::= :B, :C{ };                      # one Base subobject
+```
 
-Virtual methods (`@[virtual@]`) and overriding (`@[override@]`) are **implemented**: `@[virtual@]` marks a
-virtual method (the body is optional; without a body it is pure virtual, C++ `= 0`), `@[override@]` overrides a
-virtual method of a base class (matching name and signature are checked).
+## Constructors and destructors {#constructors}
 
-Copying a value of a **polymorphic** object into a by-value variable of its base type "slices" the dynamic
-type (the base copy constructor is called): the compiler emits the `-Wslicing` warning
-(`-Wslicing=ignore|warning|error`). An upcast through a reference/pointer and a copy of a **non-polymorphic**
-base are not diagnosed; the exact dynamic cast is available via the `~~>`/`~~>?` operators.
+A constructor is a method named after the class, a destructor is `~Name`; both are translated into a C++ constructor and
+destructor and are called automatically:
 
-A **constructor** is a method named after the class itself (`Res(i:Int32) := { id = i; };`), a **destructor**
-is `~Name()` (`~Res() := { ... };`); both translate to a C++ constructor/destructor and are called
-automatically (structural construction `Res(args)` and destruction on scope exit). A **virtual destructor**
-is declared `@[virtual@] ~Name()` (C++ `virtual ~C`) and is required for correct polymorphic deletion of a
-derived object through a base reference.
+```trust
+Res ::= :Class{
+    id:Int32 := _;
+    Res(i:Int32) := { id = i; };        # constructor
+    ~Res := { };                        # destructor
+};
+```
+
+## Virtual methods and polymorphism {#virtual}
+
+- `@[virtual@]` — a virtual method (without a body — pure virtual, C++ `= 0`);
+- `@[override@]` — overriding a virtual method (name and signature are checked);
+- `@[final@]` — forbidding overriding (on a method or on a class).
+
+**Const methods.** A method with `^` / `@[const@]` is a C++ `const` method; only a `@[mutable@]` field may be modified:
+
+```trust
+C ::= :Class{
+    x : Int32 := 0;
+    @[mutable@] cache : Int32 := 0;
+    @[const@] get() : Int32 := { return x; };
+};
+```
+
+## References and ownership {#ownership}
+
+Fields may be reference ones (`shared`/`weak`/`unique`, see [Memory management](../safety/memory/)).
+Ownership cycles (including recursion by value) are checked statically, by default — a warning.
+A cycle with a `shared` edge is broken through `weak` references.
+
+## Class extension {#class-extension}
+
+A class can be extended with new methods or replace existing members **without changing the source
+definition** using a free function in the type's namespace area (`Type:: { ... }`):
+
+```trust
+Box ::= :Class { 
+    value: Int32 := 0; 
+    get(): Int32 := { return value; }; 
+};
+
+Box:: {  # Namespace area by class name
+    doubled(b: Box): Int32 := { return b.value * 2; };             # a new method
+    @[supersede@] get(b: Box): Int32 := { return b.value + 1; };   # member replacement
+};
+
+b := :Box();
+b.doubled();   # called as a method; the explicit form — Box::doubled(b)
+b.get();       # b.value + 1
+```
+
+The mechanism can be used for TrustLang classes and for native C++ classes, if they are imported into the program.
+Private members remain inaccessible to the extension.
 
 ## Operator overloading {#operators}
 
-An operator is declared with a **system name** — the literal `` `==` ``, `` `[]` ``, `` `()` `` or its
-dunder equivalent `_eq_`, `_getitem_`, `_call_`. There are no direct symbols in the grammar:
-use the literal for conflicting forms (`` `[]` ``, `` `()` ``, `` `++` ``, `` `--` ``, `` `*` ``) and
-the dunder equivalent for free operators. In a class body — as a method; at file top level — as a
-free function. A glyph literal shared by two arities (`*`, `-`) denotes the PRIMARY form
-(`` `*` `` → `_deref_`, `` `-` `` → `_sub_`); declare the other form (`_mul_`/`_neg_`) by dunder.
+An operator is declared by a **system name** — a literal (`` `==` ``, `` `[]` ``, `` `()` ``) or its
+synonym — a function analogue (`_eq_`, `_getitem_`, `_call_`). In a class body it is a method, at the top level —
+a free function.
 
-```python
-Point ::= :Class{
-    x: Int32 := _;
-    `==`(o: Point): Bool := { ... };          # member → C++ operator==
-    `()`(i: Int32): Int32 := { ... };         # operator()  (member only)
-    `[]`(i: Int32): Int32 := { ... };         # operator[]  (member only)
+```trust
+Vec ::= :Class{
+    x:Int32 := 0;
+    y:Int32 := 0;
+    _add_(o: Vec): Vec := { return :Vec(.x=x+o.x, .y=y+o.y); };
+    _eq_(o: Vec): Bool := { return x == o.x && y == o.y; };
 };
 
-_ne_(a: Point, b: Point): Bool := { ... };  # free operator (dunder equivalent)
+v := :Vec(.x=1, .y=2) + :Vec(.x=3, .y=4);   # operator + → _add_
 ```
 
-A system-name literal is not a program identifier: `` `==` `` and `_eq_` denote one identity. The
-symbol (`==`, `[]`, `()`, …) remains syntax sugar: `a == b` is equivalent to `_eq_(a, b)`, `a[i]` —
-`_getitem_(a, i)`, `a(5)` — `_call_(a, 5)`. Direct calls `_eq_(a,b)` / `a._eq_(b)` are also
-allowed.
+## Interaction with C++ {#cpp-interop}
 
-Code generation: **all operators are implemented uniformly through the symbolic identifier** — an
-operator's identity is its system name (`_eq_`, `_floordiv_`, …), while the symbol (`==`, `[]`,
-`()`, …) remains syntax sugar. The C++-specific spelling `operator<sym>` is generated **only for
-operators that exist in C++** (`_eq_` → `operator==`, `_getitem_` → `operator[]`,
-`_call_` → `operator()`), and is the target C++ realization of the operator identified by its system
-name (without an intermediate wrapper — there is no second computation path). For operators that do not
-exist in C++ (`//`, `//=`), `operator…` is **not** generated — their target realization by identifier is a
-named function that the call site invokes directly. Overload
-selection is always performed by the analyzer; the chosen signature is bound explicitly
-(`static_cast`), so C++ never selects the overload again. The system name never appears in C++ as an
-identifier (names with `__` are reserved).
-
-Overloading is a normal **signature set** of one system name: different parameter types are allowed
-(including several `_eq_`, `_add_`, `_getitem_`, `_call_` in one type). An exact signature
-duplicate is an error; overloading on the return type alone is impossible (C++ compatibility).
-Implemented:
-
-| Operators | Dunder | Forms |
-|---|---|---|
-| comparison `== != < > <= >=` | `_eq_` `_ne_` `_lt_` `_gt_` `_le_` `_ge_` | member and free |
-| strict comparison `=== !==` | `_eqexact_` `_neexact_` | member and free; no `operator…` (no C++ counterpart) |
-| call/index `()` / `[]` | `_call_` / `_getitem_` | member only; `[]` is variadic (1..N indices, `t[i,j]`) |
-| arithmetic `+ - * / %` | `_add_` `_sub_` `_mul_` `_div_` `_mod_` | member and free |
-| integer division `//` `//=` | `_floordiv_` `_ifloordiv_` | member and free; no `operator…` (no C++ counterpart) |
-| bitwise `.&. .|. .^. .<. .>>. .>.` | `_and_` `_or_` `_xor_` `_shl_` `_shr_` `_lshr_` | member and free |
-| unary `-` / `+` / `.~.` | `_neg_` / `_pos_` / `_invert_` | member and free |
-| compound assignment `+= -= *= /= //= %=` | `_iadd_` `_isub_` `_imul_` `_idiv_` `_ifloordiv_` `_imod_` | member and free |
-| dereference `*` | `_deref_` | member and free |
-| prefix/postfix `++` / `--` | `_inc_` / `_dec_` | member and free; a free receiver must be a mutable reference; the postfix dummy must be `Int32` |
-| logical conversion (for `!`/`!!`) | `_bool_` | member only; no parameters; returns `Bool` |
-
-The glyphs `*`, `-` and `+` are overloaded by **arity** (unary `_deref_`/`_neg_`/`_pos_` ↔ binary `_mul_`/`_sub_`/`_add_`).
-Integer division `//`/`//=` is overloadable via `_floordiv_`/`_ifloordiv_`; since `operator//` does not
-exist in C++, no `operator…` is generated for them — the call invokes the operator directly by its
-identifier (a named function). Logical `&&`/`||` are `Bool`-only (not overloadable); `!x` is a logical
-conversion to `Bool` (not overloadable; for a user type — a declared `_bool_` conversion). A free operator must have at least one user-defined parameter type. Dotted
-glyphs are translated into dot-free C++ spelling: `.&.` → `operator&`, `.~.` → `operator~`, `.>>.` → `operator>>`;
-`.>.` (logical shift) has no C++ counterpart (C++ does not distinguish logical/arithmetic `>>`) and is
-realized as the named function `trust::_lshr_`, so `.>>.` and `.>.` can coexist on one type. Template operators (`<T> _eq_(...)`) are supported — overload selection is
-template-aware.
-
-Usage is checked at the analysis stage: comparison/call/indexing require a declared operator on the type
-(otherwise — a compilation error, not a C++ error). The member and free forms of one symbol form
-**one overload set**: the choice follows the usual conversion rules (C++), so both forms compete on
-equal terms and ambiguity arises only for incomparable best candidates. Operators support **contracts**
-(`trust_pre`/`trust_post`, like functions and methods).
-
-The free form of **compound assignment** (`+= -= *= /= //= %=`): the first parameter (receiver) must be
-a **mutable reference** (`@[reftype("ref")@]`, C++ `T&`) — like the free `operator+=(T&, const T&)` in
-C++. A by-value receiver would mutate a copy and is diagnosed as an error (no silent no-op).
-
-
+- `:Class`/`:Struct` are generated as a C++ `struct` with public members by default and use the C++ ABI.
+- Visibility and inheritance on the C++ side are fully identical to those given in TrustLang.
+- **Native C++ classes** are imported as aliases `Class ::- %std::string { ... };`,
+  to use an existing C++ class without creating a wrapper class (see [Native types](native/#native-class));
+- **Export to C/C++:** functions and static data are published with the `@[export("name")@]` attribute (see [Import and export](native/#export)).
+- A ready example (string extension, `@[supersede@]` and C++ ABI export) — in the [playground](/en/playground/?file=supersede).

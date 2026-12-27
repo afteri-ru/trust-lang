@@ -7,14 +7,17 @@
 trust_embed_asset("${CMAKE_BINARY_DIR}/include/toolchain/license.inc" FILE "${CMAKE_SOURCE_DIR}/LICENSE")
 
 trust_component(toolchain
-    INTERNAL_DIRS build cache runtime
+    PUBLIC_DIRS build
+    INTERNAL_DIRS cache runtime
     PUBLIC_HEADERS build.hpp cache.hpp
     SOURCES
         build/build.cpp build/compile.cpp build/link_plan.cpp cache/run_cache.cpp
         runtime/runtime_locator.cpp
-    LINK_PUBLIC driver_lib trust_include_dirs
+    LINK_PUBLIC driver_lib trust_contract_include_dirs
     LINK_PRIVATE package_lib utils_lib
-    # Шаблон Makefile генерируется в <build>/include/toolchain/makefile_build.hpp
+    # Шаблон Makefile генерируется в <build>/gen/toolchain/makefile_build.hpp — приватный
+    # сгенерированный каталог (НЕ контрактный корень): заголовок нужен только toolchain.
     # (см. cmake/generate_files.cmake).
+    INCLUDE_PRIVATE ${CMAKE_BINARY_DIR}/gen
     DEPENDS generate_makefile_header
 )

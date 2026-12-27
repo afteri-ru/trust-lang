@@ -25,8 +25,10 @@ struct MethodKey {
 [[nodiscard]] inline MethodKey methodKeyFromSpelling(std::string_view spelling) {
     EXPECT(spelling.find('%') == std::string_view::npos && "method name is trust-only: '%' marks a native binding, not an identifier");
     MethodKey key;
-    key.isConst = utils::isConstName(spelling);
-    key.name.assign(utils::bareName(spelling));
+    // Dot-сигил `.name` — синтаксический маркер экземплярного члена, а не часть identity:
+    // ключ метода не содержит ведущей точки (`.size`/`.data^` → `size`/`data`).
+    key.isConst = utils::isConstName(utils::stripMemberDotSigil(spelling));
+    key.name.assign(utils::bareName(utils::stripMemberDotSigil(spelling)));
     key.isStatic = key.name.find("::") != std::string::npos;
     return key;
 }

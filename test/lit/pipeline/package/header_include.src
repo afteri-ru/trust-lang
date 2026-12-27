@@ -5,7 +5,7 @@
 # RUN: cd $TD && %run-if-full '%trust -q --temp-dir $TD -o $TD/app $TD/main.src'
 # RUN: %run-if-full '$TD/app && echo "PASS"'
 #
-# C++-заголовок пакета лежит в include/ и подключается через @[include(...)].
+# C++-заголовок пакета лежит в include/ и подключается через @[include(...)@].
 # Пакет распаковывается в <build>/packages/mod_header; build.conf добавляет
 # -Ipackages/mod_header и -Ipackages/mod_header/include, поэтому
 # #include <header.hpp> разрешается без копирования заголовка в build-dir.

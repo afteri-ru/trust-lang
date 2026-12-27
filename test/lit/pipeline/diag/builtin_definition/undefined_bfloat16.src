@@ -4,5 +4,5 @@
 # (имя stdlib-модуля компилятору неизвестно, поэтому не называется).
 b :BFloat16 := _;
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: error: implementation of built-in type 'BFloat16' is not defined

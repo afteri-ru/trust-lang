@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# Целевой Array<Elem,N>: строгая длина без явного заполнителя (zero-fill не вводится).
+\std();
+@main(): Int32 := {
+    a : Array<UInt8, 3> := [1, 2,];
+    return :Int32(a[0]);
+};
+# CHECK: error: array literal has 2 element(s), but the declared fixed size requires 3; use '... expr ...' or '...' to fill the remaining positions

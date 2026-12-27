@@ -7,6 +7,8 @@
 #include "ast/ast_nodes.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_args.hpp"
+#include "target/cpp_include.hpp"
+#include "target/cpp_standard.hpp"
 #include "ast/nodes/attr_parser.hpp"
 #include "syntax/check_area.hpp"
 #include "ast/ident_name.hpp"
@@ -65,7 +67,7 @@ namespace detail {
 
 namespace {
 
-/// Перенести `@[...]`-атрибуты и `^`-иммутабельность из терма `src` в узел.
+/// Перенести `@[...@]`-атрибуты и `^`-иммутабельность из терма `src` в узел.
 void applyAttrsFromSource(AstNodeAttr& attrNode, const trust::TermPtr& src, ConvertServices& ctx) {
     if (!src) {
         return;
@@ -97,6 +99,12 @@ void applyAttrsFromSource(AstNodeAttr& attrNode, const trust::TermPtr& src, Conv
                 for (const auto& p : *optParams) {
                     args.emplace_back(p);
                 }
+                // Повтор позиционного атрибута с аргументами НАКАПЛИВАЕТ их, а не затирает
+                // предыдущие: несколько подряд `@[include("a")@] @[include("b")@]` → ["a","b"]
+                // (иначе первый заголовок молча теряется — обратная связь: stacked @[include@]).
+                if (const std::vector<std::string>* prev = attrNode.attr_args(*id); prev != nullptr) {
+                    args.insert(args.begin(), prev->begin(), prev->end());
+                }
                 attrNode.setAttrArgs(*id, std::move(args));
             }
         }
@@ -111,11 +119,11 @@ void convertAttrsToNode(const trust::TermPtr& term, AstNodePtr& node, ConvertSer
         return;
     }
     if (auto* attrNode = node->as_attr()) {
-        // У VarDecl/FuncDecl атрибуты имени лежат в m_left оператора; у ArgNode атрибут-префикс
-        // `@[optional] a` относится к имени-параметру, поэтому читается и m_left.
+        // У VarDecl/FuncDecl атрибуты имени лежат в m_left оператора; у узла-роли позиции списка
+        // атрибут-префикс `@[optional@] a` относится к имени-элементу, поэтому читается и m_left.
         const bool nameOwnedByDecl = (node->kind() == ParserToken::Kind::VarDecl || node->kind() == ParserToken::Kind::FuncDecl);
         const trust::TermPtr source = nameOwnedByDecl ? term->m_left : term;
-        const trust::TermPtr nameSource = node->is<ArgNode>() ? term->m_left : nullptr;
+        const trust::TermPtr nameSource = isListRoleKind(node->kind()) ? term->m_left : nullptr;
 
         applyAttrsFromSource(*attrNode, source, ctx);
         if (nameSource && nameSource != source) {
@@ -148,8 +156,8 @@ bool hasConvertibleChildren(const trust::TermPtr& term) {
     return false;
 }
 
-/// Экспорт нативного имени trust-сущности: `@[export("fib")]` / `@[export("ns::fib")]`.
-/// Единственный писатель целевого C++-имени для ЭКСПОРТА (`DeclCppFacts`, владелец реестра; R1);
+/// Экспорт нативного имени trust-сущности: `@[export("fib")@]` / `@[export("ns::fib")@]`.
+/// Единственный писатель целевого C++-имени для ЭКСПОРТА (`DeclCppFacts`, владелец реестра; [fact.owner]);
 /// импорт пишут конструкторы объявлений из RHS-цели `:= %cpp ...`. Оба источника сразу — ошибка
 /// (один факт, один писатель).
 /// ABI — `cppLinkageOf(name)` в точке кодогена. Экспорт требует определения (тело / инициализатор).
@@ -170,7 +178,7 @@ void applyExportBinding(const AstNodePtr& node, ConvertServices& ctx) {
     const bool isFunction = kind == ParserToken::Kind::FuncDecl;
     const bool isVariable = kind == ParserToken::Kind::VarDecl;
     if (!isFunction && !isVariable) {
-        // Применимость `@[export]` к носителю — единая матрица (`semantic/decl/attr_applicability`):
+        // Применимость `@[export@]` к носителю — единая матрица (`semantic/decl/attr_applicability`):
         // тип/деструктуризация получают отказ там, в точке анализа вида носителя. Здесь — только выход.
         return;
     }
@@ -263,12 +271,21 @@ AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, Conver
         // Класс-селекция Ident→CallExpr vs IdentName: структурный предикат
         // «есть конвертируемые дети». Раскладка детей (callee/args) - в CallExpr-конструкторе.
         // `%name` в ПОЗИЦИИ ВЫРАЖЕНИЯ - сырая нативная ссылка: запрещена. Нативное имя —
-        // свойство объявленной trust-сущности (RHS `:= %cpp ...` / `@[export("…")]`), ссылки идут
+        // свойство объявленной trust-сущности (RHS `:= %cpp ...` / `@[export("…")@]`), ссылки идут
         // по trust-именам. Объявление-источник имени проверяется отдельно
         // (rejectNativeDeclaredName), сюда его терм не попадает.
         if (!term->getText().empty() && term->getText().front() == '%') {
             ctx.diag().reportError(trust::ast::ErrorId::AstNativeReference, term->m_mapperRange, term->getText());
             return nullptr;
+        }
+        if (term->getTermID() == trust::TermID::NAME) {
+            const std::string_view identSpelling = term->getText();
+            if (identSpelling == "$^") {
+                return std::make_shared<SystemRefExpr>(ParserToken::Kind::LastResultRef, term, &ctx);
+            }
+            if (identSpelling == "$$") {
+                return std::make_shared<SystemRefExpr>(ParserToken::Kind::ParentRef, term, &ctx);
+            }
         }
         if (detail::hasConvertibleChildren(term)) {
             return std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, term, &ctx);
@@ -314,6 +331,7 @@ AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, Conver
 template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::TypeDecl>(const trust::TermPtr& term, ConvertServices& ctx);
 template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::MathOp>(const trust::TermPtr& term, ConvertServices& ctx);
 template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::AssignOp>(const trust::TermPtr& term, ConvertServices& ctx);
+template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::RefTakeExpr>(const trust::TermPtr& term, ConvertServices& ctx);
 
 #define TRUST_TVD_DEF_NOCASE(name)
 #define TRUST_TVD_DEF_GENCASE(name, kind)                                                           \
@@ -554,15 +572,33 @@ void TermToAstConverter::flattenInto(const trust::TermPtr& term, std::vector<Ast
 
 namespace {
 
-/// kind — объявление, которому может принадлежать `@[cpp_std]` (функция/тип/переменная).
+/// kind — объявление, которому может принадлежать `@[cpp_std@]` (функция/тип/переменная).
 [[nodiscard]] bool isCppStdCarrierKind(ParserToken::Kind k) {
     return isDeclKindForDocs(k) || isTypeDeclKind(k);
 }
 
-// Распространение `@[cpp_std(...)]` ОБЛАСТИ на объявления БЕЗ собственного атрибута (локальный
-// приоритет: собственный атрибут не перезаписывается). Вложенные области наследуют требование
-// и переопределяют своим. Единая точка (R1/R2): кодоген читает требование с самого объявления.
-void propagateScopeCppStd(AttrId cppStdId, const std::vector<AstNodePtr>& body, const std::vector<std::string>* inherited) {
+/// Аргументы `cpp_std` собственного окна узла (явный `@[cpp_std@]` ПЕРЕБИВАЕТ; иначе окно
+/// выводится из `@[include("hdr","c++NN")]` через `effectiveDeclStdWindow`). Пусто — своего
+/// требования нет (унаследованное окно области к нему применимо).
+[[nodiscard]] std::vector<std::string> ownCppStdArgs(const AstNodeAttr& node, AttrId cppStdId, std::optional<AttrId> includeId) {
+    const std::vector<std::string>* cppStdArgs = node.has_attr(cppStdId) ? node.attr_args(cppStdId) : nullptr;
+    const std::vector<std::string>* includeArgs = (includeId.has_value() && node.has_attr(*includeId)) ? node.attr_args(*includeId) : nullptr;
+    const CppStdWindow window = effectiveDeclStdWindow(cppStdArgs, includeArgs);
+    std::vector<std::string> args;
+    if (window.min.has_value()) {
+        args.emplace_back(cppStandardSpelling(*window.min));
+        if (window.removed.has_value()) {
+            args.emplace_back(cppStandardSpelling(*window.removed));
+        }
+    }
+    return args;
+}
+
+// Распространение `@[cpp_std(...)@]` ОБЛАСТИ на объявления БЕЗ собственного требования (локальный
+// приоритет: собственный `cpp_std` ИЛИ собственное include-окно не перезаписывается). Вложенные
+// области наследуют требование и переопределяют своим. Единая точка ([fact.owner]/[fact.single-derivation]):
+// кодоген/семантика читают требование с самого объявления.
+void propagateScopeCppStd(AttrId cppStdId, std::optional<AttrId> includeId, const std::vector<AstNodePtr>& body, const std::vector<std::string>* inherited) {
     for (const AstNodePtr& node : body) {
         if (!node) {
             continue;
@@ -573,11 +609,18 @@ void propagateScopeCppStd(AttrId cppStdId, const std::vector<AstNodePtr>& body, 
         }
         if (node->kind() == ParserToken::Kind::ScopeBlock) {
             const auto& scope = static_cast<const ScopeBlock&>(*node);
-            const std::vector<std::string>* own = attr_node->has_attr(cppStdId) ? attr_node->attr_args(cppStdId) : nullptr;
-            propagateScopeCppStd(cppStdId, scope.m_body, own != nullptr ? own : inherited);
+            const std::vector<std::string> own = ownCppStdArgs(*attr_node, cppStdId, includeId);
+            propagateScopeCppStd(cppStdId, includeId, scope.m_body, own.empty() ? inherited : &own);
             continue;
         }
-        if (inherited != nullptr && !attr_node->has_attr(cppStdId) && isCppStdCarrierKind(node->kind())) {
+        if (!isCppStdCarrierKind(node->kind())) {
+            continue;
+        }
+        // Собственный маркер (`cpp_std`) или собственное include-окно — перекрывает унаследованное.
+        if (attr_node->has_attr(cppStdId) || !ownCppStdArgs(*attr_node, cppStdId, includeId).empty()) {
+            continue;
+        }
+        if (inherited != nullptr) {
             attr_node->addAttr(cppStdId, /*manual=*/false);
             attr_node->setAttrArgs(cppStdId, *inherited);
         }
@@ -586,13 +629,14 @@ void propagateScopeCppStd(AttrId cppStdId, const std::vector<AstNodePtr>& body, 
 
 } // namespace
 
-// Распространение scope-атрибута `@[cpp_std]` на объявления тела (локальный приоритет: собственный
+// Распространение scope-атрибута `@[cpp_std@]` на объявления тела (локальный приоритет: собственный
 // атрибут не перезаписывается). Публичная точка: конверсия Term→AST идёт ДВУМЯ путями — `termToAst`
 // (здесь) и `convertModuleBody` напрямую из module_loader; ОБА обязаны применить распространение,
-// иначе scope-level `@[cpp_std]` перед областью имён не действует на её объявления.
+// иначе scope-level `@[cpp_std@]` перед областью имён не действует на её объявления.
 void propagateScopeStdAttributes(ConvertServices& ctx, std::vector<AstNodePtr>& body) {
     if (const std::optional<AttrId> cppStdId = ctx.attrs().lookup(attr::CppStd); cppStdId.has_value()) {
-        propagateScopeCppStd(*cppStdId, body, nullptr);
+        const std::optional<AttrId> includeId = ctx.attrs().lookup(attr::Include);
+        propagateScopeCppStd(*cppStdId, includeId, body, nullptr);
     }
 }
 
@@ -607,7 +651,7 @@ std::vector<AstNodePtr> TermToAstConverter::termToAst(const trust::TermPtr& term
     // (иначе верхнеуровневые операторы оборачиваются в ScopeBlock-обёртку, которую
     // транспайлер ошибочно принимает за безымянный блок кода вне функции).
     convertModuleBody(ctx, term, result);
-    // Распространение `@[cpp_std]` области на объявления (локальный приоритет) — до семантики,
+    // Распространение `@[cpp_std@]` области на объявления (локальный приоритет) — до семантики,
     // чтобы требование читалось с объявления и в чужих модулях (сайт вызова/эмиссия типа).
     propagateScopeStdAttributes(ctx, result);
     return result;
@@ -651,11 +695,11 @@ void appendDictElementsFromArgs(ConvertServices& ctx, const trust::TermPtr& term
         // source-map/name-маппинга членов Enum/Variant/Dict. Голые значения (безымянные) не сдвигаются.
         AstNodePtr arg;
         if (argTerm && argTerm->getTermID() == trust::TermID::ARGUMENT) {
-            arg = std::make_shared<ArgNode>(argTerm, std::move(typeAnn), std::move(value), &ctx.attrs());
+            arg = std::make_shared<ElementMember>(argTerm, std::move(typeAnn), std::move(value), &ctx.attrs());
         } else {
-            arg = std::make_shared<ArgNode>(std::move(elname), std::move(typeAnn), std::move(value), &ctx.attrs());
+            arg = std::make_shared<ElementMember>(std::move(elname), std::move(typeAnn), std::move(value), &ctx.attrs());
         }
-        // Атрибуты элемента (`@[deprecated] RED = 1` / `name=@[...]`): переносятся на ArgNode
+        // Атрибуты элемента (`@[deprecated@] RED = 1` / `name=@[...@]`): переносятся на ElementMember
         // (позиция объявления члена enum/variant и метки словаря) — из терма-элемента и его имени.
         detail::convertAttrsToNode(argTerm, arg, ctx);
         node.m_body.push_back(std::move(arg));
@@ -702,7 +746,11 @@ bool isAllTupleTypeArgs(const trust::TermPtr& term) {
 // parser.y): аргументы цепляются к строковому терму. Строим CallExpr(callee=Literal),
 // чтобы транспилятор мог эмитить `std::format(fmt, args...)`. Без аргументов обычный литерал.
 AstNodePtr buildStringFormatCall(ParserToken::Kind litKind, const trust::TermPtr& term, ConvertServices& ctx) {
-    auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<Literal>(litKind, term));
+    AstNodePtr lit = std::make_shared<Literal>(litKind, term);
+    // Атрибут на литерале (`@[format@]` / `@[format("printf")@]`) переносится на узел литерала:
+    // семантика читает его как явный способ форматирования.
+    detail::convertAttrsToNode(term, lit, ctx);
+    auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::move(lit));
     if (term->m_args && !term->m_args->empty()) {
         call->m_args.emplace();
         for (const auto& [name, argTerm] : *term->m_args) {

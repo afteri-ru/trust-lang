@@ -7,9 +7,9 @@
 #     (существующее поведение; см. объявление того же имени в одном скоупе).
 
 f(a: Int32) := {
-    @if(a == 1) {
+    if(a == 1) {
         a := 5;  # вложенный скоуп: затеняет параметр a → warning shadow
     };
-    @return 0;
+    return 0;
 };
 # CHECK: warning: declaration of '$a' shadows a function parameter

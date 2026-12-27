@@ -1,35 +1,35 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Применимость потоковых атрибутов: `@[thread]` — не переменная/поле; `@[thread_safe]` — только
+# Применимость потоковых атрибутов: `@[thread@]` — не переменная/поле; `@[thread_safe@]` — только
 # на типе (не на объявлении функции). Тип-атрибут на параметре обычной функции допустим.
 \std();
 
-@[thread_safe]
+@[thread_safe@]
 wrongOnFunction(): Void := { };
 
-plain(x: @[thread_safe] Int32): Void := { };
+plain(x: @[thread_safe@] Int32): Void := { };
 
-@[thread]
+@[thread@]
 badVarHolder(): Void := {
-    @[thread]
+    @[thread@]
     local : Int32 := 0;
 };
 
-@[virtual]
+@[virtual@]
 freeVirtual(): Void := { };
 
-@[thread_local]
+@[thread_local@]
 fnLocal(): Void := { };
 
-paramAttr(p: @[thread_local] Int32): Void := { };
+paramAttr(p: @[thread_local@] Int32): Void := { };
 
-@[thread]
+@[thread@]
 TypeAttrHolder ::= :Class{ };
 
-# CHECK: error: attribute '@[thread_safe]' applies to a type definition, not to a function declaration
-# CHECK: error: attribute '@[thread]' applies only to functions/parameters, not to a variable/field
-# CHECK: error: attribute '@[virtual]' does not apply to a function declaration
-# CHECK: error: attribute '@[thread_local]' does not apply to a function declaration
-# CHECK: error: attribute '@[thread_local]' does not apply to a type usage
-# CHECK: error: attribute '@[thread]' does not apply to a type declaration
+# CHECK: error: attribute '@[thread_safe@]' applies to a type definition, not to a function declaration
+# CHECK: error: attribute '@[thread@]' applies only to functions/parameters, not to a variable/field
+# CHECK: error: attribute '@[virtual@]' does not apply to a function declaration
+# CHECK: error: attribute '@[thread_local@]' does not apply to a function declaration
+# CHECK: error: attribute '@[thread_local@]' does not apply to a type usage
+# CHECK: error: attribute '@[thread@]' does not apply to a type declaration
 # CHECK-NOT: parameter of a thread body function

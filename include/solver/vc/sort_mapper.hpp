@@ -18,7 +18,7 @@ namespace solver {
 
 /// Тип, МАТЕРИАЛИЗОВАННЫЙ семантикой в узле-имени типа: `IdentName::resolvedTypeId` либо
 /// `IdentType::resolvedState` (полный тип аннотации). `fallback` — тип из другого факта узла
-/// (например, `ArgNode::resultType`); вызывающий обязан передать его явно — неявного «нет типа»
+/// (например, `CallArgument::resultType`); вызывающий обязан передать его явно — неявного «нет типа»
 /// по умолчанию нет. Имена резолвит ТОЛЬКО семантика: повторный поиск по тексту в бэкендах запрещён.
 [[nodiscard]] inline TypeId resolvedTypeOf(const AstNodeBase* typeNode, TypeId fallback) {
     if (typeNode == nullptr) {
@@ -51,7 +51,7 @@ class SortMapper {
     /// Знак ЦЕЛОЧИСЛЕННОГО типа — ЕДИНСТВЕННЫЙ аксессор факта: true — знаковый (kIntegers),
     /// false — беззнаковый (kUnsigned), nullopt — ответа нет (не-целый тип или неизвестный `TypeId`).
     /// Вызывающий принимает решение явно (`== true`); выдуманный `false` для неизвестного типа
-    /// запрещён (R9/AGENTS §5).
+    /// запрещён ([diag.fail-closed]/AGENTS §5).
     std::optional<bool> integerSignOf(TypeId id) const;
 
   private:

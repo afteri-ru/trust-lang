@@ -1,12 +1,12 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# L1: вывод из @return в разных ветвях; типы обязаны совпадать (оба Int32).
+# L1: вывод из return в разных ветвях; типы обязаны совпадать (оба Int32).
 @main() := {
     h := [](x : Int32) {
         if (x > 0) {
-            @return x;
+            return x;
         };
-        @return x;
+        return x;
     };
     z := h(5);
 }

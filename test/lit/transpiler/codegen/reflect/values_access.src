@@ -8,6 +8,6 @@ Status ::= (OK=0, BAD=1, BUSY=2,):Enum;
 };
 v := _value_of_(_member_of_(:Status, "BAD"));
 acc := _access_of_(_member_of_(:Widget, "id"));
-# CHECK: int64_t v = 1;
+# CHECK: int64_t v = Status::BAD;
 # CHECK: trust::TString<char, std::allocator<char>> acc = "public";
 

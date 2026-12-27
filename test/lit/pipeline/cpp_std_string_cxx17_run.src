@@ -10,7 +10,7 @@
 @main():Int32 := {
     s : StrChar := "hello";
     s.push_back("!");
-    @return :Int32(s.size()) - 6;
+    return :Int32(s.size()) - 6;
 };
 
 # CHECK: PASS

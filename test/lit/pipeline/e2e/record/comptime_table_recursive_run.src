@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Рекурсивная @[comptime]-таблица (P3-2): производная таблица ссылается на элементы базовой
+# Рекурсивная @[comptime@]-таблица (P3-2): производная таблица ссылается на элементы базовой
 # (обе — constexpr; доступ по КОНСТАНТНОМУ индексу — константное выражение).
 
 \std();
@@ -15,11 +15,11 @@ base^: Int32[3] := [10, 20, 30,];
 derived^: Int32[3] := [base[0], base[1], base[2],];
 
 @[comptime@]
-get(n:Int32):Int32 := { @return derived[n]; };
+get(n:Int32):Int32 := { return derived[n]; };
 
 @main():Int32 := {
     @print("{} {} {}\n", get(0), get(1), get(2));
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -10,11 +10,11 @@
 
 :Animal ::= :Class{
     age:Int32 := 0;
-    kind():StrChar := { @return "animal"; };
+    kind():StrChar := { return "animal"; };
 };
 :Dog ::= :Animal{
     breed:StrChar := "";
-    bark():StrChar := { @return "woof"; };
+    bark():StrChar := { return "woof"; };
 };
 
 @[dependent@]
@@ -44,5 +44,5 @@ Level ::= (LOW=1, MID=2, HIGH=3,):Enum;
     @print("type_of={} (id={})\n", ti, ti == _type_of_(:Dog));
     @print("enum={} {} {} print={}\n", en[0], en[1], en[2], lv);
     @print("attr0={} field_attr0={}\n", wt[0], fattrs[0]);
-    @return 0;
+    return 0;
 }

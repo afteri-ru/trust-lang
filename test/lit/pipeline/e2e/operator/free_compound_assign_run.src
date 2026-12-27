@@ -17,7 +17,7 @@ _iadd_(a: @[reftype("ref")@] Acc, b: Acc): Void := { a.addSelf(b.v); };
     x : Acc := :Acc(3);
     x += :Acc(7);
     @print("v={}\n", x.v);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

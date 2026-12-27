@@ -21,7 +21,7 @@ MyStr ::= %std::string {
 s : MyStr := "hi";
 n : UInt64 := s.size();
 
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

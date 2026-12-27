@@ -11,7 +11,7 @@
 @[coroutine@]  bad():AsyncTask<Int32> := {
     g := produce();
     |*| g |*|;
-    @return 0;
+    return 0;
 };
 
 @main() := { print("x"); }

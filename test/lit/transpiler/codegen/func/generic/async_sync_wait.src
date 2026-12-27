@@ -10,5 +10,5 @@ f(): AsyncTask<:Int32> := ...;
 r : Int32 := run(f());
 
 # CHECK: #include "stdlib/async/task.hpp"
-# CHECK: trust::sync_wait(f())
+# CHECK: trust::sync_wait<int32_t>(f())
 # CHECK-NOT: run_

@@ -10,15 +10,15 @@
 //--- main.src
 \\$$\other(x);
 \\\$$\other2(y);
-@main():Int32 := { @return x() + y() - 3; };
+@main():Int32 := { return x() + y() - 3; };
 
 //--- other.src
 \other;
-x():Int32 := { @return 1; };
+x():Int32 := { return 1; };
 
 //--- other2.src
 \other2;
-y():Int32 := { @return 2; };
+y():Int32 := { return 2; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

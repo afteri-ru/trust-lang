@@ -15,10 +15,10 @@
 # Значения вида ${...} и $<...> — подстановки CMake, а не имена: пропускаются.
 
 set(TRUST_MANIFEST_KEYWORDS
-    TARGET KIND INTERFACE NO_LIB
+    TARGET KIND INTERFACE NO_LIB ROOT_TU
     PUBLIC_HEADERS PUBLIC_DIRS INTERNAL_DIRS SOURCES
     LINK_PUBLIC LINK_PRIVATE
-    INCLUDE_PUBLIC INCLUDE_PRIVATE SYSTEM_INCLUDE_PRIVATE
+    INCLUDE_PRIVATE SYSTEM_INCLUDE_PRIVATE
     COMPILE_OPTIONS PUBLIC_COMPILE_OPTIONS DEPENDS
 )
 
@@ -63,6 +63,7 @@ function(trust_manifest_parse _cmakelists _prefix)
     set(_kind "")
     set(_interface "")
     set(_no_lib "")
+    set(_root_tu "")
 
     set(_current "")
     foreach(_tok IN LISTS _tokens)
@@ -75,6 +76,8 @@ function(trust_manifest_parse _cmakelists _prefix)
                 set(_interface TRUE)
             elseif(_tok STREQUAL "NO_LIB")
                 set(_no_lib TRUE)
+            elseif(_tok STREQUAL "ROOT_TU")
+                set(_root_tu TRUE)
             endif()
             continue()
         endif()
@@ -95,6 +98,7 @@ function(trust_manifest_parse _cmakelists _prefix)
     set(${_prefix}_KIND "${_kind}" PARENT_SCOPE)
     set(${_prefix}_INTERFACE "${_interface}" PARENT_SCOPE)
     set(${_prefix}_NO_LIB "${_no_lib}" PARENT_SCOPE)
+    set(${_prefix}_ROOT_TU "${_root_tu}" PARENT_SCOPE)
     foreach(_key IN LISTS TRUST_MANIFEST_VALUE_KEYS)
         set(${_prefix}_${_key} "${_values_${_key}}" PARENT_SCOPE)
     endforeach()

@@ -12,7 +12,7 @@
     b? : @[reftype("shared")@] Num := a;
     c : &*Num := b ?? a;
     @print("{}\n", (*c).v);
-    @return 0;
+    return 0;
 };
 
 # GEN: has_value()

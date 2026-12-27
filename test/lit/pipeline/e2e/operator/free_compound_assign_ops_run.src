@@ -28,7 +28,7 @@ _ifloordiv_(a: @[reftype("ref")@] Acc, b: Acc): Void := { a.divSelf(b.v); };
     x %= :Acc(6);
     x //= :Acc(3);
     @print("v={}\n", x.v);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

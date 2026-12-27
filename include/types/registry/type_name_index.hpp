@@ -34,6 +34,11 @@ class TypeNameIndex {
     /// модульных экспортов (неоднозначное текстом не резолвится).
     [[nodiscard]] std::optional<TypeId> findExportByName(std::string_view name) const noexcept;
 
+    /// Есть ли объявленный тип с коротким именем `name` в данной области `scopePath`
+    /// (пользовательский, stdlib, builtin или native). Нужен для определения extension-namespace:
+    /// namespace-сегмент, совпадающий с именем типа в той же области.
+    [[nodiscard]] bool hasCppTypeInScope(std::string_view scopePath, std::string_view name) const noexcept;
+
     [[nodiscard]] bool isBuiltinTypeName(std::string_view name) const noexcept;
 
     [[nodiscard]] bool contains(const StorageKey& key) const noexcept;
@@ -44,7 +49,7 @@ class TypeNameIndex {
 
     /// Плоская привязка сайта (`:A ::- T;`, алиас импорта): конфликт плоского ключа с другим
     /// типом снимает привязку (неоднозначность), module-qualified конфликт — пользовательская
-    /// диагностика конфликта имён (R56; не ICE). `range` — место нового объявления.
+    /// диагностика конфликта имён ([ice.only-unreachable]; не ICE). `range` — место нового объявления.
     void aliasKey(TypeId id, const StorageKey& key, MapperRange range);
     /// Второе имя существующего типа (`:A ::- T;`): резерв + привязка. Дубль — пользовательская
     /// диагностика, INVALID_TYPE_ID.

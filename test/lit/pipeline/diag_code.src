@@ -2,7 +2,7 @@
 # RUN: %not %trust --diagnostics-format=sarif -Wlint -Wunused-variable=error -q %s > %t.out 2>&1 && %FileCheck %s <%t.out --check-prefix=SARIF
 
 # Диагностика, отчитанная через единую точку Options (Context::report), несёт cli-имя
-# в записи: json `code` и sarif `ruleId` не null (R31).
+# в записи: json `code` и sarif `ruleId` не null ([diag.single-model]).
 @main() := {
     unused := 1;
 };

@@ -31,7 +31,7 @@ class TrustBuildTask {
                 return createPseudoterminal(
                     'Transpiling ' + baseName + '.src',
                     compilerPath,
-                    [sourceFile, '--emit-cpp', cppFile, '--temp-dir', resolvedTempDir],
+                    [sourceFile, '--emit-cpp', cppFile, '--temp-dir', resolvedTempDir, '-fsourcemap'],
                     cwd
                 ).pty;
             })
@@ -132,7 +132,7 @@ class TrustBuildTask {
                 };
 
                 try {
-                    await runStep('Transpile', compilerPath, [sourceFile, '--emit-cpp', cppFile, '--temp-dir', resolvedTempDir]);
+                    await runStep('Transpile', compilerPath, [sourceFile, '--emit-cpp', cppFile, '--temp-dir', resolvedTempDir, '-fsourcemap']);
                     await runStep('Compile', cppCompilerPath, compileArgs);
                     writeEmitter.fire(`\r\n[Trust] Build all completed successfully\r\n`);
                 } catch (err) {

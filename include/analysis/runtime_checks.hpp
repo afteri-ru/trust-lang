@@ -34,14 +34,12 @@ enum class RuntimeCheckKind : std::uint8_t {
         case RefTakeExpr::TakeLowering::Direct:
         case RefTakeExpr::TakeLowering::UniqueDirect:
             return RuntimeCheckKind::kDerefNull; // `trust::checked_deref(...)`
-        case RefTakeExpr::TakeLowering::StaticUnique:
         case RefTakeExpr::TakeLowering::UserOperator:
         case RefTakeExpr::TakeLowering::SharedLocked:
         case RefTakeExpr::TakeLowering::WeakUpgrade:
-        case RefTakeExpr::TakeLowering::ReferenceDirect:
         case RefTakeExpr::TakeLowering::OptionalUnwrap:
-            // shared/weak: `*(ref.lock())` — сам `lock()/lock_const()` проверяет null/истечение,
-            // отдельная проверка кодогеном не добавляется. weak-upgrade (`from_shared_ptr(lock_shared())`)
+            // shared/weak: `*(trust::lock(ref))` — сам `lock()/lock_const()` проверяет null/истечение,
+            // отдельная проверка кодогеном не добавляется. weak-upgrade (`trust::weak_upgrade`)
             // возвращает пустую shared-ссылку на истёкшей weak (проверка — при разыменовании результата).
             // dependent ref (`T&`) — не null. Optional-unwrap (`(op).value()`) — встроенная проверка
             // пустоты (бросает исключение), отдельной проверки кодоген не добавляет.
@@ -96,7 +94,7 @@ enum class ArithmeticGuardForm : std::uint8_t {
 }
 
 /// Может ли выполнение узла бросить исключение, наблюдаемое во время исполнения. ЕДИНЫЙ владелец
-/// (R1): потребители (эффекты тела/чистота, верификатор) не классифицируют по виду узла/opcode сами.
+/// ([fact.owner]): потребители (эффекты тела/чистота, верификатор) не классифицируют по виду узла/opcode сами.
 /// Источники: рантайм-проверки (`runtimeCheckOf`), индексация владеющего контейнера (`.at()` →
 /// out_of_range), распаковка варианта (any_cast → bad_any_cast), добавление во владеющий
 /// контейнер/строку (`Append` → аллокация), `++`/`--`/унарный минус с `m_overflowCheck`.

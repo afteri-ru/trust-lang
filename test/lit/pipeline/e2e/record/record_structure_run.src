@@ -18,7 +18,7 @@ Shape ::= (Circle:Float64, Empty, Zero=0,):Variant;
   @print("s={}\n", _structure_(:Secret));
   @print("c={}\n", _structure_(:Color));
   @print("sh={}\n", _structure_(:Shape));
-  @return 0;
+  return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

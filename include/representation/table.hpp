@@ -2,7 +2,7 @@
 
 // Контракт факта «представление значения» (уровень стирания T1/T2/T3): каким C++-типом
 // эмулировать слот. Владелец/писатель — `optimize`, читатель — кодоген (через аксессоры,
-// R39); это ОТДЕЛЬНЫЙ факт от языкового типа (ARCHITECTURE §4/§6). Компонент держит только
+// [backend.no-reanalysis]); это ОТДЕЛЬНЫЙ факт от языкового типа (ARCHITECTURE §4/§6). Компонент держит только
 // контракт, чтобы кодоген не зависел от анализа.
 
 #include "ast/token_base.hpp"
@@ -29,7 +29,7 @@ using Representation = TypeId;
 
 /// Единица специализации функции: конкретные представления её многовариантных нетипизированных
 /// параметров ПО ПОЗИЦИИ параметра (`FuncDecl::m_params`). Единица — факт ФУНКЦИИ, не узла: один HIR
-/// → N C++-функций, C++ различает их перегрузкой по параметрам (клонирования HIR нет — R16).
+/// → N C++-функций, C++ различает их перегрузкой по параметрам (клонирования HIR нет — [representation.single-entry]).
 /// Позиция — ключ объявления-владельца; узел параметра кодоген резолвит сам (проекция AST).
 struct SpecializationUnit {
     std::vector<std::pair<std::size_t, TypeId>> params;
@@ -47,7 +47,7 @@ struct SpecializationUnit {
 
 /// Таблица представлений: слот (узел HIR) → представление, единицы специализации функции и
 /// адресация «сайт вызова → единица». Ключ-слот — узел HIR; сайт — вхождение вызова (`...`
-/// повторяет один узел в нескольких позициях, R14). Повтор записи слота/сайта — `EXPECT` (R1).
+/// повторяет один узел в нескольких позициях, [fact.no-ordinal-coupling]). Повтор записи слота/сайта — `EXPECT` ([fact.owner]).
 /// ⚠ Внутри таблицы НЕТ указателей в собственные контейнеры: адресация сайта — (канонический
 /// узел, номер единицы), поэтому копия/перемещение безопасны.
 class RepresentationTable {
@@ -65,7 +65,7 @@ class RepresentationTable {
     }
 
     /// Представление слота; `nullopt` — у слота нет базового факта (T3 либо слот специализирован:
-    /// его представление живёт в единице специализации — R1).
+    /// его представление живёт в единице специализации — [fact.owner]).
     [[nodiscard]] std::optional<Representation> representationOf(const AstNodeBase* slot) const {
         const auto it = m_entries.find(slot);
         if (it == m_entries.end()) {
@@ -74,7 +74,7 @@ class RepresentationTable {
         return it->second;
     }
 
-    /// Добавить единицу специализации ФУНКЦИИ (порядок вставки — порядок эмиссии, R42). Единицы
+    /// Добавить единицу специализации ФУНКЦИИ (порядок вставки — порядок эмиссии, [determinism.reproducibility]). Единицы
     /// пишутся ОДИН раз на канонический узел функции; прочие её узлы адресуются `aliasDeclaration`.
     void addSpecialization(const AstNodeBase* canonicalDecl, SpecializationUnit unit) {
         EXPECT(canonicalDecl != nullptr && "specialization declaration must not be null");
@@ -84,7 +84,7 @@ class RepresentationTable {
     }
 
     /// Узел той же функции (forward-объявление/определение) адресуется к каноническому объявлению:
-    /// единицы — факт ФУНКЦИИ, копии на каждый узел нет (R1).
+    /// единицы — факт ФУНКЦИИ, копии на каждый узел нет ([fact.owner]).
     void aliasDeclaration(const AstNodeBase* decl, const AstNodeBase* canonicalDecl) {
         EXPECT(decl != nullptr && canonicalDecl != nullptr && "declaration alias must not be null");
         EXPECT(decl != canonicalDecl && "a declaration cannot alias itself");
@@ -106,19 +106,19 @@ class RepresentationTable {
         return &it->second;
     }
 
-    /// Адресовать сайт вызова выбранной единице (сайт — вхождение, R14). Контракт проверяется
-    /// В ТОЧКЕ ЗАПИСИ (R13): единицы функции записаны ДО сайтов, номер — в диапазоне.
+    /// Адресовать сайт вызова выбранной единице (сайт — вхождение, [fact.no-ordinal-coupling]). Контракт проверяется
+    /// В ТОЧКЕ ЗАПИСИ ([write-point-check]): единицы функции записаны ДО сайтов, номер — в диапазоне.
     void addSiteUnit(const CallExpr& call, const AstNodeBase* canonicalDecl, std::size_t unitOrdinal) {
         EXPECT(canonicalDecl != nullptr && "site unit requires the canonical declaration of the function");
         const auto units = m_specializations.find(canonicalDecl);
-        EXPECT(units != m_specializations.end() && "a site unit must reference specialization units written before it (R13)");
+        EXPECT(units != m_specializations.end() && "a site unit must reference specialization units written before it ([write-point-check])");
         EXPECT(unitOrdinal < units->second.size() && "site unit ordinal must be within the function's specialization units");
         const bool inserted = m_siteUnits.emplace(&call, SiteUnitRef{canonicalDecl, unitOrdinal}).second;
         EXPECT(inserted && "specialization unit of a call site must be written exactly once");
     }
 
     /// Единица специализации, выбранная сайтом; `nullptr` — сайт не специализируется. Отсутствие
-    /// функции в таблице — нарушение контракта (fail-closed, R9), а не «не специализируется».
+    /// функции в таблице — нарушение контракта (fail-closed, [diag.fail-closed]), а не «не специализируется».
     [[nodiscard]] const SpecializationUnit* specializationUnitOf(const CallExpr& call) const {
         const auto site = m_siteUnits.find(&call);
         if (site == m_siteUnits.end()) {

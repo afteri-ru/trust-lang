@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/stdcpp %s'
-# RUN: %run-if-full 'nm $TD/stdcpp | %FileCheck --check-prefix=NM %s'
+# RUN: nm $TD/stdcpp | %FileCheck --check-prefix=NM %s
 # NM: _ZN2ns7cpp_lenER
 # NM-SAME: basic_string
 #
@@ -15,7 +15,7 @@
 cpp_len(s: @[reftype("ref")@] std::string^): UInt64 := { return 7; };
 
 @main() := {
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

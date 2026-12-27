@@ -35,7 +35,7 @@
     @print("g={}\n", y ~~ :Animal);        # образец-ТИП: требования берутся из ПОЛЕЙ Animal
     @print("h={}\n", y ~~~ :Dog);          # строго: ровно поля Dog (age+breed)
     @print("i={}\n", y ~~~ :Animal);       # строго: у Dog есть лишнее поле breed -> false
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

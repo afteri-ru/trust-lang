@@ -7,8 +7,8 @@
 \std();
 \\builtin\str_tchar_wchar();
 
-fun(c: Char): Int32 := { @return :Int32(c); };
-retsp(): Char := { @return " "; };
+fun(c: Char): Int32 := { return :Int32(c); };
+retsp(): Char := { return " "; };
 
 @main():Int32 := {
     a : Char := " ";
@@ -38,10 +38,10 @@ retsp(): Char := { @return " "; };
           (a32 == U"A") && (aw == L"A") && (at == 'A') && (viaArg == 81) &&
           (s.size() == 1) && (s[0] == "z") && (retsp() == " ") && (rs == "ab") && (rt == "xy") && eq && rel;
     if (!ok) {
-        @return 1;
+        return 1;
     };
     @print("PASS\n");
-    @return 0;
+    return 0;
 };
 
 # GEN: string_single_char_literal_run_main_(

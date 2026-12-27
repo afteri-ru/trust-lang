@@ -11,7 +11,7 @@ A ::= :Class{ x:Int32 := 1; };
   $a : A := A();
   &* b := $a;
   @print("x={}\n", (*b).x);
-  @return 0;
+  return 0;
 };
 
 # GEN: shared_member_field_run_main_(

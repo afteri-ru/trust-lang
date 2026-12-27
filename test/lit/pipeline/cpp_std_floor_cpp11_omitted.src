@@ -1,0 +1,21 @@
+# RUN: %trust -q --cpp-standard=c++11 --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+#
+# Floor C++11: минимальный поддерживаемый целевой стандарт — c++11, поэтому требование c++11
+# является вакуумным и НЕ указывается. Свободные функции/операторы глобального уровня без
+# `@[cpp_std]` компилируются под `--cpp-standard=c++11`.
+
+:Val ::= :Class{ v: Int32 := _; };
+
+_eq_(a: Val, b: Val): Bool := { return true; };
+g(x: Int32): Int32 := { return x; };
+
+@main(): Int32 := {
+    a : Val := :Val(1);
+    b : Val := :Val(2);
+    if(a == b) { return g(0); };
+    return 0;
+}
+
+# GEN: bool _eq_(Val a, Val b)
+# GEN: operator==(Val a, Val b)
+# GEN: cpp_std_floor_cpp11_omitted_main_(

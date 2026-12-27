@@ -13,12 +13,12 @@ Mu : AsyncMutex := AsyncMutex();
     @co_await Pool.schedule();
     @co_await Mu.lock();
     Mu.unlock();
-    @return 5;
+    return 5;
 };
 
 @main():Int32 := {
     print("{}", sync_wait(work()));
-    @return 0;
+    return 0;
 }
 
 # GEN: pool_mutex_main_(

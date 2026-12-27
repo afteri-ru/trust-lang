@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Маркеры `&*`/`&!` — только маркеры объявления; в выражении операторами не являются.
+\std();
+@main():Int32 := {
+    a := &* 5:Int32;
+    b := &! 5:Int32;
+    return 0;
+};
+# CHECK: error: reference-kind marker cannot be used as an expression operator; create the reference at declaration or with '&'/'&?'
+# CHECK: error: reference-kind marker cannot be used as an expression operator; create the reference at declaration or with '&'/'&?'

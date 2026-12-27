@@ -3,6 +3,6 @@
 # Маркер ссылки без имени `[&]` — точная диагностика.
 @main() := {
     z := 1;
-    g := [&](x : Int32) : Int32 { @return x; };
+    g := [&](x : Int32) : Int32 { return x; };
 }
 # CHECK: error: a reference capture requires a variable name

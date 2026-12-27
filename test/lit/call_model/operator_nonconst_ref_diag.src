@@ -1,0 +1,42 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# [call.single-entity-and-axes]: привязка не-const нативной ссылки проверяется для ВСЕХ
+# операторных форм через единый финишер (member/free бинарный, `[]`, `_setitem_`, `_appenditem_`):
+# временное значение в параметре `@[reftype("ref")@]` — семантическая диагностика, а не невалидный C++.
+\std();
+
+C ::= :Class{
+    v: Int32 := 0;
+    _add_(x: @[reftype("ref")@] Int32): Int32 := { return v + x; };
+    _getitem_(i: @[reftype("ref")@] Int32): Int32 := { return i; };
+    _setitem_(i: Int32, x: @[reftype("ref")@] Int32): Void := { v = x; };
+    _appenditem_(x: @[reftype("ref")@] Int32): Void := { v = x; };
+};
+
+FreeOnly ::= :Class{
+    v: Int32 := 0;
+};
+
+_add_(a: FreeOnly, b: @[reftype("ref")@] Int32): Int32 := { return a.v + b; };
+
+make(): Int32 := { return 5; };
+
+@main(): Int32 := {
+    c := C();
+    f := FreeOnly();
+    i : Int32 := 0;
+    a := c + make();
+    b := c[make()];
+    c[i] = make();
+    c []= make();
+    d := f + make();
+    @print("{} {} {} {}\n", a, b, c.v, d);
+    return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error: non-const reference parameter 'Int32' cannot bind to a temporary or const value
+# CHECK: error: non-const reference parameter 'Int32' cannot bind to a temporary or const value
+# CHECK: error: non-const reference parameter 'Int32' cannot bind to a temporary or const value
+# CHECK: error: non-const reference parameter 'Int32' cannot bind to a temporary or const value
+# CHECK: error: non-const reference parameter 'Int32' cannot bind to a temporary or const value

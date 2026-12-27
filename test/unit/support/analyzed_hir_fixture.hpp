@@ -59,7 +59,7 @@ class AnalyzedHir {
     /// Контекст прогона: владельцы атрибутов/опций/диагностики для зон стадии в тестах.
     [[nodiscard]] Context& context() noexcept { return m_ctx; }
 
-    /// Все FuncDecl HIR с данным trust-именем в детерминированном порядке обхода (R42).
+    /// Все FuncDecl HIR с данным trust-именем в детерминированном порядке обхода ([determinism.reproducibility]).
     [[nodiscard]] std::vector<const FuncDecl*> functions(std::string_view name) const {
         std::vector<const FuncDecl*> found;
         walkOwnedRoots(hir().nodes(), [&](const AstNodeBase& node) {

@@ -11,11 +11,11 @@ x:Int32 := :Int32(a);
 # CHECK: int32_t x = trust::any_to<int32_t>(a);
 
 @useAny(v:Any):Int64 := {
-    @return :Int64(v);
+    return :Int64(v);
 };
 # CHECK: trust::any_to<int64_t>(v)
 
 # Конкретный операнд по-прежнему идёт через checked_cast (диапазонная проверка).
 n:Int64 := 7;
 y:Int32 := :Int32(n);
-# CHECK: int32_t y = trust::checked_cast<int32_t>(n);
+# CHECK: int32_t y = trust::checked_cast<int32_t>(n, 

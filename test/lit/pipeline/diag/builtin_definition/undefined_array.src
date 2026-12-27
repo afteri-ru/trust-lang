@@ -3,5 +3,5 @@
 # Без загруженной реализации stdlib Vector-литерал — семантическая ошибка (provider-gate).
 a := [1, 2, 3,];
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: error: implementation of built-in type 'Vector' is not defined

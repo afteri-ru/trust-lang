@@ -16,7 +16,7 @@ Color ::= (RED=1, GREEN=2,):Enum;
   |};
   @print("miss-caught\n");
   @print("found={}\n", Color.fromValue(2) == Color.GREEN);
-  @return 0;
+  return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

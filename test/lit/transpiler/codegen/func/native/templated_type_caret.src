@@ -5,10 +5,10 @@
 # плоского `TypeName^`.
 \\stdcpp\map();
 
-val(a: @[reftype("ref")@] std::map<:StrChar, :Int32>^, k: StrChar): Int32 := { @return a[k]; };
+val(a: @[reftype("ref")@] std::map<:StrChar, :Int32>^, k: StrChar): Int32 := { return a[k]; };
 
 @main() := {
-    @return 0;
+    return 0;
 }
 # CHECK: val(const std::map<trust::TString<char, std::allocator<char>>, int32_t, std::less<trust::TString<char, std::allocator<char>>>, std::allocator<trust::MapValue<trust::TString<char, std::allocator<char>>, int32_t>>>& a, trust::TString<char, std::allocator<char>> k)
 # CHECK: (a)[static_cast<trust::TString<char, std::allocator<char>>>(k)]

@@ -13,7 +13,7 @@
     a := +n;
     b := +p;
     @print("{} {}\n", a, b);
-    @return 0;
+    return 0;
 }
 # CHECK: int32_t operator+()
 # CHECK: (+n)

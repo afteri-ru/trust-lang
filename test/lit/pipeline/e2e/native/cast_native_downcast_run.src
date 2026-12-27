@@ -23,7 +23,7 @@ make_circle(): @[reftype("ptr")@] Shape := %legacy::make_circle ...;
     p := make_circle();
     c := p ~> :Circle;
     @print("area={}\n", (*c).area());
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

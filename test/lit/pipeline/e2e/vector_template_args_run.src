@@ -8,7 +8,7 @@
 @main() := {
   $v : Vector<:Int32> := [1, 2, 3,];
   @print("{}\n", v[0]);
-  @return 0;
+  return 0;
 };
 
 # GEN: vector_template_args_run_main_(

@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# Пропущенная `;` после блока области имён: одна адресная диагностика + fix-it вставки `;`.
+\std();
+ns:: {
+    one(): Int32 := { return 1; };
+}
+@main(): Int32 := { return ns::one(); };
+# CHECK: error: a block/namespace statement must be terminated with ';'
+# CHECK: note: fix-it: replace with ';'

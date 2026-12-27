@@ -6,14 +6,14 @@
 
 //--- main.src
 \lib(api);
-f(a:Point):Int32 := { @return 0; };
-@main():Int32 := { @return api(); };
+f(a:Point):Int32 := { return 0; };
+@main():Int32 := { return api(); };
 
 //--- lib.src
 \lib;
 __:: {
     :Point ::= :Struct{ x:Int32 := _; };
 };
-api():Int32 := { @return 0; };
+api():Int32 := { return 0; };
 
 # CHECK: error: type 'Point' not found

@@ -23,7 +23,7 @@ bool isTypeBodyKind(ParserToken::Kind kind) noexcept {
     return kind == ParserToken::Kind::ClassDecl || kind == ParserToken::Kind::StructDecl;
 }
 
-/// Обход HIR с контекстом вложенности (детерминированный порядок — R42).
+/// Обход HIR с контекстом вложенности (детерминированный порядок — [determinism.reproducibility]).
 /// `insideFunction`: объявление внутри тела функции — локальная сущность, а не свободная функция
 /// (её C++-определение не эмитится как top-level, поэтому представление к ней не применяется).
 template <typename Fn>
@@ -66,12 +66,12 @@ FunctionBinding collectBinding(const HirModule& hir, const SemanticModel& semant
         }
         const FunctionTypeData* signature = declaredSignatureOf(semantics, fn);
         // Валидный прогон обязан разрешить сигнатуру каждой свободной функции: иначе это нарушение
-        // контракта семантики (R13), а не «нечего решать». Не тихий пропуск.
+        // контракта семантики ([write-point-check]), а не «нечего решать». Не тихий пропуск.
         EXPECT(signature != nullptr && "a valid semantic run must resolve every free function signature");
 
         // Привязка = КАНОНИЧЕСКОЕ объявление (владелец факта — таблица символов): forward и
         // определение одной функции имеют один `DeclId`, разные перегрузки/области — разные.
-        // Строковая идентичность (module/имя/namespace-путь) не строится (R1/R21).
+        // Строковая идентичность (module/имя/namespace-путь) не строится ([fact.owner]/[identity.two-domains]).
         const DeclId canonical = semantics.canonicalDeclOf(fn);
         EXPECT(canonical.isValid() && "a valid semantic run registers every free function in the symbol table");
         const auto found = groupOfCanonical.find(canonical);

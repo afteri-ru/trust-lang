@@ -14,7 +14,7 @@
 <T> LocalAwaitable ::- %trust::LocalAwaiter<T> { };
 
 @[coroutine]  double_it(x:Int32):AsyncTask<Int32> := {
-    @return x * 2;
+    return x * 2;
 };
 
 @[coroutine]  produce():AsyncGenerator<Int32> := {
@@ -23,7 +23,7 @@
 
 @[coroutine]  use():AsyncTask<Int32> := {
     a := |*| double_it(21) |*|;
-    @return a;
+    return a;
 };
 
 @main() := { print("ok"); }

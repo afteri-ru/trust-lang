@@ -17,6 +17,7 @@
 #include "types/registry/annotation_facts.hpp"
 #include "types/registry/builtin_registry.hpp"
 #include "types/registry/builtin_type_core.hpp"
+#include "types/registry/callable_registry.hpp"
 #include "types/call/callable_info.hpp"
 #include "types/func/fn_identity.hpp"
 #include "types/group.hpp"
@@ -53,7 +54,7 @@ class TypeSystem {
 
     /// Сброс к builtin-состоянию (пользовательские/структурные типы очищаются); вызывается
     /// на каждый запуск семантики. ЕДИНСТВЕННЫЙ вызывающий — прогон семантики; смешение
-    /// «reset() + новый экземпляр» запрещено (E1/R7). Инкрементирует поколение реестра.
+    /// «reset() + новый экземпляр» запрещено ([types.owner-of-form]/[fact.lazy-projection]). Инкрементирует поколение реестра.
     void reset();
 
     /// Поколение реестра: снимок (`SemanticModel`) действителен, пока поколение не изменилось.
@@ -70,6 +71,10 @@ class TypeSystem {
     [[nodiscard]] StructuralInterner& interner() noexcept { return m_interner; }
     [[nodiscard]] MethodTable& methods() noexcept { return m_methods; }
     [[nodiscard]] const MethodTable& methods() const noexcept { return m_methods; }
+    /// Единый реестр записей вызываемых сущностей ([call.single-entity-and-axes]/D-C2): запись — только через зоны-владельцы
+    /// регистрации (`MethodTable`, `DeclarationRegistry`); чтение — `TypeReadModel::callables()`.
+    [[nodiscard]] CallableRegistry& callables() noexcept { return m_callables; }
+    [[nodiscard]] const CallableRegistry& callables() const noexcept { return m_callables; }
     [[nodiscard]] BuiltinRegistry& builtins() noexcept { return m_builtins; }
     [[nodiscard]] const BuiltinRegistry& builtins() const noexcept { return m_builtins; }
     [[nodiscard]] const TypePrinter& printer() const noexcept { return m_printer; }
@@ -92,12 +97,14 @@ class TypeSystem {
     [[nodiscard]] TypeAnnotationFacts& annotations() noexcept { return m_annotations; }
     [[nodiscard]] const TypeAnnotationFacts& annotations() const noexcept { return m_annotations; }
 
-    // Три НЕЗАВИСИМЫХ факта «асинхронного вида» типа: frame-тип с протоколом (`@[coroutine]`),
-    // ожидаемость (capability `awaitable` либо `@[awaitable]` для не-frame awaiter'ов) и протокол
+    // Три НЕЗАВИСИМЫХ факта «асинхронного вида» типа: frame-тип с протоколом (`@[coroutine@]`),
+    // ожидаемость (capability `awaitable` либо `@[awaitable@]` для не-frame awaiter'ов) и протокол
     // потока (capability `yieldable`) — часть frame-факта. Хранятся в TypeSystem, а не в AST — AST
     // импортируемых модулей не входит в корневой; ключ — TypeId абстрактного шаблона/класса.
     void markCoroutineFrameType(TypeId id, FrameProtocol protocol = FrameProtocol::SingleValue) { m_coroutineFrameTypes[id] = protocol; }
     void markAwaitableType(TypeId id) { m_awaitableTypes.insert(id); }
+    /// Capability `static_view` (невладеющий view над статическими данными); хранится в TypeStore.
+    void markStaticViewType(TypeId id) { m_store.markStaticViewType(id); }
     [[nodiscard]] bool isCoroutineFrameType(TypeId id) const;
     /// Ожидаемость НЕ производна от frame-типа: генераторы — frame, но `operator co_await` у них нет.
     [[nodiscard]] bool isAwaitableType(TypeId id) const;
@@ -110,7 +117,7 @@ class TypeSystem {
     /// у не-шаблонного awaiter-объекта результата нет (`Void`); INVALID — тип не awaitable.
     [[nodiscard]] TypeId awaitedTypeOf(TypeId id) const;
 
-    // ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА record-шаблона (R59): `@[comptime] <name> := <param> <op> <образец>`.
+    // ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА record-шаблона ([type-param.bound-single-clause]): `@[comptime@] <name> := <param> <op> <образец>`.
     // ЕДИНСТВЕННЫЙ владелец факта (инвалидация — reset()); хранится вне AST (AST импортируемых
     // модулей не входит в корневой), ключ — TypeId абстрактного шаблона.
     void addTemplateCondition(TypeId templateId, TemplateCondition condition);
@@ -151,27 +158,30 @@ class TypeSystem {
     FunctionIdentity m_identity;
     /// Зона создания именованных типов (транзакции reserve→push→bind); ссылается на контекст.
     NamedTypeRegistrar m_registrar;
+    /// Единый реестр записей вызываемых сущностей ([call.single-entity-and-axes]/D-C2); объявлен до `MethodTable`, который
+    /// держит ссылку и пишет записи при регистрации методов.
+    CallableRegistry m_callables;
     /// Зона методов типа (запись — friend TypeStore/TypeSystem); читает TypeStore и идентичность.
     MethodTable m_methods;
+    /// @[dependent@]/@[thread_safe@]-метки объявлений (см. одноимённую зону); очищаются reset().
+    /// Объявлена до `m_read`: read-модель отдаёт её read-only аксессор (`annotations()`).
+    TypeAnnotationFacts m_annotations;
     /// Read-модель над зонами (view; используется зонами, которым нужны только чтения).
     TypeReadModel m_read;
     /// Зона структурного интернирования (владеет TypeKey-таблицей); пишет через store/names.
     StructuralInterner m_interner;
 
-    /// @[dependent]/@[thread_safe]-метки объявлений (см. одноимённую зону); очищаются reset().
-    TypeAnnotationFacts m_annotations;
-
     /// Метки асинхронного вида типа (TypeId абстрактного шаблона/класса); очищаются reset().
-    /// Две метки одного факта «ожидаемость» (capability `awaitable` и `@[awaitable]`) пишут в ОДИН set.
+    /// Две метки одного факта «ожидаемость» (capability `awaitable` и `@[awaitable@]`) пишут в ОДИН set.
     /// Frame-тип хранит и протокол: `Sequence` невозможен без frame-метки (одно хранилище).
     std::map<TypeId, FrameProtocol> m_coroutineFrameTypes;
     std::set<TypeId> m_awaitableTypes;
-    /// Условия тела record-шаблонов (R59); ключ — TypeId абстрактного шаблона; очищаются reset().
+    /// Условия тела record-шаблонов ([type-param.bound-single-clause]); ключ — TypeId абстрактного шаблона; очищаются reset().
     std::map<TypeId, std::vector<TemplateCondition>> m_templateConditions;
 
     /// Поколение реестра: инкрементируется КАЖДЫМ `reset()` (единственная точка инвалидации
     /// производных снимков). Читатели снимка (`SemanticModel`) сверяют поколение и падают
-    /// (`EXPECT`) при обращении к устаревшему — молчаливые данные запрещены (R7).
+    /// (`EXPECT`) при обращении к устаревшему — молчаливые данные запрещены ([fact.lazy-projection]).
     std::uint64_t m_generation = 0;
 };
 

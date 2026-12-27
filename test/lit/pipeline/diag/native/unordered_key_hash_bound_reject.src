@@ -2,7 +2,7 @@
 
 # Ключ `unordered_*` обязан быть ХЕШИРУЕМЫМ (`:IHashable`, метод `hash`) И СРАВНИМЫМ на равенство
 # (`:IEquatable`, `==`) — как в C++ (`std::hash` + `std::equal_to`). Запись без метода `hash`
-# отвергается АНАЛИЗАТОРОМ в точке инстанциации (fail-closed, R9/R55), а не тихой подстановкой и
+# отвергается АНАЛИЗАТОРОМ в точке инстанциации (fail-closed, [diag.fail-closed]/[diag.layer-matches-check]), а не тихой подстановкой и
 # не ошибкой целевого C++.
 \\stdcpp\unordered_map();
 
@@ -10,7 +10,7 @@
 
 @main():Int32 := {
     m : std::unordered_map<:NoHash,:Int32> := _;
-    @return 0;
+    return 0;
 }
 
 # CHECK: error: argument does not satisfy the bound of template 'std::unordered_map'

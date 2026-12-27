@@ -1,5 +1,5 @@
 // test/unit/sourcemap/mapping_completeness_test.cpp
-// R40 (полнота): у КАЖДОГО сохранённого выхода есть записи mapping (проекция
+// [artifacts.source-map] (полнота): у КАЖДОГО сохранённого выхода есть записи mapping (проекция
 // «входной диапазон → целевой диапазон»). Проверяется на нескольких программах:
 // сохранённый .cppt/.mapt всегда несёт непустую карту.
 // Запретительная часть (сохранение при подавленном маппинге) — EXPECT в `saveOutput`.
@@ -22,7 +22,7 @@ void expectSavedOutputHasMappings(const std::string& program, const std::string&
     MapperFile cppIdx;
     transpileForTest(types, ctx, program, &cppIdx);
     ASSERT_EQ(ctx.diag().errorCount(), 0);
-    // saveAndCheckDisk сохраняет .cppt + .mapt и утверждает непустую карту (R40).
+    // saveAndCheckDisk сохраняет .cppt + .mapt и утверждает непустую карту ([artifacts.source-map]).
     saveAndCheckDisk(ctx, cppIdx, name);
 }
 

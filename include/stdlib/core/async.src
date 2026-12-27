@@ -19,8 +19,8 @@
     # Pull-потребление: результат — frame-тип задачи (co_await даёт Optional<T>).
     .next(): AsyncTask<:Optional<:T>> := ...;
 };
-# Свой `@[include]` (дедуп безвреден): SyncGenerator живёт в том же заголовке, но объявлен отдельно —
-# стандарт выводится из окна include (ручной `@[cpp_std]` не нужен).
+# Свой `@[include@]` (дедуп безвреден): SyncGenerator живёт в том же заголовке, но объявлен отдельно —
+# стандарт выводится из окна include (ручной `@[cpp_std@]` не нужен).
 @[include("@stdlib/async/generator.hpp", "c++20")@]
 @[coroutine(yieldable)@]
 <T> SyncGenerator ::- %trust::SyncGenerator<T> { };

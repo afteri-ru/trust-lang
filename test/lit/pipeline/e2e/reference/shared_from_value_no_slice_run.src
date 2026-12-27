@@ -2,29 +2,29 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 
 # BUG-01: инициализация/возврат `shared<Base>` из ЗНАЧЕНИЯ наследника не срезает динамический тип.
-# Единая фабрика `trust::shared_wrap<V>` конструирует фактический (производный) тип; старого
-# копирующего `from_value` (слайсинг) для подтипа больше нет.
+# Единая фабрика `trust::ref_from_value<Owner>` конструирует фактический (производный) тип; слайсинга
+# для подтипа нет.
 \std();
 ASTNode ::= :Class{
-    @[virtual@] kind(): Int32 := { @return 0; };
-    @[virtual@] clone(): @[reftype("shared")@] ASTNode := { @return ASTNode(); };
+    @[virtual@] kind(): Int32 := { return 0; };
+    @[virtual@] clone(): @[reftype("shared")@] ASTNode := { return ASTNode(); };
 };
 Number ::= :ASTNode{
     value: Float64 := 0.0;
     Number(v: Float64) := { value = v; };
-    @[override@] kind(): Int32 := { @return 2; };
-    @[override@] clone(): @[reftype("shared")@] ASTNode := { @return Number(value); };
+    @[override@] kind(): Int32 := { return 2; };
+    @[override@] clone(): @[reftype("shared")@] ASTNode := { return Number(value); };
 };
 @main(): Int32 := {
     e : @[reftype("shared")@] ASTNode := Number(1.5);
     @print("kind={}\n", (*e).kind());
     c := (*e).clone();
     @print("clone={}\n", (*c).kind());
-    @return 0;
+    return 0;
 };
 
 # фактический тип конструируется на месте (не копия в базу):
-# GEN: trust::shared_wrap<ASTNode>(Number(
+# GEN: trust::ref_from_value<std::shared_ptr<ASTNode>>(Number(
 # динамический тип сохраняется:
 # CHECK: {{^}}kind=2{{$}}
 # CHECK: {{^}}clone=2{{$}}

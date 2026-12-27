@@ -2,6 +2,7 @@
 // ЕДИНЫЙ примитив эффективных сигнатур набора (`types/method_signatures.hpp`): порядок набора
 // сохраняется (индекс выровнен с MethodRef), контейнерные типы подставляют Elem.
 #include "type_registry_fixture.hpp"
+#include "support/test_decl_ids.hpp"
 #include "types/call.hpp"
 #include "types/names.hpp"
 #include "types/type_system.hpp"
@@ -39,7 +40,7 @@ TEST_F(MethodSignaturesTest, PreservesOrderAndSubstitutesElement) {
 }
 
 TEST_F(MethodSignaturesTest, MethodRefProjectionIsIndexAlignedWithEntries) {
-    // R14: единственный владелец набора — `MethodRef::entries`. `effectiveMethodSignatures(..., *method)`
+    // [fact.no-ordinal-coupling]: единственный владелец набора — `MethodRef::entries`. `effectiveMethodSignatures(..., *method)`
     // возвращает ПРОЕКЦИЮ, выровненную по индексу с владельцем (на этом держится выбор C++-суффикса
     // и метаданных параметров). Дублирующего хранилища сигнатур нет — только производный вектор.
     TypeSystem& reg = types();
@@ -51,8 +52,8 @@ TEST_F(MethodSignaturesTest, MethodRefProjectionIsIndexAlignedWithEntries) {
 
     const TypeId sig0 = reg.interner().getOrCreateFunctionType(boolean, {i32});
     const TypeId sig1 = reg.interner().getOrCreateFunctionType(boolean, {i32, i32});
-    reg.methods().addMethod(rec, "f", sig0, {}, CallableParamInfo{});
-    reg.methods().addMethod(rec, "f", sig1, {}, CallableParamInfo{});
+    reg.methods().addMethod(rec, "f", sig0, test::nextTestCallableId(), {}, CallableParamInfo{}, {}, Visibility::Public);
+    reg.methods().addMethod(rec, "f", sig1, test::nextTestCallableId(), {}, CallableParamInfo{}, {}, Visibility::Public);
 
     const auto method = reg.read().methods().findMethodInfo(rec, "f");
     ASSERT_TRUE(method.has_value());

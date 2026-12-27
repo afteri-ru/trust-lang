@@ -17,7 +17,7 @@ struct MethodRef {
     TypeId owner{INVALID_TYPE_ID};          // тип, объявивший метод (для конверсии неявного object-параметра);
                                             // INVALID - объявление найдено в fallback-таблице (Range/Array/Tensor/
                                             // native-template): `this` имеет тип самого получателя (exact)
-    std::vector<CallableSignature> entries; // набор сигнатур (identity + параметры + ключ суффикса DeclId), >= 1
+    std::vector<CallableOverload> entries; // набор сигнатур (identity + параметры + ключ суффикса DeclId), >= 1
     bool isNative = false;                  // C++-проекция записи (имя без манглинга)
 };
 

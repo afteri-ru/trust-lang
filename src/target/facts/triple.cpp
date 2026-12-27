@@ -1,4 +1,4 @@
-// Разбор целевого triple — ЕДИНСТВЕННОЕ вычисление (авторитет llvm::Triple, R37/E20).
+// Разбор целевого triple — ЕДИНСТВЕННОЕ вычисление (авторитет llvm::Triple, [target.facts-owner]/[toolchain.outside-pipeline]).
 // Классификация OS/arch и host-трипл — здесь; потребители читают результат через `TargetContract`.
 #include "target/triple.hpp"
 

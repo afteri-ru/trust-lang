@@ -4,6 +4,6 @@
 # в capture-списке невыразима (в теле она и так видна по имени).
 g : Int32 := 5;
 @main() := {
-    f := [g]() : Int32 { @return g; };
+    f := [g]() : Int32 { return g; };
 }
 # CHECK: error: cannot capture 'g' in a lambda: only automatic variables and parameters of the enclosing function can be captured

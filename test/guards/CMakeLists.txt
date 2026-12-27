@@ -4,8 +4,10 @@
 # ModuleLoader, линковка упадёт (нет module_loader_lib в зависимостях).
 
 add_executable(no_module_loader_guard guard_main.cpp)
-target_link_libraries(no_module_loader_guard PRIVATE trust_include_dirs syntax_lib ast_lib session_lib)
-target_include_directories(no_module_loader_guard PRIVATE "${CMAKE_BINARY_DIR}/syntax")
+target_link_libraries(no_module_loader_guard PRIVATE syntax_lib ast_lib session_lib)
+# Тест — внутренний («белый») потребитель: корень include/ даётся явно (см. test/unit).
+target_include_directories(no_module_loader_guard PRIVATE
+    "${CMAKE_SOURCE_DIR}/include" "${CMAKE_BINARY_DIR}/include" "${CMAKE_BINARY_DIR}/syntax")
 add_dependencies(no_module_loader_guard gen_syntax_parsers)
 target_compile_options(no_module_loader_guard PRIVATE -Wno-error=switch)
 # Регистрация через общий helper: TIMEOUT обязателен (см. cmake/test.cmake).

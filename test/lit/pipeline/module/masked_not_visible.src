@@ -7,11 +7,11 @@
 
 //--- main.src
 \lib(f);
-@main():Int32 := { @return g(); };
+@main():Int32 := { return g(); };
 
 //--- lib.src
 \lib;
-g():Int32 := { @return 1; };
-f():Int32 := { @return g(); };
+g():Int32 := { return 1; };
+f():Int32 := { return g(); };
 
 # CHECK: error: undefined name 'g'

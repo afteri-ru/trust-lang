@@ -8,20 +8,20 @@
 \std();
 
 :IView ::= :Class{
-    v():Int32 := { @return 3; };
+    v():Int32 := { return 3; };
 };
 :Impl ::= :Class{
-    v():Int32 := { @return 7; };
+    v():Int32 := { return 7; };
 };
 
-<T <~ :IView> call(x:T):Int32 := { @return x.v(); };
+<T <~ :IView> call(x:T):Int32 := { return x.v(); };
 # Объединение веток в границе: структурная (интерфейсная) ветка ИЛИ номинальная.
-<T:(<~:IView + :Int32)> sum(x:T):Int32 := { @return 1; };
+<T:(<~:IView + :Int32)> sum(x:T):Int32 := { return 1; };
 
 @main() := {
     i := :Impl();
     @print("call={} nom={} struct={}\n", call(i), sum(:Int32(0)), sum(i));
-    @return 0;
+    return 0;
 }
 
 # GEN: bound_structural_run_main_(

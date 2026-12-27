@@ -6,11 +6,11 @@
 # набор перегрузок (специализация — только горячий путь).
 \std();
 
-pick(x):Int32 := { @return 7; };
+pick(x):Int32 := { return 7; };
 
 @main():Int32 := {
    @print("{} {}\n", pick(:Int8(1)), pick(:Float64(1.5)));
-   @return 0;
+   return 0;
 };
 # GEN: int32_t pick(
 # GEN: std::variant<

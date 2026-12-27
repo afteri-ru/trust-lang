@@ -19,7 +19,7 @@ map_size(m: std::map<std::string, Int32>): UInt64 := { return 7; };
     s: std::string := std::string("hello");
     v: std::vector<Int32> := [1, 2, 3,];
     @print("size={} vsize={}\n", s.size(), v.size());
-    @return 0;
+    return 0;
 }
 
 # CHECK-DAG: #include <string>

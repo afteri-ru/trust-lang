@@ -11,7 +11,7 @@
 @main():Int32 := {
     p := pair(1, 2);
     @print("{} {}\n", p.first, p.second);
-    @return 0;
+    return 0;
 }
 # GEN: std::pair<int8_t, int8_t> p =
 # CHECK: 1 2

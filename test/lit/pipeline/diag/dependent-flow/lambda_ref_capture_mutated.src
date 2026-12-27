@@ -3,7 +3,7 @@
 # L3 dependency: пока ref-лямбда жива, мутировать источник нельзя.
 @main() := {
     z := 10;
-    g := [&z](x : Int32) : Int32 { @return x + z; };
+    g := [&z](x : Int32) : Int32 { return x + z; };
     z = 20;
     y := g(1);
 }

@@ -8,5 +8,5 @@ Complex32 = %std::complex<float> { };
 @[include("<complex>")@]
 Complex32 = %std::complex<float> { };
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: warning: built-in type 'Complex32' already has an implementation; redefinition is ignored

@@ -3,6 +3,6 @@
 # Closure-тип generic-лямбды не конвертируется в `:Function<...>` (`std::function` не хранит
 # шаблонный operator()).
 @main() := {
-    ff :Function<:Int32, :Int32> := <T> [](x: T): T { @return x; };
+    ff :Function<:Int32, :Int32> := <T> [](x: T): T { return x; };
 }
 # CHECK: error: a closure type cannot be converted to functional type

@@ -122,13 +122,13 @@ TEST_F(SemanticTest, VerifyHirRejectsCallCastArityMismatch) {
     ASSERT_TRUE(int32.has_value());
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
     call->m_args = std::vector<AstNodePtr>{std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1")};
-    call->argCasts = {*int32, *int32};
+    call->callResolution.setArgumentCasts({*int32, *int32});
 
     std::vector<AstNodePtr> roots{call};
     const HirModule hir(std::move(roots));
     const auto violation = verifyHir(hir);
     ASSERT_TRUE(violation.has_value());
-    EXPECT_NE(violation->find("argCasts"), std::string::npos) << *violation;
+    EXPECT_NE(violation->find("argumentCasts"), std::string::npos) << *violation;
 }
 
 TEST_F(SemanticTest, VerifyHirRequiresOverflowClassification) {

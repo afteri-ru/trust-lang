@@ -1,22 +1,22 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Квалификаторы переменных из атрибутов:
-#   Const ('^' на имени или @[const]) -> const,
-#   ThreadLocal (@[thread_local])           -> thread_local.
+#   Const ('^' на имени или @[const@]) -> const,
+#   ThreadLocal (@[thread_local@])           -> thread_local.
 
 # '^' на имени переменной -> const (типизированная).
 a^:Int32 := 10;
 # CHECK: const int32_t a = 10;
 
-# @[const] перед объявлением -> const.
+# @[const@] перед объявлением -> const.
 @[const@] b:Int32 := 20;
 # CHECK-NEXT: const int32_t b = 20;
 
-# @[thread_local] -> thread_local.
+# @[thread_local@] -> thread_local.
 @[thread_local@] c:Int32 := 30;
 # CHECK-NEXT: thread_local int32_t c = 30;
 
-# @[const] + @[thread_local] -> const thread_local.
+# @[const@] + @[thread_local@] -> const thread_local.
 @[const@] @[thread_local@] d:Int32 := 40;
 # CHECK-NEXT: const thread_local int32_t d = 40;
 
@@ -24,6 +24,6 @@ a^:Int32 := 10;
 x^ := 50;
 # CHECK: const int8_t x = 50;
 
-# Forward-объявление с @[const] -> extern const.
+# Forward-объявление с @[const@] -> extern const.
 @[const@] fwd:Int32 := ...;
 # CHECK-NEXT: extern const int32_t fwd;

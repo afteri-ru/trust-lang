@@ -5,11 +5,11 @@
 # языковое (`:Any`) в предусловии, поэтому представление остаётся носителем.
 \std();
 
-f(x):Int32 trust_pre( x == x ) := { @return 1; };
+f(x):Int32 trust_pre( x == x ) := { return 1; };
 
 @main():Int32 := {
    @print("{}\n", f(:Int8(1)));
-   @return 0;
+   return 0;
 };
 # GEN: int32_t f(trust::Any x)
 # CHECK: 1

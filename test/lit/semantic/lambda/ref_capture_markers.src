@@ -3,8 +3,8 @@
 # Маркеры ссылки без имени (умные handle) — точные диагностики.
 @main() := {
     z := 1;
-    a := [&!z]() : Int32 { @return z; };
-    b := [&?z]() : Int32 { @return z; };
+    a := [&!z]() : Int32 { return z; };
+    b := [&?z]() : Int32 { return z; };
 }
 # CHECK: error: reference capture marker '&!' is not supported
 # CHECK: error: reference capture marker '&?' is not supported

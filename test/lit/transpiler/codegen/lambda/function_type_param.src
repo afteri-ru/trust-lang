@@ -2,10 +2,10 @@
 
 # L2: функциональный тип параметра; лямбда передаётся аргументом, вызов параметра-значения.
 apply(f :Function<:Int32, :Int32>, x : Int32) : Int32 := {
-    @return f(x);
+    return f(x);
 };
 @main() := {
-    y := apply([](v : Int32) : Int32 { @return v + 1; }, 4);
+    y := apply([](v : Int32) : Int32 { return v + 1; }, 4);
 }
 # CHECK: std::function<int32_t(int32_t)> f
 # CHECK: int32_t y = apply(

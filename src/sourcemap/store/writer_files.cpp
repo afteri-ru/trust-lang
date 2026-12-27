@@ -4,6 +4,7 @@
 #include "utils/error.hpp"
 #include "utils/utils.hpp"
 
+#include <cstddef>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -218,6 +219,23 @@ bool SourceMapWriter::outputAppend(MapperFile idx, std::string_view text) {
     return true;
 }
 
+bool SourceMapWriter::outputTruncate(MapperFile idx, std::size_t size) {
+    if (!idx.isOutput()) {
+        FAULT("FileIdx is an input file, not an output file");
+    }
+    const std::string_view current = outputBody(idx);
+    if (size > current.size()) {
+        return false;
+    }
+    if (size == current.size()) {
+        return true;
+    }
+    std::string truncated(current.substr(0, size));
+    mutableFileEntry(idx).setSource(std::move(truncated));
+    m_reader.reset();
+    return true;
+}
+
 bool SourceMapWriter::outputDrop(MapperFile idx) {
     if (!idx.isOutput()) {
         return false;
@@ -310,7 +328,7 @@ bool SourceMapWriter::saveOutput(std::string_view outputDir) {
         FAULT("saveOutput: outputDir must not be empty");
         return false;
     }
-    // R40: артефакт без карты запрещён; no-op-режим допустим только для scratch-буфера.
+    // [artifacts.source-map]: артефакт без карты запрещён; no-op-режим допустим только для scratch-буфера.
     EXPECT(!mappingSuppressed() && "saveOutput: saving an output while source mapping is suppressed");
 
     if (m_outputs.empty()) {

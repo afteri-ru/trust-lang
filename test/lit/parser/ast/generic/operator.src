@@ -7,6 +7,6 @@
 @main() := { }
 # CHECK: FuncDecl '_eq_'
 # CHECK: <T>
-# CHECK: ArgNode 'a'
+# CHECK: Parameter 'a'
 # CHECK: TypeName ':T'
-# CHECK: ArgNode 'b'
+# CHECK: Parameter 'b'

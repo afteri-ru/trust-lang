@@ -24,7 +24,7 @@ std::vector<AstNodePtr> compoundAddAst(Context& ctx) {
 } // namespace
 
 /// Поведенческие режимы кодогена — ДАННЫЕ, разрешённые ОДИН раз (`codegenModes`) в точке сборки
-/// прогона (R39). Кодоген не читает `diag::Options`: смена опций после разрешения режимов не
+/// прогона ([backend.no-reanalysis]). Кодоген не читает `diag::Options`: смена опций после разрешения режимов не
 /// меняет вывод.
 TEST_F(TranspilerTest, ModesAreResolvedData_NotLiveOptions) {
     std::vector<AstNodePtr> seq = compoundAddAst(m_ctx);

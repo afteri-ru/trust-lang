@@ -8,15 +8,15 @@
 # завершённые определениями в теле, доступны клиенту все.
 //--- main.src
 \lib(f);
-@main():Int32 := { @return f(1) + f(2, 3) - 7; };
+@main():Int32 := { return f(1) + f(2, 3) - 7; };
 
 //--- lib.src
 \lib {
     f(x:Int32):Int32 := ...;
     f(x:Int32, y:Int32):Int32 := ...;
 };
-f(x:Int32):Int32 := { @return x + 1; };
-f(x:Int32, y:Int32):Int32 := { @return x + y; };
+f(x:Int32):Int32 := { return x + 1; };
+f(x:Int32, y:Int32):Int32 := { return x + y; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

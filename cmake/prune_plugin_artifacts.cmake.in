@@ -1,0 +1,44 @@
+# cmake/prune_plugin_artifacts.cmake.in
+# Build-time script (run via `cmake -P` by the `prune_plugin_artifacts` target).
+# Removes orphaned plugin artifacts from the build tree: any file matching the plugin patterns that
+# is NOT in the current set (stale release series or a removed backend/variant). The current set
+# (keep lists) is baked in at configure time — single source: the plugin targets themselves.
+#
+# The four inputs are overridable via -D (used by test/build_config to exercise this script on a
+# temporary tree): PRUNE_BACKENDS_DIR / PRUNE_PROVIDERS_DIR / PRUNE_KEEP_BACKENDS / PRUNE_KEEP_PROVIDERS.
+
+if(NOT DEFINED PRUNE_BACKENDS_DIR)
+    set(PRUNE_BACKENDS_DIR "@TRUST_PRUNE_BACKENDS_DIR@")
+endif()
+if(NOT DEFINED PRUNE_PROVIDERS_DIR)
+    set(PRUNE_PROVIDERS_DIR "@TRUST_PRUNE_PROVIDERS_DIR@")
+endif()
+if(NOT DEFINED PRUNE_KEEP_BACKENDS)
+    set(PRUNE_KEEP_BACKENDS "@TRUST_PRUNE_KEEP_BACKENDS@")
+endif()
+if(NOT DEFINED PRUNE_KEEP_PROVIDERS)
+    set(PRUNE_KEEP_PROVIDERS "@TRUST_PRUNE_KEEP_PROVIDERS@")
+endif()
+
+# Backend plugins: every libtrust-*.so* under <build>/backends must be a current backend plugin
+# (its versioned artifact or its versionless dlopen symlink).
+file(GLOB _present "${PRUNE_BACKENDS_DIR}/libtrust-*.so*")
+foreach(_f IN LISTS _present)
+    get_filename_component(_name "${_f}" NAME)
+    if(NOT _name IN_LIST PRUNE_KEEP_BACKENDS)
+        file(REMOVE "${_f}")
+        message(STATUS "prune: removed orphaned backend plugin artifact ${_name}")
+    endif()
+endforeach()
+
+# Tensor provider plugins: current naming (libtrust-tensor-torch-*) plus the legacy underscore
+# naming (libtrust_tensor_torch_*) left by an earlier scheme — both are provider artifacts, so any
+# non-current name is an orphan.
+file(GLOB _present "${PRUNE_PROVIDERS_DIR}/libtrust-tensor-torch-*.so*" "${PRUNE_PROVIDERS_DIR}/libtrust_tensor_torch_*.so*")
+foreach(_f IN LISTS _present)
+    get_filename_component(_name "${_f}" NAME)
+    if(NOT _name IN_LIST PRUNE_KEEP_PROVIDERS)
+        file(REMOVE "${_f}")
+        message(STATUS "prune: removed orphaned tensor provider artifact ${_name}")
+    endif()
+endforeach()

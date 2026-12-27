@@ -4,5 +4,5 @@
 (аналог Clang `ExternalASTSource`) и единая диагностика `reportModuleNotLoaded`.
 
 Интерфейс объявлен НИЖЕ реализации (`module_loader` реализует `ModuleResolver`), поэтому
-`ast`/`syntax` зависят от интерфейса, а не от фасада `session`/`module_loader` (R34).
+`ast`/`syntax` зависят от интерфейса, а не от фасада `session`/`module_loader` ([component.acyclic-graph]).
 Header-only (INTERFACE-библиотека).

@@ -6,11 +6,20 @@
 
 #include <cctype>
 #include <cstddef>
+#include <string_view>
 #include <utility>
 
 namespace trust {
 
 namespace {
+
+/// Уровень из вывода компилятора; неизвестное имя не подавляется и трактуется как error.
+Severity cppSeverityFromName(std::string_view name) {
+    if (const auto parsed = severityFromName(name)) {
+        return *parsed;
+    }
+    return Severity::Error;
+}
 
 /// Байтовый столбец позиции JSON-локации (gcc пишет byte-column/column/display-column).
 std::uint32_t positionColumn(const nlohmann::json& pos) {
@@ -37,7 +46,7 @@ const nlohmann::json* locationPosition(const nlohmann::json& loc) {
 /// Преобразование одного JSON-объекта диагностики в запись (рекурсивно по children).
 CppDiagnostic diagnosticFromJson(const nlohmann::json& obj) {
     CppDiagnostic diag;
-    diag.severity = obj.value("kind", std::string());
+    diag.severity = cppSeverityFromName(obj.value("kind", std::string()));
     diag.message = obj.value("message", std::string());
     diag.option = obj.value("option", std::string());
     if (obj.contains("locations") && obj["locations"].is_array() && !obj["locations"].empty()) {
@@ -200,7 +209,7 @@ std::vector<CppDiagnostic> parseCppDiagnosticsSarif(std::string_view compilerOut
                 continue;
             }
             CppDiagnostic diag;
-            diag.severity = entry.value("level", std::string());
+            diag.severity = cppSeverityFromName(entry.value("level", std::string()));
             if (entry.contains("message") && entry["message"].is_object()) {
                 diag.message = entry["message"].value("text", std::string());
             }

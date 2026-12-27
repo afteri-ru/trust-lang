@@ -2,5 +2,5 @@
 
 # Нативный импорт: return-тип задаёт C++-сигнатуру внешнего символа, выводить его не из чего.
 f() := %abs...;
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: error: native import of 'f' must declare an explicit return type

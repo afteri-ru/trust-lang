@@ -8,8 +8,8 @@
 # Forward-тип в интерфейсе чужого модуля: клиент получает только предварительное объявление
 # (`struct Handle;`) и вправе использовать неполный тип за НЕВЛАДЕЮЩЕЙ ссылкой — `shared`, `weak`,
 # `ref` (и `ptr`). Владеющая `unique` и by-value — ошибка (см. forward_by_value_error.src).
-# GEN: take_s(trust::Shared<Handle>
-# GEN: take_w(trust::Weak<trust::Shared<Handle>>
+# GEN: take_s(std::shared_ptr<Handle>
+# GEN: take_w(std::weak_ptr<Handle>
 # GEN: take_r(Handle&
 # HDR: #pragma once
 # HDR: struct Handle;
@@ -19,10 +19,10 @@
 \std();
 \lib(Handle);
 :Holder ::= :Class{ s: @[reftype("shared")@] Handle := _; };
-take_s(h: @[reftype("shared")@] Handle):Int32 := { @return 0; };
-take_w(h: @[reftype("weak")@] Handle):Int32 := { @return 0; };
-take_r(h: @[reftype("ref")@] Handle):Int32 := { @return 0; };
-@main():Int32 := { @return 0; };
+take_s(h: @[reftype("shared")@] Handle):Int32 := { return 0; };
+take_w(h: @[reftype("weak")@] Handle):Int32 := { return 0; };
+take_r(h: @[reftype("ref")@] Handle):Int32 := { return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib.src
 \lib {

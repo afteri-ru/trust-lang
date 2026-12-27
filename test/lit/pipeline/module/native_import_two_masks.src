@@ -12,11 +12,11 @@
 \std();
 \lib(helper);
 \lib(f);
-@main():Int32 := { @print("{}\n", f(4.0)); @return 0; };
+@main():Int32 := { @print("{}\n", f(4.0)); return 0; };
 
 //--- lib.src
 \lib;
-helper(x:Int32):Int32 := { @return x; };
+helper(x:Int32):Int32 := { return x; };
 @[include("<cmath>")@]
 f(x:Float64):Float64 := %sqrt...;
 

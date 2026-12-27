@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: printf '#pragma once\n#include <cstdint>\ninline int32_t nadd(int32_t a, int32_t b) { return a * 10 + b; }\n' > $TD/nadd.hpp
+# RUN: %run-if-full '%trust -q --temp-dir $TD --options "-I$TD" -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out && %FileCheck %s <%t.out'
+#
+# Native-функция: именованные аргументы, default и default со ссылкой на предыдущий параметр.
+\std();
+@[include("<nadd.hpp>")@]
+nadd(a: Int32, b: Int32 = a + 1): Int32 := %nadd ...;
+
+@main(): Int32 := {
+    @print("{} {} {}\n", nadd(.b = 2, .a = 1), nadd(3), nadd(.a = 4, .b = 5));
+    return 0;
+}
+
+# GEN: trust_default_
+# CHECK: 12 34 45

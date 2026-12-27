@@ -1,8 +1,8 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # L2: адрес функции с совместимой сигнатурой конвертируется в функциональный тип (C++).
-id(x : Int32) : Int32 := { @return x; };
-apply(f :Function<:Int32, :Int32>, x : Int32) : Int32 := { @return f(x); };
+id(x : Int32) : Int32 := { return x; };
+apply(f :Function<:Int32, :Int32>, x : Int32) : Int32 := { return f(x); };
 @main() := {
     y := apply(&id, 5);
 }

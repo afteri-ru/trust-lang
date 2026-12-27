@@ -18,7 +18,7 @@
 \m();
 @main():Int32 := {
     @print("[{}][{}]\n", f(), g("x"));
-    @return 0;
+    return 0;
 };
 
 //--- m.src
@@ -27,12 +27,12 @@
 f(): StrChar := {
     result : StrChar := "";
     result.push_back("\n");
-    @return result;
+    return result;
 };
 g(s: StrChar): StrChar := {
     out : StrChar := s;
     out[0] = "-";
-    @return out;
+    return out;
 };
 
 # CHECK: PASS

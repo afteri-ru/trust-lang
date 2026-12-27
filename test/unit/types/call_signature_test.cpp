@@ -6,6 +6,7 @@
 #include "types/type_system.hpp"
 #include "types/registry/structural_interner.hpp"
 #include "types/subst/template_subst.hpp"
+#include "support/test_decl_ids.hpp"
 #include "types/names.hpp"
 #include "types/call.hpp"
 #include "session/context.hpp"
@@ -133,7 +134,7 @@ TEST_F(CallSignatureFixture, TemplateInstanceKeepsMethodParams) {
 
     CallableParamInfo info;
     info.slots = {{"a", false}, {"b", true}};
-    reg.methods().addMethod(tmpl, "f", reg.interner().getOrCreateFunctionType(i32, {i32, i32}), {}, info);
+    reg.methods().addMethod(tmpl, "f", reg.interner().getOrCreateFunctionType(i32, {i32, i32}), test::nextTestCallableId(), {}, info, {}, Visibility::Public);
 
     const TypeId inst = reg.interner().getOrCreateRecordTemplateInstance(tmpl, {i32});
     ASSERT_NE(inst, INVALID_TYPE_ID);
@@ -178,7 +179,7 @@ TEST_F(CallSignatureFixture, RecordTemplateInstanceMemoizesMethods) {
     ASSERT_NE(reg.registrar().defineRecord("MemoBox", Group::kClassDefs, {{"v", QualType::fromTypeId(t)}}), INVALID_TYPE_ID);
     CallableParamInfo info;
     info.slots = {{"x", false}};
-    reg.methods().addMethod(tmpl, "get", reg.interner().getOrCreateFunctionType(i32, {i32}), {}, info);
+    reg.methods().addMethod(tmpl, "get", reg.interner().getOrCreateFunctionType(i32, {i32}), test::nextTestCallableId(), {}, info, {}, Visibility::Public);
     const TypeId inst1 = reg.interner().getOrCreateRecordTemplateInstance(tmpl, {i32});
     ASSERT_NE(inst1, INVALID_TYPE_ID);
     const TypeId inst2 = reg.interner().getOrCreateRecordTemplateInstance(tmpl, {i32});
@@ -216,9 +217,9 @@ TEST_F(CallSignatureFixture, RecordTemplateInstanceClassifiedAsImplicitSpecializ
 }
 
 TEST_F(CallSignatureFixture, RecursiveRecordTemplateInstanceDiagnosed) {
-    // R26: самоссылочное поле по значению — цикл инстанциации. Повторный вход с тем же ключом
+    // [instantiation.first-class]: самоссылочное поле по значению — цикл инстанциации. Повторный вход с тем же ключом
     // (template, args) до регистрации не должен рекурсировать (иначе — переполнение стека):
-    // выдаётся Trust-диагностика, недостоверный тип не публикуется (R9/R16).
+    // выдаётся Trust-диагностика, недостоверный тип не публикуется ([diag.fail-closed]/[representation.single-entry]).
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
     const TypeId tmpl = reg.registrar().declareRecord("RecSelf", Group::kClassDefs, /*isTemplate=*/true);
@@ -230,12 +231,12 @@ TEST_F(CallSignatureFixture, RecursiveRecordTemplateInstanceDiagnosed) {
     ASSERT_NE(reg.registrar().defineRecord("RecSelf", Group::kClassDefs, {{"next", QualType::fromTypeId(selfField)}}), INVALID_TYPE_ID);
     const int before = m_ctx.diag().errorCount();
     const TypeId inst = reg.interner().getOrCreateRecordTemplateInstance(tmpl, {i32});
-    EXPECT_EQ(inst, INVALID_TYPE_ID) << "циклическая инстанциация не создаётся (R26)";
-    EXPECT_GT(m_ctx.diag().errorCount(), before) << "цикл — Trust-диагностика, не silent fallback (R9)";
+    EXPECT_EQ(inst, INVALID_TYPE_ID) << "циклическая инстанциация не создаётся ([instantiation.first-class])";
+    EXPECT_GT(m_ctx.diag().errorCount(), before) << "цикл — Trust-диагностика, не silent fallback ([diag.fail-closed])";
 }
 
 TEST_F(CallSignatureFixture, RecordTemplateInstantiationDepthIsLimited) {
-    // R26: не-циклическая, но чрезмерно глубокая вложенность инстанциаций ограничена
+    // [instantiation.first-class]: не-циклическая, но чрезмерно глубокая вложенность инстанциаций ограничена
     // Trust-диагностикой (защита от переполнения стека компилятора).
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
@@ -260,8 +261,8 @@ TEST_F(CallSignatureFixture, RecordTemplateInstantiationDepthIsLimited) {
         ASSERT_NE(reg.registrar().defineRecord(name, Group::kClassDefs, {{"v", QualType::fromTypeId(fieldType)}}), INVALID_TYPE_ID);
         prev = tmpl;
     }
-    EXPECT_TRUE(limited) << "лимит глубины инстанциаций должен сработать (R26)";
-    EXPECT_GT(m_ctx.diag().errorCount(), before) << "лимит глубины — Trust-диагностика (R26)";
+    EXPECT_TRUE(limited) << "лимит глубины инстанциаций должен сработать ([instantiation.first-class])";
+    EXPECT_GT(m_ctx.diag().errorCount(), before) << "лимит глубины — Trust-диагностика ([instantiation.first-class])";
 }
 
 } // namespace

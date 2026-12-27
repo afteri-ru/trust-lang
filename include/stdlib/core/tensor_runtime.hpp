@@ -3,8 +3,8 @@
 // and is the ONLY
 // contract between generated programs and the tensor runtime library `libtrust_tensor.so`.
 // Generated code never sees libtorch types; `trust::Tensor<Elem>` calls these functions and the
-// runtime library forwards them to a backend plugin (libtrust_tensor_torch_*.so), which is the
-// implementation detail. The plugin ABI (loader <-> plugin) lives in runtime/backends/tensor_backend.hpp.
+// runtime library forwards them to a provider plugin (libtrust-tensor-torch-*.so), which is the
+// implementation detail. The plugin ABI (loader <-> plugin) lives in runtime/providers/tensor_provider.hpp.
 // Error contract: functions returning a handle return nullptr on failure; functions returning
 // int return 0 on success and non-zero on failure. `trust::Tensor<Elem>` converts failures into
 // `std::runtime_error` (no silent fallback).
@@ -26,7 +26,7 @@ enum TrustTensorDtype : int32_t {
     TRUST_TENSOR_DTYPE_FLOAT64 = 6,
 };
 
-/// Opaque tensor storage (owned by the backend plugin).
+/// Opaque tensor storage (owned by the provider plugin).
 struct TrustTensorOpaque;
 using TrustTensorHandle = TrustTensorOpaque*;
 
@@ -41,11 +41,11 @@ void trust_tensor_destroy(TrustTensorHandle handle);
 /// after a nullptr handle / non-zero result to obtain the concrete reason.
 const char* trust_tensor_last_error(void);
 
-/// Human-readable, space-separated list of the installed backend provider VARIANT names (the values
-/// accepted by `TRUST_TENSOR_BACKEND` / `--trust:tensor-backend=`), for `--trust:help`. Enumerates
+/// Human-readable, space-separated list of the installed provider provider VARIANT names (the values
+/// accepted by `TRUST_TENSOR_PROVIDER` / `--trust:tensor-provider=`), for `--trust:help`. Enumerates
 /// plugins without loading one; empty string when none are installed. The returned pointer is valid
 /// until the next call (thread-local).
-const char* trust_tensor_backends(void);
+const char* trust_tensor_providers(void);
 
 int32_t trust_tensor_dtype(TrustTensorHandle handle);
 int64_t trust_tensor_rank(TrustTensorHandle handle);

@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+# Ручной @[static_view@] на типе без @[dependent@] обязан дать явную диагностику.
+\std();
+@[include("@trust/span.hpp")@]
+@[cpp_std("c++11")@]
+@[static_view@]
+BadSpan ::- %trust::StrSpan {
+    .size^(): UInt64 := ...;
+    .data^(): @[reftype("ptr")@] Char^ := ...;
+};
+@main(): Int32 := { return 0; };
+# CHECK: error: attribute '@[static_view@]' is not satisfied by 'BadSpan': it must also be marked '@[dependent@]'

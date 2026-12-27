@@ -14,7 +14,7 @@ namespace {
 constexpr std::string_view kCstdintInclude = "#include <cstdint>";
 constexpr std::string_view kMemoryInclude = "#include <memory>";
 
-/// Seed встроенных интринсиков: единственный источник целевых C++-фактов этих типов (R1/R37).
+/// Seed встроенных интринсиков: единственный источник целевых C++-фактов этих типов ([fact.owner]/[target.facts-owner]).
 /// Пользовательские факты приходят из реализации/объявления (см. `BuiltinRegistry`/semantic).
 const std::vector<BuiltinCppSeedEntry> kBuiltinCppSeed = {
     {.name = "Bool", .cppName = "bool", .includes = {}},
@@ -42,6 +42,49 @@ const std::vector<BuiltinCppSeedEntry>& builtinCppSeed() {
     return kBuiltinCppSeed;
 }
 
+namespace {
+
+constexpr std::string_view kTrustedCppInclude = "@stdlib/trusted-cpp.hpp";
+constexpr std::string_view kTrustedCppSyncInclude = "@stdlib/trusted-cpp-sync.hpp";
+
+/// Seed целевых фактов вида ссылки: C++-имя шаблона обёртки и её include ([fact.owner]/[target.facts-owner]).
+const std::vector<BuiltinRefCppSeedEntry> kBuiltinRefCppSeed = {
+    {.kind = RefType::kShared, .cppTemplate = "std::shared_ptr", .includes = {kMemoryInclude, kTrustedCppInclude}},
+    {.kind = RefType::kWeak, .cppTemplate = "std::weak_ptr", .includes = {kMemoryInclude, kTrustedCppInclude}},
+    {.kind = RefType::kUnique, .cppTemplate = "std::unique_ptr", .includes = {kMemoryInclude, kTrustedCppInclude}},
+};
+
+} // namespace
+
+const std::vector<BuiltinRefCppSeedEntry>& builtinRefCppSeed() {
+    return kBuiltinRefCppSeed;
+}
+
+CppTypeFacts cppTypeFactsFromSeed(const BuiltinCppSeedEntry& entry) {
+    CppTypeFacts facts;
+    facts.cppName = std::string(entry.cppName);
+    facts.cppTemplate = std::string(entry.cppTemplate);
+    for (const std::string_view include : entry.includes) {
+        facts.preprocIncludes.emplace_back(include);
+    }
+    return facts;
+}
+
+void seedBuiltinRefCppFacts(TypeCppFacts& facts) {
+    for (const BuiltinRefCppSeedEntry& entry : builtinRefCppSeed()) {
+        RefCppFacts ref;
+        ref.cppTemplate = std::string(entry.cppTemplate);
+        for (const std::string_view include : entry.includes) {
+            ref.includes.emplace_back(include);
+        }
+        facts.seedRef(entry.kind, std::move(ref));
+    }
+}
+
+void TypeCppFacts::seedRef(RefType kind, RefCppFacts facts) {
+    m_refByKind.insert_or_assign(kind, std::move(facts));
+}
+
 void TypeCppFacts::set(TypeId id, CppTypeFacts facts) {
     m_byType[id] = std::move(facts);
     m_user.insert(id);
@@ -56,7 +99,7 @@ void TypeCppFacts::setCppStandard(TypeId id, std::optional<CppStandard> min, std
         return;
     }
     // `operator[]` создаёт запись с пустым cppName (рендерер тогда решает имя сам); НЕ помечает user
-    // (предикат «реализовано» не затрагивается — тип регистрируется всегда, R1).
+    // (предикат «реализовано» не затрагивается — тип регистрируется всегда, [fact.owner]).
     CppTypeFacts& facts = m_byType[id];
     facts.minCppStandard = min;
     facts.removedCppStandard = removed;
@@ -74,6 +117,27 @@ bool TypeCppFacts::hasUser(TypeId id) const noexcept {
 std::string_view TypeCppFacts::cppNameOf(TypeId id) const noexcept {
     const CppTypeFacts* facts = factsOf(id);
     return facts != nullptr ? std::string_view(facts->cppName) : std::string_view{};
+}
+
+const RefCppFacts* TypeCppFacts::refFactsOf(RefType kind) const noexcept {
+    const auto it = m_refByKind.find(kind);
+    return it == m_refByKind.end() ? nullptr : &it->second;
+}
+
+std::string_view TypeCppFacts::refCppTemplateOf(RefType kind) const noexcept {
+    const RefCppFacts* facts = refFactsOf(kind);
+    return facts != nullptr ? std::string_view(facts->cppTemplate) : std::string_view{};
+}
+
+std::vector<std::string> TypeCppFacts::refIncludesOf(RefType kind, bool sync) const {
+    std::vector<std::string> includes;
+    if (const RefCppFacts* facts = refFactsOf(kind); facts != nullptr) {
+        includes = facts->includes;
+    }
+    if (sync) {
+        includes.emplace_back(kTrustedCppSyncInclude);
+    }
+    return includes;
 }
 
 std::optional<std::uint32_t> TargetContract::charWidthOf(std::string_view cppName) const noexcept {

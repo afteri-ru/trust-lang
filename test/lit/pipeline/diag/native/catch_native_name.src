@@ -6,6 +6,6 @@
         %| 1 |%;
     } catch(%e:Int32) {
     };
-    @return 0;
+    return 0;
 };
 # CHECK: error: catch binding '%e' cannot declare a native name

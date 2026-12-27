@@ -1,0 +1,35 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+#
+# [call.single-resolver]/[target.facts-owner]: extension-namespace использует полное имя области
+# определения класса и кодируется целевым кодеком с `$` на сегменте класса: глобальный `Str` →
+# `Str$`, `trust::Str` → `trust::Str$`; методы расширения — только в точной области определения.
+\std();
+
+Str:: {
+    quoted(s: StrChar): StrChar := { return "\"" + s + "\""; };
+    @[supersede@]
+    empty(s: StrChar): Bool := { return false; };
+};
+
+trust:: {
+    Str ::= :Class { v: Int32 := 1; };
+    Str:: {
+        get(s: Str): Int32 := { return s.v; };
+    };
+};
+
+@main(): Int32 := {
+    s : StrChar := "x";
+    t : trust::Str := trust::Str();
+    @print("{} {} {}\n", s.quoted(), s.empty(), t.get());
+    return 0;
+};
+
+# GEN: namespace Str$ {
+# GEN: namespace trust {
+# GEN: struct Str {
+# GEN: namespace Str$ {
+# GEN: Str$::quoted(
+# GEN: Str$::empty(
+# GEN: trust::Str$::get(

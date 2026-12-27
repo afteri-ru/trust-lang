@@ -3,16 +3,16 @@
 # RUN: %run-if-full '%FileCheck %s < %t.out'
 
 # Protected (`_::`) module-level TYP: C++-имя получает ОДИН `$`-суффикс (private — два `$$`):
-# `struct E$<enc>`; ссылки — `E$<enc>::A`. Проверяется объявление (GEN) и запуск (CHECK).
+# `enum E$<enc> : int8_t`; ссылки — `E$<enc>::A`. Проверяется объявление (GEN) и запуск (CHECK).
 \std();
 _:: {
   :E ::= (A=0, B=1,):Enum;
 };
 @main():Int32 := {
   @print("{}\n", E.A);
-  @return 0;
+  return 0;
 }
 
-# GEN: struct E$protected_type_suffix
+# GEN: enum E$protected_type_suffix
 # GEN: E$protected_type_suffix::A
 # CHECK: A

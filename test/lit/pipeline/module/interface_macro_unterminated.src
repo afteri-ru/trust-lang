@@ -9,7 +9,7 @@
 //--- main.src
 @@ twice($x) @@ @$x + @$x @@@@;
 \lib();
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib.src
 \lib {

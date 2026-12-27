@@ -3,5 +3,5 @@
 # Один факт — один писатель: нативное имя не может быть задано одновременно RHS-целью и атрибутом.
 @[export("x")@]
 f(x:Int32):Int32 := %abs...;
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: error: native name is set twice

@@ -9,7 +9,7 @@
 use(n: Int32): std::string := {
     t := std::make_tuple(1, 2, 3);
     now := std::chrono::steady_clock::now();
-    @return std::format("n={}", n);
+    return std::format("n={}", n);
 };
 # CHECK: std::make_tuple(1, 2, 3)
 # CHECK: std::chrono::steady_clock::now()

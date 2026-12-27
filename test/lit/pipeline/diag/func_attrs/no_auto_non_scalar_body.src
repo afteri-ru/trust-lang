@@ -6,11 +6,11 @@
 
 g : String := "x";
 
-local_new(x: Int32): Int32 := { s : String := "a"; @return x; };
+local_new(x: Int32): Int32 := { s : String := "a"; return x; };
 
-local_copy(x: Int32): Int32 := { s : String := g; @return x; };
+local_copy(x: Int32): Int32 := { s : String := g; return x; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK-NOT: __attribute__((const)) int32_t local_new
 # CHECK-NOT: __attribute__((pure)) int32_t local_new

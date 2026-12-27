@@ -1,9 +1,9 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# L1: тип возврата лямбды выводится из значения @return, если аннотация опущена.
+# L1: тип возврата лямбды выводится из значения return, если аннотация опущена.
 # Кодоген печатает явный -> Ret (совпадает с дедуцируемым типом C++-лямбды).
 @main() := {
-    f := [](x : Int32) { @return x * x; };
+    f := [](x : Int32) { return x * x; };
     y := f(5);
 }
 # CHECK: std::function<int32_t(int32_t)> f = [](int32_t x) -> int32_t {

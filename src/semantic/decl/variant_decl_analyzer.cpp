@@ -25,22 +25,25 @@ void DeclAnalyzer::analyzeVariantDecl(Binary& binary_node) {
     const std::string variant_name = std::string(requiredText(*binary_node.m_left));
     TypeSystem& reg = m_actx.registry();
     const MapperRange decl_range = binary_node.range();
+    if (!semantic::checkTypeNameConflictsWithNamespace(m_actx, variant_name, decl_range)) {
+        return;
+    }
 
     auto* right = binary_node.m_right.get();
     EXPECT(right && right->kind() == ParserToken::Kind::DictLiteral && "analyzeVariantDecl: RHS must be Variant-annotated DictLiteral");
     auto& dict = static_cast<DictLiteralNode&>(*right);
 
     std::vector<VariantMemberData> members;
-    // Единый сбор из m_body (ArgNode). Член СО значением (`name[=value]`) — константа-член (тип из
+    // Единый сбор из m_body (ElementMember). Член СО значением (`name[=value]`) — константа-член (тип из
     // аннотации/значения/ординала). Член БЕЗ значения — АЛЬТЕРНАТИВА значения (payload = аннотированный
     // тип, INVALID — альтернатива без payload).
     size_t ordinal = 0;
     for (const auto& el : dict.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+        if (!el || !el->is<ElementMember>()) {
             continue;
         }
-        const EnumVariantMember m = enumVariantMember(static_cast<const ArgNode&>(*el));
-        // Атрибуты члена: единая матрица применимости (объявление — ArgNode; тип-аннотация — TypeUsage).
+        const EnumVariantMember m = enumVariantMember(static_cast<const ElementMember&>(*el));
+        // Атрибуты члена: единая матрица применимости (объявление — ElementMember; тип-аннотация — TypeUsage).
         semantic::checkSumMemberAttributes(m_actx, el);
         // Разрешённый тип аннотации члена (payload для альтернативы / тип значения константы-члена).
         TypeId annType = INVALID_TYPE_ID;
@@ -57,7 +60,7 @@ void DeclAnalyzer::analyzeVariantDecl(Binary& binary_node) {
             if (mtype == INVALID_TYPE_ID) {
                 mtype = intTypeForLiteral(reg, ordinal);
             }
-            // Значение константы-члена — единственный владелец реестр (R1). Литеральный текст читается
+            // Значение константы-члена — единственный владелец реестр ([fact.owner]). Литеральный текст читается
             // здесь; нелитеральное значение оставляем пустым (диагностику «не реализовано» даёт кодоген).
             std::string vtext;
             if (const HasText* vt = m.value->as_text()) {
@@ -78,6 +81,7 @@ void DeclAnalyzer::analyzeVariantDecl(Binary& binary_node) {
     if (variant_id != INVALID_TYPE_ID && binary_node.visibility == AstNodeBase::Visibility::Protected) {
         reg.registrar().markProtected(variant_id);
     }
+    semantic::materializeTypeScopeRoles(m_actx, variant_id);
 
     if (variant_id == INVALID_TYPE_ID) {
         return;

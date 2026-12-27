@@ -13,7 +13,7 @@
 #     web_port     (default 1313)  - порт веб-сервера; "no" - не запускать веб-сервер.
 #
 # Остановка:
-#   pkill -x trust-playground
+#   pkill -f trust-playground      (pkill -x не работает: comm обрезается до 15 символов)
 #   pkill -f 'hugo server --source .'
 set -euo pipefail
 
@@ -33,10 +33,15 @@ if [ ! -x ../_build/trust-playground ] || [ ! -x ../_build/trust-lsp ]; then
     exit 1
 fi
 
-# Extended hugo? (нужен для SCSS сайта).
+# Extended hugo? (нужен для SCSS сайта). Проверяется ДО старта бэкенда: без него
+# веб-сервер не поднять, и fail-fast не оставляет висящих процессов.
 HUGO_EXTENDED=0
 if [ -n "$HUGO_BIN" ] && "$HUGO_BIN" version 2>/dev/null | grep -q extended; then
     HUGO_EXTENDED=1
+fi
+if [ "$WEB_PORT" != "no" ] && [ "$HUGO_EXTENDED" -ne 1 ]; then
+    echo "error: extended hugo not found (set HUGO or install hugo extended >= 0.158.0)" >&2
+    exit 1
 fi
 
 # -- 1. Конфиг бэкенда (в ../_build/dev-playground) --
@@ -80,8 +85,11 @@ elif [ "$HUGO_EXTENDED" -eq 1 ]; then
     # hugo server ниже отдаёт именно локальный фрагмент, а не прод-сборку прошлого прогона.
     echo "[site_playground_run] generating local site via site_build.sh (server-url=http://127.0.0.1:$PORT/run)"
     export HUGO="$HUGO_BIN"
-    ./site_build.sh --server-url "http://127.0.0.1:$PORT/run" --out-dir "../_build/dev-site" \
-        || echo "  warning: site_build.sh exit=$?; continuing (hugo server may use stale fragment)" >&2
+    if ! ./site_build.sh --server-url "http://127.0.0.1:$PORT/run" --out-dir "../_build/dev-site"; then
+        echo "error: site_build.sh failed; stopping servers" >&2
+        kill "$SERVER_PID" "$WORKER_PID" 2>/dev/null || true
+        exit 1
+    fi
     # Очистка выходного каталога hugo server (по умолчанию ./public — производный,
     # см. .gitignore): остатки прошлых/прерванных сборок (например, обычный файл
     # на месте каталога страницы hierarchy) иначе роняют рендер ошибкой "not a directory".
@@ -91,8 +99,6 @@ elif [ "$HUGO_EXTENDED" -eq 1 ]; then
         > ../_build/dev-playground/hugo.log 2>&1 &
     WEB_PID=$!
     WEB_UP=1
-else
-    echo "[site_playground_run] warning: extended hugo not found; cannot serve site" >&2
 fi
 
 sleep 2
@@ -117,9 +123,11 @@ echo "  Stop: press any key below"
 echo "=========================================================================="
 
 # -- 4. Ожидание нажатия любой клавиши → остановка серверов --
+# `|| true`: при неинтерактивном stdin (EOF на read) скрипт обязан дойти до остановки
+# серверов, а не упасть под `set -e` и оставить процессы висящими.
 echo
 echo "  Press any key to stop the servers..."
-read -r -n 1 -s -p ""
+read -r -n 1 -s -p "" || true
 echo
 kill "$SERVER_PID" "$WORKER_PID" 2>/dev/null
 if [ -n "${WEB_PID:-}" ]; then

@@ -6,10 +6,10 @@
 <T> :Box ::= :Class{
   :Inner ::= :Class{
     v:T := _;
-    get():T := { @return v; };
+    get():T := { return v; };
   };
 };
-@main():Int32 := { @return 0; }
+@main():Int32 := { return 0; }
 # CHECK: template <typename T>
 # CHECK-NEXT: struct Box {
 # CHECK: struct Inner {

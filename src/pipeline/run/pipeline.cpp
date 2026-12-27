@@ -1,5 +1,6 @@
 #include "pipeline/modules/diag.hpp"
 #include "pipeline/pipeline.hpp"
+#include "pipeline/backend/backend_plugin.hpp"
 #include "pipeline/run/phases.hpp"
 #include "pipeline/run/target_options.hpp"
 #include "pipeline/dsl/dsl.hpp"
@@ -7,6 +8,7 @@
 #include "semantic/analysis_api.hpp"
 #include "session/context.hpp"
 #include "target/target.hpp"
+#include "types/registry/builtin_callables.hpp"
 #include "types/type_read.hpp"
 #include "types/type_system.hpp"
 #include "trust/version.h"
@@ -42,7 +44,7 @@ class PipelineIceContext final : public ice::ContextProvider {
                            target.triple.empty() ? "host" : target.triple, target.cpp_standard, TRUST_VERSION);
     }
 
-    /// R31/R32: ICE принадлежит единой модели диагностики. CLI — Fatal (прерывает прогон),
+    /// [diag.single-model]/[diag.ice-and-recovery]: ICE принадлежит единой модели диагностики. CLI — Fatal (прерывает прогон),
     /// LSP (recover) — Error и продолжение с частичным результатом.
     [[nodiscard]] bool publishIce(std::string_view text) const override {
         const Pipeline& p = m_pipeline;
@@ -67,10 +69,11 @@ class PipelineIceContext final : public ice::ContextProvider {
 // содержимое дублировалось бы с провайдером и с LSP (src/lsp/catalog/builtin_catalog.cpp использует
 // тот же аксессор).
 
-Pipeline::Pipeline(Context& ctx, const PipelineOpts& opts)
+Pipeline::Pipeline(Context& ctx, const PipelineOpts& opts, const backend::BackendRegistry* registry)
 : m_ctx(ctx)
 , m_stringsScope(ctx.strings())
-, m_opts(opts) {
+, m_opts(opts)
+, m_registry(registry != nullptr ? *registry : backend::backendRegistry()) {
     m_ctx.diag().setMinSeverity(opts.quiet ? Severity::Error : Severity::Remark);
     // Pipeline владеет ModuleLoader и TypeSystem и внедряет их в Context
     // (невладеющие указатели), чтобы diag не зависел от module_loader и types.
@@ -79,7 +82,7 @@ Pipeline::Pipeline(Context& ctx, const PipelineOpts& opts)
     m_types = std::make_shared<TypeSystem>(m_ctx.diag(), m_ctx.opts());
     m_ctx.setTypes(m_types.get());
     // Целевой контракт прогона (целевые C++-факты вне языковой модели): владеет Pipeline, порт — Context.
-    // Значения считаются ОДИН раз здесь и хранятся у владельца контракта (R37/E20).
+    // Значения считаются ОДИН раз здесь и хранятся у владельца контракта ([target.facts-owner]/[toolchain.outside-pipeline]).
     m_target = std::make_unique<TargetContract>(targetInfoFromOptions(m_opts));
     m_ctx.setTarget(m_target.get());
     // ICE-контекст прогона: провайдер читает фазу/модуль/target лениво в момент ошибки.
@@ -90,7 +93,7 @@ Pipeline::Pipeline(Context& ctx, const PipelineOpts& opts)
 
 void Pipeline::seedIntrinsicCppFacts() {
     // Seed целевых C++-фактов встроенных интринсиков (C++-имя/include) из статической таблицы
-    // компонента `target` — единственный источник целевых фактов этих типов (R1/R37). Привязка
+    // компонента `target` — единственный источник целевых фактов этих типов ([fact.owner]/[target.facts-owner]). Привязка
     // «trust-имя → TypeId» — здесь (таблица `target` знает только имена).
     const TypeReadModel types = m_ctx.readTypes();
     for (const BuiltinCppSeedEntry& entry : builtinCppSeed()) {
@@ -100,14 +103,20 @@ void Pipeline::seedIntrinsicCppFacts() {
                                 std::format("builtin C++ seed entry '{}' is not registered in the core type system", entry.name));
             continue;
         }
-        CppTypeFacts facts;
-        facts.cppName = std::string(entry.cppName);
-        facts.cppTemplate = std::string(entry.cppTemplate);
-        for (const std::string_view include : entry.includes) {
-            facts.preprocIncludes.emplace_back(include);
-        }
-        m_target->typeCppFacts().seed(types.store().cppFactsKeyOf(types.store().desugaredTypeId(*id)), std::move(facts));
+        m_target->typeCppFacts().seed(types.store().cppFactsKeyOf(types.store().desugaredTypeId(*id)), cppTypeFactsFromSeed(entry));
     }
+    // Seed целевых фактов вида ссылки (C++-имя шаблона обёртки и include).
+    seedBuiltinRefCppFacts(m_target->typeCppFacts());
+    // [call.single-entity-and-axes]: целевое C++-имя программных core-методов `shape` (`:Tensor`/`:SparseTensor`).
+    m_target->declCppFacts().setCppName(builtinTensorShapeDeclId(/*sparse=*/false), "shape");
+    m_target->declCppFacts().setCppName(builtinTensorShapeDeclId(/*sparse=*/true), "shape");
+    // [call.single-entity-and-axes]: целевое C++-имя встроенных tensor-методов (идентичность — каталог `types`).
+    for (const std::string_view name : builtinTensorMethodNames()) {
+        m_target->declCppFacts().setCppName(builtinTensorMethodDeclId(name), std::string(name));
+    }
+    // Обычная целевая функция `std::format` (выбирается формат-вызовом как обычный callee).
+    m_target->declCppFacts().setCppName(builtinStdFormatDeclId(), "std::format");
+    m_target->declCppFacts().setRequiredIncludes(builtinStdFormatDeclId(), {"#include <format>"});
 }
 
 Pipeline::~Pipeline() = default;

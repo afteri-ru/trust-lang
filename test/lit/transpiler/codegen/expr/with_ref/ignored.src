@@ -11,5 +11,5 @@
     };
     return *x;
 }
-# CHECK: auto trust_cap_1 = x.lock();
+# CHECK: auto trust_cap_1 = trust::lock(x);
 # CHECK-NOT: int32_t& _ =

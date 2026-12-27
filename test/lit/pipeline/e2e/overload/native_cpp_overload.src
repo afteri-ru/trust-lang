@@ -7,7 +7,7 @@ parse(x:Int32):Int32 := %mylib::parse...;
 parse(x:StrChar):Int32 := %mylib::parse...;
 @main() := {
     r : Int32 := parse("a");
-    @return 0;
+    return 0;
 }
 # CHECK: mylib::parse(static_cast<trust::TString<char, std::allocator<char>>>("a"))
 # CHECK-NOT: extern "C"

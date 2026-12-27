@@ -2,11 +2,11 @@
 #
 # Авто-вывод func_const не блокируется беззнаковой арифметикой: unsigned wrap не имеет
 # рантайм-проверки переполнения (Binary::m_overflowCheck == false), ++/-- run-check тоже нет.
-add_u(x: UInt32, y: UInt32): UInt32 := { @return x + y; };
+add_u(x: UInt32, y: UInt32): UInt32 := { return x + y; };
 
-inc_u(x: UInt32): UInt32 := { x++; @return x; };
+inc_u(x: UInt32): UInt32 := { x++; return x; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: __attribute__((const)) uint32_t add_u(uint32_t x, uint32_t y)
 # CHECK: __attribute__((const)) uint32_t inc_u(uint32_t x)

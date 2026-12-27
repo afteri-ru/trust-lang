@@ -4,7 +4,7 @@
 # a located, specialized diagnostic instead of mislabelling '?' as an optional marker.
 f(cond: Bool, a: Int32, b: Int32): Int32 := {
     r : Int32 := cond ? a : b;
-    @return r;
+    return r;
 };
 # CHECK: :6:23: error: conditional operator '?:' is not supported
 # CHECK-NOT: optional marker

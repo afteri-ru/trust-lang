@@ -14,8 +14,8 @@
 # CHECK:     using std::tuple<T...>::tuple;
 # CHECK: requires std::is_same_v<std::remove_cvref_t<U>, std::tuple<T...>>
 
-f(x: Tpl<Int32>):Int32 := { @return 0; };
-@main():Int32 := { @return 0; }
+f(x: Tpl<Int32>):Int32 := { return 0; };
+@main():Int32 := { return 0; }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

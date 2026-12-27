@@ -5,11 +5,11 @@
 # для номинальных типов, и runtime-подтип для сигнатур.
 \std();
 
-:IView ::= :Class{ v():Int32 := { @return 1; }; };
-:Widget ::= :Class{ v():Int32 := { @return 2; }; };
-:Extra ::= :Class{ v():Int32 := { @return 3; }; w():Int32 := { @return 4; }; };
-:ReqS ::= :Class{ f(x:Int16):Int32 := { @return 1; }; };
-:Wide ::= :Class{ f(x:Int32):Int32 := { @return 2; }; };
+:IView ::= :Class{ v():Int32 := { return 1; }; };
+:Widget ::= :Class{ v():Int32 := { return 2; }; };
+:Extra ::= :Class{ v():Int32 := { return 3; }; w():Int32 := { return 4; }; };
+:ReqS ::= :Class{ f(x:Int16):Int32 := { return 1; }; };
+:Wide ::= :Class{ f(x:Int32):Int32 := { return 2; }; };
 
 @main():Int32 := {
   a:Any := Widget();
@@ -29,7 +29,7 @@
       [ :IView ] --> { @print("match_strict=1\n"); };
       [ ... ] --> { @print("match_strict=0\n"); };
   };
-  @return 0;
+  return 0;
 }
 
 # GEN: type_check_iface_runtime_main_(

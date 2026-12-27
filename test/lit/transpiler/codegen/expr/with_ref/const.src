@@ -13,5 +13,5 @@
     };
     return *x;
 }
-# CHECK: trust::Shared<int32_t> x = trust::shared_wrap<int32_t>(5);
-# CHECK: auto trust_cap_1 = x.lock_const();
+# CHECK: std::shared_ptr<int32_t> x = trust::ref_from_value<std::shared_ptr<int32_t>>(5);
+# CHECK: auto trust_cap_1 = trust::lock_const(x);

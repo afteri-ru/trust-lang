@@ -10,6 +10,7 @@
 #include "ast/ident_name.hpp"
 #include "ast/kind_dispatch.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
@@ -33,7 +34,7 @@ namespace trust {
 namespace {
 
 // Целевой примитив ПРОВЕРЯЕМОЙ операции по opcode (value/assign формы `+ - *`, унарный `-`).
-// Написание builtin — единый владелец `TargetContract::cppOverflowBuiltin` (R37).
+// Написание builtin — единый владелец `TargetContract::cppOverflowBuiltin` ([target.facts-owner]).
 std::string_view overflowBuiltinOf(BinaryOp op) {
     switch (op) {
     case BinaryOp::Add:
@@ -157,9 +158,10 @@ void ExprEmitter::emitIncDec(const Binary& b) {
     const std::string builtin(overflowBuiltinOf(inc ? BinaryOp::Add : BinaryOp::Sub));
     const std::string asg = inc ? " += 1" : " -= 1";
     // Пользовательский operator++/operator--: факт «объявленный оператор» решён СЕМАНТИКОЙ
-    // (`resolvedOperator` на узле); кодоген его ТОЛЬКО читает и эмитит EXPLICIT-вызов выбранной
-    // перегрузки (member/free) — C++ не переразрешает оператор повторно (R1/R2/R39).
-    if (b.resolvedOperator.form != OperatorForm::None) {
+    // (`selection` на узле); кодоген его ТОЛЬКО читает и эмитит EXPLICIT-вызов выбранной
+    // перегрузки (member/free) — C++ не переразрешает оператор повторно ([fact.owner]/[fact.single-derivation]/[backend.no-reanalysis]).
+    if (isOperatorCall(ast::callSiteOf(b).axes())) {
+        EXPECT(ast::callSiteOf(b).callee().isValid() && "user ++/-- emission: operator selection has no DeclId ([call.single-entity-and-axes])");
         EXPECT(target != nullptr && "user ++/-- emission: operand is missing");
         const std::string_view sym = binaryOpSpelling(b.m_op); // "++" | "--"
         // Нативный получатель (класс/шаблон): C++ `++`/`--` корректен и для member-, и для
@@ -182,10 +184,11 @@ void ExprEmitter::emitIncDec(const Binary& b) {
             }
             return;
         }
-        const std::string_view ns = (b.resolvedOperator.form == OperatorForm::Free) ? b.resolvedOperator.namespacePath : std::string_view{};
+        const std::string_view ns =
+            isFreeOperatorCall(ast::callSiteOf(b).selection()) ? operatorNamespacePath(ast::callSiteOf(b).selection()) : std::string_view{};
         const std::string cppOp = m_ectx.operatorCppName(sym, ns);
         EXPECT(!cppOp.empty() && "user ++/-- emission: unknown operator symbol");
-        if (b.resolvedOperator.form == OperatorForm::Member) {
+        if (isMemberOperatorCall(ast::callSiteOf(b).selection())) {
             // member-форма: получатель — сам операнд; postfix несёт dummy `int` (0).
             m_ectx.append("((");
             m_driver.emitExpr(target);
@@ -314,7 +317,7 @@ void ExprEmitter::visit_AppendStmt(const Binary& n) {
     // emitTypeName резолвит C++-имя и записывает инклуды контейнера (сайд-эффект); сам
     // результат не нужен - ветка кодогенерации выбирается по каноническому TypeId ниже.
     if (!m_driver.m_names.emitTypeName(n.lhsType.getTypeId())) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to resolve container type for append '[]='");
+        FAULT("unable to resolve container type for append '[]='");
         return;
     }
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
@@ -347,18 +350,18 @@ void ExprEmitter::visit_AppendStmt(const Binary& n) {
         return;
     }
     // Прочие контейнеры (Vector/Str/…): объявленный оператор наращивания `_appenditem_` (`[]=`),
-    // выбранный семантикой. Кодоген читает resolvedOperator и эмитит member-вызов по привязке
-    // объявления (R37) — выбора «какой контейнер» по виду типа здесь НЕТ (единый владелец, R1).
-    if (n.resolvedOperator.form != OperatorForm::None) {
+    // выбранный семантикой. Кодоген читает selection и эмитит member-вызов по привязке
+    // объявления ([target.facts-owner]) — выбора «какой контейнер» по виду типа здесь НЕТ (единый владелец, [fact.owner]).
+    if (isOperatorCall(ast::callSiteOf(n).axes())) {
+        EXPECT(ast::callSiteOf(n).callee().isValid() && "append operator: operator selection has no DeclId ([call.single-entity-and-axes])");
         emitDeclaredAppend(n);
         return;
     }
-    m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "append '[]=' is not supported for container type '{}'",
-                             reg.printer().typeNameOf(cid));
+    FAULT("append '[]=' is not supported for container type '{}'", reg.printer().typeNameOf(cid));
 }
 
 // `X []= v` с ОБЪЯВЛЕННЫМ оператором `_appenditem_`: целевая C++-форма берётся из привязки
-// объявления (R37), как `[]`→`_getitem_`. Делегат ищется на каноническом владельце типа, затем на
+// объявления ([target.facts-owner]), как `[]`→`_getitem_`. Делегат ищется на каноническом владельце типа, затем на
 // абстрактном builtin-типе и на шаблоне-владельце нативного инстанса.
 void ExprEmitter::emitDeclaredAppend(const Binary& n) {
     const TypeReadModel& reg = m_ectx.m_services.readTypes();

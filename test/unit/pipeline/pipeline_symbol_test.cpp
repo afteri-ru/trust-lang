@@ -112,9 +112,9 @@ TEST(PipelineSymbol, ProjectsModuleLogicalNames) {
     const std::string mainPath = (dir / "main.src").string();
     {
         std::ofstream lib(libPath);
-        lib << "\\lib;\nf(a:Int32):Int32 := { @return a; };\n";
+        lib << "\\lib;\nf(a:Int32):Int32 := { return a; };\n";
         std::ofstream main(mainPath);
-        main << "\\lib(f);\ng(a:Int32):Int32 := { @return f(a); };\n";
+        main << "\\lib(f);\ng(a:Int32):Int32 := { return f(a); };\n";
     }
 
     Context ctx;
@@ -125,7 +125,7 @@ TEST(PipelineSymbol, ProjectsModuleLogicalNames) {
     opts.input_file = mainPath;
     Pipeline pipeline(ctx, opts);
 
-    MapperFile src = ctx.source().addSource(mainPath, "\\lib(f);\ng(a:Int32):Int32 := { @return f(a); };\n");
+    MapperFile src = ctx.source().addSource(mainPath, "\\lib(f);\ng(a:Int32):Int32 := { return f(a); };\n");
     PipelineResult result = pipeline.run(RunRequest{}, src);
 
     ASSERT_EQ(ctx.diag().errorCount(), 0) << "unexpected diagnostics: " << ctx.diag().diagnostics().size();
@@ -144,9 +144,9 @@ TEST(PipelineSymbol, ProjectsModuleLogicalNames) {
 TEST(PipelineSymbol, RecordsFunctionAliasDeclaration) {
     const std::filesystem::path dir = trust::test::makeTestDataDir("pipeline_function_alias");
     {
-        std::ofstream(dir / "lib.src") << "\\lib;\ng(x:Int32):Int32 := { @return x; };\n";
+        std::ofstream(dir / "lib.src") << "\\lib;\ng(x:Int32):Int32 := { return x; };\n";
         std::ofstream(dir / "facade.src") << "\\facade {\n    \\lib(g);\n    f :- g;\n};\n";
-        std::ofstream(dir / "main.src") << "\\facade(f);\nh(a:Int32):Int32 := { @return f(a); };\n";
+        std::ofstream(dir / "main.src") << "\\facade(f);\nh(a:Int32):Int32 := { return f(a); };\n";
     }
     const std::string mainPath = (dir / "main.src").string();
 
@@ -158,7 +158,7 @@ TEST(PipelineSymbol, RecordsFunctionAliasDeclaration) {
     opts.input_file = mainPath;
     Pipeline pipeline(ctx, opts);
 
-    MapperFile src = ctx.source().addSource(mainPath, "\\facade(f);\nh(a:Int32):Int32 := { @return f(a); };\n");
+    MapperFile src = ctx.source().addSource(mainPath, "\\facade(f);\nh(a:Int32):Int32 := { return f(a); };\n");
     PipelineResult result = pipeline.run(RunRequest{}, src);
 
     ASSERT_EQ(ctx.diag().errorCount(), 0);
@@ -249,7 +249,7 @@ TEST(PipelineSymbol, ProjectsSymbolReferences) {
 TEST(PipelineSymbol, ProjectsImportedReference) {
     const std::filesystem::path dir = trust::test::makeTestDataDir("pipeline_imported_reference");
     {
-        std::ofstream(dir / "lib.src") << "\\lib;\nlf():Int32 := { @return 1; };\n";
+        std::ofstream(dir / "lib.src") << "\\lib;\nlf():Int32 := { return 1; };\n";
         std::ofstream(dir / "main.src") << "\\lib(lf);\ny := lf();\n";
     }
     const std::string mainPath = (dir / "main.src").string();

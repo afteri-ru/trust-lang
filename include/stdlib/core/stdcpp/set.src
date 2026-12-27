@@ -4,13 +4,14 @@
 \\builtin\string();
 \\stdcpp\functional();   # функтор-дефолт Compare (`std::less`)
 @[include("<set>")@]
-@[cpp_std("c++11")@]
 std:: {
+    @[container@]
     <K <~ :IComparable, Compare = :std::less<:K>, Alloc = :allocator<:K>> set ::- %std::set<K, Compare, Alloc> {
         # Элемент итерации: ключ (протокол `value_type`, как C++ `std::set::value_type`).
         :value_type ::- :K;
         .size(): UInt64 := ...;
         .empty(): Bool := ...;
+        @[releases@]
         .clear(): Void := ...;
         .count(k: K): UInt64 := ...;
         .contains(k: K): Bool := ...;
@@ -21,6 +22,6 @@ std:: {
 };
 
 
-# R57: `TSet` (конкретный) и `set` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::set`.
+# [naming.generic-vs-concrete]: `TSet` (конкретный) и `set` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::set`.
 :TSet ::- :std::set;
 :set ::- :std::set;

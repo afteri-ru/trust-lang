@@ -1,11 +1,11 @@
 // test/unit/optimize/decision_test.cpp
-// Cost-model представления (зона `decision`): T1/T2/T3, `@[hot]`-специализация, `@[cold]`,
+// Cost-model представления (зона `decision`): T1/T2/T3, `@[hot@]`-специализация, `@[cold@]`,
 // отсутствие наблюдений. Замкнутость набора — единственный канонизатор владельца (`closedUnionOf`).
 // Тип аргумента выводится проекцией узла (`argumentTypeAt`), поэтому тесты материализуют тип
 // значения на узле так же, как это делает семантика.
 #include "optimize/analysis/decision.hpp"
 #include "ast/ast_nodes.hpp"
-#include "runtime/trust/type_state.hpp"
+#include "trust/type_state.hpp"
 #include "session/context.hpp"
 #include "support/function_group_test_access.hpp"
 #include "types/group.hpp"
@@ -37,7 +37,7 @@ class DecisionFixture : public ::testing::Test {
         m_ctx.setTypes(m_types.get());
         m_function = std::make_unique<FuncDecl>("sink");
         m_function->m_params.emplace();
-        m_function->m_params->push_back(std::make_shared<ArgNode>("x"));
+        m_function->m_params->push_back(std::make_shared<Parameter>("x"));
     }
 
     /// Материализованный тип значения (как у семантики на литерале).
@@ -50,14 +50,14 @@ class DecisionFixture : public ::testing::Test {
     /// Вызов с одним аргументом в позиции 0; тип аргумента — тип значения узла.
     static void setArgument(CallExpr& call, TypeId type) {
         call.m_args.emplace();
-        call.m_args->push_back(std::make_shared<ArgNode>(std::string{}, nullptr, typedValue(type)));
+        call.m_args->push_back(std::make_shared<CallArgument>(std::string{}, typedValue(type)));
     }
 
     /// Вызов с двумя аргументами (позиции 0 и 1).
     static void setTwoArguments(CallExpr& call, TypeId first, TypeId second) {
         call.m_args.emplace();
-        call.m_args->push_back(std::make_shared<ArgNode>(std::string{}, nullptr, typedValue(first)));
-        call.m_args->push_back(std::make_shared<ArgNode>(std::string{}, nullptr, typedValue(second)));
+        call.m_args->push_back(std::make_shared<CallArgument>(std::string{}, typedValue(first)));
+        call.m_args->push_back(std::make_shared<CallArgument>(std::string{}, typedValue(second)));
     }
 
     /// Группа: репрезентант, единственная нетипизированная позиция 0, заданные сайты.
@@ -169,7 +169,7 @@ TEST_F(DecisionFixture, HotFunctionCollapsesEquivalentSiteTuples) {
     EXPECT_EQ(decision.units[1].sites[0], &second);
 }
 
-// `@[cold]` запрещает ТОЛЬКО специализацию: замкнутый набор несравнимых типов остаётся T2,
+// `@[cold@]` запрещает ТОЛЬКО специализацию: замкнутый набор несравнимых типов остаётся T2,
 // единиц специализации нет (T1 при одном типе применяется всегда — см. lit `de_erase_cold_single`).
 TEST_F(DecisionFixture, ColdFunctionKeepsClosedSetButNeverSpecializes) {
     CallExpr first(ParserToken::Kind::CallExpr, AstNodePtr{});
@@ -209,7 +209,7 @@ TEST_F(DecisionFixture, HotFunctionSpecializesRelatedRecordTypes) {
     EXPECT_EQ(decision.units[1].unit.params[0].second, derived);
 }
 
-// Иерархия записей не имеет общего by-value представления (T1/T2 недоступны), а `@[cold]` запрещает
+// Иерархия записей не имеет общего by-value представления (T1/T2 недоступны), а `@[cold@]` запрещает
 // специализацию → T3 без единиц (в отличие от `hot` + иерархия, где специализация точными типами).
 TEST_F(DecisionFixture, ColdFunctionErasesRelatedRecordTypes) {
     const TypeId base = record("ColdBase");
@@ -276,8 +276,8 @@ TEST_F(DecisionFixture, SpecializationUnitCarriesOnlySpecializedPositions) {
     const TypeId str = typeOf(type::StrChar);
     auto fn = std::make_unique<FuncDecl>("twin");
     fn->m_params.emplace();
-    fn->m_params->push_back(std::make_shared<ArgNode>("a"));
-    fn->m_params->push_back(std::make_shared<ArgNode>("b"));
+    fn->m_params->push_back(std::make_shared<Parameter>("a"));
+    fn->m_params->push_back(std::make_shared<Parameter>("b"));
 
     CallExpr first(ParserToken::Kind::CallExpr, AstNodePtr{});
     CallExpr second(ParserToken::Kind::CallExpr, AstNodePtr{});

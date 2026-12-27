@@ -4,4 +4,4 @@
 # Функция с ВЫВОДИМЫМ возвратом эмитится как `void`; ручной const/pure на ней невыразим.
 @[func_const@] inferred() := { 42 };
 
-@main():Int32 := { @return inferred(); };
+@main():Int32 := { return inferred(); };

@@ -3,6 +3,6 @@
 # Головные типы веток обязаны быть несравнимы: ветка, чей головной тип уже входит в предыдущую, —
 # ОШИБКА (выбор цепочки для конкретного типа был бы неоднозначен).
 x ::= :Int64 + :Int8;
-@main() := { @return 0; }
+@main() := { return 0; }
 
 # CHECK: error: type set branch 'Int8' overlaps branch 'Int64'; branch heads must be incomparable (from different type chains)

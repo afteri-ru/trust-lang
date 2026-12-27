@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Flow: мутация источника внутри ветвления при живом @[dependent]-представлении,
+# Flow: мутация источника внутри ветвления при живом @[dependent@]-представлении,
 # используемом после ветвления -> диагностика ровно один раз.
 @main() := {
     a := [1, 2, 3,];

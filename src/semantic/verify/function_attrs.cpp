@@ -2,7 +2,7 @@
 // Владелец правил чистоты — этот проход; потоковые правила (thread/thread_safe) — semantic/ref.
 // Эффекты считаются summary-based IPA: локальные факты по телу + неподвижная точка по графу
 // вызовов (как GCC ipa-pure-const / LLVM FunctionAttrs). Таблица эффектов — временная (проход),
-// постоянное представление результата — атрибут на узле AST (R1).
+// постоянное представление результата — атрибут на узле AST ([fact.owner]).
 // Классификация «может бросить» — единый предикат `analysis::throwsAtRuntime`, не переизобретается;
 // не-скалярные значения в теле блокируют
 // авто-вывод; виртуальный/generic вызов непрозрачен. Ручной атрибут — код пользователя и НЕ
@@ -13,6 +13,7 @@
 #include "analysis/runtime_checks.hpp"
 #include "ast/owned_walk.hpp"
 #include "ast/ref_syntax.hpp"
+#include "ast/value_slots.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_pool.hpp"
 #include "diag/diag.hpp"
@@ -26,9 +27,11 @@
 #include "session/context.hpp"
 #include "symbols/symbol_table.hpp"
 #include "types/group.hpp"
+#include "types/intrinsics.hpp"
 #include "types/names.hpp"
 #include "types/type_data.hpp"
 #include "types/access_policy.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/type_id.hpp"
 #include "types/type_read.hpp"
 #include "types/typekind.hpp"
@@ -52,21 +55,7 @@ namespace trust {
 
 namespace {
 
-/// Ключ канонического объявления. `value` — упакованное значение `DeclId` либо адрес узла без
-/// `DeclId`; `synthetic` отделяет домены (у `DeclId` заняты все 64 бита, поэтому тег — отдельное
-/// поле, а не старший бит значения: иначе ключи доменов могли бы совпасть).
-struct FuncKey {
-    std::uint64_t value = 0;
-    bool synthetic = false;
-
-    friend bool operator<(const FuncKey& a, const FuncKey& b) {
-        if (a.synthetic != b.synthetic) {
-            return a.synthetic < b.synthetic;
-        }
-        return a.value < b.value;
-    }
-    friend bool operator==(const FuncKey& a, const FuncKey& b) { return a.synthetic == b.synthetic && a.value == b.value; }
-};
+/// Ключ канонического объявления — его единственная идентичность `DeclId` ([call.single-entity-and-axes]/[identity.declaration-determinism]).
 
 /// `as<T>()` — ICE при несовпадении kind; анализатор проверяет вид явно.
 template <typename T>
@@ -89,11 +78,11 @@ using DeclInfoMap = std::unordered_map<const AstNodeBase*, DeclInfo>;
 struct FunctionShape {
     std::unordered_map<const AstNodeBase*, std::size_t> paramSlot;
     std::vector<bool> paramRefLike;
-    /// Индекс по имени захвата: тип и вид захвата читаются из единственного владельца (`ArgNode`).
-    std::unordered_map<std::string_view, const ArgNode*> captureNode;
+    /// Индекс по имени захвата: тип и вид захвата читаются из единственного владельца (`Capture`).
+    std::unordered_map<std::string_view, const Capture*> captureNode;
 };
 
-/// Ссылочный вид через ЕДИНЫЙ предикат `types::isReferenceType` (R1/R2): здесь только канонизация
+/// Ссылочный вид через ЕДИНЫЙ предикат `types::isReferenceType` ([fact.owner]/[fact.single-derivation]): здесь только канонизация
 /// type id (desugaring).
 bool isRefLikeType(const TypeStore& store, TypeId type) {
     return type != INVALID_TYPE_ID && isReferenceType(store.desugaredTypeId(type));
@@ -104,10 +93,10 @@ FunctionShape shapeOf(const FuncDecl& fn, const TypeStore& store, const DeclInfo
     if (fn.m_params) {
         std::size_t slot = 0;
         for (const auto& pnode : *fn.m_params) {
-            if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+            if (!pnode || !pnode->is<Parameter>()) {
                 continue;
             }
-            const auto& pd = static_cast<const ArgNode&>(*pnode);
+            const auto& pd = static_cast<const Parameter&>(*pnode);
             if (isVariadicParamMarker(&pd) || pd.isTypePack) {
                 continue;
             }
@@ -129,10 +118,10 @@ FunctionShape shapeOf(const FuncDecl& fn, const TypeStore& store, const DeclInfo
     }
     if (fn.m_captures) {
         for (const auto& cap : *fn.m_captures) {
-            if (!cap || cap->kind() != ParserToken::Kind::ArgNode) {
+            if (!cap || !cap->is<Capture>()) {
                 continue;
             }
-            const auto& c = static_cast<const ArgNode&>(*cap);
+            const auto& c = static_cast<const Capture&>(*cap);
             shape.captureNode.emplace(c.text(), &c);
         }
     }
@@ -178,7 +167,7 @@ struct BlockSite {
 
 /// Структурный анализ путей выхода тела (консервативно): источник noreturn/willreturn.
 struct ReturnFacts {
-    bool mayReturn = false;      ///< есть достижимый `@return`
+    bool mayReturn = false;      ///< есть достижимый `return`
     bool mayFallThrough = false; ///< есть путь до конца тела без терминатора
     bool mayThrowOut = false;    ///< есть путь, покидающий тело необработанным броском
     bool hasLoop = false;        ///< в теле есть цикл (завершение не доказано)
@@ -199,9 +188,13 @@ struct Summary {
     MapperRange firstWriteGlobal{};
     MapperRange firstReadGlobal{};
     MapperRange firstWriteReceiver{};
-    /// Поля приёмника, записанные В ТЕЛЕ (прямая запись): для проверки «`@[mutable]`-метод пишет
-    /// только `@[mutable]`-поля». Транзитивные записи через вызовы сюда не входят (консервативно).
-    std::vector<const AstNodeBase*> writtenReceiverFields;
+    /// Поля приёмника, записанные В ТЕЛЕ (прямая запись): для проверки «`@[mutable@]`-метод пишет
+    /// только `@[mutable@]`-поля». Транзитивные записи через вызовы сюда не входят (консервативно).
+    struct ReceiverFieldWrite {
+        const AstNodeBase* fieldDecl = nullptr;
+        MapperRange writeRange{};
+    };
+    std::vector<ReceiverFieldWrite> writtenReceiverFields;
     /// Прямые вызовы НЕ-const методов на приёмнике (`this.foo()`/`foo()`): для проверки
     /// «const-метод вызывает только const-методы своего класса».
     std::vector<std::pair<MapperRange, std::string>> nonConstReceiverCalls;
@@ -210,13 +203,13 @@ struct Summary {
 };
 
 struct Edge {
-    FuncKey callee{};
+    DeclId callee{};
     Target receiver = Target::None;
     std::vector<Target> argTargets;
     std::vector<bool> argRefLike;
     MapperRange range{};
     /// Ребро, не участвующее в распространении чистоты (ctor: тело не контракт); нужно потоковой
-    /// решётке. Единый список вызовов (R1).
+    /// решётке. Единый список вызовов ([fact.owner]).
     bool purityOpaque = false;
 };
 
@@ -234,7 +227,7 @@ struct FunctionNode {
 };
 
 /// Владелец метода (имя типа-владельца и его TypeId). ЕДИНАЯ запись на каноническое объявление —
-/// в `FunctionRecord` (R14: нет отдельного контейнера methods, ключуемого тем же `FuncDecl*`).
+/// в `FunctionRecord` ([fact.no-ordinal-coupling]: нет отдельного контейнера methods, ключуемого тем же `FuncDecl*`).
 struct MethodOwner {
     std::string name;
     TypeId type{INVALID_TYPE_ID};
@@ -242,7 +235,7 @@ struct MethodOwner {
 
 /// ЕДИНАЯ запись на каноническое объявление: локальные факты эффектов (чистота), рёбра вызовов,
 /// форма (слоты параметров/захваты), владелец метода и потоковые факты. Временная таблица прохода;
-/// постоянный результат — атрибут на узле (R1).
+/// постоянный результат — атрибут на узле ([fact.owner]).
 struct FunctionRecord {
     FunctionNode node;
     Summary summary;
@@ -260,7 +253,7 @@ struct FunctionRecord {
 /// Структурные факты модуля для процедур эффектов и потоковой безопасности.
 struct StructureIndex {
     std::unordered_map<TypeId, std::vector<const VarDecl*>> typeFields;
-    /// Конструкторы по owner type в ПОРЯДКЕ объявления (детерминированный выбор, R42).
+    /// Конструкторы по owner type в ПОРЯДКЕ объявления (детерминированный выбор, [determinism.reproducibility]).
     std::unordered_map<TypeId, std::vector<const FuncDecl*>> ctors;
     std::unordered_set<TypeId> analyzedTypes;
     std::unordered_set<TypeId> typesWithUserBases;
@@ -271,9 +264,9 @@ struct ResolvedCall {
     const FuncDecl* target = nullptr;
     bool native = false;
     bool unresolved = false;
-    /// Вызов полиморфный (`@[virtual]`/`@[override]`): фактическая реализация определяется
+    /// Вызов полиморфный (`@[virtual@]`/`@[override@]`): фактическая реализация определяется
     /// динамическим типом объекта, поэтому тело статически выбранного метода НЕ является
-    /// контрактом эффектов (R1: факт виртуальности — `CallableSignature::isVirtual`, `types/call`).
+    /// контрактом эффектов ([fact.owner]: факт виртуальности — `CallableOverload::isVirtual`, `types/call`).
     bool virtualDispatch = false;
 };
 
@@ -293,7 +286,7 @@ const FuncDecl* freeCallTarget(const CallExpr& call, bool& isTypeCtor) {
     return (ident->resolvedDecl != nullptr && ident->resolvedDecl->is<FuncDecl>()) ? ident->resolvedDecl->as<FuncDecl>() : nullptr;
 }
 
-ResolvedCall resolveMethodCall(const TypeReadModel& reg, const std::map<FuncKey, FunctionRecord>& records, const Binary& memberAccess, TypeId objectType) {
+ResolvedCall resolveMethodCall(const TypeReadModel& reg, const std::map<DeclId, FunctionRecord>& records, const Binary& memberAccess, TypeId objectType) {
     ResolvedCall out;
     const auto* call = asNode<CallExpr>(memberAccess.m_right.get());
     if (call == nullptr || call->m_callee == nullptr || call->m_callee->kind() != ParserToken::Kind::Ident || objectType == INVALID_TYPE_ID) {
@@ -313,12 +306,12 @@ ResolvedCall resolveMethodCall(const TypeReadModel& reg, const std::map<FuncKey,
         return out;
     }
     out.native = info->isNative;
-    const CallableSignature* chosen = nullptr;
+    const CallableOverload* chosen = nullptr;
     if (info->entries.size() == 1) {
         chosen = &info->entries.front();
     } else {
-        for (const CallableSignature& entry : info->entries) {
-            if (entry.signature == call->resolvedSignature) {
+        for (const CallableOverload& entry : info->entries) {
+            if (entry.signature == ast::callSiteOf(*call).effectiveSignature()) {
                 chosen = &entry;
                 break;
             }
@@ -329,7 +322,7 @@ ResolvedCall resolveMethodCall(const TypeReadModel& reg, const std::map<FuncKey,
         return out;
     }
     out.virtualDispatch = chosen->isVirtual;
-    const auto it = records.find(FuncKey{chosen->decl.value(), false});
+    const auto it = records.find(chosen->decl);
     if (it == records.end() || it->second.node.decl == nullptr) {
         out.unresolved = !out.native;
         return out;
@@ -420,7 +413,7 @@ void markBlock(Summary& summary, BlockKind kind, MapperRange range) {
 
 /// Множество исходов блока (структурный анализ путей выхода, консервативно).
 struct ExitSet {
-    bool returns = false; ///< есть путь с `@return`
+    bool returns = false; ///< есть путь с `return`
     bool falls = true;    ///< есть путь до конца блока
     bool throws = false;  ///< есть путь с необработанным броском
 };
@@ -575,14 +568,14 @@ class FunctionAttrsPass {
 
     std::unordered_map<const AstNodeBase*, DeclInfo> m_declInfo;
     StructureIndex m_structure;
-    std::map<FuncKey, FunctionRecord> m_records;
+    std::map<DeclId, FunctionRecord> m_records;
     AstCallGraph m_graph;
     const std::vector<AstNodePtr>* m_roots = nullptr;
     /// Захваты лямбд: их применимость к функциональным атрибутам проверяет name resolution
     /// (захваты не входят в `children()`, а module-level лямбды могут быть вне verify-roots).
     std::unordered_set<const AstNodeBase*> m_captureNodes;
 
-    [[nodiscard]] FuncKey keyOf(const FuncDecl& f) const;
+    [[nodiscard]] DeclId keyOf(const FuncDecl& f) const;
     /// Добавить call-ребро, отсутствующее в эффектах тела (ctor): участвует только в потоковой решётке.
     void addThreadOnlyEdge(const FuncDecl& caller, const FuncDecl& callee, MapperRange range);
     [[nodiscard]] bool isMethod(const FuncDecl& f) const;
@@ -612,15 +605,15 @@ class FunctionAttrsPass {
     /// функция с телом, не шаблон/virtual/override/корутина/main, не конструктор/деструктор.
     [[nodiscard]] bool autoContractEligible(const FuncDecl& fn) const;
     [[nodiscard]] bool autoPurityEligible(const FunctionRecord& record) const;
-    /// Функция может нести авто-`@[noexcept]`: тело доказанно не бросает (тот же факт throw, что
+    /// Функция может нести авто-`@[noexcept@]`: тело доказанно не бросает (тот же факт throw, что
     /// блокирует func_const/func_pure). Критерий C++-безопасности совпадает с чистотой, но `Void`-возврат
     /// допустим (noexcept не зависит от типа возврата).
     [[nodiscard]] bool autoNoexceptEligible(const FunctionRecord& record) const;
     /// Добавить авто-атрибут всем узлам канонического объявления (`manual=false`), если его нет.
     void addAutoAttrToAliases(const FunctionRecord& record, AttrId id) const;
-    /// Функция может нести авто-`@[thread]`: тело есть, не main, не шаблон/виртуальный/override/
-    /// корутина, не конструктор/деструктор. Лямбда ДОПУСТИМА (у `@[thread]` нет C++-эмиссии) —
-    /// иначе цель запуска-лямбда не имела бы контракта. Ручной `@[thread]` уже стоит — авто не дублируется.
+    /// Функция может нести авто-`@[thread@]`: тело есть, не main, не шаблон/виртуальный/override/
+    /// корутина, не конструктор/деструктор. Лямбда ДОПУСТИМА (у `@[thread@]` нет C++-эмиссии) —
+    /// иначе цель запуска-лямбда не имела бы контракта. Ручной `@[thread@]` уже стоит — авто не дублируется.
     [[nodiscard]] bool autoThreadEligible(const FuncDecl& fn) const;
     /// Тело не создаёт/не копирует не-скалярные значения (String/контейнеры/Any/записи):
     /// конструкция/копирование/уничтожение таких значений в C++ может бросить, а `func_const`/
@@ -662,7 +655,7 @@ class BodyEffects {
     [[nodiscard]] bool isMethodOwner() const { return m_pass.isMethod(m_fn); }
 
     void record(Target target, Access access, MapperRange range);
-    /// Запись поля приёмника в теле (прямая): фиксируем VarDecl поля для проверки `@[mutable]`.
+    /// Запись поля приёмника в теле (прямая): фиксируем VarDecl поля для проверки `@[mutable@]`.
     void captureReceiverFieldWrite(const AstNodeBase* lvalue);
     /// Поле приёмника за lvalue-выражением (`f`, `x.f`, `x.f[i]`); nullptr — не поле приёмника.
     [[nodiscard]] const AstNodeBase* receiverFieldOf(const AstNodeBase* lvalue) const;
@@ -687,7 +680,7 @@ class BodyEffects {
     [[nodiscard]] std::vector<bool> argumentRefLike(const CallExpr& call) const;
     [[nodiscard]] bool groupHasManual(const FuncDecl& target, AttrId id) const;
 
-    [[nodiscard]] std::vector<const AstNodeBase*> boundArgs(const CallExpr& call) const;
+    [[nodiscard]] std::vector<const AstNodeBase*> argumentValues(const CallExpr& call) const;
 };
 
 void BodyEffects::collect() {
@@ -707,10 +700,16 @@ TypeId BodyEffects::typeOf(const AstNodeBase* node) const {
     if (const auto* ident = asNode<IdentName>(node); ident != nullptr && ident->valueType.isValid()) {
         return ident->valueType.getTypeId();
     }
-    if (const auto* arg = asNode<ArgNode>(node); arg != nullptr && arg->resultType.isValid()) {
+    if (const auto* arg = asNode<Parameter>(node); arg != nullptr && arg->resultType.isValid()) {
         return arg->resultType.getTypeId();
     }
-    if (node->is<VarDecl>() || node->is<ArgNode>()) {
+    if (const auto* self = asNode<SelfExpr>(node); self != nullptr && self->resultType.isValid()) {
+        return self->resultType.getTypeId();
+    }
+    if (const auto* ref = asNode<ArgRefExpr>(node); ref != nullptr && ref->resultType.isValid()) {
+        return ref->resultType.getTypeId();
+    }
+    if (node->is<VarDecl>() || node->is<Parameter>() || node->is<TemplateParam>() || node->is<Capture>()) {
         if (const auto it = m_pass.m_declInfo.find(node); it != m_pass.m_declInfo.end()) {
             return it->second.type;
         }
@@ -726,11 +725,7 @@ Target BodyEffects::targetOfDecl(const AstNodeBase* decl) const {
     if (decl == nullptr) {
         return Target::Unknown;
     }
-    if (decl->is<ArgNode>()) {
-        const auto& arg = *decl->as<ArgNode>();
-        if (arg.text() == "$0") {
-            return Target::Receiver;
-        }
+    if (decl->is<Parameter>() || decl->is<Capture>() || decl->is<TemplateParam>()) {
         // Значение параметра/захвата читается КАК ЗНАЧЕНИЕ (Local); доступ к pointed-to data
         // даёт RefArg только через MemberAccess/ArrayAccess/RefTake (targetOf повышает Local →
         // RefArg для reference-like handle). Иначе передача `p` в opaque-вызов ложно считалась бы
@@ -758,20 +753,20 @@ Target BodyEffects::targetOf(const AstNodeBase* node) const {
     if (node == nullptr) {
         return Target::None;
     }
+    if (node->is<SelfExpr>()) {
+        return Target::Receiver;
+    }
     if (const auto* ident = asNode<IdentName>(node)) {
         if (ident->isTypeName()) {
             return Target::Global;
-        }
-        if (ident->text() == "$0") {
-            return Target::Receiver;
         }
         if (m_shape.captureNode.find(ident->text()) != m_shape.captureNode.end()) {
             return Target::Local; // значение захвата; доступ к pointed-to data — через RefTake/члены
         }
         return targetOfDecl(ident->resolvedDecl);
     }
-    if (const auto* arg = asNode<ArgNode>(node)) {
-        return targetOfDecl(arg);
+    if (node->is<Parameter>() || node->is<Capture>()) {
+        return targetOfDecl(node);
     }
     if (node->kind() == ParserToken::Kind::MemberAccess) {
         const auto& ma = static_cast<const Binary&>(*node);
@@ -826,7 +821,7 @@ const AstNodeBase* BodyEffects::receiverFieldOf(const AstNodeBase* lvalue) const
 void BodyEffects::captureReceiverFieldWrite(const AstNodeBase* lvalue) {
     const AstNodeBase* fieldDecl = receiverFieldOf(lvalue);
     if (fieldDecl != nullptr && targetOfDecl(fieldDecl) == Target::Receiver) {
-        m_summary.writtenReceiverFields.push_back(fieldDecl);
+        m_summary.writtenReceiverFields.push_back(Summary::ReceiverFieldWrite{fieldDecl, lvalue != nullptr ? lvalue->range() : MapperRange{}});
     }
 }
 
@@ -854,9 +849,24 @@ void BodyEffects::walkNode(const AstNodeBase& node) {
     if (node.is<FuncDecl>()) {
         return; // вложенная функция/лямбда анализируется отдельным узлом
     }
+    if (node.kind() == ParserToken::Kind::ReturnStmt) {
+        // `return _;` — none-возврат: не значение и не обращение к имени (для Void — пустой return).
+        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value && !isNoneMarker(jump->m_value.get())) {
+            walkNode(*jump->m_value);
+        }
+        return;
+    }
+    if (node.kind() == ParserToken::Kind::EmbedExpr) {
+        // `{% ... %}` — unsafe-блок: содержимое (сырой C++) не анализируется, поэтому любые
+        // эффекты (чтение/запись глобального состояния, бросок, побочные действия) считаются
+        // НЕИЗВЕСТНЫМИ. Тот же факт, что и для native-вызова: блокирует авто-вывод чистоты/
+        // `noexcept` и делает ручной атрибут недоказуемым (иначе — ложный `__attribute__((const))`).
+        markUnknown();
+        return;
+    }
     if (node.kind() == ParserToken::Kind::ThrowStmt) {
         markThrow(node.range());
-        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value) {
+        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value && !isNoneMarker(jump->m_value.get())) {
             walkNode(*jump->m_value);
         }
         return;
@@ -867,12 +877,19 @@ void BodyEffects::walkNode(const AstNodeBase& node) {
         }
         return;
     }
-    if (const auto* arg = asNode<ArgNode>(node); arg != nullptr) {
-        if (arg->text() == "$0") {
-            record(Target::Receiver, Access{true, false}, arg->range());
-        }
+    if (node.is<SelfExpr>()) {
+        record(Target::Receiver, Access{true, false}, node.range());
+        return;
+    }
+    if (const auto* arg = asNode<CallArgument>(node); arg != nullptr) {
         if (arg->m_value) {
             walkNode(*arg->m_value);
+        }
+        return;
+    }
+    if (const auto* elem = asNode<ElementMember>(node); elem != nullptr) {
+        if (elem->m_value) {
+            walkNode(*elem->m_value);
         }
         return;
     }
@@ -1052,6 +1069,16 @@ void BodyEffects::handleBinary(const Binary& bin) {
 
 void BodyEffects::handleFreeCall(const CallExpr& call) {
     walkArguments(call);
+    if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
+        const auto* calleeIdent = call.m_callee->as<IdentName>();
+        const auto descriptor = calleeIdent != nullptr ? builtinCallableOfDecl(calleeIdent->resolvedBuiltin) : std::nullopt;
+        if (descriptor.has_value() && descriptor->intrinsic() == IntrinsicId::kIif) {
+            // `_iif_(cond, then, else)`: ленивый выбор значения; для консервативной оценки
+            // эффектов учитываем условие и обе ветви (как обычные аргументы), не помечая тело
+            // непрозрачным из-за отсутствующего символа интринсика.
+            return;
+        }
+    }
     if (call.m_callee && call.m_callee->kind() != ParserToken::Kind::Ident) {
         walkNode(*call.m_callee); // вызов через значение: эффекты вычисления callee
     }
@@ -1071,7 +1098,7 @@ void BodyEffects::handleFreeCall(const CallExpr& call) {
         return;
     }
     // Голый внутриклассовый вызов метода (`priv()` = неявный `this.priv()`): если метод не const
-    // (`@[const]`) — из const-метода недопустим. Фиксируем для вызывающего.
+    // (`@[const@]`) — из const-метода недопустим. Фиксируем для вызывающего.
     if (m_pass.isMethod(*target) && !utils::isStaticName(target->text()) && !target->has_attr(m_pass.m_attrs, attr::Const)) {
         m_summary.nonConstReceiverCalls.push_back({call.range(), std::string(requiredText(*target))});
     }
@@ -1101,7 +1128,7 @@ void BodyEffects::handleMethodCall(const Binary& memberAccess) {
         markUnknown();
         return;
     }
-    // Вызов метода ЭТОГО класса на приёмнике не-`@[const]` (не C++ const): из const-метода
+    // Вызов метода ЭТОГО класса на приёмнике не-`@[const@]` (не C++ const): из const-метода
     // недопустим (классический C++ — на const-объекте только const-методы). Фиксируем для вызывающего.
     if (receiver == Target::Receiver && !resolution.target->has_attr(m_pass.m_attrs, attr::Const)) {
         m_summary.nonConstReceiverCalls.push_back({memberAccess.range(), std::string(requiredText(*resolution.target))});
@@ -1110,7 +1137,7 @@ void BodyEffects::handleMethodCall(const Binary& memberAccess) {
 }
 
 bool BodyEffects::groupHasManual(const FuncDecl& target, AttrId id) const {
-    const FuncKey key = m_pass.keyOf(target);
+    const DeclId key = m_pass.keyOf(target);
     const auto it = m_pass.m_records.find(key);
     if (it == m_pass.m_records.end()) {
         return m_pass.hasManual(target, id);
@@ -1187,18 +1214,19 @@ void BodyEffects::applyNative(const CallExpr& call, Target receiver, bool hasRec
 }
 
 void BodyEffects::walkArguments(const CallExpr& call) {
-    for (const AstNodeBase* arg : boundArgs(call)) {
+    for (const AstNodeBase* arg : argumentValues(call)) {
         if (arg != nullptr) {
             walkNode(*arg);
         }
     }
 }
 
-std::vector<const AstNodeBase*> BodyEffects::boundArgs(const CallExpr& call) const {
+std::vector<const AstNodeBase*> BodyEffects::argumentValues(const CallExpr& call) const {
     std::vector<const AstNodeBase*> out;
-    if (call.boundArgs.has_value()) {
-        out.reserve(call.boundArgs->size());
-        for (const BoundArgument& arg : *call.boundArgs) {
+    if (ast::callSiteOf(call).hasBoundArguments()) {
+        const std::span<const BoundArgument> boundArguments = ast::callSiteOf(call).boundArguments();
+        out.reserve(boundArguments.size());
+        for (const BoundArgument& arg : boundArguments) {
             out.push_back(arg.value);
         }
         return out;
@@ -1210,18 +1238,14 @@ std::vector<const AstNodeBase*> BodyEffects::boundArgs(const CallExpr& call) con
         if (!arg) {
             continue;
         }
-        if (arg->kind() == ParserToken::Kind::ArgNode) {
-            out.push_back(static_cast<const ArgNode&>(*arg).m_value.get());
-        } else {
-            out.push_back(arg.get());
-        }
+        out.push_back(ast::syntaxArgumentViewOf(arg).value);
     }
     return out;
 }
 
 std::vector<Target> BodyEffects::argumentTargets(const CallExpr& call) const {
     std::vector<Target> out;
-    for (const AstNodeBase* arg : boundArgs(call)) {
+    for (const AstNodeBase* arg : argumentValues(call)) {
         Target target = targetOf(arg);
         out.push_back(target == Target::None ? Target::Local : target);
     }
@@ -1230,7 +1254,9 @@ std::vector<Target> BodyEffects::argumentTargets(const CallExpr& call) const {
 
 std::vector<bool> BodyEffects::argumentRefLike(const CallExpr& call) const {
     std::vector<bool> out;
-    const auto* fd = call.resolvedSignature != INVALID_TYPE_ID ? m_pass.m_reg.store().getTypeDataAs<FunctionTypeData>(call.resolvedSignature) : nullptr;
+    const auto* fd = ast::callSiteOf(call).effectiveSignature() != INVALID_TYPE_ID
+                         ? m_pass.m_reg.store().getTypeDataAs<FunctionTypeData>(ast::callSiteOf(call).effectiveSignature())
+                         : nullptr;
     if (fd == nullptr) {
         return out;
     }
@@ -1240,7 +1266,7 @@ std::vector<bool> BodyEffects::argumentRefLike(const CallExpr& call) const {
     return out;
 }
 /// Потокобезопасность ОДНОЙ функции/метода: обращения к глобальному состоянию/ссылкам должны
-/// иметь `@[thread_safe]`/`@[const]`/синхронизирующую policy, все callee — быть thread-safe.
+/// иметь `@[thread_safe@]`/`@[const@]`/синхронизирующую policy, все callee — быть thread-safe.
 /// direct-признак и рёбра вызовов; неподвижная точка — в FunctionAttrsPass.
 class ThreadWalker {
   public:
@@ -1317,12 +1343,8 @@ void ThreadWalker::walkArguments(const CallExpr& call) {
         if (!arg) {
             continue;
         }
-        if (arg->kind() == ParserToken::Kind::ArgNode) {
-            if (const auto* value = static_cast<const ArgNode&>(*arg).m_value.get(); value != nullptr) {
-                walkNode(*value);
-            }
-        } else {
-            walkNode(*arg);
+        if (const AstNodeBase* value = ast::syntaxArgumentViewOf(arg).value; value != nullptr) {
+            walkNode(*value);
         }
     }
 }
@@ -1333,15 +1355,15 @@ void ThreadWalker::checkCallee(const FuncDecl* target, std::string_view name, Ma
         return;
     }
     if (m_pass.groupHasManualThread(*target)) {
-        return; // явный контракт @[thread] (ручной или доверенный импорт)
+        return; // явный контракт @[thread@] (ручной или доверенный импорт)
     }
-    const FuncKey key = m_pass.keyOf(*target);
+    const DeclId key = m_pass.keyOf(*target);
     const auto it = m_pass.m_records.find(key);
     if (it != m_pass.m_records.end() && it->second.node.decl != nullptr && it->second.node.decl->hasBody() &&
         m_pass.autoThreadEligible(*it->second.node.decl)) {
         return; // ребро уже записано сбором эффектов тела; сходимость — по общему графу
     }
-    // Нет тела и нет контракта ИЛИ callee не может нести @[thread] (шаблон/virtual/override/
+    // Нет тела и нет контракта ИЛИ callee не может нести @[thread@] (шаблон/virtual/override/
     // корутина/main): доказательство безопасности тела не является публичным контрактом.
     markUnsafeCall(name, range);
 }
@@ -1350,8 +1372,14 @@ void ThreadWalker::walkNode(const AstNodeBase& node) {
     if (node.is<FuncDecl>()) {
         return;
     }
+    if (node.kind() == ParserToken::Kind::ReturnStmt) {
+        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value && !isNoneMarker(jump->m_value.get())) {
+            walkNode(*jump->m_value);
+        }
+        return;
+    }
     if (node.kind() == ParserToken::Kind::ThrowStmt) {
-        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value) {
+        if (const auto* jump = asNode<JumpStmt>(node); jump != nullptr && jump->m_value && !isNoneMarker(jump->m_value.get())) {
             walkNode(*jump->m_value);
         }
         return;
@@ -1362,12 +1390,19 @@ void ThreadWalker::walkNode(const AstNodeBase& node) {
         }
         return;
     }
-    if (const auto* arg = asNode<ArgNode>(node); arg != nullptr) {
-        if (arg->text() == "$0") {
-            checkAccess(arg, arg->m_type.get(), INVALID_TYPE_ID, true, "$0", arg->range());
-        }
+    if (node.is<SelfExpr>()) {
+        checkAccess(&node, nullptr, INVALID_TYPE_ID, true, "$0", node.range());
+        return;
+    }
+    if (const auto* arg = asNode<CallArgument>(node); arg != nullptr) {
         if (arg->m_value) {
             walkNode(*arg->m_value);
+        }
+        return;
+    }
+    if (const auto* elem = asNode<ElementMember>(node); elem != nullptr) {
+        if (elem->m_value) {
+            walkNode(*elem->m_value);
         }
         return;
     }
@@ -1393,11 +1428,11 @@ void ThreadWalker::walkNode(const AstNodeBase& node) {
         return;
     }
     if (const auto* ident = asNode<IdentName>(node); ident != nullptr) {
-        if (ident->isTypeName() || ident->text() == "$0") {
+        if (ident->isTypeName()) {
             return;
         }
         if (const auto nodeIt = m_shape.captureNode.find(ident->text()); nodeIt != m_shape.captureNode.end()) {
-            const ArgNode* capNode = nodeIt->second;
+            const Capture* capNode = nodeIt->second;
             const TypeId capType = capNode != nullptr ? capNode->resultType.getTypeId() : INVALID_TYPE_ID;
             if ((capNode != nullptr && capNode->isReferenceCapture()) || isRefLikeType(m_pass.m_reg.store(), capType)) {
                 checkAccess(nullptr, nullptr, capType, false, ident->text(), ident->range());
@@ -1412,12 +1447,8 @@ void ThreadWalker::walkNode(const AstNodeBase& node) {
         if (decl->is<FuncDecl>()) {
             return; // ссылка на функцию, не обращение к данным
         }
-        if (decl->is<ArgNode>()) {
-            const auto& arg = *decl->as<ArgNode>();
-            if (arg.text() == "$0") {
-                checkAccess(decl, arg.m_type.get(), INVALID_TYPE_ID, true, "$0", ident->range());
-                return;
-            }
+        if (decl->is<Parameter>()) {
+            const auto& arg = *decl->as<Parameter>();
             if (const auto slotIt = m_shape.paramSlot.find(&arg); slotIt != m_shape.paramSlot.end()) {
                 const bool refLike = slotIt->second < m_shape.paramRefLike.size() && m_shape.paramRefLike[slotIt->second];
                 TypeId type = arg.resultType.getTypeId();
@@ -1431,9 +1462,13 @@ void ThreadWalker::walkNode(const AstNodeBase& node) {
                 }
                 return;
             }
+            return;
+        }
+        if (decl->is<Capture>()) {
+            const auto& arg = *decl->as<Capture>();
             // захват лямбды: копия; ссылочная копия ведёт к внешним данным
             if (arg.isReferenceCapture() || isRefLikeType(m_pass.m_reg.store(), arg.resultType.getTypeId())) {
-                checkAccess(&arg, arg.m_type.get(), arg.resultType.getTypeId(), false, arg.text(), ident->range());
+                checkAccess(&arg, nullptr, arg.resultType.getTypeId(), false, arg.text(), ident->range());
             }
             return;
         }
@@ -1444,7 +1479,7 @@ void ThreadWalker::walkNode(const AstNodeBase& node) {
                 type = it->second.type;
             }
             if (m_pass.m_structure.fieldDecls.contains(decl)) {
-                // поле: доступ через приёмник; владелец помечен @[thread_safe] => безопасно
+                // поле: доступ через приёмник; владелец помечен @[thread_safe@] => безопасно
                 if (typeIsThreadSafe(m_actx, m_pass.ownerTypeOf(m_fn))) {
                     return;
                 }
@@ -1509,7 +1544,8 @@ void ThreadWalker::handleFreeCall(const CallExpr& call) {
                 if (candidate == nullptr) {
                     continue;
                 }
-                if (call.resolvedSignature != INVALID_TYPE_ID && m_actx.types().buildFuncType(*candidate) == call.resolvedSignature) {
+                if (ast::callSiteOf(call).effectiveSignature() != INVALID_TYPE_ID &&
+                    m_actx.types().buildFuncType(*candidate) == ast::callSiteOf(call).effectiveSignature()) {
                     ctor = candidate;
                     break;
                 }
@@ -1622,12 +1658,10 @@ void ThreadWalker::handleBinary(const Binary& bin) {
     }
 }
 
-FuncKey FunctionAttrsPass::keyOf(const FuncDecl& f) const {
+DeclId FunctionAttrsPass::keyOf(const FuncDecl& f) const {
     const DeclId id = m_symbols.canonicalDeclOf(f.declId());
-    if (id.isValid()) {
-        return FuncKey{id.value(), false};
-    }
-    return FuncKey{reinterpret_cast<std::uint64_t>(&f), true};
+    EXPECT(id.isValid() && "function attributes require a DeclId on every function declaration");
+    return id;
 }
 
 void FunctionAttrsPass::addThreadOnlyEdge(const FuncDecl& caller, const FuncDecl& callee, MapperRange range) {
@@ -1740,7 +1774,7 @@ void FunctionAttrsPass::collectDeclInfo() {
         const Scope& scope = scopes.node(i);
         for (const auto& entry : scope.symbols) {
             const Symbol& sym = entry.second;
-            if (sym.decl == nullptr || (!sym.decl->is<VarDecl>() && !sym.decl->is<ArgNode>())) {
+            if (sym.decl == nullptr || (!sym.decl->is<VarDecl>() && !sym.decl->is<Parameter>() && !sym.decl->is<TemplateParam>() && !sym.decl->is<Capture>())) {
                 continue;
             }
             const DeclInfo info{sym.type.getTypeId(), sym.storage};
@@ -1833,7 +1867,7 @@ void FunctionAttrsPass::collectStructure(const std::vector<AstNodePtr>& roots) {
 }
 
 void FunctionAttrsPass::collectFunction(const FuncDecl& fn) {
-    const FuncKey key = keyOf(fn);
+    const DeclId key = keyOf(fn);
     FunctionNode& node = m_records[key].node;
     node.aliases.push_back(&fn);
     if (node.decl == nullptr || (!node.decl->hasBody() && fn.hasBody())) {
@@ -1879,7 +1913,7 @@ void FunctionAttrsPass::run(const std::vector<AstNodePtr>& roots) {
 void FunctionAttrsPass::buildCallGraph() {
     // Единый граф вызовов: узлы — канонические объявления, рёбра — вызовы (включая ctor,
     // помеченные `purityOpaque`). Порядок узлов — порядок `m_records` (std::map).
-    std::map<FuncKey, std::size_t> indexOf;
+    std::map<DeclId, std::size_t> indexOf;
     m_graph.nodes.reserve(m_records.size());
     for (const auto& [key, record] : m_records) {
         indexOf.emplace(key, m_graph.nodes.size());
@@ -1968,7 +2002,7 @@ bool FunctionAttrsPass::autoThreadEligible(const FuncDecl& fn) const {
     if (fn.m_templateParams.has_value()) {
         return false; // доказательство обобщённого тела не является контрактом инстанцирования
     }
-    if (fn.has_attr(m_attrs, attr::Virtual) || fn.has_attr(m_attrs, attr::Override) || fn.has_attr(m_attrs, attr::Coroutine)) {
+    if (semantic::methodDeclaresVirtual(m_attrs, fn) || fn.has_attr(m_attrs, attr::Coroutine)) {
         return false; // динамическая диспетчеризация/корутина: авто-контракт не гарантируется
     }
     return true;
@@ -1979,7 +2013,7 @@ bool FunctionAttrsPass::groupHasManualThread(const FuncDecl& fn) const {
     if (!threadId.has_value()) {
         return false;
     }
-    const FuncKey key = keyOf(fn);
+    const DeclId key = keyOf(fn);
     const auto it = m_records.find(key);
     if (it == m_records.end()) {
         return hasManual(fn, *threadId);
@@ -2007,7 +2041,7 @@ bool FunctionAttrsPass::declThreadSafe(const AstNodeBase* decl, const AstNodeBas
                 return true;
             }
         }
-        if (const auto* arg = asNode<ArgNode>(decl); arg != nullptr && paramHasAttr(*arg, m_attrs, attr::ThreadSafe)) {
+        if (const auto* arg = asNode<Parameter>(decl); arg != nullptr && paramHasAttr(*arg, m_attrs, attr::ThreadSafe)) {
             return true;
         }
     }
@@ -2021,7 +2055,7 @@ bool FunctionAttrsPass::declThreadSafe(const AstNodeBase* decl, const AstNodeBas
         }
         const TypeStore& store = m_reg.store();
         const TypeId base = store.desugaredTypeId(type);
-        if (isThreadSafeAccessPolicy(store, accessPolicyOf(store, type)) || isThreadSafeAccessPolicy(store, accessPolicyOf(store, base))) {
+        if (isThreadSafeAccessPolicy(store, refAccessPolicyOf(store, type)) || isThreadSafeAccessPolicy(store, refAccessPolicyOf(store, base))) {
             return true;
         }
     }
@@ -2062,7 +2096,7 @@ void FunctionAttrsPass::analyzeThreadSafety(const std::vector<std::vector<std::s
                         continue;
                     }
                     if (groupHasManualThread(*calleeIt->second.node.decl)) {
-                        continue; // явный контракт @[thread] доверен (см. checkCallee)
+                        continue; // явный контракт @[thread@] доверен (см. checkCallee)
                     }
                     record.threadSafe = false;
                     const ThreadIssue issue{edge.range, true, std::string(requiredText(*calleeIt->second.node.decl)), true};
@@ -2117,21 +2151,21 @@ void FunctionAttrsPass::analyzeThreadSafety(const std::vector<std::vector<std::s
                 }
                 if (isVariadicParamMarker(pnode.get())) {
                     variadic = true;
-                } else if (pnode->kind() == ParserToken::Kind::ArgNode && static_cast<const ArgNode&>(*pnode).isTypePack) {
+                } else if (pnode->is<Parameter>() && static_cast<const Parameter&>(*pnode).isTypePack) {
                     variadic = true;
                 }
             }
-            std::string bindError;
-            const auto bound = bindCallArguments(m_actx, *call->m_args, callableParamInfo(callee), variadic, "call", &bindError);
+            auto failure = ArgumentBindingFailure{};
+            const auto bound = bindCallArguments(m_actx, *call->m_args, callableParamInfo(callee), variadic, &failure);
             if (!bound) {
                 return;
             }
             std::size_t slot = 0;
             for (const auto& pnode : *callee.m_params) {
-                if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+                if (!pnode || !pnode->is<Parameter>()) {
                     continue;
                 }
-                const auto& pd = static_cast<const ArgNode&>(*pnode);
+                const auto& pd = static_cast<const Parameter&>(*pnode);
                 if (isVariadicParamMarker(&pd) || pd.isTypePack) {
                     continue;
                 }
@@ -2144,7 +2178,7 @@ void FunctionAttrsPass::analyzeThreadSafety(const std::vector<std::vector<std::s
                 if (target == nullptr || groupHasManualThread(*target)) {
                     continue; // форма аргумента/явный контракт проверяются в точке запуска
                 }
-                // Вердикт читает durable-факт — контракт `@[thread]` (ручной или авто), а не
+                // Вердикт читает durable-факт — контракт `@[thread@]` (ручной или авто), а не
                 // временную таблицу прохода.
                 if (target->has_attr(m_attrs, attr::Thread)) {
                     continue;
@@ -2166,7 +2200,7 @@ void FunctionAttrsPass::analyzeThreadSafety(const std::vector<std::vector<std::s
         });
         for (const LaunchIssue& issue : launchIssues) {
             m_actx.ctx().report(issue.range, semantic::DiagId::ThreadUnsafeLaunch,
-                                "thread body '{}' is not proven thread-safe (no '@[thread]' contract); execution in a separate thread is unsafe", issue.name);
+                                "thread body '{}' is not proven thread-safe (no '@[thread@]' contract); execution in a separate thread is unsafe", issue.name);
         }
     }
 
@@ -2191,12 +2225,12 @@ void FunctionAttrsPass::analyzeThreadSafety(const std::vector<std::vector<std::s
         const std::string fnName(requiredText(*record.node.decl));
         const std::string text =
             issue.unsafeCall
-                ? std::format("thread-safe function '{}' calls '{}', which is not proven thread-safe (no '@[thread]' contract)", fnName, issue.name)
-                : std::format("thread-safe function '{}' accesses external variable '{}' without a thread-safe marker; mark it '@[thread_safe]' or "
-                              "'@[const]', or pass it as a thread-safe reference parameter",
+                ? std::format("thread-safe function '{}' calls '{}', which is not proven thread-safe (no '@[thread@]' contract)", fnName, issue.name)
+                : std::format("thread-safe function '{}' accesses external variable '{}' without a thread-safe marker; mark it '@[thread_safe@]' or "
+                              "'@[const@]', or pass it as a thread-safe reference parameter",
                               fnName, issue.name);
         pending.push_back(Pending{issue.range, issue.unsafeCall, text});
-        // Ручной @[thread] — контракт программиста (код пользователя): противоречие только
+        // Ручной @[thread@] — контракт программиста (код пользователя): противоречие только
         // диагностируется, атрибут НЕ удаляется.
     }
     std::sort(pending.begin(), pending.end(), [](const Pending& a, const Pending& b) {
@@ -2229,7 +2263,7 @@ void FunctionAttrsPass::reportAndInfer() {
         std::string text2; ///< второй аргумент диагностики (имя поля для MutableField)
     };
     std::vector<Pending> pending;
-    std::vector<FuncKey> contradictedManual;
+    std::vector<DeclId> contradictedManual;
     const auto constId = lookup(attr::FuncConst);
     const auto pureId = lookup(attr::FuncPure);
     const auto noexceptId = lookup(attr::NoExcept);
@@ -2278,8 +2312,8 @@ void FunctionAttrsPass::reportAndInfer() {
         }
     }
 
-    // Const-корректность (классический C++): const-метод (`^`/`@[const]`) может писать поле
-    // приёмника ТОЛЬКО если поле помечено `@[mutable]` (C++ `mutable`), и вызывать на приёмнике —
+    // Const-корректность (классический C++): const-метод (`^`/`@[const@]`) может писать поле
+    // приёмника ТОЛЬКО если поле помечено `@[mutable@]` (C++ `mutable`), и вызывать на приёмнике —
     // только const-методы своего класса. Транзитивность обеспечена рекурсивно: вызов не-const метода
     // диагностируется (12524), а const-метод сам проверяется. Поэтому опираемся на ПРЯМЫЕ записи/вызовы.
     for (const auto& [key, record] : m_records) {
@@ -2294,19 +2328,20 @@ void FunctionAttrsPass::reportAndInfer() {
         if (record.summary.unknownEffects) {
             continue;
         }
-        for (const AstNodeBase* fieldDecl : record.summary.writtenReceiverFields) {
+        for (const auto& write : record.summary.writtenReceiverFields) {
+            const AstNodeBase* fieldDecl = write.fieldDecl;
             const AstNodeAttr* fieldAttr = fieldDecl->as_attr();
             if (fieldAttr != nullptr && fieldAttr->has_attr(m_attrs, attr::Mutable)) {
                 continue; // C++ `mutable`-поле: запись из const-метода разрешена
             }
-            pending.push_back(Pending{fieldDecl->range(), Pending::Kind::MutableField, std::string(requiredText(*fn)), std::string(requiredText(*fieldDecl))});
+            pending.push_back(Pending{write.writeRange, Pending::Kind::MutableField, std::string(requiredText(*fn)), std::string(requiredText(*fieldDecl))});
         }
         for (const auto& [range, calleeName] : record.summary.nonConstReceiverCalls) {
             pending.push_back(Pending{range, Pending::Kind::MutatingReceiverCall, std::string(requiredText(*fn)), calleeName});
         }
     }
 
-    // Авто-`@[noexcept]`: тело доказанно не бросает (тот же факт throw, что блокирует func_const/pure).
+    // Авто-`@[noexcept@]`: тело доказанно не бросает (тот же факт throw, что блокирует func_const/pure).
     // Требуется отсутствие блокирующего факта: `Throws`, непрозрачный virtual/generic, unknown(native).
     if (noexceptId.has_value()) {
         for (const auto& [key, record] : m_records) {
@@ -2325,7 +2360,7 @@ void FunctionAttrsPass::reportAndInfer() {
         }
     }
 
-    // Авто-`@[noreturn]`: тело никогда не возвращает управление (все пути бросают/зацикливаются).
+    // Авто-`@[noreturn@]`: тело никогда не возвращает управление (все пути бросают/зацикливаются).
     if (noReturnId.has_value()) {
         for (const auto& [key, record] : m_records) {
             (void)key;
@@ -2340,7 +2375,7 @@ void FunctionAttrsPass::reportAndInfer() {
         }
     }
 
-    // Авто-`@[willreturn]`: все пути возвращают управление. Доказуемо консервативно: нет циклов,
+    // Авто-`@[willreturn@]`: все пути возвращают управление. Доказуемо консервативно: нет циклов,
     // нет непойманных бросков, нет вызовов (завершение callee не доказано), тело C++-безопасно.
     if (willReturnId.has_value()) {
         for (const auto& [key, record] : m_records) {
@@ -2374,7 +2409,7 @@ void FunctionAttrsPass::reportAndInfer() {
             }
             const std::string_view purity = manualConst ? attr::FuncConst : attr::FuncPure;
             pending.push_back(Pending{record.node.decl->range(), Pending::Kind::Applicability,
-                                      std::format("attributes '@[{}]' and '@[{}]' are mutually exclusive: C++ rejects a const/pure function "
+                                      std::format("attributes '@[{}@]' and '@[{}@]' are mutually exclusive: C++ rejects a const/pure function "
                                                   "that never returns",
                                                   std::string(purity), std::string(attr::NoReturn))});
         }
@@ -2469,10 +2504,10 @@ void FunctionAttrsPass::reportAndInfer() {
         const std::string attrName = isConst ? "func_const" : "func_pure";
         pending.push_back(
             Pending{range, Pending::Kind::Mismatch,
-                    std::format("attribute '@[{}]' on '{}' contradicts the body analysis: {}", attrName, std::string(requiredText(*reqDecl)), first->reason)});
+                    std::format("attribute '@[{}@]' on '{}' contradicts the body analysis: {}", attrName, std::string(requiredText(*reqDecl)), first->reason)});
     }
 
-    // Ручной @[noexcept] противоречит телу, если тело может бросить (Throws-факт наблюдаем).
+    // Ручной @[noexcept@] противоречит телу, если тело может бросить (Throws-факт наблюдаем).
     // Виртуальный/generic вызов НЕ опровергает noexcept (лишь не доказывает) — это not-proven.
     if (noexceptId.has_value()) {
         for (const auto& [key, record] : m_records) {
@@ -2499,12 +2534,12 @@ void FunctionAttrsPass::reportAndInfer() {
                 range = reqDecl->range();
             }
             pending.push_back(Pending{range, Pending::Kind::Mismatch,
-                                      std::format("attribute '@[{}]' on '{}' contradicts the body analysis: {}", std::string(attr::NoExcept),
+                                      std::format("attribute '@[{}@]' on '{}' contradicts the body analysis: {}", std::string(attr::NoExcept),
                                                   std::string(requiredText(*reqDecl)), reason)});
         }
     }
 
-    // Ручной @[noreturn] опровергается достижимым `@return`. Проваливание опровергает только при
+    // Ручной @[noreturn@] опровергается достижимым `return`. Проваливание опровергает только при
     // ОТСУТСТВИИ вызовов: вызов non-returning callee делает хвост недостижимым (совместное завершение
     // не моделируется) — иначе ложное срабатывание.
     if (noReturnId.has_value()) {
@@ -2520,12 +2555,12 @@ void FunctionAttrsPass::reportAndInfer() {
             }
             contradictedManual.push_back(key);
             pending.push_back(Pending{record.node.decl->range(), Pending::Kind::Mismatch,
-                                      std::format("attribute '@[{}]' on '{}' contradicts the body analysis: it has a path that returns to the caller",
+                                      std::format("attribute '@[{}@]' on '{}' contradicts the body analysis: it has a path that returns to the caller",
                                                   std::string(attr::NoReturn), std::string(requiredText(*record.node.decl)))});
         }
     }
 
-    // Ручной @[willreturn] опровергается телом, которое может не вернуть управление (бросок/цикл).
+    // Ручной @[willreturn@] опровергается телом, которое может не вернуть управление (бросок/цикл).
     if (willReturnId.has_value()) {
         for (const auto& [key, record] : m_records) {
             (void)key;
@@ -2540,13 +2575,13 @@ void FunctionAttrsPass::reportAndInfer() {
             }
             contradictedManual.push_back(key);
             pending.push_back(Pending{record.node.decl->range(), Pending::Kind::Mismatch,
-                                      std::format("attribute '@[{}]' on '{}' contradicts the body analysis: it may not return to the caller (throw or loop)",
+                                      std::format("attribute '@[{}@]' on '{}' contradicts the body analysis: it may not return to the caller (throw or loop)",
                                                   std::string(attr::WillReturn), std::string(requiredText(*record.node.decl)))});
         }
     }
 
     // Ручной атрибут на непрозрачном теле (native/import) не доказуем и не опровергнут — информационно.
-    const auto contradicted = [&contradictedManual](FuncKey key) {
+    const auto contradicted = [&contradictedManual](DeclId key) {
         return std::find(contradictedManual.begin(), contradictedManual.end(), key) != contradictedManual.end();
     };
     for (const auto& [key, record] : m_records) {
@@ -2557,9 +2592,10 @@ void FunctionAttrsPass::reportAndInfer() {
             continue;
         }
         const std::string_view attrName = manualConst ? attr::FuncConst : (manualPure ? attr::FuncPure : attr::NoExcept);
-        pending.push_back(Pending{record.node.decl->range(), Pending::Kind::Unverified,
-                                  std::format("attribute '@[{}]' on '{}' cannot be verified: the body calls opaque code (native/import)", std::string(attrName),
-                                              std::string(requiredText(*record.node.decl)))});
+        pending.push_back(Pending{
+            record.node.decl->range(), Pending::Kind::Unverified,
+            std::format("attribute '@[{}@]' on '{}' cannot be verified: the body calls opaque code (native/import) or contains an unsafe '{{% %}}' block",
+                        std::string(attrName), std::string(requiredText(*record.node.decl)))});
     }
 
     // Применимость: функциональные атрибуты — только на именованной функции/методе.
@@ -2581,12 +2617,12 @@ void FunctionAttrsPass::reportAndInfer() {
                 if (name == attr::FuncConst || name == attr::FuncPure) {
                     if (isCtorOrDtor(*fn)) {
                         pending.push_back(Pending{node.range(), Pending::Kind::Applicability,
-                                                  std::format("attribute '@[{}]' does not apply to a constructor or destructor "
+                                                  std::format("attribute '@[{}@]' does not apply to a constructor or destructor "
                                                               "(C++ const/pure requires a return value)",
                                                               std::string(name))});
                     } else if (!fn->m_type || requiredText(*fn->m_type) == "Void" || requiredText(*fn->m_type) == "None") {
                         pending.push_back(Pending{node.range(), Pending::Kind::Applicability,
-                                                  std::format("attribute '@[{}]' requires an explicit non-void return type "
+                                                  std::format("attribute '@[{}@]' requires an explicit non-void return type "
                                                               "(C++ rejects const/pure on a function returning void)",
                                                               std::string(name))});
                     }
@@ -2594,7 +2630,7 @@ void FunctionAttrsPass::reportAndInfer() {
                 return;
             }
             pending.push_back(Pending{node.range(), Pending::Kind::Applicability,
-                                      std::format("attribute '@[{}]' applies only to a named function or method, not to a lambda, "
+                                      std::format("attribute '@[{}@]' applies only to a named function or method, not to a lambda, "
                                                   "variable, parameter or type",
                                                   std::string(name))});
         };
@@ -2642,6 +2678,9 @@ bool FunctionAttrsPass::bodyIsScalarOnly(const FuncDecl& fn) const {
     if (fn.body() == nullptr) {
         return true;
     }
+    // Функция возвращает C-строку (`ptr<const Char>`): строковый литерал в её теле — статический
+    // указатель (скаляр), а не конструкция владеющего значения.
+    const bool returnsCString = fn.m_type != nullptr && refKindOfTypeSpec(fn.m_type.get(), m_attrs) == RefType::kPtr;
     std::vector<const AstNodeBase*> work;
     work.reserve(fn.body()->size());
     for (const AstNodePtr& stmt : *fn.body()) {
@@ -2660,7 +2699,22 @@ bool FunctionAttrsPass::bodyIsScalarOnly(const FuncDecl& fn) const {
         case ParserToken::Kind::StrWChar:
         case ParserToken::Kind::StrChar8:
         case ParserToken::Kind::StrChar16:
-        case ParserToken::Kind::StrChar32:
+        case ParserToken::Kind::StrChar32: {
+            // Строковый литерал в позиции C-строки (`ptr<const Char>`): статический указатель —
+            // скаляр, владеющее значение не конструируется (копия указателя не бросает).
+            const auto* lit = node.is<Literal>() ? node.as<Literal>() : nullptr;
+            TypeId litType = (lit != nullptr && lit->typeState.isValid()) ? lit->typeState.getTypeId() : INVALID_TYPE_ID;
+            if (litType == INVALID_TYPE_ID) {
+                litType = m_actx.facts().exprState(node).getTypeId();
+            }
+            if (litType != INVALID_TYPE_ID && typeRefOf(litType) == RefType::kPtr) {
+                continue;
+            }
+            if (returnsCString) {
+                continue;
+            }
+            return false; // строковый/контейнерный литерал: конструкция владеющего значения может бросить
+        }
         case ParserToken::Kind::ArrayInit:
         case ParserToken::Kind::DictLiteral:
         case ParserToken::Kind::Tuple:
@@ -2694,7 +2748,8 @@ bool FunctionAttrsPass::bodyIsScalarOnly(const FuncDecl& fn) const {
         }
         const auto* identNode = asNode<IdentName>(node);
         const bool functionRef = identNode != nullptr && identNode->resolvedDecl != nullptr && identNode->resolvedDecl->is<FuncDecl>();
-        if (!functionRef && !node.is<ArgNode>()) {
+        // Приёмник `SelfExpr` — ссылка на текущий объект, а не копия значения (как прежний узел-приёмник).
+        if (!functionRef && !node.is<Parameter>() && !node.is<Capture>() && !node.is<CallArgument>() && !node.is<ElementMember>() && !node.is<SelfExpr>()) {
             TypeId valueType = m_actx.facts().exprType(node);
             if (valueType == INVALID_TYPE_ID) {
                 if (const auto* var = asNode<VarDecl>(node); var != nullptr) {
@@ -2741,10 +2796,10 @@ bool FunctionAttrsPass::autoPurityEligible(const FunctionRecord& record) const {
     }
     if (fn.m_params) {
         for (const auto& pnode : *fn.m_params) {
-            if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+            if (!pnode || !pnode->is<Parameter>()) {
                 continue;
             }
-            const auto& pd = static_cast<const ArgNode&>(*pnode);
+            const auto& pd = static_cast<const Parameter&>(*pnode);
             if (isVariadicParamMarker(&pd) || pd.isTypePack) {
                 continue;
             }
@@ -2773,7 +2828,7 @@ bool FunctionAttrsPass::autoContractEligible(const FuncDecl& fn) const {
     if (fn.text() == "main" || fn.text() == "@main" || fn.text().ends_with(moduleEntrySuffix())) {
         return false;
     }
-    if (fn.has_attr(m_attrs, attr::Virtual) || fn.has_attr(m_attrs, attr::Override) || fn.has_attr(m_attrs, attr::Coroutine)) {
+    if (semantic::methodDeclaresVirtual(m_attrs, fn) || fn.has_attr(m_attrs, attr::Coroutine)) {
         return false;
     }
     if (fn.m_templateParams.has_value()) {
@@ -2806,10 +2861,10 @@ bool FunctionAttrsPass::autoNoexceptEligible(const FunctionRecord& record) const
     }
     if (fn.m_params) {
         for (const auto& pnode : *fn.m_params) {
-            if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+            if (!pnode || !pnode->is<Parameter>()) {
                 continue;
             }
-            const auto& pd = static_cast<const ArgNode&>(*pnode);
+            const auto& pd = static_cast<const Parameter&>(*pnode);
             if (isVariadicParamMarker(&pd) || pd.isTypePack) {
                 continue;
             }

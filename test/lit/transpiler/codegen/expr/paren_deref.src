@@ -2,8 +2,11 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # Разыменование ЗАКЛЮЧЁННОГО В СКОБКИ выражения: `*(expr)` — операнд это само выражение
-# (а не call-узел `(args)` без callee). Раньше терялось выражение и эмитился пустой
-# `trust::checked_deref()`. `*(*p)` = двойное разыменование ptrptr, `*(q)` = одиночное.
+# (а не call-узел `(args)` без callee). `*(*p)` = двойное разыменование вложенного
+# `ptr<ptr<T>>` (`T**`), `*(q)` = одиночное.
+
+:P ::- :@[reftype("ptr")@] Int32;
+:PP ::- :@[reftype("ptr")@] P;
 
 @[export("deref_once")@]
 deref_once(q: @[reftype("ptr")@] Int32): Int32 := {
@@ -12,7 +15,7 @@ deref_once(q: @[reftype("ptr")@] Int32): Int32 := {
 # CHECK: trust::checked_deref(q)
 
 @[export("deref_paren2")@]
-deref_paren2(p: @[reftype("ptrptr")@] Int32): Int32 := {
+deref_paren2(p: PP): Int32 := {
     return *(*p);
 };
 # CHECK: trust::checked_deref(trust::checked_deref(p))

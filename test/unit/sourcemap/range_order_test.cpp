@@ -1,5 +1,5 @@
 // test/unit/sourcemap/range_order_test.cpp
-// Порядок MapperRange: begin, затем end. Обязан согласовываться с operator== (R42: порядок
+// Порядок MapperRange: begin, затем end. Обязан согласовываться с operator== ([determinism.reproducibility]: порядок
 // диагностик/артефактов не должен зависеть от недетерминированных входных последовательностей).
 #include "location/location.hpp"
 

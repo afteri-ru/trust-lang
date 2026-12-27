@@ -8,7 +8,7 @@
 
 @main(): Int32 := {
     %| _ |%;
-    @return 0;
+    return 0;
 };
 
 # CHECK: error: empty unnamed transfer carries no value

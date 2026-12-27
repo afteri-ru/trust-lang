@@ -1,8 +1,8 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # При равном ранге не-шаблонная перегрузка предпочтительнее шаблонной (как в C++).
-<T> choose(x: T): T := { @return x; };
-choose(x: Int32): Int32 := { @return x + 1; };
+<T> choose(x: T): T := { return x; };
+choose(x: Int32): Int32 := { return x + 1; };
 
 r : Int32 := choose(3:Int32);
 

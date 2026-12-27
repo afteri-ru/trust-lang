@@ -14,7 +14,7 @@
 @main():Int32 := {
   a := A();
   @print("{} {}\n", a.v, a.w);
-  @return 0;
+  return 0;
 }
 
 # GEN: nested_type_alias_main_(

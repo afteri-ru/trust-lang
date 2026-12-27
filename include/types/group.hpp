@@ -237,6 +237,12 @@ constexpr bool isArithmeticGroup(Group g) noexcept {
     return g == Group::kIntegers || g == Group::kUnsigned || g == Group::kLogical;
 }
 
+// Тип значений, допускающий C-представление перечисления (`enum : underlying`): машинное целое
+// со знаком/без знака (Bool — отдельная логическая группа, C-enum его не выражает).
+[[nodiscard]] inline bool isCEnumValueTypeGroup(Group g) noexcept {
+    return g == Group::kIntegers || g == Group::kUnsigned;
+}
+
 // Машинная арифметика либо произвольная точность (Rational/BigInteger).
 [[nodiscard]] inline bool isArithmeticOrBigGroup(Group g) noexcept {
     return isArithmeticGroup(g) || g == Group::kArbitraryPrecision;

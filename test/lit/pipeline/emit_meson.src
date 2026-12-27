@@ -6,7 +6,7 @@ fsqrt(x: Float64): Float64 := %sqrt...;
 
 @main(): Int32 := {
     d := fsqrt(2.0);
-    @return 0;
+    return 0;
 };
 # CHECK: project(
 # CHECK: declare_dependency(

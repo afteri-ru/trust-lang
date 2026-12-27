@@ -2,6 +2,7 @@
 #include "transpiler/emit/decl_emit_common.hpp"
 #include "analysis/builtin_class.hpp"
 #include "transpiler/transpiler.hpp"
+#include "transpiler/emit/cpp_names.hpp"
 #include "transpiler/emit/emit_common.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/declaration_ids.hpp"
@@ -19,6 +20,7 @@
 #include "types/names.hpp"
 #include "transpiler/emit/diag.hpp"
 #include "utils/strings.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <limits>
@@ -104,14 +106,49 @@ void DeclEmitter::registerImportedDeclFacts(const std::vector<AstNodePtr>& nodes
     }
 }
 
+namespace {
+
+/// Тип переменной заголовка требует уже определённого типа (локальный class/struct):
+/// `extern std::vector<Case> cases;` нельзя печатать до `struct Case { ... };`.
+bool varTypeNeedsCompleteRecord(const TypeReadModel& reg, TypeId id) {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId canon = reg.store().desugaredTypeId(id);
+    if (reg.store().isArrayType(canon)) {
+        return varTypeNeedsCompleteRecord(reg, reg.store().arrayElementType(canon));
+    }
+    if (reg.store().isUserDefinedType(id) || reg.store().isUserDefinedType(canon)) {
+        return true;
+    }
+    if (reg.store().isRecordType(canon) && !reg.store().isBuiltinType(canon)) {
+        return true;
+    }
+    const Group group = reg.groupOf(canon);
+    return group == Group::kEnums || group == Group::kVariants;
+}
+
+bool varNeedsLocalType(const VarDecl& var, const TypeReadModel& reg) {
+    // У типизированной переменной `inferredType` может быть INVALID — тип берётся из аннотации.
+    TypeId id = var.inferredType.getTypeId();
+    if (id == INVALID_TYPE_ID && var.m_type != nullptr && var.m_type->kind() == ParserToken::Kind::TypeName) {
+        const auto& it = static_cast<const IdentType&>(*var.m_type);
+        id = it.resolvedState.isValid() ? it.resolvedState.getTypeId() : it.resolvedTypeId;
+    }
+    return varTypeNeedsCompleteRecord(reg, id);
+}
+
+} // namespace
+
 void DeclEmitter::emitModuleHeaderBody(const std::vector<AstNodePtr>& roots, const std::set<DeclId>& terms, MapperFile out) {
     // Корневой узел модуля (ModuleNode, НЕ сайт импорта) — прозрачный контейнер: модуль не
     // является namespace-сегментом. Модуль не создаёт автоматического C++ namespace; объявления
     // эмитятся в их trust-namespace.
     // Три прохода: forward-декларации классов (сигнатуры членов могут ссылаться на тип,
-    // определённый ниже в том же заголовке), затем определения ТИПОВ (прототипы функций/переменные
-    // ссылаются на них), затем остальные объявления. Порядок внутри прохода — порядок тела.
-    for (const HeaderPass pass : {HeaderPass::kForwardDecls, HeaderPass::kModuleVars, HeaderPass::kTypes, HeaderPass::kRest}) {
+    // определённый ниже в том же заголовке), затем определения ТИПОВ (переменные/функции
+    // используют их по значению/в сигнатурах), затем переменные модуля и остальные объявления.
+    // Порядок внутри прохода — порядок тела.
+    for (const HeaderPass pass : {HeaderPass::kForwardDecls, HeaderPass::kModuleVars, HeaderPass::kTypes, HeaderPass::kTailVars, HeaderPass::kRest}) {
         for (const auto& node : roots) {
             if (!node) {
                 continue;
@@ -206,21 +243,34 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
                 continue;
             }
             // Именованная область `ns::` - оборачиваем в `namespace ns { ... }`.
-            const std::string nsName = utils::cppNamespacePath(text);
-            // Областные `@[include]`/`@[link]` — часть ИНТЕРФЕЙСА области: активируем их на время
+            const std::string parentTrustNs = m_ectx.m_output.trustNamespaceStack.empty() ? std::string() : m_ectx.m_output.trustNamespaceStack.back();
+            const std::string nsName = namespaceCppPath(m_ectx.m_services.readTypes(), text, parentTrustNs);
+            // Отступ обёртки — уровень ВНЕШНЕЙ области (до push scopeStack): тело области уходит на +1.
+            const std::string indent = m_ectx.m_output.indentPrefix();
+            // Областные `@[include@]`/`@[link@]` — часть ИНТЕРФЕЙСА области: активируем их на время
             // эмиссии членов И эмитим безусловно. Иначе нативные импорты (не порождающие
-            // C++-объявления) теряли бы заголовок области — `@[include]` области ОБЯЗАН применяться
+            // C++-объявления) теряли бы заголовок области — `@[include@]` области ОБЯЗАН применяться
             // к каждому объявлению области (в т.ч. к нативным импортам-функциям).
             ScopeIntegrationGuard scopeIntegration(m_ectx, sb);
             m_driver.m_includes.collectInclude(sb);
             m_driver.m_includes.collectLinkLib(sb);
+            const std::size_t mark = m_ectx.m_services.source().outputBody(out).size();
+            m_ectx.m_output.trustNamespaceStack.push_back(absoluteTrustNamespacePath(parentTrustNs, text));
             m_ectx.m_output.namespaceStack.push_back(nsName);
             m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
-            m_ectx.appendTo(out, m_ectx.m_output.indentPrefix() + "namespace " + nsName + " {\n");
+            m_ectx.appendTo(out, indent + "namespace " + nsName + " {\n");
+            const std::size_t bodyMark = m_ectx.m_services.source().outputBody(out).size();
             emitImportScope(sb.m_body, terms, out, pass);
+            m_ectx.discardWhitespaceOnly(out, bodyMark);
+            if (m_ectx.m_services.source().outputBody(out).size() > bodyMark) {
+                m_ectx.appendTo(out, indent + "}\n");
+            } else {
+                // Проход заголовка без экспортов этой области не оставляет пустую обёртку.
+                m_ectx.m_services.source().outputTruncate(out, mark);
+            }
             m_ectx.m_output.scopeStack.pop_back();
-            m_ectx.appendTo(out, m_ectx.m_output.indentPrefix() + "}\n");
             m_ectx.m_output.namespaceStack.pop_back();
+            m_ectx.m_output.trustNamespaceStack.pop_back();
             // Вышли на глобальный уровень — сбросить хвостовую секцию (см. stmt_emit): `std::formatter`
             // для типа в `ns` обязан стоять после закрытия namespace, но ДО точек использования.
             if (m_ectx.m_output.namespaceStack.empty()) {
@@ -229,7 +279,7 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             continue;
         }
 
-        // Только отобранные экспорты. Идентичность узла — `DeclId` (R23): HIR-клон сохраняет id исходного
+        // Только отобранные экспорты. Идентичность узла — `DeclId` ([identity.declaration-determinism]): HIR-клон сохраняет id исходного
         // объявления, поэтому повторного сопоставления по адресу (`origin`) не требуется.
         const DeclId exportKey = declarationIdOf(*node);
         if (!exportKey.isValid() || !terms.contains(exportKey)) {
@@ -247,6 +297,14 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             if (!is_var) {
                 continue;
             }
+            // Тип переменной включает локальный record — печатать после определений типов.
+            if (node->is<VarDecl>() && varNeedsLocalType(*node->as<VarDecl>(), m_ectx.m_services.readTypes())) {
+                continue;
+            }
+        } else if (pass == HeaderPass::kTailVars) {
+            if (!is_var || !node->is<VarDecl>() || !varNeedsLocalType(*node->as<VarDecl>(), m_ectx.m_services.readTypes())) {
+                continue;
+            }
         } else if (pass == HeaderPass::kTypes) {
             if (!is_type) {
                 continue;
@@ -254,17 +312,17 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
         } else if (is_type || is_var) {
             continue; // kRest: типы и переменные уже эмитированы в своих проходах
         }
+        const std::size_t mark = m_ectx.m_services.source().outputBody(out).size();
         m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
         if (node->is<VarDecl>()) {
             generateVarDeclToFile(*node->as<VarDecl>(), out);
         } else if (node->is<FuncDecl>()) {
             const FuncDecl& fn = *node->as<FuncDecl>();
-            if (bodyMustBeInModuleHeader(fn, m_ectx.m_services.attrs())) {
-                if (headerBodyUnpublishable(m_ectx, fn)) {
-                    continue;
+            if (m_ectx.m_services.declCppFacts().bodyInHeaderOf(declarationIdOf(fn))) {
+                if (!headerBodyUnpublishable(m_ectx, fn)) {
+                    BodyEmitInHeaderGuard guard(m_ectx);
+                    generateFuncDeclToFile(fn, out);
                 }
-                BodyEmitInHeaderGuard guard(m_ectx);
-                generateFuncDeclToFile(fn, out);
             } else {
                 generateFuncDeclToFile(fn, out);
             }
@@ -276,7 +334,12 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             // а не «пока не эмитим»: тихий пропуск объявления молча ломал бы заголовок.
             faultUnexpectedKind("DeclEmitter(module header)", *node);
         }
-        m_ectx.appendTo(out, "\n");
+        // Узел, не породивший вывода (напр. forward-проход для не-class типа), не оставляет
+        // «сиротский» отступ/пустую строку.
+        m_ectx.discardWhitespaceOnly(out, mark);
+        if (m_ectx.m_services.source().outputBody(out).size() > mark) {
+            m_ectx.appendTo(out, "\n");
+        }
     }
 }
 

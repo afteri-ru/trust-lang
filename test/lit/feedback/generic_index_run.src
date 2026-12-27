@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+# N3: в generic-функции индексация `v[i]` для `v: Vector<T>` (и `Array<T,N>`, вложенного
+# `Vector<Vector<T>>`) берёт тип элемента из уже связанного T, а не выводит T из аргументов `[]`.
+\std();
+<T> first(v: Vector<T>): T := { return v[0]; };
+<T> first_arr(a: Array<T, 2>): T := { return a[0]; };
+<T> first_flat(m: Vector<Vector<T>>): T := { return m[0][0]; };
+@main(): Int32 := {
+    a : Array<Int16, 2> := [3, 4,];
+    @print("{} {} {}\n", first([7:Int32,]), first_arr(a), first_flat([[9:Int32,],]));
+    return 0;
+};
+# GEN: template
+# CHECK: 7 3 9

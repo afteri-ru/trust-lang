@@ -9,15 +9,15 @@ ns:: {
     MyInt ::= :Int32;
 };
 
-take(p:ns::Point):Int32 := { @return p.x; };
+take(p:ns::Point):Int32 := { return p.x; };
 # CHECK: int32_t take(ns::Point p)
 
-widen(x:ns::MyInt):Int32 := { @return x; };
+widen(x:ns::MyInt):Int32 := { return x; };
 # CHECK: int32_t widen(ns::MyInt x)
 
 @main():Int32 := {
     p:ns::Point := ns::Point(1);
-    @return take(p) + widen(1) - 2;
+    return take(p) + widen(1) - 2;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

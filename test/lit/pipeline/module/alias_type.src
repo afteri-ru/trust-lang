@@ -15,12 +15,12 @@
 f :- g;
 :MyPt ::- Pt;
 :MyInt ::- :Int32;
-@main():Int32 := { p:MyPt := MyPt(7); m:MyInt := 2; @return f(1) + p.x - m - 7; };
+@main():Int32 := { p:MyPt := MyPt(7); m:MyInt := 2; return f(1) + p.x - m - 7; };
 
 //--- lib.src
 \lib;
 :Pt ::= :Struct{ x:Int32 := _; };
-g(x:Int32):Int32 := { @return x + 1; };
+g(x:Int32):Int32 := { return x + 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

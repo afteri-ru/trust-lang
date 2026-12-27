@@ -9,7 +9,7 @@
 
 //--- main.src
 \lib(ns::f);
-@main():Int32 := { @return ns::f() - 7; };
+@main():Int32 := { return ns::f() - 7; };
 
 //--- lib.src
 \lib {
@@ -18,7 +18,7 @@
     };
 };
 ns:: {
-    f():Int32 := { @return 7; };
+    f():Int32 := { return 7; };
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

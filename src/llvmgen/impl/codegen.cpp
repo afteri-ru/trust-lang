@@ -1,8 +1,10 @@
 // HIR -> LLVM IR lowering (scalar subset: entry function, string-literal print, return).
 // Fail-closed: embedded C++, source-level attributes, native C++ bindings and unsupported HIR
-// nodes are reported through llvmgen::DiagId::Unsupported (R9); no silent skips.
+// nodes are reported through llvmgen::DiagId::Unsupported ([diag.fail-closed]); no silent skips.
 // The actual LLVM IR construction lives behind the plain-API bridge (libtrust-llvm.so).
 #include "llvmgen/llvmgen.hpp"
+#include "llvmgen/representation_ops.hpp"
+#include "analysis/representation_operation_facts.hpp"
 #include "llvmgen/diag.hpp"
 #include "llvmgen/impl/llvm_bridge.hpp"
 
@@ -10,6 +12,7 @@
 #include "ast/owned_walk.hpp"
 #include "ast/token.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "attrs/attr.hpp"
 #include "diag/options.hpp"
 #include "diag/registry.hpp"
@@ -28,6 +31,9 @@
 #include <string_view>
 #include <vector>
 
+// This TU is built only into the LLVM backend plugin (TRUST_BUILD_LLVM_BACKEND=ON): it always has
+// LLVM/Clang available (linked into the plugin).
+
 namespace trust::llvmgen {
 
 namespace {
@@ -43,13 +49,11 @@ struct LlvmgenDiagnosticsRegistrar {
 const LlvmgenDiagnosticsRegistrar kLlvmgenDiagnostics;
 
 const AstNodeBase* argumentValue(const AstNodePtr& node) {
-    if (!node) {
-        return nullptr;
+    const AstNodeBase* value = ast::callArgumentValueOf(node.get());
+    if (value != nullptr && value->is<ElementMember>()) {
+        return value->as<ElementMember>()->m_value.get();
     }
-    if (node->is<ArgNode>()) {
-        return node->as<ArgNode>()->m_value.get();
-    }
-    return node.get();
+    return value;
 }
 
 // Decode TrustLang string-literal escape sequences (raw literal text keeps `\n` as two chars).
@@ -369,6 +373,13 @@ class Lowerer {
         if (expr.kind() == ParserToken::Kind::CallExpr) {
             return lowerCall(*expr.as<CallExpr>());
         }
+        // [representation.operation-catalog]: операция представления имеет запись в нейтральном каталоге; LLVM-столбец говорит,
+        // поддерживает ли её текущий scalar-subset. Неподдерживаемая — явная диагностика Unsupported.
+        if (const auto op = representationOperationOf(expr)) {
+            EXPECT(!llvmRepresentationSupported(*op) && "LLVM capability table marks an operation supported but lowering has no case");
+            report(expr, std::format("representation operation '{}'", representationOperationName(*op)));
+            return false;
+        }
         report(expr, "expression statement");
         return false;
     }
@@ -379,12 +390,16 @@ class Lowerer {
             return false;
         }
         const std::string_view callee = call.m_callee->as<IdentName>()->text();
-        const std::optional<RuntimeSymbolId> runtimeSymbol = findRuntimeSymbolBySourceName(callee);
+        // Категория callee (runtime-символ) — свойство записи `Callable` по `selection.callee` ([call.single-entity-and-axes]),
+        // а не разбор текста вызова.
+        const BuiltinOp* builtin =
+            ast::callSiteOf(call).callee().isValid() ? m_services.readTypes().callables().builtinOpOf(ast::callSiteOf(call).callee()) : nullptr;
+        const std::optional<RuntimeSymbolId> runtimeSymbol = builtin != nullptr ? builtin->runtime() : std::nullopt;
         if (!runtimeSymbol.has_value() || *runtimeSymbol != RuntimeSymbolId::kTrustPrint) {
             report(call, std::format("call to '{}'", callee));
             return false;
         }
-        if (call.boundArgs.has_value()) {
+        if (ast::callSiteOf(call).hasBoundArguments()) {
             report(call, "bound/default call arguments");
             return false;
         }

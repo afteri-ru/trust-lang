@@ -5,7 +5,6 @@
 # Loaded explicitly by the umbrella `\std();` (or `\\builtin\complex();`).
 
 @[include("<complex>")@]
-@[cpp_std("c++11")@]
 Complex32 = %std::complex<float> {
     .real^(): Float32 := %real ...;
     .imag^(): Float32 := %imag ...;
@@ -14,7 +13,6 @@ Complex32 = %std::complex<float> {
 };
 
 @[include("<complex>")@]
-@[cpp_std("c++11")@]
 Complex64 = %std::complex<double> {
     .real^(): Float64 := %real ...;
     .imag^(): Float64 := %imag ...;

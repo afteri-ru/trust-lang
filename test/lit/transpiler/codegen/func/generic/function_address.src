@@ -2,13 +2,13 @@
 #
 # Функция как значение: адрес берётся ТОЛЬКО явным `&`; тип аргумента — указатель на функцию
 # (`Ret(*)(Args...)`), выводится из объявления и передаётся в generic-параметр `T`.
-body(x: Int32): Void := { @return; };
+body(x: Int32): Void := { return; };
 
-<T> callIt(fn: T): Void := { @return; };
+<T> callIt(fn: T): Void := { return; };
 
 @main():Int32 := {
     callIt(&body);
-    @return 0;
+    return 0;
 };
 
 # CHECK: template <typename T> void callIt(T fn)

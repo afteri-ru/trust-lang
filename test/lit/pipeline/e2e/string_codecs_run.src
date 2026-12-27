@@ -18,7 +18,7 @@
     cw := c.toWide();
     @print("{}|{}|{}|{}|{}|{}|{}\n", an, bn, cn, aw.toNarrow(), bw.toNarrow(), cw.toNarrow(), a.size());
     @print("sizes {} {} {}\n", b.size(), c.size(), an.size());
-    @return 0;
+    return 0;
 };
 
 # GEN: string_codecs_run_main_(

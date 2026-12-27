@@ -50,7 +50,7 @@ SequenceType makeMacroId(trust::ParserServices& ctx, const SequenceType& seq) {
         // Группируем ТОЛЬКО скобочную группу, сразу следующую за именем (call-элемент):
         //   имя ( ... )  /  имя [ ... ]  ->  call-элемент: текст = имя (как в исходнике),
         //   аргументы группы кладём в m_args (isCall()=true). Голое имя (в т.ч. `$name`,
-        //   `$...`, `@func`) - сам лексем-терм как есть.
+        //   `$...`, `func`) - сам лексем-терм как есть.
         TermPtr term = seq[pos];
         size_t next = pos + 1;
 

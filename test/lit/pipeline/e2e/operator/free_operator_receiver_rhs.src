@@ -13,7 +13,7 @@ _eq_(i: Int32, p: P): Bool := { return true; };
 @main() := {
     p : P := :P(7);
     @print("result={}\n", 5 == p);
-    @return 0;
+    return 0;
 }
 
 # GEN: free_operator_receiver_rhs_main_(

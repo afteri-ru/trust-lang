@@ -14,7 +14,7 @@ _floordiv_(a: P, b: P): Int32 := { return a.x / b.x; };
     q : P := :P(2);
     a : Int32 := p // q;
     @print("a={}\n", a);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

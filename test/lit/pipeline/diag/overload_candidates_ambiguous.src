@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# DEF-4: неоднозначность конструктора на односимвольном литерале — список кандидатов и fix-it
+# явной типизации (`:StrChar("a")` / `:Char(0x61)`).
+\std();
+C ::= :Class {
+    C(ch: Char) := { };
+    C(s: StrChar) := { };
+};
+@main(): Int32 := { c : C := C("a"); return 0; };
+# CHECK: error: call to overloaded constructor of 'C' is ambiguous
+# CHECK-DAG: note: candidate constructor of 'C': (Char) accepts 1 argument(s) [ambiguous]
+# CHECK-DAG: note: candidate constructor of 'C': (StrChar) accepts 1 argument(s) [ambiguous]
+# CHECK-DAG: note: fix-it: replace with ':StrChar("a")'
+# CHECK-DAG: note: fix-it: replace with ':Char(0x61)'

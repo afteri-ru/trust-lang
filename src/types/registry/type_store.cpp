@@ -134,10 +134,10 @@ TypeId TypeStore::getBaseType(TypeId id) const noexcept {
 TypeId TypeStore::baseIdentityOf(TypeId id) const noexcept {
     const TypeId structural = getUnqualifiedType(id);
     // Составной RefTypeData-узел — своя identity (его pointee — отдельный ребёнок), биты не снимаем.
-    if (getTypeDataAs<RefTypeData>(structural) == nullptr && typeRefOf(structural) != RefType::kValue) {
+    if (getTypeDataAs<RefTypeData>(structural) == nullptr && typeRefOf(structural).has_value()) {
         // Низкоуровневый const pointee — часть identity САМОГО узла ссылки; в базовую identity
         // не переносится (иначе бит «утёк» бы на не-ссылочный тип).
-        const TypeKind kind = clearPointeeConstFlag(withRefType(getTypeKind(structural), RefType::kValue));
+        const TypeKind kind = clearPointeeConstFlag(withRefType(getTypeKind(structural), std::nullopt));
         return QualType::fromTypeId(structural).withKind(kind).getTypeId();
     }
     return structural;
@@ -213,8 +213,18 @@ void TypeStore::resetToBuiltin(const BuiltinTypeCore& core) {
     m_descriptors.clear();
     m_declaredRecords.clear();
     m_builtinMemberTypes.clear();
+    m_staticViewTypes.clear();
     m_nativeTemplateParams.clear();
     m_nativeTemplateDefaults.clear();
+}
+
+bool TypeStore::isStaticViewType(TypeId id) const noexcept {
+    return id != INVALID_TYPE_ID && m_staticViewTypes.contains(desugaredTypeId(id));
+}
+
+void TypeStore::markStaticViewType(TypeId id) {
+    EXPECT(id != INVALID_TYPE_ID && "markStaticViewType: invalid type id");
+    m_staticViewTypes.insert(desugaredTypeId(id));
 }
 
 void TypeStore::addBuiltinMemberType(TypeId owner, std::string name, TypeId declaredType) {

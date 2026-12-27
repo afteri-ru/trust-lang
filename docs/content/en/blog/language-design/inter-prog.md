@@ -107,7 +107,7 @@ If we take the rules of written speech as a basis, then the main conventions and
     - ".", ";", "!", "?", "…" — end of sentence.
     - "=" — assignment of a value.
     - "" (quotes) — definition of a character string.
-    - "()" — passing parameters/arguments or grouping operators to define the priority of performing operations.
+    - "" — passing parameters/arguments or grouping operators to define the priority of performing operations.
     - "[]" — an array or access to an array element.
     - "{}" — inclusion in the source code text of a program in an ordinary programming language.
     - "$" — a system variable.
@@ -177,8 +177,8 @@ Since when tuning to a specific natural language, system functions and keywords 
 ```
 goto = @goto,
 label = @label,
-continue = @continue,
-break=@break, etc.
+continue = continue,
+break=break, etc.
 ```
 
 And the last construct in order, but probably the most important in essence: the passing of parameters in function calls.

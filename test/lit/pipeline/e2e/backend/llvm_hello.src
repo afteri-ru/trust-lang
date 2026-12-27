@@ -1,3 +1,4 @@
+# REQUIRES: llvm-backend
 # RUN: %trust -q --backend=llvm --emit-llvm %s > %t.ll 2>&1 && %FileCheck %s --check-prefix=IR <%t.ll
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %run-if-full 'cd $TD && %trust -q --backend=llvm --temp-dir $TD --run %s | %FileCheck %s --check-prefix=OUT'

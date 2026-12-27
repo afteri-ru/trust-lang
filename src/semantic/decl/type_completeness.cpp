@@ -62,7 +62,7 @@ void requireCompleteValueType(AnalysisContext& actx, const AstNodeBase* typeNode
     }
     const TypeReadModel& reg = actx.registry();
     const TypeId id = getUnqualifiedType(state.getTypeId());
-    const RefType ref = typeRefOf(id);
+    const std::optional<RefType> ref = typeRefOf(id);
     // Неполнота для КЛИЕНТА: видимое объявление — forward-record из ДРУГОГО файла. Определение
     // из тела за forward'ом интерфейса клиенту не публикуется (isExportImplementation), поэтому
     // видимый символ клиента остаётся forward. В файле владельца forward до определения допустим
@@ -78,18 +78,16 @@ void requireCompleteValueType(AnalysisContext& actx, const AstNodeBase* typeNode
             clientIncomplete = crossFile;
         }
     }
-    if (ref != RefType::kValue) {
-        // Владение с обязательной полнотой: unique_ptr разрушает объект через deleter.
-        if (ref == RefType::kUnique && clientIncomplete) {
+    if (ref.has_value()) {
+        // Владение с обязательной полнотой: move-only владелец (unique_ptr) разрушает объект через deleter.
+        if (refOwnershipOf(*ref) == RefOwnership::kUnique && clientIncomplete) {
             const TypeId pointee = reg.store().desugaredTypeId(getUnqualifiedType(reg.store().getPointeeType(id)));
-            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticHolds, range,
-                                     entity, reg.printer().typeNameOf(pointee));
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticHolds, range, entity, reg.printer().typeNameOf(pointee));
         }
         return; // прочие виды ссылок полноты не требуют
     }
     if (clientIncomplete) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUses, range, entity,
-                                 reg.printer().typeNameOf(reg.store().desugaredTypeId(id)));
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUses, range, entity, reg.printer().typeNameOf(reg.store().desugaredTypeId(id)));
     }
 }
 

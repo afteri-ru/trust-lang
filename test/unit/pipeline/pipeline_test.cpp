@@ -61,7 +61,7 @@ TEST(PipelineTest, EmitBuildDirArchiveModuleScriptIsSingleFile) {
     const fs::path emit_dir = trust::test::makeTestDataDir("pipeline_emit_script");
 
     // top-level «модуль-скрипт» без явной entry (@main отсутствует).
-    const std::string script = "@func triple(x:Int32):Int32 { return x * 3; };\n"
+    const std::string script = "func triple(x:Int32):Int32 { return x * 3; };\n"
                                "v := triple(4);\n";
 
     std::string err;

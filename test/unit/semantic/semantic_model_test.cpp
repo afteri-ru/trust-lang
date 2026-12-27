@@ -23,7 +23,7 @@ TEST(SemanticModel, ProducedBySemanticStepWithoutFlags) {
 
     PipelineOpts opts;
     Pipeline pipeline(ctx, opts);
-    const MapperFile src = ctx.source().addSource("test.src", "x := 1;\nf():Int32 := { y := 2; @return y; };\n");
+    const MapperFile src = ctx.source().addSource("test.src", "x := 1;\nf():Int32 := { y := 2; return y; };\n");
     PipelineResult result = pipeline.run(RunRequest::analysis(), src);
 
     ASSERT_EQ(ctx.diag().errorCount(), 0);
@@ -44,7 +44,7 @@ TEST(SemanticModel, LocalScopeSurvivesBlockExit) {
 
     PipelineOpts opts;
     Pipeline pipeline(ctx, opts);
-    const MapperFile src = ctx.source().addSource("test.src", "f():Int32 := { y := 2; @return y; };\n");
+    const MapperFile src = ctx.source().addSource("test.src", "f():Int32 := { y := 2; return y; };\n");
     PipelineResult result = pipeline.run(RunRequest::analysis(), src);
 
     ASSERT_EQ(ctx.diag().errorCount(), 0);
@@ -90,7 +90,7 @@ TEST(SemanticModel, LocalScopeSurvivesBlockExit) {
 }
 
 // Снимок реестра (`SemanticModel`) действителен, пока реестр не сброшен: `TypeSystem::reset()`
-// — единственная точка инвалидации (R7), после неё обращение к типовой системе снимка обязано
+// — единственная точка инвалидации ([fact.lazy-projection]), после неё обращение к типовой системе снимка обязано
 // дать диагностику, а не молчаливые устаревшие данные.
 TEST(SemanticModel, StaleSnapshotAfterRegistryResetIsDiagnosed) {
     Context ctx;

@@ -1,0 +1,20 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# [call.single-resolver]/[diag.fail-closed]/[codegen.not-validator]: позиционная агрегатная конструкция
+# record без объявленного конструктора валидируется семантикой (лишние аргументы и несовместимые типы)
+# в обеих формах: `T(...)` и `:T(...)`.
+\std();
+Point ::= :Struct{ x: Int32 := _; y: Int32 := _; };
+@main(): Int32 := {
+    a := Point(1, 2, 3);
+    b := Point("s", 2);
+    c : Point := :Point(1, 2, 3);
+    d : Point := :Point("s", 2);
+    return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error: no matching overload for aggregate initialization of 'Point' with 3 argument(s)
+# CHECK: error: no matching overload for aggregate initialization of 'Point': argument 1 ('StrChar') cannot be converted to field '.x' of type 'Int32'
+# CHECK: error: no matching overload for aggregate initialization of 'Point' with 3 argument(s)
+# CHECK: error: no matching overload for aggregate initialization of 'Point': argument 1 ('StrChar') cannot be converted to field '.x' of type 'Int32'

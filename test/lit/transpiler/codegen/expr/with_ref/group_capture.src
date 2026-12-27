@@ -13,9 +13,9 @@
     };
     return *x + *y;
 }
-# CHECK: auto trust_cap_1 = x.lock();
+# CHECK: auto trust_cap_1 = trust::lock(x);
 # CHECK: int32_t& a = *trust_cap_1;
-# CHECK: auto trust_cap_2 = y.lock();
+# CHECK: auto trust_cap_2 = trust::lock(y);
 # CHECK: int32_t& b = *trust_cap_2;
 # CHECK: a = 7;
 # CHECK: b = 8;

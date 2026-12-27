@@ -8,6 +8,7 @@
 #include "types/registry/type_printer_detail.hpp"
 #include "types/registry/type_store.hpp"
 #include "types/type/data_payload.hpp"
+#include "types/type/ref_modifiers.hpp"
 #include "types/type/ref_type.hpp"
 #include "types/typekind.hpp"
 #include "utils/strings.hpp"
@@ -23,7 +24,7 @@ namespace {
 
 /// ЕДИНЫЙ синтез имени инстанса шаблона: `Owner<arg0, arg1, …>` из владельца и типовых
 /// аргументов. Используется и для строк (`Str<Elem[, Alloc]>`), и для нативных шаблонов
-/// (`std::map<…>`): второго механизма построения имени инстанса нет (R1/R2).
+/// (`std::map<…>`): второго механизма построения имени инстанса нет ([fact.owner]/[fact.single-derivation]).
 std::expected<std::string, std::string> printTemplateInstanceName(const TypePrinter& reg, TypeId ownerId, const std::vector<TypeId>& args,
                                                                   TypePrintScope scope) {
     auto owner = printTrustName(reg, ownerId, scope);
@@ -54,9 +55,9 @@ std::expected<std::string, std::string> printTemplateInstanceName(const TypePrin
 /// `Array<Elem>`): ВИД ссылки показывается, а не только базовый тип. Структурные типы без
 /// собственного имени (сигнатуры) дают пустую строку - это их номинальное имя.
 std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, TypeId id, TypePrintScope scope) {
-    const RefType rt = typeRefOf(id);
-    if (rt != RefType::kValue) {
-        if (rt == RefType::kMptr) {
+    const std::optional<RefType> rt = typeRefOf(id);
+    if (rt.has_value()) {
+        if (*rt == RefType::kMptr) {
             const auto* mp = reg.store().getTypeDataAs<MemberPointerTypeData>(id);
             if (mp == nullptr) {
                 return std::unexpected(std::format("printType: member pointer id {} has no MemberPointerTypeData", id.raw()));
@@ -76,46 +77,49 @@ std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, T
         if (!pointee) {
             return pointee;
         }
-        std::string deleter;
-        if (rt == RefType::kUnique) {
-            if (const auto* rd = reg.store().getTypeDataAs<RefTypeData>(id); rd && rd->deleterType != INVALID_TYPE_ID) {
-                auto del = printTrustName(reg, rd->deleterType, scope);
-                if (!del) {
-                    return del;
+        // Низкоуровневый const-pointee (`const T*`/`shared<const T>`) — ЧАСТЬ identity типа (bit 26).
+        // Без него `ptr<const Char>` и `ptr<Char>` печатались бы одинаково, и диагностика
+        // «discards const» выглядела бы как «cannot pass 'ptr<Char>' as 'ptr<Char>'».
+        if (hasPointeeConstFlag(getTypeKind(id))) {
+            *pointee += " const";
+        }
+        // Оси-модификаторы (`RefTypeData`) — единый перечень/порядок (`ref_modifiers.hpp`);
+        // отображение имени — вид<pointee[, modifier]…>.
+        bool hasModifiers = false;
+        if (const auto* rd = reg.store().getTypeDataAs<RefTypeData>(id); rd != nullptr) {
+            for (std::size_t i = 0; i < kRefModifierAxisCount; ++i) {
+                const auto axis = static_cast<RefModifierAxis>(i);
+                const TypeId modifier = refModifierOf(*rd, axis);
+                if (modifier == INVALID_TYPE_ID) {
+                    continue;
                 }
-                deleter = std::move(*del);
+                auto printed = printTrustName(reg, modifier, scope);
+                if (!printed) {
+                    return printed;
+                }
+                *pointee += ", " + *printed;
+                hasModifiers = true;
             }
         }
-        // Sync-backend: политика - второй аргумент отображаемого имени (`shared<T, Policy>`).
-        if (rt == RefType::kShared || rt == RefType::kWeak) {
-            if (const auto* rd = reg.store().getTypeDataAs<RefTypeData>(id); rd && rd->accessPolicyType != INVALID_TYPE_ID) {
-                auto policy = printTrustName(reg, rd->accessPolicyType, scope);
-                if (!policy) {
-                    return policy;
-                }
-                return std::string(refTypeName(rt)) + "<" + *pointee + ", " + *policy + ">";
-            }
+        if (hasModifiers) {
+            return std::string(refTypeName(*rt)) + "<" + *pointee + ">";
         }
-        return refTypeDisplayName(rt, *pointee, deleter);
+        return refTypeDisplayName(*rt, *pointee);
     }
     if (!reg.store().hasDescriptor(id)) {
         return std::unexpected(std::format("printType: no descriptor for type id {}", id.raw()));
     }
-    // Параметризованные контейнеры: имя строится из элементного типа (структурный тип
-    // собственного имени не имеет).
+    // Параметризованные контейнеры: имя строится из TYPEID-владельца (абстрактного
+    // native-шаблона в реестре), а не из строковых литералов `Vector`/`Array`/`Range`.
     if (reg.store().isRangeType(id)) {
-        auto elem = printTrustName(reg, reg.store().rangeElementType(id), scope);
-        if (!elem) {
-            return elem;
-        }
-        return "Range<" + *elem + ">";
+        return printTemplateInstanceName(reg, reg.store().nativeTemplateOwner(id), reg.store().nativeTemplateArgs(id), scope);
     }
     if (reg.store().isArrayType(id)) {
-        auto elem = printTrustName(reg, reg.store().arrayElementType(id), scope);
-        if (!elem) {
-            return elem;
+        const TypeId ownerId = reg.store().nativeTemplateOwner(id);
+        if (reg.store().isVectorType(id)) {
+            return printTemplateInstanceName(reg, ownerId, {reg.store().arrayElementType(id)}, scope);
         }
-        return std::string(reg.store().isVectorType(id) ? "Vector<" : "Array<") + *elem + ">";
+        return printTemplateInstanceName(reg, ownerId, reg.store().nativeTemplateArgs(id), scope);
     }
     const std::string_view name = reg.store().nameOf(id);
     if (name.empty()) {

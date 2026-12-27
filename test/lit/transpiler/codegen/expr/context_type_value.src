@@ -5,13 +5,13 @@
 
 :Base ::= :Class{
     kind():TypeInfo := {
-        @return :$0;
+        return :$0;
     };
 };
 
 @main():Int32 := {
     b := Base();
     info := b.kind();
-    @return 0;
+    return 0;
 };
 # CHECK: trust::runtimeTypeInfoOf(typeid((*this)))

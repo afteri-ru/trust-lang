@@ -41,8 +41,8 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     std::string var_name{var_node.text()};
     MapperRange var_range = var_node.range();
     // Потоковые атрибуты на переменной/её типе неприменимы: явная диагностика вместо тихого игнора.
-    // Исключение — `@[thread_safe]`: на ВНЕШНЕЙ переменной он маркирует безопасный для доступа из
-    // тела `@[thread]` объект (читается semantic/ref/thread_check), поэтому здесь разрешён.
+    // Исключение — `@[thread_safe@]`: на ВНЕШНЕЙ переменной он маркирует безопасный для доступа из
+    // тела `@[thread@]` объект (читается semantic/ref/thread_check), поэтому здесь разрешён.
     {
         const AttrPool& attrs = m_actx.ctx().attrs();
         const auto misplaced = [&](std::string_view name) {
@@ -113,7 +113,9 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     const std::optional<RefType> typeKind = refKindOfTypeSpec(var_node.m_type.get(), declAttrs);
     // Вид у переменной (короткий маркер) ИЛИ вид-маркер в аннотации типа.
     const std::optional<RefType> sigilKind = refKindOfTypeNode(var_node.m_type.get());
-    const std::optional<RefType> refKind = varKind.has_value() ? varKind : sigilKind;
+    // Единый объявленный вид: у переменной (маркер) ИЛИ у аннотации типа (`@[reftype]`/сигл в типе);
+    // сигил типа — часть typeKind, а sigilKind остаётся фолбэком для узла без атрибута.
+    const std::optional<RefType> refKind = varKind.has_value() ? varKind : (typeKind.has_value() ? typeKind : sigilKind);
     if (varKind.has_value() && typeKind.has_value()) {
         // Вид задан в ОБЕИХ позициях. Совпадение видов - лишний квалификатор у переменной
         // (предупреждение); расхождение - конфликт, ошибку выдаст applyRefAttrs (kind mismatch).
@@ -125,9 +127,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     } else if (varKind.has_value() && var_node.m_type) {
         // Вид у переменной, но у явного типа вида нет - неоднозначная форма: либо вид задаётся
         // в типе (после ':'), либо тип опускается для авто-вывода (см. модель выше).
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferenceVariable, var_range
-                                   ,
-                                   var_name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferenceVariable, var_range, var_name);
         return;
     }
     // Trust-тип: переменная несёт ссылку на узел декларации типа (источник trust-условий;
@@ -140,15 +140,13 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // через `::=` (`x ::= :Int32` → тип-алиас). Голый `:T` - TypeName; конструкция `:T(a)` - единый
     // узел DictLiteralNode (это выражение-значение, не затрагивается).
     if (init_node && init_node->kind() == ParserToken::Kind::TypeName) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignType, var_range,
-                                   requiredText(*init_node), var_name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignType, var_range, requiredText(*init_node), var_name);
         return;
     }
 
     // Нативная привязка-импорт: тип обязателен (он задаёт C++-представление внешнего символа).
     if (!init_node && var_node.isNativeImport() && !var_node.m_type) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeImportOf, var_range,
-                                   var_name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeImportOf, var_range, var_name);
         return;
     }
 
@@ -158,7 +156,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // normalizeLocalSigil используется и declareDestructureTarget (унификация sigil-логики).
     const bool isLocal = m_actx.namespaces().isInLocalScope();
     // Граница API: короткие (символьные) маркеры ссылки допустимы ТОЛЬКО в локальном скоупе.
-    // На уровне модуля (экспортируемое имя) вид задаётся исключительно явным @[reftype(...)].
+    // На уровне модуля (экспортируемое имя) вид задаётся исключительно явным @[reftype(...)@].
     if (!isLocal && ((sigilKind.has_value() && hasShortRefMarker(*sigilKind)) || hasAutoRefKindAttr(var_node, declAttrs))) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticShortReferenceMarkers, var_range);
     }
@@ -170,7 +168,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
 
     Symbol sym;
     sym.name = stableSymbolName(var_name);
-    // Константность ('^' → attr::Const) и вид ссылки (@[reftype(...)]) - ортогональные
+    // Константность ('^' → attr::Const) и вид ссылки (@[reftype(...)@]) - ортогональные
     // квалификаторы, применяемые единым хелпером (applyRefAttrs). Константность в типе даёт
     // `const T` в C++ (CppTypeRenderer) и попадает в прототипы функций. Для нетипизированной
     // переменной (var_type == INVALID) бит const выставляется позже, в typeExpr, когда тип
@@ -195,11 +193,11 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
             var_state = marker.m_resultType;
         }
     }
-    // Квалификаторы УЗЛА переменной применяются с материализацией факта deleter'а (R39: кодоген
+    // Квалификаторы УЗЛА переменной применяются с материализацией факта deleter'а ([backend.no-reanalysis]: кодоген
     // читает `VarDecl::deleterType`, а не резолвит имя по тексту).
     var_state = m_core.applyRefAttrs(var_state, var_node, var_range, &var_node.m_deleterType);
     // Optional-маркер объявления (`x?`): итоговый тип — Optional<внутренний тип>.
-    // Ref-вид применяется ДО optional-обёртки: `x? : &*T` = Optional<Shared<T>>.
+    // Ref-вид применяется ДО optional-обёртки: `x? : &*T` = Optional<std::shared_ptr<T>>.
     const bool isOptionalDecl = var_node.has_attr(m_actx.ctx().attrs(), attr::Optional);
     if (isOptionalDecl && var_state.isValid()) {
         const bool wasConst = var_state.isConst();
@@ -217,61 +215,24 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // Кодоген рендерит ссылочную/optional переменную из материализованного типа.
     // Тип-набор (`x : (:A + :B)`) тоже материализуется сюда: у узла-набора нет имена-аннотации
     // `IdentType`, и без этого кодоген не смог бы отрендерить `std::variant<...>`.
-    if (isOptionalDecl || typeRefOf(var_state.getTypeId()) != RefType::kValue || (var_node.m_type && var_node.m_type->kind() == ParserToken::Kind::TypeSet)) {
+    if (isOptionalDecl || typeRefOf(var_state.getTypeId()).has_value() || (var_node.m_type && var_node.m_type->kind() == ParserToken::Kind::TypeSet)) {
         // withoutInferred: identity-квалификатор «выведен» снимается, но const (type-level/привязки)
         // сохраняется — иначе кодоген терял `const` для ref-переменных (D2/D3).
         var_node.inferredType = var_state.withoutInferred();
     }
-    // `^` на переменной и `@[const]` на типе уже применены applyRefAttrs к var_type;
+    // `^` на переменной и `@[const@]` на типе уже применены applyRefAttrs к var_type;
     // QualType несёт const как type-state (identity — getTypeId()).
     // Признак «тип выведен» (inferred) закодирован битом в TypeId (withInferred) и
     // выставляется в typeExpr, когда тип выводится из инициализатора. Явная аннотация
     // `x:Type :=` даёт структурный тип (без бита) → фиксированный.
     sym.decl = &var_node;
 
-    // Взятие слабой ссылки из shared-переменной (`w := & x`) требует, чтобы вид weak был задан
-    // (в ЛЮБОЙ позиции: `&? w := & x` или `w : &?Int32 := & x`). Если вид weak не задан нигде -
-    // ошибка + fixit с маркером у переменной.
-    // `& f` - адрес ФУНКЦИИ, а НЕ weak-заём из shared: маркер `&?` к нему не относится. Операнд
-    // проверяется по имени: объявление переменной анализируется ДО типизации инициализатора.
-    if (var_node.m_initializer && var_node.m_initializer->kind() == ParserToken::Kind::RefMakeExpr && !(refKind.has_value() && *refKind == RefType::kWeak)) {
-        // Уточнение: заём `& value` (dependent/borrow) и заём у unique (`& u`) weak-маркера
-        // НЕ требуют - это другие виды; адрес функции (`& body`) - указатель на функцию.
-        // Weak-маркер обязателен ТОЛЬКО для заёма из shared (единственный источник weak).
-        bool operandIsFunction = false;
-        bool operandIsUnique = false;
-        bool operandIsShared = false;
-        const auto& mke = static_cast<const RefMakeExpr&>(*var_node.m_initializer);
-        if (!mke.m_body.empty() && mke.m_body[0] && mke.m_body[0]->kind() == ParserToken::Kind::Ident) {
-            const std::string on(requiredText(*mke.m_body[0]));
-            const Symbol* s = m_actx.symbols().resolve(on);
-            if (s == nullptr && !on.empty() && on[0] != '$') {
-                s = m_actx.symbols().resolve("$" + on); // локальные имена нормализованы в '$name'
-            }
-            if (s != nullptr) {
-                operandIsFunction = !s->overloads.empty() || (s->decl != nullptr && s->decl->is<FuncDecl>());
-                if (s->type.getTypeId() != INVALID_TYPE_ID) {
-                    const RefType ok = typeRefOf(s->type.getTypeId());
-                    operandIsUnique = ok == RefType::kUnique;
-                    operandIsShared = ok == RefType::kShared;
-                }
-            }
-        }
-        if (operandIsShared && !operandIsFunction && !operandIsUnique) {
-            // Исходное (bare) имя переменной для сообщения/fixit (без сигила '$').
-            std::string bare(var_node.text());
-            if (!bare.empty() && bare[0] == '$') {
-                bare.erase(0, 1);
-            }
-            auto* entry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTaking, var_range, bare, bare);
-            m_actx.ctx().diag().fixit(entry, var_node.nameRange(), "&? " + bare);
-        }
-    }
-
     // Месторасположение (физическая память): TLS → ThreadLocal; имя с '::' → Static
     // (переменная в области имён); локальный скоуп → Local (стек); иначе Global.
     if (var_node.has_attr(m_actx.ctx().attrs(), attr::ThreadLocal)) {
         sym.storage = Storage::ThreadLocal;
+    } else if (m_actx.namespaces().insideTypeBody() && !utils::isStaticName(var_name)) {
+        sym.storage = Storage::Field;
     } else if (utils::isQualifiedName(var_name)) {
         sym.storage = Storage::Static;
     } else if (isLocal) {
@@ -287,7 +248,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
             outer = m_actx.symbols().resolve(bareName); // `$x` ↔ параметр `x`
         }
         if (outer) {
-            const bool isParam = outer->decl && outer->decl->kind() == ParserToken::Kind::ArgNode;
+            const bool isParam = outer->decl && outer->decl->is<Parameter>();
             const Severity sev = m_actx.ctx().opts().get(semantic::DiagId::Shadow);
             if (sev != Severity::Ignore) {
                 if (isParam) {
@@ -324,11 +285,18 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
         hook->onDeclare(sym);
     }
 
+    // Целевой (ожидаемый) тип инициализатора: явная аннотация объявления задаёт цель для
+    // выражения-инициализатора (`x : T := make()` → типовые параметры, встречающиеся в возврате
+    // вызова, выводятся из T). Регистрируется ДО обхода дочернего выражения.
+    if (var_node.m_type != nullptr && var_node.m_initializer != nullptr && sym.type.getTypeId() != INVALID_TYPE_ID) {
+        m_actx.state().setExpectedType(var_node.m_initializer.get(), sym.type.getTypeId());
+    }
+
     // `x := _;` не инициализирует переменную: flow-факт (read-before-init) вычисляет
     // отдельный CFG/dataflow-проход (semantic/definite_assignment) после обхода.
 
     // Статический состав словаря из инициализатора-литерала (размер для `d.1`, типы для `d.two`/`d[0]`):
-    // один контейнер записей `DictSlot` (R14).
+    // один контейнер записей `DictSlot` ([fact.no-ordinal-coupling]).
     if (init_node && init_node->kind() == ParserToken::Kind::DictLiteral) {
         if (Symbol* s = m_actx.symbols().resolveMutable(var_name)) {
             const auto& dl = static_cast<const Sequence&>(*init_node);

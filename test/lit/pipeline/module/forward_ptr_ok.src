@@ -16,8 +16,8 @@
 
 //--- main.src
 \lib(Handle);
-peek(h: @[reftype("ptr")@] Handle):Int32 := { @return 0; };
-@main():Int32 := { @return 0; };
+peek(h: @[reftype("ptr")@] Handle):Int32 := { return 0; };
+@main():Int32 := { return 0; };
 
 //--- lib.src
 \lib {

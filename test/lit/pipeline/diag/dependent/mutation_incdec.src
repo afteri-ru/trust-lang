@@ -5,6 +5,6 @@
     a := 1;
     @[dependent@] w := a;
     a++;
-    @return 0;
+    return 0;
 }
 # CHECK: error: cannot change the owner 'a' while dependent variable(s) 'w' are alive

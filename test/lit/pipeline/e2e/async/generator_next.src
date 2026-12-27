@@ -17,12 +17,12 @@
     |*| g.next() |*|;
     |*| g.next() |*|;
     |*| g.next() |*|;   # поток завершён -> Optional пуст
-    @return 7;
+    return 7;
 };
 
 @main():Int32 := {
     print("{}", sync_wait(consume()));
-    @return 0;
+    return 0;
 }
 
 # GEN: generator_next_main_(

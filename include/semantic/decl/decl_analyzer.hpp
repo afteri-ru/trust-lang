@@ -30,12 +30,16 @@ class DeclAnalyzer {
     void analyzeTypeDecl(Binary& binary_node);
     /// Определение ранее объявленного типа `Name = %cpp { ... };` (TermID::TYPE_DEFINE).
     void analyzeTypeDefine(Binary& binary_node);
-    void analyzeEnumDecl(Binary& binary_node, bool cAbi = false);
+    void analyzeEnumDecl(Binary& binary_node);
     void analyzeVariantDecl(Binary& binary_node);
     void analyzeRecordDecl(Binary& binary_node);
     void analyzeFuncDecl(FuncDecl& func_node);
     void validateFuncDefaults(const FuncDecl& func_node);
-    /// Пост-телесная проверка потоковых атрибутов (`@[thread]`/`@[thread_safe]`, см.
+    /// Анализ/валидация default-выражений параметров интерфейсного объявления (native-метод/
+    /// конструктор), которое не проходит общий `analyzeNode`: открывает временный function-скоуп
+    /// с параметрами и типизирует default-выражения. No-op, если default-ов нет.
+    void analyzeCallableDefaults(FuncDecl& func_node);
+    /// Пост-телесная проверка потоковых атрибутов (`@[thread@]`/`@[thread_safe@]`, см.
     /// semantic/ref/thread_check.hpp): параметры-типы уже разрешены.
     void validateThreadAttrs(const FuncDecl& func_node);
     // Функции объявляются обычным путём; нативный шаблон-ТИП — оператор типа (`<T> Name ::= %cpp { };`).

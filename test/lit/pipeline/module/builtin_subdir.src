@@ -10,7 +10,7 @@
 
 \iterator();
 @f() : Int32 := {
-    @return 0;
+    return 0;
 };
 
 # CHECK: #include "stdlib.hppt"

@@ -11,7 +11,7 @@
 @main():Int32 := {
   v:Any := Derived();
   @print("base={}\n", v ~ :Base);
-  @return 0;
+  return 0;
 }
 
 # GEN: type_check_runtime_any_nomethod_main_(

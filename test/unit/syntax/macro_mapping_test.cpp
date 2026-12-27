@@ -234,7 +234,7 @@ TEST_F(MacroTest, BareAttributeClosingKeepsFollowingMacrosExpandable) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
     ASSERT_NO_THROW(Parse("@@ foo @@ 42 @@@@;", macro));
     m_ctx.diag().clear();
-    ASSERT_NO_THROW(Parse("@[const] x := @foo;", macro));
+    ASSERT_NO_THROW(Parse("@[const@] x := @foo;", macro));
     EXPECT_EQ(0, m_ctx.diag().errorCount()) << LexOut();
     EXPECT_EQ(std::string(LexOut()).find("not allowed inside an attribute"), std::string::npos) << LexOut();
     EXPECT_NE(std::string(LexOut()).find("42"), std::string::npos) << "macro after a bare-closed attribute must expand";

@@ -2,7 +2,7 @@
 
 > scope: include/module_loader/registry
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -19,7 +19,7 @@
   scope + масках; `findLoaded` загрузку НЕ инициирует (только уже загруженные модули).
 - **⚠ `m_modules` — `std::deque<ModuleRecord>`:** аксессоры возвращают ссылки внутрь записей
   (`interfaceFacts`/`bodyAst`/`scopeRoot`); `vector` запрещён — загрузка следующего модуля инвалидировала бы
-  выданные ссылки (R1: невладеющая ссылка действительна в объявленном scope).
+  выданные ссылки ([fact.owner]: невладеющая ссылка действительна в объявленном scope).
 
 ## Relations
 

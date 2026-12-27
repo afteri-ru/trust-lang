@@ -1,5 +1,5 @@
 // test/unit/utils/ident_codec_test.cpp
-// R5: ЕДИНЫЙ обратимый кодек C++-идентификатора (utils::encodeIdent/decodeIdent).
+// [fact.canonicalizer]: ЕДИНЫЙ обратимый кодек C++-идентификатора (utils::encodeIdent/decodeIdent).
 // Три формы: безопасное ASCII — тождество; полностью русское имя — `ru_`-транслитерация;
 // прочее небезопасное (не-ASCII, keyword, похожее на маркер) — `u_` + hex-пары без разделителей.
 #include "utils/strings/strings_names.hpp"

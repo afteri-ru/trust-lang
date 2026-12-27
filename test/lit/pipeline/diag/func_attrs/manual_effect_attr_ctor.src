@@ -4,4 +4,4 @@
 # C++ отвергает __attribute__((const/pure)) на конструкторе/деструкторе (нет результата).
 :C ::= :Class{ @[func_const@] C() := { }; };
 
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };

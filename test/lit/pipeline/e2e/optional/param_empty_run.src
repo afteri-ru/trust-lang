@@ -4,11 +4,11 @@
 # Optional: маркер `?` действует у локальной переменной и параметра; пустой аргумент `_`/`none`
 # в позиции Optional-параметра эмитится как std::nullopt (не C++-идентификатор `_`).
 \std();
-f(a? : Int32): Int32 := { @return a ?? 7; };
+f(a? : Int32): Int32 := { return a ?? 7; };
 @main() := {
     x? : Int32 := 5;
     @print("f1={} f_empty={} f_none={} x={}\n", f(1), f(_), f(none), x ?? 0);
-    @return 0;
+    return 0;
 };
 
 # GEN: param_empty_run_main_(

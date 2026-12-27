@@ -15,7 +15,7 @@
     a : W := :W(6);
     b : W := :W(2);
     @print("lshr={}\n", a .>. b);
-    @return 0;
+    return 0;
 }
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

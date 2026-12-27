@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `@[final@]` применим только к методу и объявлению типа (:Class); прочие носители — ошибка матрицы.
+
+@[final@]
+freeFinal(): Void := { };
+
+@[final@]
+globalValue: Int32 := 0;
+
+# CHECK: error: attribute '@[final@]' does not apply to a function declaration
+# CHECK: error: attribute '@[final@]' does not apply to a variable declaration

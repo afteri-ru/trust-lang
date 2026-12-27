@@ -7,11 +7,11 @@
 
 @main():Int32 := {
     x:Any := 5;
-    @match(x) ~ {
-        @case(:Int32) { @print("erased_int=1\n"); };
-        @default { @print("erased_int=0\n"); };
+    match(x) ~ {
+        case(:Int32) { @print("erased_int=1\n"); };
+        default { @print("erased_int=0\n"); };
     };
-    @return 0;
+    return 0;
 }
 
 # GEN: type_erased_scrutinee_main_(

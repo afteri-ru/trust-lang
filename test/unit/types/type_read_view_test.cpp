@@ -21,7 +21,7 @@ namespace {
 template <class T>
 concept HasRegisterType = requires(T& t, std::string_view name, TypeId base) { t.registerType(name, base); };
 template <class T>
-concept HasAddMethod = requires(T& t, TypeId type, std::string_view name, TypeId signature) { t.addMethod(type, name, signature); };
+concept HasAddMethod = requires(T& t, TypeId type, std::string_view name, TypeId signature, DeclId decl) { t.addMethod(type, name, signature, decl); };
 template <class T>
 concept HasGetTypeName = requires(const T& t, TypeId id) { t.typeNameOf(id); };
 template <class T>
@@ -47,6 +47,8 @@ static_assert(
         m.printer();
         m.builtins();
         m.methods();
+        m.callables();
+        m.annotations();
         m.identity();
     }, "read model exposes the zones it is a view of");
 
@@ -65,7 +67,8 @@ struct NamedTypeCollector {
 
 TEST_F(TypeReadViewTest, ModelIsBuiltFromZones) {
     const TypeId int32 = types().read().getType(type::Int32);
-    const TypeReadModel fromZones(types().store(), types().names(), types().printer(), types().builtins(), types().methods(), types().typeCodes());
+    const TypeReadModel fromZones(types().store(), types().names(), types().printer(), types().builtins(), types().methods(), types().callables(),
+                                  types().annotations(), types().typeCodes());
     EXPECT_EQ(fromZones.getType(type::Int32), int32);
     EXPECT_EQ(fromZones.findType(type::Int32), int32);
     EXPECT_EQ(fromZones.store().nameOf(int32), "Int32");

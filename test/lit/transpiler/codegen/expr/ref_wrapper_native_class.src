@@ -2,7 +2,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # Ref-обёртка НЕ должна теряться для структурных/нативных баз: shared/weak над native class
-# транслируются в trust::Shared<std::string> / trust::Weak<trust::Shared<std::string>>
+# транслируются в std::shared_ptr<std::string> / std::weak_ptr<std::string>
 # (а не в голый std::string).
 
 @include("<string>")
@@ -10,9 +10,9 @@ MyStr ::= %std::string { };
 
 @main():Int32 := {
     s : @[reftype("shared")@] MyStr := 0;
-    w : @[reftype("weak")@] MyStr := s;
+    w : @[reftype("weak")@] MyStr := &? s;
     return 0;
 };
 # CHECK: #include <string>
-# CHECK: trust::Shared<MyStr> s
-# CHECK: trust::Weak<trust::Shared<MyStr>> w
+# CHECK: std::shared_ptr<MyStr> s
+# CHECK: std::weak_ptr<MyStr> w

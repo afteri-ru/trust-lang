@@ -5,6 +5,7 @@
 #include "ast/ast_nodes.hpp"
 #include "ast/token_base.hpp"
 #include "ast/token_type.hpp"
+#include "ast/value_slots.hpp"
 #include "semantic/core/type_resolver.hpp"
 #include "semantic/typer/type_set.hpp"
 #include "types/group.hpp"
@@ -25,14 +26,14 @@ namespace {
 /// Ветки inline-набора из узла: члены разрешены (`parseTypeSetMembers`), знак '-' приписывает
 /// подтип последней ветке. Пусто/N-веток с невалидным членом — сборка невозможна (INVALID у вызывающего).
 std::optional<std::vector<TypeSetBranchData>> inlineSetBranches(const TypeResolution& types, const Sequence& node) {
-    const std::vector<TypeSetMember> members = parseTypeSetMembers(node, types);
+    const std::vector<TypeSetMemberSpec> members = parseTypeSetMembers(node, types);
     std::vector<TypeSetBranchData> branches;
     if (node.isConjunctGroup) {
         // ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)`: одна ветка; первый элемент — root, прочие — conjuncts.
         std::vector<TypeId> patterns;
         BoundRelation relation = BoundRelation::kNominal;
         for (std::size_t i = 0; i < members.size(); ++i) {
-            const TypeSetMember& member = members[i];
+            const TypeSetMemberSpec& member = members[i];
             TypeId pattern = INVALID_TYPE_ID;
             if (member.typeNode != nullptr && member.typeNode->kind() == ParserToken::Kind::DictLiteral) {
                 const std::optional<TypeId> requirement = requirementTypeOfPattern(types, nullptr, static_cast<DictLiteralNode&>(*member.typeNode));
@@ -57,7 +58,7 @@ std::optional<std::vector<TypeSetBranchData>> inlineSetBranches(const TypeResolu
         branch.conjuncts.assign(patterns.begin() + 1, patterns.end());
         branches.push_back(std::move(branch));
     } else {
-        for (const TypeSetMember& member : members) {
+        for (const TypeSetMemberSpec& member : members) {
             if (member.typeNode != nullptr && member.typeNode->kind() == ParserToken::Kind::DictLiteral) {
                 // Ветка-ОБРАЗЕЦ требований к ПОЛЯМ: интернируем требование (и TypeId — на узел для кодогена).
                 const std::optional<TypeId> requirement = requirementTypeOfPattern(types, nullptr, static_cast<DictLiteralNode&>(*member.typeNode));
@@ -162,7 +163,7 @@ bool isTypeSetParam(const TypeReadModel& reg, TypeId param) {
     return data != nullptr && data->name == kTypeSetParamName;
 }
 
-std::optional<TypeId> valueTemplateParamType(const TypeResolution& types, const ArgNode& binder) {
+std::optional<TypeId> valueTemplateParamType(const TypeResolution& types, const TemplateParam& binder) {
     if (!binder.m_type || binder.m_type->kind() != ParserToken::Kind::TypeName) {
         return std::nullopt;
     }
@@ -188,12 +189,92 @@ std::optional<TypeId> valueTemplateParamType(const TypeResolution& types, const 
     return std::nullopt;
 }
 
-TypeId templateParamTypeId(const TypeResolution& types, TypeSystem& reg, const ArgNode& binder, TypeId owner, uint32_t depth, uint32_t index) {
+TypeId templateParamTypeId(const TypeResolution& types, TypeSystem& reg, const TemplateParam& binder, TypeId owner, uint32_t depth, uint32_t index) {
     TypeId bound = INVALID_TYPE_ID;
     if (binder.m_type) {
         bound = boundTypeOf(types, *binder.m_type);
     }
     return reg.interner().getOrCreateTemplateParamType(requiredText(binder), owner, depth, index, bound);
+}
+
+ExplicitTemplateArgBinding bindExplicitTemplateArgs(const TypeResolution& types, const FuncDecl& callee, const IdentType& ident) {
+    ExplicitTemplateArgBinding out;
+    const std::vector<TemplateArg>* args = ident.isTemplate() ? &*ident.templateArgs() : nullptr;
+    out.provided = args != nullptr ? args->size() : 0;
+    const std::vector<const TemplateParam*> binders = ast::templateBindersOf(callee);
+    if (binders.empty()) {
+        out.arityOk = (out.provided == 0);
+        return out;
+    }
+    // Типовой pack — замыкающий и забирает остаток аргументов; прочие биндеры (включая
+    // value-параметры) занимают ровно одну позицию.
+    std::size_t minArgs = 0;
+    bool hasPack = false;
+    for (const TemplateParam* binder : binders) {
+        if (binder->isTypePack) {
+            hasPack = true;
+        } else {
+            ++minArgs;
+        }
+    }
+    out.expected = minArgs;
+    out.arityOk = hasPack ? (out.provided >= minArgs) : (out.provided == minArgs);
+    if (!out.arityOk) {
+        return out;
+    }
+    TypeSystem& reg = types.registry();
+    std::size_t argPos = 0;
+    for (const TemplateParam* binderPtr : binders) {
+        const TemplateParam& binder = *binderPtr;
+        if (binder.isValueTemplateParam) {
+            ++argPos; // value-аргумент остаётся в AST (кодоген печатает его выражением)
+            continue;
+        }
+        const TypeId pid = templateParamTypeId(types, reg, binder, INVALID_TYPE_ID, 0, 0);
+        if (binder.isTypePack) {
+            TemplateBinding binding{pid, true, {}};
+            for (; argPos < out.provided; ++argPos) {
+                const TemplateArg& ta = (*args)[argPos];
+                const std::optional<TypeId> at = ta.node ? types.resolveTypeRef(*ta.node) : std::nullopt;
+                if (!at.has_value() || *at == INVALID_TYPE_ID) {
+                    out.resolved = false;
+                    continue;
+                }
+                binding.types.push_back(getUnqualifiedType(*at));
+            }
+            out.bindings.push_back(std::move(binding));
+            continue;
+        }
+        const TemplateArg& ta = (*args)[argPos++];
+        const std::optional<TypeId> at = ta.node ? types.resolveTypeRef(*ta.node) : std::nullopt;
+        if (!at.has_value() || *at == INVALID_TYPE_ID) {
+            out.resolved = false;
+            continue;
+        }
+        out.bindings.push_back(TemplateBinding{pid, false, {getUnqualifiedType(*at)}});
+    }
+    return out;
+}
+
+void appendResolvedTemplateArgs(const TypeResolution& types, TypeSystem& reg, const FuncDecl& callee, const TemplateBindings& bindings,
+                                std::vector<TypeId>& out) {
+    for (const TemplateParam* binder : ast::templateBindersOf(callee)) {
+        if (binder->isValueTemplateParam) {
+            continue;
+        }
+        const TypeId paramId = templateParamTypeId(types, reg, *binder, INVALID_TYPE_ID, 0, 0);
+        for (const TemplateBinding& binding : bindings) {
+            if (binding.param != paramId) {
+                continue;
+            }
+            if (binding.isPack) {
+                out.insert(out.end(), binding.types.begin(), binding.types.end());
+            } else if (!binding.types.empty()) {
+                out.push_back(binding.types.front());
+            }
+            break;
+        }
+    }
 }
 
 } // namespace trust::semantic

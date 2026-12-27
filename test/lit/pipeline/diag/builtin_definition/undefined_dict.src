@@ -4,5 +4,5 @@
 # ошибка ДО HIR/кодогена.
 d := (a=1, b=2,);
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };
 # CHECK: error: implementation of built-in type 'Dict' is not defined

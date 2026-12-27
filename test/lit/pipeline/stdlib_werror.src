@@ -3,4 +3,4 @@
 # A plain \std(); program must build warning-free under -Werror (no -Wsigil noise; TL-0021).
 \std();
 
-@main(): Int32 := { @return 0; };
+@main(): Int32 := { return 0; };

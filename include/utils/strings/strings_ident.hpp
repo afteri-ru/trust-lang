@@ -113,7 +113,7 @@ inline std::string_view extractName(std::string_view s, size_t offset) {
     return std::string_view(s.data() + begin, end - begin);
 }
 
-/// Сигил trust-имени: единственный источник набора (R1/R5). Один и тот же символ открывает
+/// Сигил trust-имени: единственный источник набора ([fact.owner]/[fact.canonicalizer]). Один и тот же символ открывает
 /// домен имени (`@` макрос, `$` локальная, `%` нативная, `:` тип); срез — stripLeadingSigil.
 [[nodiscard]] inline bool isSigilChar(char c) noexcept {
     return c == '@' || c == '$' || c == '%' || c == ':';
@@ -155,7 +155,7 @@ inline std::string_view stripNativePrefix(std::string_view name) noexcept {
 }
 
 /// Срезает ведущий '@' (сигил макроса) у trust-имени. Имена макросов в потоке токенов могут
-/// быть с '@' (@return, @trust_pre) или без (return, trust_pre); единый источник среза для
+/// быть с '@' (return, @trust_pre) или без (return, trust_pre); единый источник среза для
 /// классификации макросов (форматтер, LSP).
 inline std::string_view stripMacroSigil(std::string_view name) noexcept {
     if (!name.empty() && name.front() == '@') {
@@ -223,7 +223,7 @@ inline bool isMacroName(std::string_view name) noexcept {
 /// непустой идентификатор (ASCII-буква/'_'/байт >= 0x80 в начале, далее ещё цифры).
 /// ЕДИНСТВЕННАЯ проверка формы spelling, попадающего в C++-текст из пользовательского ввода
 /// (`--stack-check-functions`, `stack_check_set_limit`): имя остаётся дословным (данные для
-/// линкера, R53 — определение может быть в другой единице трансляции), поэтому валидной обязана
+/// линкера, [antipatterns.forbidden] — определение может быть в другой единице трансляции), поэтому валидной обязана
 /// быть именно ЕГО ФОРМА, иначе артефакт не собирается.
 inline bool isCppQualifiedName(std::string_view name) noexcept {
     if (name.empty()) {
@@ -266,14 +266,14 @@ inline bool isLocalAnyName(std::string_view name) noexcept {
 /// Имя в ЗАРЕЗЕРВИРОВАННОМ компилятором пространстве `_..._` (одиночные подчёркивания):
 /// `_eq_`, `_name_of_`, `_main_`. ЕДИНСТВЕННЫЙ предикат этого пространства: операторы
 /// (`types/call`) и встроенные рефлекторы (`types/reflect`) проверяют его только здесь
-/// (R1 — один владелец факта).
+/// ([fact.owner] — один владелец факта).
 inline constexpr bool isCompilerReservedName(std::string_view name) noexcept {
     return name.size() > 2 && name.front() == '_' && name.back() == '_';
 }
 
 /// C++-идентификатор в зарезервированной зоне языка ([lex.name]/3, НЕЗАВИСИМО от области
 /// видимости): содержит `__` где угодно, либо начинается с `_` и содержит заглавную латинскую
-/// букву (`_` + Прописная). Единственный предикат этой проверки (R1) — используется
+/// букву (`_` + Прописная). Единственный предикат этой проверки ([fact.owner]) — используется
 /// семантической диагностикой `-Wreserved-identifier`.
 inline bool isCppReservedIdent(std::string_view s) noexcept {
     if (s.find("__") != std::string_view::npos) {

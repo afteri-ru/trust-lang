@@ -11,6 +11,7 @@
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 #include "types/type/data_record_access.hpp"
+#include "types/type/ref_modifiers.hpp"
 
 #include <type_traits>
 #include <variant>
@@ -63,15 +64,7 @@ void forEachTypeChild(const TypeData& data, F&& fn) {
                 if (d.pointeeType != INVALID_TYPE_ID) {
                     fn(d.pointeeType);
                 }
-                if (d.deleterType != INVALID_TYPE_ID) {
-                    fn(d.deleterType);
-                }
-                if (d.accessPolicyType != INVALID_TYPE_ID) {
-                    fn(d.accessPolicyType);
-                }
-                if (d.implType != INVALID_TYPE_ID) {
-                    fn(d.implType);
-                }
+                forEachRefModifier(d, [&](RefModifierAxis, TypeId modifier) { fn(modifier); });
             } else if constexpr (std::is_same_v<D, PackExpansionTypeData>) {
                 if (d.pattern != INVALID_TYPE_ID) {
                     fn(d.pattern);

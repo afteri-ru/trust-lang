@@ -1,0 +1,23 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s --check-prefix=OUT <%t.out'
+#
+# Обратная связь (issue 14): нативный `std::string` из `stdcpp` сравнивается со строковым
+# литералом/`StrChar` и дополняется (`==`, `!=`, `<`, `+=`) через явные overload'ы в модуле
+# `\\stdcpp\\string()` (без глобальной неявной конверсии семейств строк).
+\std();
+\\stdcpp\string();
+empty(s: std::string): Bool := {
+  return s == "";
+};
+@main(): Int32 := {
+  x : std::string := :std::string("");
+  y : std::string := :std::string("abc");
+  ok := empty(x) && !empty(y) && (y != "") && (x == "") && (y + :std::string("d") == "abcd") && (y < "abd");
+  y += "!";
+  y += :std::string("?");
+  @print("{} {}\n", ok, y);
+  return 0;
+};
+# GEN: static_cast<const std::string&>(s) ==
+# OUT: true abc!?

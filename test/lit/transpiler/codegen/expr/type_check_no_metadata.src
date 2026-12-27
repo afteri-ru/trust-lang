@@ -4,13 +4,13 @@
 # хотя тип имеет методы.
 \std();
 
-:IView ::= :Class{ v():Int32 := { @return 1; }; };
-:Widget ::= :Class{ v():Int32 := { @return 2; }; };
+:IView ::= :Class{ v():Int32 := { return 1; }; };
+:Widget ::= :Class{ v():Int32 := { return 2; }; };
 
 @main():Int32 := {
   w := :Widget();
   r := w <~ :IView; # статически свёрнуто, runtime-дескриптор не нужен
-  @return 0;
+  return 0;
 }
 
 # CHECK-NOT: trust::RuntimeTypeInfo

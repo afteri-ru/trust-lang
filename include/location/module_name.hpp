@@ -73,7 +73,7 @@ class ModuleNameLookup {
 }
 
 /// Суффикс entry-функции модуля (`_main_`): маркер точки входа в C++-имени `<enc>_main_`.
-/// ЕДИНСТВЕННЫЙ владелец маркера (R1): и построение имени, и распознавание входа — здесь.
+/// ЕДИНСТВЕННЫЙ владелец маркера ([fact.owner]): и построение имени, и распознавание входа — здесь.
 [[nodiscard]] inline constexpr std::string_view moduleEntrySuffix() noexcept {
     return "_main_";
 }
@@ -101,7 +101,7 @@ class ModuleNameLookup {
     return encodeModuleNameForIdent(logicalPath);
 }
 
-/// Расширения сгенерированных артефактов (R1: ЕДИНСТВЕННЫЙ владелец). Суффикс `t` отличает
+/// Расширения сгенерированных артефактов ([fact.owner]: ЕДИНСТВЕННЫЙ владелец). Суффикс `t` отличает
 /// сгенерированные артефакты от настоящих C++-файлов. Повторять формулу в других компонентах запрещено.
 inline constexpr std::string_view kModuleHeaderExtension = ".hppt";
 inline constexpr std::string_view kTranslationUnitExtension = ".cppt";

@@ -2,10 +2,10 @@
 
 # Структурная ветка выражает ГРАНИЦУ (набор требований), а не тип-член: в позиции возврата (тип-значение)
 # она недопустима и даёт позиционную диагностику.
-:IView ::= :Class{ f(): Int32 := { @return 7; }; };
+:IView ::= :Class{ f(): Int32 := { return 7; }; };
 
-f(): (<~:IView) := { @return :Int8(1); };
+f(): (<~:IView) := { return :Int8(1); };
 
-@main() := { @return 0; }
+@main() := { return 0; }
 
 # CHECK: error: a structural branch '<~' is not allowed in this position (it expresses a bound/interface, not a value type)

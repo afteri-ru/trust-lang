@@ -1,7 +1,7 @@
 // test/unit/transpiler/type_name_render_test.cpp
 // Контракт «кто рендерит C++-имя типа» для каждого TypeDataKind.
 //
-// Два слоя (оба в codegen — R37 вынес C++-рендеринг из `types`):
+// Два слоя (оба в codegen — [target.facts-owner] вынес C++-рендеринг из `types`):
 //   * transpiler/type/cpp_type_renderer.cpp::CppTypeRenderer::render - номинальное C++-имя из данных реестра;
 //   * transpiler/type/type_name_resolver.cpp::resolveCppTypeId - кодоген-политика (include on-use,
 //     used-type, диагностика, явный отказ для абстрактных контейнеров).
@@ -24,6 +24,7 @@
 #include "types/names.hpp"
 #include "types/typekind.hpp"
 #include "utils/utils.hpp"
+#include "utils/error.hpp"
 
 #include "gtest/gtest.h"
 
@@ -144,8 +145,9 @@ TypeId makeTemplateValue(TypeSystem& reg, TargetContract& target) {
     return reg.interner().getOrCreateTemplateValueType("4");
 }
 
-/// Ожидания для одного TypeDataKind. nullopt в renderer/resolver - ЯВНАЯ
-/// неподдерживаемость слоя (ошибка рендера / отказ резолвера), а не «нет данных».
+/// Ожидания для одного TypeDataKind. nullopt в renderer - отсутствие номинального C++-имени
+/// (рендерер возвращает ошибку-ожидание); nullopt в resolver - вид не имеет C++-представления
+/// (контракт: в семантически валидной программе недостижим, resolver даёт ICE).
 struct Expected {
     std::optional<std::string> renderer;
     std::optional<std::string> resolver;
@@ -187,7 +189,7 @@ const std::array<Row, std::variant_size_v<TypeData>> kRows{{
     {TypeDataKind::kEnum, "kEnum", makeEnum, {"RenderColor", "RenderColor", "", {}, true}},
     {TypeDataKind::kVariant, "kVariant", makeVariant, {"RenderValue", "RenderValue", "", {}, true}},
     // Инстанс нативного шаблона: с унификацией шаблонного пути C++-имя строит ОБЩИЙ рендерер
-    // (`cppTemplate` владельца-маркера + типовые аргументы), как и кодоген-слой (R15).
+    // (`cppTemplate` владельца-маркера + типовые аргументы), как и кодоген-слой ([builtin.contract-not-implementation]).
     {TypeDataKind::kNativeTemplate,
      "kNativeTemplate",
      makeNativeTemplate,
@@ -220,10 +222,9 @@ ResolveOutcome resolve(TypeSystem& reg, Context& ctx, TypeId id) {
     TypeIncludeCollector includes(ectx);
     TypeNameResolver resolver(ectx, includes);
     ResolveOutcome out;
-    if (auto res = resolver.resolveCppTypeId(id)) {
-        out.cpp = std::move(res->first);
-        out.include = std::string(res->second);
-    }
+    auto res = resolver.resolveCppTypeId(id);
+    out.cpp = std::move(res.first);
+    out.include = std::string(res.second);
     out.requiredIncludes = ectx.m_accumulators.requiredIncludes;
     out.packageHeaders = ectx.m_accumulators.packageHeaders;
     out.used = ectx.m_accumulators.usedTypes.contains(reg.read().store().desugaredTypeId(id));
@@ -276,13 +277,14 @@ TEST_F(TypeNameRenderTest, RendererAndResolverContractPerKind) {
         }
 
         // Кодоген-политика (transpiler).
-        const ResolveOutcome out = resolve(*m_types, m_ctx, id);
-        if (row.expected.resolver.has_value()) {
-            ASSERT_TRUE(out.cpp.has_value()) << "resolver unexpectedly refuses this kind";
-            EXPECT_EQ(*out.cpp, *row.expected.resolver);
-        } else {
-            EXPECT_FALSE(out.cpp.has_value()) << "resolver unexpectedly supports this kind: " << (out.cpp ? *out.cpp : "");
+        if (!row.expected.resolver.has_value()) {
+            // Вид без C++-имени в позиции типа — нарушение контракта семантики ([diag.layer-matches-check]/[codegen.not-validator]): ICE.
+            EXPECT_THROW((void)resolve(*m_types, m_ctx, id), ice::InternalCompilerError) << row.label;
+            continue;
         }
+        const ResolveOutcome out = resolve(*m_types, m_ctx, id);
+        ASSERT_TRUE(out.cpp.has_value()) << "resolver unexpectedly refuses this kind";
+        EXPECT_EQ(*out.cpp, *row.expected.resolver);
         EXPECT_EQ(out.include, row.expected.resolverInclude);
         for (const std::string& inc : row.expected.requiredIncludes) {
             EXPECT_TRUE(out.requiredIncludes.contains(inc)) << "missing on-use include: " << inc;
@@ -292,8 +294,8 @@ TEST_F(TypeNameRenderTest, RendererAndResolverContractPerKind) {
         }
         EXPECT_EQ(out.used, row.expected.resolverUsed);
 
-        // Согласованность: если оба слоя дают имя, кодоген-слой делегирует/совпадает.
-        if (row.expected.renderer.has_value() && row.expected.resolver.has_value()) {
+        // Согласованность: если renderer даёт имя, кодоген-слой делегирует/совпадает.
+        if (row.expected.renderer.has_value()) {
             EXPECT_EQ(*row.expected.renderer, *row.expected.resolver);
         }
     }
@@ -315,7 +317,7 @@ TEST_F(TypeNameRenderTest, AbstractContainersHaveNoCppName) {
     EXPECT_EQ(CppTypeRenderer(m_types->read(), test::cppFactsViewOf(m_ctx)).render(tensor).value_or(""), "trust::Tensor");
 
     for (const TypeId id : {tuple, tensor}) {
-        EXPECT_FALSE(resolve(*m_types, m_ctx, id).cpp.has_value());
+        EXPECT_THROW((void)resolve(*m_types, m_ctx, id), ice::InternalCompilerError);
     }
     // `:Array`/`:Range` — абстрактные native-ШАБЛОН-маркеры (как `:Optional`/`:Str`): кодоген-слой
     // рендерит их имя без аргументов; для конкретного типа маркер не эмитится (нужна инстанциация).
@@ -333,7 +335,7 @@ TEST_F(TypeNameRenderTest, TrustPolicyNames) {
     ASSERT_TRUE(trust(m_types->interner().applyRefType(int32, RefType::kShared)).has_value());
     EXPECT_EQ(*trust(m_types->interner().applyRefType(int32, RefType::kShared)), "shared<Int32>");
     ASSERT_TRUE(trust(m_types->interner().getOrCreateArrayType(int32, {3})).has_value());
-    EXPECT_EQ(*trust(m_types->interner().getOrCreateArrayType(int32, {3})), "Array<Int32>");
+    EXPECT_EQ(*trust(m_types->interner().getOrCreateArrayType(int32, {3})), "Array<Int32, 3>");
     ASSERT_TRUE(trust(m_types->interner().getOrCreateRangeType(int32)).has_value());
     EXPECT_EQ(*trust(m_types->interner().getOrCreateRangeType(int32)), "Range<Int32>");
 }
@@ -366,6 +368,37 @@ TEST_F(TypeNameRenderTest, DiagnosticShowsDesugaredAlias) {
     // Не-алиас не получает aka-хвост.
     ASSERT_TRUE(printType(m_types->printer(), int32, desugared).has_value());
     EXPECT_EQ(*printType(m_types->printer(), int32, desugared), "Int32");
+}
+
+TEST_F(TypeNameRenderTest, RefWrapperOverTupleUsesSingleOwner) {
+    const TypeId tuple = m_types->interner().getOrCreateTupleType(
+        {{"a", QualType::fromTypeId(m_types->read().getType(type::Int32))}, {"b", QualType::fromTypeId(m_types->read().getType(type::Float64))}});
+    ASSERT_NE(tuple, INVALID_TYPE_ID);
+    const TypeId sharedTuple = m_types->interner().applyRefType(QualType::fromTypeId(tuple), RefType::kShared).getTypeId();
+    ASSERT_NE(sharedTuple, INVALID_TYPE_ID);
+
+    // Ссылочная обёртка над кортежем строится единым владельцем (базовое имя кортежа даёт
+    // кодоген-политика TypeNameResolver: renderTuple + wrapRefKind).
+    const char* expectedName = "std::shared_ptr<trust::Tuple<int32_t, double>>";
+    const auto viaOwner = renderCppRefWrapper(m_types->read(), test::cppFactsViewOf(m_ctx), sharedTuple, "trust::Tuple<int32_t, double>");
+    ASSERT_TRUE(viaOwner.has_value()) << viaOwner.error();
+    EXPECT_EQ(*viaOwner, expectedName);
+    const ResolveOutcome out = resolve(*m_types, m_ctx, sharedTuple);
+    ASSERT_TRUE(out.cpp.has_value());
+    EXPECT_EQ(*out.cpp, expectedName);
+}
+
+TEST_F(TypeNameRenderTest, RefWrapperPointeeConstAndGuardedPolicy) {
+    const TypeId int32 = m_types->read().getType(type::Int32);
+    const TypeId ptrConst = m_types->interner().applyRefType(int32, RefType::kPtr, /*pointeeConst=*/true);
+    const auto renderedPtr = CppTypeRenderer(m_types->read(), test::cppFactsViewOf(m_ctx)).render(ptrConst);
+    ASSERT_TRUE(renderedPtr.has_value()) << renderedPtr.error();
+    EXPECT_EQ(*renderedPtr, "const int32_t*");
+
+    // Владелец обёртки сам добавляет низкоуровневый const pointee (bit 26) к базе pointee.
+    const auto viaOwner = renderCppRefWrapper(m_types->read(), test::cppFactsViewOf(m_ctx), ptrConst, "int32_t");
+    ASSERT_TRUE(viaOwner.has_value()) << viaOwner.error();
+    EXPECT_EQ(*viaOwner, *renderedPtr);
 }
 
 TEST_F(TypeNameRenderTest, UnnamedStructuralTypeHasExplicitLabel) {

@@ -10,7 +10,7 @@
 
 @main(): Int32 := {
     r : Rational := 3\4;
-    @return r.GetAsInteger();
+    return r.GetAsInteger();
 };
 
 # Двухфазный тест: лёгкая часть (`--emit-cpp` + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

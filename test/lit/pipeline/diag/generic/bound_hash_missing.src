@@ -1,14 +1,14 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Интерфейс-образец `:IHashable` требует метод `hash()` — capability-член (R59): встроенные типы
+# Интерфейс-образец `:IHashable` требует метод `hash()` — capability-член ([type-param.bound-single-clause]): встроенные типы
 # удовлетворяют его intrinsic-возможностью (группа), пользовательский — объявленным методом.
 # Тип БЕЗ хешируемости (Struct без `hash`) — отказ АНАЛИЗАТОРА в точке инстанциации, не тихая
 # подстановка и не ошибка целевого C++.
-:IHashable ::= :Class{ hash(): UInt64 := { @return 0; }; };
+:IHashable ::= :Class{ hash(): UInt64 := { return 0; }; };
 :NoHash ::= :Struct{ a: Int32 := _; };
 
-<T <~ :IHashable> h(x:T):Int32 := { @return 1; };
+<T <~ :IHashable> h(x:T):Int32 := { return 1; };
 
-@main() := { a : Int32 := h(:NoHash()); @return 0; }
+@main() := { a : Int32 := h(:NoHash()); return 0; }
 
 # CHECK: error: argument does not satisfy the bound of function 'h': type 'NoHash' does not contain method 'hash' required by structural bound 'IHashable'

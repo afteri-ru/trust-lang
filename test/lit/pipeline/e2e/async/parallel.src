@@ -14,17 +14,17 @@ Acc : Int32 := 0;
     @co_await Mu.lock();
     Acc = Acc + v;
     Mu.unlock();
-    @return 0;
+    return 0;
 };
 
 @coroutine run():AsyncTask<Int32> := {
     @co_await Pool.when_all(add(10), add(20), add(30));
-    @return Acc;
+    return Acc;
 };
 
 @main():Int32 := {
     print("{}", sync_wait(run()));
-    @return 0;
+    return 0;
 }
 
 # GEN: parallel_main_(

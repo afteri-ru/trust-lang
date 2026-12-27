@@ -11,7 +11,7 @@ useFs(p: @[reftype("ref")@] std::filesystem::path^, q: @[reftype("ref")@] std::f
     std::filesystem::rename(p, q);
     can := std::filesystem::canonical(p);
     weak := std::filesystem::weakly_canonical(p);
-    @return made && can.has_filename() && weak.has_filename() && std::filesystem::is_regular_file(q);
+    return made && can.has_filename() && weak.has_filename() && std::filesystem::is_regular_file(q);
 };
 # CHECK: std::filesystem::create_directories(p)
 # CHECK: std::filesystem::copy(p, q)

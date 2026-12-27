@@ -175,26 +175,30 @@ class CacheCreateLock {
 
 } // namespace
 
-// Гарантирует наличие валидной записи (строит при промахе). nullopt без out_error —
-// кэш недоступен (нет XDG/HOME/нет записи после гонки); nullopt с out_error — ошибка
-// распаковки архива. Вызывающие продолжают прямой распаковкой, если кэш недоступен.
-std::optional<fs::path> ensureStdlibCacheEntry(std::string& out_error) {
+// Гарантирует наличие валидной записи (строит при промахе). kUnavailable — кэш невозможно
+// использовать (нет XDG/HOME, ошибка прав/распаковки/целостности); вызывающий продолжает прямой
+// распаковкой с повторной проверкой целостности архива (или выдаёт диагностику).
+StdlibCacheResult ensureStdlibCacheEntry() {
+    StdlibCacheResult result;
     const fs::path root = stdlibCacheRoot();
     if (root.empty()) {
-        return std::nullopt;
+        return result;
     }
     std::error_code ec;
     fs::create_directories(root, ec);
     if (ec) {
-        return std::nullopt;
+        result.error = "cannot create cache directory '" + root.string() + "': " + ec.message();
+        return result;
     }
     const std::optional<fs::path> archive = locateResourcePackage("stdlib");
     if (!archive) {
-        return std::nullopt;
+        result.error = "standard library package 'stdlib.trust' is not available in the toolchain resource directory";
+        return result;
     }
     const std::optional<std::string> key = utils::md5HexFile(*archive);
     if (!key) {
-        return std::nullopt;
+        result.error = "cannot hash standard library package '" + archive->string() + "'";
+        return result;
     }
     const fs::path entry = root / *key;
     if (!isStdlibCacheEntryValid(entry)) {
@@ -202,22 +206,28 @@ std::optional<fs::path> ensureStdlibCacheEntry(std::string& out_error) {
         if (!isStdlibCacheEntryValid(entry)) { // повторная проверка под замком: возможно, создал другой процесс
             const fs::path tmp = root / (".tmp-" + std::to_string(::getpid()));
             fs::remove_all(tmp, ec);
-            if (!extractAndVerifyPackage(*archive, tmp, out_error)) {
+            if (!extractAndVerifyPackage(*archive, tmp, result.error)) {
                 fs::remove_all(tmp, ec);
-                return std::nullopt;
+                return result;
             }
             fs::rename(tmp, entry, ec);
             if (ec) {
+                result.error = "cannot create stdlib cache entry '" + entry.string() + "': " + ec.message();
                 fs::remove_all(tmp, ec);
             }
         }
     }
     if (!isStdlibCacheEntryValid(entry)) {
-        out_error = "cannot create stdlib cache entry '" + entry.string() + "'";
-        return std::nullopt;
+        if (result.error.empty()) {
+            result.error = "cannot create stdlib cache entry '" + entry.string() + "'";
+        }
+        return result;
     }
     touchAndPruneStdlibCache(entry);
-    return entry;
+    result.status = StdlibCacheStatus::kHit;
+    result.entry = entry;
+    result.error.clear();
+    return result;
 }
 
 bool readPackageEntry(const fs::path& archive, std::string_view relPath, std::string& out_content, std::string& out_error) {

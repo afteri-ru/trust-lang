@@ -8,12 +8,12 @@
 
 //--- main.src
 \lib(api);
-@main():Int32 := { @return ns::api() - 1; };
+@main():Int32 := { return ns::api() - 1; };
 
 //--- lib.src
 \lib;
 ns:: {
-    api():Int32 := { @return 1; };
+    api():Int32 := { return 1; };
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

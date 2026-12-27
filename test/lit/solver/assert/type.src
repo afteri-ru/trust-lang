@@ -1,3 +1,4 @@
+# REQUIRES: smt-backend
 # RUN: %trust --solver-mode=export -o %t.smt2 %s > %t.out 2>&1 && %FileCheck --check-prefix=SM2 %s <%t.smt2
 # RUN: z3 -smt2 %t.smt2 2>&1 | %FileCheck --check-prefix=Z3 %s
 
@@ -13,3 +14,4 @@ MyInt @{ type --> MyInt > 0 @} ::= :Int32;
 # SM2: (pop 1)
 
 # Z3: sat
+

@@ -1,9 +1,9 @@
 #pragma once
 
 // Зона «привязка объявлений»: одна функция — семейство FuncDecl одной ПРИВЯЗКИ (каноническое
-// объявление владельца, R1/R21/R23), а не текст имени. `FunctionGroup` — ОДИН контейнер записей (R14)
-// с подзаписями по единственному писателю: декларация (`binding`), политика (`eligibility`),
-// использование (`usage`); подзаписи приватны, читатели — const-аксессоры (фикстуры — тестовый seam).
+// объявление владельца, [fact.owner]/[identity.two-domains]/[identity.declaration-determinism]), а не текст имени. `FunctionGroup` — ОДИН контейнер записей
+// ([fact.no-ordinal-coupling]) с подзаписями по единственному писателю: декларация (`binding`), политика (`eligibility`), использование (`usage`); подзаписи
+// приватны, читатели — const-аксессоры (фикстуры — тестовый seam).
 
 #include "location/decl_id.hpp"
 #include "optimize/analysis/signature.hpp"
@@ -40,7 +40,7 @@ struct DeclarationFacts {
 };
 
 /// Факты использования ОДНОЙ функции (writer: `collectUsage`). Сайт — ВХОЖДЕНИЕ вызова:
-/// `...` повторяет узел в разных позициях, поэтому запись уникальна по узлу (R14).
+/// `...` повторяет узел в разных позициях, поэтому запись уникальна по узлу ([fact.no-ordinal-coupling]).
 struct UsageFacts {
     std::vector<const CallExpr*> sites;
     const AstNodeBase* firstValueUse = nullptr; ///< адрес/косвенный вызов/захват: сайты ненаблюдаемы
@@ -82,7 +82,7 @@ class FunctionGroup {
     UsageFacts m_usage;
 };
 
-/// Владелец привязки: группы в порядке обхода HIR (R42) + производный индекс принадлежности.
+/// Владелец привязки: группы в порядке обхода HIR ([determinism.reproducibility]) + производный индекс принадлежности.
 class FunctionBinding {
   public:
     [[nodiscard]] std::size_t size() const noexcept { return m_groups.size(); }
@@ -100,7 +100,7 @@ class FunctionBinding {
     std::unordered_map<const AstNodeBase*, std::size_t> m_groupOfNode;
 };
 
-/// Отобрать свободные функции HIR и сгруппировать их (детерминированный порядок обхода — R42).
+/// Отобрать свободные функции HIR и сгруппировать их (детерминированный порядок обхода — [determinism.reproducibility]).
 /// Лямбды, алиасы (`f :- g;`), делегаты, методы и вложенные в тело функции не входят: собственной
 /// C++-функции они не эмитят.
 [[nodiscard]] FunctionBinding collectBinding(const HirModule& hir, const SemanticModel& semantics);

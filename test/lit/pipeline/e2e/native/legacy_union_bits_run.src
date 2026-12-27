@@ -36,7 +36,7 @@ flags_size(f: SassFlags): UInt32 := %legacy::flags_size ...;
     @print("size={}\n", flags_size(f));
     f.size = 9;
     @print("size2={}\n", flags_size(f));
-    @return 0;
+    return 0;
 };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

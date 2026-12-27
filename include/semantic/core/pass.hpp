@@ -23,16 +23,16 @@ class TypeSystem;
 class AnalysisContext {
   public:
     /// `registry` — WRITER-ссылка владельца (`Pipeline`): единственный канал записи в реестр `types`
-    /// (E1). Передаётся явно (не через фасад `Context`), поэтому мутабельный реестр недостижим
-    /// потребителям без права записи (R12).
+    /// ([types.owner-of-form]). Передаётся явно (не через фасад `Context`), поэтому мутабельный реестр недостижим
+    /// потребителям без права записи ([layer.owner-transfer]).
     AnalysisContext(Context& ctx, TypeSystem& registry);
 
     Context& ctx() { return m_ctx; }
     const Context& ctx() const { return m_ctx; }
 
-    /// WRITE-зона реестра типов (E1): мутабельный доступ к `types` есть ТОЛЬКО у зоны записи
+    /// WRITE-зона реестра типов ([types.owner-of-form]): мутабельный доступ к `types` есть ТОЛЬКО у зоны записи
     /// (семантика/Pipeline). Потребители без права записи читают через `Context::readTypes()`
-    /// (R12). Второго пути записи нет.
+    /// ([layer.owner-transfer]). Второго пути записи нет.
     [[nodiscard]] TypeSystem& registry() { return m_registry; }
 
     SymbolTable& symbols() { return m_symbols; }

@@ -8,7 +8,7 @@
 # std::invalid_argument/out_of_range - НЕ исхода trust), а не только Error/Error/Error.
 
 \std();
-@func parse_i64(s:StrChar):Int64 {
+func parse_i64(s:StrChar):Int64 {
     try {
         {% return (int64_t)std::stoll($s); %};
     } catch(:std::exception) {

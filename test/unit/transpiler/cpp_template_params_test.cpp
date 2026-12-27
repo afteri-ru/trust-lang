@@ -36,7 +36,7 @@ TEST(CppTemplateParams, EmptyParamsAreNotATemplate) {
 }
 
 TEST(CppTemplateParams, TypedParamsProduceHeader) {
-    std::optional<std::vector<AstNodePtr>> p = params({std::make_shared<ArgNode>(std::string("T")), std::make_shared<ArgNode>(std::string("U"))});
+    std::optional<std::vector<AstNodePtr>> p = params({std::make_shared<TemplateParam>(std::string("T")), std::make_shared<TemplateParam>(std::string("U"))});
     const CppTemplateParams tpl = cppTemplateParams(p);
     EXPECT_EQ(tpl.header, "template <typename T, typename U>");
     ASSERT_EQ(tpl.names.size(), 2u);
@@ -46,7 +46,7 @@ TEST(CppTemplateParams, TypedParamsProduceHeader) {
 }
 
 TEST(CppTemplateParams, TypePackIsTrailing) {
-    auto pack = std::make_shared<ArgNode>(std::string("T"));
+    auto pack = std::make_shared<TemplateParam>(std::string("T"));
     pack->isTypePack = true;
     std::optional<std::vector<AstNodePtr>> p = params({pack});
     const CppTemplateParams tpl = cppTemplateParams(p);
@@ -55,14 +55,14 @@ TEST(CppTemplateParams, TypePackIsTrailing) {
 }
 
 TEST(CppTemplateParams, NullNodeIsSkippedAndDoesNotBreakTemplate) {
-    std::optional<std::vector<AstNodePtr>> p = params({nullptr, std::make_shared<ArgNode>(std::string("T"))});
+    std::optional<std::vector<AstNodePtr>> p = params({nullptr, std::make_shared<TemplateParam>(std::string("T"))});
     const CppTemplateParams tpl = cppTemplateParams(p);
     EXPECT_EQ(tpl.header, "template <typename T>");
     ASSERT_EQ(tpl.names.size(), 1u);
     EXPECT_EQ(tpl.names[0], "T");
 }
 
-// R5: «шаблонность» метода — тот же критерий, что у cppTemplateParams (непустые имена), а не
+// [fact.canonicalizer]: «шаблонность» метода — тот же критерий, что у cppTemplateParams (непустые имена), а не
 // «непустой список узлов». Вырожденный вход {nullptr} методом-шаблоном НЕ является.
 TEST(CppTemplateParams, MethodBodyMustBeInHeaderUsesSingleTemplateCriterion) {
     FuncDecl func(std::string("f"));
@@ -70,7 +70,7 @@ TEST(CppTemplateParams, MethodBodyMustBeInHeaderUsesSingleTemplateCriterion) {
     EXPECT_FALSE(methodBodyMustBeInHeader(func, /*recordIsTemplate=*/false, attrs));
     func.m_templateParams = std::vector<AstNodePtr>{nullptr};
     EXPECT_FALSE(methodBodyMustBeInHeader(func, /*recordIsTemplate=*/false, attrs));
-    func.m_templateParams = std::vector<AstNodePtr>{std::make_shared<ArgNode>(std::string("T"))};
+    func.m_templateParams = std::vector<AstNodePtr>{std::make_shared<TemplateParam>(std::string("T"))};
     EXPECT_TRUE(methodBodyMustBeInHeader(func, /*recordIsTemplate=*/false, attrs));
     EXPECT_TRUE(methodBodyMustBeInHeader(func, /*recordIsTemplate=*/true, attrs));
 }

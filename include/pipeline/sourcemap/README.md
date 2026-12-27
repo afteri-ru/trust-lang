@@ -1,4 +1,6 @@
 # Запись артефактов
 
-Запись `.cppt` + `.mapt`, встраивание source map байтовым массивом в ELF-секцию и встроенная
-лицензия (`pipeline/sourcemap/source_map.hpp`).
+Запись `.cppt` + `.mapt`, встраивание source map байтовым массивом в ELF-секцию (опция
+`-fsourcemap`, по умолчанию выключена; нужно внешним потребителям, например trust-dap) и
+встроенная лицензия (`pipeline/sourcemap/source_map.hpp`). `.mapt` пишется всегда; `trust-lsp`
+использует карту в памяти и embedded-карту не пишет.

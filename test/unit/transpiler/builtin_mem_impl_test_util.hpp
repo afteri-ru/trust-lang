@@ -1,7 +1,7 @@
 #ifndef BUILTIN_MEM_IMPL_TEST_UTIL_HPP
 #define BUILTIN_MEM_IMPL_TEST_UTIL_HPP
 // test/unit/transpiler/builtin_mem_impl_test_util.hpp
-// Реализации типов памяти/ссылок (политики доступа, AccessShared, StaticUnique, deleter'ы)
+// Реализации типов памяти/ссылок (политики доступа, AccessShared, deleter'ы)
 // для юнит-тестов кодогенерации без загрузчика stdlib.
 #include "support/cpp_facts_test_util.hpp"
 
@@ -19,7 +19,6 @@ inline void seedMemRuntimeImpl(Context& ctx) {
     defineOnce("AccessRwMutex", "trust::AccessRwMutex", "@stdlib/trusted-cpp-sync.hpp");
     defineOnce("AccessSingleThread", "trust::AccessSingleThread", "@stdlib/trusted-cpp-sync.hpp");
     defineOnce("AccessShared", "trust::AccessShared", "@stdlib/trusted-cpp-sync.hpp");
-    defineOnce("StaticUnique", "trust::StaticUnique", "@stdlib/trusted-cpp.hpp");
     defineOnce("FreeDeleter", "trust::FreeDeleter", "@stdlib/resource.hpp");
     defineOnce("FileDeleter", "trust::FileDeleter", "@stdlib/resource.hpp");
 }

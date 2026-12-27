@@ -7,7 +7,7 @@
 
 \std();
 
-@func seven():Int32 { @return 7; };
+func seven():Int32 { return 7; };
 
 z := :Int32[3,2]( ... seven() ... );
 @print("{}\n", z);

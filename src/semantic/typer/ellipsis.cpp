@@ -11,6 +11,7 @@
 #include "types/call.hpp"
 #include "types/type_system.hpp"
 #include "types/names.hpp"
+#include "semantic/typer/literal_annotation.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -56,13 +57,13 @@ Classified classifyValue(const AstNodePtr& value) {
     return c;
 }
 
-/// Значение элемента списка: массив - ArgNode::m_value, вызов - сам элемент.
+/// Значение элемента списка: массив - ElementMember::m_value, вызов - сам элемент.
 const AstNodePtr& arrayCarrier(const AstNodePtr& el) {
     static const AstNodePtr kNone;
-    if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+    if (!el || !el->is<ElementMember>()) {
         return kNone;
     }
-    return static_cast<const ArgNode&>(*el).m_value;
+    return static_cast<const ElementMember&>(*el).m_value;
 }
 
 const AstNodePtr& callCarrier(const AstNodePtr& el) {
@@ -91,7 +92,7 @@ EllipsisInfo scanList(const std::vector<AstNodePtr>& els, Carrier carrier) {
 
 /// Аксессоры приёмника для материализации.
 struct ListAccess {
-    /// Список элементов массива (значение в ArgNode::m_value) или аргументов вызова.
+    /// Список элементов массива (значение в ElementMember::m_value) или аргументов вызова.
     bool arrayElements = false;
     /// Превратить элемент-многоточие в носитель операнда Fill (мутация на месте).
     std::function<void(AstNodePtr& el, const AstNodePtr& operand, TypeId operandType)> makeFillElement;
@@ -118,9 +119,17 @@ bool expandImpl(std::vector<AstNodePtr>& els, AnalysisContext& actx, const Ellip
     const TypeId opType = info.operand ? actx.facts().exprType(*info.operand) : INVALID_TYPE_ID;
     if (info.form == EllipsisForm::Fill) {
         for (size_t p = info.explicitCount; p < capacity && p < targetTypes.size(); ++p) {
-            if (!fillingTypeCompatible(reg, opType, targetTypes[p])) {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperandType, node.range(), what,
-                                         reg.printer().typeNameOf(opType), reg.printer().typeNameOf(targetTypes[p]));
+            // Целочисленный литерал-заполнитель влезает в целую цель (target-directed): та же
+            // проверка влезания, что у элементов литерала (intFitsTarget).
+            bool compatible = fillingTypeCompatible(reg, opType, targetTypes[p]);
+            if (!compatible && info.operand != nullptr && info.operand->kind() == ParserToken::Kind::IntLiteral && targetTypes[p] != INVALID_TYPE_ID) {
+                const TypeId tc = reg.store().desugaredTypeId(getUnqualifiedType(targetTypes[p]));
+                const Group tg = typeGroupOf(getTypeKind(tc));
+                compatible = (tg == Group::kIntegers || tg == Group::kUnsigned) && intFitsTarget(requiredText(*info.operand), getTypeKind(tc));
+            }
+            if (!compatible) {
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperandType, node.range(), what, reg.printer().typeNameOf(opType),
+                                              reg.printer().typeNameOf(targetTypes[p]));
                 discardEllipsisElements(els, acc.arrayElements);
                 return false;
             }
@@ -176,6 +185,10 @@ EllipsisInfo scanCallEllipsis(const CallExpr& call) {
     return scanList(call.m_args ? *call.m_args : kEmpty, callCarrier);
 }
 
+EllipsisInfo scanCallEllipsis(const std::vector<AstNodePtr>& args) {
+    return scanList(args, callCarrier);
+}
+
 EllipsisInfo scanArrayEllipsis(const DictLiteralNode& node) {
     return scanList(node.m_body, arrayCarrier);
 }
@@ -199,16 +212,24 @@ bool expandCallEllipsis(CallExpr& call, AnalysisContext& actx, const EllipsisInf
     if (info.form == EllipsisForm::None || info.form == EllipsisForm::Spread || !call.m_args) {
         return true;
     }
+    return expandCallEllipsisList(*call.m_args, actx, info, paramTypes, variadic, call);
+}
+
+bool expandCallEllipsisList(std::vector<AstNodePtr>& els, AnalysisContext& actx, const EllipsisInfo& info, const std::vector<TypeId>& paramTypes, bool variadic,
+                            const AstNodeBase& rangeNode) {
+    if (info.form == EllipsisForm::None || info.form == EllipsisForm::Spread) {
+        return true;
+    }
     if (variadic) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallArgumentsNumberOf, call.range());
-        discardEllipsisElements(*call.m_args, false);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallArgumentsNumberOf, rangeNode.range());
+        discardEllipsisElements(els, false);
         return false;
     }
     ListAccess acc;
     acc.arrayElements = false;
-    // Вызов: элемент-многоточие заменяется самим операндом (в т.ч. выход из ArgNode-обёртки).
+    // Вызов: элемент-многоточие заменяется самим операндом (в т.ч. выход из обёртки CallArgument/ElementMember).
     acc.makeFillElement = [](AstNodePtr& el, const AstNodePtr& operand, TypeId) { el = operand; };
-    return expandImpl(*call.m_args, actx, info, acc, paramTypes.size(), info.form == EllipsisForm::Fill ? paramTypes : std::vector<TypeId>{}, call,
+    return expandImpl(els, actx, info, acc, paramTypes.size(), info.form == EllipsisForm::Fill ? paramTypes : std::vector<TypeId>{}, rangeNode,
                       "call arguments");
 }
 
@@ -218,10 +239,10 @@ bool expandArrayEllipsis(DictLiteralNode& node, AnalysisContext& actx, const Ell
     }
     ListAccess acc;
     acc.arrayElements = true;
-    // Массив: элемент-многоточие - ArgNode; операнд кладётся в его значение (+ тип значения).
+    // Массив: элемент-многоточие - ElementMember; операнд кладётся в его значение (+ тип значения).
     acc.makeFillElement = [](AstNodePtr& el, const AstNodePtr& operand, TypeId operandType) {
-        if (el && el->kind() == ParserToken::Kind::ArgNode) {
-            auto& a = static_cast<ArgNode&>(*el);
+        if (el && el->is<ElementMember>()) {
+            auto& a = static_cast<ElementMember&>(*el);
             a.m_value = operand;
             a.resultType = QualType::fromTypeId(operandType);
         } else {
@@ -291,6 +312,91 @@ void discardEllipsisElements(std::vector<AstNodePtr>& elements, bool arrayElemen
     elements.erase(
         std::remove_if(elements.begin(), elements.end(), [&](const AstNodePtr& el) { return classifyValue(carrier(el)).form != EllipsisForm::None; }),
         elements.end());
+}
+
+void discardCallEllipsisElements(CallExpr& call) {
+    if (call.m_args) {
+        discardEllipsisElements(*call.m_args, false);
+    }
+}
+
+namespace {
+
+/// ЕДИНЫЙ маппинг отказа многоточия в диагностику (форма + причина); очистку элементов выполняет
+/// вызывающий overload (носитель диагностики — `CallExpr` либо список аргументов оператора).
+void reportEllipsisRejection(AnalysisContext& actx, MapperRange range, CallEllipsisForm form, CallEllipsisRejection rejection, std::string_view name,
+                             std::string_view owner) {
+    switch (form) {
+    case CallEllipsisForm::kFunction:
+        switch (rejection) {
+        case CallEllipsisRejection::kNamedOrDefaults:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticNamedDefaultArgumentsAre, range, name);
+            break;
+        case CallEllipsisRejection::kGeneric:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticEllipsisIn, range, name);
+            break;
+        default:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticFunctionIs, range, name);
+            break;
+        }
+        break;
+    case CallEllipsisForm::kMethod:
+        if (rejection == CallEllipsisRejection::kNamedOrDefaults) {
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticNamedDefaultArgumentsAreNot, range, name);
+        } else {
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticMethodOfTypeIs, range, name, owner);
+        }
+        break;
+    case CallEllipsisForm::kOperatorMember:
+        switch (rejection) {
+        case CallEllipsisRejection::kNamedOrDefaults:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticNamedDefaultArgumentsAreNot, range, name);
+            break;
+        case CallEllipsisRejection::kGeneric:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticEllipsisInArguments, range, name);
+            break;
+        default:
+            actx.ctx().diag().reportError(semantic::ErrorId::SemanticFunctionIs, range, name);
+            break;
+        }
+        break;
+    case CallEllipsisForm::kUnsupported:
+        actx.ctx().diag().reportError(semantic::ErrorId::SemanticEllipsis, range, name);
+        break;
+    }
+}
+
+} // namespace
+
+bool acceptCallEllipsis(AnalysisContext& actx, CallExpr& call, const EllipsisInfo& info, CallEllipsisForm form, bool namedOrDefaults, bool generic,
+                        std::size_t signatureCount, std::string_view name, std::string_view owner) {
+    const bool formSupports = form != CallEllipsisForm::kUnsupported;
+    const CallEllipsisRejection rejection = classifyCallEllipsis(info, formSupports, namedOrDefaults, generic, signatureCount);
+    if (rejection == CallEllipsisRejection::kNone) {
+        return true;
+    }
+    reportEllipsisRejection(actx, call.range(), form, rejection, name, owner);
+    discardCallEllipsisElements(call);
+    return false;
+}
+
+bool acceptCallEllipsis(AnalysisContext& actx, MapperRange range, std::vector<AstNodePtr>& args, const EllipsisInfo& info, CallEllipsisForm form,
+                        bool namedOrDefaults, bool generic, std::size_t signatureCount, std::string_view name, std::string_view owner) {
+    const bool formSupports = form != CallEllipsisForm::kUnsupported;
+    const CallEllipsisRejection rejection = classifyCallEllipsis(info, formSupports, namedOrDefaults, generic, signatureCount);
+    if (rejection == CallEllipsisRejection::kNone) {
+        return true;
+    }
+    reportEllipsisRejection(actx, range, form, rejection, name, owner);
+    discardEllipsisElements(args, false);
+    return false;
+}
+
+void discardCallEllipsisElements(std::vector<AstNodePtr>& args, CallExpr& call) {
+    discardEllipsisElements(args, false);
+    if (call.m_args && &*call.m_args != &args) {
+        discardEllipsisElements(*call.m_args, false);
+    }
 }
 
 } // namespace trust

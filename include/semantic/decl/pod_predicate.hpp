@@ -1,10 +1,10 @@
 #pragma once
 
-// Частичный предикат POD для полей объявленного Struct (R4/R13).
+// Частичный предикат POD для полей объявленного Struct ([fact.delegated]/[write-point-check]).
 // Отвергает только типы, однозначно НЕ-POD в целевом C++ по языковой модели: инстансы классов
 // (`Group::kClassDefs`), ссылки-обёртки/ссылки (нетривиальные члены), строки, `Any`, изменяемый
 // массив (`std::vector`). Неизвестные/нативные типы НЕ отвергаются — их вердикт остаётся у
-// `static_assert` целевого C++ (`podAssertText`), см. R4 (модель layout/ABI не строится).
+// `static_assert` целевого C++ (`podAssertText`), см. [fact.delegated] (модель layout/ABI не строится).
 // Единственная точка правила: `record_decl_analyzer` вызывает его, а не хранит собственный список.
 
 #include "types/type_id.hpp"
@@ -21,8 +21,8 @@ namespace semantic {
     const TypeId canon = reg.store().desugaredTypeId(id);
     const TypeKind kind = getTypeKind(canon);
     // Ссылки-обёртки (владение/охрана) и ссылки — нетривиальные члены. Сырые указатели тривиальны.
-    const RefType ref = typeRefOf(kind);
-    if (ref != RefType::kValue && ref != RefType::kPtr && ref != RefType::kMptr) {
+    const std::optional<RefType> ref = typeRefOf(kind);
+    if (ref.has_value() && !isTrivialRefKind(*ref)) {
         return true;
     }
     const Group group = typeGroupOf(kind);

@@ -8,6 +8,6 @@ Widget ::- %Widget {
     @::CHARACTERS : @[reftype(ptr)@] Char^ := "xyz";
     @::VLQ_BASE : Int32 := 16;
 };
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 # CHECK: const char* Widget::CHARACTERS = "xyz";
 # CHECK: int32_t Widget::VLQ_BASE = 16;

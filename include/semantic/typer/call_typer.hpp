@@ -4,61 +4,102 @@
 // привязка аргументов и многоточие. Выделен из ExprTyper как отдельная зона ответственности.
 
 #include "semantic/typer/typer_base.hpp"
+#include "types/call/overload_resolve.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <string_view>
 
 namespace trust {
 
 struct FunctionTypeData;
+struct ExtensionCandidateSet;
+struct CallOutcome;
+struct CallCandidateSet;
+struct CallSubject;
+struct BoundFreeExtensionProvider;
+class ContainerTyper;
 
 class CallTyper : public TyperBase {
   public:
-    CallTyper(AnalysisContext& actx, NameResolutionPass& core)
-    : TyperBase(actx, core) {}
+    CallTyper(AnalysisContext& actx, NameResolutionPass& core, ContainerTyper& container)
+    : TyperBase(actx, core)
+    , m_container(container) {}
 
-    void typeCallNode(CallExpr& call);
-    /// Char/StrChar: ctor-вызов типа (`C(args)`) с односимвольным строковым литералом разрешается
-    /// ЕДИНЫМ резолвером (тот же tie-break, что у свободных функций) — `C("Z")` выбирает ctor-`Char`;
-    /// выбранная сигнатура задаёт приведение аргумента. Прочие формы/строки не затрагиваются.
-    void resolveConstructorCharLiteralCall(CallExpr& call, const Symbol& symbol, TypeId denotedCanonical);
-    /// Печатаемое C++-имя ВЫБРАННОЙ перегрузки: если объявление живёт в namespace-области,
-    /// текст ссылки нормализуется на `path::name` (+ `moduleRef` для чужого модуля). Нужно для
-    /// слияния `using` из разных областей и для алиасов: spelling ссылки не содержит пути.
-    void materializeQualifiedCallee(CallExpr& call, const Symbol& symbol, std::size_t chosenIndex);
+    void typeCallNode(CallExpr& call, TypeId expectedReturn = INVALID_TYPE_ID);
+
+    /// Заполнить факт выбора свободного расширения ([call.single-resolver]/[call.single-entity-and-axes]): выбор уже сделан (identity/effective
+    /// сигнатура/bindings). Единая точка заполнения для extension-only пути и единого резолва
+    /// `x.f(y)` (member ∪ extension). Возвращает тип результата (INVALID — не материализован).
+    TypeId finishCall(CallExpr& call, const CallOutcome& out, std::vector<BoundArgument> boundNodes);
+    /// ЕДИНЫЙ финишер разрешённого вызова именуемой/нативной/операторной формы: `finalizeResolvedCall`
+    /// (`CallSelection`/`CallResolution`/тип результата) + материализация array-литералов +
+    /// проверка привязки не-const нативной ссылки + `setExprType`. INVALID — вызов не разрешён.
+    TypeId finishCallForm(CallExpr& call, const CallOutcome& out, const AstNodeBase* declNodeHint = nullptr,
+                          std::optional<std::vector<BoundArgument>> boundBinding = std::nullopt, bool checkNativeRefs = true);
+
+    /// Конструктор record-класса (`C(args)`): разрешается ЕДИНЫМ резолвером перегрузок, включая
+    /// односимвольные литералы (`C("Z")` → ctor-`Char`) и ковариантность ссылок; выбранная
+    /// сигнатура задаёт приведение аргументов (`materializeArgCasts`). Нет объявленного
+    /// конструктора — позиционная агрегатная конструкция валидируется семантикой (fail-closed).
+    void resolveConstructorCall(CallExpr& call, TypeId denotedCanonical, TypeId targetType = INVALID_TYPE_ID);
+    /// Вызов значения функционального типа (`f(...)` где `f` — переменная/параметр/результат
+    /// перегружаемого `.`): арность/типы/`...` проверяются анализатором по FunctionTypeData.
+    /// `directLambda` — немедленный inline-вызов `( lambda )(args)`: его default-значения
+    /// доступны (в отличие от `std::function`, где они стёрты). `callOperator` — идентичность
+    /// объявленного call-operator'а (lambda/closure `DeclId` либо builtin call-operator типа `:Function`).
+    void typeFunctionValueCall(CallExpr& call, const FunctionTypeData& fd, const FuncDecl* directLambda = nullptr, DeclId callOperator = {},
+                               TypeId callOperatorSignature = INVALID_TYPE_ID);
 
   private:
+    /// Ленивый условный выбор значения (`_iif_`): 3 позиционных аргумента, условие по общим
+    /// правилам логического значения, совместимый общий тип ветвей. true — вызов обработан.
+    bool typeIifCall(CallExpr& call);
+    /// Самоадресация (`shared_from_this()`/`weak_from_this()`): только в методе класса с
+    /// `@[enable_shared_from_this@]`; результат — `shared<Self>` / `weak<Self>`.
+    void typeSharedFromThisCall(CallExpr& call, std::string_view name, bool weak);
+    /// Явная смена вида владения (`to_shared(u)` promote / `to_unique(s)` demote): один аргумент,
+    /// правило допустимости — таблица `RefType × операция`; результат — ref-обёртка целевого вида
+    /// (источник опустошается на рантайме; неявные конверсии между осями запрещены).
+    void typeOwnershipConversionCall(CallExpr& call, std::string_view name, bool toShared);
     /// Единый отказ вызова: тип результата INVALID (диагностика уже выдана вызывающим).
     void failCall(CallExpr& call) const;
+    /// Единый проход именуемой формы (free/static/native с выбором): `makeCallSite` из набора
+    /// кандидатов → `resolveCallSite` → при отказе `failCall`, иначе общий `finishCallForm`.
+    void resolveNamedCallSelection(CallExpr& call, const CallCandidateSet& candidateSet, CallSubject subject, TypeId expectedReturn, bool bindNamedOrDefaults,
+                                   const BoundFreeExtensionProvider& provider, const AstNodeBase* declNodeHint = nullptr);
+    /// `_iif_`/`_sizeof_`/`_alignof_`/`shared_from_this`/`to_shared`/... — встроенные компиляторные
+    /// операции (категория callee — запись `Callable`, [call.single-entity-and-axes]). true — вызов обработан.
+    bool typeIntrinsicCall(CallExpr& call);
+    /// Явная функциональная форма instance-метода `X::m(x, args)` ([call.single-resolver]). true — обработан.
+    bool typeQualifiedInstanceCall(CallExpr& call, TypeId expectedReturn);
+    /// Неявный вызов метода своего типа из тела (`m(args)`) — член скрывает внешнее имя ([call.single-resolver]).
+    /// true — вызов обработан.
+    bool typeImplicitMemberCallIfAny(CallExpr& call, TypeId expectedReturn);
     /// Вызов TrustLang-функции по имени: набор перегрузок, named/default binding, многоточие,
-    /// generic-унификация и метаданные узла. true - вызов обработан (успех или диагностика),
-    /// вызывающему нужно вернуться; false - это не вызов TrustLang-функции.
-    bool typeTrustFunctionCall(CallExpr& call, const Symbol& symbol, const FuncDecl* decl);
+    /// generic-унификация и метаданные узла. true — вызов обработан (успех или диагностика),
+    /// включая раскрытие многоточия (`analyzeCallFilling`); вызывающему нужно вернуться.
+    bool typeTrustFunctionCall(CallExpr& call, const Symbol& symbol, TypeId expectedReturn = INVALID_TYPE_ID);
     /// Вызов значения record/native-класса с объявленным `()` (арность/многоточие как у метода).
     /// true - обработка прервана диагностикой; false - оператора нет либо типизация успешна
     /// (общие проверки аргументов выполняются ниже).
-    bool typeCallOperator(CallExpr& call);
+    bool typeCallOperator(CallExpr& call, const Symbol* calleeSymbol);
     /// Вызов статического члена нативного класса: именованные аргументы запрещены,
     /// перегрузка/арность/типы проверяются анализатором, C++-имя не манглируется.
-    void typeStaticMemberCall(CallExpr& call, const Symbol& s);
+    void typeStaticMemberCall(CallExpr& call, const Symbol& s, TypeId expectedReturn = INVALID_TYPE_ID);
     /// Вызов нативной функции: именованные/default-аргументы запрещены, перегрузки
     /// разрешаются для типа результата (имя символа остаётся нативным).
     /// true — вызов обработан (или диагностирован); false — нет перегрузки, вызывающий
     /// продолжает общий путь типизации.
-    bool typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* fdecl);
-    void checkFormatArgs(CallExpr& call);
-    /// `@print` (runtime-символ _print_): форматная строка std::format — только StrChar/StrWChar;
-    /// литерал ДРУГОГО строкового семейства — явная trust-диагностика (константность форматной строки
-    /// для не-литерала обеспечивает std::format_string).
-    void checkPrintFormatFamily(CallExpr& call);
-    /// Вызов ЗНАЧЕНИЯ функционального типа (`f(...)` где `f` — переменная/параметр
-    /// `std::function`): арность/типы/`...` проверяются анализатором по FunctionTypeData.
-    /// `directLambda` — немедленный inline-вызов `( lambda )(args)`: его default-значения
-    /// доступны (в отличие от `std::function`, где они стёрты).
-    void checkFunctionValueCall(CallExpr& call, const FunctionTypeData& fd, const FuncDecl* directLambda = nullptr);
+    bool typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* fdecl, TypeId expectedReturn = INVALID_TYPE_ID);
     /// Вызов GENERIC-значения (generic-лямбда / значение generic-функционального типа): вывод
     /// типовых параметров унификацией, инстанцирование эффективной сигнатуры. Именованные/default/
     /// многоточие не поддержаны. true — вызов обработан (успех либо диагностика).
-    bool typeGenericCallable(CallExpr& call, TypeId signature, const FuncDecl* directLambda);
-    void checkFormatStringArgs(CallExpr& call);
-    void analyzeCallFilling(CallExpr& call);
+    bool typeGenericCallable(CallExpr& call, TypeId signature, const FuncDecl* directLambda, TypeId expectedReturn = INVALID_TYPE_ID, DeclId callOperator = {});
+    /// Многоточие в аргументах (`... expr ...`/`...`); `sym` — уже разрешённый символ callee.
+    void analyzeCallFilling(CallExpr& call, const Symbol* sym);
+
+    ContainerTyper& m_container;
 };
 
 } // namespace trust

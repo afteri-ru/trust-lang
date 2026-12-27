@@ -33,7 +33,7 @@ SemanticModel::SemanticModel(std::unique_ptr<AnalysisContext> analysis, std::sha
 , m_references(std::move(references)) {
     EXPECT(m_analysis != nullptr && "SemanticModel requires the analysis context of a finished semantic run");
     EXPECT(m_types != nullptr && "SemanticModel requires the type system owner");
-    m_generation = m_types->generation(); // снимок реестра: действителен до следующего reset() (R7)
+    m_generation = m_types->generation(); // снимок реестра: действителен до следующего reset() ([fact.lazy-projection])
     const SymbolTable& table = m_analysis->symbols();
     const ModuleIndex main = m_modules.mainModuleIndex;
     // Прямые сайты импорта ГЛАВНОГО файла: импорт не транзитивен.
@@ -68,7 +68,7 @@ const SymbolTable& SemanticModel::table() const {
 }
 
 const TypeSystem& SemanticModel::typeSystem() const {
-    EXPECT(m_types->generation() == m_generation && "SemanticModel: registry was reset after the snapshot (stale model; R7)");
+    EXPECT(m_types->generation() == m_generation && "SemanticModel: registry was reset after the snapshot (stale model; [fact.lazy-projection])");
     return *m_types;
 }
 
@@ -128,15 +128,18 @@ const Symbol* SemanticModel::symbolOf(const AstNodeBase* decl) const {
     if (decl == nullptr) {
         return nullptr;
     }
+    const DeclId declIdentity = declarationIdOf(*decl);
+    EXPECT(declIdentity.isValid() &&
+           "symbolOf requires a declared node with an assigned DeclId ([identity.declaration-determinism]/[call.single-entity-and-axes])");
     const ScopeStack& scopes = table().scopes();
     for (std::size_t index = 0; index < scopes.size(); ++index) {
         for (const auto& [key, symbol] : scopes.node(index).symbols) {
             (void)key;
-            if (symbol.decl == decl) {
+            if (symbol.decl != nullptr && declarationIdOf(*symbol.decl) == declIdentity) {
                 return &symbol;
             }
-            for (const SymbolOverload& overload : symbol.overloads) {
-                if (overload.decl == decl) {
+            for (const CallableId overloadId : symbol.overloads) {
+                if (overloadId == declIdentity) {
                     return &symbol;
                 }
             }

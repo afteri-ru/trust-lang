@@ -239,11 +239,11 @@ std::string buildEntryMainSource(const PipelineOpts& opts, bool usesStackCheck, 
     }
     if (entry_params.empty()) {
         s += "extern int " + entry_func_name + "();\n\n";
-        // Системные опции `--trust:tensor-device=…` / `--trust:tensor-backend=…` обрабатываются ДО
-        // вызова программы (выставляют TRUST_TENSOR_DEVICE / TRUST_TENSOR_BACKEND для рантайма); в
+        // Системные опции `--trust:tensor-device=…` / `--trust:tensor-provider=…` обрабатываются ДО
+        // вызова программы (выставляют TRUST_TENSOR_DEVICE / TRUST_TENSOR_PROVIDER для рантайма); в
         // саму программу не попадают. Entry без параметров прочие аргументы не читает.
         // Справка `--trust:help` живёт в лёгком `trust/runtime_help.hpp` (без Dict/Any) — ветвь без
-        // аргументов НЕ тянет `args.hpp` -> `dict.hpp` -> `any.hpp` (C++17), сохраняя низкий floor (R47).
+        // аргументов НЕ тянет `args.hpp` -> `dict.hpp` -> `any.hpp` (C++17), сохраняя низкий floor ([target.executability]).
         s += "#include \"trust/runtime_help.hpp\"\n";
         s += "#include <cstdlib>\n";
         s += "#include <cstring>\n";
@@ -252,7 +252,7 @@ std::string buildEntryMainSource(const PipelineOpts& opts, bool usesStackCheck, 
         s += "int main(int argc, char* argv[]) {\n";
         s += "    static const char kHelp[] = \"--trust:help\";\n";
         s += "    static const char kTensorDevicePrefix[] = \"--trust:tensor-device=\";\n";
-        s += "    static const char kTensorBackendPrefix[] = \"--trust:tensor-backend=\";\n";
+        s += "    static const char kTensorProviderPrefix[] = \"--trust:tensor-provider=\";\n";
         s += "    static const char kTensorPathPrefix[] = \"--trust:tensor-path=\";\n";
         s += "    for (int i = 1; i < argc; ++i) {\n";
         s += "        if (std::strncmp(argv[i], kHelp, sizeof(kHelp) - 1) == 0) {\n";
@@ -262,8 +262,8 @@ std::string buildEntryMainSource(const PipelineOpts& opts, bool usesStackCheck, 
         s += "            trust::runtime::printRuntimeHelp();\n";
         s += "        } else if (std::strncmp(argv[i], kTensorDevicePrefix, sizeof(kTensorDevicePrefix) - 1) == 0) {\n";
         s += "            ::setenv(\"TRUST_TENSOR_DEVICE\", argv[i] + (sizeof(kTensorDevicePrefix) - 1), 1);\n";
-        s += "        } else if (std::strncmp(argv[i], kTensorBackendPrefix, sizeof(kTensorBackendPrefix) - 1) == 0) {\n";
-        s += "            ::setenv(\"TRUST_TENSOR_BACKEND\", argv[i] + (sizeof(kTensorBackendPrefix) - 1), 1);\n";
+        s += "        } else if (std::strncmp(argv[i], kTensorProviderPrefix, sizeof(kTensorProviderPrefix) - 1) == 0) {\n";
+        s += "            ::setenv(\"TRUST_TENSOR_PROVIDER\", argv[i] + (sizeof(kTensorProviderPrefix) - 1), 1);\n";
         s += "        } else if (std::strncmp(argv[i], kTensorPathPrefix, sizeof(kTensorPathPrefix) - 1) == 0) {\n";
         s += "            ::setenv(\"TRUST_TENSOR_PATH\", argv[i] + (sizeof(kTensorPathPrefix) - 1), 1);\n";
         s += "        }\n";
@@ -359,7 +359,7 @@ bool prepareBuildInputs(const BuildRequest& spec, BuildInputs& out, std::string&
     const fs::path buildDir = spec.cpptPath.parent_path();
     out.packagesDir = buildDir / "packages";
     // Линковочный контракт и C++-заголовки stdlib материализуются в каталог сборки ВСЕГДА:
-    // `--no-stdlib` отключает модули, но объявленный `@[include("@stdlib/...")]` всё равно
+    // `--no-stdlib` отключает модули, но объявленный `@[include("@stdlib/...")@]` всё равно
     // требует доставки заголовка. В build-каталог выкладывается ТОЛЬКО C++-слой stdlib
     // (заголовки + манифест) из проверенной кэш-записи: тела модулей сведены в `stdlib.cppt`,
     // а TrustLang-исходники загрузчик читает из той же кэш-записи. Архив переносим: абсолютные
@@ -371,17 +371,14 @@ bool prepareBuildInputs(const BuildRequest& spec, BuildInputs& out, std::string&
             return false;
         }
         out.stdlibDir = buildDir / std::string(kStdlibSubdir);
-        std::string cacheError;
-        const std::optional<fs::path> cache = ensureStdlibCacheEntry(cacheError);
-        if (cache) {
-            if (!materializeStdlibHeaders(*cache, out.stdlibDir, out_error)) {
+        const StdlibCacheResult cache = ensureStdlibCacheEntry();
+        if (cache.status == StdlibCacheStatus::kHit) {
+            if (!materializeStdlibHeaders(cache.entry, out.stdlibDir, out_error)) {
                 return false;
             }
-        } else if (!cacheError.empty()) {
-            out_error = "cannot prepare standard library: " + cacheError;
-            return false;
         } else if (!ensureExtractedArchive(*archive, out.stdlibDir, out_error)) {
-            // Кэш недоступен (нет XDG/HOME): запасной путь — полная распаковка архива.
+            // Кэш недоступен (нет XDG/HOME, права): запасной путь — полная распаковка архива
+            // с проверкой целостности; ошибка распаковки уже в out_error.
             return false;
         }
     }
@@ -398,7 +395,7 @@ bool prepareBuildInputs(const BuildRequest& spec, BuildInputs& out, std::string&
     }
     out.linkPlan = std::move(plan);
     // Распакованные пакеты целиком доступны компилятору: заголовок мог быть подключён
-    // объявлением `@[include("...")]` без правила `[[link.headers]]` (тогда в LinkPlan его нет).
+    // объявлением `@[include("...")@]` без правила `[[link.headers]]` (тогда в LinkPlan его нет).
     {
         std::error_code ec;
         for (const fs::directory_entry& entry : fs::directory_iterator(out.packagesDir, ec)) {
@@ -453,7 +450,7 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
     conf += "# via environment variables (e.g., CXX=clang++ make ...).\n";
     conf += "# NOTE: No leading whitespace - Makefile's include requires it.\n\n";
     conf += "# Build metadata\n";
-    // Дата, а не секунды (R42): повторная сборка неизменного кода даёт байт-идентичный build.conf,
+    // Дата, а не секунды ([determinism.reproducibility]): повторная сборка неизменного кода даёт байт-идентичный build.conf,
     // иначе ccache/детерминизм артефактов ломаются.
     conf += "# Date:       " + utils::currentDate() + "\n";
     conf += "# Version:    " + std::string(TRUST_VERSION) + "\n";
@@ -487,11 +484,11 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
     // Единый переносимый build.conf: без абсолютных путей. Рантайм-заголовки извлекаются в
     // каталог сборки, поэтому `-I.` достаточно для `#include "trust/..."`.
     conf += "CXXFLAGS += -I.\n";
-    // Стандарт целевого C++ — из TargetContract (единственный источник значения, R37).
+    // Стандарт целевого C++ — из TargetContract (единственный источник значения, [target.facts-owner]).
     conf += "CXXFLAGS += -std=" + spec.cppStandard + "\n";
-    // Целевое устройство (R37): не-default отражается в generated C++ макросом, который читает
+    // Целевое устройство ([target.facts-owner]): не-default отражается в generated C++ макросом, который читает
     // реализация типа/провайдера (напр. tensor). `cpu` — default, define не эмитится, чтобы
-    // существующие артефакты оставались байт-идентичными (R42).
+    // существующие артефакты оставались байт-идентичными ([determinism.reproducibility]).
     if (!spec.targetDevice.empty() && spec.targetDevice != "cpu") {
         conf += "CXXFLAGS += -DTRUST_TARGET_DEVICE_" + upperAscii(spec.targetDevice) + "\n";
     }
@@ -519,7 +516,7 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
         conf += "CXXFLAGS += " + spec.compilerOptions + "\n";
         conf += "LDFLAGS  += " + spec.compilerOptions + "\n";
     }
-    // Нативные библиотеки: контракт пакетов ([[artifact]]/[[link.headers]]) + `@[link(...)]`.
+    // Нативные библиотеки: контракт пакетов ([[artifact]]/[[link.headers]]) + `@[link(...)@]`.
     if (!spec.linkDirs.empty()) {
         conf += "\n# Library search paths (-L<dir>)\n";
         conf += "LDFLAGS  += ";
@@ -550,7 +547,7 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
     std::vector<std::string> libs = resolvedNativeLibs(spec, inputs);
     const bool linksAtLinkStep = spec.compileMode == CompileMode::Executable || spec.compileMode == CompileMode::SharedLib;
     if (!libs.empty() && linksAtLinkStep) {
-        conf += "\n# Native libraries (@[link(...)] and [[artifact]])\n";
+        conf += "\n# Native libraries (@[link(...)@] and [[artifact]])\n";
         conf += "LIBS     += ";
         for (std::size_t i = 0; i < libs.size(); ++i) {
             conf += (i > 0 ? " " : "") + libs[i];
@@ -582,60 +579,138 @@ std::string composeLinkFlags(const BuildRequest& spec, const BuildInputs& inputs
     }
     return flags;
 }
+namespace {
+
+/// Абсолютный путь include-каталога манифеста: пользовательские `-I` относительно CWD вызова,
+/// package-relative (`linkPlan.includes`) — относительно каталога сборки.
+std::vector<std::string> manifestIncludeDirs(const BuildRequest& spec, const BuildInputs& inputs) {
+    std::vector<std::string> out;
+    const fs::path buildDir = fs::absolute(spec.cpptPath.parent_path());
+    const auto add = [&out](fs::path path) {
+        const std::string text = fs::absolute(path).lexically_normal().generic_string();
+        if (std::find(out.begin(), out.end(), text) == out.end()) {
+            out.push_back(text);
+        }
+    };
+    for (const std::string& inc : spec.includeDirs) {
+        if (!inc.empty()) {
+            add(fs::path(inc));
+        }
+    }
+    for (const std::string& inc : inputs.linkPlan.includes) {
+        if (!inc.empty()) {
+            add(buildDir / inc);
+        }
+    }
+    return out;
+}
+
+/// Путь к собранному архиву (`-o libX.a/.so`), если манифест должен ссылаться на него.
+std::optional<fs::path> manifestArchive(const BuildRequest& spec) {
+    if (spec.outputFile.empty()) {
+        return std::nullopt;
+    }
+    const std::string ext = spec.outputFile.extension().string();
+    if (ext != ".a" && ext != ".so" && ext != ".dylib") {
+        return std::nullopt;
+    }
+    return fs::absolute(spec.outputFile).lexically_normal();
+}
+
+/// Имя библиотеки для `-l` из имени файла архива (`libb.a` → `b`).
+std::string archiveLinkName(const fs::path& archive) {
+    std::string stem = archive.stem().string();
+    if (stem.rfind("lib", 0) == 0 && stem.size() > 3) {
+        stem.erase(0, 3);
+    }
+    return stem;
+}
+
+bool manifestNeedsPthread(const BuildRequest& spec, const BuildInputs& inputs) {
+    return !inputs.stdlibDir.empty() || hasHeader(spec.runtimeHeaders, "trust/stack_check.hpp");
+}
+
+std::vector<std::string> manifestLinkOptions(const BuildRequest& spec, const BuildInputs& inputs) {
+    std::vector<std::string> options = inputs.linkPlan.linkOptions;
+    if (manifestNeedsPthread(spec, inputs) && std::find(options.begin(), options.end(), "-pthread") == options.end()) {
+        options.push_back("-pthread");
+    }
+    return options;
+}
+
+} // namespace
+
 std::string composePkgConfig(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs) {
+    const fs::path buildDir = fs::absolute(spec.cpptPath.parent_path()).lexically_normal();
+    const std::optional<fs::path> archive = manifestArchive(spec);
     std::string pc;
-    pc += "prefix=.\n";
-    pc += "includedir=${prefix}\n";
+    pc += "prefix=" + buildDir.generic_string() + "\n";
     pc += "Name: " + std::string(name) + "\n";
     pc += "Description: Generated by TrustLang\n";
     pc += "Version: " + std::string(TRUST_VERSION) + "\n";
     pc += "Libs:";
+    if (archive.has_value()) {
+        pc += " -L" + archive->parent_path().generic_string() + " -l" + archiveLinkName(*archive);
+    }
     for (const std::string& lib : externalLinkLibs(spec, inputs)) {
         pc += " " + lib;
     }
+    for (const std::string& opt : manifestLinkOptions(spec, inputs)) {
+        pc += " " + opt;
+    }
     pc += "\n";
     pc += "Cflags:";
-    // Целевой стандарт C++ — потребитель обязан собираться под него (R37/R47): рантайм-заголовки
+    // Целевой стандарт C++ — потребитель обязан собираться под него ([target.facts-owner]/[target.executability]): рантайм-заголовки
     // TrustLang невыразимы ниже (`BuildRequest::cppStandard` из целевого контракта).
     if (!spec.cppStandard.empty()) {
         pc += " -std=" + spec.cppStandard;
     }
-    for (const std::string& inc : spec.includeDirs) {
+    for (const std::string& inc : manifestIncludeDirs(spec, inputs)) {
         pc += " -I" + inc;
-    }
-    for (const std::string& inc : inputs.linkPlan.includes) {
-        pc += " -I" + inc;
-    }
-    for (const std::string& opt : inputs.linkPlan.linkOptions) {
-        pc += " " + opt;
     }
     pc += "\n";
     return pc;
 }
 
 std::string composeCmakeExport(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs) {
+    const std::optional<fs::path> archive = manifestArchive(spec);
+    const std::string n(name);
     std::string cm;
     cm += "cmake_minimum_required(VERSION 3.16)\n";
-    cm += "add_library(" + std::string(name) + " INTERFACE)\n";
-    cm += "target_include_directories(" + std::string(name) + " INTERFACE ${CMAKE_CURRENT_LIST_DIR}";
-    for (const std::string& inc : spec.includeDirs) {
-        cm += " " + inc;
+    if (archive.has_value()) {
+        const std::string ext = archive->extension().string();
+        const bool shared = ext == ".so" || ext == ".dylib";
+        cm += "add_library(" + n + (shared ? " SHARED IMPORTED)\n" : " STATIC IMPORTED)\n");
+        cm += "set_target_properties(" + n + " PROPERTIES IMPORTED_LOCATION \"" + archive->generic_string() + "\")\n";
+        if (!shared) {
+            cm += "set_target_properties(" + n + " PROPERTIES IMPORTED_LINK_INTERFACE_LANGUAGES \"CXX\")\n";
+        }
+    } else {
+        cm += "add_library(" + n + " INTERFACE)\n";
     }
-    for (const std::string& inc : inputs.linkPlan.includes) {
-        cm += " " + inc;
+    cm += "target_include_directories(" + n + " INTERFACE ${CMAKE_CURRENT_LIST_DIR}";
+    for (const std::string& inc : manifestIncludeDirs(spec, inputs)) {
+        cm += " \"" + inc + "\"";
     }
     cm += ")\n";
     // Требование целевого стандарта C++ (c++NN -> cxx_std_NN): рантайм-заголовки TrustLang
-    // невыразимы ниже (R37/R47). Пустое значение стандарта -> строка не эмитится.
+    // невыразимы ниже ([target.facts-owner]/[target.executability]). Пустое значение стандарта -> строка не эмитится.
     if (spec.cppStandard.rfind("c++", 0) == 0) {
-        cm += "target_compile_features(" + std::string(name) + " INTERFACE cxx_std_" + spec.cppStandard.substr(3) + ")\n";
+        cm += "target_compile_features(" + n + " INTERFACE cxx_std_" + spec.cppStandard.substr(3) + ")\n";
     }
-    cm += "target_link_libraries(" + std::string(name) + " INTERFACE";
+    const bool needsPthread = manifestNeedsPthread(spec, inputs);
+    if (needsPthread) {
+        cm += "find_package(Threads REQUIRED)\n";
+    }
+    cm += "target_link_libraries(" + n + " INTERFACE";
     for (const std::string& lib : externalLinkLibs(spec, inputs)) {
         cm += " " + lib;
     }
     for (const std::string& opt : inputs.linkPlan.linkOptions) {
         cm += " " + opt;
+    }
+    if (needsPthread && std::find(inputs.linkPlan.linkOptions.begin(), inputs.linkPlan.linkOptions.end(), "-pthread") == inputs.linkPlan.linkOptions.end()) {
+        cm += " Threads::Threads";
     }
     cm += ")\n";
     return cm;
@@ -643,28 +718,30 @@ std::string composeCmakeExport(std::string_view name, const BuildRequest& spec, 
 
 std::string composeMesonExport(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs) {
     const std::string n(name);
+    const std::optional<fs::path> archive = manifestArchive(spec);
     std::string ms;
-    // Требование целевого стандарта C++ (R37/R47): рантайм-заголовки TrustLang невыразимы ниже.
+    // Требование целевого стандарта C++ ([target.facts-owner]/[target.executability]): рантайм-заголовки TrustLang невыразимы ниже.
     if (!spec.cppStandard.empty()) {
         ms += "project('" + n + "', 'cpp', default_options: ['cpp_std=" + spec.cppStandard + "'])\n";
     } else {
         ms += "project('" + n + "', 'cpp')\n";
     }
     ms += n + "_inc = include_directories('.'";
-    for (const std::string& inc : spec.includeDirs) {
-        ms += ", '" + inc + "'";
-    }
-    for (const std::string& inc : inputs.linkPlan.includes) {
+    for (const std::string& inc : manifestIncludeDirs(spec, inputs)) {
         ms += ", '" + inc + "'";
     }
     ms += ")\n";
     ms += n + "_dep = declare_dependency(\n  include_directories: " + n + "_inc,\n  link_args: [";
     bool first = true;
+    if (archive.has_value()) {
+        ms += "'" + archive->generic_string() + "'";
+        first = false;
+    }
     for (const std::string& lib : externalLinkLibs(spec, inputs)) {
         ms += (first ? "" : ", ") + std::string("'") + lib + "'";
         first = false;
     }
-    for (const std::string& opt : inputs.linkPlan.linkOptions) {
+    for (const std::string& opt : manifestLinkOptions(spec, inputs)) {
         ms += (first ? "" : ", ") + std::string("'") + opt + "'";
         first = false;
     }

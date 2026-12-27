@@ -9,6 +9,6 @@
 
 //--- main.src
 \missing();
-@main():Int32 := { @return 0; };
+@main():Int32 := { return 0; };
 
 # CHECK: fatal: Module

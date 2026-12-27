@@ -6,10 +6,10 @@
 # присваивание, аргумент, возврат. Общий control block -> ОДИН замок на объект, динамический
 # тип объекта не срезается.
 \std();
-Base ::= :Class{ @[virtual@] k(): Int32 := { @return 0; }; };
-Der  ::= :Base{ @[override@] k(): Int32 := { @return 9; }; };
-mk(): @[reftype("shared", AccessMutex)@] Base := { @return Der(); };
-take(b: @[reftype("shared", AccessMutex)@] Base): Int32 := { @return (*b).k(); };
+Base ::= :Class{ @[virtual@] k(): Int32 := { return 0; }; };
+Der  ::= :Base{ @[override@] k(): Int32 := { return 9; }; };
+mk(): @[reftype("shared", AccessMutex)@] Base := { return Der(); };
+take(b: @[reftype("shared", AccessMutex)@] Base): Int32 := { return (*b).k(); };
 @main(): Int32 := {
     d : @[reftype("shared", "AccessMutex")@] Der := Der();
     b : @[reftype("shared", "AccessMutex")@] Base := d;      # init-upcast
@@ -19,7 +19,7 @@ take(b: @[reftype("shared", AccessMutex)@] Base): Int32 := { @return (*b).k(); }
     @print("arg={}\n", take(d));                             # arg-upcast
     r := mk();                                                # return-upcast (значение -> shared<Base>)
     @print("ret={}\n", (*r).k());
-    @return 0;
+    return 0;
 };
 
 # эмиссия ковариантного upcast — прямая инициализация целевым типом обёртки:
