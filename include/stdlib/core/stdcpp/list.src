@@ -3,7 +3,6 @@
 # Модуль имени C++-заголовка `<list>`: интерфейс `std::list<T>` (точный алиас).
 \\builtin\string();
 @[include("<list>")@]
-@[cpp_std("c++11")@]
 std:: {
     <T, Alloc = :allocator<:T>> list ::- %std::list<T, Alloc> {
         :value_type ::- :T;

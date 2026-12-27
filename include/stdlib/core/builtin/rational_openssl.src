@@ -10,16 +10,12 @@
 
 @[include("@stdlib/builtin/rational_openssl.hpp")@]
 @[link("crypto")@]
-@[cpp_std("c++11")@]
 BigIntegerOssl ::- %openssl::BigInteger { };
 
 @[include("@stdlib/builtin/rational_openssl.hpp")@]
 @[link("crypto")@]
-@[cpp_std("c++11")@]
 RationalOssl ::- %openssl::Rational { };
 
-@[cpp_std("c++11")@]
 BigInteger ::- TBigInteger<:BigIntegerOssl> { };
-@[cpp_std("c++11")@]
 Rational ::- TRational<:RationalOssl> { };
 

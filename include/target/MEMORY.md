@@ -115,6 +115,10 @@
   дефолт `kDefaultCppStandard` = `cppStandardSpelling(kDefaultCppStandardLevel)` (не дублируется).
   `TargetContract::cppStandardLevel()/supportsCppStandard()` — предикаты. Опция драйвера `--cpp-standard`
   заполняет `TargetInfo` (`target_options.hpp`, FAULT при неизвестном).
+  **База (floor) — минимальный уровень таблицы (`c++11`):** ниже неё целевой стандарт не опускается
+  (`--cpp-standard` валидирует уровни таблицы), поэтому требование ≤ базы вакуумно (`supportsCppStandard(Cpp11)`
+  всегда истинно) и в `.src` не указывается; отсутствие `@[cpp_std@]`/окна = «нет требований выше базы».
+  Явный `@[cpp_std("c++11")]` осмыслен только как понижение унаследованного требования.
 - **⚠ Версии стандарта хардкодятся ТОЛЬКО для генератора ([fact.owner]/[target.facts-owner]):** каталог «генерируемая конструкция →
   мин. стандарт» — `target/cpp_features.hpp` (`CppFeature`, ЕДИНСТВЕННЫЙ источник). Требования
   стандарта у ВСЕГО ОСТАЛЬНОГО (заголовки/модули/библиотеки) объявляются ТОЛЬКО в `.src` соответствующих
@@ -134,9 +138,14 @@
   и точки чтения атрибута: `TypeIncludeCollector::collectInclude`, `ScopeIntegrationGuard`, `namespace_scope`
   (per-scope), `class_decl_analyzer`/`type_decl_analyzer`). Явный `@[cpp_std@]` объявления ПЕРЕБИВАЕТ; при его
   отсутствии окно ВЫВОДИТСЯ из `@[include@]` (`effectiveDeclStdWindow`) — дублирование `@[include@]+@[cpp_std@]`
-  не нужно. Проверка `@[cpp_std@]` ТИПА — ТОЛЬКО при использовании: на интерфейсном проходе
-  (`EmitModeState::interfaceEmit`, header-проход `generateHeaderToFile`) НЕ выполняется, иначе ре-экспорт
-  c++20-типа (`\std();` с `Iterator`/`AsyncTask`) отвергал бы программу под младшим стандартом ([target.facts-owner]).
+  не нужно. **Распространение с области** (`ast::term_to_ast::propagateScopeStdAttributes`) учитывает И
+  `cpp_std`, И include-окно области (`effectiveDeclStdWindow`): собственное окно объявления (любое из двух)
+  не перезаписывается унаследованным; глобальная область `:: { ... }` — штатный носитель scope-атрибута для
+  свободных функций/операторов глобального уровня. Проверка `@[cpp_std@]` — на сайте вызова функции/оператора
+  (`representation_checks`, включая операторный `CallSelection`) и при использовании ТИПА — ТОЛЬКО при
+  использовании: на интерфейсном проходе (`EmitModeState::interfaceEmit`, header-проход `generateHeaderToFile`)
+  НЕ выполняется, иначе ре-экспорт c++20-типа (`\std();` с `Iterator`/`AsyncTask`) отвергал бы программу под
+  младшим стандартом ([target.facts-owner]).
 
 ## Decisions
 

@@ -7,7 +7,6 @@
 # этих имён (импортируется всеми ассоциативными моделями — второе объявление недопустимо).
 \\builtin\string();
 @[include("@trust/container_support.hpp")@]
-@[cpp_std("c++11")@]
 std:: {
     <T> less ::- %std::less<T> { };
     <T> hash ::- %std::hash<T> { };

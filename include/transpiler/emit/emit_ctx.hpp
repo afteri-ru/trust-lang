@@ -266,6 +266,10 @@ class CppEmitContext {
         m_captureTarget.reset();
     }
 
+    /// Сбросить хвост вывода к метке `mark`, если после неё напечатаны только пробельные
+    /// символы (пустая namespace-обёртка/«сиротский» отступ без объявлений).
+    void discardWhitespaceOnly(MapperFile file, std::size_t mark);
+
     /// Направить последующие `append`(в `file`) в HOST-POSTLUDE-секцию выходного файла (эмитится
     /// ПОСЛЕ тела, после всех `namespace`). `nullopt` — обычный режим. Нужно для `std::formatter<T>` и
     /// out-of-line кода для типа, объявленного внутри `namespace` (специализация обязана быть глобальной).

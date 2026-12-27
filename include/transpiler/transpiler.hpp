@@ -28,7 +28,7 @@
 namespace trust {
 
 /// Поведенческие режимы кодогена (владелец флагов — `transpiler`). ЕДИНСТВЕННАЯ точка разрешения
-/// `-foverflow-check`/`-fcomments`/`-Wbacktrace` из `Options`: потребители (кодоген, стадии
+/// `-foverflow-check`/`-fcomments`/`-Wbacktrace`/`-fmacro-isolation` из `Options`: потребители (кодоген, стадии
 /// бэкенда) получают значения ДАННЫМИ ([backend.no-reanalysis]), а не читают `diag::Options` сами.
 [[nodiscard]] analysis::BehavioralModes codegenModes(analysis::BehavioralModes modes, const Options& opts);
 

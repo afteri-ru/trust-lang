@@ -33,6 +33,7 @@ inline std::string applyBehavioralFlags(Options& opts, const ParseResult& result
     }
     opts.setEnabledByName(diag::flag_id::kComments, result.opts.comments);
     opts.setEnabledByName(diag::flag_id::kOverflowCheck, result.opts.overflow_check);
+    opts.setEnabledByName(diag::flag_id::kMacroIsolation, result.opts.macro_isolation);
     opts.setEnabledByName(diag::flag_id::kRuntimeTypeInfo, result.opts.runtime_type_info);
     opts.setEnabledByName(diag::flag_id::kMethodTables, result.opts.method_tables);
     opts.setEnabledByName(diag::flag_id::kReflection, result.opts.reflection);

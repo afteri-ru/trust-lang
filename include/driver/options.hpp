@@ -184,6 +184,10 @@ struct PipelineOpts {
     bool comments = true;
     /// `-foverflow-check`/`-fno-overflow-check`: детекция знакового переполнения (+,-,* и +=,-=,*=).
     bool overflow_check = true;
+    /// `-fmacro-isolation`/`-fno-macro-isolation`: изоляция генерируемого C++ от C/C++-макросов
+    /// `@[include]`-заголовков (`#pragma push_macro`/`#undef`); выключение позволяет макросам
+    /// заголовков применяться к генерируемому коду.
+    bool macro_isolation = true;
     /// `-fruntime-type-info`/`-fno-runtime-type-info`: использовать рантайм-идентичность типа для
     /// динамических проверок (`~`); выключено — динамическая форма = ошибка компиляции.
     bool runtime_type_info = true;

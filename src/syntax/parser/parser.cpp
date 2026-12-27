@@ -1053,6 +1053,16 @@ void Parser::reportMoveDiscardOnly(const TermPtr& rhsName) {
     m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxOnly, rhsName->m_mapperRange);
 }
 
+void Parser::reportTypeArgNoSigil(const TermPtr& name) {
+    EXPECT(name && "reportTypeArgNoSigil: null type argument");
+    const std::string text(name->getText());
+    DiagnosticEntry* entry = m_ctx.diag().report(Severity::Warning, name->m_mapperRange, syntax::DiagId::TypeArgNoSigil,
+                                                 "type argument '{}' without type sigil ':' - use ':{}'", text, text);
+    if (entry != nullptr && !name->m_mapperRange.isInvalid()) {
+        m_ctx.diag().fixit(entry, name->m_mapperRange, ":" + text);
+    }
+}
+
 void Parser::reportBitwisePrefixOperator(const TermPtr& op) {
     EXPECT(op && "reportBitwisePrefixOperator: null operator");
     if (op->getText() == spell::kBitNot) {

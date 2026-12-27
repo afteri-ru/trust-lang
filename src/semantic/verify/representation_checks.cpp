@@ -176,6 +176,12 @@ class RepresentationChecker {
             visitCallExpr(static_cast<const CallExpr&>(node));
         } else if (node.kind() == ParserToken::Kind::ArrayInit) {
             visitArrayInit(static_cast<const DictLiteralNode&>(node));
+        } else if (node.is<Binary>()) {
+            checkOperatorCallStd(node, ast::callSiteOf(static_cast<const Binary&>(node)));
+            visitChildren(node);
+        } else if (node.is<RefTakeExpr>()) {
+            checkOperatorCallStd(node, ast::callSiteOf(static_cast<const RefTakeExpr&>(node)));
+            visitChildren(node);
         } else {
             visitChildren(node);
         }
@@ -214,6 +220,28 @@ class RepresentationChecker {
                 m_ctx.diag().reportError(semantic::ErrorId::SemanticCppStandardRemoved, range, what, cppStandardSpelling(*window.removed),
                                          m_ctx.target().targetInfo().cpp_standard);
             }
+        }
+    }
+
+    /// Требование стандарта у ОПЕРАТОРА, выбранного в сайте вызова (`CallSelection`): операторные
+    /// формы (`Binary`/`RefTakeExpr`/operator-form `CallExpr`) не идут через именованный путь
+    /// `visitCallExpr`/`visitMemberAccess`; проверяем эффективное окно объявления оператора.
+    void checkOperatorCallStd(const AstNodeBase& siteNode, const ast::CallSiteView& site) {
+        if (!isOperatorCall(site.selection().axes())) {
+            return;
+        }
+        const DeclId callee = site.selection().callee();
+        if (!callee.isValid()) {
+            return;
+        }
+        const AstNodeBase* declNode = m_ctx.declNodes().find(callee);
+        if (declNode == nullptr || !declNode->is<FuncDecl>()) {
+            return;
+        }
+        const FuncDecl& fn = *declNode->as<FuncDecl>();
+        const CppStdWindow window = declaredWindowOf(fn);
+        if (!window.empty()) {
+            checkDeclaredWindow(siteNode.range(), requiredText(fn), window);
         }
     }
 
@@ -714,6 +742,7 @@ class RepresentationChecker {
 
     void visitCallExpr(const CallExpr& call) {
         checkIntrinsicAssert(call);
+        checkOperatorCallStd(call, ast::callSiteOf(call));
         if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
             const BuiltinOp* printBuiltin = m_ctx.readTypes().callables().builtinOpOf(ast::callSiteOf(call).callee());
             if (printBuiltin != nullptr && printBuiltin->runtime().has_value() &&

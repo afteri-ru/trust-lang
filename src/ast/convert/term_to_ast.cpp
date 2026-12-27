@@ -7,6 +7,8 @@
 #include "ast/ast_nodes.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_args.hpp"
+#include "target/cpp_include.hpp"
+#include "target/cpp_standard.hpp"
 #include "ast/nodes/attr_parser.hpp"
 #include "syntax/check_area.hpp"
 #include "ast/ident_name.hpp"
@@ -575,10 +577,28 @@ namespace {
     return isDeclKindForDocs(k) || isTypeDeclKind(k);
 }
 
-// Распространение `@[cpp_std(...)@]` ОБЛАСТИ на объявления БЕЗ собственного атрибута (локальный
-// приоритет: собственный атрибут не перезаписывается). Вложенные области наследуют требование
-// и переопределяют своим. Единая точка ([fact.owner]/[fact.single-derivation]): кодоген читает требование с самого объявления.
-void propagateScopeCppStd(AttrId cppStdId, const std::vector<AstNodePtr>& body, const std::vector<std::string>* inherited) {
+/// Аргументы `cpp_std` собственного окна узла (явный `@[cpp_std@]` ПЕРЕБИВАЕТ; иначе окно
+/// выводится из `@[include("hdr","c++NN")]` через `effectiveDeclStdWindow`). Пусто — своего
+/// требования нет (унаследованное окно области к нему применимо).
+[[nodiscard]] std::vector<std::string> ownCppStdArgs(const AstNodeAttr& node, AttrId cppStdId, std::optional<AttrId> includeId) {
+    const std::vector<std::string>* cppStdArgs = node.has_attr(cppStdId) ? node.attr_args(cppStdId) : nullptr;
+    const std::vector<std::string>* includeArgs = (includeId.has_value() && node.has_attr(*includeId)) ? node.attr_args(*includeId) : nullptr;
+    const CppStdWindow window = effectiveDeclStdWindow(cppStdArgs, includeArgs);
+    std::vector<std::string> args;
+    if (window.min.has_value()) {
+        args.emplace_back(cppStandardSpelling(*window.min));
+        if (window.removed.has_value()) {
+            args.emplace_back(cppStandardSpelling(*window.removed));
+        }
+    }
+    return args;
+}
+
+// Распространение `@[cpp_std(...)@]` ОБЛАСТИ на объявления БЕЗ собственного требования (локальный
+// приоритет: собственный `cpp_std` ИЛИ собственное include-окно не перезаписывается). Вложенные
+// области наследуют требование и переопределяют своим. Единая точка ([fact.owner]/[fact.single-derivation]):
+// кодоген/семантика читают требование с самого объявления.
+void propagateScopeCppStd(AttrId cppStdId, std::optional<AttrId> includeId, const std::vector<AstNodePtr>& body, const std::vector<std::string>* inherited) {
     for (const AstNodePtr& node : body) {
         if (!node) {
             continue;
@@ -589,11 +609,18 @@ void propagateScopeCppStd(AttrId cppStdId, const std::vector<AstNodePtr>& body, 
         }
         if (node->kind() == ParserToken::Kind::ScopeBlock) {
             const auto& scope = static_cast<const ScopeBlock&>(*node);
-            const std::vector<std::string>* own = attr_node->has_attr(cppStdId) ? attr_node->attr_args(cppStdId) : nullptr;
-            propagateScopeCppStd(cppStdId, scope.m_body, own != nullptr ? own : inherited);
+            const std::vector<std::string> own = ownCppStdArgs(*attr_node, cppStdId, includeId);
+            propagateScopeCppStd(cppStdId, includeId, scope.m_body, own.empty() ? inherited : &own);
             continue;
         }
-        if (inherited != nullptr && !attr_node->has_attr(cppStdId) && isCppStdCarrierKind(node->kind())) {
+        if (!isCppStdCarrierKind(node->kind())) {
+            continue;
+        }
+        // Собственный маркер (`cpp_std`) или собственное include-окно — перекрывает унаследованное.
+        if (attr_node->has_attr(cppStdId) || !ownCppStdArgs(*attr_node, cppStdId, includeId).empty()) {
+            continue;
+        }
+        if (inherited != nullptr) {
             attr_node->addAttr(cppStdId, /*manual=*/false);
             attr_node->setAttrArgs(cppStdId, *inherited);
         }
@@ -608,7 +635,8 @@ void propagateScopeCppStd(AttrId cppStdId, const std::vector<AstNodePtr>& body, 
 // иначе scope-level `@[cpp_std@]` перед областью имён не действует на её объявления.
 void propagateScopeStdAttributes(ConvertServices& ctx, std::vector<AstNodePtr>& body) {
     if (const std::optional<AttrId> cppStdId = ctx.attrs().lookup(attr::CppStd); cppStdId.has_value()) {
-        propagateScopeCppStd(*cppStdId, body, nullptr);
+        const std::optional<AttrId> includeId = ctx.attrs().lookup(attr::Include);
+        propagateScopeCppStd(*cppStdId, includeId, body, nullptr);
     }
 }
 

@@ -2,7 +2,7 @@
 
 > scope: include/transpiler (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-23
+> last_reviewed: 2026-12-27
 > review_period: 30
 
 ## Architecture
@@ -111,14 +111,19 @@ host не зависит от наличия C++-плагина). Загрузк
 - **⚠ Автоспециализация импортированного `std::hash<T>`:** для trust-record с const-методом `hash(): UInt64` (top-level namespace) кодоген эмитит `namespace std { template <> struct hash<Cpp> { size_t operator()(const Cpp&) const { return value.hash(); } }; }` — дефолтный `Hash = std::hash<K>` в `unordered_map`/`OrderedMap` работает без ручной C++-специализации. Граница native-вызова `shared`: `std::shared_ptr<T>` передаётся напрямую (без адаптера).
 
 - **⚠ C-макросы и генерируемые имена (scoped guard):** `MacroGuard` включается ТОЛЬКО при
-  внешнем `@[include]` (не `@trust/`/`@stdlib/`) и собирает ВСЕ эмитируемые trust-идентификаторы
+  внешнем `@[include]` (не `@trust/`/`@stdlib/`) и при `-fmacro-isolation` (default ON;
+  `-fno-macro-isolation` отключает сбор имён, эмиссию pragma и диагностику) и собирает ВСЕ
+  эмитируемые trust-идентификаторы
   (top-level объявления, поля, методы, enum-члены, локальные переменные, параметры); исключены
   нативные импорты (их имя — внешний ABI) и `EmbedExpr`. Имя объявления берётся ЕДИНЫМ аксессором
   `declaredNameOf`/`isDeclarationNodeKind` (`ast/decl_name.hpp`) — включая `TypeDecl`
-  (`Name ::= :Class/Struct/Enum/alias`), чей LHS не является обходимым ребром Binary. Эмиссия: `#pragma push_macro`+`#undef` в начале,
-  `#pragma pop_macro` в конце `.cppt`/`.hppt`; вокруг `{% ... %}` — точечный pop/push только для
-  пересекающихся имён (`emitEmbedText`) — исходное макроокружение C++ сохраняется. Диагностика —
-  `-Wcpp-macro-isolation` (Warning, `=error`/`=ignore`).
+  (`Name ::= :Class/Struct/Enum/alias`), чей LHS не является обходимым ребром Binary. Эмиссия:
+  каждый pragma-блок обёрнут в `#if defined(__clang__) || defined(__GNUC__) || defined(_MSC_VER)`
+  (на неподдерживаемом компиляторе блок не эмитится вовсе, чтобы не было `#undef` без восстановления):
+  `#pragma push_macro`+`#undef` в начале и `#pragma pop_macro` в конце `.cppt`/`.hppt`; вокруг
+  `{% ... %}` — точечный pop/push только для пересекающихся имён (`emitEmbedText`) — исходное
+  макроокружение C++ сохраняется. Диагностика — `-Wcpp-macro-isolation` (Warning,
+  `=error`/`=ignore`), текст указывает `-fno-macro-isolation`.
 - **⚠ `_` в позиции значения (none-литерал):** `emitValueForTarget` эмитит `std::nullopt`
   (`Optional`) либо `T{}`-пустую обёртку (`shared`/`weak`/`unique`); `emitJumpValue` для `Void`/
   неизвестного возврата — `return;`, для обёрток — через `emitValueForTarget`.

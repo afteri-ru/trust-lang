@@ -280,9 +280,9 @@
 ## the operators `|^| v |^|` / `|*| v |*|`; outside `@[coroutine@]` the analyzer reports an error.
 @@ coroutine @@ @[coroutine@] @@@@;
 
-## The `@[comptime@]` attribute in the keyword form `constexpr` (for a familiar spelling).
-## `[cond] constexpr --> { ... };` expands to `[cond] @[comptime@] --> { ... };`.
+## Keyword alias of the `@[comptime@]` attribute: `[ cond ] constexpr -->` == `[ cond ] @[comptime@] -->`.
 @@ constexpr @@ @[comptime@] @@@@;
+@@ if constexpr ($...) @@  [@$... ] @[comptime@] --> @@@@;
 ## Compile branch by TIME OF EVALUATION (C++ `if consteval`): no condition - the branch runs when the
 ## current context is compile-time. The "no condition" marker is `_` (`:None`).
 ## `if consteval { A } else { B };` → `@_CHECK_AREA_(function); [ _ ] @[comptime@] --> { A }, [...] --> { B };` (C++23).

@@ -41,6 +41,7 @@ enum class DriverOptId {
     EmitMeson,
     Comments,
     OverflowCheck,
+    MacroIsolation,
     ErrorLimit,
     DiagnosticsFormat,
     SourceMap,
@@ -186,6 +187,14 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
         if (const auto v = parseBoolFlagValue(value)) {
             opts.overflow_check = *v;
             note(*v ? "-foverflow-check" : "-fno-overflow-check");
+        } else {
+            return false;
+        }
+        break;
+    case DriverOptId::MacroIsolation:
+        if (const auto v = parseBoolFlagValue(value)) {
+            opts.macro_isolation = *v;
+            note(*v ? "-fmacro-isolation" : "-fno-macro-isolation");
         } else {
             return false;
         }
@@ -461,6 +470,11 @@ std::vector<DriverOption> buildTrustTable() {
          "Detect signed integer overflow in arithmetic (+,-,* and +=,-=,*=) and throw std::runtime_error at "
          "runtime (default: on). Behavioral flag, not a diagnostic: -foverflow-check/-fno-overflow-check. "
          "Unsigned integers, BigInteger/Rational, '/'/'//' and bitwise ops are not checked.",
+         CliCategory::CompileModel},
+        {int(DriverOptId::MacroIsolation), "macro-isolation", "", CliOpt::Flag, "",
+         "Isolate generated C++ from C/C++ macros of @[include] headers with #pragma push_macro/#undef "
+         "(default: on). Disable to let include macros apply to generated code and keep the macro environment "
+         "unchanged: -fmacro-isolation/-fno-macro-isolation",
          CliCategory::CompileModel},
         {int(DriverOptId::ErrorLimit), "error-limit", "", CliOpt::Value, "N",
          "Maximum number of errors before compilation stops (0 = no limit; default: 20). Behavioral option, "

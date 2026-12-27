@@ -5,7 +5,6 @@
 # a user record key needs a std::hash specialization. `sort_keys()` needs `operator<` on K.
 \\builtin\vector();
 @[include("@stdlib/builtin/ordered_map.hpp")@]
-@[cpp_std("c++11")@]
 @[container@]
 <K,V> OrderedMap ::- %trust::OrderedMap<K,V> {
     .size(): UInt64 := ...;

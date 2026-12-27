@@ -322,9 +322,13 @@ TypeId MethodCallTyper::resolveInstanceMethodFacts(CallExpr& call, const AstNode
         // МЕТОД - НАБОР сигнатур (перегрузки). Эффективные сигнатуры строит ЕДИНЫЙ примитив слоя types.
         const TypeId canonicalObj = read.store().desugaredTypeId(receiverType);
         if (const auto instance = read.store().instanceOf(canonicalObj); instance.has_value()) {
-            const auto tmplMethods = read.methods().findMethodInfo(instance->templateOf, mnameStr);
-            EXPECT(tmplMethods.has_value() && tmplMethods->entries.size() == methodInfo.entries.size() &&
-                   "method set of a record template instance must be declared on its template");
+            // Члены НЕЯВНОЙ инстанциации — те же объявления шаблона ([fact.owner]); явная полная
+            // специализация владеет собственным составом членов (`materializeRecordInstanceMembers`).
+            if (read.store().recordSpecializationKind(canonicalObj) != TemplateSpecializationKind::kExplicitSpecialization) {
+                const auto tmplMethods = read.methods().findMethodInfo(instance->templateOf, mnameStr);
+                EXPECT(tmplMethods.has_value() && tmplMethods->entries.size() == methodInfo.entries.size() &&
+                       "method set of a record template instance must be declared on its template");
+            }
         }
         sigs = effectiveMethodSignatures(reg, memberView, methodInfo);
         // Shape-зависимые tensor-методы ([call.single-entity-and-axes]: запись `Callable` с `signatureDependent`): конкретную

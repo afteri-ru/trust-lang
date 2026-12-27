@@ -10,7 +10,6 @@
 # Loaded explicitly via `\exceptions();` (or the umbrella `\std();`).
 
 @[include("<stdexcept>")@]
-@[cpp_std("c++11")@]
 Exception = %std::exception {
     # Текст исключения (`std::exception::what`). Виртуальный контракт нативной базы
     # объявляется явно (`@[virtual@]`) — иначе `@[override@] what()` в trust-наследнике отвергается.
@@ -25,7 +24,6 @@ Exception = %std::exception {
 # Оператор `%| x |%` (DSL `throw`) бросает значение КАК ЕСТЬ (нативный тип, без обёртки):
 # базовый тип сохраняется, поэтому `catch(e:Error)` даёт `.message()`/`.code()`.
 @[include("@stdlib/error.hpp")@]
-@[cpp_std("c++11")@]
 Error = %trust::Error {
     # Текст ошибки (`std::runtime_error::what`; база — `:Exception`/`:std::exception`).
     @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := %what ...;

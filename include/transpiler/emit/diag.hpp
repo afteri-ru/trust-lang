@@ -18,7 +18,7 @@
       "Subscript '[]' lowers to the native unchecked C++ 'operator[]'; bind '_getitem_' to a checked accessor or acknowledge it with '@[inbounds@]'", WG_None) \
     M(CppMacroIsolation, "cpp-macro-isolation", Warning,                                                                                                       \
       "Generated C++ isolates TrustLang identifiers from C/C++ macros of @[include] headers (push_macro/#undef, restored around raw C++ blocks and "           \
-      "after the generated header); rename a colliding macro or identifier to avoid the conflict",                                                             \
+      "after the generated header); disable with -fno-macro-isolation to let include macros apply to generated code",                                          \
       WG_None)
 
 TRUST_DIAG_SET(trust::transpiler, DiagId, TRANSPILER_DIAG_LIST)
@@ -34,10 +34,12 @@ TRUST_DIAG_SET(trust::transpiler, DiagId, TRANSPILER_DIAG_LIST)
 // Полный список флагов транспилятора (для генерации enum/desc через TRUST_FLAG_SET).
 // Comments включён в enum, но НЕ управляется через -W — только через -fcomments/-fno-comments
 // (регистрируется отдельно через addFlagNonw; см. registrar в transpiler.cpp).
-#define TRANSPILER_FLAG_LIST(M)                                                                                       \
-    M(Comments, diag::flag_id::kComments, "", DiagGroup::Codegen, "Emit documentation comments in the generated C++") \
-    M(OverflowCheck, diag::flag_id::kOverflowCheck, "", DiagGroup::Codegen,                                           \
-      "Detect signed integer overflow in arithmetic (+,-,*,+=,-=,*=) and throw std::runtime_error")                   \
+#define TRANSPILER_FLAG_LIST(M)                                                                                                                   \
+    M(Comments, diag::flag_id::kComments, "", DiagGroup::Codegen, "Emit documentation comments in the generated C++")                             \
+    M(OverflowCheck, diag::flag_id::kOverflowCheck, "", DiagGroup::Codegen,                                                                       \
+      "Detect signed integer overflow in arithmetic (+,-,*,+=,-=,*=) and throw std::runtime_error")                                               \
+    M(MacroIsolation, diag::flag_id::kMacroIsolation, "", DiagGroup::Codegen,                                                                     \
+      "Isolate generated C++ from C/C++ macros of @[include] headers (push_macro/#undef); disable to let include macros apply to generated code") \
     TRANSPILER_W_FLAG_LIST(M)
 
 TRUST_FLAG_SET(trust::transpiler, FlagKind, TRANSPILER_FLAG_LIST)

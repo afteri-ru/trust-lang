@@ -1,0 +1,22 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/macro_guard_fb.hpp $TD/
+# RUN: %trust --emit-cpp --temp-dir $TD/on -I$TD %s > %t.on 2>&1 && %FileCheck %s --check-prefix=ON <%t.on
+# RUN: %trust --emit-cpp -fno-macro-isolation --temp-dir $TD/off -I$TD %s > %t.off 2>&1 && %FileCheck %s --check-prefix=OFF <%t.off
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/macro_guard_fb.hpp $TD/ && %trust -q --temp-dir $TD/co -I$TD -c %s -o $TD/out.o > $TD/co.log 2>&1'
+#
+# Macro-isolation: по умолчанию включена (-fmacro-isolation) и обёрнута проверкой поддержки
+# компилятора (GCC/Clang/MSVC); -fno-macro-isolation отключает pragma-блоки и предупреждение.
+\std();
+@[include("macro_guard_fb.hpp")@]
+MY_CONST^ : Int32 := 7;
+@main(): Int32 := { return MY_CONST - 7; };
+
+# ON: warning: generated C++ isolates
+# ON: use -fno-macro-isolation
+# ON: #if defined(__clang__) || defined(__GNUC__) || defined(_MSC_VER)
+# ON: #pragma push_macro("MY_CONST")
+# ON: #undef MY_CONST
+# ON: #endif
+# ON: #pragma pop_macro("MY_CONST")
+# OFF-NOT: #pragma push_macro
+# OFF-NOT: #pragma pop_macro
+# OFF-NOT: warning: generated C++ isolates

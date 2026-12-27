@@ -1,7 +1,7 @@
 ---
-title: Playground and example code
+title: Песочница и примеры кода
 tags: [getting-started]
-linkTitle: Playground
+linkTitle: Песочница
 menu: main
 weight: 25
 ---

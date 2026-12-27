@@ -3,7 +3,6 @@
 # Модуль имени C++-заголовка `<forward_list>`: интерфейс `std::forward_list<T>` (точный алиас).
 \\builtin\string();
 @[include("<forward_list>")@]
-@[cpp_std("c++11")@]
 std:: {
     @[container@]
     <T, Alloc = :allocator<:T>> forward_list ::- %std::forward_list<T, Alloc> {

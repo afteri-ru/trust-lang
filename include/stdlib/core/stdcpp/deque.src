@@ -3,7 +3,6 @@
 # Модуль имени C++-заголовка `<deque>`: интерфейс `std::deque<T>` (точный алиас).
 \\builtin\string();
 @[include("<deque>")@]
-@[cpp_std("c++11")@]
 std:: {
     <T, Alloc = :allocator<:T>> deque ::- %std::deque<T, Alloc> {
         :value_type ::- :T;

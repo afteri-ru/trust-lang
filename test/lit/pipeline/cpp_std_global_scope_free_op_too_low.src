@@ -1,0 +1,21 @@
+# RUN: %not %trust -q --cpp-standard=c++14 --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Стандарт для свободных функций/операторов глобального уровня задаётся атрибутом на глобальной
+# области `:: { ... }`: `@[cpp_std("c++17")] :: { ... }` распространяется на объявления области.
+# Вызов оператора под более низким целевым стандартом — ошибка (fail-closed).
+
+:Val ::= :Class{ v: Int32 := _; };
+
+@[cpp_std("c++17")@]
+:: {
+    _eq_(a: Val, b: Val): Bool := { return true; };
+};
+
+@main(): Int32 := {
+    a : Val := :Val(1);
+    b : Val := :Val(2);
+    if(a == b) { return 7; };
+    return 0;
+}
+
+# CHECK: error: _eq_ requires c++17 or newer, but the target C++ standard is c++14

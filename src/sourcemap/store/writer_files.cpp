@@ -4,6 +4,7 @@
 #include "utils/error.hpp"
 #include "utils/utils.hpp"
 
+#include <cstddef>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -214,6 +215,23 @@ bool SourceMapWriter::outputAppend(MapperFile idx, std::string_view text) {
     }
     auto& out = mutableFileEntry(idx);
     out.appendSource(text);
+    m_reader.reset();
+    return true;
+}
+
+bool SourceMapWriter::outputTruncate(MapperFile idx, std::size_t size) {
+    if (!idx.isOutput()) {
+        FAULT("FileIdx is an input file, not an output file");
+    }
+    const std::string_view current = outputBody(idx);
+    if (size > current.size()) {
+        return false;
+    }
+    if (size == current.size()) {
+        return true;
+    }
+    std::string truncated(current.substr(0, size));
+    mutableFileEntry(idx).setSource(std::move(truncated));
     m_reader.reset();
     return true;
 }

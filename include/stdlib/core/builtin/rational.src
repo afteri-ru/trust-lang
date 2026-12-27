@@ -8,19 +8,19 @@
 
 \\builtin\bignum();
 
-@[include("@stdlib/builtin/big_integer.hpp")@]
+@[include("@stdlib/builtin/big_integer.hpp", "c++17")@]
 @[include("@stdlib/builtin/rational.hpp")@]
 @[link("gmp")@]
-@[cpp_std("c++17")@]
 BigIntegerGmp ::- %trust::BigInteger { };
 
-@[include("@stdlib/builtin/rational.hpp")@]
+@[include("@stdlib/builtin/rational.hpp", "c++17")@]
 @[link("gmp")@]
-@[cpp_std("c++17")@]
 RationalGmp ::- %trust::Rational { };
 
+# Adoption-объявления без собственного include: стандарт задаёт глобальная область `:: { ... }`.
 @[cpp_std("c++17")@]
-BigInteger ::- TBigInteger<:BigIntegerGmp> { };
-@[cpp_std("c++17")@]
-Rational ::- TRational<:RationalGmp> { };
+:: {
+    BigInteger ::- TBigInteger<:BigIntegerGmp> { };
+    Rational ::- TRational<:RationalGmp> { };
+};
 

@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/emit
 > role: persistent-memory
-> last_reviewed: 2026-12-25
+> last_reviewed: 2026-12-27
 > review_period: 30
 
 ## Architecture
@@ -69,9 +69,13 @@
 - **⚠ Комбинаторы `|**|`/`|***|` — одна точка эмиссии:** `StmtEmitter::visit_When` печатает
   `co_await trust::when_all/when_any(std::move(a), ...)` (вид — `kind()`, операнды — `Sequence::m_body`);
   библиотечный `@stdlib/async/when.hpp` — точка замены реализации планировщиком.
-- **⚠ Поведенческие флаги кодогена приходят ДАННЫМИ:** `-foverflow-check`/`-fcomments`/`-Wbacktrace`
+- **⚠ Поведенческие флаги кодогена приходят ДАННЫМИ:** `-foverflow-check`/`-fcomments`/`-Wbacktrace`/`-fmacro-isolation`
   разрешает `transpiler::codegenModes` (единственная функция) в точке сборки прогона; `CppEmitContext`
   читает только `m_behavioral` и НЕ обращается к `diag::Options`/`FlagKind` ([backend.no-reanalysis]).
+- **⚠ Закрытие тела функции (`}`/`;`) НЕ печатает собственный `\n`:** перевод строки между членами
+  класса (`emitCppClass`) и out-of-line определениями (`emitOutOfLineMethods`) добавляет КОНТЕЙНЕР
+  (`ensureTrailingNewline`), а не `generateFuncDeclToFile` — иначе хвостовой док `///<` уходит на новую
+  строку, а вызывающие с собственным `\n` дают двойной перевод.
 - **⚠ Значение в слот контейнера — единая точка решения тега:** элемент контейнерного литерала с ОТКРЫТЫМ
   элементным типом (`Elem = Any`) проходит через `CppTranspiler::emitValueForTarget` (как var-init/assign/arg/
   return/элемент `Dict`/`d [@]= v`); конкретный элемент получает точный trust-тег, элемент-носитель

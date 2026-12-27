@@ -8,7 +8,6 @@
 \\builtin\vector();
 @[container@]
 @[include("@stdlib/builtin/range.hpp")@]
-@[cpp_std("c++11")@]
 <Elem:Arithmetics> Range = %trust::Range<Elem> {
     # Зеркало C++-интерфейса: элемент диапазона (`Range::value_type`) — единый протокол источников.
     :value_type ::- :Elem;

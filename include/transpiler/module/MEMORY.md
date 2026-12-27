@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/module
 > role: persistent-memory
-> last_reviewed: 2026-12-23
+> last_reviewed: 2026-12-27
 > review_period: 30
 
 ## Architecture
@@ -50,6 +50,10 @@
   Forward нужен, когда сигнатура члена ссылается на тип ниже в том же заголовке (`StrChar::toWide` →
   `StrWChar`); эмитится только для реализаций builtin с генерируемым классом; C++-имя forward'а выводится
   тем же кодеком, что и у определения (единый путь вывода C++-имени).
+- **⚠ Пустые namespace-обёртки не эмитятся:** проходы заголовка (`emitImportScope`) и
+  `emitNamespaceScope` открывают `namespace` только при непустом (непробельном) теле; иначе
+  обёртка/отступ откатываются `CppEmitContext::discardWhitespaceOnly`/`SourceMapWriter::outputTruncate`.
+  Отступ открывающей/закрывающей строки — уровень ВНЕШНЕЙ области (снимается до push scopeStack).
 - **Заголовок фасада (реэкспорт) — umbrella:** `#pragma once` + `#include` заголовков
   реэкспортируемых модулей, собственных объявлений не содержит.
 - **⚠ Интерфейс эмитится один раз — в ПАКЕТНОМ заголовке:** `.cppt` использует его через `#include`

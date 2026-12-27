@@ -8,8 +8,7 @@
 # compiler-side special branch is needed.
 
 @[container@]
-@[include("<optional>")@]
-@[cpp_std("c++17")@]
+@[include("<optional>", "c++17")@]
 <T> Optional = %std::optional<T> {
     :value_type ::- :T;
     # Checked-доступ (TL-003): `has_value()` — проверка; `value()` — извлечение (пусто -> исключение,

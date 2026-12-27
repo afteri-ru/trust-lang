@@ -1,4 +1,4 @@
-#!../_build/trustc --run -Wsigil=ignore
+#!../_build/trustc --run -Wsigil=ignore -Wembed=ignore
 #
 # Concept syntax case for working with reference variables
 # The reference type can appear before the variable name (and/or before the type):
@@ -63,6 +63,50 @@
 
     r = 20;
     @print("v={}\n", v);
+
+    # --- Зависимые представления (@[dependent@]): контроль инвалидации ---
+    # Пока зависимое представление живо, изменять/перемещать источник нельзя:
+    # компилятор сообщает об ошибке -Wdependent в точке мутации. Зависимость
+    # снимается перепривязкой к независимому значению, сбросом `= _;`, вызовом
+    # @[releases@]-метода (clear()/reset()) или выходом из области видимости.
+
+    # 1) Зависимая ссылка на значение: освобождение выходом из блока
+    dv : Int32 := 5;
+    {
+        @[dependent@] dr : &Int32 := & dv;
+        @print("dependent ref dr={}\n", dr);
+    };
+    dv = 7;                        # dr вне области — мутация источника разрешена
+    @print("dv={}\n", dv);
+
+    # 2) Зависимая переменная контейнера: перепривязка снимает зависимость
+    da := [1, 2, 3,];
+    db := [9, 9, 9,];
+    @[dependent@] dw := da;
+    @print("dependent w={}\n", dw[0]);
+    dw = db;                       # перепривязка к независимому значению
+    da = [4, 5, 6,];               # мутация источника da разрешена
+    @print("da[0]={}\n", da[0]);
+
+    # 3) Итератор — зависимое представление: сброс `= _;` снимает заём
+    ia := [10, 20, 30,];
+    it := IterRandomAccess(ia);   # курсор — зависимое представление
+    it = _;                        # освободили курсор
+    ia = [7, 8, 9,];               # мутация источника разрешена
+    @print("ia[0]={}\n", ia[0]);
+
+    # 4) StrSpan строки: @[releases@]-метод clear() снимает зависимость
+    sv : StrChar := "abcdef";
+    xs : Vector<StrSpan> := [strSpanOf(sv),];
+    xs.clear();                    # @[releases@]: контейнер отпустил view
+    sv = "changed";                # после clear() мутация строки разрешена
+    @print("sv={}\n", sv);
+
+    # Представление, созданное ПОСЛЕ мутации, действительно:
+    va := [1, 2, 3,];
+    va = [4, 5, 6,];
+    @[dependent@] vw := va;
+    @print("view after mutation vw[0]={}\n", vw[0]);
 
     return 0;
 }

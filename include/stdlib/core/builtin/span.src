@@ -9,7 +9,6 @@
 @[include("@trust/span.hpp")@]
 @[include("@trust/string_support.hpp")@]
 @[dependent@]
-@[cpp_std("c++11")@]
 StrSpan ::- %trust::StrSpan {
     .size^(): UInt64 := ...;
     .empty^(): Bool := ...;
@@ -28,7 +27,6 @@ StrSpan ::- %trust::StrSpan {
 # цикл StrSpan.cursor -> StrCursor разрывается свободной функцией cursorOf ниже).
 @[include("@trust/span.hpp")@]
 @[dependent@]
-@[cpp_std("c++11")@]
 StrCursor ::- %trust::StrCursor {
     .size^(): UInt64 := ...;
     .at_end^(): Bool := ...;
@@ -41,7 +39,6 @@ StrCursor ::- %trust::StrCursor {
 
 @[include("@trust/span.hpp")@]
 @[dependent@]
-@[cpp_std("c++11")@]
 ByteSpan ::- %trust::ByteSpan {
     .size^(): UInt64 := ...;
     .empty^(): Bool := ...;
@@ -61,22 +58,18 @@ ByteSpan ::- %trust::ByteSpan {
 # здесь только сигнатуры и целевые привязки `%trust::<name>`. EMBED-вставок нет.
 
 @[dependent@]
-@[cpp_std("c++11")@]
 cursorOf(sp: @[reftype("ref")@] StrSpan^): StrCursor := %trust::cursorOfSpan ...;
 
 # StrChar -> StrSpan: view в буфер строки, копии нет (const-ref параметр).
 @[dependent@]
-@[cpp_std("c++11")@]
 strSpanOf(s: @[reftype("ref")@] StrChar^): StrSpan := %trust::strSpanFromString ...;
 
 # (const char*, len) -> StrSpan: view над внешним C-буфером.
 @[dependent@]
-@[cpp_std("c++11")@]
 strSpanOfPtr(p: @[reftype("ptr")@] Char^, n: UInt64): StrSpan := %trust::strSpanOfPtr ...;
 
 # (const char*, len) -> ByteSpan: C-ABI-буфер `char*` как байты (NUL/невалидный UTF-8 допустимы).
 @[dependent@]
-@[cpp_std("c++11")@]
 byteSpanOf(p: @[reftype("ptr")@] Char^, n: UInt64): ByteSpan := %trust::byteSpanOfPtr ...;
 
 # ByteSpan -> StrChar: ЯВНАЯ валидация UTF-8 строгим кодеком. Невалидная последовательность —

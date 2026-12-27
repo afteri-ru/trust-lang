@@ -7,7 +7,6 @@
 
 # C++-зависимость области: `<system_error>` нужен ЛЮБОМУ типу `std:: { ... }`.
 @[include("<system_error>")@]
-@[cpp_std("c++11")@]
 std:: {
     error_code ::- %std::error_code {
         # Числовой код ошибки.

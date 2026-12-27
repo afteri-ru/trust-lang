@@ -16,12 +16,11 @@ compiler. The key properties of the model:
   strong cyclic references, stack protection ([Safety and quality](safety/)).
 - **Safety is mandatory, not a leftover** — the C++ principle "you don't pay for what you don't use"
   does not extend to reliability/absence of errors; guarantees must not be disabled for convenience or
-  performance, and relaxation is allowed only with proven safety
-  ([Safety and quality](safety/)).
+  performance, and relaxation is allowed only with proven safety.
 - **C/C++ — first-class integration** — native types/functions/classes and templates, embed
-  inserts, linking; taken into account in every context ([Types](types/native/)).
-- **Flexible typing and type inference** — static and dynamic, automatic inference
-  ([Types](types/)).
+  inserts, linking with C/C++ ABI ([Native types](types/native/)).
+- **Flexible typing and type inference** — TrustLang is a strictly statically typed language
+  with automatic type [inference](types/).
 - **Contracts and verification** — pre/postconditions and assertions are checked by an SMT solver (Z3)
   ([Verification](safety/verification/)).
 - **Script-like launch** — a file with the shebang `#!.../trustc --run` runs directly, like a

@@ -17,7 +17,6 @@ Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
 
 @[container@]
 @[include("@trust/string_support.hpp")@]
-@[cpp_std("c++11")@]
 <Elem:Chars, Alloc = :allocator<:Elem>> Str = %trust::TString<Elem, Alloc> {
     # --- Ядровый интерфейс (предобъявлен в ядре; здесь реализация) ---
     # Зеркало C++-интерфейса: элемент строки (String::value_type) — единый протокол источников.

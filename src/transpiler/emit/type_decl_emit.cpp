@@ -38,6 +38,15 @@ namespace trust {
 
 namespace {
 
+/// Гарантировать перевод строки в текущем выводе: закрытие тела функции (`}`/`;`) не печатает
+/// собственный `\n`, а следующие члены/определения обязаны начинаться с новой строки.
+void ensureTrailingNewline(CppEmitContext& ectx, MapperFile output_idx) {
+    const std::string_view body = ectx.m_services.source().outputBody(output_idx);
+    if (!outputAtLineStart(body)) {
+        ectx.appendTo(output_idx, "\n");
+    }
+}
+
 /// Склейка фрагментов C++-инициализатора с разделителем (без внешней зависимости).
 std::string joinCpp(const std::vector<std::string>& parts, std::string_view sep) {
     std::string out;
@@ -1329,6 +1338,7 @@ void DeclEmitter::emitCppClass(const CppClassSpec& spec, MapperFile output_idx) 
                 m_ectx.m_services.source().resumeMapping();
             }
             m_driver.emitTrailingDocumentation(method, output_idx);
+            ensureTrailingNewline(m_ectx, output_idx);
             continue;
         }
         if (m_ectx.m_mode.forwardDeclOnly && headerBodyUnpublishable(m_ectx, method, spec.ownerTrustName)) {
@@ -1344,6 +1354,7 @@ void DeclEmitter::emitCppClass(const CppClassSpec& spec, MapperFile output_idx) 
         generateFuncDeclToFile(method, output_idx, /*isMember=*/true,
                                isCtorDtorMember(method, spec.ownerTrustName) ? std::string_view(spec.ownerTrustName) : std::string_view{});
         m_driver.emitTrailingDocumentation(method, output_idx);
+        ensureTrailingNewline(m_ectx, output_idx);
     }
     flushOutput(output_idx, out);
 
@@ -1387,11 +1398,15 @@ void DeclEmitter::emitOutOfLineMethods(const std::vector<AstNodePtr>& members, s
     for (const std::string& ns : namespaces) {
         m_ectx.append(cppNamespaceOpen(ns, /*inlineForm=*/true));
     }
-    for (const FuncDecl* method : withBody) {
+    const MapperFile out = m_ectx.m_output.out;
+    for (std::size_t i = 0; i < withBody.size(); ++i) {
+        if (i > 0) {
+            ensureTrailingNewline(m_ectx, out);
+        }
         // Default-аргументы уже выведены в прототипе заголовка - повтор в определении запрещён C++.
-        generateFuncDeclToFile(*method, m_ectx.m_output.out, /*isMember=*/true, ownerCpp, /*suppressDefaults=*/true, /*qualifyMember=*/true);
+        generateFuncDeclToFile(*withBody[i], out, /*isMember=*/true, ownerCpp, /*suppressDefaults=*/true, /*qualifyMember=*/true);
     }
-    m_ectx.append("\n");
+    ensureTrailingNewline(m_ectx, out);
     for (std::size_t i = 0; i < namespaces.size(); ++i) {
         m_ectx.append(cppNamespaceClose(/*inlineForm=*/true));
     }

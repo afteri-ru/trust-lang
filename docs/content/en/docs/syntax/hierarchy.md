@@ -5,12 +5,15 @@ description: Namespaces, modules and packages
 weight: 40
 ---
 
-## Namespaces
+Source files are grouped logically by the file structure, while name collisions are avoided with
+namespaces, which do not depend on where they are declared/placed (namespaces from different modules are merged).
+
+## Namespaces {#namespaces}
 
 The namespace separator is `::`, as in C++. A namespace is set for a single name or for a code block:
 
 ```trust
-::var := 0;          # a global (static) variable
+::var := 0;          # global (static) variable
 
 ns:: {
     a:Int32 := 2;    # ns::a
@@ -18,42 +21,77 @@ ns:: {
 };
 ```
 
-A name with an explicit namespace refers to a static object and is not shadowed by a local variable
-or macro. Names imported from a namespace require explicit qualification:
+## Modules and packages {#modules}
+
+TrustLang code is assembled from familiar levels: sources, libraries and applications.
+
+- A **module** (`*.src`) is the unit of source text, import and interface.
+- The path separator is the backslash `\`; path components are lowercase Latin letters,
+  digits and `_`.
+- The first meaningful line of a file is the module *header* with a logical path (`\lib;` for the file `lib.src`).
+  The header must match the file path.
+- A **package** (`*.trust`) is the name of a directory that contains the manifest file `trust.toml`.
+  A package is a portable set (archive) of `*.src` sources and C++ header files as a distribution unit.
+
+A module is connected by the import `\\module();` or `\\dir\module();`.
+A package is connected by the import `\\\pkg();` — the package marker is three backslashes before the name.
+
+| Item | Purpose |
+|---|---|
+| `*.src` | source text (import unit — a module) |
+| `*.trust` | source package: `*.src` files and/or nested packages |
+| `*.hppt` | generated C++ module header (interface for C++) |
+| `*.cppt` | generated C++ implementation (do not edit by hand) |
+| `*.a` / `*.so` | library with the ordinary C++ ABI |
+| application | final executable |
+
+All modules belonging to one package are compiled as a single Translation Unit (C++ is generated as one `.cppt` file).
+An application or a library (all of its modules) is a Translation Unit as well.
+
+## Module interface {#module-interface}
+
+The module interface is the set of identifiers available for use in other modules.
+The module interface is almost a complete analogue of a `.h`/`.hpp` file in C++, and it can be set explicitly in the header:
 
 ```trust
-\lib();                 # lib exports Sass:: { helper: Int32 := ...; };
-Sass:: {
-    run: Int32 := { return Sass::helper; };
+\lib {
+    f(x:Int32):Int32 := ...;      # declared here, defined in the file body
+    :Point ::= :Struct{ x:Int32 := _; };   # public type
 };
 ```
 
-## Files, groups and packages
+- If a module interface is declared, only the declarations from the block belong to it, and all other declarations of the file are private.
+- A forward declaration of a function/variable must be defined in the current module.
+- Inside the module interface you can declare namespaces and **re-export** with parentheses:
+  `\lib(a, b);` — the owner's names become available for use.
+- If no interface block is given, all top-level declarations of the module are exported.
 
-- A **file** (`*.src`) is the unit of source text, import and interface.
-- A **group** is a directory of files; importing a group takes all `.src` files directly in the
-  directory (non-recursive).
-- A **package** (`*.trust`) is a portable set of files with a manifest (see [Packages](#package)).
-- The path separator is backslash `\`; path components use lowercase Latin letters, digits and `_`.
-- The first significant line of a file is its **header** with the logical path (`\lib;` for
-  `lib.src`). The header must match the file path and is not an import.
+## Name visibility {#visibility}
+
+Name visibility can be controlled inside a module and a package.
+
+| Where | Visibility |
+|---|---|
+| file export / block `\path { ... };` | visible to all consumers |
+| `_:: { ... }` | protected: modules inside the package |
+| `__:: { ... }` | private: only this module |
 
 ## Import {#import}
 
 ```trust
-\file();              # import a file (parentheses are required)
-\\group();            # import all .src files in the group directory
+\file();              # import a file (parentheses are mandatory)
+\\group();            # import all .src in the group directory
 \\group\dir();        # import the dir directory
-\\\pkg();             # first-level groups and root files of the package
-\\\pkg\dir();         # a directory inside the package
+\\\pkg();             # first-level groups and root files of a package
+\\\pkg\dir();         # a directory inside a package
 ```
 
-- Import is **positional**: the name is visible only after the import statement in the current scope.
-- A cyclic file dependency is a compile-time error.
-- **Masks** filter visible names: `\lib(a, b*);` — `*` matches any sequence, `?` matches one character;
-  a mask with `::` is compared with the full name (`ns::f`), without `::` — with the short name.
-  An empty mask list means all names. A mask that matches nothing is diagnosed.
-- Import is not transitive: imported names are not passed further automatically.
+- Import is **positional**: a name is available only after the import statement in the current scope.
+- A cyclic dependency of files is a compilation error.
+- A limited set of identifiers can be imported by **mask**, i.e. a filter of visible names can be set:
+`\lib(a, b*);` — where `?` is one character and `*` is any sequence of characters.
+  An empty list imports all names.
+  - Import is not transitive: imported names are not passed on automatically.
 
 Example:
 
@@ -62,64 +100,20 @@ Example:
 \\math\utils(box, *ring);
 ```
 
-## File interface {#file-interface}
-
-The exported set of a file can be declared by a block in its header:
-
-```trust
-\lib {
-    f(x:Int32):Int32 := ...;      # declared here, defined in the file body
-    :Point ::= :Struct{ x:Int32 := _; };   # a public type
-};
-```
-
-- Only declarations from the block are exported; other declarations of the file stay private.
-- A function/variable declaration with `...` must be defined in the same file.
-- A type with `...` (forward) is exported incomplete; a full type definition in the interface block
-  makes the type usable by value.
-- The block may contain namespaces and **re-exports** of an import with parentheses:
-  `\lib(a, b);` — names of the owner become visible through the facade without changing ownership.
-- Without an interface block, all top-level declarations of the file are exported.
-
-## Visibility {#visibility}
-
-| Where | Visibility |
-|---|---|
-| file export / block `\path { ... };` | visible to importers |
-| `_:: { ... }` | protected: the file and files of the same group/package |
-| `__:: { ... }` | private: this file only |
-
-`:: { ... }` and `name:: { ... }` are exported namespace areas with static lifetime.
-Same-named exports of different modules are separated by namespaces; a module does not create a
-namespace by itself.
-
 ## Aliases {#func-alias}
 
 - **Name alias** (`:-`) — a new name for an existing function or value:
   ```trust
   \facade {
       \lib(g);
-      f :- g;          # facade: the client calls f, the implementation stays at g
+      f :- g;          # facade: the client calls f, the implementation stays with g
   };
   ```
-- **Type alias** (`::-`) — a second name for the same type (not a new nominal type):
+- **Type alias** (`::-`) — a second name of the same type (the same TypeId):
   ```trust
-  :A ::- :Int32;       # A is another name for Int32
-  :B ::= :Int32;       # B is a new nominal type
+  :A ::- :Int32;       # A — another name for Int32
+  :B ::= :Int32;       # B — a new nominal type
   ```
+
 - **Namespace alias** (`a :- ns::;`) — shorthand for a namespace: `a::name`.
-- A type alias creates no new C++ entity: the target name is used.
-
-## Packages {#package}
-
-A `*.trust` package contains `*.src` sources, headers and a `trust.toml` manifest.
-Minimal manifest:
-
-```toml
-[package]
-name = "demo/lib"
-version = "1.0.0"
-```
-
-A package is imported as `\\\pkg();` and ships with dependency metadata
-(see [Package manager](../pm/)).
+- A type alias creates no new entity in C++: the target name is used.

@@ -388,6 +388,7 @@ class Parser {
 
     /// Диагностики из действий грамматики — через фасад Parser (политика диапазона/fix-it в одном месте).
     void reportMoveDiscardOnly(const TermPtr& rhsName);
+    void reportTypeArgNoSigil(const TermPtr& name);
     void reportBitwisePrefixOperator(const TermPtr& op);
     void reportDivisionByOne(const TermPtr& lhs, const TermPtr& op, const TermPtr& rhs);
     void reportImplicitCapture(const TermPtr& marker);

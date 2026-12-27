@@ -20,6 +20,7 @@
 #include "types/names.hpp"
 #include "transpiler/emit/diag.hpp"
 #include "utils/strings.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <limits>
@@ -244,6 +245,8 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             // Именованная область `ns::` - оборачиваем в `namespace ns { ... }`.
             const std::string parentTrustNs = m_ectx.m_output.trustNamespaceStack.empty() ? std::string() : m_ectx.m_output.trustNamespaceStack.back();
             const std::string nsName = namespaceCppPath(m_ectx.m_services.readTypes(), text, parentTrustNs);
+            // Отступ обёртки — уровень ВНЕШНЕЙ области (до push scopeStack): тело области уходит на +1.
+            const std::string indent = m_ectx.m_output.indentPrefix();
             // Областные `@[include@]`/`@[link@]` — часть ИНТЕРФЕЙСА области: активируем их на время
             // эмиссии членов И эмитим безусловно. Иначе нативные импорты (не порождающие
             // C++-объявления) теряли бы заголовок области — `@[include@]` области ОБЯЗАН применяться
@@ -251,13 +254,21 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             ScopeIntegrationGuard scopeIntegration(m_ectx, sb);
             m_driver.m_includes.collectInclude(sb);
             m_driver.m_includes.collectLinkLib(sb);
+            const std::size_t mark = m_ectx.m_services.source().outputBody(out).size();
             m_ectx.m_output.trustNamespaceStack.push_back(absoluteTrustNamespacePath(parentTrustNs, text));
             m_ectx.m_output.namespaceStack.push_back(nsName);
             m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
-            m_ectx.appendTo(out, m_ectx.m_output.indentPrefix() + "namespace " + nsName + " {\n");
+            m_ectx.appendTo(out, indent + "namespace " + nsName + " {\n");
+            const std::size_t bodyMark = m_ectx.m_services.source().outputBody(out).size();
             emitImportScope(sb.m_body, terms, out, pass);
+            m_ectx.discardWhitespaceOnly(out, bodyMark);
+            if (m_ectx.m_services.source().outputBody(out).size() > bodyMark) {
+                m_ectx.appendTo(out, indent + "}\n");
+            } else {
+                // Проход заголовка без экспортов этой области не оставляет пустую обёртку.
+                m_ectx.m_services.source().outputTruncate(out, mark);
+            }
             m_ectx.m_output.scopeStack.pop_back();
-            m_ectx.appendTo(out, m_ectx.m_output.indentPrefix() + "}\n");
             m_ectx.m_output.namespaceStack.pop_back();
             m_ectx.m_output.trustNamespaceStack.pop_back();
             // Вышли на глобальный уровень — сбросить хвостовую секцию (см. stmt_emit): `std::formatter`
@@ -301,17 +312,17 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
         } else if (is_type || is_var) {
             continue; // kRest: типы и переменные уже эмитированы в своих проходах
         }
+        const std::size_t mark = m_ectx.m_services.source().outputBody(out).size();
         m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
         if (node->is<VarDecl>()) {
             generateVarDeclToFile(*node->as<VarDecl>(), out);
         } else if (node->is<FuncDecl>()) {
             const FuncDecl& fn = *node->as<FuncDecl>();
             if (m_ectx.m_services.declCppFacts().bodyInHeaderOf(declarationIdOf(fn))) {
-                if (headerBodyUnpublishable(m_ectx, fn)) {
-                    continue;
+                if (!headerBodyUnpublishable(m_ectx, fn)) {
+                    BodyEmitInHeaderGuard guard(m_ectx);
+                    generateFuncDeclToFile(fn, out);
                 }
-                BodyEmitInHeaderGuard guard(m_ectx);
-                generateFuncDeclToFile(fn, out);
             } else {
                 generateFuncDeclToFile(fn, out);
             }
@@ -323,7 +334,12 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             // а не «пока не эмитим»: тихий пропуск объявления молча ломал бы заголовок.
             faultUnexpectedKind("DeclEmitter(module header)", *node);
         }
-        m_ectx.appendTo(out, "\n");
+        // Узел, не породивший вывода (напр. forward-проход для не-class типа), не оставляет
+        // «сиротский» отступ/пустую строку.
+        m_ectx.discardWhitespaceOnly(out, mark);
+        if (m_ectx.m_services.source().outputBody(out).size() > mark) {
+            m_ectx.appendTo(out, "\n");
+        }
     }
 }
 

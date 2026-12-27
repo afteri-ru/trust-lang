@@ -147,7 +147,9 @@ void StmtEmitter::emitCompoundScope(const ScopeBlock& n) {
 }
 
 void StmtEmitter::emitNamespaceScope(const ScopeBlock& n, const std::string& name) {
-    m_ectx.append(m_ectx.m_output.indentPrefix());
+    const std::size_t mark = m_ectx.m_services.source().outputBody(m_ectx.m_output.out).size();
+    const std::string indent = m_ectx.m_output.indentPrefix();
+    m_ectx.append(indent);
     m_ectx.append("namespace");
     if (!name.empty()) {
         m_ectx.append(" " + name);
@@ -155,10 +157,17 @@ void StmtEmitter::emitNamespaceScope(const ScopeBlock& n, const std::string& nam
     m_ectx.append(" {");
     m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
     m_ectx.append("\n");
+    const std::size_t bodyMark = m_ectx.m_services.source().outputBody(m_ectx.m_output.out).size();
     m_driver.emitSequenceBody(n, m_ectx.m_output.out);
     m_ectx.m_output.scopeStack.pop_back();
-    m_ectx.append(m_ectx.m_output.indentPrefix());
-    m_ectx.append("}");
+    m_ectx.discardWhitespaceOnly(m_ectx.m_output.out, bodyMark);
+    if (m_ectx.m_services.source().outputBody(m_ectx.m_output.out).size() > bodyMark) {
+        m_ectx.append(indent);
+        m_ectx.append("}");
+    } else {
+        // Пустая namespace-область (всё содержимое подавлено) не оставляет пустую обёртку.
+        m_ectx.m_services.source().outputTruncate(m_ectx.m_output.out, mark);
+    }
 }
 
 void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {

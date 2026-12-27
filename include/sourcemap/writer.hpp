@@ -45,6 +45,9 @@ class SourceMapWriter : public SourceMap<MapperFile> {
     // addOutput: регистрирует выходной файл.
     [[nodiscard]] MapperFile addOutput(std::string filename, bool normalize = true);
     bool outputAppend(MapperFile idx, std::string_view text);
+    /// Откат неподтверждённого хвоста вывода к размеру `size`. Откатываемый участок обязан
+    /// не иметь маппингов (не печатал объявлений) — используется для удаления пустых обёрток/отступов.
+    bool outputTruncate(MapperFile idx, std::size_t size);
     /// Удаляет последний временный output (используется для рендера выражения в строку).
     bool outputDrop(MapperFile idx);
     bool outputPrepend(MapperFile idx, std::string_view text, std::string_view ns = "");

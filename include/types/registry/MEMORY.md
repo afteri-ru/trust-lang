@@ -2,7 +2,7 @@
 
 > scope: include/types/registry
 > role: persistent-memory
-> last_reviewed: 2026-12-23
+> last_reviewed: 2026-12-27
 > review_period: 30
 
 ## Architecture
@@ -214,7 +214,10 @@
   её форму ([fact.owner]: одна форма на идентичность). ⚠ Создание record-инстанциации — ТОЛЬКО
   `StructuralInterner::getOrCreateRecordTemplateInstance` ([instantiation.first-class]): защита от циклов по ключу `(template,args)`
   и лимит `kMaxRecordInstanceDepth`; диагностика цикла — один раз на ключ (`m_failedInstantiationCycles`).
-  Материализация членов приватна (единственный вызывающий — `MethodTable`).
+  Материализация членов приватна (единственный вызывающий — `MethodTable`). ⚠ Методы неявной
+  инстанциации — набор шаблона; явная полная специализация владеет собственным составом методов
+  (`materializeRecordInstanceMembers` её не копирует), поэтому инвариант «метод объявлен на шаблоне»
+  к ней не применяется.
 - **⚠ `TypeDescriptor::baseClasses` — `std::vector<BaseClass>{type, access}`:** access — часть
   КАНОНИЧЕСКОЙ записи базы; инстанциация сохраняет access. `BaseClass` — `types/inheritance.hpp`;
   читатели, которым нужен лишь тип, берут `b.type`. `baseClasses` — ОТДЕЛЬНОЕ поле, НЕ `baseType`.

@@ -1,0 +1,7 @@
+# RUN: %trust --emit-cpp %s 2>&1 | %FileCheck %s
+#
+# Типовой аргумент без сигила ':' — мягкое предупреждение с fix-it на каноническую форму ':Type'.
+\std();
+x : Vector<Int32> := [1, 2,];
+# CHECK: warning: type argument 'Int32' without type sigil ':' - use ':Int32'
+# CHECK: note: fix-it: replace with ':Int32'

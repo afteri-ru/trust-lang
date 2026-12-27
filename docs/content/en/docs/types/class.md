@@ -1,133 +1,103 @@
 ---
-title: Classes
+title: Classes and structures
 weight: 5
 tags: [types, oop, collections]
+description: Classes, structures, inheritance and C++ interop
 ---
 
-Records `:Struct` (strictly POD) and `:Class` (with inheritance) describe a composite type with named
-fields and methods. The set of fields is fixed at compile time and can only be extended in descendants
-(unlike a dictionary `:Dictionary`, see [Dictionaries and sets](dicts/)). Both types are generated as
-C++ `struct` (members are public by default); `:Struct` is additionally checked for triviality (POD).
-Enumerations, variants and tuples are described in [Dictionaries and sets](dicts/), template classes in
-[Generic programming](generics/#class-template), native classes in [Native types](native/).
+The compound types `:Struct` and `:Class` describe data types with named fields and methods.
+The set of fields is fixed at compile time and can be extended in descendants.
+Both types are generated as a C++ `struct`, but `:Struct` is checked for triviality (POD),
+whereas `:Class` may contain virtual functions and non-trivial data types.
 
-## Principal differences from C++
+## Brief {#brief}
 
-- **Declaration:** a type is `Name ::= :Class{ ... };`, a member is `:=` (`field:Type := value;`,
-  `method(args):T := { ... };`); the body-less form with ellipsis (`Name ::= :Class ...;`) is a forward
-  declaration (C++ incomplete type).
-- **Visibility and inheritance** are set by standalone markers `::` (public), `_::` (protected),
-  `__::` (private) instead of keywords; the default is `public`.
-- **Virtuality** — attributes `@[virtual@]`, `@[override@]`, `@[final@]`; a const method — `^` /
-  `@[const@]`, a mutable field — `@[mutable@]`.
-- **Base initialisation:** there is no initialiser list — the base must have a default constructor (or
-  default field values). Named arguments without a declared constructor mean aggregate initialisation
-  (C++20 designated initialisers).
-- **Extending a class from outside:** `Type:: { ... }` adds methods, `@[supersede@]` replaces a member —
-  there is no C++ analogue.
-- **Operators** are system names (`_eq_`, `` `==` ``, `_getitem_`, `` `[]` ``, ...); a symbol is
-  syntactic sugar; `operator...` is generated only for operators that exist in C++.
-- **Dot member access** is overloadable by the method `_dot_(name: StrChar)` (C++ has no `operator.`).
-- **Slicing a polymorphic object** into a by-value variable of the base type is diagnosed (`-Wslicing`).
-- **Ownership cycles** (`shared`/`value`) and a diamond of inheritance without `@[virtual@]` are compile errors.
+- type declaration — `Name ::= :Class{ ... };`, its members — by the `:=` operator;
+- fields and methods can be `public`/`protected`/`private` (the markers `::`, `_::`, `__::`);
+- inheritance, virtual methods and operator overloading are supported;
+- a class can be extended with new methods without [changing the source definition](/en/docs/types/native/#native-class-member-impl);
+- the generated C++ `struct` is directly available to C++ code, and native C++ classes — to TrustLang code (C++ ABI).
 
-## Declaration, fields and methods
+## Minimal example {#example}
 
-```python
-Point  ::= :Struct{ x:Int32 := _; y:Int32 := _; };                # POD: fields without a value
-Animal ::= :Class{ name:Int32 := 0; speak():Int32 := { return 1; }; };
-Dog    ::= :Animal{ age:Int32 := _; };                            # inheritance
-Node   ::= :Class{ next : @[reftype("shared")@] Node := _; };      # self-reference is allowed
+```trust
+Point  ::= :Struct{ x:Int32 := _; y:Int32 := _; };                 # POD structure
+Animal ::= :Class{
+    name:Int32 := 0;
+    speak():Int32 := { return 1; };
+};
+Dog ::= :Animal{ age:Int32 := _; };                               # inheritance
+
+p := :Point(.x=1, .y=2);        # named field initialization
 ```
 
-- `field:Type := _` — a field without a default value; `field:Type := value` — with a value.
-  For `:Struct` a default value is **forbidden** (breaks POD), for `:Class` it is allowed.
-- `member := ...` — a member declaration; a method prototype (no body) may be completed by a definition
-  with the same signature later in the class body.
-- `:Name ::= :Class;` without a body and without `...` is not a forward declaration: a forward
-  declaration is only the `Name ::= :Class ...;` form; a repeated definition is an error.
-- The type name is visible inside its own body (injected-class-name), so a self-reference needs no
-  forward declaration; `shared`/`weak`/`unique` references to an incomplete type are allowed, a
-  value field of the type itself is an infinite-size error.
-- Static members are addressed as `Type::Name`; inside the type body — by the short name or `@::Name`.
+```trust
+a := :Dog();
+a.speak();                       # method call
+```
+
+## Declaration, fields and methods {#members}
+
+```trust
+Animal ::= :Class{ name:Int32 := 0; speak():Int32 := { return 1; }; };
+Node   ::= :Class{ next : @[reftype("shared")@] Node := _; };     # self-reference is allowed
+```
+
+- `field:Type := value` — a field with a default value; `field:Type := _` — without a value;
+- `member() := ...` — a forward declaration of a method that must be defined later;
+- static members are addressed as `Type::Name`;
+- forward declaration of a type — `Name ::= :Class ...;` (incomplete type).
 
 ### Nested types {#nested-types}
 
-A leading `:` distinguishes a type declaration from a field/method (`:Type ::= ...;`). A nested type is
-an actually nested C++ type: outside it is addressed `Class::Type`, inside the class body — by the
-short name `Type`. Supported: `:Enum`, `:Variant`, a nested record/class and aliases
-(`:Type ::= T;` — a new nominal type, `:Type ::- T;` — a second name). Enum/variant members are
-`Class::Type.MEMBER` / `Class::Type.Alt`.
+Classes can contain nested types. A type is given with a leading `:` and the type creation operator is used.
+Inside the class a nested type is addressed by its short name, outside by the full one — `Class::Type`:
 
-```python
+```trust
 Expression ::= :Class{
-    :Type ::= (NONE=0, BOOLEAN=1,):Enum;   # address outside: Expression::Type
-    kind:Type := Type.NONE;                # short name inside the body
+    :Type ::= (NONE=0, BOOLEAN=1,):Enum;   # outside: Expression::Type
+    kind:Type := Type.NONE;                # inside the body — short name
 };
 k := Expression::Type.BOOLEAN;
 ```
 
-## Inheritance {#inheritance-access}
+## Inheritance and visibility {#inheritance-access}
 
-The inheritance variant is set by a standalone marker in the base list — it applies to all subsequent
-bases until the next marker:
+The inheritance variant is set by a marker in the base class list (it applies to all following base class names until a new marker).
+Visibility of class members uses the same marker in the class body (by default all methods and fields are `public`):
 
-| Marker | C++ |
+| Marker | C++ / DSL macro name |
 |---|---|
 | `::` | `public` |
 | `_::` | `protected` |
 | `__::` | `private` |
 
-```python
-:Base ::= :Class{ a:Int32 := _; };
-:Other ::= :Class{ b:Int32 := _; };
-:D ::= __::, :Base, ::, :Other{ };    # struct D : private Base, public Other
-```
-
-Any other namespace name in the marker position (`foo::`) is a compile error.
-
-### Virtual inheritance {#virtual-inheritance}
-
-The `@[virtual@]` attribute before a base enables virtual inheritance (one base sub-object for the whole
-hierarchy, diamond inheritance without ambiguity):
-
-```python
-:Base ::= :Class{ v:Int32 := 7; };
-:B ::= @[virtual@] :Base{ };
-:C ::= @[virtual@] :Base{ };
-:D ::= :B, :C{ };                      # one Base sub-object
-```
-
-If a base is reachable more than once via non-virtual paths — error. For a diamond every edge leading to
-the base must be virtual; a direct repeat of a base in one list (`:A, :A`) is an error regardless of
-`@[virtual@]`.
-
-## Member visibility {#member-visibility}
-
-The visibility of methods and fields is set by the same standalone markers `::` / `_::` / `__::`; a
-marker is an ordinary body member (terminated by `;`), applies to all subsequent members, and the
-default is `public`.
-
-```python
+```trust
 Animal ::= :Class{
-    name:Int32 := 1;                    # public (default)
-    __::;                               # from here — private
+    name:Int32 := 1;    # public (default)
+    @private;           # from here on — private
     secret:Int32 := 2;
-    _::;                                # from here — protected
-    prot():Int32 := { return 3; };
 };
 ```
 
-Accessing a `private` member outside its class and a `protected` member outside the class and its
-descendants is a compile error (not a deferred C++ error). Leading `_`/`__` in a member name does not
-restrict access.
+### Virtual inheritance {#virtual-inheritance}
 
-## Constructors and destructors
+The `@[virtual@]` attribute before a base enables virtual inheritance (one subobject of the base for the whole
+hierarchy, diamond inheritance without ambiguity):
 
-A constructor is a method named as the class, a destructor is `~Name`; both are translated into C++
-constructor/destructor and called automatically.
+```trust
+:Base ::= :Class{ v:Int32 := 7; };
+:B ::= @[virtual@] :Base{ };
+:C ::= @[virtual@] :Base{ };
+:D ::= :B, :C{ };                      # one Base subobject
+```
 
-```python
+## Constructors and destructors {#constructors}
+
+A constructor is a method named after the class, a destructor is `~Name`; both are translated into a C++ constructor and
+destructor and are called automatically:
+
+```trust
 Res ::= :Class{
     id:Int32 := _;
     Res(i:Int32) := { id = i; };        # constructor
@@ -135,113 +105,74 @@ Res ::= :Class{
 };
 ```
 
-- **Named and default arguments:** `Rec(.b=2, .a=1)` or `Rec(1)` (if `b` has a default value; a default
-  may reference only previous parameters).
-- **Aggregate initialisation:** `:Point(.y=2, .x=1)` without a declared constructor generates a C++20
-  designated initialiser in field declaration order; mixing positional/named arguments is forbidden,
-  skipping a field without a default value is an error.
-- **There is no base initialisation in a constructor:** the base must have a default constructor (or
-  default field values), otherwise the descendant is diagnosed. `Base.field = v` in a constructor is an
-  assignment into an already created base sub-object, not initialisation (warning `-Wbase-field-init`).
-- **Virtual destructor:** `@[virtual@] ~Name` — required for correct deletion of a descendant through
-  a base reference.
+## Virtual methods and polymorphism {#virtual}
 
-## Virtual methods and polymorphism
+- `@[virtual@]` — a virtual method (without a body — pure virtual, C++ `= 0`);
+- `@[override@]` — overriding a virtual method (name and signature are checked);
+- `@[final@]` — forbidding overriding (on a method or on a class).
 
-- `@[virtual@]` — a virtual method (body optional; without a body — pure virtual, C++ `= 0`).
-- `@[override@]` — overrides a virtual base method (name and signature are checked).
-- `@[final@]` — forbids overriding: on a method (a descendant cannot override it) or on a class (it
-  cannot be inherited from).
-- Copying a polymorphic object by value into a base-type variable slices the dynamic type — warning
-  `-Wslicing` (`ignore|warning|error`); an exact dynamic cast is `~~>`/`~~>?`.
+**Const methods.** A method with `^` / `@[const@]` is a C++ `const` method; only a `@[mutable@]` field may be modified:
 
-**Const methods.** A method with `^` / `@[const@]` is a C++ `const` method: writing to fields is
-forbidden by semantic checks; a field marked `@[mutable@]` may be modified.
-
-```python
+```trust
 C ::= :Class{
     x : Int32 := 0;
     @[mutable@] cache : Int32 := 0;
-    @[const@] bump() : Int32 := { return x; };
+    @[const@] get() : Int32 := { return x; };
 };
 ```
 
-## References and ownership cycles
+## References and ownership {#ownership}
 
-Fields may be reference fields (`shared`/`weak`/`unique`, see [Memory management](../safety/memory/)).
-Ownership cycles are rejected statically: `-Wrecursive-shared` (a cycle with a `shared` edge — broken by
-`weak`), `-Wrecursive-unique` (mutual `unique` ownership), `-Wrecursive-value` (recursion by value —
-infinite size). The diagnostics are errors by default. A `unique` self-reference is not diagnosed. The
-module import graph is a DAG (module cycles are forbidden), so mutually nominal types are expressed via
-a common module, a forward handle or `:Any`.
+Fields may be reference ones (`shared`/`weak`/`unique`, see [Memory management](../safety/memory/)).
+Ownership cycles (including recursion by value) are checked statically, by default — a warning.
+A cycle with a `shared` edge is broken through `weak` references.
 
-## Extending classes {#class-extension}
+## Class extension {#class-extension}
 
-A class is extended with new methods and replacements of existing members **without changing the
-original definition** — by a free function in the type's name area (`Type:: { ... }`):
+A class can be extended with new methods or replace existing members **without changing the source
+definition** using a free function in the type's namespace area (`Type:: { ... }`):
 
-```python
-Box ::= :Class { value: Int32 := 0; get(): Int32 := { return value; }; };
+```trust
+Box ::= :Class { 
+    value: Int32 := 0; 
+    get(): Int32 := { return value; }; 
+};
 
-Box:: {
-    doubled(b: Box): Int32 := { return b.value * 2; };   # new method
-    @[supersede@] get(b: Box): Int32 := { return b.value + 1; };  # member replacement
+Box:: {  # Namespace area by class name
+    doubled(b: Box): Int32 := { return b.value * 2; };             # a new method
+    @[supersede@] get(b: Box): Int32 := { return b.value + 1; };   # member replacement
 };
 
 b := :Box();
-b.doubled();       # called as a method; explicit form — Box::doubled(b)
+b.doubled();   # called as a method; the explicit form — Box::doubled(b)
+b.get();       # b.value + 1
 ```
 
-- The extension area is only the area of the full type name (`Box::`, `trust::Str::`); there is no
-  argument-dependent lookup (ADL).
-- A name and signature match with an existing member without `@[supersede@]` is a compile error.
-- Works for user classes, built-in types (`Str::`, `Float64::`) and native C++ classes; private members
-  are not accessible to the extension.
-- The receiver in a dot call must match exactly, be a base class or a reference.
-
-A ready-to-run example (string extension, `@[supersede@]` and C++ ABI export) is in the
-[playground](/en/playground/?file=supersede).
+The mechanism can be used for TrustLang classes and for native C++ classes, if they are imported into the program.
+Private members remain inaccessible to the extension.
 
 ## Operator overloading {#operators}
 
 An operator is declared by a **system name** — a literal (`` `==` ``, `` `[]` ``, `` `()` ``) or its
-dunder analogue (`_eq_`, `_getitem_`, `_call_`). Inside a class it is a method, at the top level — a free
-function. The symbol remains sugar in expressions: `a == b` ≡ `_eq_(a, b)`, `a[i]` ≡ `_getitem_(a, i)`,
-`a(5)` ≡ `_call_(a, 5)`; direct calls `_eq_(a, b)` are allowed too.
+synonym — a function analogue (`_eq_`, `_getitem_`, `_call_`). In a class body it is a method, at the top level —
+a free function.
 
-| Operators | Dunder | Forms |
-|---|---|---|
-| comparison `== != < > <= >=` | `_eq_` `_ne_` `_lt_` `_gt_` `_le_` `_ge_` | member and free |
-| strict comparison `=== !==` | `_eqexact_` `_neexact_` | member and free |
-| call / index `` () `` / `[]` | `_call_` / `_getitem_` | member only; `[]` — 1..N indices |
-| subscript assignment `lhs[k] = v` | `_setitem_` | member only |
-| member access `.` | `_dot_` | member only (see below) |
-| arithmetic `+ - * / %` | `_add_` `_sub_` `_mul_` `_div_` `_mod_` | member and free |
-| integer division `//` `//=` | `_floordiv_` `_ifloordiv_` | member and free |
-| bitwise `.&. .\|. .^. .<. .>>. .>.` | `_and_` `_or_` `_xor_` `_shl_` `_shr_` `_lshr_` | member and free |
-| unary `-` / `+` / `.~.` | `_neg_` / `_pos_` / `_invert_` | member and free |
-| compound assignment `+= -= *= /= //= %=` | `_iadd_` `_isub_` `_imul_` `_idiv_` `_ifloordiv_` `_imod_` | member and free |
-| dereference `*` | `_deref_` | member and free |
-| `++` / `--` | `_inc_` / `_dec_` | member and free |
-| logical conversion (for `!`/`!!`) | `Bool` | member only; no parameters |
-
-Rules: the glyphs `*`, `-`, `+` are overloaded by arity (unary ↔ binary); `//`/`//=` and `.>.` have no
-C++ analogue — a named call is generated; logical `&&`/`||` are not overloaded, `!x` is a logical
-conversion (a user type provides a declared `Bool` conversion); a free operator must have at least one
-parameter of a user type. Overloading is a set of signatures of one system name: different parameter
-types are allowed, an exact duplicate or a difference only in the return type is an error.
-
-### Overloadable member access (`.`) {#dot-operator}
-
-A method `_dot_(name: StrChar): T` is a **fallback**: a declared field or method with that name always
-has priority; `_dot_` is called only when ordinary member lookup found nothing (the result must be a
-statically known type; with no matching member and no `_dot_` — a compile error).
-
-```python
-Proxy ::= :Class{
-    _dot_(name: StrChar): Int32 := { ... };   # obj.anything → _dot_(obj, "anything")
+```trust
+Vec ::= :Class{
+    x:Int32 := 0;
+    y:Int32 := 0;
+    _add_(o: Vec): Vec := { return :Vec(.x=x+o.x, .y=y+o.y); };
+    _eq_(o: Vec): Bool := { return x == o.x && y == o.y; };
 };
+
+v := :Vec(.x=1, .y=2) + :Vec(.x=3, .y=4);   # operator + → _add_
 ```
 
-The current implementation boundaries are in
-[Implementation status and limitations](../status/).
+## Interaction with C++ {#cpp-interop}
+
+- `:Class`/`:Struct` are generated as a C++ `struct` with public members by default and use the C++ ABI.
+- Visibility and inheritance on the C++ side are fully identical to those given in TrustLang.
+- **Native C++ classes** are imported as aliases `Class ::- %std::string { ... };`,
+  to use an existing C++ class without creating a wrapper class (see [Native types](native/#native-class));
+- **Export to C/C++:** functions and static data are published with the `@[export("name")@]` attribute (see [Import and export](native/#export)).
+- A ready example (string extension, `@[supersede@]` and C++ ABI export) — in the [playground](/en/playground/?file=supersede).

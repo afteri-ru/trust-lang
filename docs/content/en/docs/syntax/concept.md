@@ -6,69 +6,45 @@ weight: 10
 # no_list: true
 ---
 
-## Fundamental notions
+The *TrustLang* syntax can be roughly split into several levels, each responsible for its own area:
 
-The *TrustLang* syntax has several rules common to the whole language:
+1. **Algorithmic** — the basis that describes the algorithm itself:
+   literals, [named objects](naming/), operators and control constructs
+   ([Operators](../operators/)). This syntax is optimised for machine parsing and has no "syntactic sugar".
+2. **Stylistic** — various techniques that do not affect the algorithm but make the code easier to read,
+   for example keywords implemented with [macros](macros/).
+3. **Compiler builtins** — special reserved identifiers for interacting with the compiler,
+   for example for [static reflection](/en/docs/syntax/reflection/) or syntax checks.
+4. **Attributes** — properties of language elements that do not change the algorithm
+   but affect the details of its implementation (optimisations, C/C++ integration, etc.).
+   An attribute is written in square brackets with a leading `@`, i.e. `@[ name @]`.
+5. **Verification** — various [contracts](../safety/verification/) that affect neither the algorithm
+   nor its implementation and are meant to prove program correctness.
 
-- The language is built on **grammar rules**, not on keywords. The lexer and parser
-  are single-pass, simple and fast, while the usual keyword notation
-  (`if`, `while`, `func`, ...) is implemented on top of the base syntax through
-  [macros](macros/).
-- Terms of the source text are first recognized by the lexer, then the macro processor replaces
-  term sequences in the parser read loop (`Parser::GetNextToken`), and only after that the terms
-  reach the grammar. This makes it possible to modify even basic syntax constructs with macros.
-- Statements (operators) are separated by a semicolon `;`.
+## Syntax basics of *TrustLang* {#basics}
+
+- The language is built on **grammatical rules**, not on keywords, so the lexer and parser
+  stay single-pass, simple and fast.
+- Terms of the source program text are processed by the macro processor,
+  which replaces sequences of terms in the parser read loop.
+  This allows macros to modify even basic syntactic constructs,
+  while the usual keyword notation (`if`, `while`, `func`, ...) is implemented with [macros](macros/).
+- All statements (operators) always end with a semicolon `;`.
+- Line comments start with **`#`** or three **`///`**, and block comments, like in C++, with **`/* text */`**
+  and may be nested ([more](/en/docs/syntax/comments/)).
+- Almost any construct is an expression and may have a return value.
 - Code blocks are written in curly braces `{ ... }`.
-- Any construct (including a code block) is an expression and
-  [returns a value](/en/blog/language-design/expression-statement/), so it can be nested
-  inside other expressions.
-
-The *TrustLang* syntax can be conventionally divided into several layers, each responsible
-for its own area:
-
-1. **Algorithmic layer** — the minimally required basis describing the algorithm itself:
-   literals, [named objects](naming/), operators and control-flow constructs
-   ([Operators](../operators/)). This layer is optimized for machine parsing and contains no
-   "syntactic sugar".
-2. **Formatting layer** — means of formatting and simplifying the notation that do not affect the algorithm:
-   [macros](macros/), auxiliary checks.
-3. **Attributes** — a separate layer for recording properties of elements that do not change the algorithm,
-   but affect the details of its implementation (optimizations, integration with C/C++).
-4. **Verification** — the layer of [contracts](../safety/verification/), which does not intersect with the others
-   and affects neither the algorithm nor its implementation, but serves to prove the correctness of the algorithm.
-
-## Attributes {#attrs}
-
-An attribute is written in square brackets with a leading `@`: `@[name@]` is the canonical form;
-`@[name@]` is an equivalent form without `@` before the closing bracket. Parameters are written in
-parentheses: `@[coroutine(awaitable)@]`. A non-canonical closing `]` is diagnosed by `-Wsigil` with
-a fix-it to `@]` (suppress with `-Wsigil=ignore`). Macros are not expanded inside `@[ ... @]`:
-the attribute content is a name and literal parameters, not code.
-
-## Reference kinds in a declaration {#references}
-
-A reference kind (ownership/observation/borrow) is part of the type: it is specified **before the type**
-by the attribute `@[reftype(...)@]` or by a symbolic **marker** (`&!` — `unique`, `&*` — `shared`,
-`&?` — `weak`, `&` — `dependent`); with type inference (`:=`) the marker is allowed **before the variable
-name**. The meaning of `&` is determined by position: in a declaration it is the kind marker, in an
-expression it is the address-of/borrow operator (see [Operators](../operators/) and
-[Context manager](../operators/with/)). The full list of kinds, operators (`&`/`*`/`*^`/`:=:`) and
-lifetime axes is in [Memory management](../safety/memory/).
 
 ## Code blocks {#block}
 
 A sequence of consecutive statements is grouped into a **code block** `{ ... }`, which
-is executed as a whole and is terminated by a semicolon `;`. A code block returns the value
-of its last statement; the type of that value can be restricted explicitly: `{ ... }:Type`.
-
-> **Status:** returning a block value and the `{ ... }:Type` annotation are target behaviour; in the
-> current compiler a block is generated as a statement (see `docs/status`).
+runs as a single unit and ends with a semicolon `;`. A code block returns the value
+of its last statement.
 
 Code blocks are used to limit the scope of variables (see
-[Code hierarchy](../syntax/hierarchy/)) and can be named — then they act as local
-control-transfer labels (see [Return, outcomes and errors](../operators/errors/)).
-The function body is also a code block in the namespace of its definition. Capturing outcomes and transferring
-control inside a block are described in the section [Error handling](../operators/errors/).
+[Code hierarchy](../syntax/hierarchy/)) and may be named — then they act as local
+transfer-of-control labels (see [Return, exceptions and error handling](../operators/errors/)).
+The body of a function or class is also a code block in the namespace of its declaration.
 
-A code block with **native syntax** `{% ... %}` contains source text in the implementation language
-(C++), which is inserted into the output text directly (see [Native types](../types/native/)).
+A code block with **native syntax** `{% ... %}` contains C++ source text,
+which is inserted into the output text directly (see [Native types](../types/native/)).

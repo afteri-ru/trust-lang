@@ -18,6 +18,7 @@
 #include "location/module_name.hpp"
 #include "module_api/module_resolver.hpp"
 
+#include <cstddef>
 #include <limits>
 #include <string>
 #include <utility>
@@ -122,6 +123,20 @@ ScopeIntegrationGuard::ScopeIntegrationGuard(CppEmitContext& ectx, const ScopeBl
 ScopeIntegrationGuard::~ScopeIntegrationGuard() {
     m_ectx.m_accumulators.scopeIncludes.resize(m_includeMark);
     m_ectx.m_accumulators.scopeLinkLibs.resize(m_linkMark);
+}
+
+void CppEmitContext::discardWhitespaceOnly(MapperFile file, std::size_t mark) {
+    const std::string_view body = m_services.source().outputBody(file);
+    if (mark >= body.size()) {
+        return;
+    }
+    for (std::size_t i = mark; i < body.size(); ++i) {
+        const char c = body[i];
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') {
+            return;
+        }
+    }
+    m_services.source().outputTruncate(file, mark);
 }
 
 CppEmitContext::CppEmitContext(CodegenServices services, analysis::BehavioralModes behavioral, const representation::RepresentationTable* representations)

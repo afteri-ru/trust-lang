@@ -1403,8 +1403,7 @@ template_arg:  name
                 $$ = $1;
                 // Голое имя `Int32` без сигила ':' - тип аргумента подразумевается; мягкое
                 // предупреждение (не ошибка). Рекомендуемая форма - `:Int32` (type_class).
-                driver.m_ctx.diag().report(Severity::Warning, TERM($1)->m_mapperRange, trust::syntax::DiagId::TypeArgNoSigil,
-                                          "type argument '{}' without type sigil ':' - use ':{}'", TERM($1)->getText(), TERM($1)->getText());
+                driver.reportTypeArgNoSigil(TERM($1));
             }
         | name  LT  template_args  GT
             {

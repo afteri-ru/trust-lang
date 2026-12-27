@@ -1,8 +1,7 @@
 \\stdcpp\string_view;
 # Модуль имени C++-заголовка `<string_view>`: полный интерфейс `std::string_view`.
 \\builtin\string();
-@[include("<string_view>")@]
-@[cpp_std("c++17")@]
+@[include("<string_view>", "c++17")@]
 std:: {
     @[dependent@]
     string_view ::- %std::string_view {

@@ -26,6 +26,7 @@ inline constexpr std::string_view kStackCheckReserve = "stack-check-reserve";
 inline constexpr std::string_view kStackCheckFunctions = "stack-check-functions";
 inline constexpr std::string_view kComments = "comments";
 inline constexpr std::string_view kOverflowCheck = "overflow-check";
+inline constexpr std::string_view kMacroIsolation = "macro-isolation";
 inline constexpr std::string_view kVerify = "verify";
 inline constexpr std::string_view kArgTypeDerive = "arg-type-derive";
 inline constexpr std::string_view kArgTypeLimit = "arg-type-limit";

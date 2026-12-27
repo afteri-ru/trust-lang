@@ -74,6 +74,10 @@ struct TranspilerDiagnosticsRegistrar {
             // Управляется через -foverflow-check/-fno-overflow-check (addFlagNonw → w_diagnostic=false).
             opts.addFlagNonw(trust::transpiler::FlagKind::OverflowCheck);
             opts.setFlagValidator(trust::transpiler::FlagKind::OverflowCheck, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
+            // Macro-isolation - ПОВЕДЕНЧЕСКИЙ флаг (НЕ диагностика): изоляция генерируемого C++ от
+            // C/C++-макросов `@[include]`-заголовков; -fmacro-isolation/-fno-macro-isolation.
+            opts.addFlagNonw(trust::transpiler::FlagKind::MacroIsolation);
+            opts.setFlagValidator(trust::transpiler::FlagKind::MacroIsolation, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
             // Проверки `assert`/`verify` включены по умолчанию (безопасность по умолчанию);
             // отключаются через `-Wno-assert`.
             opts.setEnabled(transpiler::FlagKind::Assert, true);
@@ -85,6 +89,8 @@ struct TranspilerDiagnosticsRegistrar {
             // Контроль целочисленного переполнения включён по умолчанию (безопасность по умолчанию);
             // отключается через -fno-overflow-check.
             opts.setEnabled(transpiler::FlagKind::OverflowCheck, true);
+            // Изоляция от C/C++-макросов включена по умолчанию; отключается через -fno-macro-isolation.
+            opts.setEnabled(transpiler::FlagKind::MacroIsolation, true);
         });
     }
 };
@@ -95,6 +101,7 @@ analysis::BehavioralModes codegenModes(analysis::BehavioralModes modes, const Op
     modes.overflowCheck = opts.isEnabled(transpiler::FlagKind::OverflowCheck);
     modes.comments = opts.isEnabled(transpiler::FlagKind::Comments);
     modes.backtrace = opts.isEnabled(transpiler::FlagKind::Backtrace);
+    modes.macroIsolation = opts.isEnabled(transpiler::FlagKind::MacroIsolation);
     return modes;
 }
 
@@ -162,19 +169,28 @@ struct MacroGuard {
     MapperRange includeRange;
 };
 
+/// Компиляторы, поддерживающие `#pragma push_macro`/`pop_macro` (расширение GCC/Clang/MSVC).
+/// На неизвестном компиляторе блок не эмитится вовсе: иначе `#undef` выполнился бы без
+/// восстановления макроса в конце TU (порча макроокружения).
+constexpr const char* kMacroGuardCompilerGuard = "#if defined(__clang__) || defined(__GNUC__) || defined(_MSC_VER)\n";
+
 std::string macroGuardPop(const std::vector<std::string>& names) {
     std::string out = "\n";
+    out += kMacroGuardCompilerGuard;
     for (const std::string& name : names) {
         out += "#pragma pop_macro(\"" + name + "\")\n";
     }
+    out += "#endif\n";
     return out;
 }
 
 std::string macroGuardPushUndef(const std::vector<std::string>& names) {
     std::string out = "\n";
+    out += kMacroGuardCompilerGuard;
     for (const std::string& name : names) {
         out += "#pragma push_macro(\"" + name + "\")\n#undef " + name + "\n";
     }
+    out += "#endif\n";
     return out;
 }
 
@@ -348,12 +364,16 @@ void CppTranspiler::generateToFile(const HirModule& hir, MapperFile output_idx) 
     EXPECT(!m_hasEmitted && "CppTranspiler emits exactly one unit; construct a new instance for another artifact");
     m_hasEmitted = true;
     m_runtimeMetadataNeed = runtimeMetadataNeedOf(hir.nodes());
-    MacroGuard guard = buildMacroGuard(hir, m_ectx.m_services.attrs(), m_ectx.m_services.moduleResolver(), m_ectx.m_services.readTypes());
+    MacroGuard guard;
+    if (m_ectx.m_behavioral.macroIsolation) {
+        guard = buildMacroGuard(hir, m_ectx.m_services.attrs(), m_ectx.m_services.moduleResolver(), m_ectx.m_services.readTypes());
+    }
     m_macroGuardNames = guard.names;
     if (!guard.names.empty()) {
         m_ectx.m_services.report(guard.includeRange, trust::transpiler::DiagId::CppMacroIsolation,
                                  "generated C++ isolates {} TrustLang identifier(s) from C/C++ macros of @[include] headers with #pragma push_macro/#undef; "
-                                 "macros are restored around raw C++ blocks and after the generated code",
+                                 "macros are restored around raw C++ blocks and after the generated code; "
+                                 "use -fno-macro-isolation to let include macros apply to generated code",
                                  guard.names.size());
         m_ectx.appendTo(output_idx, guard.open);
     }
@@ -408,7 +428,10 @@ void CppTranspiler::generateHeaderToFile(const HirModule& hir, MapperFile output
         }
     }
     if (!exportTerms.empty()) {
-        MacroGuard guard = buildMacroGuard(hir, m_ectx.m_services.attrs(), m_ectx.m_services.moduleResolver(), m_ectx.m_services.readTypes());
+        MacroGuard guard;
+        if (m_ectx.m_behavioral.macroIsolation) {
+            guard = buildMacroGuard(hir, m_ectx.m_services.attrs(), m_ectx.m_services.moduleResolver(), m_ectx.m_services.readTypes());
+        }
         m_macroGuardNames.clear();
         if (!guard.names.empty()) {
             m_macroGuardNames = guard.names;

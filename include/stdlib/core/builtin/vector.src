@@ -10,7 +10,6 @@
 @[container@]
 @[include("@trust/vector_support.hpp")@]
 @[include("<vector>")@]
-@[cpp_std("c++11")@]
 <Elem, Alloc = :allocator<:Elem>> Vector = %std::vector<Elem, Alloc> {
     # Зеркало C++-интерфейса: элемент контейнера (std::vector::value_type) — единый протокол.
     :value_type ::- :Elem;

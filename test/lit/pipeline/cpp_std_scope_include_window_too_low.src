@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --cpp-standard=c++14 --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Окно стандарта из `@[include("hdr", "c++NN")]` на namespace-области распространяется на её
+# объявления (эффективное окно области): вызов `ns::f` под более низким стандартом — ошибка.
+
+@[include("foo.hpp", "c++17")@]
+ns:: {
+    f(): Int32 := { return 1; };
+};
+
+@main(): Int32 := { return ns::f(); }
+
+# CHECK: error: ns::f requires c++17 or newer, but the target C++ standard is c++14

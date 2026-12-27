@@ -2,7 +2,7 @@
 
 > scope: include/syntax/parser
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-27
 > review_period: 30
 
 ## Architecture
@@ -63,7 +63,7 @@ Bison-грамматика и `Parser`: сборка Term-дерева, восс
 - **Унифицированная последовательность:** верхний уровень и вложенные блоки — из единого нетерминала;
   `AppendBlock` сохраняет границу области видимости (иначе объявления «протекают» в охватывающий скоуп).
 - **⚠ `finally` — маркер `-->` ПОСЛЕ try/catch/else-блока:** `finally_part: FOLLOW block`; DSL `finally` раскрывается в `-->`; отличие от `else` — первый токен (`,[...]` vs `-->`). Тело хранится в `m_left` try-терма (`TryCatchStmt::m_finally`), кодоген — RAII scope guard; `return/throw/break/continue` в теле — ошибка.
-- **Диагностики из действий грамматики идут через фасад `Parser`** (`reportMoveDiscardOnly`, `reportBitwisePrefixOperator`, `reportDivisionByOne`, `reportImplicitCapture`, `reportReferenceCapture`, `reportDirectLambdaCall`); политика диапазона/fix-it — в `Parser`, не в `parser.y.in`. `SyntaxDo`/`SyntaxOnly` принадлежат парсеру: их коды 11072/11074 входят в стабильный внешний контракт реестра `syntax`.
+- **Диагностики из действий грамматики идут через фасад `Parser`** (`reportMoveDiscardOnly`, `reportBitwisePrefixOperator`, `reportDivisionByOne`, `reportImplicitCapture`, `reportReferenceCapture`, `reportDirectLambdaCall`, `reportTypeArgNoSigil`); политика диапазона/fix-it — в `Parser`, не в `parser.y.in`. `TypeArgNoSigil` (Warning, типовой аргумент без `:`) добавляет fixit `:Имя`. `SyntaxDo`/`SyntaxOnly` принадлежат парсеру: их коды 11072/11074 входят в стабильный внешний контракт реестра `syntax`.
 - **⚠ `class_props` — СОБСТВЕННЫЙ SEQUENCE-контейнер, НЕ связь через `m_right`:** `m_right` члена — его
   RHS/тело; связывать список членов через `m_right` нельзя (рвало тела методов/инициализаторы).
 - **⚠ Forward-объявление класса:** `ELLIPSIS` — маркер в `m_sequence`; `native_class_fwd` — RHS любое имя

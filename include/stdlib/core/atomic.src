@@ -9,7 +9,6 @@
 # проверка стандарта и запрет `atomic<unique/weak/AccessShared>` — в семантике (ON-USE).
 
 @[include("<atomic>")@]
-@[cpp_std("c++11")@]
 <T> Atomic ::- %std::atomic<T> {
     :value_type ::- :T;
     # Чтение/запись значения с последовательной согласованностью (seq_cst, по умолчанию std::atomic).

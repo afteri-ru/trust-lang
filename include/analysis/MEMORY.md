@@ -2,7 +2,7 @@
 
 > scope: include/analysis
 > role: persistent-memory
-> last_reviewed: 2026-12-23
+> last_reviewed: 2026-12-27
 > review_period: 30
 
 ## Architecture
@@ -44,7 +44,7 @@
 
 - **⚠ Поведенческие режимы приходят ДАННЫМИ:** значения разрешают владельцы флагов —
   `semantic` (`semantic::behavioralModesFromOptions`: solver/stack-check+RTTI/method-tables/reflection) и
-  `transpiler` (`transpiler::codegenModes`: `-foverflow-check`/`-fcomments`/`-Wbacktrace`). Host разрешает
+  `transpiler` (`transpiler::codegenModes`: `-foverflow-check`/`-fcomments`/`-Wbacktrace`/`-fmacro-isolation`). Host разрешает
   BASELINE (`semantic`-часть) и передаёт стадиям `StageContext::modes`; свои кодоген-флаги C++-плагин
   применяет САМ (`transpiler::codegenModes`) внутри своей роли. Потребители
   (кодоген, верификатор) НЕ обращаются к `diag::Options`/`FlagKind` — иначе появились бы

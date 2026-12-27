@@ -142,6 +142,7 @@ struct BehavioralModes {
     bool solverLoopUnroll = false;                         ///< `-fsolver-loop-unroll`: глобальный unroll.
     bool overflowCheck = true;                             ///< `-foverflow-check` (владелец флага — transpiler).
     bool comments = true;                                  ///< `-fcomments` (владелец флага — transpiler).
+    bool macroIsolation = true;                            ///< `-fmacro-isolation` (владелец флага — transpiler).
     bool backtrace = true;                                 ///< `-Wbacktrace` (владелец флага — transpiler).
     bool runtimeTypeInfo = true;                           ///< `-fruntime-type-info` (RTTI/номинальные дескрипторы).
     bool methodTables = true;                              ///< `-fmethod-tables` (method/witness-таблицы `<~`/`<~~`).
