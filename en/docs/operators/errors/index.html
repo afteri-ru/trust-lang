@@ -19,34 +19,34 @@
 <link rel="icon" type="image/png" href="/favicons/android-144x144.png" sizes="144x144">
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
-<title>Return, interrupts and error handling | TrustLang</title>
-<meta name="description" content="A sequence of commands (a code block) can be interrupted at any point by special interrupt statements. TrustLang uses two kinds of interrupts, which in meaning correspond to their notation:
-“positive” interrupt &#43;&#43; — return of a value/through-flow (analog of return); “negative” interrupt -- — error (analog of throw). An interrupt can return a value: &#43;&#43; &#39;String&#39; &#43;&#43; — return a string, -- err -- — “throw” an error (a rough analog of throw err). If no value is specified, the interrupt returns nothing (an empty value).">
+<title>Return, throwing and handling exceptions | TrustLang</title>
+<meta name="description" content="A sequence of commands (a code block) can be terminated early anywhere by control transfer. The kind is set by the symbol notation:
+Kind Notation C&#43;&#43; analogue return by label name %| value |% return / co_return exception (no label) %| value |% throw value(); rethrow %|% throw; loop exit |&gt;| break (forward, out of the loop) to the loop start |&lt;| continue (backward, to the start) The unified control-transfer operator is %\| value \|%: if a label name is given (a named code block or a function/method name), this generates the return operator. If no block label is given, a native C&#43;&#43; exception is thrown (throw).">
 <meta property="og:url" content="https://trust-lang.net/en/docs/operators/errors/">
 	<meta property="og:site_name" content="TrustLang">
-	<meta property="og:title" content="Return, interrupts and error handling">
-	<meta property="og:description" content="A sequence of commands (a code block) can be interrupted at any point by special interrupt statements. TrustLang uses two kinds of interrupts, which in meaning correspond to their notation:
-“positive” interrupt &#43;&#43; — return of a value/through-flow (analog of return); “negative” interrupt -- — error (analog of throw). An interrupt can return a value: &#43;&#43; &#39;String&#39; &#43;&#43; — return a string, -- err -- — “throw” an error (a rough analog of throw err). If no value is specified, the interrupt returns nothing (an empty value).">
+	<meta property="og:title" content="Return, throwing and handling exceptions">
+	<meta property="og:description" content="A sequence of commands (a code block) can be terminated early anywhere by control transfer. The kind is set by the symbol notation:
+Kind Notation C&#43;&#43; analogue return by label name %| value |% return / co_return exception (no label) %| value |% throw value(); rethrow %|% throw; loop exit |&gt;| break (forward, out of the loop) to the loop start |&lt;| continue (backward, to the start) The unified control-transfer operator is %\| value \|%: if a label name is given (a named code block or a function/method name), this generates the return operator. If no block label is given, a native C&#43;&#43; exception is thrown (throw).">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Operators">
 		<meta property="article:tag" content="Errors">
 		<meta property="article:tag" content="Control-Flow">
 
-	<meta itemprop="name" content="Return, interrupts and error handling">
-	<meta itemprop="description" content="A sequence of commands (a code block) can be interrupted at any point by special interrupt statements. TrustLang uses two kinds of interrupts, which in meaning correspond to their notation:
-“positive” interrupt &#43;&#43; — return of a value/through-flow (analog of return); “negative” interrupt -- — error (analog of throw). An interrupt can return a value: &#43;&#43; &#39;String&#39; &#43;&#43; — return a string, -- err -- — “throw” an error (a rough analog of throw err). If no value is specified, the interrupt returns nothing (an empty value).">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="489">
+	<meta itemprop="name" content="Return, throwing and handling exceptions">
+	<meta itemprop="description" content="A sequence of commands (a code block) can be terminated early anywhere by control transfer. The kind is set by the symbol notation:
+Kind Notation C&#43;&#43; analogue return by label name %| value |% return / co_return exception (no label) %| value |% throw value(); rethrow %|% throw; loop exit |&gt;| break (forward, out of the loop) to the loop start |&lt;| continue (backward, to the start) The unified control-transfer operator is %\| value \|%: if a label name is given (a named code block or a function/method name), this generates the return operator. If no block label is given, a native C&#43;&#43; exception is thrown (throw).">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="706">
 	<meta itemprop="keywords" content="Operators,Errors,Control-Flow">
 	<meta name="twitter:card" content="summary">
-	<meta name="twitter:title" content="Return, interrupts and error handling">
-	<meta name="twitter:description" content="A sequence of commands (a code block) can be interrupted at any point by special interrupt statements. TrustLang uses two kinds of interrupts, which in meaning correspond to their notation:
-“positive” interrupt &#43;&#43; — return of a value/through-flow (analog of return); “negative” interrupt -- — error (analog of throw). An interrupt can return a value: &#43;&#43; &#39;String&#39; &#43;&#43; — return a string, -- err -- — “throw” an error (a rough analog of throw err). If no value is specified, the interrupt returns nothing (an empty value).">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:title" content="Return, throwing and handling exceptions">
+	<meta name="twitter:description" content="A sequence of commands (a code block) can be terminated early anywhere by control transfer. The kind is set by the symbol notation:
+Kind Notation C&#43;&#43; analogue return by label name %| value |% return / co_return exception (no label) %| value |% throw value(); rethrow %|% throw; loop exit |&gt;| break (forward, out of the loop) to the loop start |&lt;| continue (backward, to the start) The unified control-transfer operator is %\| value \|%: if a label name is given (a named code block or a function/method name), this generates the return operator. If no block label is given, a native C&#43;&#43; exception is thrown (throw).">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -95,7 +95,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -119,7 +119,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -151,11 +151,19 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxnaming-li">
   <input type="checkbox" id="m-endocssyntaxnaming-check"/>
-  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming of objects</span></a></label>
+  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming objects</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxcomments-li">
+  <input type="checkbox" id="m-endocssyntaxcomments-check"/>
+  <label for="m-endocssyntaxcomments-check"><a href="/en/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxcomments"><span class="">Comments and documentation</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxmacros-li">
   <input type="checkbox" id="m-endocssyntaxmacros-check"/>
   <label for="m-endocssyntaxmacros-check"><a href="/en/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxmacros"><span class="">Macros and DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxreflection-li">
+  <input type="checkbox" id="m-endocssyntaxreflection-check"/>
+  <label for="m-endocssyntaxreflection-check"><a href="/en/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxreflection"><span class="">Compiler builtins and reflection</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxhierarchy-li">
   <input type="checkbox" id="m-endocssyntaxhierarchy-check"/>
@@ -186,19 +194,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesclass-li">
   <input type="checkbox" id="m-endocstypesclass-check"/>
-  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes</span></a></label>
+  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes and structures</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesfuncs-li">
   <input type="checkbox" id="m-endocstypesfuncs-check"/>
   <label for="m-endocstypesfuncs-check"><a href="/en/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesfuncs"><span class="">Functions</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesconstraints-li">
+  <input type="checkbox" id="m-endocstypesconstraints-check"/>
+  <label for="m-endocstypesconstraints-check"><a href="/en/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesconstraints"><span class="">Type operations</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesnative-li">
   <input type="checkbox" id="m-endocstypesnative-check"/>
-  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types</span></a></label>
+  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types and C&#43;&#43; integration</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypescontainers-li">
-  <input type="checkbox" id="m-endocstypescontainers-check"/>
-  <label for="m-endocstypescontainers-check"><a href="/en/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypescontainers"><span class="">Ranges, arrays and tensors</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
+  <input type="checkbox" id="m-endocstypesoptional-check"/>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
+  <input type="checkbox" id="m-endocstypesgenerics-check"/>
+  <label for="m-endocstypesgenerics-check"><a href="/en/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesgenerics"><span class="">Generic programming</span></a></label>
   
 </li>
   </ul>
@@ -209,7 +225,7 @@
   <ul class="ul-2 foldable">
     <li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorscreate-li">
   <input type="checkbox" id="m-endocsoperatorscreate-check"/>
-  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Creating objects and assignment</span></a></label>
+  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Object creation and assignment</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorsoperators-li">
   <input type="checkbox" id="m-endocsoperatorsoperators-check"/>
@@ -225,7 +241,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-endocsoperatorserrors-li">
   <input type="checkbox" id="m-endocsoperatorserrors-check" checked/>
-  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="td-sidebar-nav-active-item">Return, interrupts and error handling</span></a></label>
+  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="td-sidebar-nav-active-item">Return, throwing and handling exceptions</span></a></label>
   
 </li>
   </ul>
@@ -242,15 +258,15 @@
   <input type="checkbox" id="m-endocssafetystack_check-check"/>
   <label for="m-endocssafetystack_check-check"><a href="/en/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetystack_check"><span class="">Stack overflow protection (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssafetydependent-li">
+  <input type="checkbox" id="m-endocssafetydependent-check"/>
+  <label for="m-endocssafetydependent-check"><a href="/en/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetydependent"><span class="">Pointer invalidation</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssandbox-li">
   <input type="checkbox" id="m-endocssandbox-check"/>
   <label for="m-endocssandbox-check"><a href="/en/docs/sandbox/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssandbox"><span class="">Playground</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsstatus-li">
-  <input type="checkbox" id="m-endocsstatus-check"/>
-  <label for="m-endocsstatus-check"><a href="/en/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsstatus"><span class="">Status and plans</span></a></label>
   
 </li>
   </ul>
@@ -269,10 +285,15 @@
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#named">Named interrupts: local jump and return</a></li>
-    <li><a href="#catch">Capturing interrupts (try/catch)</a></li>
-    <li><a href="#error-handling">Error handling</a></li>
-    <li><a href="#see-also">See also</a></li>
+    <li><a href="#named">Named transfer: local jump and return</a></li>
+    <li><a href="#model">Exception model</a></li>
+    <li><a href="#catch">Catching exceptions (try/catch)</a>
+      <ul>
+        <li><a href="#native-throw">Throwing a native exception from TrustLang</a></li>
+      </ul>
+    </li>
+    <li><a href="#finally">The <code>finally</code> block</a></li>
+    <li><a href="#safety">Runtime errors, <code>@assert</code>/<code>@verify</code> and <code>throw</code></a></li>
   </ul>
 </nav>
       </div>
@@ -283,17 +304,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -302,10 +326,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -313,19 +339,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -333,15 +360,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>The site sections are under development.</strong></p>
-  <p>The materials may be incomplete or contain errors.
-  The site content will be synchronized with the implementation in the next release,
-  while the current version (0.6.0) is intended for syntax prototyping and for creating the <a href="/en/playground/">playground</a>.</p>
-</div>
-
-
 
             
   
@@ -353,11 +371,11 @@
   <li class="breadcrumb-item">
     <a href="/en/docs/operators/">Expressions and statements</a></li>
   <li class="breadcrumb-item active" aria-current="page">
-    Return, interrupts and error handling</li>
+    Return, throwing and handling exceptions</li>
   </ol>
 </nav>
 <div class="td-content">
-	<h1>Return, interrupts and error handling</h1>
+	<h1>Return, throwing and handling exceptions</h1>
 	
 	<header class="article-meta">
 		<div class="taxonomy taxonomy-terms-article taxo-tags">
@@ -370,72 +388,140 @@
 </div>
 
   </header>
-	<p>A sequence of commands (a <a href="/en/docs/syntax/#block">code block</a>) can be interrupted at any point by
-special interrupt statements. <em>TrustLang</em> uses two kinds of interrupts, which in
-meaning correspond to their notation:</p>
-<ul>
-<li><strong>&ldquo;positive&rdquo;</strong> interrupt <code>++</code> — return of a value/through-flow (analog of <code>return</code>);</li>
-<li><strong>&ldquo;negative&rdquo;</strong> interrupt <code>--</code> — error (analog of <code>throw</code>).</li>
-</ul>
-<p>An interrupt can return a value: <code>++ 'String' ++</code> — return a string, <code>-- err --</code> — &ldquo;throw&rdquo;
-an error (a rough analog of <code>throw err</code>). If no value is specified, the interrupt returns nothing
-(an empty value).</p>
-<h2 id="named">Named interrupts: local jump and return<a class="td-heading-self-link" href="#named" aria-label="Heading self-link"></a></h2><p>Named <a href="/en/docs/syntax/#block">code blocks</a> can act as local labels for control-flow
-transfer. If a namespace/block label is specified before the interrupt statement, such a
-<strong>named</strong> interrupt acts only for the specified block:</p>
-<ul>
-<li><code>block ++</code> — <strong>break</strong> by the label <code>block</code> (exit from the block);</li>
-<li><code>block -+</code> — <strong>continue</strong> by the label (jump to the first statement of the block).</li>
-</ul>
-<p>The same fragment — a named loop with an exit by label and a jump to the beginning of the block — in two
-forms:</p>
+	<p>A sequence of commands (a <a href="/en/docs/syntax/concept/#block">code block</a>) can be terminated early anywhere by
+<strong>control transfer</strong>. The kind is set by the symbol notation:</p>
 <table>
-<tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>outer {
-    @loop {
-        @break outer;     # break by label outer (like outer ++)
-        @continue outer;  # continue by label outer (like outer -+)
-    };
-};</code></pre></td><td><pre><code>outer {
-    [1] &lt;-&gt; {
-        outer ++;   # break by label outer
-        outer -+;   # continue by label outer
-    };
-};
-</code></pre></td></tr>
+	<thead>
+			<tr>
+					<th>Kind</th>
+					<th>Notation</th>
+					<th>C++ analogue</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>return by label</td>
+					<td><code>name %| value |%</code></td>
+					<td><code>return</code> / <code>co_return</code></td>
+			</tr>
+			<tr>
+					<td>exception (no label)</td>
+					<td><code>%| value |%</code></td>
+					<td><code>throw value();</code></td>
+			</tr>
+			<tr>
+					<td>rethrow</td>
+					<td><code>%|%</code></td>
+					<td><code>throw;</code></td>
+			</tr>
+			<tr>
+					<td>loop exit</td>
+					<td><code>|&gt;|</code></td>
+					<td><code>break</code> (forward, out of the loop)</td>
+			</tr>
+			<tr>
+					<td>to the loop start</td>
+					<td><code>|&lt;|</code></td>
+					<td><code>continue</code> (backward, to the start)</td>
+			</tr>
+	</tbody>
 </table>
-<p>The function body is a code block whose name matches the full name of the function. Therefore a &ldquo;positive&rdquo;
-interrupt by the function label returns the result from it (<code>func_name ++ value ++</code>); in DSL this
-corresponds to <code>@return</code>.</p>
-<h2 id="catch">Capturing interrupts (try/catch)<a class="td-heading-self-link" href="#catch" aria-label="Heading self-link"></a></h2><p>Unnamed interrupts can be &ldquo;caught&rdquo;. For capturing, code blocks with a special
-semantics are used, which wrap the body in <code>try/catch</code> by the interrupt class:</p>
+<p>The unified control-transfer operator is <code>%\| value \|%</code>: if a <strong>label name</strong> is given (a named code block or a function/method name),
+this generates the return operator. If no block label is given, a <strong>native</strong> C++ exception is thrown (<code>throw</code>).</p>
+<h2 id="named">Named transfer: local jump and return<a class="td-heading-self-link" href="#named" aria-label="Heading self-link"></a></h2><p>Named <a href="/en/docs/syntax/concept/#block">code blocks</a> can also act as local transfer-of-control labels:</p>
 <ul>
-<li><code>{+ ... +}</code> — captures positive interrupts (<code>IntPlus</code>);</li>
-<li><code>{- ... -}</code> — captures negative interrupts (<code>IntMinus</code>);</li>
-<li><code>{* ... *}</code> — captures both types (<code>IntAny</code>).</li>
+<li><code>block |&gt;|</code> — <strong>break</strong> by the label <code>block</code> (exit the block);</li>
+<li><code>block |&lt;|</code> — <strong>continue</strong> by the label (jump to the first statement of the block).</li>
 </ul>
-<p>Implementation status (important clarifications):</p>
+<p>The body of a function is also a named code block whose name matches the full function name. A &ldquo;return&rdquo; transfer by the
+function label returns the result from it (<code>func_name %| value |%</code>) and corresponds to the ordinary <code>return</code>.</p>
+<h2 id="model">Exception model<a class="td-heading-self-link" href="#model" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> exceptions are <strong>native C++ exceptions</strong>. The value is thrown &ldquo;as is&rdquo;,
+so its dynamic type and hierarchy are the C++ hierarchy. Three properties follow:</p>
 <ul>
-<li>an <strong>unnamed</strong> <code>++ value ++</code> <em>always</em> throws <code>IntPlus</code> (positive/through), and
-<code>-- err --</code> — <code>IntMinus</code> (error), regardless of the presence and depth of handlers;</li>
-<li>a <strong>named</strong> <code>func ++ value ++</code> — an ordinary <code>return</code> from the function (the label must be the current
-function or the global <code>::</code>);</li>
-<li>an uncaught class is propagated through; a through <code>++</code> passes through function calls up to
-the nearest <code>{+}</code>/<code>{*}</code>;</li>
-<li>capturing a value (for example, via <code>match</code>) is not yet implemented — a captured interrupt
-is absorbed.</li>
+<li><strong>trust in C++</strong>: an exception thrown by native C++ code is caught by a TrustLang <code>try</code>/<code>catch</code>
+block; an exception thrown from TrustLang is caught by an ordinary C++ <code>catch(...)</code> in the same type;</li>
+<li><strong>inheritance</strong>: a <code>catch</code> by a base type catches subtypes, so catch branches are ordered from derived type to base type;</li>
+<li><strong>no wrappers</strong>: a rethrow (<code>throw;</code>) does not wrap the exception and the original C++ type goes out.</li>
 </ul>
-<h2 id="error-handling">Error handling<a class="td-heading-self-link" href="#error-handling" aria-label="Heading self-link"></a></h2><p>The &ldquo;negative&rdquo; interrupt is used to return an error only conventionally — both kinds of interrupts
-are equivalent. Joint processing of a captured value in the classic try/catch style —
-through capture blocks (<code>{*}</code>, <code>{-}</code>, <code>{+}</code>) and the <a href="/en/docs/operators/flow/">expression evaluation</a> operator — is <strong>not yet
-implemented</strong>: a captured interrupt is absorbed (see <a href="/en/docs/status/">Status</a>).</p>
-<h2 id="see-also">See also<a class="td-heading-self-link" href="#see-also" aria-label="Heading self-link"></a></h2><ul>
-<li><a href="/en/docs/operators/with/">Context manager <code>with</code></a> — RAII and resource release when leaving a block.</li>
-<li><a href="../operators/concurrency/">Multithreading and asynchrony</a> — planned coroutine interrupts
-(<code>@co_yield</code>/<code>@co_await</code>/<code>@co_return</code> are not implemented).</li>
-<li>DSL equivalents (<code>@return</code>, <code>@break</code>, <code>@continue</code>) — <a href="/en/docs/syntax/macros/">Keyword syntax (DSL)</a>.</li>
-</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
 
+MyErr ::= :Error {
+    errCode: Int32 := 0;
+    MyErr(c: Int32) := { errCode = c; };
+};
+
+fail(): Int32 := {
+    throw MyErr(42);           # (DSL) same as `%| MyErr(42) |%`
+};
+
+@main(): Int32 := {
+    try {
+        fail();
+    } catch(e: MyErr) {
+        @print(&#34;caught {}\n&#34;, e.errCode);
+    };
+    return 0;
+};
+</code></pre><h2 id="catch">Catching exceptions (try/catch)<a class="td-heading-self-link" href="#catch" aria-label="Heading self-link"></a></h2><p>Thrown exceptions are caught by the <code>{| ... |}</code> block, which wraps the body in native <code>try/catch</code>:
+Catch branches are given by the <code>catch</code> construct:</p>
+<ul>
+<li><code>catch(:T)</code> — catch by type without binding;</li>
+<li><code>catch(e:T)</code> — catch binding the value as the local variable <code>e</code>;</li>
+<li><code>catch(_)</code> / <code>catch(...)</code> — catch any exception not caught earlier.</li>
+</ul>
+<p>A catch by a base type catches subtypes (C++ inheritance), so branches go from the derived
+type to the base type, and <code>catch(_)</code>/<code>catch(...)</code> is placed last:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+
+@main(): Int32 := {
+    try {
+        throw :Error(&#34;boom&#34;, 7);
+    } catch(e:Error) {
+        @print(&#34;{} ({})\n&#34;, e.message(), e.code());
+    } catch(e:Exception) {
+        @print(&#34;{}\n&#34;, e.what());
+    } catch(_) {
+        @print(&#34;other\n&#34;);
+    } else {
+        @print(&#34;else\n&#34;);
+    };
+    return 0;
+};
+</code></pre><p>In DSL form this looks familiar: <code>try { ... } catch(e:Error) { ... } catch(_) { ... } else { ... };</code>.</p>
+<h3 id="native-throw">Throwing a native exception from TrustLang<a class="td-heading-self-link" href="#native-throw" aria-label="Heading self-link"></a></h3><p><code>throw</code> with a native exception type produces an ordinary C++ <code>throw</code>; it is visible both from TrustLang and from external C++ code:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">
+\std();
+\\stdcpp\stdexcept();
+
+fail(n: Int32): Int32 := {
+    if (n &lt; 0) { throw std::runtime_error(&#34;negative&#34;); };
+    return n;
+};
+</code></pre><p>The generated C++ contains <code>throw std::runtime_error(&quot;negative&quot;)</code>, so an external C++
+<code>catch (const std::exception&amp; e)</code> catches it in the original type.</p>
+<h2 id="finally">The <code>finally</code> block<a class="td-heading-self-link" href="#finally" aria-label="Heading self-link"></a></h2><p>After <code>try</code>/<code>catch</code>/<code>else</code> a <code>finally</code> block can be given, which runs on <strong>any</strong> exit from the
+try construct — normal, by <code>return</code>, by <code>throw</code> or by a named jump. In the base syntax the
+marker is <code>--&gt;</code> <strong>after</strong> the block; the DSL form is <code>finally { ... }</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:Error) { B } finally { C };
+try { A } finally { C };
+</code></pre><p>In the body of <code>finally</code> <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> are forbidden: an RAII guard cannot correctly perform
+an outer jump, and an exception from a destructor during an active exception leads to <code>std::terminate</code>.</p>
+<h2 id="safety">Runtime errors, <code>@assert</code>/<code>@verify</code> and <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Runtime safety checks (signed integer overflow, division by zero, container
+bounds, <code>nullptr</code>, an expired <code>weak</code>/an empty <code>shared</code>) throw <code>trust::Error</code> and <strong>are caught</strong> by
+<code>catch(e:Error)</code> (and also <code>catch(:std::runtime_error)</code> / <code>catch(:Exception)</code> / <code>catch(_)</code>):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+
+@main(): Int32 := {
+    v: Int32 := 200;
+    try {
+        c: Char := :Char(v);       # narrowing out of range -&gt; trust::Error
+        @print(&#34;unexpected {}\n&#34;, :Int32(c));
+    } catch(e: Error) {
+        @print(&#34;caught: {}\n&#34;, e.message());
+    };
+    return 0;
+};
+</code></pre>
 	
 </div>
 

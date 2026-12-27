@@ -19,37 +19,30 @@
 <link rel="icon" type="image/png" href="/favicons/android-144x144.png" sizes="144x144">
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
-<title>Native types | TrustLang</title>
-<meta name="description" content="Native data typesNative (machine) data can be both variables and functions, and the name of native objects starts with the percent sign “%”.
-In the case of variables, this is binary data that is located in one continuous region of machine memory at a certain address and has a strictly defined format.
-To use existing libraries, you must either import a native object, thereby creating a TrustLang object but with an implementation in another language, for example C/C&#43;&#43;, or make a forward declaration of the native object.">
+<title>Native types and C&#43;&#43; integration | TrustLang</title>
+<meta name="description" content="Import and export of C/C&#43;&#43; functions, classes and templates, C&#43;&#43; embedding and linking">
 <meta property="og:url" content="https://trust-lang.net/en/docs/types/native/">
 	<meta property="og:site_name" content="TrustLang">
-	<meta property="og:title" content="Native types">
-	<meta property="og:description" content="Native data typesNative (machine) data can be both variables and functions, and the name of native objects starts with the percent sign “%”.
-In the case of variables, this is binary data that is located in one continuous region of machine memory at a certain address and has a strictly defined format.
-To use existing libraries, you must either import a native object, thereby creating a TrustLang object but with an implementation in another language, for example C/C&#43;&#43;, or make a forward declaration of the native object.">
+	<meta property="og:title" content="Native types and C&#43;&#43; integration">
+	<meta property="og:description" content="Import and export of C/C&#43;&#43; functions, classes and templates, C&#43;&#43; embedding and linking">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Types">
 		<meta property="article:tag" content="Collections">
+		<meta property="article:tag" content="Native">
 
-	<meta itemprop="name" content="Native types">
-	<meta itemprop="description" content="Native data typesNative (machine) data can be both variables and functions, and the name of native objects starts with the percent sign “%”.
-In the case of variables, this is binary data that is located in one continuous region of machine memory at a certain address and has a strictly defined format.
-To use existing libraries, you must either import a native object, thereby creating a TrustLang object but with an implementation in another language, for example C/C&#43;&#43;, or make a forward declaration of the native object.">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="1687">
-	<meta itemprop="keywords" content="Types,Collections">
+	<meta itemprop="name" content="Native types and C&#43;&#43; integration">
+	<meta itemprop="description" content="Import and export of C/C&#43;&#43; functions, classes and templates, C&#43;&#43; embedding and linking">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="1327">
+	<meta itemprop="keywords" content="Types,Collections,Native">
 	<meta name="twitter:card" content="summary">
-	<meta name="twitter:title" content="Native types">
-	<meta name="twitter:description" content="Native data typesNative (machine) data can be both variables and functions, and the name of native objects starts with the percent sign “%”.
-In the case of variables, this is binary data that is located in one continuous region of machine memory at a certain address and has a strictly defined format.
-To use existing libraries, you must either import a native object, thereby creating a TrustLang object but with an implementation in another language, for example C/C&#43;&#43;, or make a forward declaration of the native object.">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:title" content="Native types and C&#43;&#43; integration">
+	<meta name="twitter:description" content="Import and export of C/C&#43;&#43; functions, classes and templates, C&#43;&#43; embedding and linking">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -98,7 +91,7 @@ To use existing libraries, you must either import a native object, thereby creat
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -122,7 +115,7 @@ To use existing libraries, you must either import a native object, thereby creat
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -154,11 +147,19 @@ To use existing libraries, you must either import a native object, thereby creat
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxnaming-li">
   <input type="checkbox" id="m-endocssyntaxnaming-check"/>
-  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming of objects</span></a></label>
+  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming objects</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxcomments-li">
+  <input type="checkbox" id="m-endocssyntaxcomments-check"/>
+  <label for="m-endocssyntaxcomments-check"><a href="/en/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxcomments"><span class="">Comments and documentation</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxmacros-li">
   <input type="checkbox" id="m-endocssyntaxmacros-check"/>
   <label for="m-endocssyntaxmacros-check"><a href="/en/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxmacros"><span class="">Macros and DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxreflection-li">
+  <input type="checkbox" id="m-endocssyntaxreflection-check"/>
+  <label for="m-endocssyntaxreflection-check"><a href="/en/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxreflection"><span class="">Compiler builtins and reflection</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxhierarchy-li">
   <input type="checkbox" id="m-endocssyntaxhierarchy-check"/>
@@ -189,19 +190,27 @@ To use existing libraries, you must either import a native object, thereby creat
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesclass-li">
   <input type="checkbox" id="m-endocstypesclass-check"/>
-  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes</span></a></label>
+  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes and structures</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesfuncs-li">
   <input type="checkbox" id="m-endocstypesfuncs-check"/>
   <label for="m-endocstypesfuncs-check"><a href="/en/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesfuncs"><span class="">Functions</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesconstraints-li">
+  <input type="checkbox" id="m-endocstypesconstraints-check"/>
+  <label for="m-endocstypesconstraints-check"><a href="/en/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesconstraints"><span class="">Type operations</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-endocstypesnative-li">
   <input type="checkbox" id="m-endocstypesnative-check" checked/>
-  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="td-sidebar-nav-active-item">Native types</span></a></label>
+  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="td-sidebar-nav-active-item">Native types and C&#43;&#43; integration</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypescontainers-li">
-  <input type="checkbox" id="m-endocstypescontainers-check"/>
-  <label for="m-endocstypescontainers-check"><a href="/en/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypescontainers"><span class="">Ranges, arrays and tensors</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
+  <input type="checkbox" id="m-endocstypesoptional-check"/>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
+  <input type="checkbox" id="m-endocstypesgenerics-check"/>
+  <label for="m-endocstypesgenerics-check"><a href="/en/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesgenerics"><span class="">Generic programming</span></a></label>
   
 </li>
   </ul>
@@ -212,7 +221,7 @@ To use existing libraries, you must either import a native object, thereby creat
   <ul class="ul-2 foldable">
     <li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorscreate-li">
   <input type="checkbox" id="m-endocsoperatorscreate-check"/>
-  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Creating objects and assignment</span></a></label>
+  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Object creation and assignment</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorsoperators-li">
   <input type="checkbox" id="m-endocsoperatorsoperators-check"/>
@@ -228,7 +237,7 @@ To use existing libraries, you must either import a native object, thereby creat
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorserrors-li">
   <input type="checkbox" id="m-endocsoperatorserrors-check"/>
-  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, interrupts and error handling</span></a></label>
+  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, throwing and handling exceptions</span></a></label>
   
 </li>
   </ul>
@@ -245,15 +254,15 @@ To use existing libraries, you must either import a native object, thereby creat
   <input type="checkbox" id="m-endocssafetystack_check-check"/>
   <label for="m-endocssafetystack_check-check"><a href="/en/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetystack_check"><span class="">Stack overflow protection (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssafetydependent-li">
+  <input type="checkbox" id="m-endocssafetydependent-check"/>
+  <label for="m-endocssafetydependent-check"><a href="/en/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetydependent"><span class="">Pointer invalidation</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssandbox-li">
   <input type="checkbox" id="m-endocssandbox-check"/>
   <label for="m-endocssandbox-check"><a href="/en/docs/sandbox/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssandbox"><span class="">Playground</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsstatus-li">
-  <input type="checkbox" id="m-endocsstatus-check"/>
-  <label for="m-endocsstatus-check"><a href="/en/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsstatus"><span class="">Status and plans</span></a></label>
   
 </li>
   </ul>
@@ -272,23 +281,19 @@ To use existing libraries, you must either import a native object, thereby creat
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#native-data-types">Native data types</a></li>
+    <li><a href="#brief">Brief</a></li>
     <li><a href="#import">Importing native objects</a></li>
-    <li><a href="#native">Forward declaration of native objects</a>
-      <ul>
-        <li><a href="#other-native-types-status">Other native types (status)</a></li>
-      </ul>
-    </li>
-    <li><a href="#native-template-types">Native template types</a></li>
-    <li><a href="#native-class">Forward declaration of native classes</a></li>
-    <li><a href="#native-class-template">Forward declaration of native template classes</a></li>
-    <li><a href="#integration-with-cc-embed-inserts-and-overview-interaction">Integration with C/C++: embed inserts and overview (interaction)</a></li>
-    <li><a href="#importing-native-functions-extern--forward">Importing native functions: <code>@extern</code> / <code>@forward</code></a></li>
-    <li><a href="#embedding-c-code-the-blocks---">Embedding C++ code: the blocks <code>{% ... %}</code></a></li>
-    <li><a href="#attributes-of-native-declarations">Attributes of native declarations</a></li>
-    <li><a href="#linking">Linking</a></li>
-    <li><a href="#links">Links</a></li>
-    <li><a href="#native-template-types-and-template-classes">Native template types and template classes</a></li>
+    <li><a href="#link-include">Linking and including headers</a></li>
+    <li><a href="#native-class">Native classes</a></li>
+    <li><a href="#native-class-template">Native templates</a></li>
+    <li><a href="#native-class-member-impl">Completing native class members</a></li>
+    <li><a href="#native-class-operators">Operators of an imported class</a></li>
+    <li><a href="#stdcpp">Ready STL aliases: <code>\\stdcpp\...</code></a></li>
+    <li><a href="#export">Import and export: <code>@[export(&#34;…&#34;)@]</code></a></li>
+    <li><a href="#embed">Embedding C++ code</a></li>
+    <li><a href="#attributes">Attributes of native declarations</a></li>
+    <li><a href="#abi-matrix">Type compatibility matrix at the C/C++ boundary</a></li>
+    <li><a href="#see-also">See also</a></li>
   </ul>
 </nav>
       </div>
@@ -299,17 +304,20 @@ To use existing libraries, you must either import a native object, thereby creat
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -318,10 +326,12 @@ To use existing libraries, you must either import a native object, thereby creat
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -329,19 +339,20 @@ To use existing libraries, you must either import a native object, thereby creat
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -349,15 +360,6 @@ To use existing libraries, you must either import a native object, thereby creat
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>The site sections are under development.</strong></p>
-  <p>The materials may be incomplete or contain errors.
-  The site content will be synchronized with the implementation in the next release,
-  while the current version (0.6.0) is intended for syntax prototyping and for creating the <a href="/en/playground/">playground</a>.</p>
-</div>
-
-
 
             
   
@@ -369,198 +371,216 @@ To use existing libraries, you must either import a native object, thereby creat
   <li class="breadcrumb-item">
     <a href="/en/docs/types/">Data types</a></li>
   <li class="breadcrumb-item active" aria-current="page">
-    Native types</li>
+    Native types and C&#43;&#43; integration</li>
   </ol>
 </nav>
 <div class="td-content">
-	<h1>Native types</h1>
-	
+	<h1>Native types and C&#43;&#43; integration</h1>
+	<div class="lead">Import and export of C/C++ functions, classes and templates, C++ embedding and linking</div>
 	<header class="article-meta">
 		<div class="taxonomy taxonomy-terms-article taxo-tags">
   <h5 class="taxonomy-title">Tags:</h5>
   <ul class="taxonomy-terms">
     <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span></a></li>
     <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span></a></li>
+    <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span></a></li>
     </ul>
 </div>
 
   </header>
-	<h2 id="native-data-types">Native data types<a class="td-heading-self-link" href="#native-data-types" aria-label="Heading self-link"></a></h2><p>Native (machine) data can be both variables and functions, and the name of native objects starts with the percent sign &ldquo;<strong>%</strong>&rdquo;.</p>
-<p>In the case of variables, this is binary data that is located in one continuous region of machine memory
-at a certain address and has a strictly defined format.</p>
-<p>To use existing libraries, you must either import a native object,
-thereby creating a TrustLang object but with an implementation in another language, for example C/C++,
-or make a forward declaration of the native object.</p>
-<h2 id="import">Importing native objects<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><p><strong>Import</strong> is the binding of a <strong>trust name</strong> of a function/variable to the <strong>name of an existing native</strong>
-function/variable. Unlike a <a href="/en/docs/types/native/#native">forward declaration</a>, an imported function
-is registered under <strong>its own</strong> trust name, and its <strong>name and arguments may differ</strong> from the name
-and arguments of the imported native function.</p>
-<p>The syntax is the same as for the <a href="/en/docs/operators/create/">creation</a> of ordinary objects, only the right operand
-specifies the name of the native object. The types of the arguments and of the return value are always specified explicitly.</p>
-<ul>
-<li>
-<p>If the types of the registered and the native function coincide (no conversion is required), the native name
-can be specified with an <strong>ellipsis</strong> — it means that <strong>the arguments of the call repeat the arguments of the left
-signature</strong> (they need not be duplicated):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">sqr(x:Float64):Float64 := %std::sqrt...;   # arguments like those of sqr
-</code></pre></li>
-<li>
-<p>In the general case, the arguments and the type of the imported function are specified <strong>explicitly</strong>; during generation, a
-call of the right function is inserted, and, if necessary, the arguments are cast via <code>static_cast</code>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">sqr(x:Float64):Float64 := %std::sqrt(x:Float128, true):Float128;
-</code></pre></li>
+	<p><em>TrustLang</em> works with C/C++ directly: it calls native functions, uses existing C++ classes and
+templates, exports its own implementations to C++ and embeds C++ code. A native name is written with a
+leading percent sign <code>%</code> and given <strong>to the right</strong> of the creation operator; the trust name is given
+<strong>to the left</strong>.</p>
+<h2 id="brief">Brief<a class="td-heading-self-link" href="#brief" aria-label="Heading self-link"></a></h2><ul>
+<li>import of a function/variable: <code>sqr(x:Float64):Float64 := %std::sqrt...;</code>;</li>
+<li>connecting a library and a header: <code>@[link(&quot;m&quot;)@]</code>, <code>@[include(&quot;&lt;cmath&gt;&quot;)@]</code>;</li>
+<li>a native C++ class/template: <code>String ::- %std::string { ... };</code>;</li>
+<li>exporting an own function to C++: <code>@[export(&quot;ns::fib&quot;)@] fib(n:Int32):Int32 := { ... };</code>;</li>
+<li>ready STL interfaces: <code>\\stdcpp\string();</code>, <code>\\stdcpp\vector();</code> and others;</li>
+<li>embedding C++: <code>{% for (int i = 0; i &lt; 10; ++i) { ... } %}</code>.</li>
 </ul>
-<p>On import, the arguments are automatically converted to the native types of the imported function. The import can
-be performed at program compile time or at runtime (dynamic library loading).</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">fopen</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">filename</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">modes</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int64</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">fopen</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">fclose</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">f</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">fclose</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">fflush</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">f</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">fflush</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">fprintf</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">f</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#204a87">format</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">fprintf</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><p>If a native function/variable requires linking an external library, the name of the library
-is specified by the attribute <code>@[link(&quot;name&quot;)@]</code> before the declaration. The attribute adds the flag <code>-l&lt;name&gt;</code>
-to the linking step (build.conf <code>LIBS</code>). The existence of the symbol/library is <strong>not checked</strong> —
-it is the linker&rsquo;s responsibility. Only static linking is supported.</p>
+<h2 id="import">Importing native objects<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><p>An <strong>import</strong> binds a <strong>trust name</strong> of a function/variable to the name of an existing native function or
+variable. Argument types and the return type are always given explicitly.</p>
+<p>If the types match and no conversion is needed, the native name can be given with an <strong>ellipsis</strong> —
+the call arguments repeat the arguments of the left signature:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">sqr(x:Float64):Float64 := %std::sqrt...;   # arguments as in sqr
+</code></pre><p>In the general case the arguments and the type of the imported function are given explicitly; if needed, the arguments
+are converted to native types:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">sqr(x:Float64):Float64 := %std::sqrt(x:Float128, true):Float128;
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">fopen(filename:StrChar, modes:StrChar):Int64 := %fopen...;
+fclose(f:Int64):Int32 := %fclose...;
+fflush(f:Int64):Int32 := %fflush...;
+fprintf(f:Int64, format:StrChar, ...):Int32 := %fprintf...;
+</code></pre><p>Linking rule: a name <strong>without</strong> <code>::</code> (<code>%sqrt</code>, <code>%open</code>) is a C symbol (<code>extern &quot;C&quot;</code>), a name <strong>with</strong> <code>::</code>
+(<code>%std::sqrt</code>) is a C++ symbol.</p>
+<h2 id="link-include">Linking and including headers<a class="td-heading-self-link" href="#link-include" aria-label="Heading self-link"></a></h2><p>If a native function/variable requires an external library, specify it with the attribute <code>@[link(&quot;name&quot;)@]</code>
+— it adds the flag <code>-l&lt;name&gt;</code> at the linking step. The existence of the symbol/library is not checked:
+that is the linker&rsquo;s responsibility. Static linking is supported.</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@[link(&#34;m&#34;)@]
 fsqrt(x:Float64):Float64 := %sqrt...;
-
-@[link(&#34;z&#34;)@]
-fcrc(crc:UInt32):UInt32 := %crc32...;
-</code></pre><p>If a native declaration/type requires including a C++ header, specify it with the attribute
-<code>@[include(&quot;name&quot;)@]</code> before the declaration (or with the mnemonic <code>@include(&quot;name&quot;)</code> without <code>;</code>). A bare name →
-an angle include <code>#include &lt;name&gt;</code>; an argument with a leading <code>&quot;</code>/<code>&lt;</code> — the directive as is. The header
-is emitted into the generated C++ only together with this declaration:</p>
+</code></pre><p>A C++ header is included with the attribute <code>@[include(&quot;name&quot;)@]</code> (or the mnemonic <code>@include(&quot;name&quot;)</code> before a
+declaration). A bare name → <code>#include &quot;name&quot;</code>, the <code>&lt;...&gt;</code> form → <code>#include &lt;vector&gt;</code>:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;cstdlib&#34;)
-%abort(x:Int32):Void := ...;   # → #include &lt;cstdlib&gt;
-</code></pre><h2 id="native">Forward declaration of native objects<a class="td-heading-self-link" href="#native" aria-label="Heading self-link"></a></h2><p>A <strong>forward declaration</strong> is the registration of a native function/variable
-<strong>whose name is</strong> the native C-style identifier (e.g. <code>%sqrt</code> is the function <code>sqrt</code>). The name and arguments
-of the declared function <strong>coincide</strong> with the native signature — no adaptation is performed.
-The implementation may be located below in the current file or in an external library — the linker will find
-the symbol by name at the build stage.</p>
-<p>The rule of linking a native name: if it is <strong>without</strong> <code>::</code> (e.g. <code>%sqrt</code>, <code>%open</code>, <code>%abs</code>) — the declaration
-is linked as a <strong>C symbol</strong> (<code>extern &quot;C&quot;</code>), which allows correctly calling libc/libm functions;
-if the name <strong>contains</strong> <code>::</code> (e.g. <code>%std::sqrt</code>) — as a <strong>C++ symbol</strong> (<code>extern &quot;C&quot;</code> is not added).</p>
-<p>The syntax is the same as for creation, but the native name is on the left, and on the right is the ellipsis character (no body).
-The types of the arguments and of the return value are specified explicitly.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#204a87">open</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">path</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">flags</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">close</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">fd</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">read</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">fd</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">buf</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">cnt</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">SizeT</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">SizeT</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">fd</span><span style="color:#ce5c00;font-weight:bold">^</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">fd</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#204a87">open</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;foo.txt&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">);</span>   <span style="color:#8f5902;font-style:italic"># calling a native function by name</span>
-</span></span></code></pre></div><h3 id="other-native-types-status">Other native types (status)<a class="td-heading-self-link" href="#other-native-types-status" aria-label="Heading self-link"></a></h3><p>The user-defined types <code>Enum</code>/<code>Variant</code>/<code>Tuple</code> are described in <a href="/en/docs/types/dicts/">Dictionaries and sets</a>.</p>
-<h2 id="native-template-types">Native template types<a class="td-heading-self-link" href="#native-template-types" aria-label="Heading self-link"></a></h2><p>Any native C++ template type can be declared in TrustLang code (registration during AST analysis);
-the C++ header is included on-use when the type is used. The declaration is a prefix of type parameters</p>
-<ul>
-<li>the native C++ name:</li>
-</ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;vector&#34;)
-&lt;T&gt; %std::vector() := ...;    # the type vector&lt;T&gt;, the C++ name std::vector
-
-v: vector&lt;Int32&gt; := [1, 2, 3,];
-# → #include &lt;vector&gt;  +  std::vector&lt;int32_t&gt; c_v = std::vector&lt;int32_t&gt;{1, 2, 3};
-</code></pre><p>A type argument is a bare name <code>Int32</code> (a soft warning about the sigil <code>:</code>) or an explicit type
-<code>:Int32</code>/<code>:MyClass</code>/<code>:MyClass&lt;:Int8&gt;</code>. If the C++ name coincides with a built-in container
-(<code>std::vector</code>/<code>std::array</code> from <code>:Array</code>), a soft diagnostic is issued, and the instantiation is resolved
-through the built-in type. More — <a href="/en/docs/syntax/generics/">Generics</a>.</p>
-<h2 id="native-class">Forward declaration of native classes<a class="td-heading-self-link" href="#native-class" aria-label="Heading self-link"></a></h2><p>A native C++ class (not a template) can be used in TrustLang code through a <strong>forward
-declaration</strong> by analogy with the forward declaration of functions: the trust name of the class is bound to the native
-C++ name, and the interface members (methods, fields, constructors, static members) are described in the body
-<code>{ ... }</code>. The class body does <strong>not</strong> contain an implementation — each member is a forward declaration (<code>:= ...</code>):
-the class is defined in the C++ header, which is included on-use through the attribute <code>@[include]</code>.</p>
+abort(x:Int32):Void := %abort...;
+</code></pre><blockquote>
+<p>A generator of interface modules from C++ headers is the <code>trust-import</code> utility (see
+<code>manual/trust-import.md</code>). It creates a <code>.src</code> with native import declarations and <code>@[include]</code>.</p>
+</blockquote>
+<h2 id="native-class">Native classes<a class="td-heading-self-link" href="#native-class" aria-label="Heading self-link"></a></h2><p>A native C++ class (not a template) is used in TrustLang through a <strong>forward declaration</strong>:
+the trust name is bound to the native C++ name, and the interface (methods, fields, constructors, static
+members) is described in the <code>{ ... }</code> body. The body contains only forward declarations (<code>:= ...</code>): the class is
+defined in a C++ header, which is included on use via <code>@[include@]</code>.</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;string&#34;)
-String ::= %std::string {          # trust class String ↔ C++ std::string
-    %size(): UInt64 := ...;        # object method → s.size()
-    %empty(): Bool := ...;         # object method → s.empty()
-    %c_str(): CString := ...;      # object method → s.c_str()
-    %data: CString := ...;         # object field → s.data
+String ::- %std::string {              # trust class String ↔ C++ std::string
+    size(): UInt64 := ...;             # object method → s.size()
+    empty(): Bool := ...;              # object method → s.empty()
+    c_str(): @[reftype(ptr)@] Char^ := ...;   # object method → s.c_str()
+    data: @[reftype(ptr)@] Char^ := ...;      # object field → s.data
 };
-</code></pre><p>Syntax:</p>
+</code></pre><p>Member syntax:</p>
 <ul>
-<li><strong><code>String ::= %std::string { ... };</code></strong> — the RHS is ANY name; native — with a leading <code>%</code> (the C++ name without
-<code>%</code>). The trust name of the class is to the left of <code>::=</code>.</li>
-<li><strong>Members</strong> (all — forward, <code>:= ...</code>):
-<ul>
-<li><code>%Name(...):Ret := ...;</code> — an object method → <code>obj.name(...)</code>;</li>
-<li><code>@::st(...):Ret := ...;</code> — a <strong>static method</strong> of the class (the name with <code>::</code>; <code>@::</code> → <code>ns::Class::</code>) → <code>Cls::st(...)</code>;</li>
-<li><code>%field:Type := ...;</code> — an object field → <code>obj.field</code>;</li>
-<li><code>@::static_field:Type := ...;</code> — a <strong>static field</strong> → <code>Cls::static_field</code>;</li>
-<li><code>%String(...):String := ...;</code> — a constructor (the name coincides with the class) → <code>std::string(...)</code>.</li>
+<li><code>name(...):Ret := ...;</code> — object method → <code>obj.name(...)</code>;</li>
+<li><code>@::st(...):Ret := ...;</code> — static method → <code>Cls::st(...)</code>;</li>
+<li><code>field:Type := ...;</code> — object field → <code>obj.field</code>;</li>
+<li><code>@::static_field:Type := ...;</code> — static field → <code>Cls::static_field</code>;</li>
+<li><code>:Type ::- T;</code> — a member type of the class (a C++ nested type, e.g. <code>value_type</code>).</li>
 </ul>
-</li>
-<li><strong>Classification:</strong> a static member — the name contains <code>::</code> (specified as <code>@::name</code>); an instance member — without <code>::</code>.
-The correct registration of an instance member is a leading dot (<code>.name</code>); without it — the diagnostic
-<code>-Wclass-member-dot</code> (default <code>ignore</code>; <code>-Wclass-member-dot=warning|error</code>).</li>
-<li><strong>Access to a static member:</strong> <code>Cls::name</code> (namespace style, without a warning) or <code>Cls.name</code>
-(as to a field) → <code>cppName::name</code>; the access <code>Cls.name</code> issues <code>-Wstatic-member-as-field</code> (by default
-<code>warning</code>; <code>-Wstatic-member-as-field=ignore|error</code>).</li>
-<li>The attribute <code>@[include(&quot;header&quot;)@]</code> (or the mnemonic <code>@include(&quot;header&quot;)</code>) before the declaration
-includes the C++ header <strong>only when</strong> this type is used (on-use).</li>
-</ul>
-<p>A C++ <code>struct</code> for a native class is <strong>not generated</strong> — the existing C++ name is used.</p>
+<p>An imported class is reused as is: the compiler translates accesses into native
+methods of the C++ class, no separate wrapper is generated.</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;string&#34;)
-MyStr ::= %std::string {
-    %size(): UInt64 := ...;
-    %data: CString := ...;   # object field → s.data
+MyStr ::- %std::string {
+    size(): UInt64 := ...;
+    data: @[reftype(ptr)@] Char^ := ...;
 };
 
-s: MyStr := MyStr(&#39;hello&#39;);              # constructor → std::string(&#34;hello&#34;)
-n: UInt64 := s.%size();                  # method → (c_s).size()
-d: CString := s.%data;                   # field → (c_s).data
-# → #include &lt;string&gt;
-</code></pre><h2 id="native-class-template">Forward declaration of native template classes<a class="td-heading-self-link" href="#native-class-template" aria-label="Heading self-link"></a></h2><p>A native C++ template class is declared in the same way, but with type parameters on the left and an <strong>explicit
-implementation</strong> through the instantiation <code>%std::pair&lt;T1,T2&gt;</code> on the right (the main form):</p>
+s: MyStr := MyStr(&#34;hello&#34;);      # constructor → std::string(&#34;hello&#34;)
+n: UInt64 := s.size();           # method → (s).size()
+</code></pre><h2 id="native-class-template">Native templates<a class="td-heading-self-link" href="#native-class-template" aria-label="Heading self-link"></a></h2><p>A native C++ template class is declared with type parameters on the left and an explicit implementation on the right:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;utility&#34;)
-&lt;T1,T2&gt; Pair ::= %std::pair&lt;T1,T2&gt; {    # trust template Pair ↔ std::pair
-    %first(): T1 := ...;                # Pair&lt;A,B&gt;.first
-    %second(): T2 := ...;               # Pair&lt;A,B&gt;.second
+&lt;T1,T2&gt; Pair ::- %std::pair&lt;T1,T2&gt; {    # trust template Pair ↔ std::pair
+    .first: T1 := ...;                 # field Pair&lt;A,B&gt;.first
+    .second: T2 := ...;                # field Pair&lt;A,B&gt;.second
 };
 
 p: Pair&lt;Int32, StrChar&gt; := ...;
-# → std::pair&lt;int32_t, std::string&gt; + #include &lt;utility&gt;
-</code></pre><p>The generalized form <code>&lt;T1,T2&gt; Pair ::= &lt;T1,T2&gt; %std::pair { ... }</code> (the template is bound generically,
-without an explicit list of arguments in the RHS) — sugar, the <strong>implementation is deferred</strong>: during parsing a
-&ldquo;not implemented&rdquo; diagnostic is issued; use the explicit form <code>%std::pair&lt;T1,T2&gt;</code>. The notation format is the same
-for a native and a non-native name and differs only in the presence/absence of <code>%</code>.</p>
-<h2 id="integration-with-cc-embed-inserts-and-overview-interaction">Integration with C/C++: embed inserts and overview (interaction)<a class="td-heading-self-link" href="#integration-with-cc-embed-inserts-and-overview-interaction" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> is deeply integrated with the C/C++ ecosystem: direct function calls,
-embedding of C++ code, use of the standard library and calls of <em>TrustLang</em> functions
-from C++.</p>
-<p>Ready, runnable examples — in the playground: <a href="/en/playground/?file=native_functions">native functions</a>,
-<a href="/en/playground/?file=native_link">native linking</a>.</p>
-<h2 id="importing-native-functions-extern--forward">Importing native functions: <code>@extern</code> / <code>@forward</code><a class="td-heading-self-link" href="#importing-native-functions-extern--forward" aria-label="Heading self-link"></a></h2><p>The mnemonic commands bind a trust name to a native C/C++ symbol:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@extern abs(x:Int32):Int32   # abs(x:Int32):Int32 := %abs ...
-@forward open(path:StrChar, flags:Int32):Int32
-</code></pre><ul>
-<li><code>@extern</code> — import by the native name (the trust name = the native name without the prefix <code>%</code>).</li>
-<li><code>@forward</code> — a forward declaration (the name is specified first, the body is an ellipsis).</li>
+</code></pre><p>A template type without an interface (name only) is declared in the form <code>&lt;T&gt; vector ::- %std::vector { };</code>.
+More — <a href="/en/docs/types/generics/">Generic programming</a>.</p>
+<h2 id="native-class-member-impl">Completing native class members<a class="td-heading-self-link" href="#native-class-member-impl" aria-label="Heading self-link"></a></h2><p>A large C++ class can be ported to TrustLang <strong>method by method</strong>. In a <code>::-</code> import, members
+that remain in C++ are declared as forward (<code>:= ...;</code>), and the member whose implementation we provide —
+<strong>with a body</strong> (<code>:= { ... }</code>). The compiler generates an out-of-class definition of that member for the
+existing C++ class (no wrapper is created):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;parser.h&#34;)
+Sass::Parser ::- %Sass::Parser {
+    tokenize(s: StrChar): Token := ...;      # forward — the implementation stays in C++
+    parse(s: StrChar): Expr := {             # member with a body — we provide the implementation
+        t := $0.tokenize(s);
+        return Expr(t);
+    };
+};
+</code></pre><p>In the method body the current object is <code>$0</code>. An implementation is possible only for a member declared in the
+C++ header; new members cannot be added to a native class (for that — the extension <code>Type:: { }</code>,
+see <a href="/en/docs/types/class/#class-extension">Classes</a>).</p>
+<h2 id="native-class-operators">Operators of an imported class<a class="td-heading-self-link" href="#native-class-operators" aria-label="Heading self-link"></a></h2><p>Native class operators are declared with a symbolic literal (<code>`[]`</code>, <code>`==`</code>, …) — the same
+way as for user classes:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\string();
+
+# member:  string ::- %std::string { `[]`(i: UInt64): Char := ...; };
+# free comparisons are declared without a body in the type module:
+_eq_(a: @[reftype(&#34;ref&#34;)@] std::string^, b: @[reftype(&#34;ref&#34;)@] std::string^): Bool := ...;
+
+a: std::string := std::string(&#34;x&#34;);
+c := a[0];        # → (a)[static_cast&lt;uint64_t&gt;(0)]
+</code></pre><h2 id="stdcpp">Ready STL aliases: <code>\\stdcpp\...</code><a class="td-heading-self-link" href="#stdcpp" aria-label="Heading self-link"></a></h2><p>Modules <code>\\stdcpp\&lt;header&gt;;</code> provide interfaces of native STL classes under their own C++ names
+(<code>std::string</code>, <code>std::string_view</code>, <code>std::vector&lt;T&gt;</code>, <code>std::array&lt;T,N&gt;</code>, <code>std::map&lt;K,V&gt;</code>)
+with on-use header inclusion:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\string();
+\\stdcpp\vector();
+\\stdcpp\map();
+
+s: std::string := std::string(&#34;hello&#34;);
+n: UInt64 := s.size();                 # → (s).size, ABI: std::string
+v: std::vector&lt;Int32&gt; := [1, 2, 3,];   # → std::vector&lt;int32_t&gt;
+a: std::array&lt;Int8,3&gt; := :Array(1, 2, 3);
+</code></pre><h2 id="export">Import and export: <code>@[export(&quot;…&quot;)@]</code><a class="td-heading-self-link" href="#export" aria-label="Heading self-link"></a></h2><ul>
+<li><strong>Import</strong> — the native implementation on the right: <code>abs(x:Int32):Int32 := %abs ...;</code> (a C symbol) or
+<code>%std::sqrt</code> (a C++ symbol).</li>
+<li><strong>Export</strong> — an own trust implementation is published to C++ under the given name:
+<code>@[export(&quot;ns::fib&quot;)@] fib(n:Int32):Int32 := { ... };</code>.
+<ul>
+<li>a name <strong>without <code>::</code></strong> — a C-ABI symbol (the signature type must be C-compatible);</li>
+<li>a name <strong>with <code>::</code></strong> — publication under the full C++ name (a namespace rename).</li>
 </ul>
-<p>The raw notation: <code>%name(...):T := ...;</code> (a forward declaration) and
-<code>name(...):T := %native...;</code> (an import alias).</p>
-<h2 id="embedding-c-code-the-blocks---">Embedding C++ code: the blocks <code>{% ... %}</code><a class="td-heading-self-link" href="#embedding-c-code-the-blocks---" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">{% for (int i = 0; i &lt; 10; ++i) { printf(&#34;%d\n&#34;, i); } %}
-</code></pre><p>Native syntax is inserted into the output C++ code directly.</p>
-<h2 id="attributes-of-native-declarations">Attributes of native declarations<a class="td-heading-self-link" href="#attributes-of-native-declarations" aria-label="Heading self-link"></a></h2><ul>
-<li><code>@[link(&quot;name&quot;)]</code> — add <code>-l&lt;name&gt;</code> to linking.</li>
-<li><code>@[include(&quot;header&quot;)]</code> — include the C++ header for a native declaration/type. A bare name
-(<code>@[include(&quot;vector&quot;)@]</code>) → an angle include <code>#include &lt;vector&gt;</code>; an argument with a leading <code>&quot;</code>/<code>&lt;</code> →
-the directive as is (<code>#include &quot;my/header.h&quot;</code> / <code>#include &lt;cstdlib&gt;</code>). The header is emitted into the
-generated C++ only together with the declaration (not globally). The mnemonic <code>@include(&quot;name&quot;)</code>
-(without <code>;</code>, before a declaration) expands into this attribute.</li>
-<li><code>@[libstd]</code> — link with the standard library.</li>
-<li><code>@[format(&quot;printf&quot;, ...)]</code> — check the arguments against the printf format string.</li>
+</li>
+<li><code>forward later():Int32</code> / <code>later():Int32 := ...;</code> — a forward declaration of a trust function.</li>
+<li>Direct C++-ABI export with <code>std::string</code>: import the type (<code>\\stdcpp\string();</code>) and export
+the function under the exact C++ name — <code>std::string</code> by value,
+<code>@[reftype(&quot;ref&quot;)@] std::string^</code> → <code>const std::string&amp;</code>.</li>
 </ul>
-<p>An example of including the header of a native function:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;cstdlib&#34;)
-%abort(x:Int32):Void := ...;   # → #include &lt;cstdlib&gt; + extern &#34;C&#34; void abort(int32_t);
-</code></pre><h2 id="linking">Linking<a class="td-heading-self-link" href="#linking" aria-label="Heading self-link"></a></h2><p>The linking of a native declaration depends on the presence of <code>::</code> in the native name: without <code>::</code>
-(<code>%sqrt</code>) — <code>extern &quot;C&quot;</code> (a C symbol of libc/libm); with <code>::</code> (<code>%std::sqrt</code>) — C++ linking
-without <code>extern &quot;C&quot;</code>. More about C++ generation — in <a href="../architecture/">Architecture</a>.</p>
-<p>For <strong>modules in TrustLang itself</strong>, a different mechanism is used — the <em>semantic ABI</em>: the type
-of an object is restored by the language compiler from the attached semantic definition, and not from the
-decorated name of the symbol. The principle is described in <a href="../sabi/">Semantic ABI of modules</a>.</p>
-<h2 id="links">Links<a class="td-heading-self-link" href="#links" aria-label="Heading self-link"></a></h2><ul>
-<li><a href="generics/">Generic programming</a></li>
-<li><a href="/en/docs/operators/#block">Code blocks</a></li>
+<p>A ready example — <a href="/en/playground/?file=class_extension">class_extension</a>; the difference between a declaration,
+an alias and a native binding — in the <a href="/en/docs/operators/create/#declaration-vs-alias">declaration table</a>.</p>
+<h2 id="embed">Embedding C++ code<a class="td-heading-self-link" href="#embed" aria-label="Heading self-link"></a></h2><p>Native C++ code is inserted into the output C++ directly:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">{% for (int i = 0; i &lt; 10; ++i) { printf(&#34;%d\n&#34;, i); } %}
+</code></pre><h2 id="attributes">Attributes of native declarations<a class="td-heading-self-link" href="#attributes" aria-label="Heading self-link"></a></h2><ul>
+<li><code>@[link(&quot;name&quot;)@]</code> — add <code>-l&lt;name&gt;</code> to linking.</li>
+<li><code>@[include(&quot;header&quot;)@]</code> — include a C++ header (only together with a declaration). The standard window
+<code>@[include(&quot;header&quot;, &quot;c++NN&quot;)@]</code> restricts <code>#include</code> emission to a standard not lower than <code>c++NN</code> and
+emits the declaration&rsquo;s standard requirement (an explicit <code>@[cpp_std@]</code> overrides it).</li>
+<li><code>@[libstd@]</code> — link with the standard library.</li>
+<li><code>@[format(&quot;printf&quot;, ...)@]</code> — checking arguments against a printf format string.</li>
+<li><code>@[cpp_std(&quot;c++NN&quot;)@]</code> — the required C++ standard for the declaration. The base project minimum is C++11:
+<code>@[cpp_std(&quot;c++11&quot;)]</code> requires nothing and is not written (no attribute = no requirements above the
+base); an explicit <code>c++11</code> makes sense only as lowering an inherited higher requirement.</li>
+<li><code>@[include(...)@]</code>/<code>@[link(...)@]</code>/<code>@[cpp_std(...)@]</code> before a namespace block — including before the
+global namespace <code>:: { ... }</code> (free functions/operators of the global level) — apply to all
+its declarations; a local attribute overrides the inherited one.</li>
 </ul>
-<h2 id="native-template-types-and-template-classes">Native template types and template classes<a class="td-heading-self-link" href="#native-template-types-and-template-classes" aria-label="Heading self-link"></a></h2><p>C++ template types and native classes/template classes are declared through type parameters and a forward interface of methods. Details — in <a href="generics/">Generic programming</a>.</p>
+<h2 id="abi-matrix">Type compatibility matrix at the C/C++ boundary<a class="td-heading-self-link" href="#abi-matrix" aria-label="Heading self-link"></a></h2><p>Linking rule: a native object name <strong>without</strong> <code>::</code> — C linkage (<code>extern &quot;C&quot;</code>), <strong>with</strong> <code>::</code> —
+C++ linkage. C linkage accepts only C-compatible types.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Type at the boundary</th>
+					<th><code>@[export@]</code> without <code>::</code> (C-linkage)</th>
+					<th><code>@[export(&quot;a::b&quot;)@]</code> (C++-linkage)</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Primitive (<code>Int32</code>/<code>Float64</code>/<code>Bool()</code>/…)</td>
+					<td>yes</td>
+					<td>yes</td>
+			</tr>
+			<tr>
+					<td>Pointer <code>@[reftype(ptr)@] T^</code></td>
+					<td>yes</td>
+					<td>yes</td>
+			</tr>
+			<tr>
+					<td><code>:StrChar</code> and string families</td>
+					<td>no</td>
+					<td>yes</td>
+			</tr>
+			<tr>
+					<td>Template/namespace type (<code>:Array</code>, <code>Str</code>, a class)</td>
+					<td>no</td>
+					<td>yes</td>
+			</tr>
+			<tr>
+					<td><code>:Optional&lt;T&gt;</code></td>
+					<td>no</td>
+					<td>yes</td>
+			</tr>
+	</tbody>
+</table>
+<p>Strings at the C boundary are passed as &ldquo;pointer + length&rdquo;; <code>:StrChar</code> is <code>trust::StrChar</code>, not
+<code>std::string</code>, so the exact C++ ABI at the seam is achieved by an adapter or a C++-linkage form.</p>
+<h2 id="see-also">See also<a class="td-heading-self-link" href="#see-also" aria-label="Heading self-link"></a></h2><ul>
+<li><a href="/en/docs/types/class/">Classes and structures</a></li>
+<li><a href="/en/docs/types/funcs/">Functions</a></li>
+<li><a href="/en/docs/types/generics/">Generic programming</a></li>
+<li><a href="/en/docs/safety/memory/">Memory management</a></li>
+</ul>
 
 	
 </div>

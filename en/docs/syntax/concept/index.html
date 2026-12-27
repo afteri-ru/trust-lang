@@ -28,20 +28,20 @@
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Syntax">
 		<meta property="article:tag" content="Language-Design">
 
 	<meta itemprop="name" content="Concept">
 	<meta itemprop="description" content="Concept and rules of the TrustLang programming language syntax">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="384">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="376">
 	<meta itemprop="keywords" content="Syntax,Language-Design">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Concept">
 	<meta name="twitter:description" content="Concept and rules of the TrustLang programming language syntax">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -90,7 +90,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -114,7 +114,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -146,11 +146,19 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxnaming-li">
   <input type="checkbox" id="m-endocssyntaxnaming-check"/>
-  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming of objects</span></a></label>
+  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming objects</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxcomments-li">
+  <input type="checkbox" id="m-endocssyntaxcomments-check"/>
+  <label for="m-endocssyntaxcomments-check"><a href="/en/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxcomments"><span class="">Comments and documentation</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxmacros-li">
   <input type="checkbox" id="m-endocssyntaxmacros-check"/>
   <label for="m-endocssyntaxmacros-check"><a href="/en/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxmacros"><span class="">Macros and DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxreflection-li">
+  <input type="checkbox" id="m-endocssyntaxreflection-check"/>
+  <label for="m-endocssyntaxreflection-check"><a href="/en/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxreflection"><span class="">Compiler builtins and reflection</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxhierarchy-li">
   <input type="checkbox" id="m-endocssyntaxhierarchy-check"/>
@@ -181,19 +189,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesclass-li">
   <input type="checkbox" id="m-endocstypesclass-check"/>
-  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes</span></a></label>
+  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes and structures</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesfuncs-li">
   <input type="checkbox" id="m-endocstypesfuncs-check"/>
   <label for="m-endocstypesfuncs-check"><a href="/en/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesfuncs"><span class="">Functions</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesconstraints-li">
+  <input type="checkbox" id="m-endocstypesconstraints-check"/>
+  <label for="m-endocstypesconstraints-check"><a href="/en/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesconstraints"><span class="">Type operations</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesnative-li">
   <input type="checkbox" id="m-endocstypesnative-check"/>
-  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types</span></a></label>
+  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types and C&#43;&#43; integration</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypescontainers-li">
-  <input type="checkbox" id="m-endocstypescontainers-check"/>
-  <label for="m-endocstypescontainers-check"><a href="/en/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypescontainers"><span class="">Ranges, arrays and tensors</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
+  <input type="checkbox" id="m-endocstypesoptional-check"/>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
+  <input type="checkbox" id="m-endocstypesgenerics-check"/>
+  <label for="m-endocstypesgenerics-check"><a href="/en/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesgenerics"><span class="">Generic programming</span></a></label>
   
 </li>
   </ul>
@@ -204,7 +220,7 @@
   <ul class="ul-2 foldable">
     <li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorscreate-li">
   <input type="checkbox" id="m-endocsoperatorscreate-check"/>
-  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Creating objects and assignment</span></a></label>
+  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Object creation and assignment</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorsoperators-li">
   <input type="checkbox" id="m-endocsoperatorsoperators-check"/>
@@ -220,7 +236,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorserrors-li">
   <input type="checkbox" id="m-endocsoperatorserrors-check"/>
-  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, interrupts and error handling</span></a></label>
+  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, throwing and handling exceptions</span></a></label>
   
 </li>
   </ul>
@@ -237,15 +253,15 @@
   <input type="checkbox" id="m-endocssafetystack_check-check"/>
   <label for="m-endocssafetystack_check-check"><a href="/en/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetystack_check"><span class="">Stack overflow protection (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssafetydependent-li">
+  <input type="checkbox" id="m-endocssafetydependent-check"/>
+  <label for="m-endocssafetydependent-check"><a href="/en/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetydependent"><span class="">Pointer invalidation</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssandbox-li">
   <input type="checkbox" id="m-endocssandbox-check"/>
   <label for="m-endocssandbox-check"><a href="/en/docs/sandbox/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssandbox"><span class="">Playground</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsstatus-li">
-  <input type="checkbox" id="m-endocsstatus-check"/>
-  <label for="m-endocsstatus-check"><a href="/en/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsstatus"><span class="">Status and plans</span></a></label>
   
 </li>
   </ul>
@@ -264,7 +280,7 @@
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#fundamental-notions">Fundamental notions</a></li>
+    <li><a href="#basics">Syntax basics of <em>TrustLang</em></a></li>
     <li><a href="#block">Code blocks</a></li>
   </ul>
 </nav>
@@ -276,17 +292,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -295,10 +314,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -306,19 +327,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -326,15 +348,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>The site sections are under development.</strong></p>
-  <p>The materials may be incomplete or contain errors.
-  The site content will be synchronized with the implementation in the next release,
-  while the current version (0.6.0) is intended for syntax prototyping and for creating the <a href="/en/playground/">playground</a>.</p>
-</div>
-
-
 
             
   
@@ -362,44 +375,43 @@
 </div>
 
   </header>
-	<h2 id="fundamental-notions">Fundamental notions<a class="td-heading-self-link" href="#fundamental-notions" aria-label="Heading self-link"></a></h2><p>The <em>TrustLang</em> syntax has several rules common to the whole language:</p>
-<ul>
-<li>The language is built on <strong>grammar rules</strong>, not on keywords. The lexer and parser
-are single-pass, simple and fast, while the usual keyword notation
-(<code>@if</code>, <code>@while</code>, <code>@func</code>, &hellip;) is implemented on top of the base syntax through
-<a href="/en/docs/syntax/macros/">macros</a>.</li>
-<li>Terms of the source text are first recognized by the lexer and processed by the <strong>macro processor</strong>,
-and only then reach the parser. This makes it possible to modify even basic syntax constructs with macros.</li>
-<li>Statements (operators) are separated by a semicolon <code>;</code>.</li>
-<li>Code blocks are written in curly braces <code>{ ... }</code>.</li>
-<li>Any construct (including a code block) is an expression and
-<a href="/en/blog/language-design/expression-statement/">returns a value</a>, so it can be nested
-inside other expressions.</li>
-</ul>
-<p>The <em>TrustLang</em> syntax can be conventionally divided into several layers, each responsible
-for its own area:</p>
+	<p>The <em>TrustLang</em> syntax can be roughly split into several levels, each responsible for its own area:</p>
 <ol>
-<li><strong>Algorithmic layer</strong> — the minimally required basis describing the algorithm itself:
-literals, <a href="/en/docs/syntax/naming/">named objects</a>, operators and control-flow constructs
-(<a href="/en/docs/operators/">Operators</a>). This layer is optimized for machine parsing and contains no
-&ldquo;syntactic sugar&rdquo;.</li>
-<li><strong>Formatting layer</strong> — means of formatting and simplifying the notation that do not affect the algorithm:
-<a href="/en/docs/syntax/macros/">macros</a>, auxiliary checks.</li>
-<li><strong>Attributes</strong> — a separate layer for recording properties of elements that do not change the algorithm,
-but affect the details of its implementation (optimizations, integration with C/C++).</li>
-<li><strong>Verification</strong> — the layer of <a href="../safety/verification/">contracts</a>, which does not intersect with the others
-and affects neither the algorithm nor its implementation, but serves to prove the correctness of the algorithm.</li>
+<li><strong>Algorithmic</strong> — the basis that describes the algorithm itself:
+literals, <a href="/en/docs/syntax/naming/">named objects</a>, operators and control constructs
+(<a href="/en/docs/operators/">Operators</a>). This syntax is optimised for machine parsing and has no &ldquo;syntactic sugar&rdquo;.</li>
+<li><strong>Stylistic</strong> — various techniques that do not affect the algorithm but make the code easier to read,
+for example keywords implemented with <a href="/en/docs/syntax/macros/">macros</a>.</li>
+<li><strong>Compiler builtins</strong> — special reserved identifiers for interacting with the compiler,
+for example for <a href="/en/docs/syntax/reflection/">static reflection</a> or syntax checks.</li>
+<li><strong>Attributes</strong> — properties of language elements that do not change the algorithm
+but affect the details of its implementation (optimisations, C/C++ integration, etc.).
+An attribute is written in square brackets with a leading <code>@</code>, i.e. <code>@[ name @]</code>.</li>
+<li><strong>Verification</strong> — various <a href="../safety/verification/">contracts</a> that affect neither the algorithm
+nor its implementation and are meant to prove program correctness.</li>
 </ol>
+<h2 id="basics">Syntax basics of <em>TrustLang</em><a class="td-heading-self-link" href="#basics" aria-label="Heading self-link"></a></h2><ul>
+<li>The language is built on <strong>grammatical rules</strong>, not on keywords, so the lexer and parser
+stay single-pass, simple and fast.</li>
+<li>Terms of the source program text are processed by the macro processor,
+which replaces sequences of terms in the parser read loop.
+This allows macros to modify even basic syntactic constructs,
+while the usual keyword notation (<code>if</code>, <code>while</code>, <code>func</code>, &hellip;) is implemented with <a href="/en/docs/syntax/macros/">macros</a>.</li>
+<li>All statements (operators) always end with a semicolon <code>;</code>.</li>
+<li>Line comments start with <strong><code>#</code></strong> or three <strong><code>///</code></strong>, and block comments, like in C++, with <strong><code>/* text */</code></strong>
+and may be nested (<a href="/en/docs/syntax/comments/">more</a>).</li>
+<li>Almost any construct is an expression and may have a return value.</li>
+<li>Code blocks are written in curly braces <code>{ ... }</code>.</li>
+</ul>
 <h2 id="block">Code blocks<a class="td-heading-self-link" href="#block" aria-label="Heading self-link"></a></h2><p>A sequence of consecutive statements is grouped into a <strong>code block</strong> <code>{ ... }</code>, which
-is executed as a whole and is terminated by a semicolon <code>;</code>. A code block returns the value
-of its last statement; the type of that value can be restricted explicitly: <code>{ ... }:Type</code>.</p>
+runs as a single unit and ends with a semicolon <code>;</code>. A code block returns the value
+of its last statement.</p>
 <p>Code blocks are used to limit the scope of variables (see
-<a href="/en/docs/syntax/hierarchy/">Code hierarchy</a>) and can be named — then they act as local
-control-transfer labels (see <a href="/en/docs/operators/errors/">Return, interrupts and errors</a>).
-The function body is also a code block in the namespace of its definition. Capturing and interrupting
-the flow inside a block are described in the section <a href="/en/docs/operators/errors/">Error handling</a>.</p>
-<p>A code block with <strong>native syntax</strong> <code>{% ... %}</code> contains source text in the implementation language
-(C++), which is inserted into the output text directly (see <a href="/en/docs/types/native/">Native types</a>).</p>
+<a href="/en/docs/syntax/hierarchy/">Code hierarchy</a>) and may be named — then they act as local
+transfer-of-control labels (see <a href="/en/docs/operators/errors/">Return, exceptions and error handling</a>).
+The body of a function or class is also a code block in the namespace of its declaration.</p>
+<p>A code block with <strong>native syntax</strong> <code>{% ... %}</code> contains C++ source text,
+which is inserted into the output text directly (see <a href="/en/docs/types/native/">Native types</a>).</p>
 
 	
 </div>

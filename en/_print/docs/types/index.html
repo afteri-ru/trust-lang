@@ -20,23 +20,23 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Data types | TrustLang</title>
-<meta name="description" content="Description of the type system, the principles of automatic inference and conversion between types">
+<meta name="description" content="Description of the type system, the principles of automatic inference and conversions between types">
 <meta property="og:url" content="https://trust-lang.net/en/docs/types/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Data types">
-	<meta property="og:description" content="Description of the type system, the principles of automatic inference and conversion between types">
+	<meta property="og:description" content="Description of the type system, the principles of automatic inference and conversions between types">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="website">
 
 	<meta itemprop="name" content="Data types">
-	<meta itemprop="description" content="Description of the type system, the principles of automatic inference and conversion between types">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
+	<meta itemprop="description" content="Description of the type system, the principles of automatic inference and conversions between types">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
 	<meta itemprop="keywords" content="Types">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Data types">
-	<meta name="twitter:description" content="Description of the type system, the principles of automatic inference and conversion between types">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="Description of the type system, the principles of automatic inference and conversions between types">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -85,7 +85,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -116,7 +116,7 @@ This is the multi-page printable view of this section.
 
 
 <h1 class="title">Data types</h1>
-<div class="lead">Description of the type system, the principles of automatic inference and conversion between types</div>
+<div class="lead">Description of the type system, the principles of automatic inference and conversions between types</div>
 
 
 
@@ -164,7 +164,7 @@ This is the multi-page printable view of this section.
     
     
 	
-<li>5: <a href="#pg-87e458c39073ef9693aae0a127efd7d4">Classes</a></li>
+<li>5: <a href="#pg-87e458c39073ef9693aae0a127efd7d4">Classes and structures</a></li>
 
 
     
@@ -180,7 +180,7 @@ This is the multi-page printable view of this section.
     
     
 	
-<li>7: <a href="#pg-cf08b42ee4f3746e6fd20919aa6660c8">Native types</a></li>
+<li>7: <a href="#pg-c43adf4665d565c7bad476e13d58b3c0">Type operations</a></li>
 
 
     
@@ -188,7 +188,23 @@ This is the multi-page printable view of this section.
     
     
 	
-<li>8: <a href="#pg-6fca19d72435129e5475669a9c627c8f">Ranges, arrays and tensors</a></li>
+<li>8: <a href="#pg-cf08b42ee4f3746e6fd20919aa6660c8">Native types and C&#43;&#43; integration</a></li>
+
+
+    
+  
+    
+    
+	
+<li>9: <a href="#pg-510e1bb13373a331248a5f9aa1c00088">Optional values (`Optional&lt;T&gt;`)</a></li>
+
+
+    
+  
+    
+    
+	
+<li>10: <a href="#pg-285f8fb6ac5a1e49e354b7f2805d8d62">Generic programming</a></li>
 
 
     
@@ -221,24 +237,24 @@ This is the multi-page printable view of this section.
     
 	<h1 id="pg-0462970211cda7a8c175939d7b903fb6">1 - Type system</h1>
     
-	<h2 id="principles">Principles<a class="td-heading-self-link" href="#principles" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> has a <strong>closed type system</strong>: any new data type necessarily inherits
-(extends) one of the already existing ones. This resembles the <code>Object</code> model in Java, but without physical inheritance (without boxing simple types into objects).
-This approach is the basis for <a href="generics/">generic programming</a>, when a derived type inherits the set of operations of the &ldquo;parent&rdquo; type,
-and continues to work with all its descendants.</p>
-<p>The language is dynamically typed: the type of a variable can be specified explicitly or left to automatic inference.
-The specified type is used for compatibility checks on assignment, for checking the type of
-a function&rsquo;s return value and for controlling the placement in memory of <a href="/en/docs/types/native/">native types</a>.
-Automatic casting is possible only between compatible types; otherwise an explicit
-<a href="type_system/">type conversion</a> is required.</p>
-<h2 id="type-categories">Type categories<a class="td-heading-self-link" href="#type-categories" aria-label="Heading self-link"></a></h2><p>Data types are divided into <strong>simple</strong> (scalar, non-extensible) and <strong>composite</strong>
-(container and user-defined). Briefly by category (details — on the
-corresponding pages of the section):</p>
+	<h2 id="principles">Principles<a class="td-heading-self-link" href="#principles" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> has a <strong>closed type system</strong>: every new data type necessarily inherits from
+(extends) one of the existing types. This resembles the <code>Object</code> model in Java, but without physical
+inheritance (without boxing simple types into objects).
+This approach is the basis for <a href="/en/docs/types/generics/">generic programming</a>, where a derived type inherits the set of operations of the &ldquo;parent&rdquo; type
+and keeps working with all its descendants.</p>
+<p>A type name starting with a colon (for example <code>:Int32</code>) is given after an identifier.
+A type can be specified explicitly or inferred automatically.</p>
+<p>Automatic type conversion is possible only between compatible types, otherwise an
+explicit <a href="/en/docs/types/concept/#conversion">type conversion</a> is required.</p>
+<h2 id="categories">Type categories<a class="td-heading-self-link" href="#categories" aria-label="Heading self-link"></a></h2><p>Data types are divided into <strong>simple</strong> (scalar, non-extensible) and <strong>compound</strong>
+(container and user-defined) ones. A summary by category (details — on the corresponding
+pages of the section):</p>
 <table>
 	<thead>
 			<tr>
 					<th>Category</th>
 					<th>Types</th>
-					<th>Description on the page</th>
+					<th>Page</th>
 			</tr>
 	</thead>
 	<tbody>
@@ -248,7 +264,7 @@ corresponding pages of the section):</p>
 					<td><a href="/en/docs/types/numbers/">Numbers and tensors</a></td>
 			</tr>
 			<tr>
-					<td>Floating-point numbers</td>
+					<td>Floating-point</td>
 					<td><code>:Float16</code>, <code>:Float32</code>, <code>:Float64</code></td>
 					<td><a href="/en/docs/types/numbers/">Numbers and tensors</a></td>
 			</tr>
@@ -258,14 +274,19 @@ corresponding pages of the section):</p>
 					<td><a href="/en/docs/types/numbers/">Numbers and tensors</a></td>
 			</tr>
 			<tr>
+					<td>Optional</td>
+					<td>declaration marker <code>x? : T</code>, explicit <code>:Optional&lt;T&gt;</code> (<code>std::optional&lt;T&gt;</code>)</td>
+					<td><a href="/en/docs/types/optional/">Optional values</a></td>
+			</tr>
+			<tr>
 					<td>Strings</td>
-					<td><code>:StrChar</code> (UTF-8), <code>:StrWide</code></td>
+					<td><code>:StrChar</code> (UTF-8), <code>:StrChar8/16/32</code>, <code>:StrWChar</code>, <code>:StrTChar</code> (chosen by the program)</td>
 					<td><a href="/en/docs/types/strings/">Character strings</a></td>
 			</tr>
 			<tr>
 					<td>Ranges and arrays</td>
 					<td><code>:Range</code>, <code>:Array</code> (one-dimensional, <code>std::vector</code>)</td>
-					<td><a href="/en/docs/types/containers/">Ranges, arrays and tensors</a></td>
+					<td><a href="containers/">Ranges, arrays and tensors</a></td>
 			</tr>
 			<tr>
 					<td>Dictionaries</td>
@@ -274,8 +295,18 @@ corresponding pages of the section):</p>
 			</tr>
 			<tr>
 					<td>User-defined</td>
-					<td>enumerations <code>:Enum</code>, variants <code>:Variant</code>, tuples <code>:Tuple</code>, aliases <code>::=</code></td>
+					<td>enumerations <code>:Enum</code>, variants <code>:Variant</code>, tuples <code>:Tuple</code>, aliases <code>::=</code> (a new type) and <code>::-</code> (a second name of an existing one)</td>
 					<td><a href="/en/docs/types/dicts/">Dictionaries and sets</a></td>
+			</tr>
+			<tr>
+					<td>Classes and records</td>
+					<td><code>:Struct</code> (strictly POD), <code>:Class</code> (inheritance, visibility, nested types, virtual methods), class extension</td>
+					<td><a href="/en/docs/types/class/">Classes</a></td>
+			</tr>
+			<tr>
+					<td>Functions</td>
+					<td>free functions and methods, named/optional parameters, purity attributes, type sets, lambdas, coroutines, overloading</td>
+					<td><a href="/en/docs/types/funcs/">Functions</a></td>
 			</tr>
 			<tr>
 					<td>Native</td>
@@ -284,39 +315,19 @@ corresponding pages of the section):</p>
 			</tr>
 	</tbody>
 </table>
-<p>Variables can store a value directly or be <strong>reference</strong> variables (strong/weak references,
-<code>shared</code>/<code>weak</code>) — see <a href="/en/docs/safety/memory/">Memory management</a>.</p>
-<h2 id="type-names-and-constructors">Type names and constructors<a class="td-heading-self-link" href="#type-names-and-constructors" aria-label="Heading self-link"></a></h2><p>Each type has a <em>short name</em> starting with a colon (for example, <code>:Int32</code>), and a same-named
-constructor function without the colon. A new instance is created by calling the constructor: <code>x := Int32(5);</code>.
-Types can be synonyms — two types with the same short name in different namespaces;
-in this case an explicit qualification of the name is required when calling the constructor (see
-<a href="/en/docs/syntax/naming/">Naming of objects</a>).</p>
-<h2 id="implementation-status">Implementation status<a class="td-heading-self-link" href="#implementation-status" aria-label="Heading self-link"></a></h2><p>Of the &ldquo;object-oriented&rdquo; capabilities, the basic <code>:Struct</code>/<code>:Class</code> (fields, methods,
-inheritance), the types <code>Enum</code>/<code>Variant</code>/<code>Tuple</code> and the forward declaration of native classes
-are implemented (see <a href="/en/docs/types/class/">Classes</a>). Complex numbers (<code>:Complex16/32/64</code>), multidimensional tensors (full-fledged
-<code>:Tensor</code>), virtual methods/<code>@[override]</code> (full-fledged OOP), coroutines and pure functions are not
-implemented — more in <a href="/en/docs/status/">Implementation status and limitations</a>.</p>
-<h2 id="type-conversion">Type conversion<a class="td-heading-self-link" href="#type-conversion" aria-label="Heading self-link"></a></h2><p>Despite dynamic typing, if the type of a variable is specified explicitly, automatic casting of
-types is <strong>not</strong> performed — assigning a value of an incompatible type requires its explicit
-conversion.</p>
-<h2 id="explicit-casting-by-calling-a-type">Explicit casting by calling a type<a class="td-heading-self-link" href="#explicit-casting-by-calling-a-type" aria-label="Heading self-link"></a></h2><p>An explicit conversion is performed by calling a function with the name of the target type (the short name without
-the colon): <code>:Int32(x)</code> is read as <code>Int32(x)</code> — this is a call to the constructor/type cast.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">n</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">3.14</span><span style="color:#000;font-weight:bold">);</span>      <span style="color:#8f5902;font-style:italic"># floating-point number → integer</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">b</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">Bool</span><span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">5</span><span style="color:#000;font-weight:bold">);</span>          <span style="color:#8f5902;font-style:italic"># number → logical (0/1)</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">f</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">Float64</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">n</span><span style="color:#000;font-weight:bold">);</span>       <span style="color:#8f5902;font-style:italic"># integer → floating-point number</span>
-</span></span></code></pre></div><p>The conversion is performed <strong>with range control</strong>: if the value does not fit into the target type
-(narrowing), an error occurs — both at compile time for known values and at runtime for
-variables. There is no silent &ldquo;truncation&rdquo;/overflow.</p>
-<h2 id="dictionary-as-a-universal-type">Dictionary as a universal type<a class="td-heading-self-link" href="#dictionary-as-a-universal-type" aria-label="Heading self-link"></a></h2><p>A dictionary is the only type that can be cast to any other: to create a value
-of a specific type, it is enough to pass a dictionary as an argument to the cast/type constructor. More —
-in <a href="/en/docs/types/dicts/">Dictionaries and sets</a>.</p>
-<h2 id="conversions-between-categories">Conversions between categories<a class="td-heading-self-link" href="#conversions-between-categories" aria-label="Heading self-link"></a></h2><p>The rules and examples of conversions for specific categories are described together with the types themselves:</p>
-<ul>
-<li>numbers and rational values — <a href="/en/docs/types/numbers/">Numbers and tensors</a>;</li>
-<li>strings and their formatting — <a href="/en/docs/types/strings/">Character strings</a>;</li>
-<li>ranges/arrays and changing dimensionality — <a href="/en/docs/types/containers/">Ranges, arrays and tensors</a>;</li>
-<li>native C/C++ types — <a href="/en/docs/types/native/">Native types</a>.</li>
-</ul>
+<p>Variables may store a value directly or be <strong>reference</strong> types — see <a href="/en/docs/safety/memory/">Memory management</a>.</p>
+<h2 id="conversion">Explicit type conversion<a class="td-heading-self-link" href="#conversion" aria-label="Heading self-link"></a></h2><p>Explicit conversion is performed by calling a function with the target type name.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">f := 3.14;          # Automatic type inference
+b := 1:Bool;        # Explicit type annotation
+
+# Explicit type conversion
+n := :Int32(3.14);  # floating point → integer
+b := :Bool(5);      # number → logical (0/1)
+f := :Float64(n);   # integer → floating point
+</code></pre><p>The conversion is performed <strong>with range checking</strong>: if the value does not fit the target type,
+an error occurs — both at compile time for known values and at run time for
+variables.</p>
+<h2 id="operations">Type operations<a class="td-heading-self-link" href="#operations" aria-label="Heading self-link"></a></h2><p>The various operations on types and their use for type constraints are described in the section <a href="/en/docs/types/constraints/">type constraints</a>.</p>
 
 </div>
 
@@ -334,60 +345,45 @@ in <a href="/en/docs/types/dicts/">Dictionaries and sets</a>.</p>
     
 	<h1 id="pg-2e71da5909e299fdc169437e317fcce8">2 - Numbers and tensors</h1>
     
-	<p>Numeric types are simple (scalar) data types of <em>TrustLang</em>. The basics of typing are described on the page
-<a href="type_system/">Type system</a>, while arrays, ranges and (in perspective) tensors — in the section
-<a href="/en/docs/types/containers/">Ranges, arrays and tensors</a>.</p>
-<h2 id="integers">Integers<a class="td-heading-self-link" href="#integers" aria-label="Heading self-link"></a></h2><p>The names of integer types correspond to their bit width: <code>:Int8</code>, <code>:Int16</code>, <code>:Int32</code>, <code>:Int64</code>.
-An integer literal gets the minimum signed type into which its value fits
-(for example, <code>5</code> → <code>:Int8</code>), and a value that does not fit into <code>:Int64</code> becomes <code>:BigInteger</code>.
-The type of a literal can be set by the explicit annotation <code>literal :Type</code> (for example, <code>1 :Bool</code>, <code>255 :Int16</code>) —
-when leaving the type range, a compilation error occurs, not a silent overflow.</p>
-<p>For interaction with native C++ code, integers have unsigned synonyms
-(<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:UInt16</code>/<code>:UInt32</code>/<code>:UInt64</code>, &hellip;), which are used when calling
-<a href="/en/docs/types/native/">native functions</a>. In arithmetic, signed types are preferred — this way the classic problems of
-unsigned arithmetic are avoided (for example, a subtraction yielding a huge &ldquo;negative&rdquo;
+	<h2 id="integers">Integers<a class="td-heading-self-link" href="#integers" aria-label="Heading self-link"></a></h2><p>Integer type names match their bit width: <code>:Int8</code>, <code>:Int16</code>, <code>:Int32</code>, <code>:Int64</code>.
+During type inference an integer literal gets the smallest signed type that fits its value
+(for example <code>5</code> → <code>:Int8</code>), and a value that does not fit <code>:Int64</code> becomes <code>:BigInteger</code>.</p>
+<p>The literal type can be set by an explicit annotation <code>literal :Type</code> (for example <code>1 :Bool</code>, <code>255 :Int16</code>) —
+an out-of-range value is a compilation error.</p>
+<p>For interoperability with native C++ code the integer types have unsigned synonyms
+(<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:UInt16</code>/<code>:UInt32</code>/<code>:UInt64</code>, &hellip;), used when calling
+<a href="/en/docs/types/native/">native functions</a>. In arithmetic, signed types are preferable — this avoids
+the classic problems of unsigned arithmetic (for example subtraction producing a huge &ldquo;negative&rdquo;
 value).</p>
-<h3 id="overflow">Integer overflow control<a class="td-heading-self-link" href="#overflow" aria-label="Heading self-link"></a></h3><p>Arithmetic of signed machine integers (<code>+</code>, <code>-</code>, <code>*</code> and the compound <code>+=</code>, <code>-=</code>, <code>*=</code>) is controlled for
-overflow: the result of the operation is checked by the built-in function <code>__builtin_*_overflow</code>, and on
-overflow a <strong>program exception <code>trust::IntMinus</code></strong> is thrown (caught by the trust block
-<code>{- ... -}</code> and the <code>try</code> construct), rather than undefined behavior (UB), as in C++.
-The exception message contains the source code location in the format <code>file:line:</code> (as with <code>@assert</code>),
-for example <code>rational.src:8: integer overflow in '*='</code>.</p>
-<p>The option <code>-foverflow-check</code> / <code>-fno-overflow-check</code> (enabled by default) controls the checking.
-Only <strong>signed</strong> machine integers are checked (<code>:Int8</code>…<code>:Int64</code>); unsigned types by
-definition wrap, <code>:BigInteger</code>/<code>:Rational</code> have arbitrary precision, and <code>/</code>,
-<code>//</code>, <code>%</code> and bitwise operations do not overflow and are not checked.</p>
-<p>Additionally, <strong>unary minus</strong> is controlled (<code>-x</code>: overflow at <code>-INT_MIN</code>) and
-<strong>integer division</strong> <code>//</code>/<code>//=</code> — safeguards against division by zero and against <code>INT64_MIN / -1</code>
-(undefined behavior in C++). All violations also lead to a catchable <code>trust::IntMinus</code>.</p>
-<h3 id="bool">Boolean type<a class="td-heading-self-link" href="#bool" aria-label="Heading self-link"></a></h3><p>The boolean type <code>:Bool</code> accepts only the values <code>0</code> or <code>1</code> (<code>false</code>/<code>true</code>). It is singled out into a separate
-category (the values <code>@true</code>/<code>@false</code> in DSL are <code>1 :Bool</code>/<code>0 :Bool</code>) and, depending on the operation, can
-behave as an integer. An explicit <code>0 :Bool</code>/<code>1 :Bool</code> annotation creates exactly a logical value.</p>
-<h2 id="floating-point-numbers">Floating-point numbers<a class="td-heading-self-link" href="#floating-point-numbers" aria-label="Heading self-link"></a></h2><p>Floating-point types correspond to the bit width: <code>:Float16</code>, <code>:Float32</code>, <code>:Float64</code> (synonyms
-<code>:Single</code>, <code>:Double</code>). The digits of a number can be separated by an underscore for readability: <code>10_000</code>.</p>
-<h2 id="rational">Rational numbers and arbitrary precision<a class="td-heading-self-link" href="#rational" aria-label="Heading self-link"></a></h2><p>For calculations with unlimited precision, <strong>rational numbers</strong> are used: it is the fraction
-\( \frac{m}{n} \), where the numerator <em>m</em> is an integer and the denominator <em>n</em> is a natural number (greater than zero).
-The backslash is used as the fraction separator: <code>1\1</code> — one, <code>-55\3</code> — the fraction
-\( \frac{-55}{3} \). The arithmetic of rational numbers is built on <code>:BigInteger</code> (GMP) and does not lose precision;
-mixing with floating-point numbers requires an explicit conversion.</p>
-<h3 id="bigint-display">Displaying long numbers<a class="td-heading-self-link" href="#bigint-display" aria-label="Heading self-link"></a></h3><p>The full value of a number of arbitrary precision can be very long. For <strong>display</strong> (in logs,
-reports, diagnostics), <code>:BigInteger</code> has the method <code>display(L)</code>, which returns a string of the form
-<code>head...tail (N)</code>, where <code>L</code> is the number of digits at the beginning and end, and <code>N</code> is the total number of decimal digits:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">x</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">BigInteger</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">123456789012345678901234567890</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">x</span><span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">display</span><span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">));</span>   <span style="color:#8f5902;font-style:italic"># 123...890 (30)</span>
-</span></span></code></pre></div><p>If there are few digits (<code>N &lt;= 2L + 1</code>), the full number is returned. The sign is output in front, and <code>N</code>
-counts digits without taking the sign into account.</p>
-<p>The method <code>display(L)</code> is intended <strong>only for display</strong>: its result is a string from which the exact value of the number cannot be
-recovered (it is not a round-trip representation). The exact decimal
-representation is given by the ordinary output of the value (<code>{}</code> in the format string).</p>
-<p>A similar method also exists for rational numbers <code>:Rational</code>: <code>display(L)</code> shortens <strong>each</strong>
-component of the fraction independently (the numerator and the denominator are <code>:BigInteger</code>), for example
+<h3 id="overflow">Integer overflow control<a class="td-heading-self-link" href="#overflow" aria-label="Heading self-link"></a></h3><p>Arithmetic of signed machine integers (<code>+</code>, <code>-</code>, <code>*</code> and compound <code>+=</code>, <code>-=</code>, <code>*=</code>) is checked for
+overflow: the operation result is checked by the built-in function <code>__builtin_*_overflow</code>, and on
+overflow a <strong>software exception</strong> is thrown instead of undefined behaviour (UB), as in C++.
+The option <code>-foverflow-check</code> / <code>-fno-overflow-check</code> (on by default) controls the overflow check.
+Only <strong>signed</strong> machine integers are checked (<code>:Int8</code>…<code>:Int64</code>).</p>
+<h3 id="bool">Logical type<a class="td-heading-self-link" href="#bool" aria-label="Heading self-link"></a></h3><p>The logical type <code>:Bool</code> accepts only the values <code>0</code> or <code>1</code> (<code>false</code>/<code>true</code>). It is set apart into a separate
+category: the DSL macros <code>true</code>/<code>false</code>/<code>yes</code>/<code>no</code> expand into <code>(1:Bool)</code>/<code>(0:Bool)</code>.
+<code>:Bool</code> is <strong>comparable</strong> with numbers (the numeric category <code>kArithmetics</code>), but <strong>does not take part in numeric arithmetic</strong>:
+<code>+ - *</code>, compound <code>+= …</code> and <code>++</code>/<code>--</code> over <code>Bool</code> are a compilation error (an explicit integer type or an explicit conversion is needed).</p>
+<h2 id="float">Floating-point numbers<a class="td-heading-self-link" href="#float" aria-label="Heading self-link"></a></h2><p>Floating-point types match their bit width: <code>:Float16</code>, <code>:Float32</code>, <code>:Float64</code> (synonyms
+<code>:Single</code>, <code>:Double</code>). Digits of a number can be separated with an underscore for readability: <code>10_000</code>.
+Exponential notation allows both a fractional and an integer mantissa: <code>1.5e-3</code>, <code>1e-12</code>, <code>2E+3</code>
+(<code>:Float64</code>).</p>
+<h2 id="rational">Long and rational numbers with arbitrary precision<a class="td-heading-self-link" href="#rational" aria-label="Heading self-link"></a></h2><p>For arbitrary-precision computation, long integers <code>:BigInteger</code> and <strong>rational</strong> <code>:Rational</code> numbers are used.
+Rational numbers are fractions \( \frac{m}{n} \), where the numerator <em>m</em> is an integer and the denominator <em>n</em> is a natural number (greater than zero).</p>
+<p>The fraction separator is the backslash: <code>1\1</code> — one, <code>-55\3</code> — the fraction
+\( \frac{-55}{3} \). Rational arithmetic is built on <code>:BigInteger</code> (GMP) and does not lose precision;
+mixing with floating-point numbers requires explicit conversion.</p>
+<h3 id="bigint-display">Displaying long numbers<a class="td-heading-self-link" href="#bigint-display" aria-label="Heading self-link"></a></h3><p>The full value of an arbitrary-precision number can be very long. For <strong>display</strong> (in logs,
+reports, diagnostics) <code>:BigInteger</code> has the method <code>display(L)</code> returning a string like
+<code>head...tail (N)</code>, where <code>L</code> is the number of digits at the start and at the end, and <code>N</code> is the total number of decimal digits:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">x :BigInteger := 123456789012345678901234567890;
+@print(&#34;{}&#34;, x.display(3));   # 123...890 (30)
+</code></pre><p>If there are few digits (<code>N &lt;= 2L + 1</code>), the full number is returned. The sign is printed in front, and <code>N</code> counts digits without the sign.</p>
+<p>The method <code>display(L)</code> is intended <strong>for display only</strong>: its result is a string from which the exact
+value cannot be recovered. The exact decimal representation is given by ordinary output of the value (<code>{}</code> in a format string).</p>
+<p>A similar method exists for rational numbers <code>:Rational</code>: <code>display(L)</code> truncates <strong>each</strong>
+component of the fraction independently (numerator and denominator are <code>:BigInteger</code>), for example
 <code>123...890 (30)\45...678 (5)</code>.</p>
-<h2 id="see-also">See also<a class="td-heading-self-link" href="#see-also" aria-label="Heading self-link"></a></h2><ul>
-<li><a href="type_system/">Type system</a></li>
-<li><a href="type_system/">Type conversion</a></li>
-<li><a href="/en/docs/types/containers/">Ranges, arrays and tensors</a></li>
-</ul>
 
 </div>
 
@@ -405,37 +401,141 @@ component of the fraction independently (the numerator and the denominator are <
     
 	<h1 id="pg-bbcf432d9aabb22fcdf6bdad4d9e0141">3 - Character strings</h1>
     
-	<p><em>TrustLang</em> supports two string types:</p>
+	<p><em>TrustLang</em> supports several string families that differ by their single element.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Element</th>
+					<th>String</th>
+					<th>C++</th>
+					<th>Literal</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>:Char</code></td>
+					<td><code>:StrChar</code></td>
+					<td><code>char</code> / <code>trust::StrChar</code></td>
+					<td><code>&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Char8</code></td>
+					<td><code>:StrChar8</code></td>
+					<td><code>char8_t</code> / <code>trust::StrChar8</code></td>
+					<td><code>u8&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Char16</code></td>
+					<td><code>:StrChar16</code></td>
+					<td><code>char16_t</code> / <code>trust::StrChar16</code></td>
+					<td><code>u&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Char32</code></td>
+					<td><code>:StrChar32</code></td>
+					<td><code>char32_t</code> / <code>trust::StrChar32</code></td>
+					<td><code>U&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:WChar</code></td>
+					<td><code>:StrWChar</code></td>
+					<td><code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>L&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:TChar</code></td>
+					<td><code>:StrTChar</code></td>
+					<td>chosen by the program</td>
+					<td><code>'…'</code></td>
+			</tr>
+			<tr>
+					<td><code>:SysChar</code> (alias <code>:WChar</code>)</td>
+					<td><code>:StrSysChar</code> (alias <code>:StrWChar</code>)</td>
+					<td>system <code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>L&quot;…&quot;</code></td>
+			</tr>
+	</tbody>
+</table>
+<p><strong>A single literal in a character position.</strong> A string literal containing exactly <strong>one</strong> element
+of its family, in a use position where a character element is expected (<code>:Char</code>, <code>:Char8</code>, <code>:Char16</code>,
+<code>:Char32</code>, <code>:WChar</code>, <code>:TChar</code>), is implicitly converted to that character (an analogue of <code>'c'</code> in C/C++).
+In other positions the literal remains a string (<code>&quot;x&quot;</code> — <code>:StrChar</code>, <code>'x'</code> — <code>:StrTChar</code>).
+A multibyte narrow literal (<code>&quot;ё&quot;</code> — two UTF-8 bytes) is NOT a single <code>:Char</code>.
+For the wide families <code>u&quot;ё&quot;</code>/<code>U&quot;ё&quot;</code>/<code>L&quot;ё&quot;</code> are one element.</p>
+<p>A character is <strong>not a number</strong>: arithmetic over <code>:Char</code>/<code>:Char16</code>/… is forbidden; conversion to a number is explicit only
+(<code>:Int32(ch)</code>, <code>:UInt32(ch)</code>), conversion of a string to a C string — via <code>c_str()</code>/<code>data()</code>. A string is not
+arithmetic, but it has <strong>built-in operators</strong>: <code>+</code> / <code>+=</code> — concatenation (operands of one family),
+<code>*</code> / <code>*=</code> — string repetition a given number of times.</p>
+<h2 id="strchar">Byte strings <code>:StrChar</code><a class="td-heading-self-link" href="#strchar" aria-label="Heading self-link"></a></h2><p>The single element of a byte string is <code>:Char</code> (C++ <code>char</code>, an eight-bit <strong>signed</strong> character,
+<code>-128..127</code>). The string size is returned in bytes, and index access addresses the element
+of the sequence. Since the data is interpreted as a sequence of UTF-8 characters, care is needed
+when changing individual bytes.</p>
 <ul>
-<li><code>:StrChar</code> — universal byte UTF-8 strings;</li>
-<li><code>:StrWide</code> — system (wide-character) strings.</li>
+<li>
+<p><strong>Conversion to native <code>std::string</code>/<code>std::filesystem::path</code>.</strong> Type import is not transitive:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\filesystem(); \\stdcpp\string();
+s : StrChar := &#34;some/path&#34;;
+ss : std::string := :std::string(s);
+p := std::filesystem::path(ss);
+</code></pre></li>
+<li>
+<p><strong>Comparisons and appending with a literal on <code>std::string</code>.</strong> For the imported <code>std::string</code>
+(<code>\\stdcpp\string();</code>) the operations <code>==</code>/<code>!=</code>/<code>&lt;</code>/<code>&gt;</code>/<code>&lt;=</code>/<code>&gt;=</code> and <code>+=</code> with a string literal/<code>StrChar</code>
+are supported by explicit overloads (<code>s == &quot;&quot;</code>, <code>s != &quot;&quot;</code>, <code>s += &quot;x&quot;</code>); concatenation <code>+</code> — with <code>std::string</code>
+(<code>s + :std::string(&quot;x&quot;)</code>) or with the method <code>s.append(&quot;x&quot;)</code>; there is no global implicit conversion between string families —
+conversion <code>StrChar</code> ↔ <code>std::string</code> is still explicit (<code>:std::string(s)</code>).</p>
+</li>
 </ul>
-<h2 id="StrChar">Byte strings <code>:StrChar</code><a class="td-heading-self-link" href="#StrChar" aria-label="Heading self-link"></a></h2><p>A single element of a byte string is one byte (more precisely <code>:Int8</code>, an eight-bit signed integer). The size
-of the string is returned in bytes, and index access refers to the byte of the sequence. Since the data
-is interpreted as a sequence of UTF-8 characters, when modifying individual bytes care must be
-taken.</p>
-<h2 id="StrWide">System strings <code>:StrWide</code><a class="td-heading-self-link" href="#StrWide" aria-label="Heading self-link"></a></h2><p>A single element of a system string is the wide character <code>wchar_t</code>, and the size is returned in wide characters.
-The size of <code>wchar_t</code> depends on the operating system: in Windows one <code>:StrWide</code> character occupies 2 bytes,
-in Linux — 4. The main purpose of system strings is to simplify work in a text terminal: one character
-always corresponds to one character cell without converting UTF-8 code points.</p>
-<p>Despite the different single element, the internal representation of both types is the same: the data of the strings
-is stored as a byte UTF-8 sequence.</p>
-<h2 id="format">String formatting<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>Any variable can be addressed as a function (by specifying parentheses after the name), thereby creating
-a copy/clone of the object; for strings, such a call is used as a <strong>data formatting template</strong>.</p>
-<p>Formatting is possible in two ways:</p>
+<h2 id="strchar8">UTF-8/16/32 strings <code>:StrChar8</code>, <code>:StrChar16</code>, <code>:StrChar32</code><a class="td-heading-self-link" href="#strchar8" aria-label="Heading self-link"></a></h2><p><code>:StrChar8</code> is a string of <code>:Char8</code> elements (<code>char8_t</code>, <code>std::u8string</code>), <code>:StrChar16</code> — <code>:Char16</code>
+(<code>char16_t</code>, <code>std::u16string</code>), <code>:StrChar32</code> — <code>:Char32</code> (<code>char32_t</code>, <code>std::u32string</code>). Literals —
+<code>u8&quot;…&quot;</code>, <code>u&quot;…&quot;</code>, <code>U&quot;…&quot;</code> (raw variants — with the same prefix: <code>u8R&quot;…&quot;</code>, <code>uR&quot;…&quot;</code>, <code>UR&quot;…&quot;</code>). These are separate
+families: mixing <code>:StrChar</code> and <code>:StrChar16</code> without an explicit conversion is a type error. The rule applies
+in any value position, including call arguments (including native functions and methods) and collection literal
+elements: a cross-family argument/element is an explicit compiler diagnostic, not a C++ error or an implicit
+variant. Heterogeneity of different GROUPS (number + string) — a closed variant (T2).</p>
+<h2 id="strwchar">System strings <code>:StrWChar</code><a class="td-heading-self-link" href="#strwchar" aria-label="Heading self-link"></a></h2><p>The single element of a system string is <code>:WChar</code> (C++ <code>wchar_t</code>), and the size is returned in wide characters.
+The size of <code>wchar_t</code> depends on the operating system: on Windows one <code>:StrWChar</code> character takes 2 bytes,
+on Linux — 4. The main purpose of system strings is simplifying work in a text terminal: one character
+always corresponds to one cell without converting UTF-8 code points. Literal — <code>L&quot;…&quot;</code> (raw —
+<code>LR&quot;…&quot;</code>); <code>:SysChar</code>/<code>:StrSysChar</code> are system aliases of <code>:WChar</code>/<code>:StrWChar</code>.</p>
+<h2 id="tchar">The chosen family <code>:TChar</code> / <code>:StrTChar</code><a class="td-heading-self-link" href="#tchar" aria-label="Heading self-link"></a></h2><p><code>:TChar</code>/<code>:StrTChar</code> are predefined built-in types <strong>without a built-in implementation</strong>: the C++ projection
+(<code>wchar_t</code>/<code>char16_t</code>/<code>char32_t</code> and <code>std::wstring</code>/<code>std::u16string</code>/<code>std::u32string</code>) is chosen by the <strong>program
+code</strong> with one provider module (<code>\builtin\str_tchar_wchar()</code>, <code>\builtin\str_tchar_u16()</code>,
+<code>\builtin\str_tchar_u32()</code>), which is NOT auto-loaded by <code>\std()</code>. The literal <code>'…'</code> has type <code>:StrTChar</code>,
+and the prefix of its C++ literal is determined by the chosen <code>:TChar</code>: <code>wchar_t→L</code>, <code>char16_t→u</code>, <code>char32_t→U</code>.
+Without an implementation <code>:TChar</code>/<code>:StrTChar</code>/<code>'…'</code> give the regular error &ldquo;implementation of built-in type … is not
+defined&rdquo;; a second implementation — <code>-Wbuiltin-override</code>. There are no external build options: the choice is set by code only.</p>
+<h2 id="escapes">Escape sequences<a class="td-heading-self-link" href="#escapes" aria-label="Heading self-link"></a></h2><p>String literals support the full C++ set of escape sequences:
+<code>\a \b \f \n \r \t \v \\ \' \&quot; \?</code>, octal <code>\0</code>…<code>\377</code> (up to 3 digits), hexadecimal <code>\xHH…</code>
+(greedy — consume the maximum number of hex digits), <code>\uHHHH</code>/<code>\UHHHHHHHH</code> (Unicode code point) and a line
+continuation <code>\</code> + newline. An incorrect/unknown escape is a compilation error with a location. <code>\xNN</code> sets
+a raw byte without UTF-8 validation; NUL (<code>\0</code>/<code>\x00</code>) is <strong>preserved</strong> in <code>:StrChar</code> (the string stores its length):
+<code>&quot;\x00&quot;.size == 1</code>, <code>&quot;x\x00y&quot;.size == 3</code>.</p>
+<h2 id="iterate">String iteration and conversion<a class="td-heading-self-link" href="#iterate" aria-label="Heading self-link"></a></h2><p>A string cursor is the standard library view iterator <code>IterRandomAccess&lt;Elem&gt;</code> marked <code>@[dependent@]</code>
+(see <a href="containers/">Collection iteration</a>). The <code>chars()</code> method is read-only (const): it returns a cursor over
+the <strong>elements of the family</strong> (code units), built from the string <code>begin/end</code>; while the cursor is alive the string
+must not be modified. For <code>:StrChar</code> the element is a byte, for <code>:StrChar16</code> — a UTF-16 code unit (not a Unicode scalar);
+iteration over Unicode characters is done after conversion (<code>toNarrow()</code>/<code>toUtf32()</code>, etc.).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;hello&#34;;
+it : IterRandomAccess&lt;Char&gt; := s.chars();
+while( it ) { ch := *it; ++it; };
+w : StrWChar := s.toWide();
+back : StrChar := w.toNarrow();
+u : StrChar16 := u&#34;hello&#34;;
+narrow : StrChar := u.toNarrow();
+</code></pre><h2 id="format">String formatting<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>Strings can be used as a <strong>data format template</strong>.
+Formatting is possible in two ways:</p>
 <ul>
-<li><strong>A <code>printf</code>-style format string</strong> (the type <code>:FmtChar</code>/<code>:FmtWide</code>) is <strong>not implemented</strong> in the current version
-— the type <code>:FmtChar</code>/<code>:FmtWide</code> does not exist (see <a href="/en/docs/status/">Status</a>). For native functions with a <code>printf</code> string,
-the attribute <code>@[format(&quot;printf&quot;, pos, ...)]</code> is used (parameter checking at compile time,
-example — <a href="/en/playground/?file=hello">hello</a>).</li>
-<li><strong>In all other cases</strong> (any string by default), the format corresponds to the
-<a href="https://fmt.dev/latest/syntax.html">{fmt}</a>/<code>std::format</code> library: the ordinal number of the argument
-(<code>{0}</code>, <code>{1}</code>) or empty <code>{}</code>. Argument checking is performed when the string is cloned
-(at compile time and at runtime). Named arguments (<code>name = …</code>) are <strong>not implemented</strong>.</li>
+<li><strong><code>printf</code> style.</strong> The style is set by the <strong>explicit</strong> attribute <code>@[format(&quot;printf&quot;, [string_index], [first_to_check])@]</code>
+on the declaration of a function that takes a format string and an arbitrary number of arguments to format in <code>printf</code> style.</li>
+<li><strong><code>std::format</code>/<code>{fmt}</code> style.</strong> Automatic conversion of a type into its string representation.
+Besides ordinal argument numbers (<code>{0}</code>, <code>{1}</code>), named placeholders <code>{$name}</code> can be used.
+Named arguments <code>name = value</code> (or <code>.name = value</code>) are recalculated into explicit positional indices preserving the argument order and evaluation.</li>
 </ul>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">template</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#4e9a06">&#34;</span><span style="color:#4e9a06">{0}</span><span style="color:#4e9a06">: </span><span style="color:#4e9a06">{1}</span><span style="color:#4e9a06">&#34;</span><span style="color:#000;font-weight:bold">;</span>    <span style="color:#8f5902;font-style:italic"># format as in {fmt}</span>
-</span></span><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">result</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#a40000">$</span><span style="color:#000">template</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;value&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">123</span><span style="color:#000;font-weight:bold">);</span>
-</span></span></code></pre></div>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">$template := &#34;{0}: {1}&#34;;    # format as in {fmt}
+$result := $template(&#39;value&#39;, 123);
+$named := &#34;ab{$name}{}&#34;(7, name = &#34;N&#34;);   # → &#34;abN7&#34; (positional indices {1}{0})
+</code></pre>
 </div>
 
 
@@ -452,42 +552,42 @@ example — <a href="/en/playground/?file=hello">hello</a>).</li>
     
 	<h1 id="pg-5ac59b818595ba90474e2331217a70e7">4 - Dictionaries and sets (enumerations)</h1>
     
-	<p>Working examples with the actual behavior of the current version can be run in the playground:
-<a href="/en/playground/?file=dict">dictionary</a>, <a href="/en/playground/?file=dict_mixed">dictionary with mixed types</a>,
-<a href="/en/playground/?file=enum_variant">enumeration and variant</a>.</p>
-<h2 id="dictionary-dictionary">Dictionary (:Dictionary)<a class="td-heading-self-link" href="#dictionary-dictionary" aria-label="Heading self-link"></a></h2><p>A dictionary is a set of data of an arbitrary type with access to elements by an integer index or by the
-name of the element (if present) (it resembles both a tuple and a structure). A dictionary is always
-one-dimensional, but each element can contain an arbitrary number of elements of any type, including
+	<h2 id="dictionary">Dictionary (:Dictionary)<a class="td-heading-self-link" href="#dictionary" aria-label="Heading self-link"></a></h2><p>A dictionary is a set of data of arbitrary type with element access by an integer index or by the
+element name when it has one (this resembles both a tuple and a structure at once). A dictionary is always
+one-dimensional, but each element may contain an arbitrary number of elements of any type, including
 other dictionaries.</p>
 <p>A dictionary literal is written in parentheses with a mandatory trailing comma:
-<code>(,)</code> — an empty dictionary, <code>(1, two='2', name=3,)</code>. Access to an element — by name through a dot after the name of
-the variable (<code>d.name</code>) or by an integer index (<code>d[0]</code>), which starts at 0 and can be
-negative (counting from the end). Modification — by the operator <code>[]=</code>; the number of elements — by the method <code>size()</code>.</p>
-<p>A positional literal without specifying a type (<code>(1, 2, 3,)</code>) always creates a dictionary (<code>:Dictionary</code>). A dictionary is
-the only universal type: it can be cast to any other type, for which it is enough
-to pass it as an argument to the cast/constructor of the target type (see
-<a href="type_system/">Type conversion</a>).</p>
-<h2 id="enum">Enumeration (:Enum)<a class="td-heading-self-link" href="#enum" aria-label="Heading self-link"></a></h2><p><em>Enum</em> is a type with a limited list of members, each of which has a name and a value. All members have a
-<strong>single</strong> value type, which is inferred by the general rules — from the explicit values of the members or from an explicit
-type annotation. The declaration literal is written in the postfix form <code>(members,):Enum</code> or the prefix
-<code>:Enum(members)</code> (as for a typed tuple); the trailing comma is mandatory.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">Status</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">OK</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">ERROR</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">BUSY</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,):</span><span style="color:#000">Enum</span><span style="color:#000;font-weight:bold">;</span>   <span style="color:#8f5902;font-style:italic"># members with explicit values; the value type is Int64</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">Color</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">RED</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">GREEN</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">BLUE</span><span style="color:#000;font-weight:bold">,):</span><span style="color:#000">Enum</span><span style="color:#000;font-weight:bold">;</span>          <span style="color:#8f5902;font-style:italic"># bare members — autoincrement from 0</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">Flag</span>  <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">LOW</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int8</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">HIGH</span><span style="color:#000;font-weight:bold">,):</span><span style="color:#000">Enum</span><span style="color:#000;font-weight:bold">;</span>            <span style="color:#8f5902;font-style:italic"># the explicit type of a member sets the value type Int8</span>
-</span></span></code></pre></div><p>If there are no explicit values, the value type is the minimal signed integer by the number of members; the explicit annotation
-<code>name:Type</code> forces the value type (it must be the same for all members). Comparison of
-members is performed <strong>by value</strong>, not by position.</p>
-<p>Access to a member — through the type name: <code>Status.OK</code>. Classic methods (through the type name):
-<code>count()</code> (the number of members), <code>fromName(name)</code> (a member by name), <code>fromValue(value)</code> (a member by value).</p>
-<p>Access to a member (<code>Status.OK</code>, <code>Data.i</code>) and the methods <code>count()</code>/<code>fromName()</code>/<code>fromValue()</code> are <strong>implemented</strong>
-(example — <a href="/en/playground/?file=enum_variant">enumeration and variant</a>).</p>
-<h2 id="variant">Variant (:Variant)<a class="td-heading-self-link" href="#variant" aria-label="Heading self-link"></a></h2><p><em>Variant</em> is a heterogeneous type: each member has its <strong>own</strong> data type (an analog of <code>std::variant</code>). The type of a member
-is set by an explicit annotation (<code>name:Type</code>) or inferred from its value; for a bare member without a type,
-the minimal signed integer by position is taken.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">Data</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">i</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">42</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">s</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;text&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">r</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">1</span>\<span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,):</span><span style="color:#000">Variant</span><span style="color:#000;font-weight:bold">;</span>  <span style="color:#8f5902;font-style:italic"># member types: Int8, StrChar, Rational</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">V</span>    <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">X</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">7</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">Y</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Rational</span><span style="color:#000;font-weight:bold">,):</span><span style="color:#000">Variant</span><span style="color:#000;font-weight:bold">;</span>  <span style="color:#8f5902;font-style:italic"># explicit member types</span>
-</span></span></code></pre></div><p>Access to a member — through the type name: <code>Data.i</code> (the type is the type of the concrete member). A classic method:
-<code>count()</code> (the number of members).</p>
+<code>(,)</code> — an empty dictionary, <code>(1, two='2', name=3,)</code>. An element name can be written with the dot sigil
+(<code>(.two='2',)</code>, for example to protect against the <code>@two</code> macro); the element type can be given explicitly: <code>.name:Int8=3</code>.</p>
+<p>Dictionary elements can be accessed by name (<code>d.name</code>) or by an integer index (<code>d[0]</code>), which starts at 0 and may be
+negative (counting from the end).</p>
+<p>Adding a new element — <code>d []= value</code>, or an element with a name — <code>d []= ... (name=value,);</code>.</p>
+<p>A positional literal without a type (<code>(1, 2, 3,)</code>) always creates a dictionary (<code>:Dictionary</code>). A dictionary is
+the only universal type: it can be converted to any other type by
+passing it as an argument to the target type constructor.</p>
+<p>Dictionary usage examples <a href="/en/playground/?file=dict">in the playground</a>.</p>
+<h2 id="enum">Enumeration (:Enum)<a class="td-heading-self-link" href="#enum" aria-label="Heading self-link"></a></h2><p><em>Enum</em> is a type with a limited list of members, each having a name and a value. All members have a
+<strong>single</strong> value type, inferred by the common rules — from explicit member values or from an explicit
+type annotation. The declaration literal is written as <code>(members,):Enum</code> or <code>:Enum(members)</code> (like a typed tuple).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">Status ::= (OK=0, ERROR=1, BUSY=2,):Enum;   # members with explicit values; value type Int64
+Color ::= (RED, GREEN, BLUE,):Enum;          # unnamed members — auto-increment from 0
+Flag  ::= (LOW:Int8, HIGH,):Enum;            # an explicit member type sets the value type Int8
+</code></pre><p>If element values are not given, the value type is the smallest signed integer that fits the number of members. An explicit type
+of the form <code>name:Type</code> sets the value type forcibly (it must be the same for all members).</p>
+<p>The C++ representation of an enumeration is determined by the value type: <strong>integer</strong> values (a machine integer with
+or without sign) give an ordinary C++ <code>enum</code>. For C compatibility <code>@[export(&quot;TAG&quot;)@]</code> must be given.</p>
+<p>For the remaining enumeration value types (<code>Bool</code>, strings, <code>Rational</code>, etc.) the wrapper structure <code>trust::Enum</code> is used.</p>
+<h2 id="variant">Variant (:Variant) and Tuple (:Tuple)<a class="td-heading-self-link" href="#variant" aria-label="Heading self-link"></a></h2><p><em>Variant</em> is a heterogeneous value type: each member has a name and <strong>may carry a payload</strong> (an analogue of
+Rust/Swift enum with values). A value of a variant type holds EXACTLY one alternative (a wrapper over
+<code>std::variant&lt;...&gt;</code>). A member is given in the declaration literal:</p>
+<ul>
+<li>a member WITH a value (<code>name=value</code> or <code>name:Type=value</code>) — a <strong>type-level constant</strong>;</li>
+<li>a member WITHOUT a value (<code>name</code> / <code>name:Type</code>) — sets the value type.</li>
+<li>A type tuple is written as <code>:Tuple(...)</code>.</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">Data  ::= (i=42, s=&#34;text&#34;,):Variant;                 # type-level constants: Data.i, Data.s, count()
+Shape ::= (Circle:Tuple(:Float64), Rect:Tuple(:Float64, :Float64), Empty,):Variant;
+</code></pre><p>Usage examples <a href="/en/playground/?file=variant">in the playground</a>.</p>
 
 </div>
 
@@ -503,83 +603,136 @@ the minimal signed integer by position is taken.</p>
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-87e458c39073ef9693aae0a127efd7d4">5 - Classes</h1>
-    
-	<p>The data type <code>:Class</code> is similar to a dictionary, but all its fields must have names (access to properties by
-index is also possible). When creating an instance of a class, a new type is created that copies the properties and
-methods of all parents. Unlike a dictionary, the set of fields of a class is determined at compile time
-and can only be extended relative to the parent types.</p>
-<p><strong>Status:</strong> the basic <code>:Struct</code> (strictly POD) and <code>:Class</code> (inheritance) are implemented, generated in C++ as
-<code>struct</code>; full-fledged OOP (virtual methods/override, constructors/destructors, static members)
-is not implemented in the current version. Of the &ldquo;object-oriented&rdquo; types, the enumerations
-<code>:Enum</code>, the variants <code>:Variant</code> and the tuples <code>:Tuple</code> are also implemented (see <a href="/en/docs/types/dicts/">Dictionaries and sets</a>), as well as
-the forward declaration of native C++ classes (<code>String ::= %std::string { ... };</code> — see
-<a href="/en/docs/types/native/">Native types</a>) and user <strong>template classes</strong> (<code>&lt;T&gt; :Box ::= :Class{...}</code> — see
-<a href="generics/#class-template">Generic programming</a>). The current implementation boundaries — in
-<a href="/en/docs/status/">Implementation status</a>.</p>
-<p>The declaration of <code>:Struct</code>/<code>:Class</code> — via <code>::=</code> with a body whose members are specified by the operator <code>:=</code>
-(<code>Name ::= :Base{ ... };</code>):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">Point</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Struct</span><span style="color:#000;font-weight:bold">{</span> <span style="color:#000">x</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">_</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000">y</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">_</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000;font-weight:bold">};</span>      <span style="color:#8f5902;font-style:italic"># strictly POD; fields WITHOUT a value (`:= _`)</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">Animal</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Class</span><span style="color:#000;font-weight:bold">{</span> <span style="color:#000">name</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000">speak</span><span style="color:#000;font-weight:bold">():</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span> <span style="color:#000;font-weight:bold">};</span>  <span style="color:#8f5902;font-style:italic"># Class: default is allowed</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">Dog</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Animal</span><span style="color:#000;font-weight:bold">{</span> <span style="color:#000">age</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">_</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000;font-weight:bold">};</span>                    <span style="color:#8f5902;font-style:italic"># inheritance (Class)</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">Iface</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Class</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>                                  <span style="color:#8f5902;font-style:italic"># forward declaration (form without a body)</span>
-</span></span></code></pre></div><p>Both types are generated as a C++ <code>struct</code> (all members are public); <code>:Struct</code> additionally gets a
-<code>static_assert</code> for POD (<code>std::is_trivial_v &amp;&amp; std::is_standard_layout_v</code>). Fields/methods with a leading <code>_</code>
-(protected) and <code>__</code> (private) are supported at the level of a naming convention — they affect only
-autocompletion; in C++ they are generated without changing access. A bare member name (<code>obj.field</code>, <code>obj.method()</code>)
-is transferred into a direct access to the <code>struct</code> member.</p>
-<p>Rules of values and declarations:</p>
-<ul>
-<li><code>member := ...</code> — a <strong>method prototype</strong> (a declaration without a body) inside a class definition. A class with a body
-(even if all methods are prototypes) is a <strong>complete definition</strong> (<code>struct c_Name { ... };</code>) —
-in C++ prototypes exist only inside a definition, not in a forward declaration.</li>
-<li><code>member := _</code> — <strong>absence of a value</strong> (a field without a default value).</li>
-<li><code>field:Type := &lt;value&gt;</code> — a field with a default value.</li>
-<li><code>:Name ::= :Base ...;</code> (the form <strong>without a body</strong>) — a <strong>forward declaration</strong> → C++ incomplete type
-<code>struct c_Name;</code>. The type name is already registered and visible, therefore <strong>later the same name can be
-defined further</strong> (<code>:Name ::= :Base { ... };</code>); a repeated <em>definition</em> is an error. In C++ a forward declaration
-contains no members (neither fields nor methods); the type is incomplete.</li>
-<li><strong>Self-references are allowed:</strong> the record type name is visible inside its own body (an analog of the C++
-injected-class-name), therefore <code>:Node ::= :Class{ next : @[reftype(&quot;shared&quot;)@] Node := _; }</code> is correct.
-References (<code>shared</code>/<code>weak</code>/<code>unique</code>-pointer) to an incomplete type are allowed; a value field of itself is
-an infinite-size error (see below).</li>
-<li><code>field := ...</code> is not allowed: in C++ a data member cannot be forward-declared (it exists only in a definition).</li>
+	<h1 id="pg-87e458c39073ef9693aae0a127efd7d4">5 - Classes and structures</h1>
+    <div class="lead">Classes, structures, inheritance and C++ interop</div>
+	<p>The compound types <code>:Struct</code> and <code>:Class</code> describe data types with named fields and methods.
+The set of fields is fixed at compile time and can be extended in descendants.
+Both types are generated as a C++ <code>struct</code>, but <code>:Struct</code> is checked for triviality (POD),
+whereas <code>:Class</code> may contain virtual functions and non-trivial data types.</p>
+<h2 id="brief">Brief<a class="td-heading-self-link" href="#brief" aria-label="Heading self-link"></a></h2><ul>
+<li>type declaration — <code>Name ::= :Class{ ... };</code>, its members — by the <code>:=</code> operator;</li>
+<li>fields and methods can be <code>public</code>/<code>protected</code>/<code>private</code> (the markers <code>::</code>, <code>_::</code>, <code>__::</code>);</li>
+<li>inheritance, virtual methods and operator overloading are supported;</li>
+<li>a class can be extended with new methods without <a href="/en/docs/types/native/#native-class-member-impl">changing the source definition</a>;</li>
+<li>the generated C++ <code>struct</code> is directly available to C++ code, and native C++ classes — to TrustLang code (C++ ABI).</li>
 </ul>
-<p><strong>Recursive/cyclic references in fields</strong> are forbidden statically (the analyzer <code>RefCycleHook</code>) so as not to
-allow leaks and inexpressible types: <code>-Wrecursive-shared</code> — a cycle with a <code>shared</code> edge (refcount leak;
-broken by a <code>weak</code> back-reference), <code>-Wrecursive-unique</code> — mutual <code>unique</code> ownership of two types,
-<code>-Wrecursive-value</code> — recursion by value (<code>value</code>/default <code>unique</code> = inline, infinite size). All —
-default <code>error</code>, switched by <code>-Wrecursive-*=ignore|warning|error</code>. Self-reference by a <code>unique</code> pointer is a
-legal owned list and is not diagnosed.</p>
-<p>For <strong><code>:Struct</code></strong> (strictly POD) a default field value is <strong>forbidden</strong> by the analyzer (NSDMI violates
-triviality): the field is declared as <code>field:Type := _;</code>. For <strong><code>:Class</code></strong> the field value is not checked —
-both <code>:= &lt;value&gt;</code> (emitted as a C++ default member initializer) and <code>:= _</code> (without an initializer) are allowed.</p>
-<p>Virtual methods (<code>@[virtual]</code>) and overriding (<code>@[override]</code>) are <strong>not implemented</strong> in the current version —
-their use leads to an explicit compilation error (rather than silent ignoring).</p>
-<h2 id="operators">Operator overloading<a class="td-heading-self-link" href="#operators" aria-label="Heading self-link"></a></h2><p>An operator is declared by a <strong>symbol name in backticks</strong> (the <code>REFLECTION</code> lexeme): in the class body —
-as a method, at the top level of a module — as a free function. The body and signature are like those of an ordinary method.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">Point</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Class</span><span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">x</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">_</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#a40000">`</span><span style="color:#ce5c00;font-weight:bold">==</span><span style="color:#a40000">`</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">o</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#000">Point</span><span style="color:#000;font-weight:bold">):</span> <span style="color:#000">Bool</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>      <span style="color:#8f5902;font-style:italic"># member → C++ operator==</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#a40000">`</span><span style="color:#000;font-weight:bold">()</span><span style="color:#a40000">`</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">i</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span> <span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>     <span style="color:#8f5902;font-style:italic"># operator()  (member only)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#a40000">`</span><span style="color:#000;font-weight:bold">[]</span><span style="color:#a40000">`</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">i</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span> <span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>     <span style="color:#8f5902;font-style:italic"># operator[]  (member only)</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span><span style="color:#a40000">`</span><span style="color:#ce5c00;font-weight:bold">!=</span><span style="color:#a40000">`</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">a</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#000">Point</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">b</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#000">Point</span><span style="color:#000;font-weight:bold">):</span> <span style="color:#000">Bool</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>   <span style="color:#8f5902;font-style:italic"># free operator (all operands are parameters)</span>
-</span></span></code></pre></div><p>The symbol is transferred into the C++ <code>operator&lt;sym&gt;</code> (<code>`==`</code> → <code>operator==</code>, <code>`()`</code> → <code>operator()</code>);
-the expressions <code>a == b</code> / <code>a != b</code> for user types are resolved by C++ overloading, therefore
-the operator can be used in ordinary expressions.</p>
-<p>Usage in TrustLang code: <code>a == b</code> (comparisons), <code>a(5)</code> (calling a value — the <code>()</code> operator),
-<code>a[i]</code> (indexing — the <code>[]</code> operator). Each form is transferred into the corresponding C++ operation
-(<code>a(5)</code> → <code>a(5)</code>, <code>a[i]</code> → <code>(a)[i]</code>) and resolved by C++ overloading.</p>
-<p>Implemented: comparisons <code>== != &lt; &gt; &lt;= &gt;=</code> (both as a member and free) and call/index <code>()</code> / <code>[]</code>
-(<strong>member only</strong> — a C++ requirement; <code>[]</code> accepts exactly one parameter). The arity is checked
-(a comparison — one parameter for a member and two for a free one), a repeated symbol in a type is forbidden.</p>
-<p>The usage is checked at the analysis stage: a comparison/call/indexing requires a declared operator
-on the type (otherwise — a compilation error, not a C++ error); the arity of the call is checked against the declaration;
-a conflict &ldquo;member + free function&rdquo; of the same symbol is diagnosed as ambiguity. Operators
-support <strong>contracts</strong> (<code>trust_pre</code>/<code>trust_post</code>, like functions and methods). Template operators
-(<code>&lt;T&gt; \</code>==`(&hellip;)`) are not implemented — an explicit error.</p>
+<h2 id="example">Minimal example<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">Point  ::= :Struct{ x:Int32 := _; y:Int32 := _; };                 # POD structure
+Animal ::= :Class{
+    name:Int32 := 0;
+    speak():Int32 := { return 1; };
+};
+Dog ::= :Animal{ age:Int32 := _; };                               # inheritance
+
+p := :Point(.x=1, .y=2);        # named field initialization
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">a := :Dog();
+a.speak();                       # method call
+</code></pre><h2 id="members">Declaration, fields and methods<a class="td-heading-self-link" href="#members" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">Animal ::= :Class{ name:Int32 := 0; speak():Int32 := { return 1; }; };
+Node   ::= :Class{ next : @[reftype(&#34;shared&#34;)@] Node := _; };     # self-reference is allowed
+</code></pre><ul>
+<li><code>field:Type := value</code> — a field with a default value; <code>field:Type := _</code> — without a value;</li>
+<li><code>member() := ...</code> — a forward declaration of a method that must be defined later;</li>
+<li>static members are addressed as <code>Type::Name</code>;</li>
+<li>forward declaration of a type — <code>Name ::= :Class ...;</code> (incomplete type).</li>
+</ul>
+<h3 id="nested-types">Nested types<a class="td-heading-self-link" href="#nested-types" aria-label="Heading self-link"></a></h3><p>Classes can contain nested types. A type is given with a leading <code>:</code> and the type creation operator is used.
+Inside the class a nested type is addressed by its short name, outside by the full one — <code>Class::Type</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">Expression ::= :Class{
+    :Type ::= (NONE=0, BOOLEAN=1,):Enum;   # outside: Expression::Type
+    kind:Type := Type.NONE;                # inside the body — short name
+};
+k := Expression::Type.BOOLEAN;
+</code></pre><h2 id="inheritance-access">Inheritance and visibility<a class="td-heading-self-link" href="#inheritance-access" aria-label="Heading self-link"></a></h2><p>The inheritance variant is set by a marker in the base class list (it applies to all following base class names until a new marker).
+Visibility of class members uses the same marker in the class body (by default all methods and fields are <code>public</code>):</p>
+<table>
+	<thead>
+			<tr>
+					<th>Marker</th>
+					<th>C++ / DSL macro name</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>::</code></td>
+					<td><code>public</code></td>
+			</tr>
+			<tr>
+					<td><code>_::</code></td>
+					<td><code>protected</code></td>
+			</tr>
+			<tr>
+					<td><code>__::</code></td>
+					<td><code>private</code></td>
+			</tr>
+	</tbody>
+</table>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">Animal ::= :Class{
+    name:Int32 := 1;    # public (default)
+    @private;           # from here on — private
+    secret:Int32 := 2;
+};
+</code></pre><h3 id="virtual-inheritance">Virtual inheritance<a class="td-heading-self-link" href="#virtual-inheritance" aria-label="Heading self-link"></a></h3><p>The <code>@[virtual@]</code> attribute before a base enables virtual inheritance (one subobject of the base for the whole
+hierarchy, diamond inheritance without ambiguity):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:Base ::= :Class{ v:Int32 := 7; };
+:B ::= @[virtual@] :Base{ };
+:C ::= @[virtual@] :Base{ };
+:D ::= :B, :C{ };                      # one Base subobject
+</code></pre><h2 id="constructors">Constructors and destructors<a class="td-heading-self-link" href="#constructors" aria-label="Heading self-link"></a></h2><p>A constructor is a method named after the class, a destructor is <code>~Name</code>; both are translated into a C++ constructor and
+destructor and are called automatically:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">Res ::= :Class{
+    id:Int32 := _;
+    Res(i:Int32) := { id = i; };        # constructor
+    ~Res := { };                        # destructor
+};
+</code></pre><h2 id="virtual">Virtual methods and polymorphism<a class="td-heading-self-link" href="#virtual" aria-label="Heading self-link"></a></h2><ul>
+<li><code>@[virtual@]</code> — a virtual method (without a body — pure virtual, C++ <code>= 0</code>);</li>
+<li><code>@[override@]</code> — overriding a virtual method (name and signature are checked);</li>
+<li><code>@[final@]</code> — forbidding overriding (on a method or on a class).</li>
+</ul>
+<p><strong>Const methods.</strong> A method with <code>^</code> / <code>@[const@]</code> is a C++ <code>const</code> method; only a <code>@[mutable@]</code> field may be modified:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">C ::= :Class{
+    x : Int32 := 0;
+    @[mutable@] cache : Int32 := 0;
+    @[const@] get() : Int32 := { return x; };
+};
+</code></pre><h2 id="ownership">References and ownership<a class="td-heading-self-link" href="#ownership" aria-label="Heading self-link"></a></h2><p>Fields may be reference ones (<code>shared</code>/<code>weak</code>/<code>unique</code>, see <a href="/en/docs/safety/memory/">Memory management</a>).
+Ownership cycles (including recursion by value) are checked statically, by default — a warning.
+A cycle with a <code>shared</code> edge is broken through <code>weak</code> references.</p>
+<h2 id="class-extension">Class extension<a class="td-heading-self-link" href="#class-extension" aria-label="Heading self-link"></a></h2><p>A class can be extended with new methods or replace existing members <strong>without changing the source
+definition</strong> using a free function in the type&rsquo;s namespace area (<code>Type:: { ... }</code>):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">Box ::= :Class { 
+    value: Int32 := 0; 
+    get(): Int32 := { return value; }; 
+};
+
+Box:: {  # Namespace area by class name
+    doubled(b: Box): Int32 := { return b.value * 2; };             # a new method
+    @[supersede@] get(b: Box): Int32 := { return b.value + 1; };   # member replacement
+};
+
+b := :Box();
+b.doubled();   # called as a method; the explicit form — Box::doubled(b)
+b.get();       # b.value + 1
+</code></pre><p>The mechanism can be used for TrustLang classes and for native C++ classes, if they are imported into the program.
+Private members remain inaccessible to the extension.</p>
+<h2 id="operators">Operator overloading<a class="td-heading-self-link" href="#operators" aria-label="Heading self-link"></a></h2><p>An operator is declared by a <strong>system name</strong> — a literal (<code>`==`</code>, <code>`[]`</code>, <code>`()`</code>) or its
+synonym — a function analogue (<code>_eq_</code>, <code>_getitem_</code>, <code>_call_</code>). In a class body it is a method, at the top level —
+a free function.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">Vec ::= :Class{
+    x:Int32 := 0;
+    y:Int32 := 0;
+    _add_(o: Vec): Vec := { return :Vec(.x=x+o.x, .y=y+o.y); };
+    _eq_(o: Vec): Bool := { return x == o.x &amp;&amp; y == o.y; };
+};
+
+v := :Vec(.x=1, .y=2) + :Vec(.x=3, .y=4);   # operator + → _add_
+</code></pre><h2 id="cpp-interop">Interaction with C++<a class="td-heading-self-link" href="#cpp-interop" aria-label="Heading self-link"></a></h2><ul>
+<li><code>:Class</code>/<code>:Struct</code> are generated as a C++ <code>struct</code> with public members by default and use the C++ ABI.</li>
+<li>Visibility and inheritance on the C++ side are fully identical to those given in TrustLang.</li>
+<li><strong>Native C++ classes</strong> are imported as aliases <code>Class ::- %std::string { ... };</code>,
+to use an existing C++ class without creating a wrapper class (see <a href="/en/docs/types/native/#native-class">Native types</a>);</li>
+<li><strong>Export to C/C++:</strong> functions and static data are published with the <code>@[export(&quot;name&quot;)@]</code> attribute (see <a href="/en/docs/types/native/#export">Import and export</a>).</li>
+<li>A ready example (string extension, <code>@[supersede@]</code> and C++ ABI export) — in the <a href="/en/playground/?file=supersede">playground</a>.</li>
+</ul>
 
 </div>
 
@@ -596,142 +749,41 @@ support <strong>contracts</strong> (<code>trust_pre</code>/<code>trust_post</cod
 <div class="td-content" style="page-break-before: always">
     
 	<h1 id="pg-ea2890614128a399adc17f3dd15e0474">6 - Functions</h1>
-    
-	<p>A function is defined by the <a href="/en/docs/operators/create/">object creation operators</a>; the function name must
-comply with the <a href="/en/docs/syntax/naming/">naming rules</a> and end with parentheses. The body of an ordinary
-function is a <a href="/en/docs/operators/#block">code block</a> located in the namespace of its definition.</p>
-<p>The type is specified for the arguments and for the return type (<code>arg:Type</code>).</p>
-<h2 id="type-sets">Sets of allowed types<a class="td-heading-self-link" href="#type-sets" aria-label="Heading self-link"></a></h2><p>Several allowed types are specified by a <strong>type set</strong> — the mathematical operators
-<code>+</code> (union) and <code>-</code> (exclusion). A set is defined once as a named type:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">combi</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int8</span> <span style="color:#ce5c00;font-weight:bold">+</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int16</span> <span style="color:#ce5c00;font-weight:bold">+</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">;</span>   <span style="color:#8f5902;font-style:italic"># named set</span>
-</span></span></code></pre></div><p>A function whose parameter has a set type is <strong>expanded into N definitions</strong> (one per
-member of the set) with a common body; the call is resolved by the type of the argument, as with explicit overloading:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">sq</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">x</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">combi</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int64</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">x</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">*</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">x</span><span style="color:#000;font-weight:bold">);</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#8f5902;font-style:italic"># equivalent to three definitions: sq(:Int8), sq(:Int16), sq(:Int32)</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span><span style="color:#000">sq</span><span style="color:#000;font-weight:bold">(:</span><span style="color:#000">Int16</span><span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">));</span>    <span style="color:#8f5902;font-style:italic"># will select the definition with the parameter :Int16</span>
-</span></span></code></pre></div><p>A set can also be specified <strong>inline</strong> — directly in the type position (the sigil <code>:</code> goes immediately before <code>(</code>):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">sq2</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">x</span><span style="color:#000;font-weight:bold">:(:</span><span style="color:#000">Int8</span> <span style="color:#ce5c00;font-weight:bold">+</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int16</span><span style="color:#000;font-weight:bold">)):</span><span style="color:#000">Int64</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">x</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">*</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">x</span><span style="color:#000;font-weight:bold">);</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>The same named set can appear both in a parameter and in the return — then the definitions
-are matched <strong>positionally</strong> (the i-th member of the set — for both the parameter and the return):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">combi</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int8</span> <span style="color:#ce5c00;font-weight:bold">+</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int16</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">idk</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">x</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">combi</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">combi</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#000">x</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000;font-weight:bold">};</span>   <span style="color:#8f5902;font-style:italic"># 2 definitions: (:Int8)-&gt;:Int8, (:Int16)-&gt;:Int16</span>
-</span></span></code></pre></div><p><strong>Rules and restrictions:</strong></p>
-<ul>
-<li>In a prototype, <strong>no more than one distinct set</strong> is allowed (otherwise — an error about combinatorial
-complexity); the same set can be used in several positions.</li>
-<li>A set <strong>only in the return</strong> is not allowed: the overloads would differ only by the return type (in C++
-there is no overloading by return). Use the same set in the parameter too.</li>
-<li>An inline set is <strong>only a type</strong>, not an expression (it cannot be assigned/passed as a value).</li>
-<li>The exclusion <code>-</code> is <strong>not yet implemented</strong> (an explicit error).</li>
-<li>The members of a set can be simple types (template types in a set are not yet supported).</li>
+    <div class="lead">Declaration, parameters, lambdas, overloading and C++ interop</div>
+	<p>A function, like any named object, is created with the <a href="/en/docs/operators/create/">object creation operator</a>.</p>
+<h2 id="brief">Brief<a class="td-heading-self-link" href="#brief" aria-label="Heading self-link"></a></h2><ul>
+<li>declaration: <code>f(args): Ret := { ... };</code> — the return type follows the parameters;</li>
+<li>named and optional parameters: <code>f(.width=640, .height=480)</code>;</li>
+<li>overloading is resolved by the compiler, and function names are available to C++ code.</li>
 </ul>
-<p>At the syntax level, <em>TrustLang</em> supports several kinds of functions.</p>
-<h2 id="func">Ordinary functions<a class="td-heading-self-link" href="#func" aria-label="Heading self-link"></a></h2><p>An ordinary function is not limited in the C/C++ sense: it can contain conditions, loops, calls of other
-functions, etc. It is created by the operator <code>:=</code>:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">hello</span><span style="color:#000;font-weight:bold">(</span><span style="color:#204a87">str</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;call: </span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">\n</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#204a87">str</span><span style="color:#000;font-weight:bold">);</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@main</span><span style="color:#000;font-weight:bold">()</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">hello</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;Hello, world!&#39;</span><span style="color:#000;font-weight:bold">);</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><h2 id="named-params">Named and optional parameters<a class="td-heading-self-link" href="#named-params" aria-label="Heading self-link"></a></h2><p><strong>Named parameters</strong> allow passing arguments by name (with the prefix &ldquo;.&rdquo;), rather than by position:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">func</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">width</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">height</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span><span style="color:#000">func</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">width</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">640</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">height</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">480</span><span style="color:#000;font-weight:bold">);</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">func</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">height</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">480</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">width</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">640</span><span style="color:#000;font-weight:bold">);</span>  <span style="color:#8f5902;font-style:italic"># the order does not matter</span>
-</span></span></code></pre></div><p>The name of a named argument is not shadowed by a preprocessor macro (see
-<a href="/en/docs/syntax/naming/">Naming of objects</a>).</p>
-<p><strong>Optional parameters</strong> have a default value and can be omitted when calling: the name of the argument
-is separated from the value by the sign <code>=</code>. First the mandatory parameters are listed, then those with default
-values. A function that allows an arbitrary number of arguments ends the parameter list
-with an ellipsis <code>...</code>.</p>
-<h2 id="pure">Pure functions<a class="td-heading-self-link" href="#pure" aria-label="Heading self-link"></a></h2><p>A pure function has no side effects: it returns a result only from its arguments and does not
-change the state of the program. The declaration syntax <code>::-</code> is <strong>not implemented</strong> (see <a href="/en/docs/status/">Status</a>);
-the notion of purity also includes the requirement of immutability of arguments by reference (see
-<a href="/en/docs/syntax/naming/">Naming of objects</a>).</p>
-<h2 id="coro">Coroutines<a class="td-heading-self-link" href="#coro" aria-label="Heading self-link"></a></h2><p>A coroutine is a closure function capable of suspending and resuming execution (cooperative
-multitasking). It is <strong>not implemented</strong> in the current version — see <a href="/en/docs/status/">Status</a> and the section
-<a href="../operators/concurrency/">Multithreading and asynchrony</a>.</p>
-<h2 id="anonymous">Anonymous functions<a class="td-heading-self-link" href="#anonymous" aria-label="Heading self-link"></a></h2><p>An anonymous function is declared at the place of use and does not get its own name (a unique
-identifier). In <em>TrustLang</em> an anonymous function is specified by a <a href="/en/docs/types/funcs/#lambda">lambda expression</a> and
-represents a <strong>value of a functional type</strong> <code>std::function&lt;...&gt;</code>: it can be saved in a
-variable, passed as an argument (a callback function, a predicate) or called in place.</p>
-<h2 id="lambda">Lambda expressions (closures)<a class="td-heading-self-link" href="#lambda" aria-label="Heading self-link"></a></h2><p>A lambda expression declares an anonymous function at the place of application:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span> <span style="color:#000">captures</span> <span style="color:#000;font-weight:bold">]</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">params</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">:</span> <span style="color:#000">Ret</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#000">body</span> <span style="color:#000;font-weight:bold">}</span>
-</span></span></code></pre></div><ul>
-<li><strong><code>captures</code></strong> — the capture list: only <strong>names</strong> of previously declared variables, <strong>by value</strong>
-(a copy). Empty brackets <code>[]</code> — no capture. A reference capture <code>[&amp;x]</code> is <strong>not
-supported</strong> in the current version (an error diagnostic).</li>
-<li><strong><code>params</code></strong> — parameters like those of an ordinary function (<code>x:Type</code>, the type is optional).</li>
-<li><strong><code>: Ret</code></strong> — the return type; if absent, it is inferred from the body.</li>
-<li><strong><code>body</code></strong> — the code block <code>{ ... }</code>; the value of the block is the result of the lambda.</li>
+<h2 id="example">Minimal example<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+
+hello(str:StrChar) := { 
+  @print(&#34;call: {}\n&#34;, str); 
+};
+add(a:Int32, b:Int32):Int32 := { 
+  return a + b; 
+};
+
+@main():Int32 := {
+    @print(&#34;{}\n&#34;, add(2, 3));   # &gt; 5
+    hello(&#34;trust&#34;);              # &gt; call: trust
+    return 0;
+};
+</code></pre><h2 id="pure">Function attributes<a class="td-heading-self-link" href="#pure" aria-label="Heading self-link"></a></h2><p>Function declarations support attributes, some of which can be computed automatically,
+for example <code>@[func_pure@]</code> or <code>@[func_const@]</code>. The compiler <strong>infers automatically</strong> the strongest proven
+attribute from the body (including transitive calls) and checks manually set attributes for contradictions.
+Such attributes are translated directly into the function definition in C++ code.</p>
+<h2 id="cpp-interop">Interaction with C++<a class="td-heading-self-link" href="#cpp-interop" aria-label="Heading self-link"></a></h2><ul>
+<li><strong>Overloading</strong> of functions — several functions with the same name and different signatures can be defined.
+The call variant is chosen statically by argument types.</li>
+<li><strong>Naming:</strong> the C++ name of a function is the TrustLang name as is (C++ ABI).
+The compiler resolves argument type overloading and fixes the choice with explicit type casts.</li>
+<li><strong>Export:</strong> <code>@[export(&quot;name&quot;)@]</code> publishes a trust implementation to C++ under the given name:
+<code>@[export(&quot;ns::fib&quot;)@] fib(n:Int32):Int32 := { ... };</code> (more in <a href="/en/docs/types/native/#export">Import and export</a>).</li>
+<li><strong>Import of a C/C++ function:</strong> <code>f(x:Int32):Int32 := %native_name...;</code> with <code>@[link]</code>/<code>@[include]</code> (see <a href="/en/docs/types/native/#import">Native types</a>).</li>
 </ul>
-<p>A lambda value is typed by a functional type and can be stored/passed. Returning a value —
-as in an ordinary function (<code>@return</code> / the named form); a lambda internally has its own return
-label:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">f</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">[](</span><span style="color:#000">x</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#000">x</span> <span style="color:#ce5c00;font-weight:bold">*</span> <span style="color:#000">x</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">y</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">f</span><span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">5</span><span style="color:#000;font-weight:bold">);</span>
-</span></span></code></pre></div><h3 id="iiife">Immediate call<a class="td-heading-self-link" href="#iiife" aria-label="Heading self-link"></a></h3><p>A lambda can be called immediately after its definition. The canonical form is the <strong>wrapped</strong> one:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">y</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span> <span style="color:#000;font-weight:bold">[](</span><span style="color:#000">x</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#000">x</span> <span style="color:#ce5c00;font-weight:bold">*</span> <span style="color:#000">x</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000;font-weight:bold">}</span> <span style="color:#000;font-weight:bold">)(</span><span style="color:#0000cf;font-weight:bold">5</span><span style="color:#000;font-weight:bold">);</span>
-</span></span></code></pre></div><p>The direct form <code>[](x){... }(5)</code> (without wrapping) is <strong>not supported</strong> and produces an error with a hint
-to use <code>( lambda )(args)</code>.</p>
-<h3 id="not-supported-first-iteration">Not supported (first iteration)<a class="td-heading-self-link" href="#not-supported-first-iteration" aria-label="Heading self-link"></a></h3><p>A reference capture <code>[&amp;x]</code>, an implicit capture <code>[=]</code>/<code>[&amp;]</code>, a capture with a value/type
-(<code>[x = expr]</code>, <code>[x:Type]</code>) and a capture of non-copyable values (exclusive ownership <code>unique</code>) —
-are <strong>not supported</strong> and produce an explicit diagnostic. &ldquo;A closure by definition cannot be a pure
-function&rdquo; — the pure function (<code>::-</code>) is not yet implemented in the language.</p>
-<h2 id="redefinition">Redefinition and overloading of functions<a class="td-heading-self-link" href="#redefinition" aria-label="Heading self-link"></a></h2><p>Since <em>TrustLang</em> allows calling native C/C++ functions directly and making
-<a href="/en/docs/operators/#block">C++ code inserts</a>, the redefinition and overloading of functions have their own specifics.</p>
-<ul>
-<li><strong>Overriding</strong> — the implementation by a subclass method of a method declared in the superclass
-(a fundamental principle of OOP).</li>
-<li><strong>Overloading</strong> — the creation of several functions with the same name but a different set of
-parameters; the required variant is selected at compile time by the parameters.</li>
-</ul>
-<h3 id="overriding">Overriding<a class="td-heading-self-link" href="#overriding" aria-label="Heading self-link"></a></h3><p>Overriding is allowed not only for class methods, but also for ordinary functions (a mechanism similar
-to <code>LD_PRELOAD</code>, implemented by the means of the language itself). For a function to be overridable, an
-immutability attribute must not be specified at its creation. If a superclass declared a method mutable
-(virtual), and a subclass implements it with an immutability attribute, this is equivalent to <code>override final</code>
-(without further overriding):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">base</span><span style="color:#000;font-weight:bold">::</span><span style="color:#000">func</span><span style="color:#000;font-weight:bold">()</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>   <span style="color:#8f5902;font-style:italic"># virtual</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">class1</span><span style="color:#000;font-weight:bold">::</span><span style="color:#000">func</span><span style="color:#000;font-weight:bold">()</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>  <span style="color:#8f5902;font-style:italic"># override</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">class2</span><span style="color:#000;font-weight:bold">::</span><span style="color:#000">func</span><span style="color:#ce5c00;font-weight:bold">^</span><span style="color:#000;font-weight:bold">()</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span> <span style="color:#8f5902;font-style:italic"># override final</span>
-</span></span></code></pre></div><p>Overriding goes <strong>by the function name</strong> without taking arguments into account, however the new function must have
-arguments <a href="generics/">compatible</a> with the argument types of the original function.</p>
-<h3 id="overload">Overloading<a class="td-heading-self-link" href="#overload" aria-label="Heading self-link"></a></h3><p>Overloading — several functions with the same name and <strong>different signatures</strong> (a set of parameter types);
-the required variant is selected <strong>statically</strong> at compile time by the types of the arguments. An exact duplicate
-of a signature is an error; if there is no suitable variant — the <code>no matching overload</code> error; if several
-variants are incomparable — <code>ambiguous</code>.</p>
-<p>Overloading of <strong>free functions and methods</strong> of user classes/Struct is supported:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">f</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">a</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#000">a</span> <span style="color:#ce5c00;font-weight:bold">+</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">f</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">a</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@main</span><span style="color:#000;font-weight:bold">()</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">x</span> <span style="color:#000;font-weight:bold">:</span> <span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">5</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">\n</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">x</span><span style="color:#000;font-weight:bold">));</span>        <span style="color:#8f5902;font-style:italic"># f(a:Int32) selected</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">\n</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f</span><span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">7</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">));</span>  <span style="color:#8f5902;font-style:italic"># f(a:Int64) selected</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">C</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Class</span><span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">base</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">10</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">f</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">a</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#000">a</span> <span style="color:#ce5c00;font-weight:bold">+</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000;font-weight:bold">};</span>   <span style="color:#8f5902;font-style:italic"># overloading of a METHOD</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">f</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">a</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#000">base</span> <span style="color:#ce5c00;font-weight:bold">+</span> <span style="color:#0000cf;font-weight:bold">90</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>The variant is selected by the types of the arguments: an exact match is preferable to a numeric widening
-(promotion/conversion); a parameter of <code>:Any</code> accepts any type (the lowest priority); with several
-incomparable best ones — <code>ambiguous</code>.</p>
-<p>Overloading (the selection of a signature and the admissibility/casting of arguments) for functions and methods is
-<strong>always performed by the TrustLang compiler</strong> — even with a single signature too. Delegation to the
-C++ layer is applied <strong>only to native</strong> functions/methods (their types are specified explicitly as native, and the name
-of the symbol is fixed by the external library).</p>
-<p>Overloading is still possible for <a href="/en/docs/types/native/">native</a> functions too (all argument types
-are specified explicitly and are native types); native functions are also available for a direct call
-from C/C++ languages:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">func</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int8</span><span style="color:#000;font-weight:bold">):</span><span style="color:#204a87;font-weight:bold">None</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{};</span>   <span style="color:#8f5902;font-style:italic"># void func(int8_t)</span>
-</span></span><span style="display:flex;"><span><span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">func</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Byte</span><span style="color:#000;font-weight:bold">):</span><span style="color:#204a87;font-weight:bold">None</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{};</span>   <span style="color:#8f5902;font-style:italic"># void func(uint8_t)</span>
-</span></span><span style="display:flex;"><span><span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">func</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">):</span><span style="color:#204a87;font-weight:bold">None</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{};</span>  <span style="color:#8f5902;font-style:italic"># void func(int64_t)</span>
-</span></span></code></pre></div>
+
 </div>
 
 
@@ -746,184 +798,379 @@ from C/C++ languages:</p>
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-cf08b42ee4f3746e6fd20919aa6660c8">7 - Native types</h1>
+	<h1 id="pg-c43adf4665d565c7bad476e13d58b3c0">7 - Type operations</h1>
     
-	<h2 id="native-data-types">Native data types<a class="td-heading-self-link" href="#native-data-types" aria-label="Heading self-link"></a></h2><p>Native (machine) data can be both variables and functions, and the name of native objects starts with the percent sign &ldquo;<strong>%</strong>&rdquo;.</p>
-<p>In the case of variables, this is binary data that is located in one continuous region of machine memory
-at a certain address and has a strictly defined format.</p>
-<p>To use existing libraries, you must either import a native object,
-thereby creating a TrustLang object but with an implementation in another language, for example C/C++,
-or make a forward declaration of the native object.</p>
-<h2 id="import">Importing native objects<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><p><strong>Import</strong> is the binding of a <strong>trust name</strong> of a function/variable to the <strong>name of an existing native</strong>
-function/variable. Unlike a <a href="/en/docs/types/native/#native">forward declaration</a>, an imported function
-is registered under <strong>its own</strong> trust name, and its <strong>name and arguments may differ</strong> from the name
-and arguments of the imported native function.</p>
-<p>The syntax is the same as for the <a href="/en/docs/operators/create/">creation</a> of ordinary objects, only the right operand
-specifies the name of the native object. The types of the arguments and of the return value are always specified explicitly.</p>
-<ul>
-<li>
-<p>If the types of the registered and the native function coincide (no conversion is required), the native name
-can be specified with an <strong>ellipsis</strong> — it means that <strong>the arguments of the call repeat the arguments of the left
-signature</strong> (they need not be duplicated):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">sqr(x:Float64):Float64 := %std::sqrt...;   # arguments like those of sqr
-</code></pre></li>
-<li>
-<p>In the general case, the arguments and the type of the imported function are specified <strong>explicitly</strong>; during generation, a
-call of the right function is inserted, and, if necessary, the arguments are cast via <code>static_cast</code>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">sqr(x:Float64):Float64 := %std::sqrt(x:Float128, true):Float128;
-</code></pre></li>
+	<p>To work with types as values, various <strong>type check and cast operators</strong> are used.
+They are also used to <strong>describe type constraints</strong> (bounds) in generic programming.
+All type operators use the tilde <strong><code>~</code></strong> symbol in one way or another.</p>
+<h2 id="comparison">Type comparison operators<a class="td-heading-self-link" href="#comparison" aria-label="Heading self-link"></a></h2><p>Type comparison operators return the logical value <code>Bool()</code>.
+The subject of comparison sets the <strong>family</strong> of operators, the strength — the number of tildes.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Operator</th>
+					<th>Subject</th>
+					<th>Meaning</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>~</code></td>
+					<td>inheritance</td>
+					<td>the left operand type matches the right one <strong>or is its descendant</strong></td>
+			</tr>
+			<tr>
+					<td><code>~~</code></td>
+					<td>field set</td>
+					<td>the left operand has <strong>all</strong> fields of the pattern (extra fields allowed)</td>
+			</tr>
+			<tr>
+					<td><code>~~~</code></td>
+					<td>exact field set</td>
+					<td>the left operand has <strong>exactly</strong> these fields (no extras, exact data types)</td>
+			</tr>
+			<tr>
+					<td><code>&lt;~</code></td>
+					<td>interface</td>
+					<td>the left operand has <strong>all</strong> public methods of the pattern (extra methods allowed)</td>
+			</tr>
+			<tr>
+					<td><code>&lt;~~</code></td>
+					<td>exact interface</td>
+					<td>the left operand has <strong>exactly</strong> these methods (exact signatures only)</td>
+			</tr>
+	</tbody>
+</table>
+<p>The left operand is a value of the checked type.</p>
+<p>The right operand is a pattern, a type name (<code>:Class</code>) or a dictionary-set of fields (<code>(field1=_, field2=0,)</code>;
+an empty one — <code>(,)</code>) for <code>~~</code>/<code>~~~</code> (data comparison operators also accept a type name — then the requirements are taken from
+its fields). When comparing fields in a pattern dictionary only the field NAME is significant.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">dog ~ :Animal;              # type dog — Animal or its descendant (inheritance)
+:Dog ~ :Animal;             # Dog — a descendant of Animal (compile-time check)
+:Animal ~ :Dog;             # false (the reverse relation — by swapping operands)
+d ~~ (field1=_,);           # d has the field field1
+d ~~~ (field1=_, field2=0,);# exactly these fields
+d &lt;~ :IView;                # d has all public methods of IView
+d &lt;~~ :IView;               # exactly the methods of IView (exact signatures)
+</code></pre><p><code>~~</code>/<code>~~~</code> declare requirements on FIELDS: <code>( n, )</code> — the field &ldquo;exists&rdquo; (presence only), <code>( n: Int32, )</code> — a field of
+EXACT type; <code>~~~</code> additionally requires exactly this set of fields.
+<code>&lt;~</code>/<code>&lt;~~</code> (interface) work with a <strong>pattern class</strong> and check its PUBLIC METHODS: fields are not part of the interface — they are expressed
+by field operators.</p>
+<p>An empty pattern is <strong>allowed</strong> (a type may have no public fields/methods):
+non-strict operators <code>~~</code>/<code>&lt;~</code> are true on an empty pattern (no requirements), strict <code>~~~</code>/<code>&lt;~~</code> — true when
+the checked pattern has no members.</p>
+<p><strong>Keyword forms (DSL, without <code>@</code>).</strong> The same operations correspond to keywords: <code>is</code>(<code>~</code>), <code>has</code>(<code>~~</code>),
+<code>has_only</code>(<code>~~~</code>), <code>implements</code>(<code>&lt;~</code>), <code>implements_only</code>(<code>&lt;~~</code>); for casts — <code>as</code>(<code>~&gt;</code>), <code>as?</code>(<code>~&gt;?</code>),
+<code>as_exact</code>(<code>~~&gt;</code>), <code>as_exact?</code>(<code>~~?</code>). Examples: <code>d is :Base</code>, <code>d has (f=_,)</code>, <code>d implements :IView</code>,
+<code>d as :Base</code>, <code>d as? :Base</code>, <code>d as_exact :Dog</code>.</p>
+<h3 id="dynamic-check">Static and dynamic checking<a class="td-heading-self-link" href="#dynamic-check" aria-label="Heading self-link"></a></h3><ul>
+<li><strong>Static (the main path):</strong> if the type of the left operand is inferred at compile time, the result is folded
+into the constant <code>true</code>/<code>false</code> (inheritance — via the type registry). Zero cost in the generated code.</li>
+<li><strong>Dynamic:</strong> <code>~~</code>/<code>~~~</code> have no dynamic form. <code>&lt;~</code>/<code>&lt;~~</code> on a polymorphic/erased type are checked at
+run time via the method/witness table (generated for nominal trust types and <code>:Any</code>); for
+native/unsupported types — an explicit error. <code>~</code> on a polymorphic/native C++ type is checked at run time
+(<code>dynamic_cast</code>, subtypes; for a <code>ptr</code> operand — a null-safe pointer check, for <code>shared</code> —
+<code>dynamic_pointer_cast</code>), and on erased <code>Any</code> — by <code>typeid</code> for a builtin target without subtypes or by the
+runtime descriptor of a nominal target (subtype). A native/class-like target in <code>Any ~</code> without a runtime descriptor is
+<strong>an explicit error</strong>, not <code>false</code>. The same check plan is used in expressions and in <code>match</code>.</li>
+<li><strong>On a <code>std::variant</code> value:</strong> for set values (set as a value type) —
+<code>std::holds_alternative&lt;T&gt;</code>, for a <code>:Variant</code> value-variant — comparing the active alternative index
+(<code>std::variant::index</code>) — without RTTI and overhead. <strong>On a <code>:Any</code> value</strong> the carrier remembers the trust type
+of the assigned value, and <code>~</code> checks exactly it: numbers — by width (<code>Int8</code> fits <code>:Int32</code>, but not
+the other way round), nominals — by subtype; C++ <code>typeid</code> is not used. If the trust type of the value is not fixed
+(the value came from runtime/external code), the check goes by the dynamic C++ type.</li>
+<li>Execution is accompanied by the switchable warning <code>-Wdynamic-type-check</code> (<code>=ignore|warning|error</code>).
+<code>-fno-runtime-type-info</code> forbids dynamic <code>~</code> (and a dynamic interface using <code>typeid</code>);
+<code>-fno-method-tables</code> — dynamic <code>&lt;~</code>/<code>&lt;~~</code>. A type name from a string <strong>variable</strong> is opt-in
+<code>-freflection</code> (name-index descriptors, canonical namespace-qualified name); without the flag — an explicit
+compilation error.</li>
 </ul>
-<p>On import, the arguments are automatically converted to the native types of the imported function. The import can
-be performed at program compile time or at runtime (dynamic library loading).</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">fopen</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">filename</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">modes</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int64</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">fopen</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">fclose</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">f</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">fclose</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">fflush</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">f</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">fflush</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">fprintf</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">f</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#204a87">format</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">fprintf</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><p>If a native function/variable requires linking an external library, the name of the library
-is specified by the attribute <code>@[link(&quot;name&quot;)@]</code> before the declaration. The attribute adds the flag <code>-l&lt;name&gt;</code>
-to the linking step (build.conf <code>LIBS</code>). The existence of the symbol/library is <strong>not checked</strong> —
-it is the linker&rsquo;s responsibility. Only static linking is supported.</p>
+<h2 id="casts">Type casts<a class="td-heading-self-link" href="#casts" aria-label="Heading self-link"></a></h2><p>A type cast is a separate set of operators that likewise use the tilde.</p>
+<p>A cast is an action (it returns a value of type <code>T</code>). The &ldquo;strictness&rdquo; logic of an operator matches the other operators.
+<code>~&gt;</code> — another, but related type is allowed (inheritance), <code>~~&gt;</code> — only exact type equality.
+A question mark after the operators (<code>~&gt;?</code>, <code>~~&gt;?</code>) is the safe form: it returns <code>Optional&lt;T&gt;</code>.</p>
+<p><code>x ~&gt; :T</code> — a nominal cast (static or dynamic) — converts the value <code>x</code> to the type <code>T</code>.
+A statically provable case is equivalent to <code>static_cast&lt;T&gt;(x)</code>. Forced checking at compile time —
+the <code>@[ comptime @]</code> attribute.</p>
+<p><code>x ~~&gt; :T</code> — a <strong>exact</strong> dynamic cast: converts to <code>T</code> only if the dynamic type of <code>x</code> is <strong>strictly</strong> <code>T</code> (an analogue of <code>typeid(x) == typeid(T)</code>).</p>
+<p>If the type is not inferable at compile time, a runtime check <code>dynamic_cast&lt;T&gt;(x)</code> is generated.
+If the types are unrelated by inheritance, it is a compilation error. If the class hierarchy is unavailable to the compiler
+(for example, not imported for native classes), then for the runtime check a switchable warning <code>-Wunproven-downcast</code> is issued
+with a recommendation to declare/import the parents (for a native class — add its base classes to the <code>::-</code> import).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:Animal ::= :Class{ age:Int32 := _; };
+:Dog ::= :Animal{ breed:Int32 := _; };
+up(x:Dog):Animal := { return x ~&gt; :Animal; };   # static_cast (proven)
+a:Any := 5;
+n := a ~&gt; :Int32;                              # runtime check + getAs; failure -&gt; Error
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">d := Derived();
+q := d ~~&gt; :Derived;                    # identity → Derived (static_cast)
+p : @[reftype(&#34;ptr&#34;)@] Base := ...;     # pointer to the base
+b := p ~~&gt; :Derived;                    # typeid-identity → Derived* (failure → original)
+a:Any := Derived();
+o : Optional&lt;Derived&gt; := a ~~&gt;? :Derived;   # Optional on EXACT match
+</code></pre><h2 id="bounds">Type constraints (bounds)<a class="td-heading-self-link" href="#bounds" aria-label="Heading self-link"></a></h2><p>A bound sets the <strong>admissible set</strong> of types of a type parameter. It applies to type parameters of:</p>
+<ul>
+<li>generic functions, generic methods, generic operators and generic lambdas (<code>&lt;T:Base&gt;</code>);</li>
+<li>type declarations: template classes, native template interfaces (<code>&lt;T:Base&gt; Box ::= ...</code>).</li>
+</ul>
+<p>A bound is part of the parameter identity (<code>&lt;T:Integer&gt;</code> and <code>&lt;T&gt;</code> are different types).
+A bound is a set of types that is <strong>extended</strong> with <code>+</code> or <strong>narrowed</strong> with <code>-</code> (exclusion), and a concrete argument is checked for <strong>membership</strong>.</p>
+<h3 id="predicates">Kinds of type constraints<a class="td-heading-self-link" href="#predicates" aria-label="Heading self-link"></a></h3><table>
+	<thead>
+			<tr>
+					<th>Notation</th>
+					<th>Constraint kind</th>
+					<th>Meaning</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>&lt;T:Base&gt;</code></td>
+					<td>nominal</td>
+					<td><code>T &lt; :Base</code> — only if there is an automatic conversion (for example, for integers)</td>
+			</tr>
+			<tr>
+					<td><code>&lt;T ~ :Base&gt;</code></td>
+					<td>nominal</td>
+					<td><strong>similar</strong> to <code>&lt;T:Base&gt;</code>: a subtype is allowed taking the inheritance hierarchy into account</td>
+			</tr>
+			<tr>
+					<td><code>&lt;T &lt;~ :View&gt;</code></td>
+					<td>interface (METHODS)</td>
+					<td>duck typing: <code>T</code> has all PUBLIC <strong>METHODS</strong> of the pattern <code>View</code> (name + compatible signature)</td>
+			</tr>
+			<tr>
+					<td><code>&lt;T ~~ ( n: Int32, )&gt;</code></td>
+					<td>structural (FIELDS)</td>
+					<td>requirements on fields from a LITERAL pattern: <code>( n, )</code> — the field exists, <code>( n: Type, )</code> — a field of exact type</td>
+			</tr>
+	</tbody>
+</table>
+<p><code>~~~</code> (strict identity) is <strong>not allowed</strong> in bounds: as a parameter constraint it degenerates the parameter itself (it remains in expressions).</p>
+<h3 id="composition">Unions, exclusions and conjunctions<a class="td-heading-self-link" href="#composition" aria-label="Heading self-link"></a></h3><ul>
+<li><strong>Union/exclusion:</strong> type branches are unioned with <code>+</code>, exclusions <code>-</code> act only within their own branch.
+<code>&lt;T: + :Int32 - :Int8&gt;</code>. Membership is checked over the branches (one is enough).</li>
+<li><strong>Interface groups (AND):</strong> <code>&lt;T &lt;~ (:A, :B)&gt;</code> — <code>T</code> must provide ALL patterns of the group (a comma = AND);
+available for the bindings <code>~</code>, <code>&lt;~</code>, <code>&lt;~~</code>; member order does not affect identity. For <code>~~</code> a group is not
+applicable: field grouping is expressed by ONE pattern list <code>~~ (a: Int32, b: Bool, )</code>.</li>
+<li><strong>C++ projection</strong> — when generating C++ code the nominal bound of a class/record may be fixed in C++ code,
+for example <code>requires std::derived_from&lt;T, Base&gt;</code> or <code>requires(T p) { { p.x } -&gt; std::convertible_to&lt;...&gt;; ... }</code>.
+Several types → a concept by group (<code>:Integer</code> → <code>std::integral&lt;T&gt;</code>, Float → <code>std::floating_point&lt;T&gt;</code>, <code>Bool</code>/<code>Char</code> → <code>std::same_as</code>) and so on.</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:IComparable2 ::= :Class{ _lt_(a: @[reftype(&#34;ref&#34;)@] $, b: @[reftype(&#34;ref&#34;)@] $): Bool := ...; };
+:IHashable   ::= :Class{ hash(): UInt64 := ...; };
+
+&lt;K &lt;~ (:IComparable2, :IHashable)&gt; pick(x: K): Int32 := { return 1; };  # K must support BOTH comparison AND hashing
+</code></pre>
+</div>
+
+
+
+    
+	
+  
+    
+    
+	
+    
+
+<div class="td-content" style="page-break-before: always">
+    
+	<h1 id="pg-cf08b42ee4f3746e6fd20919aa6660c8">8 - Native types and C&#43;&#43; integration</h1>
+    <div class="lead">Import and export of C/C++ functions, classes and templates, C++ embedding and linking</div>
+	<p><em>TrustLang</em> works with C/C++ directly: it calls native functions, uses existing C++ classes and
+templates, exports its own implementations to C++ and embeds C++ code. A native name is written with a
+leading percent sign <code>%</code> and given <strong>to the right</strong> of the creation operator; the trust name is given
+<strong>to the left</strong>.</p>
+<h2 id="brief">Brief<a class="td-heading-self-link" href="#brief" aria-label="Heading self-link"></a></h2><ul>
+<li>import of a function/variable: <code>sqr(x:Float64):Float64 := %std::sqrt...;</code>;</li>
+<li>connecting a library and a header: <code>@[link(&quot;m&quot;)@]</code>, <code>@[include(&quot;&lt;cmath&gt;&quot;)@]</code>;</li>
+<li>a native C++ class/template: <code>String ::- %std::string { ... };</code>;</li>
+<li>exporting an own function to C++: <code>@[export(&quot;ns::fib&quot;)@] fib(n:Int32):Int32 := { ... };</code>;</li>
+<li>ready STL interfaces: <code>\\stdcpp\string();</code>, <code>\\stdcpp\vector();</code> and others;</li>
+<li>embedding C++: <code>{% for (int i = 0; i &lt; 10; ++i) { ... } %}</code>.</li>
+</ul>
+<h2 id="import">Importing native objects<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><p>An <strong>import</strong> binds a <strong>trust name</strong> of a function/variable to the name of an existing native function or
+variable. Argument types and the return type are always given explicitly.</p>
+<p>If the types match and no conversion is needed, the native name can be given with an <strong>ellipsis</strong> —
+the call arguments repeat the arguments of the left signature:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">sqr(x:Float64):Float64 := %std::sqrt...;   # arguments as in sqr
+</code></pre><p>In the general case the arguments and the type of the imported function are given explicitly; if needed, the arguments
+are converted to native types:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">sqr(x:Float64):Float64 := %std::sqrt(x:Float128, true):Float128;
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">fopen(filename:StrChar, modes:StrChar):Int64 := %fopen...;
+fclose(f:Int64):Int32 := %fclose...;
+fflush(f:Int64):Int32 := %fflush...;
+fprintf(f:Int64, format:StrChar, ...):Int32 := %fprintf...;
+</code></pre><p>Linking rule: a name <strong>without</strong> <code>::</code> (<code>%sqrt</code>, <code>%open</code>) is a C symbol (<code>extern &quot;C&quot;</code>), a name <strong>with</strong> <code>::</code>
+(<code>%std::sqrt</code>) is a C++ symbol.</p>
+<h2 id="link-include">Linking and including headers<a class="td-heading-self-link" href="#link-include" aria-label="Heading self-link"></a></h2><p>If a native function/variable requires an external library, specify it with the attribute <code>@[link(&quot;name&quot;)@]</code>
+— it adds the flag <code>-l&lt;name&gt;</code> at the linking step. The existence of the symbol/library is not checked:
+that is the linker&rsquo;s responsibility. Static linking is supported.</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@[link(&#34;m&#34;)@]
 fsqrt(x:Float64):Float64 := %sqrt...;
-
-@[link(&#34;z&#34;)@]
-fcrc(crc:UInt32):UInt32 := %crc32...;
-</code></pre><p>If a native declaration/type requires including a C++ header, specify it with the attribute
-<code>@[include(&quot;name&quot;)@]</code> before the declaration (or with the mnemonic <code>@include(&quot;name&quot;)</code> without <code>;</code>). A bare name →
-an angle include <code>#include &lt;name&gt;</code>; an argument with a leading <code>&quot;</code>/<code>&lt;</code> — the directive as is. The header
-is emitted into the generated C++ only together with this declaration:</p>
+</code></pre><p>A C++ header is included with the attribute <code>@[include(&quot;name&quot;)@]</code> (or the mnemonic <code>@include(&quot;name&quot;)</code> before a
+declaration). A bare name → <code>#include &quot;name&quot;</code>, the <code>&lt;...&gt;</code> form → <code>#include &lt;vector&gt;</code>:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;cstdlib&#34;)
-%abort(x:Int32):Void := ...;   # → #include &lt;cstdlib&gt;
-</code></pre><h2 id="native">Forward declaration of native objects<a class="td-heading-self-link" href="#native" aria-label="Heading self-link"></a></h2><p>A <strong>forward declaration</strong> is the registration of a native function/variable
-<strong>whose name is</strong> the native C-style identifier (e.g. <code>%sqrt</code> is the function <code>sqrt</code>). The name and arguments
-of the declared function <strong>coincide</strong> with the native signature — no adaptation is performed.
-The implementation may be located below in the current file or in an external library — the linker will find
-the symbol by name at the build stage.</p>
-<p>The rule of linking a native name: if it is <strong>without</strong> <code>::</code> (e.g. <code>%sqrt</code>, <code>%open</code>, <code>%abs</code>) — the declaration
-is linked as a <strong>C symbol</strong> (<code>extern &quot;C&quot;</code>), which allows correctly calling libc/libm functions;
-if the name <strong>contains</strong> <code>::</code> (e.g. <code>%std::sqrt</code>) — as a <strong>C++ symbol</strong> (<code>extern &quot;C&quot;</code> is not added).</p>
-<p>The syntax is the same as for creation, but the native name is on the left, and on the right is the ellipsis character (no body).
-The types of the arguments and of the return value are specified explicitly.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#204a87">open</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">path</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">flags</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">close</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">fd</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">read</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">fd</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">buf</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">cnt</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">SizeT</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">SizeT</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000">fd</span><span style="color:#ce5c00;font-weight:bold">^</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">fd</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#204a87">open</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;foo.txt&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">);</span>   <span style="color:#8f5902;font-style:italic"># calling a native function by name</span>
-</span></span></code></pre></div><h3 id="other-native-types-status">Other native types (status)<a class="td-heading-self-link" href="#other-native-types-status" aria-label="Heading self-link"></a></h3><p>The user-defined types <code>Enum</code>/<code>Variant</code>/<code>Tuple</code> are described in <a href="/en/docs/types/dicts/">Dictionaries and sets</a>.</p>
-<h2 id="native-template-types">Native template types<a class="td-heading-self-link" href="#native-template-types" aria-label="Heading self-link"></a></h2><p>Any native C++ template type can be declared in TrustLang code (registration during AST analysis);
-the C++ header is included on-use when the type is used. The declaration is a prefix of type parameters</p>
-<ul>
-<li>the native C++ name:</li>
-</ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;vector&#34;)
-&lt;T&gt; %std::vector() := ...;    # the type vector&lt;T&gt;, the C++ name std::vector
-
-v: vector&lt;Int32&gt; := [1, 2, 3,];
-# → #include &lt;vector&gt;  +  std::vector&lt;int32_t&gt; c_v = std::vector&lt;int32_t&gt;{1, 2, 3};
-</code></pre><p>A type argument is a bare name <code>Int32</code> (a soft warning about the sigil <code>:</code>) or an explicit type
-<code>:Int32</code>/<code>:MyClass</code>/<code>:MyClass&lt;:Int8&gt;</code>. If the C++ name coincides with a built-in container
-(<code>std::vector</code>/<code>std::array</code> from <code>:Array</code>), a soft diagnostic is issued, and the instantiation is resolved
-through the built-in type. More — <a href="/en/docs/syntax/generics/">Generics</a>.</p>
-<h2 id="native-class">Forward declaration of native classes<a class="td-heading-self-link" href="#native-class" aria-label="Heading self-link"></a></h2><p>A native C++ class (not a template) can be used in TrustLang code through a <strong>forward
-declaration</strong> by analogy with the forward declaration of functions: the trust name of the class is bound to the native
-C++ name, and the interface members (methods, fields, constructors, static members) are described in the body
-<code>{ ... }</code>. The class body does <strong>not</strong> contain an implementation — each member is a forward declaration (<code>:= ...</code>):
-the class is defined in the C++ header, which is included on-use through the attribute <code>@[include]</code>.</p>
+abort(x:Int32):Void := %abort...;
+</code></pre><blockquote>
+<p>A generator of interface modules from C++ headers is the <code>trust-import</code> utility (see
+<code>manual/trust-import.md</code>). It creates a <code>.src</code> with native import declarations and <code>@[include]</code>.</p>
+</blockquote>
+<h2 id="native-class">Native classes<a class="td-heading-self-link" href="#native-class" aria-label="Heading self-link"></a></h2><p>A native C++ class (not a template) is used in TrustLang through a <strong>forward declaration</strong>:
+the trust name is bound to the native C++ name, and the interface (methods, fields, constructors, static
+members) is described in the <code>{ ... }</code> body. The body contains only forward declarations (<code>:= ...</code>): the class is
+defined in a C++ header, which is included on use via <code>@[include@]</code>.</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;string&#34;)
-String ::= %std::string {          # trust class String ↔ C++ std::string
-    %size(): UInt64 := ...;        # object method → s.size()
-    %empty(): Bool := ...;         # object method → s.empty()
-    %c_str(): CString := ...;      # object method → s.c_str()
-    %data: CString := ...;         # object field → s.data
+String ::- %std::string {              # trust class String ↔ C++ std::string
+    size(): UInt64 := ...;             # object method → s.size()
+    empty(): Bool := ...;              # object method → s.empty()
+    c_str(): @[reftype(ptr)@] Char^ := ...;   # object method → s.c_str()
+    data: @[reftype(ptr)@] Char^ := ...;      # object field → s.data
 };
-</code></pre><p>Syntax:</p>
+</code></pre><p>Member syntax:</p>
 <ul>
-<li><strong><code>String ::= %std::string { ... };</code></strong> — the RHS is ANY name; native — with a leading <code>%</code> (the C++ name without
-<code>%</code>). The trust name of the class is to the left of <code>::=</code>.</li>
-<li><strong>Members</strong> (all — forward, <code>:= ...</code>):
-<ul>
-<li><code>%Name(...):Ret := ...;</code> — an object method → <code>obj.name(...)</code>;</li>
-<li><code>@::st(...):Ret := ...;</code> — a <strong>static method</strong> of the class (the name with <code>::</code>; <code>@::</code> → <code>ns::Class::</code>) → <code>Cls::st(...)</code>;</li>
-<li><code>%field:Type := ...;</code> — an object field → <code>obj.field</code>;</li>
-<li><code>@::static_field:Type := ...;</code> — a <strong>static field</strong> → <code>Cls::static_field</code>;</li>
-<li><code>%String(...):String := ...;</code> — a constructor (the name coincides with the class) → <code>std::string(...)</code>.</li>
+<li><code>name(...):Ret := ...;</code> — object method → <code>obj.name(...)</code>;</li>
+<li><code>@::st(...):Ret := ...;</code> — static method → <code>Cls::st(...)</code>;</li>
+<li><code>field:Type := ...;</code> — object field → <code>obj.field</code>;</li>
+<li><code>@::static_field:Type := ...;</code> — static field → <code>Cls::static_field</code>;</li>
+<li><code>:Type ::- T;</code> — a member type of the class (a C++ nested type, e.g. <code>value_type</code>).</li>
 </ul>
-</li>
-<li><strong>Classification:</strong> a static member — the name contains <code>::</code> (specified as <code>@::name</code>); an instance member — without <code>::</code>.
-The correct registration of an instance member is a leading dot (<code>.name</code>); without it — the diagnostic
-<code>-Wclass-member-dot</code> (default <code>ignore</code>; <code>-Wclass-member-dot=warning|error</code>).</li>
-<li><strong>Access to a static member:</strong> <code>Cls::name</code> (namespace style, without a warning) or <code>Cls.name</code>
-(as to a field) → <code>cppName::name</code>; the access <code>Cls.name</code> issues <code>-Wstatic-member-as-field</code> (by default
-<code>warning</code>; <code>-Wstatic-member-as-field=ignore|error</code>).</li>
-<li>The attribute <code>@[include(&quot;header&quot;)@]</code> (or the mnemonic <code>@include(&quot;header&quot;)</code>) before the declaration
-includes the C++ header <strong>only when</strong> this type is used (on-use).</li>
-</ul>
-<p>A C++ <code>struct</code> for a native class is <strong>not generated</strong> — the existing C++ name is used.</p>
+<p>An imported class is reused as is: the compiler translates accesses into native
+methods of the C++ class, no separate wrapper is generated.</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;string&#34;)
-MyStr ::= %std::string {
-    %size(): UInt64 := ...;
-    %data: CString := ...;   # object field → s.data
+MyStr ::- %std::string {
+    size(): UInt64 := ...;
+    data: @[reftype(ptr)@] Char^ := ...;
 };
 
-s: MyStr := MyStr(&#39;hello&#39;);              # constructor → std::string(&#34;hello&#34;)
-n: UInt64 := s.%size();                  # method → (c_s).size()
-d: CString := s.%data;                   # field → (c_s).data
-# → #include &lt;string&gt;
-</code></pre><h2 id="native-class-template">Forward declaration of native template classes<a class="td-heading-self-link" href="#native-class-template" aria-label="Heading self-link"></a></h2><p>A native C++ template class is declared in the same way, but with type parameters on the left and an <strong>explicit
-implementation</strong> through the instantiation <code>%std::pair&lt;T1,T2&gt;</code> on the right (the main form):</p>
+s: MyStr := MyStr(&#34;hello&#34;);      # constructor → std::string(&#34;hello&#34;)
+n: UInt64 := s.size();           # method → (s).size()
+</code></pre><h2 id="native-class-template">Native templates<a class="td-heading-self-link" href="#native-class-template" aria-label="Heading self-link"></a></h2><p>A native C++ template class is declared with type parameters on the left and an explicit implementation on the right:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;utility&#34;)
-&lt;T1,T2&gt; Pair ::= %std::pair&lt;T1,T2&gt; {    # trust template Pair ↔ std::pair
-    %first(): T1 := ...;                # Pair&lt;A,B&gt;.first
-    %second(): T2 := ...;               # Pair&lt;A,B&gt;.second
+&lt;T1,T2&gt; Pair ::- %std::pair&lt;T1,T2&gt; {    # trust template Pair ↔ std::pair
+    .first: T1 := ...;                 # field Pair&lt;A,B&gt;.first
+    .second: T2 := ...;                # field Pair&lt;A,B&gt;.second
 };
 
 p: Pair&lt;Int32, StrChar&gt; := ...;
-# → std::pair&lt;int32_t, std::string&gt; + #include &lt;utility&gt;
-</code></pre><p>The generalized form <code>&lt;T1,T2&gt; Pair ::= &lt;T1,T2&gt; %std::pair { ... }</code> (the template is bound generically,
-without an explicit list of arguments in the RHS) — sugar, the <strong>implementation is deferred</strong>: during parsing a
-&ldquo;not implemented&rdquo; diagnostic is issued; use the explicit form <code>%std::pair&lt;T1,T2&gt;</code>. The notation format is the same
-for a native and a non-native name and differs only in the presence/absence of <code>%</code>.</p>
-<h2 id="integration-with-cc-embed-inserts-and-overview-interaction">Integration with C/C++: embed inserts and overview (interaction)<a class="td-heading-self-link" href="#integration-with-cc-embed-inserts-and-overview-interaction" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> is deeply integrated with the C/C++ ecosystem: direct function calls,
-embedding of C++ code, use of the standard library and calls of <em>TrustLang</em> functions
-from C++.</p>
-<p>Ready, runnable examples — in the playground: <a href="/en/playground/?file=native_functions">native functions</a>,
-<a href="/en/playground/?file=native_link">native linking</a>.</p>
-<h2 id="importing-native-functions-extern--forward">Importing native functions: <code>@extern</code> / <code>@forward</code><a class="td-heading-self-link" href="#importing-native-functions-extern--forward" aria-label="Heading self-link"></a></h2><p>The mnemonic commands bind a trust name to a native C/C++ symbol:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@extern abs(x:Int32):Int32   # abs(x:Int32):Int32 := %abs ...
-@forward open(path:StrChar, flags:Int32):Int32
-</code></pre><ul>
-<li><code>@extern</code> — import by the native name (the trust name = the native name without the prefix <code>%</code>).</li>
-<li><code>@forward</code> — a forward declaration (the name is specified first, the body is an ellipsis).</li>
+</code></pre><p>A template type without an interface (name only) is declared in the form <code>&lt;T&gt; vector ::- %std::vector { };</code>.
+More — <a href="/en/docs/types/generics/">Generic programming</a>.</p>
+<h2 id="native-class-member-impl">Completing native class members<a class="td-heading-self-link" href="#native-class-member-impl" aria-label="Heading self-link"></a></h2><p>A large C++ class can be ported to TrustLang <strong>method by method</strong>. In a <code>::-</code> import, members
+that remain in C++ are declared as forward (<code>:= ...;</code>), and the member whose implementation we provide —
+<strong>with a body</strong> (<code>:= { ... }</code>). The compiler generates an out-of-class definition of that member for the
+existing C++ class (no wrapper is created):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;parser.h&#34;)
+Sass::Parser ::- %Sass::Parser {
+    tokenize(s: StrChar): Token := ...;      # forward — the implementation stays in C++
+    parse(s: StrChar): Expr := {             # member with a body — we provide the implementation
+        t := $0.tokenize(s);
+        return Expr(t);
+    };
+};
+</code></pre><p>In the method body the current object is <code>$0</code>. An implementation is possible only for a member declared in the
+C++ header; new members cannot be added to a native class (for that — the extension <code>Type:: { }</code>,
+see <a href="/en/docs/types/class/#class-extension">Classes</a>).</p>
+<h2 id="native-class-operators">Operators of an imported class<a class="td-heading-self-link" href="#native-class-operators" aria-label="Heading self-link"></a></h2><p>Native class operators are declared with a symbolic literal (<code>`[]`</code>, <code>`==`</code>, …) — the same
+way as for user classes:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\string();
+
+# member:  string ::- %std::string { `[]`(i: UInt64): Char := ...; };
+# free comparisons are declared without a body in the type module:
+_eq_(a: @[reftype(&#34;ref&#34;)@] std::string^, b: @[reftype(&#34;ref&#34;)@] std::string^): Bool := ...;
+
+a: std::string := std::string(&#34;x&#34;);
+c := a[0];        # → (a)[static_cast&lt;uint64_t&gt;(0)]
+</code></pre><h2 id="stdcpp">Ready STL aliases: <code>\\stdcpp\...</code><a class="td-heading-self-link" href="#stdcpp" aria-label="Heading self-link"></a></h2><p>Modules <code>\\stdcpp\&lt;header&gt;;</code> provide interfaces of native STL classes under their own C++ names
+(<code>std::string</code>, <code>std::string_view</code>, <code>std::vector&lt;T&gt;</code>, <code>std::array&lt;T,N&gt;</code>, <code>std::map&lt;K,V&gt;</code>)
+with on-use header inclusion:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\string();
+\\stdcpp\vector();
+\\stdcpp\map();
+
+s: std::string := std::string(&#34;hello&#34;);
+n: UInt64 := s.size();                 # → (s).size, ABI: std::string
+v: std::vector&lt;Int32&gt; := [1, 2, 3,];   # → std::vector&lt;int32_t&gt;
+a: std::array&lt;Int8,3&gt; := :Array(1, 2, 3);
+</code></pre><h2 id="export">Import and export: <code>@[export(&quot;…&quot;)@]</code><a class="td-heading-self-link" href="#export" aria-label="Heading self-link"></a></h2><ul>
+<li><strong>Import</strong> — the native implementation on the right: <code>abs(x:Int32):Int32 := %abs ...;</code> (a C symbol) or
+<code>%std::sqrt</code> (a C++ symbol).</li>
+<li><strong>Export</strong> — an own trust implementation is published to C++ under the given name:
+<code>@[export(&quot;ns::fib&quot;)@] fib(n:Int32):Int32 := { ... };</code>.
+<ul>
+<li>a name <strong>without <code>::</code></strong> — a C-ABI symbol (the signature type must be C-compatible);</li>
+<li>a name <strong>with <code>::</code></strong> — publication under the full C++ name (a namespace rename).</li>
 </ul>
-<p>The raw notation: <code>%name(...):T := ...;</code> (a forward declaration) and
-<code>name(...):T := %native...;</code> (an import alias).</p>
-<h2 id="embedding-c-code-the-blocks---">Embedding C++ code: the blocks <code>{% ... %}</code><a class="td-heading-self-link" href="#embedding-c-code-the-blocks---" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">{% for (int i = 0; i &lt; 10; ++i) { printf(&#34;%d\n&#34;, i); } %}
-</code></pre><p>Native syntax is inserted into the output C++ code directly.</p>
-<h2 id="attributes-of-native-declarations">Attributes of native declarations<a class="td-heading-self-link" href="#attributes-of-native-declarations" aria-label="Heading self-link"></a></h2><ul>
-<li><code>@[link(&quot;name&quot;)]</code> — add <code>-l&lt;name&gt;</code> to linking.</li>
-<li><code>@[include(&quot;header&quot;)]</code> — include the C++ header for a native declaration/type. A bare name
-(<code>@[include(&quot;vector&quot;)@]</code>) → an angle include <code>#include &lt;vector&gt;</code>; an argument with a leading <code>&quot;</code>/<code>&lt;</code> →
-the directive as is (<code>#include &quot;my/header.h&quot;</code> / <code>#include &lt;cstdlib&gt;</code>). The header is emitted into the
-generated C++ only together with the declaration (not globally). The mnemonic <code>@include(&quot;name&quot;)</code>
-(without <code>;</code>, before a declaration) expands into this attribute.</li>
-<li><code>@[libstd]</code> — link with the standard library.</li>
-<li><code>@[format(&quot;printf&quot;, ...)]</code> — check the arguments against the printf format string.</li>
+</li>
+<li><code>forward later():Int32</code> / <code>later():Int32 := ...;</code> — a forward declaration of a trust function.</li>
+<li>Direct C++-ABI export with <code>std::string</code>: import the type (<code>\\stdcpp\string();</code>) and export
+the function under the exact C++ name — <code>std::string</code> by value,
+<code>@[reftype(&quot;ref&quot;)@] std::string^</code> → <code>const std::string&amp;</code>.</li>
 </ul>
-<p>An example of including the header of a native function:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;cstdlib&#34;)
-%abort(x:Int32):Void := ...;   # → #include &lt;cstdlib&gt; + extern &#34;C&#34; void abort(int32_t);
-</code></pre><h2 id="linking">Linking<a class="td-heading-self-link" href="#linking" aria-label="Heading self-link"></a></h2><p>The linking of a native declaration depends on the presence of <code>::</code> in the native name: without <code>::</code>
-(<code>%sqrt</code>) — <code>extern &quot;C&quot;</code> (a C symbol of libc/libm); with <code>::</code> (<code>%std::sqrt</code>) — C++ linking
-without <code>extern &quot;C&quot;</code>. More about C++ generation — in <a href="../architecture/">Architecture</a>.</p>
-<p>For <strong>modules in TrustLang itself</strong>, a different mechanism is used — the <em>semantic ABI</em>: the type
-of an object is restored by the language compiler from the attached semantic definition, and not from the
-decorated name of the symbol. The principle is described in <a href="../sabi/">Semantic ABI of modules</a>.</p>
-<h2 id="links">Links<a class="td-heading-self-link" href="#links" aria-label="Heading self-link"></a></h2><ul>
-<li><a href="generics/">Generic programming</a></li>
-<li><a href="/en/docs/operators/#block">Code blocks</a></li>
+<p>A ready example — <a href="/en/playground/?file=class_extension">class_extension</a>; the difference between a declaration,
+an alias and a native binding — in the <a href="/en/docs/operators/create/#declaration-vs-alias">declaration table</a>.</p>
+<h2 id="embed">Embedding C++ code<a class="td-heading-self-link" href="#embed" aria-label="Heading self-link"></a></h2><p>Native C++ code is inserted into the output C++ directly:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">{% for (int i = 0; i &lt; 10; ++i) { printf(&#34;%d\n&#34;, i); } %}
+</code></pre><h2 id="attributes">Attributes of native declarations<a class="td-heading-self-link" href="#attributes" aria-label="Heading self-link"></a></h2><ul>
+<li><code>@[link(&quot;name&quot;)@]</code> — add <code>-l&lt;name&gt;</code> to linking.</li>
+<li><code>@[include(&quot;header&quot;)@]</code> — include a C++ header (only together with a declaration). The standard window
+<code>@[include(&quot;header&quot;, &quot;c++NN&quot;)@]</code> restricts <code>#include</code> emission to a standard not lower than <code>c++NN</code> and
+emits the declaration&rsquo;s standard requirement (an explicit <code>@[cpp_std@]</code> overrides it).</li>
+<li><code>@[libstd@]</code> — link with the standard library.</li>
+<li><code>@[format(&quot;printf&quot;, ...)@]</code> — checking arguments against a printf format string.</li>
+<li><code>@[cpp_std(&quot;c++NN&quot;)@]</code> — the required C++ standard for the declaration. The base project minimum is C++11:
+<code>@[cpp_std(&quot;c++11&quot;)]</code> requires nothing and is not written (no attribute = no requirements above the
+base); an explicit <code>c++11</code> makes sense only as lowering an inherited higher requirement.</li>
+<li><code>@[include(...)@]</code>/<code>@[link(...)@]</code>/<code>@[cpp_std(...)@]</code> before a namespace block — including before the
+global namespace <code>:: { ... }</code> (free functions/operators of the global level) — apply to all
+its declarations; a local attribute overrides the inherited one.</li>
 </ul>
-<h2 id="native-template-types-and-template-classes">Native template types and template classes<a class="td-heading-self-link" href="#native-template-types-and-template-classes" aria-label="Heading self-link"></a></h2><p>C++ template types and native classes/template classes are declared through type parameters and a forward interface of methods. Details — in <a href="generics/">Generic programming</a>.</p>
+<h2 id="abi-matrix">Type compatibility matrix at the C/C++ boundary<a class="td-heading-self-link" href="#abi-matrix" aria-label="Heading self-link"></a></h2><p>Linking rule: a native object name <strong>without</strong> <code>::</code> — C linkage (<code>extern &quot;C&quot;</code>), <strong>with</strong> <code>::</code> —
+C++ linkage. C linkage accepts only C-compatible types.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Type at the boundary</th>
+					<th><code>@[export@]</code> without <code>::</code> (C-linkage)</th>
+					<th><code>@[export(&quot;a::b&quot;)@]</code> (C++-linkage)</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Primitive (<code>Int32</code>/<code>Float64</code>/<code>Bool()</code>/…)</td>
+					<td>yes</td>
+					<td>yes</td>
+			</tr>
+			<tr>
+					<td>Pointer <code>@[reftype(ptr)@] T^</code></td>
+					<td>yes</td>
+					<td>yes</td>
+			</tr>
+			<tr>
+					<td><code>:StrChar</code> and string families</td>
+					<td>no</td>
+					<td>yes</td>
+			</tr>
+			<tr>
+					<td>Template/namespace type (<code>:Array</code>, <code>Str</code>, a class)</td>
+					<td>no</td>
+					<td>yes</td>
+			</tr>
+			<tr>
+					<td><code>:Optional&lt;T&gt;</code></td>
+					<td>no</td>
+					<td>yes</td>
+			</tr>
+	</tbody>
+</table>
+<p>Strings at the C boundary are passed as &ldquo;pointer + length&rdquo;; <code>:StrChar</code> is <code>trust::StrChar</code>, not
+<code>std::string</code>, so the exact C++ ABI at the seam is achieved by an adapter or a C++-linkage form.</p>
+<h2 id="see-also">See also<a class="td-heading-self-link" href="#see-also" aria-label="Heading self-link"></a></h2><ul>
+<li><a href="/en/docs/types/class/">Classes and structures</a></li>
+<li><a href="/en/docs/types/funcs/">Functions</a></li>
+<li><a href="/en/docs/types/generics/">Generic programming</a></li>
+<li><a href="/en/docs/safety/memory/">Memory management</a></li>
+</ul>
 
 </div>
 
@@ -939,44 +1186,188 @@ decorated name of the symbol. The principle is described in <a href="../sabi/">S
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-6fca19d72435129e5475669a9c627c8f">8 - Ranges, arrays and tensors</h1>
+	<h1 id="pg-510e1bb13373a331248a5f9aa1c00088">9 - Optional values (`Optional&lt;T&gt;`)</h1>
     
-	<p>Ranges, arrays and (in perspective) tensors are container (collection) types for working with
-sequences and multidimensional data.</p>
-<h2 id="ranges-range">Ranges (:Range)<a class="td-heading-self-link" href="#ranges-range" aria-label="Heading self-link"></a></h2><p>A range is a type, an approximate analog of a &ldquo;generator&rdquo; in Python: it alternately yields elements in a given
-interval with a given step. In the text, a range is specified by two or three elements separated by two dots:
-<code>1..5</code> — from one to five with the default step 1; the step is specified by the third element: <code>0..10..2</code>.
-As the boundaries and the step, not only literals but also variables and rational
-numbers can be used: <code>0.1..$stop..0.1</code> — from 0.1 to <code>$stop</code> with step 0.1; <code>0..100:Rational</code> — a range of rational numbers.</p>
-<h2 id="arrays-array">Arrays (:Array)<a class="td-heading-self-link" href="#arrays-array" aria-label="Heading self-link"></a></h2><p>One-dimensional arrays are supported by the literals <code>[1, 2, 3,]</code> (→ <code>std::vector&lt;Elem&gt;</code>), the constructor
-<code>:Array(...)</code>, access by index <code>a[i]</code> and array methods (<code>count</code>, <code>at</code>, <code>first</code>, <code>push_back</code>, &hellip;).
-Variables with an array type can be created both by value and as reference variables.</p>
-<p>The remaining positions of the array can be filled in with the operator <code>... expr ...</code> (as the last element) —
-the size is taken from the sized target type: <code>v:Int32[10] := [2, 3, ... 42 ...,];</code> (see
-<a href="/en/docs/operators/create/">Creating values: filling tensors</a>).</p>
-<h2 id="tensors-tensor">Tensors (:Tensor)<a class="td-heading-self-link" href="#tensors-tensor" aria-label="Heading self-link"></a></h2><p>Tensors are multidimensional arrays (based on LibTorch). In the current version <strong>multidimensional arrays and full-fledged
-tensors are not implemented</strong> (see <a href="/en/docs/status/">Status</a>) — the one-dimensional <code>:Array</code> and the type <code>:Range</code> are implemented.</p>
-<h2 id="indexing">Indexing<a class="td-heading-self-link" href="#indexing" aria-label="Heading self-link"></a></h2><p>Access to the elements of an array is performed by an integer index starting at 0:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">a</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">[</span><span style="color:#0000cf;font-weight:bold">10</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">20</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">30</span><span style="color:#000;font-weight:bold">,];</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">x</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">a</span><span style="color:#000;font-weight:bold">[</span><span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">];</span>   <span style="color:#8f5902;font-style:italic"># 10</span>
-</span></span></code></pre></div><p>Negative indices (as in Python) are <strong>not supported</strong>: the reference <code>a[-1]</code> throws a runtime exception.
-Ranges in the index (<code>a[1..3]</code>), <code>:None</code> values and the ellipsis <code>...</code> in the index are also not yet implemented.</p>
-<h2 id="iterating-over-collections">Iterating over collections<a class="td-heading-self-link" href="#iterating-over-collections" aria-label="Heading self-link"></a></h2><p>Iterating over the elements of an array, range or dictionary is performed by the loop <code>@while(collection)</code> with
-destructuring of the current element (a ready example — in the
-<a href="/en/playground/?file=foreach">playground</a>; more — <a href="/en/docs/operators/flow/">Loops</a>).</p>
-<p>The standard library provides the iterator type <code>Iterator&lt;T&gt;</code> — a class marked with <code>@[borrowed]</code>.
-It maps onto C++ <code>trust::AnyIterator&lt;T&gt;</code> (an erased unified cursor) and is available without explicit
-import (loaded by the prelude; disabled by <code>--no-stdlib</code>). Any variable of the type <code>Iterator&lt;T&gt;</code>
-is automatically dependent on the source object: use after mutation of the source —
-the diagnostic <code>-Wborrowed</code> (see <a href="../safety/invalidation/">Control of reference invalidation</a>). The attribute
-is inherited by derived types (<code>Iterator&lt;Int32&gt;</code> and others).</p>
-<h2 id="links">Links<a class="td-heading-self-link" href="#links" aria-label="Heading self-link"></a></h2><ul>
-<li><a href="/en/docs/types/numbers/">Numbers and tensors</a></li>
-<li><a href="/en/docs/types/dicts/">Dictionaries and sets</a></li>
-<li><a href="type_system/">Type conversion</a></li>
-<li><a href="type_system/">Type system</a></li>
+	<p><code>Optional&lt;T&gt;</code> is a value that may be absent. In C++ it maps to
+<code>std::optional&lt;T&gt;</code> (the <code>&lt;optional&gt;</code> header).</p>
+<h2 id="declaration">Declaration syntax<a class="td-heading-self-link" href="#declaration" aria-label="Heading self-link"></a></h2><p>The <code>?</code> marker is placed <strong>after the name</strong>, before <code>:</code>/<code>:=</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;          # std::optional&lt;int32_t&gt; x = 5;
+x? : Int32 := _;          # empty optional
+x? := 5;                  # the type is inferred from the initializer, then wrapped
+field? : Int32 := _;      # optional field
+f(a? : Int32): Int32;     # parameter of type std::optional&lt;int32_t&gt;
+</code></pre><p>The equivalent explicit notation is the public attribute <code>@[optional@]</code> (like <code>@[const@]</code> for <code>^</code>):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@[optional@] x : Int32 := 5;      # same as `x? : Int32 := 5`
+f(@[optional@] a : Int32): Int32; # parameter `a? : Int32`
+</code></pre><p>The <code>optional</code> attribute (and the <code>?</code> marker) is allowed only on a variable/field declaration or a function
+parameter. In other positions (call argument, dictionary/enum/variant element, destructuring target,
+type, function/class) it is an explicit error.</p>
+<h3 id="deferred-inference">Deferred inference<a class="td-heading-self-link" href="#deferred-inference" aria-label="Heading self-link"></a></h3><p><code>x? := _;</code> — a local optional variable with deferred inference of the inner type:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">x? := _;
+x = 5;                    # the inner type is inferred as the type of 5; the result is Optional&lt;T&gt;
+</code></pre><p>If the type is never inferred — the error &ldquo;cannot infer type&rdquo; when leaving the scope. At module
+level <code>x? := _;</code> requires an explicit type, like <code>x := _;</code>.</p>
+<p><code>x? := someOptional;</code> is an error: it is ambiguous whether <code>Optional&lt;U&gt;</code> or
+<code>Optional&lt;Optional&lt;U&gt;&gt;</code> is meant. Use an explicit type or <code>x := someOptional;</code>.</p>
+<h2 id="explicit-type">Explicit type <code>Optional&lt;T&gt;</code><a class="td-heading-self-link" href="#explicit-type" aria-label="Heading self-link"></a></h2><p>In type positions (return, alias, cast, nesting) an explicit constructor is used:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
+n : Optional&lt;Optional&lt;Int32&gt;&gt; := _;   # nesting only explicitly
+</code></pre><p>No <code>??</code>/<code>???</code>: the <code>?</code> sugar is exactly one level.</p>
+<h2 id="arity">Arity and compatibility<a class="td-heading-self-link" href="#arity" aria-label="Heading self-link"></a></h2><ul>
+<li><code>Optional&lt;T&gt;</code> has exactly one type argument; <code>Optional&lt;T, U&gt;</code> is an error.</li>
+<li><code>Optional&lt;T&gt; ← value</code> is allowed if <code>value</code> is compatible with <code>T</code>.</li>
+<li><code>T ← Optional&lt;T&gt;</code> is forbidden: explicit access to the value is required.</li>
+<li><code>Optional&lt;T&gt; ← Optional&lt;U&gt;</code> is allowed only when <code>T == U</code>.</li>
 </ul>
+<h2 id="access">Accessing the value<a class="td-heading-self-link" href="#access" aria-label="Heading self-link"></a></h2><p>The value is extracted <strong>explicitly</strong>; there is no implicit (flow) narrowing and no implicit logical use:</p>
+<ul>
+<li><code>*opt</code> — checked unwrapping: empty (<code>_</code>) → an exception (fail-closed, not UB); equivalent to
+<code>opt.value()</code>. For reading from a const <code>Optional</code> the result is <code>const T&amp;</code>.</li>
+<li><code>opt.has_value()</code> — presence check (Bool); <code>opt.value()</code> — unwrapping (empty → exception);
+<code>opt.value_or(def)</code> — the value or the replacement <code>def</code>.</li>
+<li><code>if (opt)</code> (a bare <code>Optional</code> as a condition) is an <strong>error</strong>: presence is checked explicitly — <code>if (!!opt)</code>,
+<code>if (opt.has_value())</code> or <code>if (:Bool(opt))</code> (see <a href="/en/docs/operators/flow/">Conditions and loops</a>).</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">o : Optional&lt;Int32&gt; := 5;
+if (o.has_value()) {      # or if (!!o)
+    v := *o;              # checked unwrapping (empty would be an exception)
+    @print(&#34;{}\n&#34;, v);    # 5
+};
+</code></pre><h2 id="references">References and <code>_</code><a class="td-heading-self-link" href="#references" aria-label="Heading self-link"></a></h2><p>The reference kind is applied <strong>before</strong> the optional wrapper:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* x? := 5;              # Optional&lt;shared&lt;T&gt;&gt;
+x? : &amp;*Int32 := 5;       # the same, explicit
+Optional&lt;&amp;*Int32&gt;        # short reference form in a type argument (without the attribute)
+</code></pre><p><code>x = _;</code> for an optional target means resetting to the empty value (<code>std::nullopt</code>).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;
+x = _;                   # x = std::nullopt
+</code></pre><p><code>_</code> is a full-fledged none literal in contextual positions: its admissibility is determined by the target
+type (initialization/assignment/<code>return</code>/call argument/literal element):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
+x : Optional&lt;Int32&gt; := _;        # std::nullopt
+f(a : Optional&lt;Int32&gt;): Void;
+f(_);                            # an empty optional as an argument
+h(): Optional&lt;Int32&gt; := { return _; };
+xs : Vector&lt;Optional&lt;Int32&gt;&gt; := [1, _ ,];   # contextual wrapping of literal elements
+</code></pre><p>For non-wrapper targets (for example <code>Int32</code>) <code>_</code> is a compilation error with a diagnostic about the target type.
+The same rule applies to <code>shared</code>/<code>weak</code>/<code>unique</code> (<code>return _;</code> and the <code>_</code> argument give an empty
+wrapper rather than <code>return;</code>/invalid C++).</p>
+<h2 id="typescript">Difference from TypeScript<a class="td-heading-self-link" href="#typescript" aria-label="Heading self-link"></a></h2><p>In TypeScript <code>x?: T</code> is <code>T | undefined</code>, and union types are flattened: there is no separate
+<code>Option&lt;Option&lt;T&gt;&gt;</code>. In TrustLang the target type is <code>std::optional&lt;T&gt;</code>, which <strong>does not
+flatten</strong>. Therefore nesting is expressed only by an explicit <code>Optional&lt;Optional&lt;T&gt;&gt;</code>, and
+the arity of <code>Optional</code> is always 1.</p>
 
+</div>
+
+
+
+    
+	
+  
+    
+    
+	
+    
+
+<div class="td-content" style="page-break-before: always">
+    
+	<h1 id="pg-285f8fb6ac5a1e49e354b7f2805d8d62">10 - Generic programming</h1>
+    
+	<p>In <em>TrustLang</em> templates are implemented through <strong>type parameters</strong> and their substitution into declarations of
+functions, classes and native templates. The syntax is very similar to C++ template syntax.
+Moreover, C++ templates can also be TrustLang objects when they are imported.</p>
+<p>This is type-level metaprogramming. <a href="/en/docs/syntax/macros/">Macros</a> are a syntactic extension: they
+expand before the AST and the type system, do not see data types and do not replace generic programming.</p>
+<h2 id="generic-functions">Generic functions<a class="td-heading-self-link" href="#generic-functions" aria-label="Heading self-link"></a></h2><p>A function with type parameters (<code>&lt;T&gt;</code>, <code>&lt;T,U&gt;</code>) infers them from argument types at the call site.
+In C++ the function is generated as <code>template &lt;typename T&gt;</code>, and the call is instantiated with explicit type arguments:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&lt;T&gt; id(x: T): T := { return x; };
+
+a  : Int32 := 5;
+r  : Int32 := id(a);      # T := Int32 -&gt; id&lt;int32_t&gt;(static_cast&lt;int32_t&gt;(a))
+v0 : Any := 5;
+v  : Any := id(v0);       # T := Any   -&gt; id&lt;trust::Any&gt;(v0)  (:Any — a concrete type)
+</code></pre><p>In the <strong>body</strong> of a function a type parameter with a class bound (<code>&lt;T:Base&gt;</code>) accepts types only for the <a href="/en/docs/types/constraints/">given bound</a>:
+fields, methods, <code>[]</code> and declared operators are looked up from the instantiated type.</p>
+<h2 id="native-template">Native templates<a class="td-heading-self-link" href="#native-template" aria-label="Heading self-link"></a></h2><p>A native C++ template type is declared with a prefix of type parameters and used with a native C++ name.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;vector&#34;)
+&lt;T&gt; vector ::- %std::vector { };    # imports the template vector&lt;T&gt; with the C++ name std::vector
+
+v := :vector&lt;Int32&gt;(1, 2, 3);
+# → #include &lt;vector&gt;
+# → std::vector&lt;int32_t&gt; v = std::vector&lt;int32_t&gt;(1, 2, 3);
+</code></pre><p>The C++ header is included on template use, only when the type is actually used.</p>
+<h3 id="type-template">Type template<a class="td-heading-self-link" href="#type-template" aria-label="Heading self-link"></a></h3><p>The <code>::=</code> operator creates a NEW type (a typed template):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">copy ::= :vector&lt;Int32&gt;;
+x:copy := [1, 2, 3,];
+# → using copy = trust::Nominal&lt;struct copy_tag, std::vector&lt;int32_t&gt;&gt;;
+</code></pre><h2 id="native-template-class">Native template classes (forward declaration)<a class="td-heading-self-link" href="#native-template-class" aria-label="Heading self-link"></a></h2><p>Import of a native C++ template with a member interface is declared as an alias via <code>::-</code> with an <strong>explicit implementation</strong>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;utility&#34;)
+&lt;T1,T2&gt; Pair ::- %std::pair&lt;T1,T2&gt; {   # trust template Pair ↔ std::pair
+    .first: T1 := ...;                 # field Pair&lt;A,B&gt;.first
+    .second: T2 := ...;                # field Pair&lt;A,B&gt;.second
+};
+
+p: Pair&lt;Int32, StrChar&gt; := ...;
+# → #include &lt;utility&gt;
+# → std::pair&lt;int32_t, std::string&gt;  p = ...
+</code></pre><p>More — <a href="/en/docs/types/native/">Native types</a>.</p>
+<h3 id="stdcpp">Importing standard library templates<a class="td-heading-self-link" href="#stdcpp" aria-label="Heading self-link"></a></h3><p>Ready-made interfaces of native STL templates are available as modules <code>\\stdcpp\&lt;header&gt;();</code> repeating C++ headers:
+<code>\\stdcpp\vector();</code> → <code>std::vector&lt;T&gt;</code>, <code>\\stdcpp\map();</code> → <code>std::map&lt;K,V&gt;</code>, etc.
+A standard library name is used as an ordinary native template name:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+\\stdcpp\vector();
+\\stdcpp\utility();
+
+v : std::vector&lt;Int32&gt; := [1, 2, 3,];            # → std::vector&lt;int32_t, std::allocator&lt;int32_t&gt;&gt;
+p : std::pair&lt;:Int32,:Int32&gt; := pair(3:Int32, 4:Int32);  # → std::pair&lt;int32_t, int32_t&gt;
+# p.first / p.second — fields
+</code></pre><h2 id="class-template">User-defined template classes<a class="td-heading-self-link" href="#class-template" aria-label="Heading self-link"></a></h2><p>A user class can be made templated: type parameters are given to the left of the declaration
+(<code>&lt;T&gt;</code> or <code>&lt;T,U&gt;</code>) and used in fields/methods as ordinary types. The compiler generates a C++
+<code>template &lt;typename T&gt; struct</code>, and a use instantiates a concrete instantiation (<code>Box&lt;int32_t&gt;</code>):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&lt;T&gt; :Box ::= :Class{
+    value: T := _;
+    get(): T := { return value; };
+    set(v: T): Void := { value = v; };
+};
+
+b : Box&lt;Int32&gt; := Box();     # → template &lt;typename T&gt; struct Box { T value; ... };
+b.set(42);                   # → Box&lt;int32_t&gt; b = Box&lt;int32_t&gt;();
+</code></pre><p>A template class can be inherited: <code>&lt;T&gt; :Derived ::= :Base&lt;:T&gt;{ ... }</code> → <code>struct Derived : public Base&lt;T&gt;</code>.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&lt;N:Int32&gt; :Box ::= :Class{ get(): Int32 := { return N; }; };
+a : Box&lt;5&gt; := Box();     # → template &lt;int32_t N&gt; struct Box { ... };
+b : Box&lt;6&gt; := Box();     # another instantiation (N=6)
+</code></pre><p>Bounds of type parameters (<code>&lt;T:Bound&gt;</code>) are implemented as for generic functions.
+A description of the syntax and how to specify constraints for <a href="/en/docs/types/constraints/#bounds">types</a>.</p>
+<h3 id="struct-template">Struct templates (POD)<a class="td-heading-self-link" href="#struct-template" aria-label="Heading self-link"></a></h3><p><code>:Struct</code> can be templated too (<code>&lt;T&gt; :Point ::= :Struct{ x: T := _; y: T := _; }</code>).
+The POD check is generated for a <strong>concrete instantiation</strong>:</p>
+<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-cpp" data-lang="cpp"><span style="display:flex;"><span><span style="color:#204a87;font-weight:bold">template</span> <span style="color:#ce5c00;font-weight:bold">&lt;</span><span style="color:#204a87;font-weight:bold">typename</span> <span style="color:#000">T</span><span style="color:#ce5c00;font-weight:bold">&gt;</span> <span style="color:#204a87;font-weight:bold">struct</span> <span style="color:#000">Point</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#000">T</span> <span style="color:#000">x</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000">T</span> <span style="color:#000">y</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000;font-weight:bold">};</span>
+</span></span><span style="display:flex;"><span><span style="color:#000">Point</span><span style="color:#ce5c00;font-weight:bold">&lt;</span><span style="color:#204a87;font-weight:bold">int32_t</span><span style="color:#ce5c00;font-weight:bold">&gt;</span> <span style="color:#000">p</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000">Point</span><span style="color:#ce5c00;font-weight:bold">&lt;</span><span style="color:#204a87;font-weight:bold">int32_t</span><span style="color:#ce5c00;font-weight:bold">&gt;</span><span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">);</span>
+</span></span><span style="display:flex;"><span><span style="color:#204a87;font-weight:bold">static_assert</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">std</span><span style="color:#ce5c00;font-weight:bold">::</span><span style="color:#000">is_trivial_v</span><span style="color:#ce5c00;font-weight:bold">&lt;</span><span style="color:#000">Point</span><span style="color:#ce5c00;font-weight:bold">&lt;</span><span style="color:#204a87;font-weight:bold">int32_t</span><span style="color:#ce5c00;font-weight:bold">&gt;&gt;</span> <span style="color:#ce5c00;font-weight:bold">&amp;&amp;</span> <span style="color:#000">std</span><span style="color:#ce5c00;font-weight:bold">::</span><span style="color:#000">is_standard_layout_v</span><span style="color:#ce5c00;font-weight:bold">&lt;</span><span style="color:#000">Point</span><span style="color:#ce5c00;font-weight:bold">&lt;</span><span style="color:#204a87;font-weight:bold">int32_t</span><span style="color:#ce5c00;font-weight:bold">&gt;&gt;</span><span style="color:#000;font-weight:bold">,</span>
+</span></span><span style="display:flex;"><span>              <span style="color:#4e9a06">&#34;trust: Struct &#39;Point&#39; must be POD&#34;</span><span style="color:#000;font-weight:bold">);</span>
+</span></span></code></pre></div><h3 id="class-template-ctor">Template class constructor<a class="td-heading-self-link" href="#class-template-ctor" aria-label="Heading self-link"></a></h3><p>A constructor is written with the short form <code>Box(args)</code> — the C++ name of the instantiation is taken from the target
+type of the context (variable annotation/the LHS type of an assignment), so an empty list works too. Or with the explicit
+form <code>:Box&lt;Int32&gt;(args)</code> (similarly to <code>:vector&lt;Int32&gt;(...)</code> for native templates):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">b : Box&lt;Int32&gt; := Box();          # → Box&lt;int32_t&gt; b = Box&lt;int32_t&gt;();
+b  = Box(7);                      # → b = Box&lt;int32_t&gt;(7);
+c : Box&lt;Int32&gt; := :Box&lt;Int32&gt;(5); # → Box&lt;int32_t&gt; c = Box&lt;int32_t&gt;(5);
+
+v := :vector&lt;Int32&gt;(1, 2, 3);     # → std::vector&lt;int32_t&gt; v = std::vector&lt;int32_t&gt;(1, 2, 3);
+</code></pre><p>The type is always given with the <code>:</code> sigil, including a multi-parameter native template and its
+constructor: <code>std::map&lt;:StrChar,:Int32&gt;</code> in an annotation, <code>:std::map&lt;:StrChar,:Int32&gt;</code> in a value position.
+The constructor form without a leading <code>:</code> is unsupported by design (indistinguishable from a <code>&lt;</code> comparison).
+Type arguments are written with the sigil (<code>:Int32</code>).</p>
+<p><strong>Template FUNCTION specialisation.</strong> Function specialisation is expressed by overloading: a concrete (non-generic)
+function next to a generic template. The C++ rule applies &ldquo;with EQUAL conversion sequences
+a non-template is preferred over a template&rdquo; — for an argument of the exact type the concrete function is chosen.</p>
+<p><strong>Full specialisation of a template CLASS.</strong> For concrete type arguments an own form of the
+class can be given: the declaration target is written with pattern arguments (<code>:Box&lt;:Int32&gt;</code>), and no type parameters
+are given to the left. The compiler generates a <code>template &lt;&gt;</code> specialisation, and instantiation <code>Box&lt;Int32&gt;</code> chooses its form:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&lt;T&gt; :Box ::= :Class{ value: T := _; };
+
+:Box&lt;:Int32&gt; ::= :Class{ value: Int32 := _; spec(): Int32 := { return 100; }; };
+# → template &lt;&gt; struct Box&lt;int32_t&gt; { int32_t value; ... };
+
+b : Box&lt;Int32&gt; := Box();     # will choose the Box&lt;int32_t&gt; specialisation
+</code></pre>
 </div>
 
 

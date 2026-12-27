@@ -20,36 +20,32 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Macros and DSL | TrustLang</title>
-<meta name="description" content="Macros in TrustLang are elements of metaprogramming.
-A macro is one or several consecutive terms that are replaced by another term or by a whole syntactic construct (a sequence of lexemes) and act as specialized regular expressions for searching and replacing sequences of terms.
-Macros are processed by the lexer before sending tokens to the parser for syntax analysis, which makes it possible to change even the syntax of the language, for example, to turn the TrustLang syntax based on grammar rules into the more familiar keyword-based syntax, since such text is easier to perceive when subsequently reading the program source code.">
+<meta name="description" content="Macros in TrustLang are a syntactic extension (DSL) mechanism, not a type-level metaprogramming one. Macros are expanded before the AST and the type system are built, so they do not see data types, are not checked by the type system and cannot choose an implementation by type.
+A macro is one or more consecutive terms that are replaced by another term or by a whole syntactic construct (a sequence of lexemes) and act as specialised regular expressions for searching and replacing sequences of terms.">
 <meta property="og:url" content="https://trust-lang.net/en/docs/syntax/macros/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Macros and DSL">
-	<meta property="og:description" content="Macros in TrustLang are elements of metaprogramming.
-A macro is one or several consecutive terms that are replaced by another term or by a whole syntactic construct (a sequence of lexemes) and act as specialized regular expressions for searching and replacing sequences of terms.
-Macros are processed by the lexer before sending tokens to the parser for syntax analysis, which makes it possible to change even the syntax of the language, for example, to turn the TrustLang syntax based on grammar rules into the more familiar keyword-based syntax, since such text is easier to perceive when subsequently reading the program source code.">
+	<meta property="og:description" content="Macros in TrustLang are a syntactic extension (DSL) mechanism, not a type-level metaprogramming one. Macros are expanded before the AST and the type system are built, so they do not see data types, are not checked by the type system and cannot choose an implementation by type.
+A macro is one or more consecutive terms that are replaced by another term or by a whole syntactic construct (a sequence of lexemes) and act as specialised regular expressions for searching and replacing sequences of terms.">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Syntax">
 		<meta property="article:tag" content="Macros">
 
 	<meta itemprop="name" content="Macros and DSL">
-	<meta itemprop="description" content="Macros in TrustLang are elements of metaprogramming.
-A macro is one or several consecutive terms that are replaced by another term or by a whole syntactic construct (a sequence of lexemes) and act as specialized regular expressions for searching and replacing sequences of terms.
-Macros are processed by the lexer before sending tokens to the parser for syntax analysis, which makes it possible to change even the syntax of the language, for example, to turn the TrustLang syntax based on grammar rules into the more familiar keyword-based syntax, since such text is easier to perceive when subsequently reading the program source code.">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="1893">
+	<meta itemprop="description" content="Macros in TrustLang are a syntactic extension (DSL) mechanism, not a type-level metaprogramming one. Macros are expanded before the AST and the type system are built, so they do not see data types, are not checked by the type system and cannot choose an implementation by type.
+A macro is one or more consecutive terms that are replaced by another term or by a whole syntactic construct (a sequence of lexemes) and act as specialised regular expressions for searching and replacing sequences of terms.">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="970">
 	<meta itemprop="keywords" content="Syntax,Macros">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Macros and DSL">
-	<meta name="twitter:description" content="Macros in TrustLang are elements of metaprogramming.
-A macro is one or several consecutive terms that are replaced by another term or by a whole syntactic construct (a sequence of lexemes) and act as specialized regular expressions for searching and replacing sequences of terms.
-Macros are processed by the lexer before sending tokens to the parser for syntax analysis, which makes it possible to change even the syntax of the language, for example, to turn the TrustLang syntax based on grammar rules into the more familiar keyword-based syntax, since such text is easier to perceive when subsequently reading the program source code.">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="Macros in TrustLang are a syntactic extension (DSL) mechanism, not a type-level metaprogramming one. Macros are expanded before the AST and the type system are built, so they do not see data types, are not checked by the type system and cannot choose an implementation by type.
+A macro is one or more consecutive terms that are replaced by another term or by a whole syntactic construct (a sequence of lexemes) and act as specialised regular expressions for searching and replacing sequences of terms.">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -98,7 +94,7 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -122,7 +118,7 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -154,11 +150,19 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxnaming-li">
   <input type="checkbox" id="m-endocssyntaxnaming-check"/>
-  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming of objects</span></a></label>
+  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming objects</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxcomments-li">
+  <input type="checkbox" id="m-endocssyntaxcomments-check"/>
+  <label for="m-endocssyntaxcomments-check"><a href="/en/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxcomments"><span class="">Comments and documentation</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-endocssyntaxmacros-li">
   <input type="checkbox" id="m-endocssyntaxmacros-check" checked/>
   <label for="m-endocssyntaxmacros-check"><a href="/en/docs/syntax/macros/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxmacros"><span class="td-sidebar-nav-active-item">Macros and DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxreflection-li">
+  <input type="checkbox" id="m-endocssyntaxreflection-check"/>
+  <label for="m-endocssyntaxreflection-check"><a href="/en/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxreflection"><span class="">Compiler builtins and reflection</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxhierarchy-li">
   <input type="checkbox" id="m-endocssyntaxhierarchy-check"/>
@@ -189,19 +193,27 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesclass-li">
   <input type="checkbox" id="m-endocstypesclass-check"/>
-  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes</span></a></label>
+  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes and structures</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesfuncs-li">
   <input type="checkbox" id="m-endocstypesfuncs-check"/>
   <label for="m-endocstypesfuncs-check"><a href="/en/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesfuncs"><span class="">Functions</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesconstraints-li">
+  <input type="checkbox" id="m-endocstypesconstraints-check"/>
+  <label for="m-endocstypesconstraints-check"><a href="/en/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesconstraints"><span class="">Type operations</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesnative-li">
   <input type="checkbox" id="m-endocstypesnative-check"/>
-  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types</span></a></label>
+  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types and C&#43;&#43; integration</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypescontainers-li">
-  <input type="checkbox" id="m-endocstypescontainers-check"/>
-  <label for="m-endocstypescontainers-check"><a href="/en/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypescontainers"><span class="">Ranges, arrays and tensors</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
+  <input type="checkbox" id="m-endocstypesoptional-check"/>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
+  <input type="checkbox" id="m-endocstypesgenerics-check"/>
+  <label for="m-endocstypesgenerics-check"><a href="/en/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesgenerics"><span class="">Generic programming</span></a></label>
   
 </li>
   </ul>
@@ -212,7 +224,7 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
   <ul class="ul-2 foldable">
     <li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorscreate-li">
   <input type="checkbox" id="m-endocsoperatorscreate-check"/>
-  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Creating objects and assignment</span></a></label>
+  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Object creation and assignment</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorsoperators-li">
   <input type="checkbox" id="m-endocsoperatorsoperators-check"/>
@@ -228,7 +240,7 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorserrors-li">
   <input type="checkbox" id="m-endocsoperatorserrors-check"/>
-  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, interrupts and error handling</span></a></label>
+  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, throwing and handling exceptions</span></a></label>
   
 </li>
   </ul>
@@ -245,15 +257,15 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
   <input type="checkbox" id="m-endocssafetystack_check-check"/>
   <label for="m-endocssafetystack_check-check"><a href="/en/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetystack_check"><span class="">Stack overflow protection (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssafetydependent-li">
+  <input type="checkbox" id="m-endocssafetydependent-check"/>
+  <label for="m-endocssafetydependent-check"><a href="/en/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetydependent"><span class="">Pointer invalidation</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssandbox-li">
   <input type="checkbox" id="m-endocssandbox-check"/>
   <label for="m-endocssandbox-check"><a href="/en/docs/sandbox/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssandbox"><span class="">Playground</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsstatus-li">
-  <input type="checkbox" id="m-endocsstatus-check"/>
-  <label for="m-endocsstatus-check"><a href="/en/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsstatus"><span class="">Status and plans</span></a></label>
   
 </li>
   </ul>
@@ -274,21 +286,12 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
   <ul>
     <li>
       <ul>
-        <li><a href="#defining-macros">Defining macros</a></li>
+        <li><a href="#definition">Defining macros</a></li>
         <li><a href="#args">Macro arguments and their expansion</a></li>
-        <li><a href="#compiler-debug-output-__debug__-__debug_scope__">Compiler debug output (<code>@__DEBUG__</code>, <code>@__DEBUG_SCOPE__</code>)</a></li>
-        <li><a href="#keyword-syntax-dsl-the-familiar-keyword-based-syntax">Keyword syntax (DSL): the familiar keyword-based syntax</a></li>
-        <li><a href="#peculiarities-of-associative-memory">Peculiarities of associative memory</a></li>
+        <li><a href="#keywords">Keywords</a></li>
       </ul>
     </li>
-    <li><a href="#mnemonic-commands-func">Mnemonic commands (<code>@func</code>)</a>
-      <ul>
-        <li><a href="#constants">Constants</a></li>
-        <li><a href="#operators">Operators</a></li>
-      </ul>
-    </li>
-    <li><a href="#built-in-functions-and-checks">Built-in functions and checks</a></li>
-    <li><a href="#predefined-macros">Predefined macros</a></li>
+    <li><a href="#platform">Platform macros and conditional compilation</a></li>
   </ul>
 </nav>
       </div>
@@ -299,17 +302,20 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -318,10 +324,12 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -329,19 +337,20 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -349,15 +358,6 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>The site sections are under development.</strong></p>
-  <p>The materials may be incomplete or contain errors.
-  The site content will be synchronized with the implementation in the next release,
-  while the current version (0.6.0) is intended for syntax prototyping and for creating the <a href="/en/playground/">playground</a>.</p>
-</div>
-
-
 
             
   
@@ -385,214 +385,115 @@ Macros are processed by the lexer before sending tokens to the parser for syntax
 </div>
 
   </header>
-	<p>Macros in <strong>TrustLang</strong> are elements of metaprogramming.</p>
-<p>A macro is one or several consecutive terms that are replaced by another term
-or by a whole syntactic construct (a sequence of lexemes) and
-act as specialized regular expressions for searching and replacing sequences of terms.</p>
-<p>Macros are processed by the <strong>lexer</strong> before sending tokens to the parser for syntax analysis,
-which makes it possible to change even the syntax of the language, for example, to turn the <em>TrustLang</em> syntax based on grammar rules
-into the more familiar keyword-based syntax,
-since such text is easier to perceive when subsequently reading the program source code.</p>
-<h3 id="defining-macros">Defining macros<a class="td-heading-self-link" href="#defining-macros" aria-label="Heading self-link"></a></h3><p>Defining macros is similar to the <a href="/en/docs/operators/create/">definition</a> of other objects and consists of three parts
-<strong><macro name> &lt;creation/assignment operator&gt; <macro body></strong> and ends with the semicolon &ldquo;<strong>;</strong>&rdquo;,
-i.e. the usual operators <strong>:=</strong> or <strong>=</strong> are used to create a new or redefine an existing object,
-and the macro name is specified between two characters &ldquo;<strong>@@</strong>&rdquo; and may contain one or several lexemes (terms).</p>
-<p>All macros belong to the global namespace, therefore the first term in the macro name must be unique,
-otherwise it will shadow local and global variables during <a href="/en/docs/syntax/naming/">name lookup</a>,
-if they are written in the program text without <a href="/en/docs/syntax/naming/#sigil">qualifiers (sigils)</a>.</p>
-<p>The body of a macro can be a valid language expression, a sequence of lexemes (which is enclosed in double at-signs &ldquo;<strong>@@</strong>&rdquo;,
-i.e. <strong><code>@@ lexeme1 lexeme2 @@</code></strong>) or an ordinary text string (which must be specified between triple at-signs &ldquo;<strong>@@@</strong>&rdquo;, i.e. <strong><code>@@@ text string @@@@</code></strong>).</p>
-<p>In the macro name, after the first term, there may be one or several patterns.
-A <em>pattern</em> is a term that, when matching a sequence of lexemes with the macro identifier,
-can be replaced by any other single term (i.e. in fact this is matching by a given template pattern).</p>
-<p>To create a pattern term, you must put a dollar sign at the beginning of its identifier (which corresponds to the qualifier of a local variable),
-i.e. the macro name <code>@@ FUNC $name @@</code> will match both the sequence of lexemes <code>FUNC my_func_name</code> and <code>FUNC other_name_func</code>.</p>
-<p>To delete a macro, a special syntax is used: <code>@@ name @@@@;</code> or <code>@@ two terms @@@@;</code>,
-i.e. the macro name is specified after the opening <code>@@</code>, and the deletion is finished by the universal terminator <code>@@@@</code>.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Macro body from a text string (as in the C/C++ preprocessor)</span>
-</span></span><span style="display:flex;"><span>    @@ macro_str @@@ string - macro body @@@@<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># A string for the lexer</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Deleting the macro @macro_str</span>
-</span></span><span style="display:flex;"><span>    @@ macro_str @@@@<span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><h3 id="args">Macro arguments and their expansion<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>Macros can be defined both with arguments (parameters in parentheses) and without them.
-If a macro was defined with arguments, their checking will be performed by the macro processor when defining and expanding the macro.
-If a macro was defined without arguments, their presence is ignored by the macro processor.</p>
-<p><strong>The first term of the macro name is the key of a <em>group</em> of macros</strong>: one group may contain <strong>many
-macros with the same first name but different arity</strong> (a different number/composition of additional
-terms), for example <code>break</code>, <code>break $label</code>, <code>break $a $b</code>. Such macros coexist and do not conflict.</p>
-<p>When expanding, the <strong>longest (most specific)</strong> macro is selected from the group — the one that
-consumes the most terms of the input buffer. The &ldquo;duplication&rdquo; diagnostic is issued <strong>only when the signature (all terms) fully
-coincides</strong>, and not when only the first name coincides. Different arities of
-one group are not duplicates.</p>
-<p>Macros with arguments in parentheses and without them are also different signatures: the call-form and the bracketless form
-with the same first name can coexist (the bracketless form is also matched to a call, consuming
-only the first term; the call-form — the whole call).</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    @@ macro @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Macro without arguments</span>
-</span></span><span style="display:flex;"><span>    @@ macro <span style="color:#000">$value</span> @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#ce5c00;font-weight:bold">(</span>@<span style="color:#000">$value</span><span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Macro with an additional pattern term (different arity)</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    macro<span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># OK -&gt; term;          (the arity-1 form)</span>
-</span></span><span style="display:flex;"><span>    macro 42<span style="color:#000;font-weight:bold">;</span>     <span style="color:#8f5902;font-style:italic"># OK -&gt; term(42);      (the arity-2 form, longest-match)</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># But </span>
-</span></span><span style="display:flex;"><span>    @@ call<span style="color:#ce5c00;font-weight:bold">()</span> @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#ce5c00;font-weight:bold">()</span><span style="color:#000;font-weight:bold">;</span> 
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    call<span style="color:#ce5c00;font-weight:bold">()</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># OK -&gt; term();</span>
-</span></span><span style="display:flex;"><span>    call<span style="color:#000;font-weight:bold">;</span>   <span style="color:#8f5902;font-style:italic"># OK -&gt; term;  (the bracketless form `call`, if it is defined)</span>
-</span></span></code></pre></div><p>If arguments are specified when defining a macro, the place for inserting them in the macro body
-is written as the name of a local variable preceded by the character &ldquo;<strong>@</strong>&rdquo;, i.e. <strong>@$arg</strong>.</p>
-<p>The place for inserting the number of actually passed arguments is marked by the lexeme &ldquo;<strong>@$#</strong>&rdquo;.
-If the passed arguments need to be inserted as a dictionary, the place for insertion is marked by the lexeme &ldquo;<strong>@$*</strong>&rdquo;.</p>
-<p>If a macro accepts an arbitrary number of arguments (the macro arguments end with an ellipsis),
-then the place for inserting them into the macro body is marked by the lexeme &ldquo;<strong>@$&hellip;</strong>&rdquo;.</p>
-<p>By analogy with the C/C++ preprocessor, to join two lexemes into one in the macro body, the operator &ldquo;<strong>@##</strong>&rdquo; is used,
-and to convert a lexeme into a text string, the operators <strong>@#</strong>, <strong>@#&quot;</strong> or <strong>@#&rsquo;</strong> are used, for example
-<code>@@macro($arg)@@ := @@ func_ @## @$arg( @#&quot; arg ) @;</code>, then the call <code>macro(name);</code> will be transformed into <code>func_name (&quot;name&quot;);</code></p>
-<p>Examples of using macros:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Ordinary macros (the macro body is a valid expression)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000">macro</span> <span style="color:#ce5c00;font-weight:bold">@@</span>        <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">replace</span><span style="color:#000;font-weight:bold">();</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000">macro2</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>  <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#000">call</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">);</span> <span style="color:#000">call</span><span style="color:#000;font-weight:bold">()};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Macro bodies from a sequence of lexemes</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">if</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>    <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">[</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># The expression may be incomplete</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">elif</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>  <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">,[</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">else</span> <span style="color:#ce5c00;font-weight:bold">@@</span>       <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">,[</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span> 
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Writing a conditional statement using</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># the macros defined above</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@if</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#000">condition</span> <span style="color:#000;font-weight:bold">){</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@elif</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#000">condition2</span> <span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@else</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>For example, the same logic &ldquo;loop up to 5&rdquo; — in two forms:</p>
+	<p>Macros in <strong>TrustLang</strong> are a <strong>syntactic extension</strong> (DSL) mechanism, not a type-level
+metaprogramming one. Macros are expanded before the AST and the type system are built, so they do
+not see data types, are not checked by the type system and cannot choose an implementation by type.</p>
+<p>A macro is one or more consecutive terms that are replaced by another term or by a whole
+syntactic construct (a sequence of lexemes) and act as specialised regular expressions for
+searching and replacing sequences of terms.</p>
+<h3 id="definition">Defining macros<a class="td-heading-self-link" href="#definition" aria-label="Heading self-link"></a></h3><p>A macro definition consists of three parts:
+<strong><code>@@</code> <macro name> <body marker> <macro body> <code>@@@@</code> ;</strong>, where the body marker is <code>@@</code>
+(a sequence of terms) or <code>@@@</code> (a text string), and <code>@@@@</code> is the universal terminator.</p>
+<p>A macro name may contain one or more lexemes (terms), where the first name must be symbolic.</p>
+<p>The macro body may be a valid language expression, a sequence of lexemes (enclosed in double
+&ldquo;at&rdquo; signs <strong>&quot;@@&quot;</strong>, i.e. <strong><code>@@ lexeme1 lexeme2 @@</code></strong>) or a plain text string (which must be given between
+triple &ldquo;at&rdquo; signs <strong>&quot;@@@&quot;</strong>, i.e. <strong><code>@@@ text string @@@@</code></strong>).</p>
+<p>Macros have <strong>file scope</strong>. Macros defined in an imported file are local to it and after the
+import completes are <strong>not visible</strong> to the importer. Macros of the calling file defined <strong>before</strong> the import statement
+are visible in the imported file (it inherits the macro scopes already open).
+Therefore shadowing of local and global variables during <a href="/en/docs/syntax/naming/">name resolution</a>
+is possible only within the visible macro scope.</p>
+<p>After the first term a macro name may contain one or more patterns (matching templates).
+A <em>pattern</em> is a term that, when matching a sequence of lexemes against a macro identifier,
+can be replaced by any other single term (i.e. it is in fact matching against the given pattern).</p>
+<h3 id="args">Macro arguments and their expansion<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>Macros can be defined both with arguments (parameters in parentheses) and without them.
+If a macro was defined with arguments, they are checked by the macro processor when the macro is defined and expanded.
+If a macro was defined without arguments, <em>their presence is ignored by the macro processor</em>.</p>
+<p>The <strong>first term of a macro name is the key of a macro <em>group</em></strong>: one group may contain <strong>many
+macros with the same first name but a different arity</strong> (a different number/set of extra
+terms), for example <code>break</code>, <code>break $label</code>, <code>break $a $b</code>.</p>
+<p>On expansion the <strong>longest (most specific)</strong> macro of the group is chosen — the one that consumes
+the most terms of the input buffer.</p>
+<p>Macros with parenthesised arguments and without them are different signatures too: the call form and the
+parenthesis-less form with one first name can coexist (the parenthesis-less form also matches a call,
+consuming only the first term; the call form matches the whole call).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    @@ macro @@ term @@@@; # Macro without arguments
+    @@ macro $value @@ term(@$value) @@@@; # Macro with an extra pattern term (different arity)
+
+    @macro;        # OK -&gt; term();        (arity 1 form)
+    @macro 42;     # OK -&gt; term(42);      (arity 2 form, longest-match)
+</code></pre><p>If arguments were given in the macro definition, the place for inserting them into the macro body
+is written as a local variable name preceded by the <strong>&quot;@&quot;</strong> character, i.e. <strong>@$arg</strong>.</p>
+<p>The place for inserting the number of arguments actually passed is marked by the lexeme <strong>&quot;@$#&quot;</strong>.
+If the passed arguments are to be inserted as a dictionary, the insertion place is marked by the lexeme <strong>&quot;@$*&quot;</strong>.</p>
+<p>If a macro accepts an arbitrary number of arguments (the macro arguments are terminated by an ellipsis),
+their insertion place in the macro body is marked by the lexeme <strong>&quot;@$&hellip;&quot;</strong>.</p>
+<p>By analogy with the C/C++ preprocessor, the <strong>&quot;@##&quot;</strong> operator is used to paste two lexemes into one in the macro body,
+and the <strong>@#</strong>, <strong>@#&quot;</strong> or <strong>@#&rsquo;</strong> operators convert a lexeme into a text string, for example,
+<code>@@ macro($arg) @@ func_ @## @$arg( @#&quot; arg ) @@@@;</code>, then the call <code>macro(name);</code> is transformed into <code>func_name (&quot;name&quot;);</code></p>
+<p>Macro usage examples:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    # Macros with a sequence-of-terms body
+    @@ macro @@        replace @@@@;
+    @@ macro2(arg) @@  { call(@$arg); call()} @@@@;
+
+    # The macro body may be an incomplete expression
+    @@ if(...) @@    [ @$... ]--&gt; @@@@;
+    @@ elif(...) @@  ,[ @$... ]--&gt; @@@@;
+    @@ else @@       ,[...]--&gt; @@@@;
+
+    # The conditional statement written using
+    # the macros defined above
+    if( condition ){
+        ...
+    } elif( condition2 ) {
+        ...
+    } else {
+        ...
+    };
+</code></pre><p>For example, the same &ldquo;loop up to 5&rdquo; logic in two forms:</p>
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
 <tr><td><pre><code>count := 1;
-@while( true ) {
-    @if( count &gt; 5 ) {
-        @return 42;
+while( true ) {
+    if( count &gt; 5 ) {
+        return 42;
     };
     count += 1;
 };</code></pre></td><td><pre><code>count := 1;
 [ 1 ] &lt;-&gt; {
     [ count &gt; 5 ] --&gt; {
-        -- 42 --;
+        %| 42 |%;
     };
     count += 1;
 };
 </code></pre></td></tr>
 </table>
-<h3 id="compiler-debug-output-__debug__-__debug_scope__">Compiler debug output (<code>@__DEBUG__</code>, <code>@__DEBUG_SCOPE__</code>)<a class="td-heading-self-link" href="#compiler-debug-output-__debug__-__debug_scope__" aria-label="Heading self-link"></a></h3><p>Built-in system macros for debugging <strong>the compiler itself</strong> (they work only in a debug build
-of the compiler; in a release build the call produces no output and is accompanied by a warning). Both macros
-do not generate code — the analyzer applies the effect and removes the marker.</p>
+<h3 id="keywords">Keywords<a class="td-heading-self-link" href="#keywords" aria-label="Heading self-link"></a></h3><p>Keywords are macros from the <code>keywords</code> list in the file <code>stdlib/core/dsl.src</code>,
+which can be printed as a reference with <code>trustc -Whelp-keywords</code>.</p>
+<h2 id="platform">Platform macros and conditional compilation<a class="td-heading-self-link" href="#platform" aria-label="Heading self-link"></a></h2><p>For different target systems the compiler provides predefined macros
+to control conditional compilation:</p>
 <ul>
-<li><code>@__DEBUG__(&lt;masks&gt;)</code> — controls the <strong>filter</strong> of messages that the compiler creates through
-<code>TRUST_DEBUG</code>; <code>@__DEBUG__()</code> — disable. The application of the filter is <strong>duplicated in the output itself</strong> as an echo
-(<code>@__DEBUG__: debug messages ENABLED, filter='…'</code> / <code>DISABLED (empty filter)</code>) — so it is visible that the filtering
-parameters were applied/changed/disabled. The echo and the filter do not affect the state dump.</li>
-<li><code>@__DEBUG_SCOPE__([&lt;name masks&gt;...] [, key=value...])</code> — prints the <strong>current state of the
-analyzer</strong> at this point (regardless of the <code>@__DEBUG__</code> filter). Positional arguments — only
-a <strong>name filter</strong> (masks comma-separated); an <strong>empty call <code>@__DEBUG_SCOPE__()</code> prints the full dump</strong>.
-Named options (values without quotes): <code>level=current|all</code>, <code>types=on|off</code>, <code>max=&lt;N&gt;</code>, <code>count=only</code>.</li>
+<li><code>@_TARGET_TRIPLE_</code> — the triple of the target system;</li>
+<li><code>@_TARGET_OS_</code> — the operating system <code>windows | linux | darwin</code>;</li>
+<li><code>@_TARGET_ARCH_</code> — the architecture (the first component of the triple).</li>
 </ul>
-<p><strong>Prefixes of output lines</strong> (each line): for <code>TRUST_DEBUG</code> messages — <code>.../file:line</code> of the <strong>call
-site in the compiler</strong>; for the output of <code>@__DEBUG__</code>/<code>@__DEBUG_SCOPE__</code> — <code>.../file:line</code> of <strong>the
-macro itself</strong> in the <code>.src</code>. Directories in the path are replaced with an ellipsis (<code>.../file.src:12: </code>).</p>
-<p>Named options are checked <strong>when the macro is parsed</strong>: for an unknown name/value, a
-diagnostic is issued with the full list of supported options and allowed values.</p>
-<p>Filtering of messages is mandatory: without a specified <code>@__DEBUG__</code> filter, <code>TRUST_DEBUG</code> messages are not
-printed. You can filter by a keyword, by a component, by a file and by a compiler path.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@__DEBUG__(&#34;scope,resolve&#34;);        # enable TRUST_DEBUG messages by these keywords
-x := 1;
-@__DEBUG_SCOPE__();                                        # full dump of the analyzer state
-@__DEBUG_SCOPE__(&#34;x*&#34;, level=all, types=on, max=10);       # with a name filter and options
-@__DEBUG__();                       # disable messages (does not affect the dump)
-</code></pre><p>Output (a fragment): <code>prog.src:1: @__DEBUG__: debug messages ENABLED, filter='scope,resolve'</code>,
-<code>src/semantic/name_resolution.cpp:129: enter FuncDecl depth=3</code>,
-<code>prog.src:3: scope: depth=2 names=1</code>, <code>prog.src:3:   [1] ModuleDecl \</code>prog.src`: x`.</p>
-<h3 id="keyword-syntax-dsl-the-familiar-keyword-based-syntax">Keyword syntax (DSL): the familiar keyword-based syntax<a class="td-heading-self-link" href="#keyword-syntax-dsl-the-familiar-keyword-based-syntax" aria-label="Heading self-link"></a></h3><h3 id="peculiarities-of-associative-memory">Peculiarities of associative memory<a class="td-heading-self-link" href="#peculiarities-of-associative-memory" aria-label="Heading self-link"></a></h3><p>The <em>TrustLang</em> syntax is based on strict rules without using keywords,
-and however logical it may look, association by keywords is recalled much more easily, for example <strong>if</strong>,
-than the combination <em>minus minus right angle bracket</em> <strong>&ndash;&gt;</strong>.
-Because of this, it makes sense to use not the &ldquo;pure&rdquo; base syntax, but a more familiar dialect using keywords.</p>
-<p><em>TrustLang</em> already contains a set of macros that extend the rule-based base syntax of <em>TrustLang</em>
-with a set of predefined keywords, as in classic programming languages,
-which can be adapted or supplemented for your own domain.</p>
-<h2 id="mnemonic-commands-func">Mnemonic commands (<code>@func</code>)<a class="td-heading-self-link" href="#mnemonic-commands-func" aria-label="Heading self-link"></a></h2><p>To avoid having to remember grammar rules and special characters, some DSL macros are designed as
-<strong>mnemonic commands</strong> — macro commands with a convenient name instead of combinations of special characters.</p>
-<p>The <code>@func</code> command — defining a function without needing to remember the operator <code>:=</code>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@func myfn ( a:Int32 ) { @print(&#39;{}&#39;, a); };
-@func add ( a:Int32, b:Int32 ): Int32 { @return a + b; };
-# → void myfn(int32_t a);  int32_t add(int32_t a, int32_t b);
-</code></pre><ul>
-<li><code>@func &lt;name&gt; ( &lt;arguments&gt; ) { &lt;body&gt; }</code> — a function definition (Void). It expands into
-<code>&lt;name&gt;( &lt;arguments&gt; ) := { &lt;body&gt; }</code>.</li>
-<li><code>@func &lt;name&gt; ( &lt;arguments&gt; ): &lt;type&gt; { &lt;body&gt; }</code> — a function definition with a return type.
-It expands into <code>&lt;name&gt;( &lt;arguments&gt; ): &lt;type&gt; := { &lt;body&gt; }</code>. <code>&lt;type&gt;</code> can be composite
-(for example <code>Tuple(Int32, Int32)</code>).</li>
-</ul>
-<blockquote>
-<p><strong>Note:</strong> the name <code>func</code> is reserved by DSL (like <code>main</code>, <code>module</code>, <code>return</code>, <code>if</code>, etc.),
-therefore do not use it as the name of a function/variable.</p>
-</blockquote>
-<h3 id="constants">Constants<a class="td-heading-self-link" href="#constants" aria-label="Heading self-link"></a></h3><ul>
-<li><em>@true</em> — 1:Bool</li>
-<li><em>@yes</em> — 1:Bool</li>
-<li><em>@false</em> — 0:Bool</li>
-<li><em>@no</em> — 0:Bool</li>
-</ul>
-<h3 id="operators">Operators<a class="td-heading-self-link" href="#operators" aria-label="Heading self-link"></a></h3><ul>
-<li>
-<p><em>@if(&hellip;)</em> — The first conditional operator</p>
-</li>
-<li>
-<p><em>@elif(&hellip;)</em> — The second and all subsequent conditional operators</p>
-</li>
-<li>
-<p><em>@else</em> — The <em>otherwise</em> operator</p>
-</li>
-<li>
-<p><em>@while(&hellip;)</em> — The precondition loop operator</p>
-</li>
-<li>
-<p><em>@dowhile(&hellip;)</em> — The postcondition loop operator</p>
-</li>
-<li>
-<p><em>@loop</em> — The infinite loop operator</p>
-</li>
-<li>
-<p><em>@break [label]</em> — Exit from the nearest loop or from the named block <code>label</code> (one identifier, without <code>::</code>). Without a label: <code>@break;</code></p>
-</li>
-<li>
-<p><em>@continue [label]</em> — Jump to the beginning of the nearest loop or the named block <code>label</code> (one identifier, without <code>::</code>). Without a label: <code>@continue;</code></p>
-</li>
-<li>
-<p><em>@return [value]</em> — Exit from the current function (an analog of break by the function name <code>@__FUNCTION__</code>). Void form: <code>@return;</code>. With a value: <code>@return &lt;value&gt;;</code> (one rvalue: a name, literal, string, call or dictionary <code>(a, b,)</code> in parentheses)</p>
-</li>
-<li>
-<p><em>@match( &hellip; )</em> — The expression evaluation operator</p>
-</li>
-<li>
-<p><em>@case( &hellip; )</em> — The pattern comparison operator</p>
-</li>
-<li>
-<p><em>@default</em> — The default selection operator</p>
-</li>
-</ul>
-<h2 id="built-in-functions-and-checks">Built-in functions and checks<a class="td-heading-self-link" href="#built-in-functions-and-checks" aria-label="Heading self-link"></a></h2><ul>
-<li><em>@assert( cond )</em> — Evaluate the expression and check it for truth at runtime</li>
-<li><em>@assert( cond, &lsquo;fmt&rsquo;, args&hellip; )</em> — A check with a message: on failure, instead of the condition text, <code>std::format(fmt, args...)</code> is output (the format string is a narrow literal <code>'...'</code>)</li>
-<li><em>@verify( cond )</em> — Evaluate the expression and check it for truth at runtime; unlike <code>@assert</code>, the condition is evaluated even when checks are disabled</li>
-<li><em>@verify( cond, &lsquo;fmt&rsquo;, args&hellip; )</em> — The same, but with a format message on failure</li>
-</ul>
-<p><em>If you run the compiler with the flag <code>-Wno-assert</code>, then the runtime checks of <code>@assert</code> are removed from the program text,
-while the computations inside <code>@verify</code> are performed, but their result is ignored.</em></p>
-<p><a id="check-area"></a></p>
-<h2 id="predefined-macros">Predefined macros<a class="td-heading-self-link" href="#predefined-macros" aria-label="Heading self-link"></a></h2><p>During the operation of the <em>TrustLang</em> parser, several reserved macros are automatically formed,
-some of which correspond to the C/C++ preprocessor macros.
-These predefined macros can be used as ordinary constants.</p>
+<p>Choosing one of N branches is the pragma <code>@_OPTION_SWITCH_(@_TARGET_OS_, &lt;label&gt;, &lt;branch&gt;, ..., _, &lt;default&gt;)</code>.
+Branches are given as &ldquo;raw sequences of characters&rdquo; in double back quotes (<code> </code>&hellip;<code> </code>); the label <code>_</code> is
+the default branch, and unchosen branches do not get into the program.</p>
+<p>Boolean features are checked with <code>@_OPTION_TRUE_</code>/<code>@_OPTION_FALSE_</code>/<code>@_OPTION_IIF_</code>. Low-level platform code
+(<code>dlopen</code>/<code>LoadLibraryW</code>, encodings, allocators) stays in native C++ behind a stable header.</p>
+<p>For conditional compilation you can check feature flags that are switched on/off by <code>-f&lt;flag&gt;</code>/<code>-fno-&lt;flag&gt;</code> or
+<code>-W&lt;flag&gt;</code>/<code>-Wno-&lt;flag&gt;</code>.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): StrChar :=
+    @_OPTION_SWITCH_(@_TARGET_OS_,
+        &#34;windows&#34;, ``{ return &#34;win&#34;; }``,
+        &#34;linux&#34;,   ``{ return &#34;lin&#34;; }``,
+        _,         ``{ return &#34;other&#34;; }``);
 
+# Selection by the FEATURE flag `assert`, switched on by `-Wassert`.
+buildKind(): StrChar :=
+    @_OPTION_IIF_(&#34;assert&#34;, ``{ return &#34;checked&#34;; }``, ``{ return &#34;fast&#34;; }``);
+</code></pre>
 	
 </div>
 

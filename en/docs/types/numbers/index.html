@@ -20,32 +20,36 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Numbers and tensors | TrustLang</title>
-<meta name="description" content="Numeric types are simple (scalar) data types of TrustLang. The basics of typing are described on the page Type system, while arrays, ranges and (in perspective) tensors — in the section Ranges, arrays and tensors.
-IntegersThe names of integer types correspond to their bit width: :Int8, :Int16, :Int32, :Int64. An integer literal gets the minimum signed type into which its value fits (for example, 5 → :Int8), and a value that does not fit into :Int64 becomes :BigInteger. The type of a literal can be set by the explicit annotation literal :Type (for example, 1 :Bool, 255 :Int16) — when leaving the type range, a compilation error occurs, not a silent overflow.">
+<meta name="description" content="IntegersInteger type names match their bit width: :Int8, :Int16, :Int32, :Int64. During type inference an integer literal gets the smallest signed type that fits its value (for example 5 → :Int8), and a value that does not fit :Int64 becomes :BigInteger.
+The literal type can be set by an explicit annotation literal :Type (for example 1 :Bool, 255 :Int16) — an out-of-range value is a compilation error.
+For interoperability with native C&#43;&#43; code the integer types have unsigned synonyms (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
 <meta property="og:url" content="https://trust-lang.net/en/docs/types/numbers/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Numbers and tensors">
-	<meta property="og:description" content="Numeric types are simple (scalar) data types of TrustLang. The basics of typing are described on the page Type system, while arrays, ranges and (in perspective) tensors — in the section Ranges, arrays and tensors.
-IntegersThe names of integer types correspond to their bit width: :Int8, :Int16, :Int32, :Int64. An integer literal gets the minimum signed type into which its value fits (for example, 5 → :Int8), and a value that does not fit into :Int64 becomes :BigInteger. The type of a literal can be set by the explicit annotation literal :Type (for example, 1 :Bool, 255 :Int16) — when leaving the type range, a compilation error occurs, not a silent overflow.">
+	<meta property="og:description" content="IntegersInteger type names match their bit width: :Int8, :Int16, :Int32, :Int64. During type inference an integer literal gets the smallest signed type that fits its value (for example 5 → :Int8), and a value that does not fit :Int64 becomes :BigInteger.
+The literal type can be set by an explicit annotation literal :Type (for example 1 :Bool, 255 :Int16) — an out-of-range value is a compilation error.
+For interoperability with native C&#43;&#43; code the integer types have unsigned synonyms (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Types">
 		<meta property="article:tag" content="Numbers">
 
 	<meta itemprop="name" content="Numbers and tensors">
-	<meta itemprop="description" content="Numeric types are simple (scalar) data types of TrustLang. The basics of typing are described on the page Type system, while arrays, ranges and (in perspective) tensors — in the section Ranges, arrays and tensors.
-IntegersThe names of integer types correspond to their bit width: :Int8, :Int16, :Int32, :Int64. An integer literal gets the minimum signed type into which its value fits (for example, 5 → :Int8), and a value that does not fit into :Int64 becomes :BigInteger. The type of a literal can be set by the explicit annotation literal :Type (for example, 1 :Bool, 255 :Int16) — when leaving the type range, a compilation error occurs, not a silent overflow.">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="661">
+	<meta itemprop="description" content="IntegersInteger type names match their bit width: :Int8, :Int16, :Int32, :Int64. During type inference an integer literal gets the smallest signed type that fits its value (for example 5 → :Int8), and a value that does not fit :Int64 becomes :BigInteger.
+The literal type can be set by an explicit annotation literal :Type (for example 1 :Bool, 255 :Int16) — an out-of-range value is a compilation error.
+For interoperability with native C&#43;&#43; code the integer types have unsigned synonyms (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="517">
 	<meta itemprop="keywords" content="Types,Numbers">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Numbers and tensors">
-	<meta name="twitter:description" content="Numeric types are simple (scalar) data types of TrustLang. The basics of typing are described on the page Type system, while arrays, ranges and (in perspective) tensors — in the section Ranges, arrays and tensors.
-IntegersThe names of integer types correspond to their bit width: :Int8, :Int16, :Int32, :Int64. An integer literal gets the minimum signed type into which its value fits (for example, 5 → :Int8), and a value that does not fit into :Int64 becomes :BigInteger. The type of a literal can be set by the explicit annotation literal :Type (for example, 1 :Bool, 255 :Int16) — when leaving the type range, a compilation error occurs, not a silent overflow.">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="IntegersInteger type names match their bit width: :Int8, :Int16, :Int32, :Int64. During type inference an integer literal gets the smallest signed type that fits its value (for example 5 → :Int8), and a value that does not fit :Int64 becomes :BigInteger.
+The literal type can be set by an explicit annotation literal :Type (for example 1 :Bool, 255 :Int16) — an out-of-range value is a compilation error.
+For interoperability with native C&#43;&#43; code the integer types have unsigned synonyms (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -94,7 +98,7 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -118,7 +122,7 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -150,11 +154,19 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxnaming-li">
   <input type="checkbox" id="m-endocssyntaxnaming-check"/>
-  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming of objects</span></a></label>
+  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming objects</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxcomments-li">
+  <input type="checkbox" id="m-endocssyntaxcomments-check"/>
+  <label for="m-endocssyntaxcomments-check"><a href="/en/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxcomments"><span class="">Comments and documentation</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxmacros-li">
   <input type="checkbox" id="m-endocssyntaxmacros-check"/>
   <label for="m-endocssyntaxmacros-check"><a href="/en/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxmacros"><span class="">Macros and DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxreflection-li">
+  <input type="checkbox" id="m-endocssyntaxreflection-check"/>
+  <label for="m-endocssyntaxreflection-check"><a href="/en/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxreflection"><span class="">Compiler builtins and reflection</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxhierarchy-li">
   <input type="checkbox" id="m-endocssyntaxhierarchy-check"/>
@@ -185,19 +197,27 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesclass-li">
   <input type="checkbox" id="m-endocstypesclass-check"/>
-  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes</span></a></label>
+  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes and structures</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesfuncs-li">
   <input type="checkbox" id="m-endocstypesfuncs-check"/>
   <label for="m-endocstypesfuncs-check"><a href="/en/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesfuncs"><span class="">Functions</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesconstraints-li">
+  <input type="checkbox" id="m-endocstypesconstraints-check"/>
+  <label for="m-endocstypesconstraints-check"><a href="/en/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesconstraints"><span class="">Type operations</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesnative-li">
   <input type="checkbox" id="m-endocstypesnative-check"/>
-  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types</span></a></label>
+  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types and C&#43;&#43; integration</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypescontainers-li">
-  <input type="checkbox" id="m-endocstypescontainers-check"/>
-  <label for="m-endocstypescontainers-check"><a href="/en/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypescontainers"><span class="">Ranges, arrays and tensors</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
+  <input type="checkbox" id="m-endocstypesoptional-check"/>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
+  <input type="checkbox" id="m-endocstypesgenerics-check"/>
+  <label for="m-endocstypesgenerics-check"><a href="/en/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesgenerics"><span class="">Generic programming</span></a></label>
   
 </li>
   </ul>
@@ -208,7 +228,7 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
   <ul class="ul-2 foldable">
     <li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorscreate-li">
   <input type="checkbox" id="m-endocsoperatorscreate-check"/>
-  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Creating objects and assignment</span></a></label>
+  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Object creation and assignment</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorsoperators-li">
   <input type="checkbox" id="m-endocsoperatorsoperators-check"/>
@@ -224,7 +244,7 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorserrors-li">
   <input type="checkbox" id="m-endocsoperatorserrors-check"/>
-  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, interrupts and error handling</span></a></label>
+  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, throwing and handling exceptions</span></a></label>
   
 </li>
   </ul>
@@ -241,15 +261,15 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
   <input type="checkbox" id="m-endocssafetystack_check-check"/>
   <label for="m-endocssafetystack_check-check"><a href="/en/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetystack_check"><span class="">Stack overflow protection (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssafetydependent-li">
+  <input type="checkbox" id="m-endocssafetydependent-check"/>
+  <label for="m-endocssafetydependent-check"><a href="/en/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetydependent"><span class="">Pointer invalidation</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssandbox-li">
   <input type="checkbox" id="m-endocssandbox-check"/>
   <label for="m-endocssandbox-check"><a href="/en/docs/sandbox/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssandbox"><span class="">Playground</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsstatus-li">
-  <input type="checkbox" id="m-endocsstatus-check"/>
-  <label for="m-endocsstatus-check"><a href="/en/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsstatus"><span class="">Status and plans</span></a></label>
   
 </li>
   </ul>
@@ -271,16 +291,15 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
     <li><a href="#integers">Integers</a>
       <ul>
         <li><a href="#overflow">Integer overflow control</a></li>
-        <li><a href="#bool">Boolean type</a></li>
+        <li><a href="#bool">Logical type</a></li>
       </ul>
     </li>
-    <li><a href="#floating-point-numbers">Floating-point numbers</a></li>
-    <li><a href="#rational">Rational numbers and arbitrary precision</a>
+    <li><a href="#float">Floating-point numbers</a></li>
+    <li><a href="#rational">Long and rational numbers with arbitrary precision</a>
       <ul>
         <li><a href="#bigint-display">Displaying long numbers</a></li>
       </ul>
     </li>
-    <li><a href="#see-also">See also</a></li>
   </ul>
 </nav>
       </div>
@@ -291,17 +310,20 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -310,10 +332,12 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -321,19 +345,20 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -341,15 +366,6 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>The site sections are under development.</strong></p>
-  <p>The materials may be incomplete or contain errors.
-  The site content will be synchronized with the implementation in the next release,
-  while the current version (0.6.0) is intended for syntax prototyping and for creating the <a href="/en/playground/">playground</a>.</p>
-</div>
-
-
 
             
   
@@ -377,60 +393,45 @@ IntegersThe names of integer types correspond to their bit width: :Int8, :Int16,
 </div>
 
   </header>
-	<p>Numeric types are simple (scalar) data types of <em>TrustLang</em>. The basics of typing are described on the page
-<a href="type_system/">Type system</a>, while arrays, ranges and (in perspective) tensors — in the section
-<a href="/en/docs/types/containers/">Ranges, arrays and tensors</a>.</p>
-<h2 id="integers">Integers<a class="td-heading-self-link" href="#integers" aria-label="Heading self-link"></a></h2><p>The names of integer types correspond to their bit width: <code>:Int8</code>, <code>:Int16</code>, <code>:Int32</code>, <code>:Int64</code>.
-An integer literal gets the minimum signed type into which its value fits
-(for example, <code>5</code> → <code>:Int8</code>), and a value that does not fit into <code>:Int64</code> becomes <code>:BigInteger</code>.
-The type of a literal can be set by the explicit annotation <code>literal :Type</code> (for example, <code>1 :Bool</code>, <code>255 :Int16</code>) —
-when leaving the type range, a compilation error occurs, not a silent overflow.</p>
-<p>For interaction with native C++ code, integers have unsigned synonyms
-(<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:UInt16</code>/<code>:UInt32</code>/<code>:UInt64</code>, &hellip;), which are used when calling
-<a href="/en/docs/types/native/">native functions</a>. In arithmetic, signed types are preferred — this way the classic problems of
-unsigned arithmetic are avoided (for example, a subtraction yielding a huge &ldquo;negative&rdquo;
+	<h2 id="integers">Integers<a class="td-heading-self-link" href="#integers" aria-label="Heading self-link"></a></h2><p>Integer type names match their bit width: <code>:Int8</code>, <code>:Int16</code>, <code>:Int32</code>, <code>:Int64</code>.
+During type inference an integer literal gets the smallest signed type that fits its value
+(for example <code>5</code> → <code>:Int8</code>), and a value that does not fit <code>:Int64</code> becomes <code>:BigInteger</code>.</p>
+<p>The literal type can be set by an explicit annotation <code>literal :Type</code> (for example <code>1 :Bool</code>, <code>255 :Int16</code>) —
+an out-of-range value is a compilation error.</p>
+<p>For interoperability with native C++ code the integer types have unsigned synonyms
+(<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:UInt16</code>/<code>:UInt32</code>/<code>:UInt64</code>, &hellip;), used when calling
+<a href="/en/docs/types/native/">native functions</a>. In arithmetic, signed types are preferable — this avoids
+the classic problems of unsigned arithmetic (for example subtraction producing a huge &ldquo;negative&rdquo;
 value).</p>
-<h3 id="overflow">Integer overflow control<a class="td-heading-self-link" href="#overflow" aria-label="Heading self-link"></a></h3><p>Arithmetic of signed machine integers (<code>+</code>, <code>-</code>, <code>*</code> and the compound <code>+=</code>, <code>-=</code>, <code>*=</code>) is controlled for
-overflow: the result of the operation is checked by the built-in function <code>__builtin_*_overflow</code>, and on
-overflow a <strong>program exception <code>trust::IntMinus</code></strong> is thrown (caught by the trust block
-<code>{- ... -}</code> and the <code>try</code> construct), rather than undefined behavior (UB), as in C++.
-The exception message contains the source code location in the format <code>file:line:</code> (as with <code>@assert</code>),
-for example <code>rational.src:8: integer overflow in '*='</code>.</p>
-<p>The option <code>-foverflow-check</code> / <code>-fno-overflow-check</code> (enabled by default) controls the checking.
-Only <strong>signed</strong> machine integers are checked (<code>:Int8</code>…<code>:Int64</code>); unsigned types by
-definition wrap, <code>:BigInteger</code>/<code>:Rational</code> have arbitrary precision, and <code>/</code>,
-<code>//</code>, <code>%</code> and bitwise operations do not overflow and are not checked.</p>
-<p>Additionally, <strong>unary minus</strong> is controlled (<code>-x</code>: overflow at <code>-INT_MIN</code>) and
-<strong>integer division</strong> <code>//</code>/<code>//=</code> — safeguards against division by zero and against <code>INT64_MIN / -1</code>
-(undefined behavior in C++). All violations also lead to a catchable <code>trust::IntMinus</code>.</p>
-<h3 id="bool">Boolean type<a class="td-heading-self-link" href="#bool" aria-label="Heading self-link"></a></h3><p>The boolean type <code>:Bool</code> accepts only the values <code>0</code> or <code>1</code> (<code>false</code>/<code>true</code>). It is singled out into a separate
-category (the values <code>@true</code>/<code>@false</code> in DSL are <code>1 :Bool</code>/<code>0 :Bool</code>) and, depending on the operation, can
-behave as an integer. An explicit <code>0 :Bool</code>/<code>1 :Bool</code> annotation creates exactly a logical value.</p>
-<h2 id="floating-point-numbers">Floating-point numbers<a class="td-heading-self-link" href="#floating-point-numbers" aria-label="Heading self-link"></a></h2><p>Floating-point types correspond to the bit width: <code>:Float16</code>, <code>:Float32</code>, <code>:Float64</code> (synonyms
-<code>:Single</code>, <code>:Double</code>). The digits of a number can be separated by an underscore for readability: <code>10_000</code>.</p>
-<h2 id="rational">Rational numbers and arbitrary precision<a class="td-heading-self-link" href="#rational" aria-label="Heading self-link"></a></h2><p>For calculations with unlimited precision, <strong>rational numbers</strong> are used: it is the fraction
-\( \frac{m}{n} \), where the numerator <em>m</em> is an integer and the denominator <em>n</em> is a natural number (greater than zero).
-The backslash is used as the fraction separator: <code>1\1</code> — one, <code>-55\3</code> — the fraction
-\( \frac{-55}{3} \). The arithmetic of rational numbers is built on <code>:BigInteger</code> (GMP) and does not lose precision;
-mixing with floating-point numbers requires an explicit conversion.</p>
-<h3 id="bigint-display">Displaying long numbers<a class="td-heading-self-link" href="#bigint-display" aria-label="Heading self-link"></a></h3><p>The full value of a number of arbitrary precision can be very long. For <strong>display</strong> (in logs,
-reports, diagnostics), <code>:BigInteger</code> has the method <code>display(L)</code>, which returns a string of the form
-<code>head...tail (N)</code>, where <code>L</code> is the number of digits at the beginning and end, and <code>N</code> is the total number of decimal digits:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">x</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">BigInteger</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">123456789012345678901234567890</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">x</span><span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">display</span><span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">));</span>   <span style="color:#8f5902;font-style:italic"># 123...890 (30)</span>
-</span></span></code></pre></div><p>If there are few digits (<code>N &lt;= 2L + 1</code>), the full number is returned. The sign is output in front, and <code>N</code>
-counts digits without taking the sign into account.</p>
-<p>The method <code>display(L)</code> is intended <strong>only for display</strong>: its result is a string from which the exact value of the number cannot be
-recovered (it is not a round-trip representation). The exact decimal
-representation is given by the ordinary output of the value (<code>{}</code> in the format string).</p>
-<p>A similar method also exists for rational numbers <code>:Rational</code>: <code>display(L)</code> shortens <strong>each</strong>
-component of the fraction independently (the numerator and the denominator are <code>:BigInteger</code>), for example
+<h3 id="overflow">Integer overflow control<a class="td-heading-self-link" href="#overflow" aria-label="Heading self-link"></a></h3><p>Arithmetic of signed machine integers (<code>+</code>, <code>-</code>, <code>*</code> and compound <code>+=</code>, <code>-=</code>, <code>*=</code>) is checked for
+overflow: the operation result is checked by the built-in function <code>__builtin_*_overflow</code>, and on
+overflow a <strong>software exception</strong> is thrown instead of undefined behaviour (UB), as in C++.
+The option <code>-foverflow-check</code> / <code>-fno-overflow-check</code> (on by default) controls the overflow check.
+Only <strong>signed</strong> machine integers are checked (<code>:Int8</code>…<code>:Int64</code>).</p>
+<h3 id="bool">Logical type<a class="td-heading-self-link" href="#bool" aria-label="Heading self-link"></a></h3><p>The logical type <code>:Bool</code> accepts only the values <code>0</code> or <code>1</code> (<code>false</code>/<code>true</code>). It is set apart into a separate
+category: the DSL macros <code>true</code>/<code>false</code>/<code>yes</code>/<code>no</code> expand into <code>(1:Bool)</code>/<code>(0:Bool)</code>.
+<code>:Bool</code> is <strong>comparable</strong> with numbers (the numeric category <code>kArithmetics</code>), but <strong>does not take part in numeric arithmetic</strong>:
+<code>+ - *</code>, compound <code>+= …</code> and <code>++</code>/<code>--</code> over <code>Bool</code> are a compilation error (an explicit integer type or an explicit conversion is needed).</p>
+<h2 id="float">Floating-point numbers<a class="td-heading-self-link" href="#float" aria-label="Heading self-link"></a></h2><p>Floating-point types match their bit width: <code>:Float16</code>, <code>:Float32</code>, <code>:Float64</code> (synonyms
+<code>:Single</code>, <code>:Double</code>). Digits of a number can be separated with an underscore for readability: <code>10_000</code>.
+Exponential notation allows both a fractional and an integer mantissa: <code>1.5e-3</code>, <code>1e-12</code>, <code>2E+3</code>
+(<code>:Float64</code>).</p>
+<h2 id="rational">Long and rational numbers with arbitrary precision<a class="td-heading-self-link" href="#rational" aria-label="Heading self-link"></a></h2><p>For arbitrary-precision computation, long integers <code>:BigInteger</code> and <strong>rational</strong> <code>:Rational</code> numbers are used.
+Rational numbers are fractions \( \frac{m}{n} \), where the numerator <em>m</em> is an integer and the denominator <em>n</em> is a natural number (greater than zero).</p>
+<p>The fraction separator is the backslash: <code>1\1</code> — one, <code>-55\3</code> — the fraction
+\( \frac{-55}{3} \). Rational arithmetic is built on <code>:BigInteger</code> (GMP) and does not lose precision;
+mixing with floating-point numbers requires explicit conversion.</p>
+<h3 id="bigint-display">Displaying long numbers<a class="td-heading-self-link" href="#bigint-display" aria-label="Heading self-link"></a></h3><p>The full value of an arbitrary-precision number can be very long. For <strong>display</strong> (in logs,
+reports, diagnostics) <code>:BigInteger</code> has the method <code>display(L)</code> returning a string like
+<code>head...tail (N)</code>, where <code>L</code> is the number of digits at the start and at the end, and <code>N</code> is the total number of decimal digits:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">x :BigInteger := 123456789012345678901234567890;
+@print(&#34;{}&#34;, x.display(3));   # 123...890 (30)
+</code></pre><p>If there are few digits (<code>N &lt;= 2L + 1</code>), the full number is returned. The sign is printed in front, and <code>N</code> counts digits without the sign.</p>
+<p>The method <code>display(L)</code> is intended <strong>for display only</strong>: its result is a string from which the exact
+value cannot be recovered. The exact decimal representation is given by ordinary output of the value (<code>{}</code> in a format string).</p>
+<p>A similar method exists for rational numbers <code>:Rational</code>: <code>display(L)</code> truncates <strong>each</strong>
+component of the fraction independently (numerator and denominator are <code>:BigInteger</code>), for example
 <code>123...890 (30)\45...678 (5)</code>.</p>
-<h2 id="see-also">See also<a class="td-heading-self-link" href="#see-also" aria-label="Heading self-link"></a></h2><ul>
-<li><a href="type_system/">Type system</a></li>
-<li><a href="type_system/">Type conversion</a></li>
-<li><a href="/en/docs/types/containers/">Ranges, arrays and tensors</a></li>
-</ul>
 
 	
 </div>

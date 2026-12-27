@@ -20,35 +20,31 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Символьные строки | TrustLang</title>
-<meta name="description" content="TrustLang поддерживает два типа строк:
-:StrChar — универсальные байтовые UTF-8 строки; :StrWide — системные (широкосимвольные) строки. Байтовые строки :StrCharЕдиничный элемент байтовой строки — один байт (точнее :Int8, восьмибитное целое со знаком). Размер строки возвращается в байтах, а доступ по индексу обращается к байту последовательности. Так как данные интерпретируются как последовательность UTF-8 символов, при изменении отдельных байт нужно соблюдать осторожность.
-Системные строки :StrWideЕдиничный элемент системной строки — широкий символ wchar_t, а размер возвращается в широких символах. Размер wchar_t зависит от операционной системы: в Windows один символ :StrWide занимает 2 байта, в Linux — 4. Основное назначение системных строк — упрощение работы в текстовом терминале: один символ всегда соответствует одному знакоместу без конвертации кодовых точек UTF-8.">
+<meta name="description" content="TrustLang поддерживает несколько семейств строк, различающихся единичным элементом.
+Элемент Строка C&#43;&#43; Литерал :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar выбирается программой &#39;…&#39; :SysChar (алиас :WChar) :StrSysChar (алиас :StrWChar) системные wchar_t / trust::StrWChar L&#34;…&#34; Одиночный литерал в позиции символа. Строковый литерал, содержащий ровно один элемент своей семьи, в месте использования, где ожидается элемент-символ (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), неявно конвертируется в этот символ (аналог &#39;c&#39; в C/C&#43;&#43;). В остальных позициях литерал остаётся строкой (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). Многобайтовый узкий литерал (&#34;ё&#34; — два байта UTF-8) НЕ является одним :Char. Для широких семейств u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; — один элемент.">
 <meta property="og:url" content="https://trust-lang.net/ru/docs/types/strings/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Символьные строки">
-	<meta property="og:description" content="TrustLang поддерживает два типа строк:
-:StrChar — универсальные байтовые UTF-8 строки; :StrWide — системные (широкосимвольные) строки. Байтовые строки :StrCharЕдиничный элемент байтовой строки — один байт (точнее :Int8, восьмибитное целое со знаком). Размер строки возвращается в байтах, а доступ по индексу обращается к байту последовательности. Так как данные интерпретируются как последовательность UTF-8 символов, при изменении отдельных байт нужно соблюдать осторожность.
-Системные строки :StrWideЕдиничный элемент системной строки — широкий символ wchar_t, а размер возвращается в широких символах. Размер wchar_t зависит от операционной системы: в Windows один символ :StrWide занимает 2 байта, в Linux — 4. Основное назначение системных строк — упрощение работы в текстовом терминале: один символ всегда соответствует одному знакоместу без конвертации кодовых точек UTF-8.">
+	<meta property="og:description" content="TrustLang поддерживает несколько семейств строк, различающихся единичным элементом.
+Элемент Строка C&#43;&#43; Литерал :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar выбирается программой &#39;…&#39; :SysChar (алиас :WChar) :StrSysChar (алиас :StrWChar) системные wchar_t / trust::StrWChar L&#34;…&#34; Одиночный литерал в позиции символа. Строковый литерал, содержащий ровно один элемент своей семьи, в месте использования, где ожидается элемент-символ (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), неявно конвертируется в этот символ (аналог &#39;c&#39; в C/C&#43;&#43;). В остальных позициях литерал остаётся строкой (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). Многобайтовый узкий литерал (&#34;ё&#34; — два байта UTF-8) НЕ является одним :Char. Для широких семейств u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; — один элемент.">
 	<meta property="og:locale" content="ru">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Types">
 
 	<meta itemprop="name" content="Символьные строки">
-	<meta itemprop="description" content="TrustLang поддерживает два типа строк:
-:StrChar — универсальные байтовые UTF-8 строки; :StrWide — системные (широкосимвольные) строки. Байтовые строки :StrCharЕдиничный элемент байтовой строки — один байт (точнее :Int8, восьмибитное целое со знаком). Размер строки возвращается в байтах, а доступ по индексу обращается к байту последовательности. Так как данные интерпретируются как последовательность UTF-8 символов, при изменении отдельных байт нужно соблюдать осторожность.
-Системные строки :StrWideЕдиничный элемент системной строки — широкий символ wchar_t, а размер возвращается в широких символах. Размер wchar_t зависит от операционной системы: в Windows один символ :StrWide занимает 2 байта, в Linux — 4. Основное назначение системных строк — упрощение работы в текстовом терминале: один символ всегда соответствует одному знакоместу без конвертации кодовых точек UTF-8.">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="252">
+	<meta itemprop="description" content="TrustLang поддерживает несколько семейств строк, различающихся единичным элементом.
+Элемент Строка C&#43;&#43; Литерал :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar выбирается программой &#39;…&#39; :SysChar (алиас :WChar) :StrSysChar (алиас :StrWChar) системные wchar_t / trust::StrWChar L&#34;…&#34; Одиночный литерал в позиции символа. Строковый литерал, содержащий ровно один элемент своей семьи, в месте использования, где ожидается элемент-символ (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), неявно конвертируется в этот символ (аналог &#39;c&#39; в C/C&#43;&#43;). В остальных позициях литерал остаётся строкой (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). Многобайтовый узкий литерал (&#34;ё&#34; — два байта UTF-8) НЕ является одним :Char. Для широких семейств u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; — один элемент.">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="782">
 	<meta itemprop="keywords" content="Types">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Символьные строки">
-	<meta name="twitter:description" content="TrustLang поддерживает два типа строк:
-:StrChar — универсальные байтовые UTF-8 строки; :StrWide — системные (широкосимвольные) строки. Байтовые строки :StrCharЕдиничный элемент байтовой строки — один байт (точнее :Int8, восьмибитное целое со знаком). Размер строки возвращается в байтах, а доступ по индексу обращается к байту последовательности. Так как данные интерпретируются как последовательность UTF-8 символов, при изменении отдельных байт нужно соблюдать осторожность.
-Системные строки :StrWideЕдиничный элемент системной строки — широкий символ wchar_t, а размер возвращается в широких символах. Размер wchar_t зависит от операционной системы: в Windows один символ :StrWide занимает 2 байта, в Linux — 4. Основное назначение системных строк — упрощение работы в текстовом терминале: один символ всегда соответствует одному знакоместу без конвертации кодовых точек UTF-8.">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="TrustLang поддерживает несколько семейств строк, различающихся единичным элементом.
+Элемент Строка C&#43;&#43; Литерал :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar выбирается программой &#39;…&#39; :SysChar (алиас :WChar) :StrSysChar (алиас :StrWChar) системные wchar_t / trust::StrWChar L&#34;…&#34; Одиночный литерал в позиции символа. Строковый литерал, содержащий ровно один элемент своей семьи, в месте использования, где ожидается элемент-символ (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), неявно конвертируется в этот символ (аналог &#39;c&#39; в C/C&#43;&#43;). В остальных позициях литерал остаётся строкой (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). Многобайтовый узкий литерал (&#34;ё&#34; — два байта UTF-8) НЕ является одним :Char. Для широких семейств u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; — один элемент.">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -73,7 +69,7 @@
         <a class="nav-link active" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link" href="/ru/blog/"><span>Статьи</span></a>
@@ -97,7 +93,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -121,7 +117,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -155,9 +151,17 @@
   <input type="checkbox" id="m-rudocssyntaxnaming-check"/>
   <label for="m-rudocssyntaxnaming-check"><a href="/ru/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxnaming"><span class="">Именование объектов</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxcomments-li">
+  <input type="checkbox" id="m-rudocssyntaxcomments-check"/>
+  <label for="m-rudocssyntaxcomments-check"><a href="/ru/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxcomments"><span class="">Комментарии и документация</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxmacros-li">
   <input type="checkbox" id="m-rudocssyntaxmacros-check"/>
   <label for="m-rudocssyntaxmacros-check"><a href="/ru/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxmacros"><span class="">Макросы и DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxreflection-li">
+  <input type="checkbox" id="m-rudocssyntaxreflection-check"/>
+  <label for="m-rudocssyntaxreflection-check"><a href="/ru/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxreflection"><span class="">Встроенные функции и рефлексия</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxhierarchy-li">
   <input type="checkbox" id="m-rudocssyntaxhierarchy-check"/>
@@ -188,19 +192,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesclass-li">
   <input type="checkbox" id="m-rudocstypesclass-check"/>
-  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы</span></a></label>
+  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы и структуры</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesfuncs-li">
   <input type="checkbox" id="m-rudocstypesfuncs-check"/>
   <label for="m-rudocstypesfuncs-check"><a href="/ru/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesfuncs"><span class="">Функции</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesconstraints-li">
+  <input type="checkbox" id="m-rudocstypesconstraints-check"/>
+  <label for="m-rudocstypesconstraints-check"><a href="/ru/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesconstraints"><span class="">Операции над типами</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesnative-li">
   <input type="checkbox" id="m-rudocstypesnative-check"/>
-  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы</span></a></label>
+  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы и интеграция с C&#43;&#43;</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypescontainers-li">
-  <input type="checkbox" id="m-rudocstypescontainers-check"/>
-  <label for="m-rudocstypescontainers-check"><a href="/ru/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypescontainers"><span class="">Диапазоны, массивы и тензоры</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesoptional-li">
+  <input type="checkbox" id="m-rudocstypesoptional-check"/>
+  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesgenerics-li">
+  <input type="checkbox" id="m-rudocstypesgenerics-check"/>
+  <label for="m-rudocstypesgenerics-check"><a href="/ru/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesgenerics"><span class="">Обобщённое программирование</span></a></label>
   
 </li>
   </ul>
@@ -227,7 +239,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsoperatorserrors-li">
   <input type="checkbox" id="m-rudocsoperatorserrors-check"/>
-  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, прерывания и обработка ошибок</span></a></label>
+  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, возбуждение и обработка исключений</span></a></label>
   
 </li>
   </ul>
@@ -244,15 +256,15 @@
   <input type="checkbox" id="m-rudocssafetystack_check-check"/>
   <label for="m-rudocssafetystack_check-check"><a href="/ru/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetystack_check"><span class="">Защита стека от переполнения (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssafetydependent-li">
+  <input type="checkbox" id="m-rudocssafetydependent-check"/>
+  <label for="m-rudocssafetydependent-check"><a href="/ru/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetydependent"><span class="">Инвалидация указателей</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssandbox-li">
   <input type="checkbox" id="m-rudocssandbox-check"/>
   <label for="m-rudocssandbox-check"><a href="/ru/docs/sandbox/" title="Песочница (playground)" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssandbox"><span class="">Песочница</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsstatus-li">
-  <input type="checkbox" id="m-rudocsstatus-check"/>
-  <label for="m-rudocsstatus-check"><a href="/ru/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsstatus"><span class="">Статус и планы</span></a></label>
   
 </li>
   </ul>
@@ -271,8 +283,12 @@
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#StrChar">Байтовые строки <code>:StrChar</code></a></li>
-    <li><a href="#StrWide">Системные строки <code>:StrWide</code></a></li>
+    <li><a href="#strchar">Байтовые строки <code>:StrChar</code></a></li>
+    <li><a href="#strchar8">Строки UTF-8/16/32 <code>:StrChar8</code>, <code>:StrChar16</code>, <code>:StrChar32</code></a></li>
+    <li><a href="#strwchar">Системные строки <code>:StrWChar</code></a></li>
+    <li><a href="#tchar">Выбираемое семейство <code>:TChar</code> / <code>:StrTChar</code></a></li>
+    <li><a href="#escapes">Escape-последовательности</a></li>
+    <li><a href="#iterate">Перебор строки и конверсия</a></li>
     <li><a href="#format">Форматирование строк</a></li>
   </ul>
 </nav>
@@ -284,17 +300,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -303,10 +322,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -314,19 +335,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -334,15 +356,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>Разделы сайта находятся в разработке.</strong></p>
-  <p>Материалы могут быть неполными или содержать ошибки.
-  Содержимое сайта будет синхронизировано с реализацией при выходе следующей версии,
-  тогда как текущая (0.6.0) предназначена для прототипирования синтаксиса и создания <a href="/ru/playground/">песочницы</a>.</p>
-</div>
-
-
 
             
   
@@ -369,37 +382,141 @@
 </div>
 
   </header>
-	<p><em>TrustLang</em> поддерживает два типа строк:</p>
+	<p><em>TrustLang</em> поддерживает несколько семейств строк, различающихся единичным элементом.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Элемент</th>
+					<th>Строка</th>
+					<th>C++</th>
+					<th>Литерал</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>:Char</code></td>
+					<td><code>:StrChar</code></td>
+					<td><code>char</code> / <code>trust::StrChar</code></td>
+					<td><code>&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Char8</code></td>
+					<td><code>:StrChar8</code></td>
+					<td><code>char8_t</code> / <code>trust::StrChar8</code></td>
+					<td><code>u8&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Char16</code></td>
+					<td><code>:StrChar16</code></td>
+					<td><code>char16_t</code> / <code>trust::StrChar16</code></td>
+					<td><code>u&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Char32</code></td>
+					<td><code>:StrChar32</code></td>
+					<td><code>char32_t</code> / <code>trust::StrChar32</code></td>
+					<td><code>U&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:WChar</code></td>
+					<td><code>:StrWChar</code></td>
+					<td><code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>L&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:TChar</code></td>
+					<td><code>:StrTChar</code></td>
+					<td>выбирается программой</td>
+					<td><code>'…'</code></td>
+			</tr>
+			<tr>
+					<td><code>:SysChar</code> (алиас <code>:WChar</code>)</td>
+					<td><code>:StrSysChar</code> (алиас <code>:StrWChar</code>)</td>
+					<td>системные <code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>L&quot;…&quot;</code></td>
+			</tr>
+	</tbody>
+</table>
+<p><strong>Одиночный литерал в позиции символа.</strong> Строковый литерал, содержащий ровно <strong>один</strong> элемент
+своей семьи, в месте использования, где ожидается элемент-символ (<code>:Char</code>, <code>:Char8</code>, <code>:Char16</code>,
+<code>:Char32</code>, <code>:WChar</code>, <code>:TChar</code>), неявно конвертируется в этот символ (аналог <code>'c'</code> в C/C++).
+В остальных позициях литерал остаётся строкой (<code>&quot;x&quot;</code> — <code>:StrChar</code>, <code>'x'</code> — <code>:StrTChar</code>).
+Многобайтовый узкий литерал (<code>&quot;ё&quot;</code> — два байта UTF-8) НЕ является одним <code>:Char</code>.
+Для широких семейств <code>u&quot;ё&quot;</code>/<code>U&quot;ё&quot;</code>/<code>L&quot;ё&quot;</code> — один элемент.</p>
+<p>Символ — <strong>не число</strong>: арифметика над <code>:Char</code>/<code>:Char16</code>/… запрещена; приведение к числу — только явное
+(<code>:Int32(ch)</code>, <code>:UInt32(ch)</code>), приведение строки к C-строке — через <code>c_str()</code>/<code>data()</code>. Строка — не
+арифметика, но у неё есть <strong>встроенные операторы</strong>: <code>+</code> / <code>+=</code> — конкатенация (операнды одного семейства),
+<code>*</code> / <code>*=</code> — повторение строки заданное количество раз.</p>
+<h2 id="strchar">Байтовые строки <code>:StrChar</code><a class="td-heading-self-link" href="#strchar" aria-label="Heading self-link"></a></h2><p>Единичный элемент байтовой строки — <code>:Char</code> (C++ <code>char</code>, восьмибитный <strong>знаковый</strong> символ,
+<code>-128..127</code>). Размер строки возвращается в байтах, а доступ по индексу обращается к элементу
+последовательности. Так как данные интерпретируются как последовательность UTF-8 символов, при
+изменении отдельных байт нужно соблюдать осторожность.</p>
 <ul>
-<li><code>:StrChar</code> — универсальные байтовые UTF-8 строки;</li>
-<li><code>:StrWide</code> — системные (широкосимвольные) строки.</li>
+<li>
+<p><strong>Конверсия в нативный <code>std::string</code>/<code>std::filesystem::path</code>.</strong> Импорт типов не транзитивен:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\filesystem(); \\stdcpp\string();
+s : StrChar := &#34;some/path&#34;;
+ss : std::string := :std::string(s);
+p := std::filesystem::path(ss);
+</code></pre></li>
+<li>
+<p><strong>Сравнения и дополнение <code>std::string</code> литералом.</strong> Для импортированного <code>std::string</code>
+(<code>\\stdcpp\string();</code>) операции <code>==</code>/<code>!=</code>/<code>&lt;</code>/<code>&gt;</code>/<code>&lt;=</code>/<code>&gt;=</code> и <code>+=</code> со строковым литералом/<code>StrChar</code>
+поддержаны явными перегрузками (<code>s == &quot;&quot;</code>, <code>s != &quot;&quot;</code>, <code>s += &quot;x&quot;</code>); конкатенация <code>+</code> — с <code>std::string</code>
+(<code>s + :std::string(&quot;x&quot;)</code>) или методом <code>s.append(&quot;x&quot;)</code>; глобальной неявной конверсии семейств строк нет —
+преобразование <code>StrChar</code> ↔ <code>std::string</code> по-прежнему явное (<code>:std::string(s)</code>).</p>
+</li>
 </ul>
-<h2 id="StrChar">Байтовые строки <code>:StrChar</code><a class="td-heading-self-link" href="#StrChar" aria-label="Heading self-link"></a></h2><p>Единичный элемент байтовой строки — один байт (точнее <code>:Int8</code>, восьмибитное целое со знаком). Размер
-строки возвращается в байтах, а доступ по индексу обращается к байту последовательности. Так как данные
-интерпретируются как последовательность UTF-8 символов, при изменении отдельных байт нужно соблюдать
-осторожность.</p>
-<h2 id="StrWide">Системные строки <code>:StrWide</code><a class="td-heading-self-link" href="#StrWide" aria-label="Heading self-link"></a></h2><p>Единичный элемент системной строки — широкий символ <code>wchar_t</code>, а размер возвращается в широких символах.
-Размер <code>wchar_t</code> зависит от операционной системы: в Windows один символ <code>:StrWide</code> занимает 2 байта,
+<h2 id="strchar8">Строки UTF-8/16/32 <code>:StrChar8</code>, <code>:StrChar16</code>, <code>:StrChar32</code><a class="td-heading-self-link" href="#strchar8" aria-label="Heading self-link"></a></h2><p><code>:StrChar8</code> — строка элементов <code>:Char8</code> (<code>char8_t</code>, <code>std::u8string</code>), <code>:StrChar16</code> — <code>:Char16</code>
+(<code>char16_t</code>, <code>std::u16string</code>), <code>:StrChar32</code> — <code>:Char32</code> (<code>char32_t</code>, <code>std::u32string</code>). Литералы —
+<code>u8&quot;…&quot;</code>, <code>u&quot;…&quot;</code>, <code>U&quot;…&quot;</code> (raw-варианты — тем же префиксом: <code>u8R&quot;…&quot;</code>, <code>uR&quot;…&quot;</code>, <code>UR&quot;…&quot;</code>). Это отдельные
+семейства: смешение <code>:StrChar</code> и <code>:StrChar16</code> без явного преобразования — ошибка типов. Правило действует
+в любой позиции значения, включая аргументы вызова (в т.ч. нативных функций и методов) и элементы литерала
+коллекции: кросс-семейный аргумент/элемент — явная диагностика компилятора, а не ошибка C++ или неявный
+variant. Гетерогенность разных ГРУПП (число + строка) — замкнутый variant (T2).</p>
+<h2 id="strwchar">Системные строки <code>:StrWChar</code><a class="td-heading-self-link" href="#strwchar" aria-label="Heading self-link"></a></h2><p>Единичный элемент системной строки — <code>:WChar</code> (C++ <code>wchar_t</code>), а размер возвращается в широких символах.
+Размер <code>wchar_t</code> зависит от операционной системы: в Windows один символ <code>:StrWChar</code> занимает 2 байта,
 в Linux — 4. Основное назначение системных строк — упрощение работы в текстовом терминале: один символ
-всегда соответствует одному знакоместу без конвертации кодовых точек UTF-8.</p>
-<p>Несмотря на разный единичный элемент, внутреннее представление у обоих типов одинаковое: данные строк
-хранятся в виде байтовой UTF-8 последовательности.</p>
-<h2 id="format">Форматирование строк<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>К любой переменной можно обратиться как к функции (указав после имени круглые скобки), создав тем самым
-копию/клон объекта; для строк такой вызов используется как <strong>шаблон форматирования</strong> данных.</p>
-<p>Форматирование возможно двумя способами:</p>
+всегда соответствует одному знакоместу без конвертации кодовых точек UTF-8. Литерал — <code>L&quot;…&quot;</code> (raw —
+<code>LR&quot;…&quot;</code>); <code>:SysChar</code>/<code>:StrSysChar</code> — системные алиасы <code>:WChar</code>/<code>:StrWChar</code>.</p>
+<h2 id="tchar">Выбираемое семейство <code>:TChar</code> / <code>:StrTChar</code><a class="td-heading-self-link" href="#tchar" aria-label="Heading self-link"></a></h2><p><code>:TChar</code>/<code>:StrTChar</code> — предобъявленные встроенные типы <strong>без встроенной реализации</strong>: C++-проекцию
+(<code>wchar_t</code>/<code>char16_t</code>/<code>char32_t</code> и <code>std::wstring</code>/<code>std::u16string</code>/<code>std::u32string</code>) выбирает <strong>код
+программы</strong> одним provider-модулем (<code>\builtin\str_tchar_wchar()</code>, <code>\builtin\str_tchar_u16()</code>,
+<code>\builtin\str_tchar_u32()</code>), который НЕ автозагружается <code>\std()</code>. Литерал <code>'…'</code> имеет тип <code>:StrTChar</code>,
+а префикс его C++-литерала определяется выбранным <code>:TChar</code>: <code>wchar_t→L</code>, <code>char16_t→u</code>, <code>char32_t→U</code>.
+Без реализации <code>:TChar</code>/<code>:StrTChar</code>/<code>'…'</code> — штатная ошибка «implementation of built-in type … is not
+defined»; вторая реализация — <code>-Wbuiltin-override</code>. Внешних опций сборки нет: выбор задаётся только кодом.</p>
+<h2 id="escapes">Escape-последовательности<a class="td-heading-self-link" href="#escapes" aria-label="Heading self-link"></a></h2><p>Строковые литералы поддерживают полный C++-набор escape-последовательностей:
+<code>\a \b \f \n \r \t \v \\ \' \&quot; \?</code>, восьмеричные <code>\0</code>…<code>\377</code> (до 3 цифр), шестнадцатеричные <code>\xHH…</code>
+(жадные — поглощают максимальное число hex-цифр), <code>\uHHHH</code>/<code>\UHHHHHHHH</code> (Unicode code point) и перенос
+строки <code>\</code> + newline. Некорректный/неизвестный escape — ошибка компиляции с локацией. <code>\xNN</code> задаёт
+сырой байт без UTF-8-валидации; NUL (<code>\0</code>/<code>\x00</code>) <strong>сохраняется</strong> в <code>:StrChar</code> (строка хранит длину):
+<code>&quot;\x00&quot;.size == 1</code>, <code>&quot;x\x00y&quot;.size == 3</code>.</p>
+<h2 id="iterate">Перебор строки и конверсия<a class="td-heading-self-link" href="#iterate" aria-label="Heading self-link"></a></h2><p>Курсор по строке — вид-итератор стандартной библиотеки <code>IterRandomAccess&lt;Elem&gt;</code>, помеченный <code>@[dependent@]</code>
+(см. <a href="containers/">Перебор коллекций</a>). Метод <code>chars()</code> — read-only (const): возвращает курсор по
+<strong>элементам семейства</strong> (кодовым единицам), построенный из <code>begin/end</code> строки; пока курсор жив, строку
+менять нельзя. Для <code>:StrChar</code> элемент — байт, для <code>:StrChar16</code> — кодовая единица UTF-16 (не Unicode-скаляр);
+перебор Unicode-символов выполняется после конверсии (<code>toNarrow()</code>/<code>toUtf32()</code> и т.п.).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;hello&#34;;
+it : IterRandomAccess&lt;Char&gt; := s.chars();
+while( it ) { ch := *it; ++it; };
+w : StrWChar := s.toWide();
+back : StrChar := w.toNarrow();
+u : StrChar16 := u&#34;hello&#34;;
+narrow : StrChar := u.toNarrow();
+</code></pre><h2 id="format">Форматирование строк<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>Строки можно использовать как <strong>шаблон форматирования</strong> данных.
+Форматирование возможно двумя способами:</p>
 <ul>
-<li><strong>Строка формата в стиле <code>printf</code></strong> (тип <code>:FmtChar</code>/<code>:FmtWide</code>) в текущей версии <strong>не реализована</strong>
-— типа <code>:FmtChar</code>/<code>:FmtWide</code> нет (см. <a href="/ru/docs/status/">Статус</a>). Для нативных функций с <code>printf</code>-строкой
-используется атрибут <code>@[format(&quot;printf&quot;, pos, ...)]</code> (проверка параметров на этапе компиляции,
-пример — <a href="/ru/playground/?file=hello">hello</a>).</li>
-<li><strong>Во всех остальных случаях</strong> (любая строка по умолчанию) формат соответствует библиотеке
-<a href="https://fmt.dev/latest/syntax.html">{fmt}</a>/<code>std::format</code>: порядковый номер аргумента
-(<code>{0}</code>, <code>{1}</code>) или пустые <code>{}</code>. Проверка аргументов выполняется при клонировании строки
-(во время компиляции и выполнения). Именованные аргументы (<code>name = …</code>) <strong>не реализованы</strong>.</li>
+<li><strong>Стиль <code>printf</code>.</strong> Способ задаётся <strong>явным</strong> атрибутом <code>@[format(&quot;printf&quot;, [string_index], [first_to_check])@]</code>
+на объявлении функции, которая принимает форматную строку и произвольное количество аргументов для форматирования в стиле <code>printf</code>.</li>
+<li><strong>Стиль <code>std::format</code>/<code>{fmt}</code>.</strong> Автоматическое конвертирование типа в строковое представление.
+Кроме порядковых номеров аргументов (<code>{0}</code>, <code>{1}</code>), можно использовать и именованные плейсхолдеры <code>{$name}</code>.
+Именованные аргументы <code>name = value</code> (или <code>.name = value</code>) пересчитываются в явные позиционные индексы с сохранением порядка аргументов и вычисления.</li>
 </ul>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">template</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#4e9a06">&#34;</span><span style="color:#4e9a06">{0}</span><span style="color:#4e9a06">: </span><span style="color:#4e9a06">{1}</span><span style="color:#4e9a06">&#34;</span><span style="color:#000;font-weight:bold">;</span>    <span style="color:#8f5902;font-style:italic"># формат как в {fmt}</span>
-</span></span><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">result</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#a40000">$</span><span style="color:#000">template</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;value&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">123</span><span style="color:#000;font-weight:bold">);</span>
-</span></span></code></pre></div>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">$template := &#34;{0}: {1}&#34;;    # формат как в {fmt}
+$result := $template(&#39;value&#39;, 123);
+$named := &#34;ab{$name}{}&#34;(7, name = &#34;N&#34;);   # → &#34;abN7&#34; (позиционные индексы {1}{0})
+</code></pre>
 	
 </div>
 

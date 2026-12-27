@@ -20,31 +20,31 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Character strings | TrustLang</title>
-<meta name="description" content="TrustLang supports two string types:
-:StrChar — universal byte UTF-8 strings; :StrWide — system (wide-character) strings. Byte strings :StrCharA single element of a byte string is one byte (more precisely :Int8, an eight-bit signed integer). The size of the string is returned in bytes, and index access refers to the byte of the sequence. Since the data is interpreted as a sequence of UTF-8 characters, when modifying individual bytes care must be taken.">
+<meta name="description" content="TrustLang supports several string families that differ by their single element.
+Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar chosen by the program &#39;…&#39; :SysChar (alias :WChar) :StrSysChar (alias :StrWChar) system wchar_t / trust::StrWChar L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
 <meta property="og:url" content="https://trust-lang.net/en/docs/types/strings/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Character strings">
-	<meta property="og:description" content="TrustLang supports two string types:
-:StrChar — universal byte UTF-8 strings; :StrWide — system (wide-character) strings. Byte strings :StrCharA single element of a byte string is one byte (more precisely :Int8, an eight-bit signed integer). The size of the string is returned in bytes, and index access refers to the byte of the sequence. Since the data is interpreted as a sequence of UTF-8 characters, when modifying individual bytes care must be taken.">
+	<meta property="og:description" content="TrustLang supports several string families that differ by their single element.
+Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar chosen by the program &#39;…&#39; :SysChar (alias :WChar) :StrSysChar (alias :StrWChar) system wchar_t / trust::StrWChar L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Types">
 
 	<meta itemprop="name" content="Character strings">
-	<meta itemprop="description" content="TrustLang supports two string types:
-:StrChar — universal byte UTF-8 strings; :StrWide — system (wide-character) strings. Byte strings :StrCharA single element of a byte string is one byte (more precisely :Int8, an eight-bit signed integer). The size of the string is returned in bytes, and index access refers to the byte of the sequence. Since the data is interpreted as a sequence of UTF-8 characters, when modifying individual bytes care must be taken.">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="316">
+	<meta itemprop="description" content="TrustLang supports several string families that differ by their single element.
+Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar chosen by the program &#39;…&#39; :SysChar (alias :WChar) :StrSysChar (alias :StrWChar) system wchar_t / trust::StrWChar L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="947">
 	<meta itemprop="keywords" content="Types">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Character strings">
-	<meta name="twitter:description" content="TrustLang supports two string types:
-:StrChar — universal byte UTF-8 strings; :StrWide — system (wide-character) strings. Byte strings :StrCharA single element of a byte string is one byte (more precisely :Int8, an eight-bit signed integer). The size of the string is returned in bytes, and index access refers to the byte of the sequence. Since the data is interpreted as a sequence of UTF-8 characters, when modifying individual bytes care must be taken.">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="TrustLang supports several string families that differ by their single element.
+Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar chosen by the program &#39;…&#39; :SysChar (alias :WChar) :StrSysChar (alias :StrWChar) system wchar_t / trust::StrWChar L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -93,7 +93,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -117,7 +117,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -149,11 +149,19 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxnaming-li">
   <input type="checkbox" id="m-endocssyntaxnaming-check"/>
-  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming of objects</span></a></label>
+  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming objects</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxcomments-li">
+  <input type="checkbox" id="m-endocssyntaxcomments-check"/>
+  <label for="m-endocssyntaxcomments-check"><a href="/en/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxcomments"><span class="">Comments and documentation</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxmacros-li">
   <input type="checkbox" id="m-endocssyntaxmacros-check"/>
   <label for="m-endocssyntaxmacros-check"><a href="/en/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxmacros"><span class="">Macros and DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxreflection-li">
+  <input type="checkbox" id="m-endocssyntaxreflection-check"/>
+  <label for="m-endocssyntaxreflection-check"><a href="/en/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxreflection"><span class="">Compiler builtins and reflection</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxhierarchy-li">
   <input type="checkbox" id="m-endocssyntaxhierarchy-check"/>
@@ -184,19 +192,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesclass-li">
   <input type="checkbox" id="m-endocstypesclass-check"/>
-  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes</span></a></label>
+  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes and structures</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesfuncs-li">
   <input type="checkbox" id="m-endocstypesfuncs-check"/>
   <label for="m-endocstypesfuncs-check"><a href="/en/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesfuncs"><span class="">Functions</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesconstraints-li">
+  <input type="checkbox" id="m-endocstypesconstraints-check"/>
+  <label for="m-endocstypesconstraints-check"><a href="/en/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesconstraints"><span class="">Type operations</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesnative-li">
   <input type="checkbox" id="m-endocstypesnative-check"/>
-  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types</span></a></label>
+  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types and C&#43;&#43; integration</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypescontainers-li">
-  <input type="checkbox" id="m-endocstypescontainers-check"/>
-  <label for="m-endocstypescontainers-check"><a href="/en/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypescontainers"><span class="">Ranges, arrays and tensors</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
+  <input type="checkbox" id="m-endocstypesoptional-check"/>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
+  <input type="checkbox" id="m-endocstypesgenerics-check"/>
+  <label for="m-endocstypesgenerics-check"><a href="/en/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesgenerics"><span class="">Generic programming</span></a></label>
   
 </li>
   </ul>
@@ -207,7 +223,7 @@
   <ul class="ul-2 foldable">
     <li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorscreate-li">
   <input type="checkbox" id="m-endocsoperatorscreate-check"/>
-  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Creating objects and assignment</span></a></label>
+  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Object creation and assignment</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorsoperators-li">
   <input type="checkbox" id="m-endocsoperatorsoperators-check"/>
@@ -223,7 +239,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorserrors-li">
   <input type="checkbox" id="m-endocsoperatorserrors-check"/>
-  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, interrupts and error handling</span></a></label>
+  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, throwing and handling exceptions</span></a></label>
   
 </li>
   </ul>
@@ -240,15 +256,15 @@
   <input type="checkbox" id="m-endocssafetystack_check-check"/>
   <label for="m-endocssafetystack_check-check"><a href="/en/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetystack_check"><span class="">Stack overflow protection (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssafetydependent-li">
+  <input type="checkbox" id="m-endocssafetydependent-check"/>
+  <label for="m-endocssafetydependent-check"><a href="/en/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetydependent"><span class="">Pointer invalidation</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssandbox-li">
   <input type="checkbox" id="m-endocssandbox-check"/>
   <label for="m-endocssandbox-check"><a href="/en/docs/sandbox/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssandbox"><span class="">Playground</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsstatus-li">
-  <input type="checkbox" id="m-endocsstatus-check"/>
-  <label for="m-endocsstatus-check"><a href="/en/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsstatus"><span class="">Status and plans</span></a></label>
   
 </li>
   </ul>
@@ -267,8 +283,12 @@
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#StrChar">Byte strings <code>:StrChar</code></a></li>
-    <li><a href="#StrWide">System strings <code>:StrWide</code></a></li>
+    <li><a href="#strchar">Byte strings <code>:StrChar</code></a></li>
+    <li><a href="#strchar8">UTF-8/16/32 strings <code>:StrChar8</code>, <code>:StrChar16</code>, <code>:StrChar32</code></a></li>
+    <li><a href="#strwchar">System strings <code>:StrWChar</code></a></li>
+    <li><a href="#tchar">The chosen family <code>:TChar</code> / <code>:StrTChar</code></a></li>
+    <li><a href="#escapes">Escape sequences</a></li>
+    <li><a href="#iterate">String iteration and conversion</a></li>
     <li><a href="#format">String formatting</a></li>
   </ul>
 </nav>
@@ -280,17 +300,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -299,10 +322,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -310,19 +335,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -330,15 +356,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>The site sections are under development.</strong></p>
-  <p>The materials may be incomplete or contain errors.
-  The site content will be synchronized with the implementation in the next release,
-  while the current version (0.6.0) is intended for syntax prototyping and for creating the <a href="/en/playground/">playground</a>.</p>
-</div>
-
-
 
             
   
@@ -365,37 +382,141 @@
 </div>
 
   </header>
-	<p><em>TrustLang</em> supports two string types:</p>
+	<p><em>TrustLang</em> supports several string families that differ by their single element.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Element</th>
+					<th>String</th>
+					<th>C++</th>
+					<th>Literal</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>:Char</code></td>
+					<td><code>:StrChar</code></td>
+					<td><code>char</code> / <code>trust::StrChar</code></td>
+					<td><code>&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Char8</code></td>
+					<td><code>:StrChar8</code></td>
+					<td><code>char8_t</code> / <code>trust::StrChar8</code></td>
+					<td><code>u8&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Char16</code></td>
+					<td><code>:StrChar16</code></td>
+					<td><code>char16_t</code> / <code>trust::StrChar16</code></td>
+					<td><code>u&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Char32</code></td>
+					<td><code>:StrChar32</code></td>
+					<td><code>char32_t</code> / <code>trust::StrChar32</code></td>
+					<td><code>U&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:WChar</code></td>
+					<td><code>:StrWChar</code></td>
+					<td><code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>L&quot;…&quot;</code></td>
+			</tr>
+			<tr>
+					<td><code>:TChar</code></td>
+					<td><code>:StrTChar</code></td>
+					<td>chosen by the program</td>
+					<td><code>'…'</code></td>
+			</tr>
+			<tr>
+					<td><code>:SysChar</code> (alias <code>:WChar</code>)</td>
+					<td><code>:StrSysChar</code> (alias <code>:StrWChar</code>)</td>
+					<td>system <code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>L&quot;…&quot;</code></td>
+			</tr>
+	</tbody>
+</table>
+<p><strong>A single literal in a character position.</strong> A string literal containing exactly <strong>one</strong> element
+of its family, in a use position where a character element is expected (<code>:Char</code>, <code>:Char8</code>, <code>:Char16</code>,
+<code>:Char32</code>, <code>:WChar</code>, <code>:TChar</code>), is implicitly converted to that character (an analogue of <code>'c'</code> in C/C++).
+In other positions the literal remains a string (<code>&quot;x&quot;</code> — <code>:StrChar</code>, <code>'x'</code> — <code>:StrTChar</code>).
+A multibyte narrow literal (<code>&quot;ё&quot;</code> — two UTF-8 bytes) is NOT a single <code>:Char</code>.
+For the wide families <code>u&quot;ё&quot;</code>/<code>U&quot;ё&quot;</code>/<code>L&quot;ё&quot;</code> are one element.</p>
+<p>A character is <strong>not a number</strong>: arithmetic over <code>:Char</code>/<code>:Char16</code>/… is forbidden; conversion to a number is explicit only
+(<code>:Int32(ch)</code>, <code>:UInt32(ch)</code>), conversion of a string to a C string — via <code>c_str()</code>/<code>data()</code>. A string is not
+arithmetic, but it has <strong>built-in operators</strong>: <code>+</code> / <code>+=</code> — concatenation (operands of one family),
+<code>*</code> / <code>*=</code> — string repetition a given number of times.</p>
+<h2 id="strchar">Byte strings <code>:StrChar</code><a class="td-heading-self-link" href="#strchar" aria-label="Heading self-link"></a></h2><p>The single element of a byte string is <code>:Char</code> (C++ <code>char</code>, an eight-bit <strong>signed</strong> character,
+<code>-128..127</code>). The string size is returned in bytes, and index access addresses the element
+of the sequence. Since the data is interpreted as a sequence of UTF-8 characters, care is needed
+when changing individual bytes.</p>
 <ul>
-<li><code>:StrChar</code> — universal byte UTF-8 strings;</li>
-<li><code>:StrWide</code> — system (wide-character) strings.</li>
+<li>
+<p><strong>Conversion to native <code>std::string</code>/<code>std::filesystem::path</code>.</strong> Type import is not transitive:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\filesystem(); \\stdcpp\string();
+s : StrChar := &#34;some/path&#34;;
+ss : std::string := :std::string(s);
+p := std::filesystem::path(ss);
+</code></pre></li>
+<li>
+<p><strong>Comparisons and appending with a literal on <code>std::string</code>.</strong> For the imported <code>std::string</code>
+(<code>\\stdcpp\string();</code>) the operations <code>==</code>/<code>!=</code>/<code>&lt;</code>/<code>&gt;</code>/<code>&lt;=</code>/<code>&gt;=</code> and <code>+=</code> with a string literal/<code>StrChar</code>
+are supported by explicit overloads (<code>s == &quot;&quot;</code>, <code>s != &quot;&quot;</code>, <code>s += &quot;x&quot;</code>); concatenation <code>+</code> — with <code>std::string</code>
+(<code>s + :std::string(&quot;x&quot;)</code>) or with the method <code>s.append(&quot;x&quot;)</code>; there is no global implicit conversion between string families —
+conversion <code>StrChar</code> ↔ <code>std::string</code> is still explicit (<code>:std::string(s)</code>).</p>
+</li>
 </ul>
-<h2 id="StrChar">Byte strings <code>:StrChar</code><a class="td-heading-self-link" href="#StrChar" aria-label="Heading self-link"></a></h2><p>A single element of a byte string is one byte (more precisely <code>:Int8</code>, an eight-bit signed integer). The size
-of the string is returned in bytes, and index access refers to the byte of the sequence. Since the data
-is interpreted as a sequence of UTF-8 characters, when modifying individual bytes care must be
-taken.</p>
-<h2 id="StrWide">System strings <code>:StrWide</code><a class="td-heading-self-link" href="#StrWide" aria-label="Heading self-link"></a></h2><p>A single element of a system string is the wide character <code>wchar_t</code>, and the size is returned in wide characters.
-The size of <code>wchar_t</code> depends on the operating system: in Windows one <code>:StrWide</code> character occupies 2 bytes,
-in Linux — 4. The main purpose of system strings is to simplify work in a text terminal: one character
-always corresponds to one character cell without converting UTF-8 code points.</p>
-<p>Despite the different single element, the internal representation of both types is the same: the data of the strings
-is stored as a byte UTF-8 sequence.</p>
-<h2 id="format">String formatting<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>Any variable can be addressed as a function (by specifying parentheses after the name), thereby creating
-a copy/clone of the object; for strings, such a call is used as a <strong>data formatting template</strong>.</p>
-<p>Formatting is possible in two ways:</p>
+<h2 id="strchar8">UTF-8/16/32 strings <code>:StrChar8</code>, <code>:StrChar16</code>, <code>:StrChar32</code><a class="td-heading-self-link" href="#strchar8" aria-label="Heading self-link"></a></h2><p><code>:StrChar8</code> is a string of <code>:Char8</code> elements (<code>char8_t</code>, <code>std::u8string</code>), <code>:StrChar16</code> — <code>:Char16</code>
+(<code>char16_t</code>, <code>std::u16string</code>), <code>:StrChar32</code> — <code>:Char32</code> (<code>char32_t</code>, <code>std::u32string</code>). Literals —
+<code>u8&quot;…&quot;</code>, <code>u&quot;…&quot;</code>, <code>U&quot;…&quot;</code> (raw variants — with the same prefix: <code>u8R&quot;…&quot;</code>, <code>uR&quot;…&quot;</code>, <code>UR&quot;…&quot;</code>). These are separate
+families: mixing <code>:StrChar</code> and <code>:StrChar16</code> without an explicit conversion is a type error. The rule applies
+in any value position, including call arguments (including native functions and methods) and collection literal
+elements: a cross-family argument/element is an explicit compiler diagnostic, not a C++ error or an implicit
+variant. Heterogeneity of different GROUPS (number + string) — a closed variant (T2).</p>
+<h2 id="strwchar">System strings <code>:StrWChar</code><a class="td-heading-self-link" href="#strwchar" aria-label="Heading self-link"></a></h2><p>The single element of a system string is <code>:WChar</code> (C++ <code>wchar_t</code>), and the size is returned in wide characters.
+The size of <code>wchar_t</code> depends on the operating system: on Windows one <code>:StrWChar</code> character takes 2 bytes,
+on Linux — 4. The main purpose of system strings is simplifying work in a text terminal: one character
+always corresponds to one cell without converting UTF-8 code points. Literal — <code>L&quot;…&quot;</code> (raw —
+<code>LR&quot;…&quot;</code>); <code>:SysChar</code>/<code>:StrSysChar</code> are system aliases of <code>:WChar</code>/<code>:StrWChar</code>.</p>
+<h2 id="tchar">The chosen family <code>:TChar</code> / <code>:StrTChar</code><a class="td-heading-self-link" href="#tchar" aria-label="Heading self-link"></a></h2><p><code>:TChar</code>/<code>:StrTChar</code> are predefined built-in types <strong>without a built-in implementation</strong>: the C++ projection
+(<code>wchar_t</code>/<code>char16_t</code>/<code>char32_t</code> and <code>std::wstring</code>/<code>std::u16string</code>/<code>std::u32string</code>) is chosen by the <strong>program
+code</strong> with one provider module (<code>\builtin\str_tchar_wchar()</code>, <code>\builtin\str_tchar_u16()</code>,
+<code>\builtin\str_tchar_u32()</code>), which is NOT auto-loaded by <code>\std()</code>. The literal <code>'…'</code> has type <code>:StrTChar</code>,
+and the prefix of its C++ literal is determined by the chosen <code>:TChar</code>: <code>wchar_t→L</code>, <code>char16_t→u</code>, <code>char32_t→U</code>.
+Without an implementation <code>:TChar</code>/<code>:StrTChar</code>/<code>'…'</code> give the regular error &ldquo;implementation of built-in type … is not
+defined&rdquo;; a second implementation — <code>-Wbuiltin-override</code>. There are no external build options: the choice is set by code only.</p>
+<h2 id="escapes">Escape sequences<a class="td-heading-self-link" href="#escapes" aria-label="Heading self-link"></a></h2><p>String literals support the full C++ set of escape sequences:
+<code>\a \b \f \n \r \t \v \\ \' \&quot; \?</code>, octal <code>\0</code>…<code>\377</code> (up to 3 digits), hexadecimal <code>\xHH…</code>
+(greedy — consume the maximum number of hex digits), <code>\uHHHH</code>/<code>\UHHHHHHHH</code> (Unicode code point) and a line
+continuation <code>\</code> + newline. An incorrect/unknown escape is a compilation error with a location. <code>\xNN</code> sets
+a raw byte without UTF-8 validation; NUL (<code>\0</code>/<code>\x00</code>) is <strong>preserved</strong> in <code>:StrChar</code> (the string stores its length):
+<code>&quot;\x00&quot;.size == 1</code>, <code>&quot;x\x00y&quot;.size == 3</code>.</p>
+<h2 id="iterate">String iteration and conversion<a class="td-heading-self-link" href="#iterate" aria-label="Heading self-link"></a></h2><p>A string cursor is the standard library view iterator <code>IterRandomAccess&lt;Elem&gt;</code> marked <code>@[dependent@]</code>
+(see <a href="containers/">Collection iteration</a>). The <code>chars()</code> method is read-only (const): it returns a cursor over
+the <strong>elements of the family</strong> (code units), built from the string <code>begin/end</code>; while the cursor is alive the string
+must not be modified. For <code>:StrChar</code> the element is a byte, for <code>:StrChar16</code> — a UTF-16 code unit (not a Unicode scalar);
+iteration over Unicode characters is done after conversion (<code>toNarrow()</code>/<code>toUtf32()</code>, etc.).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;hello&#34;;
+it : IterRandomAccess&lt;Char&gt; := s.chars();
+while( it ) { ch := *it; ++it; };
+w : StrWChar := s.toWide();
+back : StrChar := w.toNarrow();
+u : StrChar16 := u&#34;hello&#34;;
+narrow : StrChar := u.toNarrow();
+</code></pre><h2 id="format">String formatting<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>Strings can be used as a <strong>data format template</strong>.
+Formatting is possible in two ways:</p>
 <ul>
-<li><strong>A <code>printf</code>-style format string</strong> (the type <code>:FmtChar</code>/<code>:FmtWide</code>) is <strong>not implemented</strong> in the current version
-— the type <code>:FmtChar</code>/<code>:FmtWide</code> does not exist (see <a href="/en/docs/status/">Status</a>). For native functions with a <code>printf</code> string,
-the attribute <code>@[format(&quot;printf&quot;, pos, ...)]</code> is used (parameter checking at compile time,
-example — <a href="/en/playground/?file=hello">hello</a>).</li>
-<li><strong>In all other cases</strong> (any string by default), the format corresponds to the
-<a href="https://fmt.dev/latest/syntax.html">{fmt}</a>/<code>std::format</code> library: the ordinal number of the argument
-(<code>{0}</code>, <code>{1}</code>) or empty <code>{}</code>. Argument checking is performed when the string is cloned
-(at compile time and at runtime). Named arguments (<code>name = …</code>) are <strong>not implemented</strong>.</li>
+<li><strong><code>printf</code> style.</strong> The style is set by the <strong>explicit</strong> attribute <code>@[format(&quot;printf&quot;, [string_index], [first_to_check])@]</code>
+on the declaration of a function that takes a format string and an arbitrary number of arguments to format in <code>printf</code> style.</li>
+<li><strong><code>std::format</code>/<code>{fmt}</code> style.</strong> Automatic conversion of a type into its string representation.
+Besides ordinal argument numbers (<code>{0}</code>, <code>{1}</code>), named placeholders <code>{$name}</code> can be used.
+Named arguments <code>name = value</code> (or <code>.name = value</code>) are recalculated into explicit positional indices preserving the argument order and evaluation.</li>
 </ul>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">template</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#4e9a06">&#34;</span><span style="color:#4e9a06">{0}</span><span style="color:#4e9a06">: </span><span style="color:#4e9a06">{1}</span><span style="color:#4e9a06">&#34;</span><span style="color:#000;font-weight:bold">;</span>    <span style="color:#8f5902;font-style:italic"># format as in {fmt}</span>
-</span></span><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">result</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#a40000">$</span><span style="color:#000">template</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;value&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">123</span><span style="color:#000;font-weight:bold">);</span>
-</span></span></code></pre></div>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">$template := &#34;{0}: {1}&#34;;    # format as in {fmt}
+$result := $template(&#39;value&#39;, 123);
+$named := &#34;ab{$name}{}&#34;(7, name = &#34;N&#34;);   # → &#34;abN7&#34; (positional indices {1}{0})
+</code></pre>
 	
 </div>
 

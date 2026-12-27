@@ -20,32 +20,32 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Operators | TrustLang</title>
-<meta name="description" content="Arithmetic operatorsThe arithmetic operators of TrustLang are applicable to numeric types and to assignment forms. Each binary operator has a paired analog op=, which performs the operation and assigns the result to the left operand (a &#43;= 1;):
-Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication (also applicable for repeating strings) / / /= division (the result is a floating-point number) // / //= integer division rounded toward the smaller value (as in Python) % / %= remainder of integer division There is no separate exponentiation operator (the power is computed by a function/repeated multiplication). Arithmetic of rational numbers and :BigInteger is a separate strict branch: mixing with floating-point numbers requires an explicit conversion (see Numbers and tensors).">
+<meta name="description" content="Arithmetic operatorsTrustLang arithmetic operators apply to numeric types and compound-assignment forms. Every binary operator has a paired analogue op= that performs the operation and assigns the result to the left operand (a &#43;= 1;):
+Operator Action &#43; / &#43;= addition (for strings — concatenation) - / -= subtraction * / *= multiplication (for strings — repetition: s * n, n * s) / / /= division (the result is a floating-point number) // / //= integer division rounded down (as in Python) % / %= remainder of integer division There is no separate exponentiation operator (a power is computed by a function/repeated multiplication). Rational arithmetic and :BigInteger are a separate strict branch: mixing with floating-point numbers requires explicit conversion (see Numbers and tensors).">
 <meta property="og:url" content="https://trust-lang.net/en/docs/operators/operators/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Operators">
-	<meta property="og:description" content="Arithmetic operatorsThe arithmetic operators of TrustLang are applicable to numeric types and to assignment forms. Each binary operator has a paired analog op=, which performs the operation and assigns the result to the left operand (a &#43;= 1;):
-Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication (also applicable for repeating strings) / / /= division (the result is a floating-point number) // / //= integer division rounded toward the smaller value (as in Python) % / %= remainder of integer division There is no separate exponentiation operator (the power is computed by a function/repeated multiplication). Arithmetic of rational numbers and :BigInteger is a separate strict branch: mixing with floating-point numbers requires an explicit conversion (see Numbers and tensors).">
+	<meta property="og:description" content="Arithmetic operatorsTrustLang arithmetic operators apply to numeric types and compound-assignment forms. Every binary operator has a paired analogue op= that performs the operation and assigns the result to the left operand (a &#43;= 1;):
+Operator Action &#43; / &#43;= addition (for strings — concatenation) - / -= subtraction * / *= multiplication (for strings — repetition: s * n, n * s) / / /= division (the result is a floating-point number) // / //= integer division rounded down (as in Python) % / %= remainder of integer division There is no separate exponentiation operator (a power is computed by a function/repeated multiplication). Rational arithmetic and :BigInteger are a separate strict branch: mixing with floating-point numbers requires explicit conversion (see Numbers and tensors).">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Operators">
 		<meta property="article:tag" content="Control-Flow">
 
 	<meta itemprop="name" content="Operators">
-	<meta itemprop="description" content="Arithmetic operatorsThe arithmetic operators of TrustLang are applicable to numeric types and to assignment forms. Each binary operator has a paired analog op=, which performs the operation and assigns the result to the left operand (a &#43;= 1;):
-Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication (also applicable for repeating strings) / / /= division (the result is a floating-point number) // / //= integer division rounded toward the smaller value (as in Python) % / %= remainder of integer division There is no separate exponentiation operator (the power is computed by a function/repeated multiplication). Arithmetic of rational numbers and :BigInteger is a separate strict branch: mixing with floating-point numbers requires an explicit conversion (see Numbers and tensors).">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="533">
+	<meta itemprop="description" content="Arithmetic operatorsTrustLang arithmetic operators apply to numeric types and compound-assignment forms. Every binary operator has a paired analogue op= that performs the operation and assigns the result to the left operand (a &#43;= 1;):
+Operator Action &#43; / &#43;= addition (for strings — concatenation) - / -= subtraction * / *= multiplication (for strings — repetition: s * n, n * s) / / /= division (the result is a floating-point number) // / //= integer division rounded down (as in Python) % / %= remainder of integer division There is no separate exponentiation operator (a power is computed by a function/repeated multiplication). Rational arithmetic and :BigInteger are a separate strict branch: mixing with floating-point numbers requires explicit conversion (see Numbers and tensors).">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="714">
 	<meta itemprop="keywords" content="Operators,Control-Flow">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Operators">
-	<meta name="twitter:description" content="Arithmetic operatorsThe arithmetic operators of TrustLang are applicable to numeric types and to assignment forms. Each binary operator has a paired analog op=, which performs the operation and assigns the result to the left operand (a &#43;= 1;):
-Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication (also applicable for repeating strings) / / /= division (the result is a floating-point number) // / //= integer division rounded toward the smaller value (as in Python) % / %= remainder of integer division There is no separate exponentiation operator (the power is computed by a function/repeated multiplication). Arithmetic of rational numbers and :BigInteger is a separate strict branch: mixing with floating-point numbers requires an explicit conversion (see Numbers and tensors).">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="Arithmetic operatorsTrustLang arithmetic operators apply to numeric types and compound-assignment forms. Every binary operator has a paired analogue op= that performs the operation and assigns the result to the left operand (a &#43;= 1;):
+Operator Action &#43; / &#43;= addition (for strings — concatenation) - / -= subtraction * / *= multiplication (for strings — repetition: s * n, n * s) / / /= division (the result is a floating-point number) // / //= integer division rounded down (as in Python) % / %= remainder of integer division There is no separate exponentiation operator (a power is computed by a function/repeated multiplication). Rational arithmetic and :BigInteger are a separate strict branch: mixing with floating-point numbers requires explicit conversion (see Numbers and tensors).">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -94,7 +94,7 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -118,7 +118,7 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -150,11 +150,19 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxnaming-li">
   <input type="checkbox" id="m-endocssyntaxnaming-check"/>
-  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming of objects</span></a></label>
+  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming objects</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxcomments-li">
+  <input type="checkbox" id="m-endocssyntaxcomments-check"/>
+  <label for="m-endocssyntaxcomments-check"><a href="/en/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxcomments"><span class="">Comments and documentation</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxmacros-li">
   <input type="checkbox" id="m-endocssyntaxmacros-check"/>
   <label for="m-endocssyntaxmacros-check"><a href="/en/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxmacros"><span class="">Macros and DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxreflection-li">
+  <input type="checkbox" id="m-endocssyntaxreflection-check"/>
+  <label for="m-endocssyntaxreflection-check"><a href="/en/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxreflection"><span class="">Compiler builtins and reflection</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxhierarchy-li">
   <input type="checkbox" id="m-endocssyntaxhierarchy-check"/>
@@ -185,19 +193,27 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesclass-li">
   <input type="checkbox" id="m-endocstypesclass-check"/>
-  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes</span></a></label>
+  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes and structures</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesfuncs-li">
   <input type="checkbox" id="m-endocstypesfuncs-check"/>
   <label for="m-endocstypesfuncs-check"><a href="/en/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesfuncs"><span class="">Functions</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesconstraints-li">
+  <input type="checkbox" id="m-endocstypesconstraints-check"/>
+  <label for="m-endocstypesconstraints-check"><a href="/en/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesconstraints"><span class="">Type operations</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesnative-li">
   <input type="checkbox" id="m-endocstypesnative-check"/>
-  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types</span></a></label>
+  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types and C&#43;&#43; integration</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypescontainers-li">
-  <input type="checkbox" id="m-endocstypescontainers-check"/>
-  <label for="m-endocstypescontainers-check"><a href="/en/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypescontainers"><span class="">Ranges, arrays and tensors</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
+  <input type="checkbox" id="m-endocstypesoptional-check"/>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
+  <input type="checkbox" id="m-endocstypesgenerics-check"/>
+  <label for="m-endocstypesgenerics-check"><a href="/en/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesgenerics"><span class="">Generic programming</span></a></label>
   
 </li>
   </ul>
@@ -208,7 +224,7 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
   <ul class="ul-2 foldable">
     <li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorscreate-li">
   <input type="checkbox" id="m-endocsoperatorscreate-check"/>
-  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Creating objects and assignment</span></a></label>
+  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Object creation and assignment</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-endocsoperatorsoperators-li">
   <input type="checkbox" id="m-endocsoperatorsoperators-check" checked/>
@@ -224,7 +240,7 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorserrors-li">
   <input type="checkbox" id="m-endocsoperatorserrors-check"/>
-  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, interrupts and error handling</span></a></label>
+  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, throwing and handling exceptions</span></a></label>
   
 </li>
   </ul>
@@ -241,15 +257,15 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
   <input type="checkbox" id="m-endocssafetystack_check-check"/>
   <label for="m-endocssafetystack_check-check"><a href="/en/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetystack_check"><span class="">Stack overflow protection (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssafetydependent-li">
+  <input type="checkbox" id="m-endocssafetydependent-check"/>
+  <label for="m-endocssafetydependent-check"><a href="/en/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetydependent"><span class="">Pointer invalidation</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssandbox-li">
   <input type="checkbox" id="m-endocssandbox-check"/>
   <label for="m-endocssandbox-check"><a href="/en/docs/sandbox/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssandbox"><span class="">Playground</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsstatus-li">
-  <input type="checkbox" id="m-endocsstatus-check"/>
-  <label for="m-endocsstatus-check"><a href="/en/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsstatus"><span class="">Status and plans</span></a></label>
   
 </li>
   </ul>
@@ -268,18 +284,16 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#arithmetic-operators">Arithmetic operators</a>
+    <li><a href="#arithmetic">Arithmetic operators</a>
       <ul>
+        <li><a href="#incdec">Increment and decrement</a></li>
+        <li><a href="#logical">Logical operators</a></li>
         <li><a href="#bitwise">Bitwise operators</a></li>
       </ul>
     </li>
-    <li><a href="#arithmetic-comparison">Arithmetic comparison</a></li>
-    <li><a href="#value-comparison">Value comparison</a></li>
-    <li><a href="#type-comparison">Type comparison</a>
-      <ul>
-        <li><a href="#static-and-dynamic-checking">Static and dynamic checking</a></li>
-      </ul>
-    </li>
+    <li><a href="#comparison">Comparison operators</a></li>
+    <li><a href="#coalesce">The <code>??</code> operator</a></li>
+    <li><a href="#safe-nav">Optional field access</a></li>
   </ul>
 </nav>
       </div>
@@ -290,17 +304,20 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -309,10 +326,12 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -320,19 +339,20 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -340,15 +360,6 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>The site sections are under development.</strong></p>
-  <p>The materials may be incomplete or contain errors.
-  The site content will be synchronized with the implementation in the next release,
-  while the current version (0.6.0) is intended for syntax prototyping and for creating the <a href="/en/playground/">playground</a>.</p>
-</div>
-
-
 
             
   
@@ -376,9 +387,9 @@ Operator Action &#43; / &#43;= addition - / -= subtraction * / *= multiplication
 </div>
 
   </header>
-	<h2 id="arithmetic-operators">Arithmetic operators<a class="td-heading-self-link" href="#arithmetic-operators" aria-label="Heading self-link"></a></h2><p>The arithmetic operators of <em>TrustLang</em> are applicable to <a href="/en/docs/types/numbers/">numeric types</a> and to assignment
-forms. Each binary operator has a paired analog <code>op=</code>, which performs the operation and
-assigns the result to the left operand (<code>a += 1;</code>):</p>
+	<h2 id="arithmetic">Arithmetic operators<a class="td-heading-self-link" href="#arithmetic" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> arithmetic operators apply to <a href="/en/docs/types/numbers/">numeric types</a> and compound-assignment
+forms. Every binary operator has a paired analogue <code>op=</code> that performs the operation and assigns
+the result to the left operand (<code>a += 1;</code>):</p>
 <table>
 	<thead>
 			<tr>
@@ -389,7 +400,7 @@ assigns the result to the left operand (<code>a += 1;</code>):</p>
 	<tbody>
 			<tr>
 					<td><code>+</code> / <code>+=</code></td>
-					<td>addition</td>
+					<td>addition (for strings — concatenation)</td>
 			</tr>
 			<tr>
 					<td><code>-</code> / <code>-=</code></td>
@@ -397,7 +408,7 @@ assigns the result to the left operand (<code>a += 1;</code>):</p>
 			</tr>
 			<tr>
 					<td><code>*</code> / <code>*=</code></td>
-					<td>multiplication (also applicable for repeating strings)</td>
+					<td>multiplication (for strings — repetition: <code>s * n</code>, <code>n * s</code>)</td>
 			</tr>
 			<tr>
 					<td><code>/</code> / <code>/=</code></td>
@@ -405,7 +416,7 @@ assigns the result to the left operand (<code>a += 1;</code>):</p>
 			</tr>
 			<tr>
 					<td><code>//</code> / <code>//=</code></td>
-					<td>integer division rounded toward the smaller value (as in Python)</td>
+					<td>integer division rounded down (as in Python)</td>
 			</tr>
 			<tr>
 					<td><code>%</code> / <code>%=</code></td>
@@ -413,65 +424,103 @@ assigns the result to the left operand (<code>a += 1;</code>):</p>
 			</tr>
 	</tbody>
 </table>
-<p>There is no separate exponentiation operator (the power is computed by a function/repeated multiplication).
-Arithmetic of rational numbers and <code>:BigInteger</code> is a separate strict branch: mixing with floating-point
-numbers requires an explicit conversion (see <a href="/en/docs/types/numbers/">Numbers and tensors</a>).</p>
-<h3 id="bitwise">Bitwise operators<a class="td-heading-self-link" href="#bitwise" aria-label="Heading self-link"></a></h3><p>The notations <code>.&lt;.</code> (shift left), <code>.&gt;.</code>/<code>.&gt;&gt;.</code> (shift right), <code>.&amp;.</code>, <code>.|.</code>, <code>.^.</code>, <code>.~.</code>
-(AND/OR/XOR/NOT) are recognized by the lexer and <strong>supported in SMT verification of contracts</strong>
-(translated into the BV operators <code>bvshl</code>/<code>bvashr</code>/<code>bvand</code>/<code>bvor</code>/<code>bvxor</code>/<code>bvnot</code>). Generation of
-<strong>executable</strong> C++ code for them is <strong>not yet implemented</strong> (planned) — in <code>.cppt</code> the operator
-is output as is. Status — in the section <a href="/en/docs/status/">Implementation status</a>.</p>
-<h2 id="arithmetic-comparison">Arithmetic comparison<a class="td-heading-self-link" href="#arithmetic-comparison" aria-label="Heading self-link"></a></h2><p>The arithmetic comparison operators are the classic <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>==</code>, <code>!=</code>.
-They are used to compare scalars and rational numbers; the equality operators <code>==</code> and <code>!=</code>
-also allow comparing composite values.</p>
-<h2 id="value-comparison">Value comparison<a class="td-heading-self-link" href="#value-comparison" aria-label="Heading self-link"></a></h2><ul>
-<li><code>==</code> and <code>!=</code> — comparison with automatic casting of compatible types for any objects.</li>
-<li><code>===</code> and <code>!==</code> — exact comparison for any objects (no automatic casting is performed);
-for objects, the placement addresses are compared.</li>
-</ul>
-<h2 id="type-comparison">Type comparison<a class="td-heading-self-link" href="#type-comparison" aria-label="Heading self-link"></a></h2><p>The type comparison operators return <code>Bool</code> and differ in the strictness of the check:</p>
+<p>There is no separate exponentiation operator (a power is computed by a function/repeated multiplication).
+Rational arithmetic and <code>:BigInteger</code> are a separate strict branch: mixing with floating-point
+numbers requires explicit conversion (see <a href="/en/docs/types/numbers/">Numbers and tensors</a>).</p>
+<h3 id="incdec">Increment and decrement<a class="td-heading-self-link" href="#incdec" aria-label="Heading self-link"></a></h3><p>The operators <code>++</code> (increment) and <code>--</code> (decrement) increase or decrease the target value by one.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Form</th>
+					<th>Notation</th>
+					<th>Expression result</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>prefix</td>
+					<td><code>++x</code>, <code>--x</code></td>
+					<td>the <strong>new</strong> target value</td>
+			</tr>
+			<tr>
+					<td>postfix</td>
+					<td><code>x++</code>, <code>x--</code></td>
+					<td>the <strong>old</strong> target value</td>
+			</tr>
+	</tbody>
+</table>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">  i := 0;
+  a := i++;   # a == 0, i == 1  (postfix — old value)
+  b := ++i;   # b == 2, i == 2  (prefix — new value)
+  i--;        # i == 1
+</code></pre><h3 id="logical">Logical operators<a class="td-heading-self-link" href="#logical" aria-label="Heading self-link"></a></h3><p><code>&amp;&amp;</code> and <code>||</code> apply <strong>only to <code>Bool()</code></strong> and there is no implicit conversion of a value to logical.</p>
 <table>
 	<thead>
 			<tr>
 					<th>Operator</th>
 					<th>Meaning</th>
+					<th>C++</th>
 			</tr>
 	</thead>
 	<tbody>
 			<tr>
-					<td><code>&lt;~</code></td>
-					<td><strong>nominal</strong> check: the type of the left operand matches the right type or is present in its inheritance hierarchy</td>
+					<td><code>!x</code></td>
+					<td>logical negation (logical conversion to <code>Bool()</code>, then inversion)</td>
+					<td><code>!x</code></td>
 			</tr>
 			<tr>
-					<td><code>~~</code></td>
-					<td><strong>duck</strong> (structural, non-strict): the left operand has all fields of the pattern on the right side</td>
+					<td><code>a &amp;&amp; b</code></td>
+					<td>logical AND (short-circuit)</td>
+					<td><code>a &amp;&amp; b</code></td>
 			</tr>
 			<tr>
-					<td><code>~~~</code></td>
-					<td><strong>strict</strong>: nominal identity of the type or an exact match of the pattern field set</td>
+					<td><code>a || b</code></td>
+					<td>logical OR (short-circuit)</td>
+					<td><code>a || b</code></td>
 			</tr>
 	</tbody>
 </table>
-<p>The right operand is a type name (<code>:Class</code>), a string literal with a type name or a pattern dictionary
-(<code>(field1=_, field2=0,)</code>; an empty dictionary is <code>(,)</code>). The left operand is a value (its type is checked)
-or a type name (<code>:Base &lt;~ :Derived</code>).</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">dog</span> <span style="color:#ce5c00;font-weight:bold">&lt;~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Animal</span><span style="color:#000;font-weight:bold">;</span>             <span style="color:#8f5902;font-style:italic"># type of dog is Animal or its descendant</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">dog</span> <span style="color:#ce5c00;font-weight:bold">~~~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Dog</span><span style="color:#000;font-weight:bold">;</span>               <span style="color:#8f5902;font-style:italic"># exact type identity</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Dog</span> <span style="color:#ce5c00;font-weight:bold">&lt;~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Animal</span><span style="color:#000;font-weight:bold">;</span>            <span style="color:#8f5902;font-style:italic"># Dog is a subtype of Animal (compile-time check)</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Animal</span> <span style="color:#ce5c00;font-weight:bold">&lt;~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Dog</span><span style="color:#000;font-weight:bold">;</span>            <span style="color:#8f5902;font-style:italic"># false (the reverse relation — by swapping the operands)</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">d</span> <span style="color:#ce5c00;font-weight:bold">~~</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,);</span>           <span style="color:#8f5902;font-style:italic"># d has the field field1</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">d</span> <span style="color:#ce5c00;font-weight:bold">~~~</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">field2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">,);</span><span style="color:#8f5902;font-style:italic"># exact set of fields</span>
-</span></span></code></pre></div><p>These operators have no negations — the <code>Bool</code> result is checked as usual: the <code>else</code> branch
-in <code>if</code>/<code>match</code>, or a comparison with <code>false</code>.</p>
-<h3 id="static-and-dynamic-checking">Static and dynamic checking<a class="td-heading-self-link" href="#static-and-dynamic-checking" aria-label="Heading self-link"></a></h3><ul>
-<li><strong>Static (the main path):</strong> if the type of the left operand is inferred at compile time, the result
-is folded into the constant <code>true</code>/<code>false</code> (inheritance — by the type registry). Zero cost
-in the generated code.</li>
-<li><strong>Dynamic:</strong> checks that require the runtime type of a value (erased <code>Any</code> values/elements of a dictionary
-with an unknown type), as well as a type name from a string <strong>variable</strong>, are <strong>not yet implemented</strong> —
-an explicit compilation diagnostic is issued.</li>
-</ul>
-
+<p><code>!x</code> is a <strong>logical conversion to <code>Bool()</code></strong>: the operand is converted to a logical value and then inverted.
+Forms: <code>Bool()</code> — the value itself; number/character — &ldquo;non-zero&rdquo; (<code>!0</code> — <code>true</code>, <code>!5</code> — <code>false</code>); string —
+non-emptiness; <code>Optional</code> — presence of a value; <code>:Any</code> — runtime check; user type — a declared
+conversion <code>Bool: Bool</code> (member, no parameters). The notation <code>!!x</code> gives the logical value itself (<code>Bool()</code>).</p>
+<p><code>1 &amp;&amp; true</code> is a compilation error: the operands of <code>&amp;&amp;</code>/<code>||</code> must be <code>Bool()</code>.</p>
+<p><strong>Comparison chains:</strong> <code>a &lt; b &lt; c</code> expands into <code>a &lt; b &amp;&amp; b &lt; c</code>, where the middle operand is evaluated <strong>once</strong>,
+the comparison order is left to right, and the fast evaluation path is preserved.</p>
+<h3 id="bitwise">Bitwise operators<a class="td-heading-self-link" href="#bitwise" aria-label="Heading self-link"></a></h3><p>The notations <code>.&lt;.</code> (shift left), <code>.&gt;&gt;.</code> (shift right <strong>by the type&rsquo;s sign</strong>: arithmetic for signed types,
+logical for unsigned ones), <code>.&gt;.</code> (always a logical/unsigned right shift), <code>.&amp;.</code>, <code>.|.</code>,
+<code>.^.</code> (AND/OR/XOR) are <strong>binary</strong> operators; <code>.~.</code> (unary NOT) is <strong>prefix</strong>.</p>
+<p>They all generate executable C++ code: <code>.&amp;.</code>→<code>&amp;</code>, <code>.|.</code>→<code>|</code>, <code>.^.</code>→<code>^</code>, <code>.&lt;.</code>→<code>&lt;&lt;</code>, <code>.&gt;&gt;.</code>→<code>&gt;&gt;</code>
+(for a signed type C++ <code>&gt;&gt;</code> gives an arithmetic shift, for an unsigned one a logical shift, which
+matches the &ldquo;shift by sign&rdquo;), <code>.&gt;.</code> — to an unsigned type of the same width followed by <code>&gt;&gt;</code>,
+<code>.~.</code>→<code>~</code>.</p>
+<p>Bitwise operators apply <strong>only to integer</strong> types (a floating-point operand is a
+compilation error). Integer division <code>//</code>/<code>//=</code> also requires <strong>integer</strong> operands. Under
+SMT verification of contracts the same operators are translated into BV operators
+(<code>bvshl</code>/<code>bvashr</code>/<code>bvlshr</code>/<code>bvand</code>/<code>bvor</code>/<code>bvxor</code>/<code>bvnot</code>).</p>
+<h2 id="comparison">Comparison operators<a class="td-heading-self-link" href="#comparison" aria-label="Heading self-link"></a></h2><p>Arithmetic comparison operators are the classic <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>==</code>, <code>!=</code>.
+They compare scalars and rational numbers; the equality operators <code>==</code> and <code>!=</code>
+also allow comparing compound values.</p>
+<p>The operators <code>==</code> and <code>!=</code> compare with <em>automatic conversion of compatible numeric types</em>.
+Whereas the exact comparison operators <code>===</code> and <code>!==</code> first compare the exact type without automatic conversion,
+to avoid implicit numeric conversions (<code>Int8 === Int32</code> is an error).</p>
+<p>Type comparison operators are described in the <a href="/en/docs/types/constraints/">type system</a>.</p>
+<h2 id="coalesce">The <code>??</code> operator<a class="td-heading-self-link" href="#coalesce" aria-label="Heading self-link"></a></h2><p>The default-value operator <code>a ?? b</code> returns the <strong>value</strong> of the left operand,
+and if it is empty (<code>_</code>) — the value of the right operand.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;
+y? : Int32 := _;
+a := x ?? 0;      # 5 (x has a value)
+b := y ?? 7;      # 7 (y is empty -&gt; default value)
+</code></pre><h2 id="safe-nav">Optional field access<a class="td-heading-self-link" href="#safe-nav" aria-label="Heading self-link"></a></h2><p>The safe navigation operator for fields <code>?.</code> allows accessing a field <strong>through <code>Optional</code></strong>.
+If the object is empty (<code>_</code>), the result is empty too (<code>Optional&lt;field&gt;</code>), without dereferencing,
+otherwise — the field value wrapped in <code>Optional</code>:</p>
+<p>The object is evaluated <strong>exactly once</strong>; it combines nicely with <code>??</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:Point ::= :Class{ x: Int32 := _; };
+p? : Point := :Point(3);
+q? : Point := _;
+a := p?.x ?? 0;     # 3 (p is not empty)
+b := q?.x ?? 7;     # 7 (q is empty -&gt; default value)
+</code></pre>
 	
 </div>
 

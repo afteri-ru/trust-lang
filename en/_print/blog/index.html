@@ -35,8 +35,8 @@
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Articles">
 	<meta name="twitter:description" content="TrustLang site">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -85,7 +85,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -536,6 +536,16 @@ This is the multi-page printable view of this section.
   
   
 
+  
+    
+    
+	
+
+    <li><a href="#pg-a757729041ec674785eddd6b2c1694e2">TrustLang v0.7.0</a></li>
+
+
+
+    
   
     
     
@@ -1356,10 +1366,10 @@ But the very structure of the program and the logic of the executed algorithm wi
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic">#!./nlc --eval </span>
 </span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Definition of the hello function</span>
 </span></span><span style="display:flex;"><span>    hello<span style="color:#ce5c00;font-weight:bold">(</span>str<span style="color:#ce5c00;font-weight:bold">)</span> :<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">{</span> 
-</span></span><span style="display:flex;"><span>    <span style="color:#204a87">printf</span> :<span style="color:#ce5c00;font-weight:bold">=</span> @import<span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#4e9a06">&#39;printf(format:Format, ...):Int&#39;</span><span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span>  <span style="color:#8f5902;font-style:italic"># Import of a standard C function</span>
-</span></span><span style="display:flex;"><span>    printf<span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#4e9a06">&#39;%s\n&#39;</span>, <span style="color:#000">$str</span><span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span>  <span style="color:#8f5902;font-style:italic"># Calling a C function with type checking of the arguments against the format string</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#204a87">printf</span> :<span style="color:#ce5c00;font-weight:bold">=</span> @import<span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#4e9a06">&#34;printf(format:Format, ...):Int&#34;</span><span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span>  <span style="color:#8f5902;font-style:italic"># Import of a standard C function</span>
+</span></span><span style="display:flex;"><span>    printf<span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#4e9a06">&#34;%s\n&#34;</span>, <span style="color:#000">$str</span><span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span>  <span style="color:#8f5902;font-style:italic"># Calling a C function with type checking of the arguments against the format string</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">}</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    hello<span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#4e9a06">&#39;Hello, world!&#39;</span><span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Call the function</span>
+</span></span><span style="display:flex;"><span>    hello<span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#4e9a06">&#34;Hello, world!&#34;</span><span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Call the function</span>
 </span></span></code></pre></div><p>Output: Hello, world!</p>
 <h3 id="the-native-syntax">The native syntax<a class="td-heading-self-link" href="#the-native-syntax" aria-label="Heading self-link"></a></h3><p>The native syntax is the ability to insert source code in the implementation language into the text of a TrustLang program.
 Currently this is C/C++, which makes it possible to use any capabilities of this powerful programming language.</p>
@@ -1374,7 +1384,7 @@ and the return operator from a function is optional, since the result will be th
 </span></span><span style="display:flex;"><span>    <span style="color:#0000cf;font-weight:bold">42</span>
 </span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    tensor :<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">[</span>1,2,3,4,5,<span style="color:#ce5c00;font-weight:bold">]</span>  <span style="color:#8f5902;font-style:italic"># The type of the tensor is inferred automatically</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">[</span>1, 2, 3, 4, 5,<span style="color:#ce5c00;font-weight:bold">]</span>:Char
-</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    str :<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#4e9a06">&#39;$1 string&#39;</span>
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    str :<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#4e9a06">&#34;</span><span style="color:#000">$1</span><span style="color:#4e9a06"> string&#34;</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">$1</span> string
 </span></span></code></pre></div><p><strong>Arithmetic operations</strong></p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    tensor * <span style="color:#0000cf;font-weight:bold">2</span>
@@ -1429,7 +1439,7 @@ And the last operator &ldquo;<strong>=</strong>&rdquo; is applied only to assign
 <p>Using three different operators for creating/changing objects makes it possible to control such operations more flexibly and to detect logical errors in the code at an earlier stage.</p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-cpp" data-lang="cpp"><span style="display:flex;"><span>    <span style="color:#000">var</span> <span style="color:#ce5c00;font-weight:bold">::=</span> <span style="color:#0000cf;font-weight:bold">1.0</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#a40000">#</span> <span style="color:#000">Create</span> <span style="color:#000">a</span> <span style="color:#204a87;font-weight:bold">new</span> <span style="color:#000">variable</span> <span style="color:#000">var</span> <span style="color:#000">without</span> <span style="color:#000">specifying</span> <span style="color:#000">a</span> <span style="color:#000">type</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">var</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#a40000">#</span> <span style="color:#000">Assign</span> <span style="color:#000">a</span> <span style="color:#204a87;font-weight:bold">new</span> <span style="color:#000">value</span> <span style="color:#000">to</span> <span style="color:#000">an</span> <span style="color:#000">already</span> <span style="color:#000">existing</span> <span style="color:#000">variable</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#f57900">printf</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#a40000">@</span><span style="color:#000">import</span><span style="color:#000;font-weight:bold">(</span><span style="color:#a40000">&#39;</span><span style="color:#000">printf</span><span style="color:#000;font-weight:bold">(</span><span style="color:#f57900">format</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Format</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000;font-weight:bold">...)</span><span style="color:#ce5c00;font-weight:bold">:</span><span style="color:#000">Int</span><span style="color:#a40000">&#39;</span><span style="color:#000;font-weight:bold">);</span> <span style="color:#8f5902;font-style:italic">/* Create a new or redefine
+</span></span><span style="display:flex;"><span>    <span style="color:#f57900">printf</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#a40000">@</span><span style="color:#000">import</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#34;printf(format:Format, ...):Int&#34;</span><span style="color:#000;font-weight:bold">);</span> <span style="color:#8f5902;font-style:italic">/* Create a new or redefine
 </span></span></span><span style="display:flex;"><span><span style="color:#8f5902;font-style:italic">    the object printf, which will be
 </span></span></span><span style="display:flex;"><span><span style="color:#8f5902;font-style:italic">    the result of executing the global function @import */</span>
 </span></span></code></pre></div><h3 id="object-identifiers-and-modifiers">Object identifiers and modifiers<a class="td-heading-self-link" href="#object-identifiers-and-modifiers" aria-label="Heading self-link"></a></h3><p>As identifiers one can use letters, digits and underscores in any combinations, provided
@@ -1498,7 +1508,7 @@ which allows storing all values without loss of precision.</p>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">$scalar</span> :<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000">$tensor</span><span style="color:#ce5c00;font-weight:bold">[</span>5,5<span style="color:#ce5c00;font-weight:bold">]</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Assign to a scalar the value of the specified tensor element</span>
 </span></span></code></pre></div><h3 id="string-data-types">String data types:<a class="td-heading-self-link" href="#string-data-types" aria-label="Heading self-link"></a></h3><p>Two types of strings are supported: StrWide — character (wide) and StrChar — byte. The difference between them lies in the type of the single element.
 For character strings the single element is the wide character wchar_t, and for a byte string the single element is one byte (more precisely char, i.e. a signed byte).
-Character string literals in the source text are written in &ldquo;double quotes&rdquo;, and byte strings in &lsquo;single quotes&rsquo;.</p>
+Character string literals in the source text are written in single quotes <code>'…'</code>, and byte strings in double quotes <code>&quot;…&quot;</code>.</p>
 <p>The number of elements of a character string is returned in wide characters, and the size of a byte string in bytes, therefore access to a string element by index occurs respectively either to a character or to a byte.</p>
 <p>An important point. Any variable can be addressed in the same way as a function (by writing parentheses after its name).
 The result of this operation will be the creation of a copy/clone of the object. Moreover, some types (dictionaries, classes and character strings) can be used as a template
@@ -1521,7 +1531,7 @@ For enumerations, the value type is specified immediately after the closing brac
 When creating an instance of a class, a new variable is created that retains information about its parent
 and inherits properties and methods from it. The &ldquo;class&rdquo; data type is similar to a dictionary,
 but all properties must have names (although access to the properties of a class by index is also possible).
-A literal of the &ldquo;Class&rdquo; type in the program text is written in parentheses without a trailing comma, i.e. () is an empty class, (1, 2= &ldquo;2&rdquo;, name=3).</p>
+A literal of the &ldquo;Class&rdquo; type in the program text is written in parentheses without a trailing comma, i.e. is an empty class, (1, 2= &ldquo;2&rdquo;, name=3).</p>
 <p>For now the remaining details of classes are not fully implemented, therefore I will not describe them, since in the final version the syntax of classes and the definition of their methods may change.</p>
 <h3 id="functions">Functions<a class="td-heading-self-link" href="#functions" aria-label="Heading self-link"></a></h3><p>The TrustLang syntax supports several types of functions (and in the future also class methods): ordinary functions, pure functions and simple pure functions.</p>
 <p>Default arguments are supported for all types of functions. When creating a function, its arguments are specified as in Python,
@@ -1546,12 +1556,16 @@ while for working with global objects it is forced to use runtime calls of the s
 </span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">%</span><span style="color:#000;font-weight:bold">}</span> 
 </span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
 </span></span></code></pre></div><h4 id="pure-functions">Pure functions<a class="td-heading-self-link" href="#pure-functions" aria-label="Heading self-link"></a></h4><p>A pure function is also an ordinary function, only in the sense that functional programming puts into it.
-The creation of a pure function occurs with the help of the operator &ldquo;:-&rdquo;. A pure function has no access to the context and global objects,
-therefore it can process only the data that were passed to it as arguments.</p>
+Purity of a function is expressed in the current implementation by declaration attributes
+(<code>@[func_pure@]</code>, <code>@[func_const@]</code>, <code>@[comptime@]</code>), not by a dedicated operator. A pure function has
+no access to the context and global objects, therefore it can process only the data that were passed
+to it as arguments.</p>
 <p>Program inserts in the implementation language inside pure functions are not forbidden and can be used, for example, for debugging.
 But this is done at the developer&rsquo;s own risk. It is he who is responsible for their &ldquo;purity&rdquo;, for example when calling functions from external libraries.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    Sum<span style="color:#ce5c00;font-weight:bold">(</span>arg1, arg2<span style="color:#ce5c00;font-weight:bold">)</span> :- <span style="color:#ce5c00;font-weight:bold">{</span><span style="color:#000">$arg1</span>+<span style="color:#000">$arg2</span><span style="color:#000;font-weight:bold">;</span><span style="color:#ce5c00;font-weight:bold">}</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Return the sum of the arguments</span>
-</span></span></code></pre></div><p>Since the language has no operator for returning data from the current execution block (an analog of the return <data> operator),
+<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    @<span style="color:#ce5c00;font-weight:bold">[</span>func_pure@<span style="color:#ce5c00;font-weight:bold">]</span> Sum<span style="color:#ce5c00;font-weight:bold">(</span>arg1, arg2<span style="color:#ce5c00;font-weight:bold">)</span> :<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">{</span><span style="color:#000">$arg1</span>+<span style="color:#000">$arg2</span><span style="color:#000;font-weight:bold">;</span><span style="color:#ce5c00;font-weight:bold">}</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Pure function (attribute)</span>
+</span></span></code></pre></div><p>In the current language version the <code>:-</code> operator declares a <strong>name alias</strong> (<code>f :- \lib::g;</code> — a new
+name for an existing function) and <code>::-</code> declares a <strong>type alias</strong> (<code>:A ::- T;</code>).</p>
+<p>Since the language has no operator for returning data from the current execution block (an analog of the return <data> operator),
 the returned value of a function / code block is always the result of the execution of the last operation.</p>
 <h4 id="simple-pure-functions">Simple pure functions<a class="td-heading-self-link" href="#simple-pure-functions" aria-label="Heading self-link"></a></h4><p>Simple pure functions are a separate class of pure functions that are intended only for computing a logical result
 (i.e. they are predicates) and are distinguished by a simplified notation form.
@@ -1561,7 +1575,7 @@ and the final result of the function is computed by one of the possible logical 
 <p>For example:</p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    func_and<span style="color:#ce5c00;font-weight:bold">(</span>arg1, arg2<span style="color:#ce5c00;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">&amp;&amp;=</span> <span style="color:#000">arg1</span><span style="color:#ce5c00;font-weight:bold">==</span>3, arg2 &gt; 0<span style="color:#000;font-weight:bold">;</span>  <span style="color:#8f5902;font-style:italic"># A simple pure function, logical AND</span>
 </span></span><span style="display:flex;"><span>    func_or<span style="color:#ce5c00;font-weight:bold">(</span>arg1, arg2<span style="color:#ce5c00;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">||=</span> <span style="color:#000">arg1</span><span style="color:#ce5c00;font-weight:bold">==</span>3, arg2 &gt; 0<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># A simple pure function, logical OR</span>
-</span></span><span style="display:flex;"><span>    func_xor<span style="color:#ce5c00;font-weight:bold">(</span>arg1, arg2<span style="color:#ce5c00;font-weight:bold">)</span> ^^<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000">arg1</span><span style="color:#ce5c00;font-weight:bold">==</span>3, arg2 &gt; 0<span style="color:#000;font-weight:bold">;</span>  <span style="color:#8f5902;font-style:italic"># A simple pure function, exclusive OR</span>
+</span></span><span style="display:flex;"><span>    func_xor<span style="color:#ce5c00;font-weight:bold">(</span>arg1, arg2<span style="color:#ce5c00;font-weight:bold">)</span> :<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#000">arg1</span><span style="color:#ce5c00;font-weight:bold">==</span>3<span style="color:#ce5c00;font-weight:bold">)</span> !<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">(</span>arg2 &gt; 0<span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span>  <span style="color:#8f5902;font-style:italic"># A simple pure function, exclusive OR</span>
 </span></span></code></pre></div><h3 id="special-data-types">Special data types:<a class="td-heading-self-link" href="#special-data-types" aria-label="Heading self-link"></a></h3><h4 id="none">None<a class="td-heading-self-link" href="#none" aria-label="Heading self-link"></a></h4><p>None (the empty type) — contains no value (more precisely it has a single value None) and is compatible with any other data type.
 It is indicated in the program text as a single underscore &ldquo;_&rdquo;. Uninitialized variables have the value None,
 and an attempt to read from such a variable raises an error.</p>
@@ -1588,7 +1602,7 @@ For working with iterators the symbols &ldquo;!&rdquo; and &ldquo;?&rdquo; are r
 <h3 id="type-conversion">Type conversion<a class="td-heading-self-link" href="#type-conversion" aria-label="Heading self-link"></a></h3><h4 id="explicit-type-casting">Explicit type casting<a class="td-heading-self-link" href="#explicit-type-casting" aria-label="Heading self-link"></a></h4><p>Despite the dynamic typing of the language, if the type of a variable is specified explicitly, then automatic type casting is not performed,
 and to assign a value of an incompatible type to the variable an explicit conversion is required.</p>
 <p>Since the symbolic names of types relate to implementation details, an explicit conversion to a concrete data type is performed by calling a function with the system name,
-i.e. Bool(), StrWide(), Long, etc. Moreover, for tensors such a conversion changes only the data type, but the dimensionality of the tensor does not change.</p>
+i.e. Bool, StrWide, Long, etc. Moreover, for tensors such a conversion changes only the data type, but the dimensionality of the tensor does not change.</p>
 <p>To convert any data type to a string, one can also use the string concatenation operator, which converts any data type to a string representation.
 But since there are two string types (byte and wide strings), the string type is determined by the first argument in the concatenation operator, i.e.</p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    <span style="color:#4e9a06">&#34;&#34;</span> ++ <span style="color:#0000cf;font-weight:bold">123</span> <span style="color:#8f5902;font-style:italic"># &#34;123&#34; - a wide character string</span>
@@ -1611,10 +1625,10 @@ In the future I plan to add the possibility of specifying several values at once
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#ce5c00;font-weight:bold">&gt;</span><span style="color:#000;font-weight:bold">[[(</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">)]]</span>  <span style="color:#8f5902;font-style:italic"># A tensor from a dictionary</span>
 </span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">,]:</span><span style="color:#000">Char</span>
 </span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span><span style="color:#ce5c00;font-weight:bold">&gt;</span><span style="color:#000;font-weight:bold">[[</span><span style="color:#4e9a06">&#39;first second&#39;</span><span style="color:#000;font-weight:bold">]]</span>  <span style="color:#8f5902;font-style:italic"># A byte string into a tensor</span>
+</span></span><span style="display:flex;"><span><span style="color:#ce5c00;font-weight:bold">&gt;</span><span style="color:#000;font-weight:bold">[[</span><span style="color:#4e9a06">&#34;first second&#34;</span><span style="color:#000;font-weight:bold">]]</span>  <span style="color:#8f5902;font-style:italic"># A byte string into a tensor</span>
 </span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span><span style="color:#0000cf;font-weight:bold">102</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">105</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">114</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">115</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">116</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">32</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">115</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">101</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">99</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">111</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">110</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">,]:</span><span style="color:#000">Char</span>
 </span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span><span style="color:#ce5c00;font-weight:bold">&gt;</span> <span style="color:#000;font-weight:bold">[[(</span><span style="color:#000">first</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;first&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">space</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">32</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">second</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;second&#39;</span><span style="color:#000;font-weight:bold">)]]</span>  <span style="color:#8f5902;font-style:italic"># We get a tensor from a dictionary with the same data</span>
+</span></span><span style="display:flex;"><span><span style="color:#ce5c00;font-weight:bold">&gt;</span> <span style="color:#000;font-weight:bold">[[(</span><span style="color:#000">first</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;first&#34;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">space</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">32</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">second</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;second&#34;</span><span style="color:#000;font-weight:bold">)]]</span>  <span style="color:#8f5902;font-style:italic"># We get a tensor from a dictionary with the same data</span>
 </span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span><span style="color:#0000cf;font-weight:bold">102</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">105</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">114</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">115</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">116</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">32</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">115</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">101</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">99</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">111</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">110</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">,]:</span><span style="color:#000">Char</span>
 </span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span><span style="color:#ce5c00;font-weight:bold">&gt;</span><span style="color:#000;font-weight:bold">[[</span> <span style="color:#0000cf;font-weight:bold">0</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">]]:</span><span style="color:#000">Double</span><span style="color:#000;font-weight:bold">[</span><span style="color:#0000cf;font-weight:bold">10</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">]</span>   <span style="color:#8f5902;font-style:italic"># A tensor of the given format with zeros</span>
@@ -1665,10 +1679,10 @@ The result of the operation will be true if the right operand contains the name 
 </span></span><span style="display:flex;"><span>    var ~ <span style="color:#4e9a06">&#34;class&#34;</span><span style="color:#000;font-weight:bold">;</span>
 </span></span><span style="display:flex;"><span>    var ~ name<span style="color:#000;font-weight:bold">;</span> 
 </span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;value&#34;</span>, <span style="color:#000">field2</span><span style="color:#ce5c00;font-weight:bold">=</span>2, <span style="color:#000">field3</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;33&#34;</span>,<span style="color:#ce5c00;font-weight:bold">)</span> ~~ <span style="color:#ce5c00;font-weight:bold">()</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># True (i.e. the left operand is a dictionary)</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;value&#34;</span>, <span style="color:#000">field2</span><span style="color:#ce5c00;font-weight:bold">=</span>2, <span style="color:#000">field3</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;33&#34;</span>,<span style="color:#ce5c00;font-weight:bold">)</span> ~~<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># True (i.e. the left operand is a dictionary)</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;value&#34;</span>, <span style="color:#000">field2</span><span style="color:#ce5c00;font-weight:bold">=</span>2, <span style="color:#000">field3</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;33&#34;</span>,<span style="color:#ce5c00;font-weight:bold">)</span> ~~ <span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span>_<span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Also true (since the field field1 is present in the left operand)</span>
-</span></span></code></pre></div><p>Duck typing &ldquo;~~&rdquo; — an approximate analog of the isinstance() function in Python, which for simple types compares the compatibility of the type of the left operand with respect to the right one, and for dictionaries and classes the left operand is checked for the presence of all the field names present in the right operand. i.e.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;value&#34;</span>, <span style="color:#000">field2</span><span style="color:#ce5c00;font-weight:bold">=</span>2, <span style="color:#000">field3</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;33&#34;</span>,<span style="color:#ce5c00;font-weight:bold">)</span> ~~ <span style="color:#ce5c00;font-weight:bold">()</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># True (i.e. the left operand is a dictionary)</span>
+</span></span></code></pre></div><p>Duck typing &ldquo;~~&rdquo; — an approximate analog of the isinstance function in Python, which for simple types compares the compatibility of the type of the left operand with respect to the right one, and for dictionaries and classes the left operand is checked for the presence of all the field names present in the right operand. i.e.</p>
+<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;value&#34;</span>, <span style="color:#000">field2</span><span style="color:#ce5c00;font-weight:bold">=</span>2, <span style="color:#000">field3</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;33&#34;</span>,<span style="color:#ce5c00;font-weight:bold">)</span> ~~<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># True (i.e. the left operand is a dictionary)</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;value&#34;</span>, <span style="color:#000">field2</span><span style="color:#ce5c00;font-weight:bold">=</span>2, <span style="color:#000">field3</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;33&#34;</span>,<span style="color:#ce5c00;font-weight:bold">)</span> ~~ <span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span>_<span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Also true (since the field field1 is present in the left operand)</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;value&#34;</span>, <span style="color:#000">field2</span><span style="color:#ce5c00;font-weight:bold">=</span>2, <span style="color:#000">field3</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;33&#34;</span>,<span style="color:#ce5c00;font-weight:bold">)</span> ~~ <span style="color:#ce5c00;font-weight:bold">(</span><span style="color:#000">not_found</span><span style="color:#ce5c00;font-weight:bold">=</span>_<span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># False, since the field not_found is absent in the left operand</span>
 </span></span></code></pre></div><p>Strict duck typing &ldquo;~~~&rdquo; — for simple types the identity of types is compared without taking compatibility into account,
@@ -2124,7 +2138,7 @@ including functional and object-oriented programming and an unambiguous understa
 <li>&ldquo;.&rdquo;, &ldquo;;&rdquo;, &ldquo;!&rdquo;, &ldquo;?&rdquo;, &ldquo;…&rdquo; — end of sentence.</li>
 <li>&ldquo;=&rdquo; — assignment of a value.</li>
 <li>&quot;&quot; (quotes) — definition of a character string.</li>
-<li>&ldquo;()&rdquo; — passing parameters/arguments or grouping operators to define the priority of performing operations.</li>
+<li>&quot;&quot; — passing parameters/arguments or grouping operators to define the priority of performing operations.</li>
 <li>&ldquo;[]&rdquo; — an array or access to an array element.</li>
 <li>&ldquo;{}&rdquo; — inclusion in the source code text of a program in an ordinary programming language.</li>
 <li>&ldquo;$&rdquo; — a system variable.</li>
@@ -2173,8 +2187,8 @@ it is enough to put the symbol of a system function before the keywords, which w
 Since when tuning to a specific natural language, system functions and keywords must be assigned specific terms and then used, for example:</p>
 <pre tabindex="0"><code>goto = @goto,
 label = @label,
-continue = @continue,
-break=@break, etc.
+continue = continue,
+break=break, etc.
 </code></pre><p>And the last construct in order, but probably the most important in essence: the passing of parameters in function calls.
 If we strive for a fully natural syntax, then we will get that very natural language which is very difficult to analyze.</p>
 <p>Nevertheless, it seems to me that both approaches can be combined if we abandon the mandatory use of parentheses,
@@ -2258,7 +2272,7 @@ and to convert the source text into a &ldquo;natural&rdquo; language for a &ldqu
         
 	</div>
 	<p>Articles analyzing the phenomenon of Python periodically appear on Habr — how one of the slowest programming languages became the king of neural networks, and the answer is always the same: thanks to a simple syntax and a developed ecosystem. But the ecosystem of C++ is significantly larger and richer, so it is not the ecosystem, and only the syntax remains. And if the problem really is the syntax, then there should also be an answer to another question: why did C++ <strong>not</strong> become the basis for research in this (or any other) area?</p>
-<p>Earlier I already approached the question of an empirical assessment of the complexity of the syntax of programming languages, so to speak &ldquo;head-on&rdquo;: to take the <a href="/en/blog/programming/complex-prog/">source code of a compiler and look at how many lines in it are occupied by the syntax analyzer</a>. After all, the more complex the syntax, the more code is needed to recognize it. And hundreds of thousands of lines of code just for analyzing the syntax of C++ are measurable evidence of what a monster C++ has turned into over forty years of development.</p>
+<p>Earlier I already approached the question of an empirical assessment of the complexity of the syntax of programming languages, so to speak &ldquo;head-on&rdquo;: to take the <a href="/en/blog/programming/complex-prog/">source code of a compiler and look at how many lines in it are occupied by the syntax compiler</a>. After all, the more complex the syntax, the more code is needed to recognize it. And hundreds of thousands of lines of code just for analyzing the syntax of C++ are measurable evidence of what a monster C++ has turned into over forty years of development.</p>
 <p>But there is another way to assess the same thing — moreover, a much simpler and more accessible one, and without a single line of code base analysis. And this way gives an unexpectedly precise answer to the question of why it is Python that became the standard in machine learning, despite its reputation as a &ldquo;slow&rdquo; language.</p>
 <h2 id="two-worlds-in-one-language">Two worlds in one language<a class="td-heading-self-link" href="#two-worlds-in-one-language" aria-label="Heading self-link"></a></h2><p>When a programmer writes code in any programming language, he works with two fundamentally different groups of notions at the same time.</p>
 <p>The first group of notions describes — <em>what the program does</em> — these are various business rules, applied and domain entities that are used to describe the algorithm. For example: <code>class Order</code>, <code>enum Status { Paid, Pending }</code>, <code>if balance &lt; amount: raise InsufficientFunds</code> — all this can be read and understood by any person at first glance at the code, even without knowledge of the syntax of a specific language.</p>
@@ -2341,7 +2355,7 @@ and to convert the source text into a &ldquo;natural&rdquo; language for a &ldqu
 </span></span><span style="display:flex;"><span>    <span style="color:#000">loss</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000">cross_entropy</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">logits</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">batch</span><span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">labels</span><span style="color:#000;font-weight:bold">)</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">loss</span><span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">backward</span><span style="color:#000;font-weight:bold">()</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">optimizer</span><span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">step</span><span style="color:#000;font-weight:bold">()</span>
-</span></span></code></pre></div><p>Here every word is from his professional vocabulary. <code>for</code>, <code>loss</code>, <code>backward</code>, <code>step</code> — this is mathematics written as code. The system details (<code>event loop</code>, <code>GIL</code>, <code>reference counting</code>) have no keywords here, because Python deliberately removed them from the syntax.</p>
+</span></span></code></pre></div><p>Here every word is from his professional vocabulary. <code>for</code>, <code>loss</code>, <code>backward()</code>, <code>step</code> — this is mathematics written as code. The system details (<code>event loop</code>, <code>GIL</code>, <code>reference counting</code>) have no keywords here, because Python deliberately removed them from the syntax.</p>
 <p>And here is how the analogous fragment would look in C++:</p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-cpp" data-lang="cpp"><span style="display:flex;"><span><span style="color:#204a87;font-weight:bold">for</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">size_t</span> <span style="color:#000">i</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#000">i</span> <span style="color:#ce5c00;font-weight:bold">&lt;</span> <span style="color:#000">dataloader</span><span style="color:#000;font-weight:bold">.</span><span style="color:#000">size</span><span style="color:#000;font-weight:bold">();</span> <span style="color:#ce5c00;font-weight:bold">++</span><span style="color:#000">i</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#204a87;font-weight:bold">const</span> <span style="color:#204a87;font-weight:bold">auto</span><span style="color:#ce5c00;font-weight:bold">&amp;</span> <span style="color:#000">batch</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000">dataloader</span><span style="color:#000;font-weight:bold">[</span><span style="color:#000">i</span><span style="color:#000;font-weight:bold">];</span>
@@ -2398,7 +2412,7 @@ and to convert the source text into a &ldquo;natural&rdquo; language for a &ldqu
 </span></span><span style="display:flex;"><span>    <span style="color:#204a87;font-weight:bold">except</span> <span style="color:#c00;font-weight:bold">ValueError</span> <span style="color:#204a87;font-weight:bold">as</span> <span style="color:#000">e</span><span style="color:#000;font-weight:bold">:</span>
 </span></span><span style="display:flex;"><span>        <span style="color:#000">logger</span><span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">error</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#34;Invalid loss value: </span><span style="color:#4e9a06">%s</span><span style="color:#4e9a06">&#34;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">e</span><span style="color:#000;font-weight:bold">)</span>
 </span></span><span style="display:flex;"><span>        <span style="color:#204a87;font-weight:bold">raise</span>
-</span></span></code></pre></div><p>And even in this case Python remains in the applied vocabulary: loss, backward, step, isfinite — all of this is mathematics and the domain area. The system details (RuntimeError, zero_grad) appear only in the <code>except</code> blocks — that is, in exceptional situations, and not in the main flow of the logic. Whereas in C++ the low-level system terms (<code>std::isfinite</code>, <code>std::lock_guard</code>, <code>dynamic_cast</code>, <code>static_cast</code>) stand right in the main flow, next to <code>loss</code> and <code>backward</code>.</p>
+</span></span></code></pre></div><p>And even in this case Python remains in the applied vocabulary: loss, backward, step, isfinite — all of this is mathematics and the domain area. The system details (RuntimeError, zero_grad) appear only in the <code>except</code> blocks — that is, in exceptional situations, and not in the main flow of the logic. Whereas in C++ the low-level system terms (<code>std::isfinite</code>, <code>std::lock_guard</code>, <code>dynamic_cast</code>, <code>static_cast</code>) stand right in the main flow, next to <code>loss</code> and <code>backward()</code>.</p>
 <p>A slightly different situation is obtained with a program in Rust:</p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-rust" data-lang="rust"><span style="display:flex;"><span><span style="color:#204a87;font-weight:bold">for</span><span style="color:#f8f8f8"> </span><span style="color:#000">batch</span><span style="color:#f8f8f8"> </span><span style="color:#204a87;font-weight:bold">in</span><span style="color:#f8f8f8"> </span><span style="color:#ce5c00;font-weight:bold">&amp;</span><span style="color:#000">dataloader</span><span style="color:#f8f8f8"> </span><span style="color:#000;font-weight:bold">{</span><span style="color:#f8f8f8">
 </span></span></span><span style="display:flex;"><span><span style="color:#f8f8f8">    </span><span style="color:#204a87;font-weight:bold">let</span><span style="color:#f8f8f8"> </span><span style="color:#000">logits</span><span style="color:#f8f8f8"> </span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#f8f8f8"> </span><span style="color:#000">classifier</span><span style="color:#000;font-weight:bold">.</span><span style="color:#000">forward</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">&amp;</span><span style="color:#000">batch</span><span style="color:#000;font-weight:bold">.</span><span style="color:#000">features</span><span style="color:#000;font-weight:bold">)</span><span style="color:#ce5c00;font-weight:bold">?</span><span style="color:#000;font-weight:bold">;</span><span style="color:#f8f8f8">
@@ -2411,7 +2425,7 @@ and to convert the source text into a &ldquo;natural&rdquo; language for a &ldqu
 </span></span></span><span style="display:flex;"><span><span style="color:#f8f8f8">    </span><span style="color:#000">loss</span><span style="color:#000;font-weight:bold">.</span><span style="color:#000">backward</span><span style="color:#000;font-weight:bold">()</span><span style="color:#ce5c00;font-weight:bold">?</span><span style="color:#000;font-weight:bold">;</span><span style="color:#f8f8f8">
 </span></span></span><span style="display:flex;"><span><span style="color:#f8f8f8">    </span><span style="color:#000">optimizer</span><span style="color:#000;font-weight:bold">.</span><span style="color:#000">step</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">classifier</span><span style="color:#000;font-weight:bold">.</span><span style="color:#000">parameters</span><span style="color:#000;font-weight:bold">())</span><span style="color:#ce5c00;font-weight:bold">?</span><span style="color:#000;font-weight:bold">;</span><span style="color:#f8f8f8">
 </span></span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">}</span><span style="color:#f8f8f8">
-</span></span></span></code></pre></div><p>This variant reads <em>almost</em> as easily as Python — <code>for</code>, <code>loss</code>, <code>backward</code>, <code>step</code> remain in place. But the system vocabulary still leaks through: the <code>&amp;</code> before each argument is an explicit borrow, which the <em>borrow checker</em> requires to be always designated. The <code>?</code> after each call is an explicit handling of <code>Result&lt;T, E&gt;</code>, which cannot be silently ignored. And practically any specialist of the domain area (i.e. a non-professional programmer) will stumble precisely here: not on the logic of machine learning, but on why one cannot write simply <code>classifier.forward(batch.features)</code>.</p>
+</span></span></span></code></pre></div><p>This variant reads <em>almost</em> as easily as Python — <code>for</code>, <code>loss</code>, <code>backward()</code>, <code>step</code> remain in place. But the system vocabulary still leaks through: the <code>&amp;</code> before each argument is an explicit borrow, which the <em>borrow checker</em> requires to be always designated. The <code>?</code> after each call is an explicit handling of <code>Result&lt;T, E&gt;</code>, which cannot be silently ignored. And practically any specialist of the domain area (i.e. a non-professional programmer) will stumble precisely here: not on the logic of machine learning, but on why one cannot write simply <code>classifier.forward(batch.features)</code>.</p>
 <p>The very same Rust code with explicit management of ownership, synchronization and error handling:</p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-rust" data-lang="rust"><span style="display:flex;"><span><span style="color:#204a87;font-weight:bold">for</span><span style="color:#f8f8f8"> </span><span style="color:#000">batch</span><span style="color:#f8f8f8"> </span><span style="color:#204a87;font-weight:bold">in</span><span style="color:#f8f8f8"> </span><span style="color:#000">dataloader</span><span style="color:#000;font-weight:bold">.</span><span style="color:#000">iter</span><span style="color:#000;font-weight:bold">()</span><span style="color:#f8f8f8"> </span><span style="color:#000;font-weight:bold">{</span><span style="color:#f8f8f8">
 </span></span></span><span style="display:flex;"><span><span style="color:#f8f8f8">    </span><span style="color:#8f5902;font-style:italic">// Explicit borrow: the borrow checker requires knowing
@@ -2476,7 +2490,7 @@ and to convert the source text into a &ldquo;natural&rdquo; language for a &ldqu
 <p>In short, it looks something like this:</p>
 <p><img src="/en/blog/comparison/cpp-rust-vs-python.png" alt=""></p>
 <h2 id="summary">Summary<a class="td-heading-self-link" href="#summary" aria-label="Heading self-link"></a></h2><p>Disputes of &ldquo;Python vs C++&rdquo; or &ldquo;C++ vs Rust&rdquo; are traditionally conducted in terms of performance, type safety or the size of the ecosystem. But there is one more dimension that is rarely named explicitly: <strong>for whom is the syntax of the language designed?</strong></p>
-<p>When a non-programmer reads Python code and understands it without immersion in runtime details — this is not an accident, but the result of the language design. When a C++ programmer writes <code>[[nodiscard]] constexpr auto compute() noexcept</code> — every word is addressed to the compiler. This is not bad: it is an honest record of system guarantees, but it is not an applied, but a system vocabulary.</p>
+<p>When a non-programmer reads Python code and understands it without immersion in runtime details — this is not an accident, but the result of the language design. When a C++ programmer writes <code>[[nodiscard]] constexpr auto compute noexcept</code> — every word is addressed to the compiler. This is not bad: it is an honest record of system guarantees, but it is not an applied, but a system vocabulary.</p>
 
 </div>
 
@@ -2970,7 +2984,7 @@ and to convert the source text into a &ldquo;natural&rdquo; language for a &ldqu
 <li>The constraint syntax becomes cumbersome with several type parameters.</li>
 </ul>
 <hr>
-<h2 id="5-python---generics-through-annotations-and-structural-typing">5. Python - Generics through annotations and structural typing<a class="td-heading-self-link" href="#5-python---generics-through-annotations-and-structural-typing" aria-label="Heading self-link"></a></h2><h3 id="51-implementation-model">5.1 Implementation model<a class="td-heading-self-link" href="#51-implementation-model" aria-label="Heading self-link"></a></h3><p>Python is a dynamically typed language. Type parameters exist only for static analyzers (mypy, pyright, pytype) and are completely ignored by the interpreter. Real flexibility is provided by duck typing: an object fits anywhere it supports the required operations.</p>
+<h2 id="5-python---generics-through-annotations-and-structural-typing">5. Python - Generics through annotations and structural typing<a class="td-heading-self-link" href="#5-python---generics-through-annotations-and-structural-typing" aria-label="Heading self-link"></a></h2><h3 id="51-implementation-model">5.1 Implementation model<a class="td-heading-self-link" href="#51-implementation-model" aria-label="Heading self-link"></a></h3><p>Python is a dynamically typed language. Type parameters exist only for static compilers (mypy, pyright, pytype) and are completely ignored by the interpreter. Real flexibility is provided by duck typing: an object fits anywhere it supports the required operations.</p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#204a87;font-weight:bold">from</span> <span style="color:#000">typing</span> <span style="color:#204a87;font-weight:bold">import</span> <span style="color:#000">TypeVar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">Generic</span>
 </span></span><span style="display:flex;"><span><span style="color:#204a87;font-weight:bold">from</span> <span style="color:#000">collections.abc</span> <span style="color:#204a87;font-weight:bold">import</span> <span style="color:#000">Iterator</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">Sequence</span>
 </span></span><span style="display:flex;"><span>
@@ -3008,8 +3022,8 @@ and to convert the source text into a &ldquo;natural&rdquo; language for a &ldqu
 </span></span><span style="display:flex;"><span><span style="color:#8f5902;font-style:italic"># Structural interface: a type is compatible if it has the needed attributes</span>
 </span></span><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@runtime_checkable</span>
 </span></span><span style="display:flex;"><span><span style="color:#204a87;font-weight:bold">class</span> <span style="color:#000">Comparable</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">Protocol</span><span style="color:#000;font-weight:bold">):</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#204a87;font-weight:bold">def</span> <span style="color:#000">__lt__</span><span style="color:#000;font-weight:bold">(</span><span style="color:#3465a4">self</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">other</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#4e9a06">&#39;Comparable&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">-&gt;</span> <span style="color:#204a87">bool</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#204a87;font-weight:bold">def</span> <span style="color:#000">__le__</span><span style="color:#000;font-weight:bold">(</span><span style="color:#3465a4">self</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">other</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#4e9a06">&#39;Comparable&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">-&gt;</span> <span style="color:#204a87">bool</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#ce5c00;font-weight:bold">...</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#204a87;font-weight:bold">def</span> <span style="color:#000">_lt_</span><span style="color:#000;font-weight:bold">(</span><span style="color:#3465a4">self</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">other</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#4e9a06">&#39;Comparable&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">-&gt;</span> <span style="color:#204a87">bool</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#ce5c00;font-weight:bold">...</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#204a87;font-weight:bold">def</span> <span style="color:#000">_le_</span><span style="color:#000;font-weight:bold">(</span><span style="color:#3465a4">self</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">other</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#4e9a06">&#39;Comparable&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">-&gt;</span> <span style="color:#204a87">bool</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#ce5c00;font-weight:bold">...</span>
 </span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span><span style="color:#8f5902;font-style:italic"># TypeVar with a constraint through Protocol</span>
 </span></span><span style="display:flex;"><span><span style="color:#000">T_Comparable</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000">TypeVar</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;T_Comparable&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">bound</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">Comparable</span><span style="color:#000;font-weight:bold">)</span>
@@ -3053,7 +3067,7 @@ and to convert the source text into a &ldquo;natural&rdquo; language for a &ldqu
 <p><strong>Disadvantages:</strong></p>
 <ul>
 <li>No type safety at runtime: <code>Stack[int]</code> is identical to <code>Stack[str]</code> from the interpreter&rsquo;s point of view.</li>
-<li>Static analyzers (mypy, pyright) interpret the same constructs differently.</li>
+<li>Static compilers (mypy, pyright) interpret the same constructs differently.</li>
 <li>No type-based optimizations: the type of an argument does not affect the generated bytecode.</li>
 <li>All objects are stored as references; there is no equivalent of unboxed value types.</li>
 <li>The difference between <code>bound=</code> and an enumeration of types in <code>TypeVar</code> is non-obvious and leads to errors.</li>
@@ -3193,7 +3207,7 @@ and to convert the source text into a &ldquo;natural&rdquo; language for a &ldqu
 </span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span><span style="color:#8f5902;font-style:italic">-- Typeclass with several methods</span>
 </span></span><span style="display:flex;"><span><span style="color:#204a87;font-weight:bold">class</span> <span style="color:#204a87;font-weight:bold">Container</span> <span style="color:#000">f</span> <span style="color:#204a87;font-weight:bold">where</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">empty</span>  <span style="color:#204a87;font-weight:bold">::</span> <span style="color:#000">f</span> <span style="color:#000">a</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#000">empty</span><span style="color:#204a87">()</span>  <span style="color:#204a87;font-weight:bold">::</span> <span style="color:#000">f</span> <span style="color:#000">a</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">insert</span> <span style="color:#204a87;font-weight:bold">::</span> <span style="color:#000">a</span> <span style="color:#204a87;font-weight:bold">-&gt;</span> <span style="color:#000">f</span> <span style="color:#000">a</span> <span style="color:#204a87;font-weight:bold">-&gt;</span> <span style="color:#000">f</span> <span style="color:#000">a</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">toList</span> <span style="color:#204a87;font-weight:bold">::</span> <span style="color:#000">f</span> <span style="color:#000">a</span> <span style="color:#204a87;font-weight:bold">-&gt;</span> <span style="color:#000;font-weight:bold">[</span><span style="color:#000">a</span><span style="color:#000;font-weight:bold">]</span>
 </span></span><span style="display:flex;"><span>
@@ -3594,7 +3608,7 @@ and to convert the source text into a &ldquo;natural&rdquo; language for a &ldqu
 					<td>Compilation</td>
 					<td>Compilation</td>
 					<td>Compilation</td>
-					<td>Static analyzer</td>
+					<td>Static compiler</td>
 					<td>Compilation</td>
 					<td>Compilation</td>
 					<td>Compilation</td>
@@ -3798,13 +3812,13 @@ A type is compatible with a constraint if it has the required structure (a set o
 <p>As a result, I decided to publish an article based on my old notes from back in the days when the idea of <a href="/en/">TrustLang</a> had not yet fully crystallized, but I already wanted to write real code and test different concepts.</p>
 <p>After all, in the life of almost any programmer there may come a moment when a bright idea comes to his mind — to develop his own programming language. Maybe not for the sake of conquering the world, on par with C/C++, Python or at least PHP, but as a personal pet project, with which, on long winter evenings, he will hone his own skill.</p>
 <p>And since for any language (not only a programming one) everything starts with the analysis of its grammar, the very first task of the creator will be the choice of tools for the syntax analysis of the source text.</p>
-<p>This is a story — notes for memory about the torments of choosing a lexer-parser bundle for parsing the grammar of TrustLang. And also an attempt to describe and systematize conclusions about the features of the different analyzers that I had to work with when choosing a parser for parsing the grammar of my own programming language.</p>
+<p>This is a story — notes for memory about the torments of choosing a lexer-parser bundle for parsing the grammar of TrustLang. And also an attempt to describe and systematize conclusions about the features of the different compilers that I had to work with when choosing a parser for parsing the grammar of my own programming language.</p>
 <h3 id="terms-used">Terms used.<a class="td-heading-self-link" href="#terms-used" aria-label="Heading self-link"></a></h3><p>So that it is clear what will be discussed further.</p>
 <blockquote>
 <p>Lexer — a computer program or library whose task is to split the input data stream into separate, unrelated fragments, which are customarily called tokens or lexemes.</p>
 <p>Parser — based on a sequence of tokens, performs syntax analysis, for example builds an abstract syntax tree (AST).</p>
 </blockquote>
-<h2 id="attempt-no-1--flex--bison">Attempt No. 1 — Flex + Bison<a class="td-heading-self-link" href="#attempt-no-1--flex--bison" aria-label="Heading self-link"></a></h2><p><a href="https://github.com/westes/flex">GitHub - westes/flex: The Fast Lexical Analyzer - scanner generator for lexing in C and C++</a>
+<h2 id="attempt-no-1--flex--bison">Attempt No. 1 — Flex + Bison<a class="td-heading-self-link" href="#attempt-no-1--flex--bison" aria-label="Heading self-link"></a></h2><p><a href="https://github.com/westes/flex">GitHub - westes/flex: The Fast Lexical Compiler - scanner generator for lexing in C and C++</a>
 <a href="https://www.gnu.org/software/bison/">Bison - GNU Project - Free Software Foundation</a></p>
 <p>After reading some clever books, I started with the classics: Flex + Bison. These are old and long-refined applications with the widest configuration capabilities, with which one can describe the syntax and obtain the source files of the lexer and parser for a language with almost any grammar.</p>
 <p>Unfortunately, these old-timers have a very high entry threshold and a heavy legacy. The definition of a custom lexer class through <code>#define</code> alone is worth something, as well as the lack of proper C++ support. Forced dances with a tambourine for parsing a single line, when one does not need to analyze the whole file, and other not always obvious problems and various unclear conventions.</p>
@@ -3815,7 +3829,7 @@ A type is compatible with a constraint if it has the required structure (a set o
 <p>Therefore the search for a lexer + parser bundle continued, and after reading another article saying that language parsers can be made on regexes, I decided to look at what exists in this direction:</p>
 <h2 id="attempt-no-3--a-parser-on-regexes-re2c">Attempt No. 3 — a parser on regexes, re2c<a class="td-heading-self-link" href="#attempt-no-3--a-parser-on-regexes-re2c" aria-label="Heading self-link"></a></h2><p>From the description of <a href="https://re2c.org/">re2c</a>:</p>
 <blockquote>
-<p>In essence, with this thing one can write lexical analyzers on the fly in a few minutes.</p>
+<p>In essence, with this thing one can write lexical compilers on the fly in a few minutes.</p>
 </blockquote>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-c++" data-lang="c++"><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic">/*!re2c
 </span></span></span><span style="display:flex;"><span><span style="color:#8f5902;font-style:italic">        re2c:define:YYPEEK       = &#34;*cursor&#34;;
@@ -3841,7 +3855,7 @@ A type is compatible with a constraint if it has the required structure (a set o
 <p>Then another unclear behavior surfaced in another place. As a result, I decided to abandon the unfriendly support and look at what other parser options exist.</p>
 <hr>
 <p>*) Two years later my ticket was closed with a comment that only ASCII characters are supported.</p>
-<h2 id="attempt-no-5--the-foreign-parser-antlr">Attempt No. 5 — the foreign parser ANTLR<a class="td-heading-self-link" href="#attempt-no-5--the-foreign-parser-antlr" aria-label="Heading self-link"></a></h2><p>I decided to refuse the use of <a href="https://www.antlr.org/">ANTLR</a> (from English ANother Tool for Language Recognition) — a generator of top-down analyzers for formal languages — right away because it is written in Java.</p>
+<h2 id="attempt-no-5--the-foreign-parser-antlr">Attempt No. 5 — the foreign parser ANTLR<a class="td-heading-self-link" href="#attempt-no-5--the-foreign-parser-antlr" aria-label="Heading self-link"></a></h2><p>I decided to refuse the use of <a href="https://www.antlr.org/">ANTLR</a> (from English ANother Tool for Language Recognition) — a generator of top-down compilers for formal languages — right away because it is written in Java.</p>
 <p>There are no religious preferences in this, since I was looking for a parser generator that could be made embedded directly into the runtime environment, and in the case of ANTLR and the JRE this would be difficult.</p>
 <p>Thus I again returned to the old-timers Flex and Bison, with which everything had begun.</p>
 <h2 id="attempt-no-6-the-last-one--returning-to-flex--bison">Attempt No. 6, the last one — returning to Flex + Bison<a class="td-heading-self-link" href="#attempt-no-6-the-last-one--returning-to-flex--bison" aria-label="Heading self-link"></a></h2><p>All the experiments described above took a few months in total, as a result of which kilobytes of source code and test examples were written, dozens of articles were read, and as a result — a return to the original Flex + Bison bundle, but now with a solid baggage of experience in applying various variants of lexers-parsers.</p>
@@ -3854,7 +3868,7 @@ A type is compatible with a constraint if it has the required structure (a set o
 <p>In this case, maintaining the description of the language grammar becomes significantly simpler (fewer syntax rules, simpler formal description, etc.), and most importantly, when describing the grammar one does not need to think about lval or rval, where a reference can be specified and where not — i.e. one can specify everything and everywhere, and the analysis of the admissibility of using specific terms will be performed later during the AST analysis.</p>
 <p><em>Abandoning the full analysis of the language grammar at the level of the lexer-parser and transferring the checking of the correctness of syntactic constructs to the stage of parsing the syntax tree makes it possible to reduce and significantly simplify the description of grammar rules many times over, if not by orders of magnitude!</em></p>
 <p>Such an assumption is very useful at the initial stage of creating a language (one can focus on the general concept, instead of constant edits to the grammar), and also significantly simplifies the future maintenance and/or extension of the syntax.</p>
-<h2 id="macros-and-modification-of-the-grammar-at-runtime">Macros and modification of the grammar at Runtime<a class="td-heading-self-link" href="#macros-and-modification-of-the-grammar-at-runtime" aria-label="Heading self-link"></a></h2><p>However powerful flex+bison may be, this bundle has one architectural problem. The logic of flex and bison is built on finite state machines, and it is impossible to change the grammar of the language during the execution of the application, all the more so because Bison itself calls the lexer to obtain the next portion of data, and it is very difficult to slip modified data to it right during operation. And one so wanted to make it possible to expand macros and modify the syntax in a single pass of the analyzer!</p>
+<h2 id="macros-and-modification-of-the-grammar-at-runtime">Macros and modification of the grammar at Runtime<a class="td-heading-self-link" href="#macros-and-modification-of-the-grammar-at-runtime" aria-label="Heading self-link"></a></h2><p>However powerful flex+bison may be, this bundle has one architectural problem. The logic of flex and bison is built on finite state machines, and it is impossible to change the grammar of the language during the execution of the application, all the more so because Bison itself calls the lexer to obtain the next portion of data, and it is very difficult to slip modified data to it right during operation. And one so wanted to make it possible to expand macros and modify the syntax in a single pass of the compiler!</p>
 <p>For this, I had to redo the logic of flex+bison so that the parser received data from the lexer not directly from yylex, but through a function — a proxy. This intermediate function puts the read lexemes into an internal buffer. The data in the buffer is analyzed for the presence of macros, and only after their expansion are the lexemes given to the parser from the top of the buffer one at a time. More about TrustLang macros can be read <a href="/en/blog/implementation/dsl-with-macros/">here</a>.</p>
 <h2 id="the-most-important-thing-in-developing-a-grammar">The most important thing in developing a grammar!<a class="td-heading-self-link" href="#the-most-important-thing-in-developing-a-grammar" aria-label="Heading self-link"></a></h2><p>But the most important advice was given to me by a friend who once participated in a project to develop a parser for a programming language. And in the correctness of his advice — <strong>write tests for the grammar</strong> — I have become convinced many times. Even so, <strong>WRITE TESTS FOR THE GRAMMAR</strong>.</p>
 <p>Tests for the language grammar are a much more important thing than any of the tools used. Only tests make it possible to make sure that a new feature in the language has not broken the old work. And if it did break it, then first of all one needs to add a new test that would pin down the broken scenario, and only after that can one calmly continue experiments with new grammatical constructs.</p>
@@ -3973,7 +3987,7 @@ Due to this, one can use terms without mandatory modifiers to indicate specific 
 <p>The classical replacement of one term by a sequence of lexemes, including incomplete syntactic constructs. It is processed once by the lexer at the definition of the macro. The macro body is analyzed by the parser when it is used, therefore possible syntax errors will be noticed only when the macro is expanded.</p>
 </li>
 <li>
-<p>The classical replacement of one term by a text string that is fed to the input of the lexer. Only the macro name is processed once by the lexer at its definition, which makes it possible to modify the macro body and to change/combine/modify lexemes before they are fed to the analyzer. Syntax errors will be noticed only when the macro is expanded.</p>
+<p>The classical replacement of one term by a text string that is fed to the input of the lexer. Only the macro name is processed once by the lexer at its definition, which makes it possible to modify the macro body and to change/combine/modify lexemes before they are fed to the compiler. Syntax errors will be noticed only when the macro is expanded.</p>
 </li>
 </ol>
 <p>4, 5 and 6. Replacing a sequence of several lexemes (patterns) by an expression, a sequence of lexemes or a text string, respectively.</p>
@@ -4099,7 +4113,7 @@ while( true ) {
         
 	</div>
 	<p>January 7 at 14:53 2026</p>
-<p>Developing the idea of a <a href="/en/blog/safety/language-guarantees/">trusted programming language</a>, I came to the conclusion that, through restrictions of the syntax and the creation of corresponding checks in the static code analyzer, it is possible to protect against practically all technical errors except two — the control of dynamically allocated memory and stack overflow.</p>
+<p>Developing the idea of a <a href="/en/blog/safety/language-guarantees/">trusted programming language</a>, I came to the conclusion that, through restrictions of the syntax and the creation of corresponding checks in the static code compiler, it is possible to protect against practically all technical errors except two — the control of dynamically allocated memory and stack overflow.</p>
 <p>Moreover, while solutions exist for reference counting at runtime, stack overflow control cannot be done not only during the analysis of the source text of the program, but it is practically impossible even during the execution of the application! After all, a stack overflow error is always fatal, since there is no way to catch and handle this error from inside the running program in order to then continue its execution as if nothing had happened.</p>
 <p>Is there at least a theoretical possibility to protect against stack overflow errors and turn it into an ordinary error (exception) that can be caught (handled) in the application itself, so that it is possible to continue the execution of the program without fear of a subsequent segmentation fault or stack smashing?</p>
 <p><a href="/en/blog/safety/stack-overflow/#body">Skip the lyrics and go straight to the description of the solution</a></p>
@@ -4205,7 +4219,7 @@ while( true ) {
 </span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">}</span>
 </span></span></code></pre></div><p>After that the file is compiled with the connection of the clang plugin:</p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>$ clang++ -std<span style="color:#ce5c00;font-weight:bold">=</span>c++20 -Xclang -load -Xclang stack_check_clang.so -Xclang -add-plugin -Xclang stack_check -lpthread filename.cpp
-</span></span></code></pre></div><h2 id="implementation-details">Implementation details<a class="td-heading-self-link" href="#implementation-details" aria-label="Heading self-link"></a></h2><p>The final stack size for a function call depends on many factors, such as the target platform, the degree of optimization of the program, the calling convention of a specific function, etc., which is why it cannot be computed with the help of a static code analyzer based on the AST or by analyzing the IR representation, but can only be determined at the stage of generating machine instructions for a specific target platform.</p>
+</span></span></code></pre></div><h2 id="implementation-details">Implementation details<a class="td-heading-self-link" href="#implementation-details" aria-label="Heading self-link"></a></h2><p>The final stack size for a function call depends on many factors, such as the target platform, the degree of optimization of the program, the calling convention of a specific function, etc., which is why it cannot be computed with the help of a static code compiler based on the AST or by analyzing the IR representation, but can only be determined at the stage of generating machine instructions for a specific target platform.</p>
 <p>Moreover, for the purposes of automatic control (for functions marked with the <code>stack_check_size</code> or <code>stack_check_limit</code> attribute) the minimum size of free space on the stack cannot be less than a certain fixed threshold, which is required for creating a program exception with error information. The size of such a threshold depends on the implementation, and it is affected by the target platform, the operating system, the degree of optimization of the program and other factors.</p>
 <p>The main functionality of stack overflow control is located in the class <code>trust::stack_check</code>. Information about the stack size is stored in static fields of the class, individually for each thread (<em>Thread Local</em> — thread-local storage, TLS), which makes it possible to request the stack parameters once for each thread during the initialization of the structure, and, when checking the size of the free space on the stack using the method <code>stack_check::check_overflow(N)</code>, to compare the current stack pointer with the lower boundary of the memory area allocated for the stack.</p>
 <p>To use the library in an application, one must define the static variable <code>const thread_local trust::stack_check trust::stack_check::info</code>, and to specify the minimum limit of free space on the stack, assign the corresponding value to the macro <code>STACK_SIZE_LIMIT</code>.</p>
@@ -4257,12 +4271,12 @@ primitives <code>trust::stack_check</code> — the public runtime header <code>t
 </li>
 <li><strong>Individual functions</strong> (real C++ functions of the runtime, explicit calls in the code, <code>%</code> prefix):
 <ul>
-<li><code>%trust_stack_check(N)</code> — <code>check_overflow(N)</code> (free ≥ N + reserve);</li>
-<li><code>%trust_stack_check()</code> — <code>check_stack_limit()</code> (free ≥ m_stack_limit + reserve);</li>
-<li><code>%trust_stack_check_set_reserve(N)</code> — <code>set_reserve(N)</code> (min. reserve for all functions);</li>
-<li><code>%trust_stack_check_get_reserve()</code> — <code>get_reserve()</code>;</li>
-<li><code>%trust_stack_check_get_limit()</code> — <code>get_limit()</code> (the current <code>m_stack_limit</code>);</li>
-<li><code>%trust_stack_check_set_limit(f1, f2, ...)</code> — <code>set_limit({&amp;c_f1, &amp;c_f2})</code> (restrict <code>m_stack_limit</code>
+<li><code>trust_stack_check(N)</code> — <code>check_overflow(N)</code> (free ≥ N + reserve);</li>
+<li><code>trust_stack_check()</code> — <code>check_stack_limit()</code> (free ≥ m_stack_limit + reserve);</li>
+<li><code>trust_stack_check_set_reserve(N)</code> — <code>set_reserve(N)</code> (min. reserve for all functions);</li>
+<li><code>trust_stack_check_get_reserve()</code> — <code>get_reserve()</code>;</li>
+<li><code>trust_stack_check_get_limit()</code> — <code>get_limit()</code> (the current <code>m_stack_limit</code>);</li>
+<li><code>trust_stack_check_set_limit(f1, f2, ...)</code> — <code>set_limit({&amp;c_f1, &amp;c_f2})</code> (restrict <code>m_stack_limit</code>
 to the listed functions; empty = all functions of <code>.stack_sizes</code>).</li>
 </ul>
 </li>
@@ -4271,9 +4285,9 @@ to the checks: <code>stack_check</code> = <code>N + reserve</code>, <code>stack_
 <li><strong>Control</strong>:
 <ul>
 <li><code>--stack-check=&lt;off|explicit|recursion|auto&gt;</code> (default <code>explicit</code>), <code>-Wstack-check=&lt;mode&gt;</code>,
-<code>-Wno-stack-check</code>; from code — <code>@__OPTION__(&quot;stack-check&quot;, &quot;...&quot;)</code> + <code>@__OPTION_PUSH__/POP__</code>;</li>
+<code>-Wno-stack-check</code>; from code — <code>@_OPTION_(&quot;stack-check&quot;, &quot;...&quot;)</code> + <code>@_OPTION_PUSH_/POP__</code>;</li>
 <li>the minimum reserve — <code>--stack-check-reserve=&lt;bytes&gt;</code> (default 8192) / <code>-Wstack-check-reserve=</code> /
-<code>@__OPTION__(&quot;stack-check-reserve&quot;, &quot;...&quot;)</code>;</li>
+<code>@_OPTION_(&quot;stack-check-reserve&quot;, &quot;...&quot;)</code>;</li>
 <li><code>--stack-check-functions=&lt;names&gt;</code> — restrict <code>m_stack_limit</code> to the listed functions (empty = all);</li>
 <li><code>recursion</code> — the diagnostic <code>-Wstack-check-infer</code> for unprotected recursive functions;
 <code>auto</code> — auto-marking of recursive functions.</li>
@@ -4284,9 +4298,9 @@ is defined in the generated entry <code>_main.cppt</code>.</li>
 </ul>
 <p>Example:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@[stack_check@]
-@func recurse(n:Int32):Int32 {
-    @if(n &lt;= 0) { @return 0; };
-    @return recurse(n - 1) + 1;
+func recurse(n:Int32):Int32 {
+    if(n &lt;= 0) { return 0; };
+    return recurse(n - 1) + 1;
 };
 </code></pre>
 </div>
@@ -4327,7 +4341,7 @@ is defined in the generated entry <code>_main.cppt</code>.</li>
 <p>These problems create a paradox: developers are forced to spend time and resources rewriting existing code in Rust and at the same time sacrifice safety for the sake of functionality, since, due to its architectural limitations, Rust cannot guarantee the absence of errors for some use cases, which in fact nullifies all its advantages.</p>
 <h3 id="the-current-situation-in-the-field-of-secure-development">The current situation in the field of secure development<a class="td-heading-self-link" href="#the-current-situation-in-the-field-of-secure-development" aria-label="Heading self-link"></a></h3><p>And these are only the most obvious problems, which concern only safe memory management. Whereas technical errors in software can also include various kinds of overflows: of the bit width of numbers, a shortage of RAM, a stack overflow, which is always allocated in advance and has a fixed size, and so on.</p>
 <p>Of course, in C++ the situation is gradually changing for the better, including through the introduction of various application security mechanisms at the level of code generation by the compiler (&ldquo;hardening&rdquo;), but the main problem is that for programming languages there is in principle no unified theory (or approach) to assessing secure development. A general theory that would make it possible to assess the possibility of implementing typical algorithms and compare programming languages with each other in terms of software code safety.</p>
-<p>Currently, many different tools are used to check for errors in source code, ranging from static analyzers to various kinds of testing. But several decades ago Edsger Dijkstra said in <a href="http://pascal.hansotten.com/uploads/dijkstra/Structured%20Programming.pdf">Dahl, O.-J., Dijkstra, E.W., Hoare, C.A.R. Structured Programming</a>: &ldquo;Testing shows the presence, not the absence of bugs&rdquo;.</p>
+<p>Currently, many different tools are used to check for errors in source code, ranging from static compilers to various kinds of testing. But several decades ago Edsger Dijkstra said in <a href="http://pascal.hansotten.com/uploads/dijkstra/Structured%20Programming.pdf">Dahl, O.-J., Dijkstra, E.W., Hoare, C.A.R. Structured Programming</a>: &ldquo;Testing shows the presence, not the absence of bugs&rdquo;.</p>
 <p>Moreover, each tool or approach checks only its own area, but it is often unclear what remains &ldquo;outside the brackets&rdquo;. This situation is similar to a multicolored patchwork quilt, where each of its pieces is responsible for its own specific part of safety, but there is no understanding of its overall size.</p>
 <p>And if earlier such a situation was the norm, since when creating programming languages their authors tried to implement as many capabilities as possible in order to simplify and speed up the writing of programs, now the trends have changed significantly. The silver bullet that Brooks searched for unsuccessfully (about a tenfold reduction in development cost) was found long ago, is used, and its name is Free Software and Open Source. And with the advent of LLMs, the cost of developing typical solutions has decreased even more.</p>
 <p>Therefore, at the present moment it is not the speed of creating software that is becoming more relevant, but the quality of the result obtained. But to manage the quality of the software being created, one needs not only the ability to measure and compare it, but also to understand the capabilities and limitations of the tools used (the programming languages used) in the field of secure development. And from this point of view, the use of Rust, despite its limitations, will still be preferable due to at least some guarantees, than continuing to use C++ with its permissiveness and the ability to make even the stupidest mistakes out of the blue.</p>
@@ -4692,21 +4706,21 @@ excludes duplicate files from the count (compares their hash sums), and also out
 an approximate cost estimate of developing the analyzed project and other characteristics.</p>
 <p>I was initially interested in the volume of sources in C/C++ and maybe also in Assembly, if there turned out to be quite a lot of such files.
 But after starting work I was very glad that I did not reinvent the wheel, but took a ready-made tool,
-since it separately counted the statistics of the source files of the Yacc/Bison syntax analyzer (.y),
+since it separately counted the statistics of the source files of the Yacc/Bison syntax compiler (.y),
 which determines the actual complexity of the parser (read: the complexity of the syntax of the programming language).</p>
-<p>I took the old gcc sources from <a href="https://gcc.gnu.org/mirrors.html">https://gcc.gnu.org/mirrors.html</a>, but before running the analyzer I deleted the directories of other compilers (ada, fortran, java, etc.),
+<p>I took the old gcc sources from <a href="https://gcc.gnu.org/mirrors.html">https://gcc.gnu.org/mirrors.html</a>, but before running the compiler I deleted the directories of other compilers (ada, fortran, java, etc.),
 so that they would not get into the final statistics.</p>
 <h2 id="results-in-parrots">Results in &ldquo;parrots&rdquo;<a class="td-heading-self-link" href="#results-in-parrots" aria-label="Heading self-link"></a></h2><p><img src="/en/blog/programming/complex-prog/graph1.jpeg" alt=""></p>
 <p><strong>Final statistics</strong></p>
 <p><img src="/en/blog/programming/complex-prog/graph2.png" alt=""></p>
-<p><strong>Volume of the Yacc/Bison syntax analyzer code</strong></p>
+<p><strong>Volume of the Yacc/Bison syntax compiler code</strong></p>
 <p><img src="/en/blog/programming/complex-prog/graph3.jpeg" alt=""></p>
 <p><strong>Volume of the overall GCC code base (for the C and C++ languages only)</strong></p>
-<h2 id="conclusions">Conclusions<a class="td-heading-self-link" href="#conclusions" aria-label="Heading self-link"></a></h2><p>Unfortunately, the Yacc/Bison syntax analyzer was used only up to version 3, and after that its use came to naught.
+<h2 id="conclusions">Conclusions<a class="td-heading-self-link" href="#conclusions" aria-label="Heading self-link"></a></h2><p>Unfortunately, the Yacc/Bison syntax compiler was used only up to version 3, and after that its use came to naught.
 Therefore one can evaluate the complexity of the C/C++ syntax with the help of the volume of the parser code only approximately up to 1996-98,
 after which it began to be gradually removed, i.e. over a little less than ten years.
-But even over this period the volume of the code base of the syntax analyzer grew twofold, which approximately corresponds in time to the implementation of the C99 standard.</p>
-<p>But even if we do not take into account the code of the syntax analyzer, the volume of the overall code base also correlates with the introduction of new C++ standards: C99, C11 and C14.</p>
+But even over this period the volume of the code base of the syntax compiler grew twofold, which approximately corresponds in time to the implementation of the C99 standard.</p>
+<p>But even if we do not take into account the code of the syntax compiler, the volume of the overall code base also correlates with the introduction of new C++ standards: C99, C11 and C14.</p>
 <p>The graph does not show a pronounced peak for C+17 and subsequent versions, but I assume
 that with the current volume of the code base (more than 4 million lines of C and C++ code alone), the few thousand lines
 needed to support the syntactic constructs of the new standards are simply unnoticeable.</p>
@@ -4958,6 +4972,146 @@ And here how can one not recall Lewis Carroll, that his winged expression</p>
   
 
 <div class="td-content" style="">
+    <h1 id="pg-a757729041ec674785eddd6b2c1694e2">TrustLang v0.7.0</h1>
+	
+	<div class="td-byline mb-4">
+		
+        
+		<time datetime="2026-12-24" class="text-body-secondary">Thursday, December 24, 2026</time>
+        
+	</div>
+	<h2 id="about-version-070">About version 0.7.0<a class="td-heading-self-link" href="#about-version-070" aria-label="Heading self-link"></a></h2><p>Version 0.7.0 moves from a syntax prototype (0.6.0) to a working language that can port real C++
+code. The release is centred on keeping the whole C/C++ ecosystem while providing a safe memory model,
+strict compile-time error checking and incremental adoption: one module, class or method at a time.</p>
+<h2 id="key-advantages">Key advantages<a class="td-heading-self-link" href="#key-advantages" aria-label="Heading self-link"></a></h2><h3 id="c-as-part-of-the-language-not-an-add-on">C++ as part of the language, not an add-on<a class="td-heading-self-link" href="#c-as-part-of-the-language-not-an-add-on" aria-label="Heading self-link"></a></h3><ul>
+<li>Native types, classes, templates and functions are imported directly (<code>%name</code>) and used without
+FFI wrappers; embedded C++ and header inclusion are part of the language.</li>
+<li>The C++ standard library is available through <code>\\stdcpp\...</code> modules: <code>std::string</code>, <code>std::vector</code>,
+<code>std::map</code>, <code>std::filesystem</code> and others — with the regular C++ ABI.</li>
+<li><code>@[export(&quot;ns::name&quot;)@]</code> produces an exact C++ name and mangling: a TrustLang implementation can
+<strong>replace an existing C++ translation unit without changing headers or call sites</strong>. Import
+<code>std::string</code> and declare the function with the required signature
+(<a href="/en/docs/types/native/">native types</a>, <a href="https://trust-lang.net/en/playground/?file=class_extension">example</a> — string extension, <code>@[supersede@]</code> and C++ ABI export in one file).</li>
+<li>Mixed builds: some classes and methods stay in C++, others are ported to TrustLang; the original
+C++ class stays unchanged.</li>
+</ul>
+<h3 id="safe-memory-without-a-garbage-collector">Safe memory without a garbage collector<a class="td-heading-self-link" href="#safe-memory-without-a-garbage-collector" aria-label="Heading self-link"></a></h3><ul>
+<li>Ownership is explicit: <code>shared</code>, <code>weak</code>, <code>unique</code>, borrowing <code>&amp;</code>; move and swap via <code>:=:</code> and
+<code>move</code>/<code>swap</code>.</li>
+<li>The compiler tracks view invalidation: mutating a source while views, iterators, borrows or weak
+watchers are alive is diagnosed in advance
+(<a href="/en/docs/safety/memory/">memory management</a>, <a href="/en/docs/safety/dependent/">invalidation control</a>).</li>
+<li>Stack overflow is a regular catchable exception instead of a crash
+(<a href="/en/docs/safety/stack_check/">stack protection</a>).</li>
+</ul>
+<h3 id="reliability-and-clear-errors">Reliability and clear errors<a class="td-heading-self-link" href="#reliability-and-clear-errors" aria-label="Heading self-link"></a></h3><ul>
+<li>Familiar C++ constructs are checked with precise diagnostics and ready replacements: <code>//</code> is
+division rather than a comment, <code>?:</code> is replaced by <code>if</code>, bitwise operators use dotted forms, and
+reserved DSL names are suggested by the compiler.</li>
+<li>Semantic checks (const correctness, a missing type import, export name reachability) report an
+error on the original <code>.src</code> line, not in generated C++.</li>
+<li>Safety and arithmetic checks remain observable in optimized builds.</li>
+</ul>
+<h3 id="an-expressive-modern-language">An expressive modern language<a class="td-heading-self-link" href="#an-expressive-modern-language" aria-label="Heading self-link"></a></h3><ul>
+<li>Closed type system, type sets, <code>Optional</code>, exact and dynamic casts, <code>:Variant</code>/<code>:Enum</code>, tuples and
+dictionaries.</li>
+<li>Generic programming: generic functions and methods, type packs, class templates, type inference
+(<a href="/en/docs/types/generics/">generics</a>).</li>
+<li>String families with UTF-8/16/32 and wide characters, non-owning <code>StrSpan</code>/<code>ByteSpan</code>, tensors and
+containers, string operators and formatting.</li>
+<li>Coroutines and async, static reflection, contracts and SMT-checked verification.</li>
+</ul>
+<h3 id="incremental-adoption-and-extensibility">Incremental adoption and extensibility<a class="td-heading-self-link" href="#incremental-adoption-and-extensibility" aria-label="Heading self-link"></a></h3><ul>
+<li>Modules, groups and <code>*.trust</code> packages; the separate <code>trust-pm</code> package manager.</li>
+<li><strong>Class extension without changing the source definition:</strong> a new method is declared in the
+type&rsquo;s namespace area (<code>Type:: { ... }</code>), replacing an existing member uses <code>@[supersede@]</code>; a
+native class can be ported method by method without changing the C++ header
+(<a href="/en/docs/types/class-extension/">class extension</a>, <a href="https://trust-lang.net/en/playground/?file=class_extension">example</a> — string extension, <code>@[supersede@]</code> and C++ ABI export in one file).</li>
+<li>Tooling: the <code>trustc</code> compiler, LSP server, debug server, VS Code extension and a browser
+playground.</li>
+</ul>
+<h2 id="what-changed-since-060">What changed since 0.6.0<a class="td-heading-self-link" href="#what-changed-since-060" aria-label="Heading self-link"></a></h2><table>
+	<thead>
+			<tr>
+					<th>Area</th>
+					<th>0.6.0</th>
+					<th>0.7.0</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Purpose</td>
+					<td>syntax and tooling prototype</td>
+					<td>working language for real C++ code</td>
+			</tr>
+			<tr>
+					<td>C++</td>
+					<td>basic import</td>
+					<td>native classes/templates, <code>\\stdcpp\...</code>, embed, exact ABI export for TU replacement, <code>trust-import</code>, mixed builds</td>
+			</tr>
+			<tr>
+					<td>Memory</td>
+					<td>concept and RAII</td>
+					<td>working <code>shared</code>/<code>weak</code>/<code>unique</code>, borrows <code>&amp;</code>, <code>@[dependent@]</code>, access policies, <code>with</code>, stack overflow as an exception</td>
+			</tr>
+			<tr>
+					<td>Types</td>
+					<td>basic types and parser</td>
+					<td>type sets, <code>Optional</code>, exact casts, <code>:Variant</code>/<code>:Enum</code>, reflection, string families and view types, tensors, generic packs and CTAD, coroutines</td>
+			</tr>
+			<tr>
+					<td>Errors</td>
+					<td>early checks</td>
+					<td>semantic diagnostics in <code>.src</code>, fix-its for C++ habits, fail-closed behaviour without internal errors on user errors</td>
+			</tr>
+			<tr>
+					<td>Modularity</td>
+					<td>a single file</td>
+					<td>modules, groups, <code>*.trust</code> packages, <code>trust-pm</code>, class extension without changing a definition</td>
+			</tr>
+	</tbody>
+</table>
+<h2 id="verified-by-a-real-port">Verified by a real port<a class="td-heading-self-link" href="#verified-by-a-real-port" aria-label="Heading self-link"></a></h2><p>The release was checked not only by examples: LibSass was ported to TrustLang — <strong>24 modules (~4.8
+thousand lines)</strong> with incremental integration into an existing C++ project.</p>
+<ul>
+<li>Translation-unit replacement works: <code>util_string</code> was replaced by a TrustLang implementation with
+exact C++ symbols — <code>nm -C</code> shows the original names, and C++ headers and call sites were untouched.</li>
+<li><code>shared</code>/<code>weak</code> are directly compatible with <code>std::shared_ptr</code>, including passing by <code>const&amp;</code> and
+accessing the object without extra copies.</li>
+<li>The issues found during porting (10 issues: stdlib cache in containers, multi-line doc comments in
+a class, <code>@[const@]</code> on a const receiver, <code>std::string</code> export, accessing <code>shared</code> through <code>ref</code>,
+<code>@[export@]</code> name reachability, manual path, reserved names, C++ <code>//</code> comments and a missing
+<code>std::string</code> import) are fixed and pinned by behavioural tests.</li>
+</ul>
+<h2 id="try-it">Try it<a class="td-heading-self-link" href="#try-it" aria-label="Heading self-link"></a></h2><ul>
+<li><a href="https://trust-lang.net/en/playground/">Playground examples</a>: <code>hello</code>, <code>rational</code>, <code>class_extension</code>
+(string extension, <code>@[supersede@]</code> and C++ ABI export), <code>shared_ref_interop</code>, <code>native_functions</code>, <code>native_link</code>, <code>foreach</code>.</li>
+<li><a href="/en/docs/types/native/">Native types and C++ integration</a></li>
+<li><a href="/en/docs/safety/memory/">Memory management</a> and <a href="/en/docs/safety/dependent/">invalidation control</a></li>
+<li><a href="/en/docs/types/class-extension/">Class extension</a></li>
+<li><a href="/en/docs/status/">Status and limitations</a></li>
+</ul>
+<p>Version 0.7.0 is a major step towards a working tool, but not 1.0: current implementation boundaries
+and open directions are collected on the <a href="/en/docs/status/">Status</a> page.</p>
+
+</div>
+
+
+
+
+
+    
+	
+  
+    
+    
+	
+    
+
+
+  
+
+<div class="td-content" style="page-break-before: always">
     <h1 id="pg-9d3157a4b85f04c552b9dc4e0605e241">TrustLang v0.6.0</h1>
 	
 	<div class="td-byline mb-4">
@@ -5000,14 +5154,14 @@ content with the implementation comes in the next version.</p>
 	</div>
 	<h2 id="new-features-and-changes-in-the-newlang-syntax">New features and changes in the NewLang syntax<a class="td-heading-self-link" href="#new-features-and-changes-in-the-newlang-syntax" aria-label="Heading self-link"></a></h2><ul>
 <li>Reworked the definition of object types using the <a href="/en/docs/syntax/naming/">prefix naming (sigil)</a></li>
-<li>Interrupting the execution flow and returning can now be done for <a href="/en/docs/operators/throw/">named code blocks</a>.</li>
+<li>Interrupting the execution flow and returning can now be done for <a href="/en/docs/operators/errors/">named code blocks</a>.</li>
 <li>Simplified the syntax for importing <a href="/en/docs/types/native/">native variables and functions (C/C++)</a></li>
 <li>Stabilized the syntax for <a href="/en/docs/operators/create/#comprehensions">initializing with initial data</a> the values of tensors, dictionaries and arguments in function calls.</li>
 <li>Added built-in macros for writing code using keywords in a <a href="/en/docs/syntax/macros/">DSL</a> style</li>
 </ul>
 <h2 id="new-compiler-features-nlc">New compiler features (nlc)<a class="td-heading-self-link" href="#new-compiler-features-nlc" aria-label="Heading self-link"></a></h2><ul>
 <li>The macro processor has been completely redesigned.</li>
-<li>Reworked the compiler architecture with division into parser, macro processor, syntax analyzer, interpreter and code generator.</li>
+<li>Reworked the compiler architecture with division into parser, macro processor, syntax compiler, interpreter and code generator.</li>
 </ul>
 <h2 id="miscellaneous">Miscellaneous<a class="td-heading-self-link" href="#miscellaneous" aria-label="Heading self-link"></a></h2><ul>
 <li>The documentation <a href="/en/">website</a> has been ported to <a href="https://gohugo.io/">Hugo</a> and made bilingual.</li>
@@ -5062,7 +5216,7 @@ content with the implementation comes in the next version.</p>
 <p>In <em>NewLang</em>, tensor computations and rational numbers of unlimited precision are available &ldquo;out of the box&rdquo;. They are supported at the syntax level for writing literals of the corresponding types, while simple arithmetic data types are scalars (tensors of zero dimension). The implementation of tensor computations is made on the basis of the <a href="https://pytorch.org/">libtorch</a> library, and rational numbers using <a href="https://github.com/openssl/openssl/blob/master/crypto/bn/README.pod">OpenSSL</a>.</p>
 <h2 id="new-global-features-and-changes-in-the-syntax">New global features and changes in the syntax:<a class="td-heading-self-link" href="#new-global-features-and-changes-in-the-syntax" aria-label="Heading self-link"></a></h2><h3 id="simple-pure-functions-removed">Simple pure functions removed<a class="td-heading-self-link" href="#simple-pure-functions-removed" aria-label="Heading self-link"></a></h3><p>Earlier I tried to use the predicate syntax from Prolog, in which condition checks are written with commas. But this idea turned out to be a failure, and the operators themselves simply terrible (I tested different variants, but each time I got a lot of negative feedback), so now I decided to abandon them completely.</p>
 <p>They turned out not only difficult to perceive, but also in fact unnecessary, since they were easily replaced by an ordinary function with a combination of ordinary logical operations.</p>
-<h3 id="the-syntax-of-the-operators-for-checking-conditions-and-loops-has-been-fixed">The syntax of the operators for checking <a href="/en/docs/operators/if/">conditions</a> and <a href="/en/docs/operators/while/">loops</a> has been fixed.<a class="td-heading-self-link" href="#the-syntax-of-the-operators-for-checking-conditions-and-loops-has-been-fixed" aria-label="Heading self-link"></a></h3><p>The syntax of the operators for checking a condition (implication) and of the loop has been changed and simplified, for which only one variant each has been left. The condition check is written as the mathematical consequence operator <strong>&ndash;&gt;</strong>, and the loop with the help of the operator <strong>&lt;-&gt;</strong>.</p>
+<h3 id="the-syntax-of-the-operators-for-checking-conditions-and-loops-has-been-fixed">The syntax of the operators for checking <a href="/en/docs/operators/flow/">conditions</a> and <a href="/en/docs/operators/flow/">loops</a> has been fixed.<a class="td-heading-self-link" href="#the-syntax-of-the-operators-for-checking-conditions-and-loops-has-been-fixed" aria-label="Heading self-link"></a></h3><p>The syntax of the operators for checking a condition (implication) and of the loop has been changed and simplified, for which only one variant each has been left. The condition check is written as the mathematical consequence operator <strong>&ndash;&gt;</strong>, and the loop with the help of the operator <strong>&lt;-&gt;</strong>.</p>
 <p>But to simplify the notation, one can use macros, in which case the condition checks and loops turn into the classical</p>
 <pre tabindex="0"><code>\if(...){
     ...
@@ -5075,7 +5229,7 @@ content with the implementation comes in the next version.</p>
 <pre tabindex="0"><code> \while( ... ){ 
      ...
  }; 
-</code></pre><h3 id="the-else-construct-of-loop-operators">The else construct of loop operators<a class="td-heading-self-link" href="#the-else-construct-of-loop-operators" aria-label="Heading self-link"></a></h3><p>Now the loop operator <strong>while</strong> supports the <a href="/en/docs/operators/while/"><strong>else</strong></a> construct, which is executed if the loop entry condition was not fulfilled. <em>This behavior differs from the analogous constructs in the Python language, in which the <strong>else</strong> section is always executed, except when the loop is interrupted by break.</em></p>
+</code></pre><h3 id="the-else-construct-of-loop-operators">The else construct of loop operators<a class="td-heading-self-link" href="#the-else-construct-of-loop-operators" aria-label="Heading self-link"></a></h3><p>Now the loop operator <strong>while</strong> supports the <a href="/en/docs/operators/flow/"><strong>else</strong></a> construct, which is executed if the loop entry condition was not fulfilled. <em>This behavior differs from the analogous constructs in the Python language, in which the <strong>else</strong> section is always executed, except when the loop is interrupted by break.</em></p>
 <p>The <strong>else</strong> branch of a loop operator is written the same way as the otherwise branch in a conditional operator, i.e.</p>
 <pre tabindex="0"><code>[ cond ] &lt;-&gt; {
    ...
@@ -5088,7 +5242,7 @@ content with the implementation comes in the next version.</p>
 } \else {
    ...
 };
-</code></pre><h3 id="namespaces">Namespaces<a class="td-heading-self-link" href="#namespaces" aria-label="Heading self-link"></a></h3><p><a href="/en/docs/syntax/namespace/">Namespaces</a> have been added to the NewLang syntax, in a style very similar to C++. Names are separated by a double colon, and to define a namespace it must be specified before the opening curly brace.</p>
+</code></pre><h3 id="namespaces">Namespaces<a class="td-heading-self-link" href="#namespaces" aria-label="Heading self-link"></a></h3><p><a href="/en/docs/syntax/hierarchy/">Namespaces</a> have been added to the NewLang syntax, in a style very similar to C++. Names are separated by a double colon, and to define a namespace it must be specified before the opening curly brace.</p>
 <pre tabindex="0"><code>ns {
     name {
         var := 0; # The variable name will be ns::name::var
@@ -5144,21 +5298,21 @@ For example, <code>{* ... *} :Type1</code> — an interrupt of the form <code>++
 <li><a href="/en/docs/syntax/">Syntax of <em>NewLang</em></a></li>
 <li><a href="/en/docs/types/">Detailed description of data types</a></li>
 <li><a href="/en/docs/operators/">Operators and control constructs</a></li>
-<li><a href="/en/_print/docs/">All documentation on <em>NewLang</em> on one page</a></li>
+<li><a href="/en/docs/">All documentation on <em>NewLang</em> on one page</a></li>
 </ul>
 <h2 id="feedback">Feedback<a class="td-heading-self-link" href="#feedback" aria-label="Heading self-link"></a></h2><p>If you have suggestions for developing new or improving already existing functionality of <em>NewLang</em>, <a href="https://github.com/afteri-ru/trust-lang/discussions">write</a>.</p>
 <h2 id="code-examples">Code examples<a class="td-heading-self-link" href="#code-examples" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code>#!../output/nlc --eval
 # Definition of the hello function
 hello(str) := { 
     # Import of a standard C function
-    printf := :Pointer(&#39;printf(format:FmtChar, ...):Int32&#39;);
+    printf := :Pointer(&#34;printf(format:FmtChar, ...):Int32&#34;);
     # Calling a C function with type checking of the arguments against the format string
-    printf(&#39;%s&#39;, $str);  
+    printf(&#34;%s&#34;, $str);  
     # Returning a value from the hello function
      $str;
 };
 
-hello(&#39;Hello, world!&#39;); # Call the function&lt;/code&gt;
+hello(&#34;Hello, world!&#34;); # Call the function&lt;/code&gt;
 </code></pre><p>Output (the first line is output by printf, and the second is the return value of the hello function):</p>
 <pre tabindex="0"><code>    Hello, world!
     Hello, world!
@@ -5299,16 +5453,16 @@ For example, the loop</li>
 #!../output/nlc --eval
 <h1 id="definition-of-the-hello-function">Definition of the hello function<a class="td-heading-self-link" href="#definition-of-the-hello-function" aria-label="Heading self-link"></a></h1><p>hello(str) := {</p>
 <pre><code># Import of a standard C function
-printf := :Pointer('printf(format:FmtChar, ...):Int32');
+printf := :Pointer(&quot;printf(format:FmtChar, ...):Int32&quot;);
 
 # Calling a C function with type checking of the arguments against the format string
-printf('%s', $str);  
+printf(&quot;%s&quot;, $str);  
 
 # Returning a value from the hello function
  $str;
 </code></pre>
 <p>};</p>
-<p>hello(&lsquo;Hello, world!&rsquo;); # Call the function</p>
+<p>hello(&ldquo;Hello, world!&rdquo;); # Call the function</p>
 <pre tabindex="0"><code>Output (the first line is output by printf, and the second is the return value of the hello function):
 </code></pre><pre><code>Hello, world!
 Hello, world!
@@ -5434,7 +5588,7 @@ fact # Output the final result</p>
 <p>Using three different operators for creating/changing objects makes it possible to control such operations more flexibly and to detect logical errors in the code at an earlier stage.</p>
 <pre tabindex="0"><code>var ::= 1.0; # Create a new variable var without specifying a type
 var = 100; # Assign a new value to an already existing variable
-printf := @import(&#39;printf(format:Format, ...):Int&#39;); /* Create a new or redefine the object printf, which will be the result of executing the global function @import */
+printf := @import(&#34;printf(format:Format, ...):Int&#34;); /* Create a new or redefine the object printf, which will be the result of executing the global function @import */
 </code></pre><h1 id="object-identifiers-and-modifiers">Object identifiers and modifiers<a class="td-heading-self-link" href="#object-identifiers-and-modifiers" aria-label="Heading self-link"></a></h1><p>As identifiers one can use letters, digits and underscores in any combinations, provided that the first character of the identifier is not a digit.</p>
 <p>NewLang has the possibility of specifying the scope and lifetime of an object using a modifier — a special character before the variable name. This may seem a bit similar to Hungarian notation, but unlike it, the modifier has nothing to do with the type of the object and is not part of the identifier name. Moreover, strictly defined characters are used as modifiers, whose purpose is determined in advance.</p>
 <ul>
@@ -5479,7 +5633,7 @@ $var_short := 1000; # The type Short is inferred automatically
 $var_bool := [0, 1, 0, 1,]; # A tensor of 4 elements. The type Bool is inferred automatically
 $tensor[10,10]:Int := 1; # A tensor Int of size 2x2 initialized with 1
 $scalar := $tensor[5,5]; # Assign to a scalar the value of the specified tensor element
-</code></pre><h2 id="strings">Strings<a class="td-heading-self-link" href="#strings" aria-label="Heading self-link"></a></h2><p>Two types of strings are supported: StrWide — character (wide) and StrChar — byte. The difference between them lies in the type of the single element. For character strings the single element is the wide character <em>wchar_t</em>, and for a byte string the single element is one byte (more precisely <em>char</em>, i.e. a signed byte). Character string literals in the source text are written in &ldquo;double quotes&rdquo;, and byte strings in &lsquo;single quotes&rsquo;.</p>
+</code></pre><h2 id="strings">Strings<a class="td-heading-self-link" href="#strings" aria-label="Heading self-link"></a></h2><p>Two types of strings are supported: StrWide — character (wide) and StrChar — byte. The difference between them lies in the type of the single element. For character strings the single element is the wide character <em>wchar_t</em>, and for a byte string the single element is one byte (more precisely <em>char</em>, i.e. a signed byte). Character string literals in the source text are written in single quotes <code>'…'</code>, and byte strings in double quotes <code>&quot;…&quot;</code>.</p>
 <p>The number of elements of a character string is returned in wide characters, and the size of a byte string in bytes, therefore access to a string element by index occurs respectively either to a character or to a byte.</p>
 <p>An important point. Any variable can be addressed in the same way as a function (by writing parentheses after its name). The result of this operation will be the creation of a copy/clone of the object. Moreover, some types (dictionaries, classes and character strings) can be used as a template when creating a copy of an object with modified properties, if the new and/or changed values are specified in parentheses, as arguments in function calls. So, if when creating a copy one specifies a set of new data in parentheses, then the resulting copy will contain the already changed data.</p>
 <p><em>For example:</em></p>
@@ -5513,7 +5667,7 @@ $result := $template(&#34;template&#34;, name = &#34;String&#34;); # result = &#
 <p><em>For example:</em></p>
 <pre tabindex="0"><code>func_and(arg1, arg2) :&amp;&amp;= arg1==3, arg2 &gt; 0;  # A simple pure function, logical AND
 func_or(arg1, arg2) :||= arg1==3, arg2 &gt; 0; # A simple pure function, logical OR
-func_xor(arg1, arg2) :^^= arg1==3, arg2 &gt; 0;  # A simple pure function, exclusive OR
+func_xor(arg1, arg2) := (arg1==3) != (arg2 &gt; 0);  # A simple pure function, exclusive OR
 </code></pre><h2 id="special-data-types">Special data types:<a class="td-heading-self-link" href="#special-data-types" aria-label="Heading self-link"></a></h2><h3 id="empty-none">Empty (:None)<a class="td-heading-self-link" href="#empty-none" aria-label="Heading self-link"></a></h3><p><strong>:None</strong> (empty) — contains no value (more precisely it has a single value None) and is compatible with any other data type. It is indicated in the program text as a single underscore &ldquo;_&rdquo;. Uninitialized variables have None, and an attempt to read from such a variable raises an error.</p>
 <p>The type of a variable can be specified explicitly or inferred automatically from the assigned value. A new value can be assigned to an already initialized variable only for a compatible type, since implicit type conversions are not allowed.</p>
 <pre tabindex="0"><code>$var := _; # Create an uninitialized variable
@@ -5527,7 +5681,7 @@ $var = 0,5; # Now it is possible, since None is compatible with any type
 <p>As an index of tensors one can also specify an arbitrary number of dimensions with the help of an ellipsis, i.e.</p>
 <pre tabindex="0"><code>$tensor[…, 0] = 0; # Zero out all the first elements in each dimension.
 </code></pre><h2 id="type-conversion">Type conversion<a class="td-heading-self-link" href="#type-conversion" aria-label="Heading self-link"></a></h2><h3 id="explicit-type-casting">Explicit type casting<a class="td-heading-self-link" href="#explicit-type-casting" aria-label="Heading self-link"></a></h3><p>Despite the dynamic typing of the language, if the type of a variable is specified explicitly, then automatic type casting is not performed, and to assign a value of an incompatible type to the variable an explicit conversion is required.</p>
-<p>Since the symbolic names of types relate to implementation details, an explicit conversion to a concrete data type is performed by calling a function with the name of the type, i.e. :Bool(), :StrWide(), :Long(), etc.</p>
+<p>Since the symbolic names of types relate to implementation details, an explicit conversion to a concrete data type is performed by calling a function with the name of the type, i.e. :Bool, :StrWide, :Long, etc.</p>
 <p>To convert any data type to a string, one can also use the string concatenation operator, which converts any data type to a string representation. But, since there are two string types (byte and wide strings), the string type is determined by the first argument in the concatenation/joining operator <strong>++</strong>. Also, any value can be converted to a string with the help of a template string.</p>
 <pre tabindex="0"><code>&#34;&#34; ++ 123;   # &#34;123&#34; - a wide character string
 &#39;&#39; ++ 123;   # &#39;123&#39; - a byte string
@@ -5603,7 +5757,7 @@ val := 12345;   # A number
 var ~ name;         
 var ~ :class;       # A type name
 var ~ &#34;class&#34;;      # A string literal with the type name
-</code></pre><h2 id="duck-typing">Duck typing<a class="td-heading-self-link" href="#duck-typing" aria-label="Heading self-link"></a></h2><p>The duck typing operator, two tilde symbols <strong>~~</strong>, is an approximate analog of the isinstance() function in Python, which for simple types compares the immediate compatibility of the type of the left operand with respect to the right one. And for dictionaries and classes, the left operand is checked for the presence of all the field names present in the right operand, i.e.:</p>
+</code></pre><h2 id="duck-typing">Duck typing<a class="td-heading-self-link" href="#duck-typing" aria-label="Heading self-link"></a></h2><p>The duck typing operator, two tilde symbols <strong>~~</strong>, is an approximate analog of the isinstance function in Python, which for simple types compares the immediate compatibility of the type of the left operand with respect to the right one. And for dictionaries and classes, the left operand is checked for the presence of all the field names present in the right operand, i.e.:</p>
 <pre tabindex="0"><code>(field1=&#34;value&#34;, field2=2,) ~~ (); # True (i.e. the left operand is a dictionary)
 (field1=&#34;value&#34;, field2=2,) ~~ (field1=_); # Also true (since the field field1 is present in the left operand)
 (field1=&#34;value&#34;, field2=2,) ~~ (not_found=_); # False, since the field not_found is absent in the left operand
@@ -5655,9 +5809,9 @@ dict := (1,2,3,4,5,);
 };
 </code></pre><h2 id="interrupt-return-operators">Interrupt (return) operators<a class="td-heading-self-link" href="#interrupt-return-operators" aria-label="Heading self-link"></a></h2><p>Two minus symbols <strong>&ndash;</strong> are used as the interrupt/return operator. The operator makes it possible to interrupt the execution of a sequence of commands and/or return data from the current function/code block and is the closest analog of the <strong>return</strong> and <strong>throw</strong> operators simultaneously. In order to return data, they must be specified between two interrupt operators, i.e. <code>--100--; # Return the specified value</code>. If the return value is not specified explicitly, then the value <em>None</em> will be returned.</p>
 <h2 id="sequence-code-blocklambda-function">Sequence (code block/lambda function)<a class="td-heading-self-link" href="#sequence-code-blocklambda-function" aria-label="Heading self-link"></a></h2><p>An algorithmic construct that is responsible for the sequential execution of several commands/statements and returns the result of the execution of the last of them. Also, the result of the execution can be a value that is returned with the help of the interrupt (return) operator. This is very similar to a classical lambda function, only it is executed immediately during its definition, and the result of its execution is saved into the variable.</p>
-<p>A sequence without interrupt capture is formatted as a sequence of ordinary and curly braces, i.e. <code>(){ run code };</code> or the same, but saving the result of the execution in a variable: <code>$result := (){ run(); code() };</code>. But if an interrupt operator is executed inside such a function, then it will never return control and will not save the returned value into the variable <em>$result</em>!</p>
-<p>To capture interrupts, including returned values, one must use the sequence-with-interrupt-capture construct, which is formatted as a sequence of ordinary and <strong>double</strong> curly braces, i.e. <code>$error := (){{ run(); error();code() }};</code>. Such a construct captures all returns and interrupts if they occur during the execution of the sequence of commands. In this case any result will be saved in the variable <em>$error</em> both on normal completion and in the case of an error.</p>
-<p>For finer tuning of interrupt capture, one should use the typed construct, when it is explicitly specified which types of interrupts should be captured. <code>$runtime := (){{ run(); error(); code() }}:ErrorRuntime;</code>. Such a construct will return a result only in the case of successful completion (when a non-typed value is returned with the help of the interrupt operator, for example, <code>--&quot;String&quot;--;</code>), or when an interrupt is created with the specification of a concrete type <strong>&ndash;:ErrorRuntime(&ldquo;Error description&rdquo;)&ndash;;</strong>. But if any other typed interrupt occurs, the value will not be captured and everything will work as in the very first variant, i.e. without capturing the interrupt and without saving the returned value into the variable.</p>
+<p>A sequence without interrupt capture is formatted as a sequence of ordinary and curly braces, i.e. <code>{ run code };</code> or the same, but saving the result of the execution in a variable: <code>$result :={ run; code };</code>. But if an interrupt operator is executed inside such a function, then it will never return control and will not save the returned value into the variable <em>$result</em>!</p>
+<p>To capture interrupts, including returned values, one must use the sequence-with-interrupt-capture construct, which is formatted as a sequence of ordinary and <strong>double</strong> curly braces, i.e. <code>$error() :={{ run; error;code }};</code>. Such a construct captures all returns and interrupts if they occur during the execution of the sequence of commands. In this case any result will be saved in the variable <em>$error</em> both on normal completion and in the case of an error.</p>
+<p>For finer tuning of interrupt capture, one should use the typed construct, when it is explicitly specified which types of interrupts should be captured. <code>$runtime :={{ run; error; code }}:ErrorRuntime;</code>. Such a construct will return a result only in the case of successful completion (when a non-typed value is returned with the help of the interrupt operator, for example, <code>--&quot;String&quot;--;</code>), or when an interrupt is created with the specification of a concrete type <strong>&ndash;:ErrorRuntime(&ldquo;Error description&rdquo;)&ndash;;</strong>. But if any other typed interrupt occurs, the value will not be captured and everything will work as in the very first variant, i.e. without capturing the interrupt and without saving the returned value into the variable.</p>
 <h2 id="error-handling-strategy">Error handling strategy<a class="td-heading-self-link" href="#error-handling-strategy" aria-label="Heading self-link"></a></h2><p>Error handling consists of a combination of two elements: an operator for interrupting execution with the specification of the type of the returned value and an algorithmic construct &ldquo;sequence&rdquo; with the possibility of capturing an interrupt of a given type.</p>
 <p>This differs a little from the classical variant of exception handling, which in ordinary programming languages is usually formatted with the keywords try… catch… finally with various variations. After all, the main goal of such syntactic constructs is to single out a section of code where an error may occur, and to catch and handle the correct type of data (exceptions), since <strong>NewLang</strong> does not distinguish between return operators and exception generation.</p>
 <h3 id="the-approach-to-exception-handling-is-as-follows">The approach to exception handling is as follows:<a class="td-heading-self-link" href="#the-approach-to-exception-handling-is-as-follows" aria-label="Heading self-link"></a></h3><p>The program code that may lead to an error is enclosed in double curly braces, and the result of the execution of such a code block is assigned to a variable. After that the returned value is analyzed, for example by the pattern comparison operator:</p>

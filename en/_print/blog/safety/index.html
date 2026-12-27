@@ -35,8 +35,8 @@
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Software safety">
 	<meta name="twitter:description" content="TrustLang site">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -85,7 +85,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -190,7 +190,7 @@ This is the multi-page printable view of this section.
         
 	</div>
 	<p>January 7 at 14:53 2026</p>
-<p>Developing the idea of a <a href="/en/blog/safety/language-guarantees/">trusted programming language</a>, I came to the conclusion that, through restrictions of the syntax and the creation of corresponding checks in the static code analyzer, it is possible to protect against practically all technical errors except two — the control of dynamically allocated memory and stack overflow.</p>
+<p>Developing the idea of a <a href="/en/blog/safety/language-guarantees/">trusted programming language</a>, I came to the conclusion that, through restrictions of the syntax and the creation of corresponding checks in the static code compiler, it is possible to protect against practically all technical errors except two — the control of dynamically allocated memory and stack overflow.</p>
 <p>Moreover, while solutions exist for reference counting at runtime, stack overflow control cannot be done not only during the analysis of the source text of the program, but it is practically impossible even during the execution of the application! After all, a stack overflow error is always fatal, since there is no way to catch and handle this error from inside the running program in order to then continue its execution as if nothing had happened.</p>
 <p>Is there at least a theoretical possibility to protect against stack overflow errors and turn it into an ordinary error (exception) that can be caught (handled) in the application itself, so that it is possible to continue the execution of the program without fear of a subsequent segmentation fault or stack smashing?</p>
 <p><a href="/en/blog/safety/stack-overflow/#body">Skip the lyrics and go straight to the description of the solution</a></p>
@@ -296,7 +296,7 @@ This is the multi-page printable view of this section.
 </span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">}</span>
 </span></span></code></pre></div><p>After that the file is compiled with the connection of the clang plugin:</p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>$ clang++ -std<span style="color:#ce5c00;font-weight:bold">=</span>c++20 -Xclang -load -Xclang stack_check_clang.so -Xclang -add-plugin -Xclang stack_check -lpthread filename.cpp
-</span></span></code></pre></div><h2 id="implementation-details">Implementation details<a class="td-heading-self-link" href="#implementation-details" aria-label="Heading self-link"></a></h2><p>The final stack size for a function call depends on many factors, such as the target platform, the degree of optimization of the program, the calling convention of a specific function, etc., which is why it cannot be computed with the help of a static code analyzer based on the AST or by analyzing the IR representation, but can only be determined at the stage of generating machine instructions for a specific target platform.</p>
+</span></span></code></pre></div><h2 id="implementation-details">Implementation details<a class="td-heading-self-link" href="#implementation-details" aria-label="Heading self-link"></a></h2><p>The final stack size for a function call depends on many factors, such as the target platform, the degree of optimization of the program, the calling convention of a specific function, etc., which is why it cannot be computed with the help of a static code compiler based on the AST or by analyzing the IR representation, but can only be determined at the stage of generating machine instructions for a specific target platform.</p>
 <p>Moreover, for the purposes of automatic control (for functions marked with the <code>stack_check_size</code> or <code>stack_check_limit</code> attribute) the minimum size of free space on the stack cannot be less than a certain fixed threshold, which is required for creating a program exception with error information. The size of such a threshold depends on the implementation, and it is affected by the target platform, the operating system, the degree of optimization of the program and other factors.</p>
 <p>The main functionality of stack overflow control is located in the class <code>trust::stack_check</code>. Information about the stack size is stored in static fields of the class, individually for each thread (<em>Thread Local</em> — thread-local storage, TLS), which makes it possible to request the stack parameters once for each thread during the initialization of the structure, and, when checking the size of the free space on the stack using the method <code>stack_check::check_overflow(N)</code>, to compare the current stack pointer with the lower boundary of the memory area allocated for the stack.</p>
 <p>To use the library in an application, one must define the static variable <code>const thread_local trust::stack_check trust::stack_check::info</code>, and to specify the minimum limit of free space on the stack, assign the corresponding value to the macro <code>STACK_SIZE_LIMIT</code>.</p>
@@ -348,12 +348,12 @@ primitives <code>trust::stack_check</code> — the public runtime header <code>t
 </li>
 <li><strong>Individual functions</strong> (real C++ functions of the runtime, explicit calls in the code, <code>%</code> prefix):
 <ul>
-<li><code>%trust_stack_check(N)</code> — <code>check_overflow(N)</code> (free ≥ N + reserve);</li>
-<li><code>%trust_stack_check()</code> — <code>check_stack_limit()</code> (free ≥ m_stack_limit + reserve);</li>
-<li><code>%trust_stack_check_set_reserve(N)</code> — <code>set_reserve(N)</code> (min. reserve for all functions);</li>
-<li><code>%trust_stack_check_get_reserve()</code> — <code>get_reserve()</code>;</li>
-<li><code>%trust_stack_check_get_limit()</code> — <code>get_limit()</code> (the current <code>m_stack_limit</code>);</li>
-<li><code>%trust_stack_check_set_limit(f1, f2, ...)</code> — <code>set_limit({&amp;c_f1, &amp;c_f2})</code> (restrict <code>m_stack_limit</code>
+<li><code>trust_stack_check(N)</code> — <code>check_overflow(N)</code> (free ≥ N + reserve);</li>
+<li><code>trust_stack_check()</code> — <code>check_stack_limit()</code> (free ≥ m_stack_limit + reserve);</li>
+<li><code>trust_stack_check_set_reserve(N)</code> — <code>set_reserve(N)</code> (min. reserve for all functions);</li>
+<li><code>trust_stack_check_get_reserve()</code> — <code>get_reserve()</code>;</li>
+<li><code>trust_stack_check_get_limit()</code> — <code>get_limit()</code> (the current <code>m_stack_limit</code>);</li>
+<li><code>trust_stack_check_set_limit(f1, f2, ...)</code> — <code>set_limit({&amp;c_f1, &amp;c_f2})</code> (restrict <code>m_stack_limit</code>
 to the listed functions; empty = all functions of <code>.stack_sizes</code>).</li>
 </ul>
 </li>
@@ -362,9 +362,9 @@ to the checks: <code>stack_check</code> = <code>N + reserve</code>, <code>stack_
 <li><strong>Control</strong>:
 <ul>
 <li><code>--stack-check=&lt;off|explicit|recursion|auto&gt;</code> (default <code>explicit</code>), <code>-Wstack-check=&lt;mode&gt;</code>,
-<code>-Wno-stack-check</code>; from code — <code>@__OPTION__(&quot;stack-check&quot;, &quot;...&quot;)</code> + <code>@__OPTION_PUSH__/POP__</code>;</li>
+<code>-Wno-stack-check</code>; from code — <code>@_OPTION_(&quot;stack-check&quot;, &quot;...&quot;)</code> + <code>@_OPTION_PUSH_/POP__</code>;</li>
 <li>the minimum reserve — <code>--stack-check-reserve=&lt;bytes&gt;</code> (default 8192) / <code>-Wstack-check-reserve=</code> /
-<code>@__OPTION__(&quot;stack-check-reserve&quot;, &quot;...&quot;)</code>;</li>
+<code>@_OPTION_(&quot;stack-check-reserve&quot;, &quot;...&quot;)</code>;</li>
 <li><code>--stack-check-functions=&lt;names&gt;</code> — restrict <code>m_stack_limit</code> to the listed functions (empty = all);</li>
 <li><code>recursion</code> — the diagnostic <code>-Wstack-check-infer</code> for unprotected recursive functions;
 <code>auto</code> — auto-marking of recursive functions.</li>
@@ -375,9 +375,9 @@ is defined in the generated entry <code>_main.cppt</code>.</li>
 </ul>
 <p>Example:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@[stack_check@]
-@func recurse(n:Int32):Int32 {
-    @if(n &lt;= 0) { @return 0; };
-    @return recurse(n - 1) + 1;
+func recurse(n:Int32):Int32 {
+    if(n &lt;= 0) { return 0; };
+    return recurse(n - 1) + 1;
 };
 </code></pre>
 </div>
@@ -418,7 +418,7 @@ is defined in the generated entry <code>_main.cppt</code>.</li>
 <p>These problems create a paradox: developers are forced to spend time and resources rewriting existing code in Rust and at the same time sacrifice safety for the sake of functionality, since, due to its architectural limitations, Rust cannot guarantee the absence of errors for some use cases, which in fact nullifies all its advantages.</p>
 <h3 id="the-current-situation-in-the-field-of-secure-development">The current situation in the field of secure development<a class="td-heading-self-link" href="#the-current-situation-in-the-field-of-secure-development" aria-label="Heading self-link"></a></h3><p>And these are only the most obvious problems, which concern only safe memory management. Whereas technical errors in software can also include various kinds of overflows: of the bit width of numbers, a shortage of RAM, a stack overflow, which is always allocated in advance and has a fixed size, and so on.</p>
 <p>Of course, in C++ the situation is gradually changing for the better, including through the introduction of various application security mechanisms at the level of code generation by the compiler (&ldquo;hardening&rdquo;), but the main problem is that for programming languages there is in principle no unified theory (or approach) to assessing secure development. A general theory that would make it possible to assess the possibility of implementing typical algorithms and compare programming languages with each other in terms of software code safety.</p>
-<p>Currently, many different tools are used to check for errors in source code, ranging from static analyzers to various kinds of testing. But several decades ago Edsger Dijkstra said in <a href="http://pascal.hansotten.com/uploads/dijkstra/Structured%20Programming.pdf">Dahl, O.-J., Dijkstra, E.W., Hoare, C.A.R. Structured Programming</a>: &ldquo;Testing shows the presence, not the absence of bugs&rdquo;.</p>
+<p>Currently, many different tools are used to check for errors in source code, ranging from static compilers to various kinds of testing. But several decades ago Edsger Dijkstra said in <a href="http://pascal.hansotten.com/uploads/dijkstra/Structured%20Programming.pdf">Dahl, O.-J., Dijkstra, E.W., Hoare, C.A.R. Structured Programming</a>: &ldquo;Testing shows the presence, not the absence of bugs&rdquo;.</p>
 <p>Moreover, each tool or approach checks only its own area, but it is often unclear what remains &ldquo;outside the brackets&rdquo;. This situation is similar to a multicolored patchwork quilt, where each of its pieces is responsible for its own specific part of safety, but there is no understanding of its overall size.</p>
 <p>And if earlier such a situation was the norm, since when creating programming languages their authors tried to implement as many capabilities as possible in order to simplify and speed up the writing of programs, now the trends have changed significantly. The silver bullet that Brooks searched for unsuccessfully (about a tenfold reduction in development cost) was found long ago, is used, and its name is Free Software and Open Source. And with the advent of LLMs, the cost of developing typical solutions has decreased even more.</p>
 <p>Therefore, at the present moment it is not the speed of creating software that is becoming more relevant, but the quality of the result obtained. But to manage the quality of the software being created, one needs not only the ability to measure and compare it, but also to understand the capabilities and limitations of the tools used (the programming languages used) in the field of secure development. And from this point of view, the use of Rust, despite its limitations, will still be preferable due to at least some guarantees, than continuing to use C++ with its permissiveness and the ability to make even the stupidest mistakes out of the blue.</p>

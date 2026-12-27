@@ -20,36 +20,32 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Макросы и DSL | TrustLang</title>
-<meta name="description" content="Макросы в TrustLang являются элементами метапрограммирования.
-Макрос — это один или несколько последовательных терминов, которые заменяются на другой термин или на целую синтаксическую конструкцию (последовательность лексем) и выступают в роли специализированных регулярных выражений для поиска и замены последовательностей терминов.
-Макросы обрабатываются лексером перед отправкой токенов в парсер для синтаксического анализа, что позволяет изменять даже синтаксис языка, например, превратить синтаксис TrustLang на основе грамматических правил в более привычный синтаксис на основе ключевых слов, так как такой текст легче воспринимается при последующем чтении исходного кода программы.">
+<meta name="description" content="Макросы в TrustLang — это механизм синтаксического расширения (DSL), а не типового метапрограммирования. Макросы раскрываются до построения AST и системы типов, поэтому они не видят типы данных, не проверяются типовой системой и не могут выбирать реализацию по типу.
+Макрос — это один или несколько последовательных терминов, которые заменяются на другой термин или на целую синтаксическую конструкцию (последовательность лексем) и выступают в роли специализированных регулярных выражений для поиска и замены последовательностей терминов.">
 <meta property="og:url" content="https://trust-lang.net/ru/docs/syntax/macros/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Макросы и DSL">
-	<meta property="og:description" content="Макросы в TrustLang являются элементами метапрограммирования.
-Макрос — это один или несколько последовательных терминов, которые заменяются на другой термин или на целую синтаксическую конструкцию (последовательность лексем) и выступают в роли специализированных регулярных выражений для поиска и замены последовательностей терминов.
-Макросы обрабатываются лексером перед отправкой токенов в парсер для синтаксического анализа, что позволяет изменять даже синтаксис языка, например, превратить синтаксис TrustLang на основе грамматических правил в более привычный синтаксис на основе ключевых слов, так как такой текст легче воспринимается при последующем чтении исходного кода программы.">
+	<meta property="og:description" content="Макросы в TrustLang — это механизм синтаксического расширения (DSL), а не типового метапрограммирования. Макросы раскрываются до построения AST и системы типов, поэтому они не видят типы данных, не проверяются типовой системой и не могут выбирать реализацию по типу.
+Макрос — это один или несколько последовательных терминов, которые заменяются на другой термин или на целую синтаксическую конструкцию (последовательность лексем) и выступают в роли специализированных регулярных выражений для поиска и замены последовательностей терминов.">
 	<meta property="og:locale" content="ru">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Syntax">
 		<meta property="article:tag" content="Macros">
 
 	<meta itemprop="name" content="Макросы и DSL">
-	<meta itemprop="description" content="Макросы в TrustLang являются элементами метапрограммирования.
-Макрос — это один или несколько последовательных терминов, которые заменяются на другой термин или на целую синтаксическую конструкцию (последовательность лексем) и выступают в роли специализированных регулярных выражений для поиска и замены последовательностей терминов.
-Макросы обрабатываются лексером перед отправкой токенов в парсер для синтаксического анализа, что позволяет изменять даже синтаксис языка, например, превратить синтаксис TrustLang на основе грамматических правил в более привычный синтаксис на основе ключевых слов, так как такой текст легче воспринимается при последующем чтении исходного кода программы.">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="1581">
+	<meta itemprop="description" content="Макросы в TrustLang — это механизм синтаксического расширения (DSL), а не типового метапрограммирования. Макросы раскрываются до построения AST и системы типов, поэтому они не видят типы данных, не проверяются типовой системой и не могут выбирать реализацию по типу.
+Макрос — это один или несколько последовательных терминов, которые заменяются на другой термин или на целую синтаксическую конструкцию (последовательность лексем) и выступают в роли специализированных регулярных выражений для поиска и замены последовательностей терминов.">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="833">
 	<meta itemprop="keywords" content="Syntax,Macros">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Макросы и DSL">
-	<meta name="twitter:description" content="Макросы в TrustLang являются элементами метапрограммирования.
-Макрос — это один или несколько последовательных терминов, которые заменяются на другой термин или на целую синтаксическую конструкцию (последовательность лексем) и выступают в роли специализированных регулярных выражений для поиска и замены последовательностей терминов.
-Макросы обрабатываются лексером перед отправкой токенов в парсер для синтаксического анализа, что позволяет изменять даже синтаксис языка, например, превратить синтаксис TrustLang на основе грамматических правил в более привычный синтаксис на основе ключевых слов, так как такой текст легче воспринимается при последующем чтении исходного кода программы.">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="Макросы в TrustLang — это механизм синтаксического расширения (DSL), а не типового метапрограммирования. Макросы раскрываются до построения AST и системы типов, поэтому они не видят типы данных, не проверяются типовой системой и не могут выбирать реализацию по типу.
+Макрос — это один или несколько последовательных терминов, которые заменяются на другой термин или на целую синтаксическую конструкцию (последовательность лексем) и выступают в роли специализированных регулярных выражений для поиска и замены последовательностей терминов.">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -74,7 +70,7 @@
         <a class="nav-link active" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link" href="/ru/blog/"><span>Статьи</span></a>
@@ -98,7 +94,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -122,7 +118,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -156,9 +152,17 @@
   <input type="checkbox" id="m-rudocssyntaxnaming-check"/>
   <label for="m-rudocssyntaxnaming-check"><a href="/ru/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxnaming"><span class="">Именование объектов</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxcomments-li">
+  <input type="checkbox" id="m-rudocssyntaxcomments-check"/>
+  <label for="m-rudocssyntaxcomments-check"><a href="/ru/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxcomments"><span class="">Комментарии и документация</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-rudocssyntaxmacros-li">
   <input type="checkbox" id="m-rudocssyntaxmacros-check" checked/>
   <label for="m-rudocssyntaxmacros-check"><a href="/ru/docs/syntax/macros/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxmacros"><span class="td-sidebar-nav-active-item">Макросы и DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxreflection-li">
+  <input type="checkbox" id="m-rudocssyntaxreflection-check"/>
+  <label for="m-rudocssyntaxreflection-check"><a href="/ru/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxreflection"><span class="">Встроенные функции и рефлексия</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxhierarchy-li">
   <input type="checkbox" id="m-rudocssyntaxhierarchy-check"/>
@@ -189,19 +193,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesclass-li">
   <input type="checkbox" id="m-rudocstypesclass-check"/>
-  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы</span></a></label>
+  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы и структуры</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesfuncs-li">
   <input type="checkbox" id="m-rudocstypesfuncs-check"/>
   <label for="m-rudocstypesfuncs-check"><a href="/ru/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesfuncs"><span class="">Функции</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesconstraints-li">
+  <input type="checkbox" id="m-rudocstypesconstraints-check"/>
+  <label for="m-rudocstypesconstraints-check"><a href="/ru/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesconstraints"><span class="">Операции над типами</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesnative-li">
   <input type="checkbox" id="m-rudocstypesnative-check"/>
-  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы</span></a></label>
+  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы и интеграция с C&#43;&#43;</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypescontainers-li">
-  <input type="checkbox" id="m-rudocstypescontainers-check"/>
-  <label for="m-rudocstypescontainers-check"><a href="/ru/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypescontainers"><span class="">Диапазоны, массивы и тензоры</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesoptional-li">
+  <input type="checkbox" id="m-rudocstypesoptional-check"/>
+  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesgenerics-li">
+  <input type="checkbox" id="m-rudocstypesgenerics-check"/>
+  <label for="m-rudocstypesgenerics-check"><a href="/ru/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesgenerics"><span class="">Обобщённое программирование</span></a></label>
   
 </li>
   </ul>
@@ -228,7 +240,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsoperatorserrors-li">
   <input type="checkbox" id="m-rudocsoperatorserrors-check"/>
-  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, прерывания и обработка ошибок</span></a></label>
+  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, возбуждение и обработка исключений</span></a></label>
   
 </li>
   </ul>
@@ -245,15 +257,15 @@
   <input type="checkbox" id="m-rudocssafetystack_check-check"/>
   <label for="m-rudocssafetystack_check-check"><a href="/ru/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetystack_check"><span class="">Защита стека от переполнения (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssafetydependent-li">
+  <input type="checkbox" id="m-rudocssafetydependent-check"/>
+  <label for="m-rudocssafetydependent-check"><a href="/ru/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetydependent"><span class="">Инвалидация указателей</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssandbox-li">
   <input type="checkbox" id="m-rudocssandbox-check"/>
   <label for="m-rudocssandbox-check"><a href="/ru/docs/sandbox/" title="Песочница (playground)" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssandbox"><span class="">Песочница</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsstatus-li">
-  <input type="checkbox" id="m-rudocsstatus-check"/>
-  <label for="m-rudocsstatus-check"><a href="/ru/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsstatus"><span class="">Статус и планы</span></a></label>
   
 </li>
   </ul>
@@ -274,21 +286,12 @@
   <ul>
     <li>
       <ul>
-        <li><a href="#определение-макросов">Определение макросов</a></li>
+        <li><a href="#definition">Определение макросов</a></li>
         <li><a href="#args">Аргументы макросов и их раскрытие</a></li>
-        <li><a href="#отладочный-вывод-компилятора-__debug__-__debug_scope__">Отладочный вывод компилятора (<code>@__DEBUG__</code>, <code>@__DEBUG_SCOPE__</code>)</a></li>
-        <li><a href="#keyword-syntax-dsl-привычный-синтаксис-на-ключевых-словах">Keyword syntax (DSL): привычный синтаксис на ключевых словах</a></li>
-        <li><a href="#особенности-ассоциативной-памяти">Особенности ассоциативной памяти</a></li>
+        <li><a href="#keywords">Ключевые слова</a></li>
       </ul>
     </li>
-    <li><a href="#мнемонические-команды-func">Мнемонические команды (<code>@func</code>)</a>
-      <ul>
-        <li><a href="#константы">Константы</a></li>
-        <li><a href="#операторы">Операторы</a></li>
-      </ul>
-    </li>
-    <li><a href="#встроенные-функции-и-проверки">Встроенные функции и проверки</a></li>
-    <li><a href="#предопределённые-макросы">Предопределённые макросы</a></li>
+    <li><a href="#platform">Платформенные макросы и условная компиляция</a></li>
   </ul>
 </nav>
       </div>
@@ -299,17 +302,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -318,10 +324,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -329,19 +337,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -349,15 +358,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>Разделы сайта находятся в разработке.</strong></p>
-  <p>Материалы могут быть неполными или содержать ошибки.
-  Содержимое сайта будет синхронизировано с реализацией при выходе следующей версии,
-  тогда как текущая (0.6.0) предназначена для прототипирования синтаксиса и создания <a href="/ru/playground/">песочницы</a>.</p>
-</div>
-
-
 
             
   
@@ -385,60 +385,43 @@
 </div>
 
   </header>
-	<p>Макросы в <strong>TrustLang</strong> являются элементами метапрограммирования.</p>
+	<p>Макросы в <strong>TrustLang</strong> — это механизм <strong>синтаксического расширения</strong> (DSL), а не типового
+метапрограммирования. Макросы раскрываются до построения AST и системы типов, поэтому они не
+видят типы данных, не проверяются типовой системой и не могут выбирать реализацию по типу.</p>
 <p>Макрос — это один или несколько последовательных терминов, которые заменяются на другой термин
 или на целую синтаксическую конструкцию (последовательность лексем) и
 выступают в роли специализированных регулярных выражений для поиска и замены последовательностей терминов.</p>
-<p>Макросы обрабатываются <strong>лексером</strong> перед отправкой токенов в парсер для синтаксического анализа,
-что позволяет изменять даже синтаксис языка, например, превратить синтаксис <em>TrustLang</em> на основе грамматических правил
-в более привычный синтаксис на основе ключевых слов,
-так как такой текст легче воспринимается при последующем чтении исходного кода программы.</p>
-<h3 id="определение-макросов">Определение макросов<a class="td-heading-self-link" href="#%d0%be%d0%bf%d1%80%d0%b5%d0%b4%d0%b5%d0%bb%d0%b5%d0%bd%d0%b8%d0%b5-%d0%bc%d0%b0%d0%ba%d1%80%d0%be%d1%81%d0%be%d0%b2" aria-label="Heading self-link"></a></h3><p>Определение макросов аналогично <a href="/ru/docs/operators/create/">определению</a> других объектов и состоит из трёх частей
-<strong>&lt;имя макроса&gt; &lt;оператор создания/присвоения&gt; &lt;тело макроса&gt;</strong> и завершается точкой с запятой &ldquo;<strong>;</strong>&rdquo;,
-т. е. применяются обычные операторы <strong>:=</strong> или <strong>=</strong> для создания нового или переопределения уже существующего объекта,
-а имя макроса указывается между двумя символами <strong>&quot;@@&quot;</strong> и может содержать одну или несколько лексем (терминов).</p>
-<p>Все макросы относятся к глобальному пространству имен, поэтому первый термин в имени макроса должен быть уникальным,
-иначе он будет перекрывать локальные и глобальные переменные при <a href="/ru/docs/syntax/naming/">разрешении имен</a>,
-если они записаны в тексте программы без <a href="/ru/docs/syntax/naming/#sigil">квалификаторов (сигилов)</a>.</p>
+<h3 id="definition">Определение макросов<a class="td-heading-self-link" href="#definition" aria-label="Heading self-link"></a></h3><p>Определение макроса состоит из трёх частей:
+<strong><code>@@</code> &lt;имя макроса&gt; &lt;маркер тела&gt; &lt;тело макроса&gt; <code>@@@@</code> ;</strong>, где маркер тела — <code>@@</code>
+(последовательность терминов) или <code>@@@</code> (текстовая строка), а <code>@@@@</code> — универсальный терминатор.</p>
+<p>Имя макроса может содержать одну или несколько лексем (терминов), где первое имя обязательно символьное.</p>
 <p>Телом макроса может быть корректное выражение языка, последовательность лексем (которая заключается в двойные собачки <strong>&quot;@@&quot;</strong>,
 т. е. <strong><code>@@ лексема1 лексема2 @@</code></strong>) или обычная текстовая строка (которую нужно указать между тройными собачками <strong>&quot;@@@&quot;</strong>, т. е. <strong><code>@@@ текстовая строка @@@@</code></strong>).</p>
-<p>В имени макроса после первого термина могут присутствовать один или несколько образцов.
+<p>Макросы имеют <strong>область видимости файла</strong>. Макросы, определённые в импортируемом файле, локальны для него
+и после завершения импорта <strong>не видны</strong> импортёру. Макросы вызывающего файла, определённые <strong>до</strong> оператора импорта,
+видны в импортируемом файле (он наследует уже открытые области макросов).
+Поэтому перекрытие локальных и глобальных переменных при <a href="/ru/docs/syntax/naming/">разрешении имён</a>
+возможно только в пределах видимой области макросов.</p>
+<p>В имени макроса после первого термина могут присутствовать один или несколько образцов (шаблонов сопоставления).
 <em>Образец</em> — это термин, который при сопоставлении последовательности лексем с идентификатором макроса
 может заменяться любым другим одиночным термином (т. е. фактически это сопоставление по заданному шаблонному образцу).</p>
-<p>Для создания термина-образца в начале его идентификатора нужно поставить знак доллара (что соответствует квалификатору локальной переменной),
-т. е. имя макроса <code>@@ FUNC $name @@</code> будет соответствовать последовательности лексем как <code>FUNC my_func_name</code>, так и <code>FUNC other_name_func</code>.</p>
-<p>Для удаления макроса используется специальный синтаксис: <code>@@ name @@@@;</code> или <code>@@ два термина @@@@;</code>,
-т. е. имя макроса указывается после открывающего <code>@@</code>, а завершает удаление универсальный терминатор <code>@@@@</code>.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Тело макроса из текстовой строки (как в препроцессоре С/С++)</span>
-</span></span><span style="display:flex;"><span>    @@ macro_str @@@ строка - тело макроса @@@@<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Строка для лексера</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Удаления макроса @macro_str</span>
-</span></span><span style="display:flex;"><span>    @@ macro_str @@@@<span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><h3 id="args">Аргументы макросов и их раскрытие<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>Макросы можно определять как с аргументами (параметрами в скобках), так и без них.
+<h3 id="args">Аргументы макросов и их раскрытие<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>Макросы можно определять как с аргументами (параметрами в скобках), так и без них.
 Если макрос был определён с аргументами, то их проверка будет выполняться макропроцессором при определении и раскрытии макроса.
-Если макрос был определён без аргументов, то их наличие макропроцессором игнорируется.</p>
+Если макрос был определён без аргументов, то <em>их наличие макропроцессором игнорируется</em>.</p>
 <p><strong>Первый терм имени макроса является ключом <em>группы</em> макросов</strong>: в одной группе может быть <strong>много
 макросов с одинаковым первым именем, но разной арностью</strong> (разным числом/составом дополнительных
-термов), например <code>break</code>, <code>break $label</code>, <code>break $a $b</code>. Такие макросы сосуществуют и не конфликтуют.</p>
+термов), например <code>break</code>, <code>break $label</code>, <code>break $a $b</code>.</p>
 <p>При раскрытии из макросов группы выбирается <strong>самый длинный (наиболее специфичный)</strong> — тот, который
-потребляет больше всего термов входного буфера. Диагностика «duplication» выдается <strong>только при полном
-совпадении сигнатуры (всех термов)</strong>, а не при совпадении одного лишь первого имени. Разные арности
-одной группы дубликатами не являются.</p>
+потребляет больше всего термов входного буфера.</p>
 <p>Макросы с аргументами в скобках и без них — тоже разные сигнатуры: форма-вызов и бесскобочная форма
 с одним первым именем могут сосуществовать (бесскобочная форма сопоставляется и вызову, потребляя
 только первый терм; форма-вызов — всему вызову целиком).</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    @@ macro @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Макрос без аргументов</span>
-</span></span><span style="display:flex;"><span>    @@ macro <span style="color:#000">$value</span> @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#ce5c00;font-weight:bold">(</span>@<span style="color:#000">$value</span><span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Макрос с дополнительным термом-шаблоном (другая арность)</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    macro<span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># ОК -&gt; term;          (форма арности 1)</span>
-</span></span><span style="display:flex;"><span>    macro 42<span style="color:#000;font-weight:bold">;</span>     <span style="color:#8f5902;font-style:italic"># ОК -&gt; term(42);      (форма арности 2, longest-match)</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Но </span>
-</span></span><span style="display:flex;"><span>    @@ call<span style="color:#ce5c00;font-weight:bold">()</span> @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#ce5c00;font-weight:bold">()</span><span style="color:#000;font-weight:bold">;</span> 
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    call<span style="color:#ce5c00;font-weight:bold">()</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># ОК -&gt; term();</span>
-</span></span><span style="display:flex;"><span>    call<span style="color:#000;font-weight:bold">;</span>   <span style="color:#8f5902;font-style:italic"># ОК -&gt; term;  (бесскобочная форма `call`, если она определёна)</span>
-</span></span></code></pre></div><p>Если при определении макроса указаны аргументы, то место для их вставки в теле макроса
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    @@ macro @@ term @@@@; # Макрос без аргументов
+    @@ macro $value @@ term(@$value) @@@@; # Макрос с дополнительным термом-шаблоном (другая арность)
+
+    @macro;        # ОК -&gt; term();        (форма арности 1)
+    @macro 42;     # ОК -&gt; term(42);      (форма арности 2, longest-match)
+</code></pre><p>Если при определении макроса указаны аргументы, то место для их вставки в теле макроса
 записывается как имя локальной переменной, перед которой добавлен символ <strong>&quot;@&quot;</strong>, т. е. <strong>@$arg</strong>.</p>
 <p>Место для вставки числа реально переданных аргументов отмечается лексемой <strong>&quot;@$#&quot;</strong>.
 Если требуется вставить переданные аргументы в виде словаря, то место для вставки отмечается лексемой <strong>&quot;@$*&quot;</strong>.</p>
@@ -446,153 +429,70 @@
 то место их вставки в тело макроса отмечается лексемой <strong>&quot;@$&hellip;&quot;</strong>.</p>
 <p>По аналогии с препроцессором C/C++ для соединения двух лексем в одну в теле макроса используется оператор <strong>&quot;@##&quot;</strong>,
 а для преобразования лексемы в текстовую строку применяются операторы <strong>@#</strong>, <strong>@#&quot;</strong> или <strong>@#&rsquo;</strong>, например,
-<code>@@macro($arg)@@ := @@ func_ @## @$arg( @#&quot; arg ) @;</code>, тогда вызов <code>macro(name);</code> будет преобразован в <code>func_name (&quot;name&quot;);</code></p>
+<code>@@ macro($arg) @@ func_ @## @$arg( @#&quot; arg ) @@@@;</code>, тогда вызов <code>macro(name);</code> будет преобразован в <code>func_name (&quot;name&quot;);</code></p>
 <p>Примеры использования макросов:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Обычные макросы (тело макроса корректное выражение)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000">macro</span> <span style="color:#ce5c00;font-weight:bold">@@</span>        <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">replace</span><span style="color:#000;font-weight:bold">();</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000">macro2</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>  <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#000">call</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">);</span> <span style="color:#000">call</span><span style="color:#000;font-weight:bold">()};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Тело макросов из последовательности лексем</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">if</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>    <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">[</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Выражение может быть не полным</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">elif</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>  <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">,[</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">else</span> <span style="color:#ce5c00;font-weight:bold">@@</span>       <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">,[</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span> 
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Запись условного оператора с использованием </span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># определённых выше макросов</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@if</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#000">condition</span> <span style="color:#000;font-weight:bold">){</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@elif</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#000">condition2</span> <span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@else</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>Например, одна и та же логика «цикл до 5» — двумя формами:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    # Макросы с телом-последовательностью терминов
+    @@ macro @@        replace @@@@;
+    @@ macro2(arg) @@  { call(@$arg); call()} @@@@;
+
+    # Тело макроса может быть неполным выражением
+    @@ if(...) @@    [ @$... ]--&gt; @@@@;
+    @@ elif(...) @@  ,[ @$... ]--&gt; @@@@;
+    @@ else @@       ,[...]--&gt; @@@@;
+ 
+    # Запись условного оператора с использованием 
+    # определённых выше макросов
+    if( condition ){
+        ...
+    } elif( condition2 ) {
+        ...
+    } else {
+        ...
+    };
+</code></pre><p>Например, одна и та же логика «цикл до 5» — двумя формами:</p>
 <table>
 <tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
 <tr><td><pre><code>count := 1;
-@while( true ) {
-    @if( count &gt; 5 ) {
-        @return 42;
+while( true ) {
+    if( count &gt; 5 ) {
+        return 42;
     };
     count += 1;
 };</code></pre></td><td><pre><code>count := 1;
 [ 1 ] &lt;-&gt; {
     [ count &gt; 5 ] --&gt; {
-        -- 42 --;
+        %| 42 |%;
     };
     count += 1;
 };
 </code></pre></td></tr>
 </table>
-<h3 id="отладочный-вывод-компилятора-__debug__-__debug_scope__">Отладочный вывод компилятора (<code>@__DEBUG__</code>, <code>@__DEBUG_SCOPE__</code>)<a class="td-heading-self-link" href="#%d0%be%d1%82%d0%bb%d0%b0%d0%b4%d0%be%d1%87%d0%bd%d1%8b%d0%b9-%d0%b2%d1%8b%d0%b2%d0%be%d0%b4-%d0%ba%d0%be%d0%bc%d0%bf%d0%b8%d0%bb%d1%8f%d1%82%d0%be%d1%80%d0%b0-__debug__-__debug_scope__" aria-label="Heading self-link"></a></h3><p>Встроенные системные макросы для отладки <strong>самого компилятора</strong> (работают только в debug-сборке
-компилятора; в релизной сборке вызов не даёт вывода и сопровождается предупреждением). Оба макроса
-не генерируют код — анализатор применяет эффект и удаляет маркер.</p>
+<h3 id="keywords">Ключевые слова<a class="td-heading-self-link" href="#keywords" aria-label="Heading self-link"></a></h3><p>Ключевые слова — это макросы из списка <code>keywords</code> в файле <code>stdlib/core/dsl.src</code>,
+который можно вывести в виде справки <code>trustc -Whelp-keywords</code>.</p>
+<h2 id="platform">Платформенные макросы и условная компиляция<a class="td-heading-self-link" href="#platform" aria-label="Heading self-link"></a></h2><p>Для разных целевых систем предусмотрены предопределённые макросы компилятора,
+с помощью которых можно управлять условной компиляцией:</p>
 <ul>
-<li><code>@__DEBUG__(&lt;masks&gt;)</code> — управляет <strong>фильтром</strong> сообщений, которые создаёт компилятор через
-<code>TRUST_DEBUG</code>; <code>@__DEBUG__()</code> — выключить. Применение фильтра <strong>дублируется в самом выводе</strong> эхом
-(<code>@__DEBUG__: debug messages ENABLED, filter='…'</code> / <code>DISABLED (empty filter)</code>) — видно, что
-параметры фильтрации применились/изменились/выключены. На дамп состояния эхо и фильтр не влияют.</li>
-<li><code>@__DEBUG_SCOPE__([&lt;маски имён&gt;...] [, key=value...])</code> — печатает <strong>текущее состояние
-анализатора</strong> в этой точке (независимо от фильтра <code>@__DEBUG__</code>). Позиционные аргументы — только
-<strong>фильтр имён</strong> (маски через запятую); <strong>пустой вызов <code>@__DEBUG_SCOPE__()</code> печатает полный дамп</strong>.
-Именованные опции (значения без кавычек): <code>level=current|all</code>, <code>types=on|off</code>, <code>max=&lt;N&gt;</code>, <code>count=only</code>.</li>
+<li><code>@_TARGET_TRIPLE_</code> — triple целевой системы;</li>
+<li><code>@_TARGET_OS_</code> — операционная система <code>windows | linux | darwin</code>;</li>
+<li><code>@_TARGET_ARCH_</code> — архитектура (первый компонент triple).</li>
 </ul>
-<p><strong>Префиксы строк вывода</strong> (каждая строка): для сообщений <code>TRUST_DEBUG</code> — <code>.../файл:строка</code> <strong>места
-вызова в компиляторе</strong>; для вывода <code>@__DEBUG__</code>/<code>@__DEBUG_SCOPE__</code> — <code>.../файл:строка</code> <strong>самого
-макроса</strong> в <code>.src</code>. Каталоги в пути заменяются многоточием (<code>.../file.src:12: </code>).</p>
-<p>Именованные опции проверяются <strong>при разборе макроса</strong>: при неизвестном имени/значении выдаётся
-диагностика с полным списком поддерживаемых опций и допустимых значений.</p>
-<p>Фильтрация сообщений обязательна: без заданного <code>@__DEBUG__</code>-фильтра сообщения <code>TRUST_DEBUG</code> не
-печатаются. Фильтровать можно по ключевому слову, по компоненту, по файлу и по пути компилятора.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@__DEBUG__(&#34;scope,resolve&#34;);        # включить сообщения TRUST_DEBUG по этим ключевым словам
-x := 1;
-@__DEBUG_SCOPE__();                                        # полный дамп состояния анализатора
-@__DEBUG_SCOPE__(&#34;x*&#34;, level=all, types=on, max=10);       # с фильтром имён и опциями
-@__DEBUG__();                       # выключить сообщения (на дамп не влияет)
-</code></pre><p>Вывод (фрагмент): <code>prog.src:1: @__DEBUG__: debug messages ENABLED, filter='scope,resolve'</code>,
-<code>src/semantic/name_resolution.cpp:129: enter FuncDecl depth=3</code>,
-<code>prog.src:3: scope: depth=2 names=1</code>, <code>prog.src:3:   [1] ModuleDecl \</code>prog.src`: x`.</p>
-<h3 id="keyword-syntax-dsl-привычный-синтаксис-на-ключевых-словах">Keyword syntax (DSL): привычный синтаксис на ключевых словах<a class="td-heading-self-link" href="#keyword-syntax-dsl-%d0%bf%d1%80%d0%b8%d0%b2%d1%8b%d1%87%d0%bd%d1%8b%d0%b9-%d1%81%d0%b8%d0%bd%d1%82%d0%b0%d0%ba%d1%81%d0%b8%d1%81-%d0%bd%d0%b0-%d0%ba%d0%bb%d1%8e%d1%87%d0%b5%d0%b2%d1%8b%d1%85-%d1%81%d0%bb%d0%be%d0%b2%d0%b0%d1%85" aria-label="Heading self-link"></a></h3><h3 id="особенности-ассоциативной-памяти">Особенности ассоциативной памяти<a class="td-heading-self-link" href="#%d0%be%d1%81%d0%be%d0%b1%d0%b5%d0%bd%d0%bd%d0%be%d1%81%d1%82%d0%b8-%d0%b0%d1%81%d1%81%d0%be%d1%86%d0%b8%d0%b0%d1%82%d0%b8%d0%b2%d0%bd%d0%be%d0%b9-%d0%bf%d0%b0%d0%bc%d1%8f%d1%82%d0%b8" aria-label="Heading self-link"></a></h3><p>Синтаксис языка <em>TrustLang</em> основан на строгих правилах без использования ключевых слов,
-и как бы он ни выглядел логичным, ассоциация по ключевым словам вспоминается гораздо легче, например <strong>if</strong>,
-чем комбинация <em>минус минус правая угловая скобка</em> <strong>&ndash;&gt;</strong>.
-Из-за этого имеет смысл использовать не &ldquo;чистый&rdquo; базовый синтаксис, а более привычный диалект с использованием ключевых слов.</p>
-<p><em>TrustLang</em> уже содержит набор макросов, которые расширяют базовый синтаксис <em>TrustLang</em>, основанный на правилах,
-набором предопределённых ключевых слов как в классических языках программирования,
-которые можно адаптировать или дополнить под собственную предметную область.</p>
-<h2 id="мнемонические-команды-func">Мнемонические команды (<code>@func</code>)<a class="td-heading-self-link" href="#%d0%bc%d0%bd%d0%b5%d0%bc%d0%be%d0%bd%d0%b8%d1%87%d0%b5%d1%81%d0%ba%d0%b8%d0%b5-%d0%ba%d0%be%d0%bc%d0%b0%d0%bd%d0%b4%d1%8b-func" aria-label="Heading self-link"></a></h2><p>Чтобы не запоминать правила грамматики и специальные символы, часть DSL-макросов оформлена как
-<strong>мнемонические команды</strong> — команды-макросы с удобным именем вместо комбинаций специальных символов.</p>
-<p>Команда <code>@func</code> — определение функции без необходимости помнить оператор <code>:=</code>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@func myfn ( a:Int32 ) { @print(&#39;{}&#39;, a); };
-@func add ( a:Int32, b:Int32 ): Int32 { @return a + b; };
-# → void myfn(int32_t a);  int32_t add(int32_t a, int32_t b);
-</code></pre><ul>
-<li><code>@func &lt;имя&gt; ( &lt;аргументы&gt; ) { &lt;тело&gt; }</code> — определение функции (Void). Раскрывается в
-<code>&lt;имя&gt;( &lt;аргументы&gt; ) := { &lt;тело&gt; }</code>.</li>
-<li><code>@func &lt;имя&gt; ( &lt;аргументы&gt; ): &lt;тип&gt; { &lt;тело&gt; }</code> — определение функции с типом возврата.
-Раскрывается в <code>&lt;имя&gt;( &lt;аргументы&gt; ): &lt;тип&gt; := { &lt;тело&gt; }</code>. <code>&lt;тип&gt;</code> может быть составным
-(например <code>Tuple(Int32, Int32)</code>).</li>
-</ul>
-<blockquote>
-<p><strong>Внимание:</strong> имя <code>func</code> зарезервировано DSL (как <code>main</code>, <code>module</code>, <code>return</code>, <code>if</code> и др.),
-поэтому не используйте его как имя функции/переменной.</p>
-</blockquote>
-<h3 id="константы">Константы<a class="td-heading-self-link" href="#%d0%ba%d0%be%d0%bd%d1%81%d1%82%d0%b0%d0%bd%d1%82%d1%8b" aria-label="Heading self-link"></a></h3><ul>
-<li><em>@true</em> — 1:Bool</li>
-<li><em>@yes</em> — 1:Bool</li>
-<li><em>@false</em> — 0:Bool</li>
-<li><em>@no</em> — 0:Bool</li>
-</ul>
-<h3 id="операторы">Операторы<a class="td-heading-self-link" href="#%d0%be%d0%bf%d0%b5%d1%80%d0%b0%d1%82%d0%be%d1%80%d1%8b" aria-label="Heading self-link"></a></h3><ul>
-<li>
-<p><em>@if(&hellip;)</em> — Первый условный оператор</p>
-</li>
-<li>
-<p><em>@elif(&hellip;)</em> — Второй и все последующие условные операторы</p>
-</li>
-<li>
-<p><em>@else</em> — Оператор <em>иначе</em></p>
-</li>
-<li>
-<p><em>@while(&hellip;)</em> — Оператор цикла с предусловием</p>
-</li>
-<li>
-<p><em>@dowhile(&hellip;)</em> — Оператор цикла с постусловием</p>
-</li>
-<li>
-<p><em>@loop</em> — Оператор бесконечного цикла</p>
-</li>
-<li>
-<p><em>@break [метка]</em> — Выход из ближайшего цикла или из именованного блока <code>метка</code> (один идентификатор, без <code>::</code>). Без метки: <code>@break;</code></p>
-</li>
-<li>
-<p><em>@continue [метка]</em> — Переход на начало ближайшего цикла или именованного блока <code>метка</code> (один идентификатор, без <code>::</code>). Без метки: <code>@continue;</code></p>
-</li>
-<li>
-<p><em>@return [значение]</em> — Выход из текущей функции (аналог break по имени функции <code>@__FUNCTION__</code>). Void-форма: <code>@return;</code>. Со значением: <code>@return &lt;значение&gt;;</code> (один rvalue: имя, литерал, строка, вызов или словарь <code>(a, b,)</code> в скобках)</p>
-</li>
-<li>
-<p><em>@match( &hellip; )</em> — Оператор оценки выражения</p>
-</li>
-<li>
-<p><em>@case( &hellip; )</em> — Оператор сравнения с образцом</p>
-</li>
-<li>
-<p><em>@default</em> — Оператор выбора по умолчанию</p>
-</li>
-</ul>
-<h2 id="встроенные-функции-и-проверки">Встроенные функции и проверки<a class="td-heading-self-link" href="#%d0%b2%d1%81%d1%82%d1%80%d0%be%d0%b5%d0%bd%d0%bd%d1%8b%d0%b5-%d1%84%d1%83%d0%bd%d0%ba%d1%86%d0%b8%d0%b8-%d0%b8-%d0%bf%d1%80%d0%be%d0%b2%d0%b5%d1%80%d0%ba%d0%b8" aria-label="Heading self-link"></a></h2><ul>
-<li><em>@assert( cond )</em> — Вычислить выражение и проверить его на истинность во время выполнения</li>
-<li><em>@assert( cond, &lsquo;fmt&rsquo;, args&hellip; )</em> — Проверка с сообщением: при провале вместо текста условия выводится <code>std::format(fmt, args...)</code> (форматная строка — узкий литерал <code>'...'</code>)</li>
-<li><em>@verify( cond )</em> — Вычислить выражение и проверить его на истинность во время выполнения; в отличие от <code>@assert</code>, условие вычисляется даже при отключённых проверках</li>
-<li><em>@verify( cond, &lsquo;fmt&rsquo;, args&hellip; )</em> — То же, но с форматным сообщением при провале</li>
-</ul>
-<p><em>Если запустить компилятор с флагом <code>-Wno-assert</code>, тогда рантайм проверки <code>@assert</code> удаляются из текста программы,
-а вычисления внутри <code>@verify</code> выполняются, но их результат игнорируется.</em></p>
-<p><a id="check-area"></a></p>
-<h2 id="предопределённые-макросы">Предопределённые макросы<a class="td-heading-self-link" href="#%d0%bf%d1%80%d0%b5%d0%b4%d0%be%d0%bf%d1%80%d0%b5%d0%b4%d0%b5%d0%bb%d1%91%d0%bd%d0%bd%d1%8b%d0%b5-%d0%bc%d0%b0%d0%ba%d1%80%d0%be%d1%81%d1%8b" aria-label="Heading self-link"></a></h2><p>При работе парсера <em>TrustLang</em> автоматически формируются несколько зарезервированных макросов,
-часть из которых соответствует макросам препроцессора у C/C++.
-Данные предопределённые макросы можно использовать как обычные константы.</p>
+<p>Выбор одной из N веток — прагма <code>@_OPTION_SWITCH_(@_TARGET_OS_, &lt;label&gt;, &lt;branch&gt;, ..., _, &lt;default&gt;)</code>.
+Ветки задаются «сырыми последовательностями символов» в двойных обратных кавычках (<code> </code>&hellip;<code> </code>); метка <code>_</code> —
+ветка по умолчанию, невыбранные ветки в программу не попадают.</p>
+<p>Булевы фичи проверяются <code>@_OPTION_TRUE_</code>/<code>@_OPTION_FALSE_</code>/<code>@_OPTION_IIF_</code>. Низкоуровневый платформенный код
+(<code>dlopen</code>/<code>LoadLibraryW</code>, кодировки, аллокаторы) держится в нативном C++ за стабильным заголовком.</p>
+<p>Для условной компиляции можно проверять feature-флаги, которые включаются/выключаются <code>-f&lt;flag&gt;</code>/<code>-fno-&lt;flag&gt;</code> или
+<code>-W&lt;flag&gt;</code>/<code>-Wno-&lt;flag&gt;</code>.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): StrChar :=
+    @_OPTION_SWITCH_(@_TARGET_OS_,
+        &#34;windows&#34;, ``{ return &#34;win&#34;; }``,
+        &#34;linux&#34;,   ``{ return &#34;lin&#34;; }``,
+        _,         ``{ return &#34;other&#34;; }``);
 
+# Выбор по FEATURE-флагу `assert` включается `-Wassert`.
+buildKind(): StrChar :=
+    @_OPTION_IIF_(&#34;assert&#34;, ``{ return &#34;checked&#34;; }``, ``{ return &#34;fast&#34;; }``);
+</code></pre>
 	
 </div>
 

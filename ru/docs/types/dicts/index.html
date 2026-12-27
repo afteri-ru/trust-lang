@@ -20,37 +20,33 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Словари и наборы (перечисления) | TrustLang</title>
-<meta name="description" content="Действующие примеры с фактическим поведением текущей версии можно запустить в песочнице: словарь, словарь со смешанными типами, перечисление и вариант.
-Словарь (:Dictionary)Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по имени элемента при его наличии (это похоже одновременно и на кортеж, и на структуру). Словарь всегда одномерный, но каждый элемент может содержать произвольное количество элементов любого типа, в том числе другие словари.
-Литерал словаря записывается в круглых скобках с обязательной завершающей запятой: (,) — пустой словарь, (1, two=&#39;2&#39;, name=3,). Доступ к элементу — по имени через точку от имени переменной (d.name) либо по целочисленному индексу (d[0]), который начинается с 0 и может быть отрицательным (отсчёт от конца). Изменение — оператором []=; количество элементов — методом size().">
+<meta name="description" content="Словарь (:Dictionary)Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по имени элемента при его наличии (это похоже одновременно и на кортеж, и на структуру). Словарь всегда одномерный, но каждый элемент может содержать произвольное количество элементов любого типа, в том числе другие словари.
+Литерал словаря записывается в круглых скобках с обязательной завершающей запятой: (,) — пустой словарь, (1, two=&#39;2&#39;, name=3,). Имя элемента можно записать с dot-сигилом ((.two=&#39;2&#39;,), например для защиты от макроса @two); тип элемента можно указать явно: .name:Int8=3.">
 <meta property="og:url" content="https://trust-lang.net/ru/docs/types/dicts/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Словари и наборы (перечисления)">
-	<meta property="og:description" content="Действующие примеры с фактическим поведением текущей версии можно запустить в песочнице: словарь, словарь со смешанными типами, перечисление и вариант.
-Словарь (:Dictionary)Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по имени элемента при его наличии (это похоже одновременно и на кортеж, и на структуру). Словарь всегда одномерный, но каждый элемент может содержать произвольное количество элементов любого типа, в том числе другие словари.
-Литерал словаря записывается в круглых скобках с обязательной завершающей запятой: (,) — пустой словарь, (1, two=&#39;2&#39;, name=3,). Доступ к элементу — по имени через точку от имени переменной (d.name) либо по целочисленному индексу (d[0]), который начинается с 0 и может быть отрицательным (отсчёт от конца). Изменение — оператором []=; количество элементов — методом size().">
+	<meta property="og:description" content="Словарь (:Dictionary)Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по имени элемента при его наличии (это похоже одновременно и на кортеж, и на структуру). Словарь всегда одномерный, но каждый элемент может содержать произвольное количество элементов любого типа, в том числе другие словари.
+Литерал словаря записывается в круглых скобках с обязательной завершающей запятой: (,) — пустой словарь, (1, two=&#39;2&#39;, name=3,). Имя элемента можно записать с dot-сигилом ((.two=&#39;2&#39;,), например для защиты от макроса @two); тип элемента можно указать явно: .name:Int8=3.">
 	<meta property="og:locale" content="ru">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Types">
 		<meta property="article:tag" content="Collections">
 		<meta property="article:tag" content="Oop">
 
 	<meta itemprop="name" content="Словари и наборы (перечисления)">
-	<meta itemprop="description" content="Действующие примеры с фактическим поведением текущей версии можно запустить в песочнице: словарь, словарь со смешанными типами, перечисление и вариант.
-Словарь (:Dictionary)Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по имени элемента при его наличии (это похоже одновременно и на кортеж, и на структуру). Словарь всегда одномерный, но каждый элемент может содержать произвольное количество элементов любого типа, в том числе другие словари.
-Литерал словаря записывается в круглых скобках с обязательной завершающей запятой: (,) — пустой словарь, (1, two=&#39;2&#39;, name=3,). Доступ к элементу — по имени через точку от имени переменной (d.name) либо по целочисленному индексу (d[0]), который начинается с 0 и может быть отрицательным (отсчёт от конца). Изменение — оператором []=; количество элементов — методом size().">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="395">
+	<meta itemprop="description" content="Словарь (:Dictionary)Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по имени элемента при его наличии (это похоже одновременно и на кортеж, и на структуру). Словарь всегда одномерный, но каждый элемент может содержать произвольное количество элементов любого типа, в том числе другие словари.
+Литерал словаря записывается в круглых скобках с обязательной завершающей запятой: (,) — пустой словарь, (1, two=&#39;2&#39;, name=3,). Имя элемента можно записать с dot-сигилом ((.two=&#39;2&#39;,), например для защиты от макроса @two); тип элемента можно указать явно: .name:Int8=3.">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="389">
 	<meta itemprop="keywords" content="Types,Collections,Oop">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Словари и наборы (перечисления)">
-	<meta name="twitter:description" content="Действующие примеры с фактическим поведением текущей версии можно запустить в песочнице: словарь, словарь со смешанными типами, перечисление и вариант.
-Словарь (:Dictionary)Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по имени элемента при его наличии (это похоже одновременно и на кортеж, и на структуру). Словарь всегда одномерный, но каждый элемент может содержать произвольное количество элементов любого типа, в том числе другие словари.
-Литерал словаря записывается в круглых скобках с обязательной завершающей запятой: (,) — пустой словарь, (1, two=&#39;2&#39;, name=3,). Доступ к элементу — по имени через точку от имени переменной (d.name) либо по целочисленному индексу (d[0]), который начинается с 0 и может быть отрицательным (отсчёт от конца). Изменение — оператором []=; количество элементов — методом size().">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="Словарь (:Dictionary)Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по имени элемента при его наличии (это похоже одновременно и на кортеж, и на структуру). Словарь всегда одномерный, но каждый элемент может содержать произвольное количество элементов любого типа, в том числе другие словари.
+Литерал словаря записывается в круглых скобках с обязательной завершающей запятой: (,) — пустой словарь, (1, two=&#39;2&#39;, name=3,). Имя элемента можно записать с dot-сигилом ((.two=&#39;2&#39;,), например для защиты от макроса @two); тип элемента можно указать явно: .name:Int8=3.">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -75,7 +71,7 @@
         <a class="nav-link active" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link" href="/ru/blog/"><span>Статьи</span></a>
@@ -99,7 +95,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -123,7 +119,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -157,9 +153,17 @@
   <input type="checkbox" id="m-rudocssyntaxnaming-check"/>
   <label for="m-rudocssyntaxnaming-check"><a href="/ru/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxnaming"><span class="">Именование объектов</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxcomments-li">
+  <input type="checkbox" id="m-rudocssyntaxcomments-check"/>
+  <label for="m-rudocssyntaxcomments-check"><a href="/ru/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxcomments"><span class="">Комментарии и документация</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxmacros-li">
   <input type="checkbox" id="m-rudocssyntaxmacros-check"/>
   <label for="m-rudocssyntaxmacros-check"><a href="/ru/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxmacros"><span class="">Макросы и DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxreflection-li">
+  <input type="checkbox" id="m-rudocssyntaxreflection-check"/>
+  <label for="m-rudocssyntaxreflection-check"><a href="/ru/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxreflection"><span class="">Встроенные функции и рефлексия</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxhierarchy-li">
   <input type="checkbox" id="m-rudocssyntaxhierarchy-check"/>
@@ -190,19 +194,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesclass-li">
   <input type="checkbox" id="m-rudocstypesclass-check"/>
-  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы</span></a></label>
+  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы и структуры</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesfuncs-li">
   <input type="checkbox" id="m-rudocstypesfuncs-check"/>
   <label for="m-rudocstypesfuncs-check"><a href="/ru/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesfuncs"><span class="">Функции</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesconstraints-li">
+  <input type="checkbox" id="m-rudocstypesconstraints-check"/>
+  <label for="m-rudocstypesconstraints-check"><a href="/ru/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesconstraints"><span class="">Операции над типами</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesnative-li">
   <input type="checkbox" id="m-rudocstypesnative-check"/>
-  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы</span></a></label>
+  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы и интеграция с C&#43;&#43;</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypescontainers-li">
-  <input type="checkbox" id="m-rudocstypescontainers-check"/>
-  <label for="m-rudocstypescontainers-check"><a href="/ru/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypescontainers"><span class="">Диапазоны, массивы и тензоры</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesoptional-li">
+  <input type="checkbox" id="m-rudocstypesoptional-check"/>
+  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesgenerics-li">
+  <input type="checkbox" id="m-rudocstypesgenerics-check"/>
+  <label for="m-rudocstypesgenerics-check"><a href="/ru/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesgenerics"><span class="">Обобщённое программирование</span></a></label>
   
 </li>
   </ul>
@@ -229,7 +241,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsoperatorserrors-li">
   <input type="checkbox" id="m-rudocsoperatorserrors-check"/>
-  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, прерывания и обработка ошибок</span></a></label>
+  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, возбуждение и обработка исключений</span></a></label>
   
 </li>
   </ul>
@@ -246,15 +258,15 @@
   <input type="checkbox" id="m-rudocssafetystack_check-check"/>
   <label for="m-rudocssafetystack_check-check"><a href="/ru/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetystack_check"><span class="">Защита стека от переполнения (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssafetydependent-li">
+  <input type="checkbox" id="m-rudocssafetydependent-check"/>
+  <label for="m-rudocssafetydependent-check"><a href="/ru/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetydependent"><span class="">Инвалидация указателей</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssandbox-li">
   <input type="checkbox" id="m-rudocssandbox-check"/>
   <label for="m-rudocssandbox-check"><a href="/ru/docs/sandbox/" title="Песочница (playground)" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssandbox"><span class="">Песочница</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsstatus-li">
-  <input type="checkbox" id="m-rudocsstatus-check"/>
-  <label for="m-rudocsstatus-check"><a href="/ru/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsstatus"><span class="">Статус и планы</span></a></label>
   
 </li>
   </ul>
@@ -273,9 +285,9 @@
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#словарь-dictionary">Словарь (:Dictionary)</a></li>
+    <li><a href="#dictionary">Словарь (:Dictionary)</a></li>
     <li><a href="#enum">Перечисление (:Enum)</a></li>
-    <li><a href="#variant">Вариант (:Variant)</a></li>
+    <li><a href="#variant">Вариант (:Variant) и Кортеж (:Tuple)</a></li>
   </ul>
 </nav>
       </div>
@@ -286,17 +298,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -305,10 +320,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -316,19 +333,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -336,15 +354,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>Разделы сайта находятся в разработке.</strong></p>
-  <p>Материалы могут быть неполными или содержать ошибки.
-  Содержимое сайта будет синхронизировано с реализацией при выходе следующей версии,
-  тогда как текущая (0.6.0) предназначена для прототипирования синтаксиса и создания <a href="/ru/playground/">песочницы</a>.</p>
-</div>
-
-
 
             
   
@@ -373,42 +382,42 @@
 </div>
 
   </header>
-	<p>Действующие примеры с фактическим поведением текущей версии можно запустить в песочнице:
-<a href="/ru/playground/?file=dict">словарь</a>, <a href="/ru/playground/?file=dict_mixed">словарь со смешанными типами</a>,
-<a href="/ru/playground/?file=enum_variant">перечисление и вариант</a>.</p>
-<h2 id="словарь-dictionary">Словарь (:Dictionary)<a class="td-heading-self-link" href="#%d1%81%d0%bb%d0%be%d0%b2%d0%b0%d1%80%d1%8c-dictionary" aria-label="Heading self-link"></a></h2><p>Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по
+	<h2 id="dictionary">Словарь (:Dictionary)<a class="td-heading-self-link" href="#dictionary" aria-label="Heading self-link"></a></h2><p>Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по
 имени элемента при его наличии (это похоже одновременно и на кортеж, и на структуру). Словарь всегда
 одномерный, но каждый элемент может содержать произвольное количество элементов любого типа, в том
 числе другие словари.</p>
 <p>Литерал словаря записывается в круглых скобках с обязательной завершающей запятой:
-<code>(,)</code> — пустой словарь, <code>(1, two='2', name=3,)</code>. Доступ к элементу — по имени через точку от имени
-переменной (<code>d.name</code>) либо по целочисленному индексу (<code>d[0]</code>), который начинается с 0 и может быть
-отрицательным (отсчёт от конца). Изменение — оператором <code>[]=</code>; количество элементов — методом <code>size()</code>.</p>
+<code>(,)</code> — пустой словарь, <code>(1, two='2', name=3,)</code>. Имя элемента можно записать с dot-сигилом
+(<code>(.two='2',)</code>, например для защиты от макроса <code>@two</code>); тип элемента можно указать явно: <code>.name:Int8=3</code>.</p>
+<p>Доступ к элементу словаря возможен по имени (<code>d.name</code>) либо по целочисленному индексу (<code>d[0]</code>), который начинается с 0 и может быть
+отрицательным (отсчёт от конца).</p>
+<p>Добавление нового элемента — <code>d []= value</code>, или элемента с именем <code>d []= ... (name=value,);</code>,</p>
 <p>Позиционный литерал без указания типа (<code>(1, 2, 3,)</code>) всегда создаёт словарь (<code>:Dictionary</code>). Словарь —
 единственный универсальный тип: он может быть приведён к любому другому типу, для чего достаточно
-передать его аргументом в приведение/конструктор целевого типа (см.
-<a href="type_system/">Преобразование типов</a>).</p>
+передать его аргументом в конструктор целевого типа.</p>
+<p>Примеры использования словаря <a href="/ru/playground/?file=dict">в песочнице</a>.</p>
 <h2 id="enum">Перечисление (:Enum)<a class="td-heading-self-link" href="#enum" aria-label="Heading self-link"></a></h2><p><em>Enum</em> — тип с ограниченным списком членов, у каждого из которых есть имя и значение. Все члены имеют
-<strong>единый</strong> тип значений, который выводится по общим правилам — из явных значений членов либо из явной
-аннотации типа. Литерал-объявление записывается в постфиксной форме <code>(члены,):Enum</code> или префиксной
-<code>:Enum(члены)</code> (как у типизированного кортежа); завершающая запятая обязательна.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">Status</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">OK</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">ERROR</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">BUSY</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,):</span><span style="color:#000">Enum</span><span style="color:#000;font-weight:bold">;</span>   <span style="color:#8f5902;font-style:italic"># члены с явными значениями; тип значений Int64</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">Color</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">RED</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">GREEN</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">BLUE</span><span style="color:#000;font-weight:bold">,):</span><span style="color:#000">Enum</span><span style="color:#000;font-weight:bold">;</span>          <span style="color:#8f5902;font-style:italic"># безнарные члены — автоинкремент от 0</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">Flag</span>  <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">LOW</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int8</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">HIGH</span><span style="color:#000;font-weight:bold">,):</span><span style="color:#000">Enum</span><span style="color:#000;font-weight:bold">;</span>            <span style="color:#8f5902;font-style:italic"># явный тип члена задаёт тип значений Int8</span>
-</span></span></code></pre></div><p>Если явных значений нет, тип значений — минимальный знаковый целый по числу членов; явная аннотация
-<code>name:Type</code> задаёт тип значений принудительно (у всех членов он должен быть одинаковым). Сравнение
-членов выполняется <strong>по значению</strong>, а не по позиции.</p>
-<p>Обращение к члену — через имя типа: <code>Status.OK</code>. Классические методы (через имя типа):
-<code>count()</code> (число членов), <code>fromName(name)</code> (член по имени), <code>fromValue(value)</code> (член по значению).</p>
-<p>Доступ к члену (<code>Status.OK</code>, <code>Data.i</code>) и методы <code>count()</code>/<code>fromName()</code>/<code>fromValue()</code> <strong>реализованы</strong>
-(пример — <a href="/ru/playground/?file=enum_variant">перечисление и вариант</a>).</p>
-<h2 id="variant">Вариант (:Variant)<a class="td-heading-self-link" href="#variant" aria-label="Heading self-link"></a></h2><p><em>Variant</em> — гетерогенный тип: каждый член имеет <strong>свой</strong> тип данных (аналог <code>std::variant</code>). Тип члена
-задаётся явной аннотацией (<code>name:Type</code>) либо выводится из его значения; для безнарного члена без типа
-берётся минимальный знаковый целый по позиции.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">Data</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">i</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">42</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">s</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;text&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">r</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">1</span>\<span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,):</span><span style="color:#000">Variant</span><span style="color:#000;font-weight:bold">;</span>  <span style="color:#8f5902;font-style:italic"># типы членов: Int8, StrChar, Rational</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">V</span>    <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">X</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int64</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">7</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">Y</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Rational</span><span style="color:#000;font-weight:bold">,):</span><span style="color:#000">Variant</span><span style="color:#000;font-weight:bold">;</span>  <span style="color:#8f5902;font-style:italic"># явные типы членов</span>
-</span></span></code></pre></div><p>Обращение к члену — через имя типа: <code>Data.i</code> (тип — тип конкретного члена). Классический метод:
-<code>count()</code> (число членов).</p>
+<strong>единый</strong> тип значений, который выводится по общим правилам — из явных значений членов, либо из явной
+аннотации типа. Литерал-объявление записывается в форме <code>(члены,):Enum</code> или <code>:Enum(члены)</code> (как у типизированного кортежа).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">Status ::= (OK=0, ERROR=1, BUSY=2,):Enum;   # члены с явными значениями; тип значений Int64
+Color ::= (RED, GREEN, BLUE,):Enum;          # безымянные члены — автоинкремент от 0
+Flag  ::= (LOW:Int8, HIGH,):Enum;            # явный тип члена задаёт тип значений Int8
+</code></pre><p>Если значения элементов не заданы, тип значений — минимальный знаковый целый по числу членов. Явное указание типа
+<code>name:Type</code> задаёт тип значений принудительно (у всех членов он должен быть одинаковым).</p>
+<p>C++-представление перечисления определяется типом значений: <strong>целочисленных</strong> (машинное целое со
+знаком/без знака), это обычный C++ <code>enum</code>. Для C-совместимого нужно указать <code>@[export(&quot;TAG&quot;)@]</code>.</p>
+<p>Для остальных типов перечислений (<code>Bool</code>, строки, <code>Rational</code> и т.д.) используется структура-обёртка <code>trust::Enum</code>.</p>
+<h2 id="variant">Вариант (:Variant) и Кортеж (:Tuple)<a class="td-heading-self-link" href="#variant" aria-label="Heading self-link"></a></h2><p><em>Variant</em> — гетерогенный тип-значение: каждый член имеет имя и <strong>может нести payload</strong> (аналог
+Rust/Swift enum со значениями). Значение типа-варианта держит РОВНО одну альтернативу (обёртка над
+<code>std::variant&lt;...&gt;</code>). Член задаётся в литерале-объявлении:</p>
+<ul>
+<li>член со значением (<code>name=value</code> или <code>name:Type=value</code>) — <strong>константа уровня типа</strong>;</li>
+<li>член БЕЗ значения (<code>name</code> / <code>name:Type</code>) — задаёт тип значения.</li>
+<li>Кортеж типов записывается как <code>:Tuple(...)</code>.</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">Data  ::= (i=42, s=&#34;text&#34;,):Variant;                 # константы уровня типа: Data.i, Data.s, count()
+Shape ::= (Circle:Tuple(:Float64), Rect:Tuple(:Float64, :Float64), Empty,):Variant;
+</code></pre><p>Примеры использования <a href="/ru/playground/?file=variant">в песочнице</a>.</p>
 
 	
 </div>

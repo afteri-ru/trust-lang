@@ -19,34 +19,34 @@
 <link rel="icon" type="image/png" href="/favicons/android-144x144.png" sizes="144x144">
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
-<title>Возврат, прерывания и обработка ошибок | TrustLang</title>
-<meta name="description" content="Последовательность команд (блок кода) можно прервать в любом месте специальными операторами прерывания. В TrustLang используются два вида прерываний, которые по смыслу соответствуют своей записи:
-«положительное» прерывание &#43;&#43; — возврат значения/сквозная передача потока (аналог return); «отрицательное» прерывание -- — ошибка (аналог throw). Прерывание может возвращать значение: &#43;&#43; &#39;Строка&#39; &#43;&#43; — вернуть строку, -- err -- — «бросить» ошибку (примерный аналог throw err). Если значение не указано, прерывание не возвращает ничего (пустое значение).">
+<title>Возврат, возбуждение и обработка исключений | TrustLang</title>
+<meta name="description" content="Последовательность команд (блок кода) можно завершить досрочно в любом месте передачей управления. Вид задаётся записью символа:
+Вид Запись Аналог C&#43;&#43; возврат по метке name %| value |% return / co_return исключение (без метки) %| value |% throw value(); повторное исключение %|% throw; выход из цикла |&gt;| break (вперёд, за цикл) к началу цикла |&lt;| continue (назад, к началу) Единый оператор передачи управления — %\| значение \|%: если указано имя метки (именованный блок кода или имя функции/метода), это генерируется оператор возврата. Если метка блока не указана, создаётся возбуждение нативного C&#43;&#43;-исключения (throw).">
 <meta property="og:url" content="https://trust-lang.net/ru/docs/operators/errors/">
 	<meta property="og:site_name" content="TrustLang">
-	<meta property="og:title" content="Возврат, прерывания и обработка ошибок">
-	<meta property="og:description" content="Последовательность команд (блок кода) можно прервать в любом месте специальными операторами прерывания. В TrustLang используются два вида прерываний, которые по смыслу соответствуют своей записи:
-«положительное» прерывание &#43;&#43; — возврат значения/сквозная передача потока (аналог return); «отрицательное» прерывание -- — ошибка (аналог throw). Прерывание может возвращать значение: &#43;&#43; &#39;Строка&#39; &#43;&#43; — вернуть строку, -- err -- — «бросить» ошибку (примерный аналог throw err). Если значение не указано, прерывание не возвращает ничего (пустое значение).">
+	<meta property="og:title" content="Возврат, возбуждение и обработка исключений">
+	<meta property="og:description" content="Последовательность команд (блок кода) можно завершить досрочно в любом месте передачей управления. Вид задаётся записью символа:
+Вид Запись Аналог C&#43;&#43; возврат по метке name %| value |% return / co_return исключение (без метки) %| value |% throw value(); повторное исключение %|% throw; выход из цикла |&gt;| break (вперёд, за цикл) к началу цикла |&lt;| continue (назад, к началу) Единый оператор передачи управления — %\| значение \|%: если указано имя метки (именованный блок кода или имя функции/метода), это генерируется оператор возврата. Если метка блока не указана, создаётся возбуждение нативного C&#43;&#43;-исключения (throw).">
 	<meta property="og:locale" content="ru">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Operators">
 		<meta property="article:tag" content="Errors">
 		<meta property="article:tag" content="Control-Flow">
 
-	<meta itemprop="name" content="Возврат, прерывания и обработка ошибок">
-	<meta itemprop="description" content="Последовательность команд (блок кода) можно прервать в любом месте специальными операторами прерывания. В TrustLang используются два вида прерываний, которые по смыслу соответствуют своей записи:
-«положительное» прерывание &#43;&#43; — возврат значения/сквозная передача потока (аналог return); «отрицательное» прерывание -- — ошибка (аналог throw). Прерывание может возвращать значение: &#43;&#43; &#39;Строка&#39; &#43;&#43; — вернуть строку, -- err -- — «бросить» ошибку (примерный аналог throw err). Если значение не указано, прерывание не возвращает ничего (пустое значение).">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="413">
+	<meta itemprop="name" content="Возврат, возбуждение и обработка исключений">
+	<meta itemprop="description" content="Последовательность команд (блок кода) можно завершить досрочно в любом месте передачей управления. Вид задаётся записью символа:
+Вид Запись Аналог C&#43;&#43; возврат по метке name %| value |% return / co_return исключение (без метки) %| value |% throw value(); повторное исключение %|% throw; выход из цикла |&gt;| break (вперёд, за цикл) к началу цикла |&lt;| continue (назад, к началу) Единый оператор передачи управления — %\| значение \|%: если указано имя метки (именованный блок кода или имя функции/метода), это генерируется оператор возврата. Если метка блока не указана, создаётся возбуждение нативного C&#43;&#43;-исключения (throw).">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="609">
 	<meta itemprop="keywords" content="Operators,Errors,Control-Flow">
 	<meta name="twitter:card" content="summary">
-	<meta name="twitter:title" content="Возврат, прерывания и обработка ошибок">
-	<meta name="twitter:description" content="Последовательность команд (блок кода) можно прервать в любом месте специальными операторами прерывания. В TrustLang используются два вида прерываний, которые по смыслу соответствуют своей записи:
-«положительное» прерывание &#43;&#43; — возврат значения/сквозная передача потока (аналог return); «отрицательное» прерывание -- — ошибка (аналог throw). Прерывание может возвращать значение: &#43;&#43; &#39;Строка&#39; &#43;&#43; — вернуть строку, -- err -- — «бросить» ошибку (примерный аналог throw err). Если значение не указано, прерывание не возвращает ничего (пустое значение).">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:title" content="Возврат, возбуждение и обработка исключений">
+	<meta name="twitter:description" content="Последовательность команд (блок кода) можно завершить досрочно в любом месте передачей управления. Вид задаётся записью символа:
+Вид Запись Аналог C&#43;&#43; возврат по метке name %| value |% return / co_return исключение (без метки) %| value |% throw value(); повторное исключение %|% throw; выход из цикла |&gt;| break (вперёд, за цикл) к началу цикла |&lt;| continue (назад, к началу) Единый оператор передачи управления — %\| значение \|%: если указано имя метки (именованный блок кода или имя функции/метода), это генерируется оператор возврата. Если метка блока не указана, создаётся возбуждение нативного C&#43;&#43;-исключения (throw).">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -71,7 +71,7 @@
         <a class="nav-link active" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link" href="/ru/blog/"><span>Статьи</span></a>
@@ -95,7 +95,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -119,7 +119,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -153,9 +153,17 @@
   <input type="checkbox" id="m-rudocssyntaxnaming-check"/>
   <label for="m-rudocssyntaxnaming-check"><a href="/ru/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxnaming"><span class="">Именование объектов</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxcomments-li">
+  <input type="checkbox" id="m-rudocssyntaxcomments-check"/>
+  <label for="m-rudocssyntaxcomments-check"><a href="/ru/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxcomments"><span class="">Комментарии и документация</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxmacros-li">
   <input type="checkbox" id="m-rudocssyntaxmacros-check"/>
   <label for="m-rudocssyntaxmacros-check"><a href="/ru/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxmacros"><span class="">Макросы и DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxreflection-li">
+  <input type="checkbox" id="m-rudocssyntaxreflection-check"/>
+  <label for="m-rudocssyntaxreflection-check"><a href="/ru/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxreflection"><span class="">Встроенные функции и рефлексия</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxhierarchy-li">
   <input type="checkbox" id="m-rudocssyntaxhierarchy-check"/>
@@ -186,19 +194,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesclass-li">
   <input type="checkbox" id="m-rudocstypesclass-check"/>
-  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы</span></a></label>
+  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы и структуры</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesfuncs-li">
   <input type="checkbox" id="m-rudocstypesfuncs-check"/>
   <label for="m-rudocstypesfuncs-check"><a href="/ru/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesfuncs"><span class="">Функции</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesconstraints-li">
+  <input type="checkbox" id="m-rudocstypesconstraints-check"/>
+  <label for="m-rudocstypesconstraints-check"><a href="/ru/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesconstraints"><span class="">Операции над типами</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesnative-li">
   <input type="checkbox" id="m-rudocstypesnative-check"/>
-  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы</span></a></label>
+  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы и интеграция с C&#43;&#43;</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypescontainers-li">
-  <input type="checkbox" id="m-rudocstypescontainers-check"/>
-  <label for="m-rudocstypescontainers-check"><a href="/ru/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypescontainers"><span class="">Диапазоны, массивы и тензоры</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesoptional-li">
+  <input type="checkbox" id="m-rudocstypesoptional-check"/>
+  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesgenerics-li">
+  <input type="checkbox" id="m-rudocstypesgenerics-check"/>
+  <label for="m-rudocstypesgenerics-check"><a href="/ru/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesgenerics"><span class="">Обобщённое программирование</span></a></label>
   
 </li>
   </ul>
@@ -225,7 +241,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-rudocsoperatorserrors-li">
   <input type="checkbox" id="m-rudocsoperatorserrors-check" checked/>
-  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="td-sidebar-nav-active-item">Возврат, прерывания и обработка ошибок</span></a></label>
+  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="td-sidebar-nav-active-item">Возврат, возбуждение и обработка исключений</span></a></label>
   
 </li>
   </ul>
@@ -242,15 +258,15 @@
   <input type="checkbox" id="m-rudocssafetystack_check-check"/>
   <label for="m-rudocssafetystack_check-check"><a href="/ru/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetystack_check"><span class="">Защита стека от переполнения (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssafetydependent-li">
+  <input type="checkbox" id="m-rudocssafetydependent-check"/>
+  <label for="m-rudocssafetydependent-check"><a href="/ru/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetydependent"><span class="">Инвалидация указателей</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssandbox-li">
   <input type="checkbox" id="m-rudocssandbox-check"/>
   <label for="m-rudocssandbox-check"><a href="/ru/docs/sandbox/" title="Песочница (playground)" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssandbox"><span class="">Песочница</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsstatus-li">
-  <input type="checkbox" id="m-rudocsstatus-check"/>
-  <label for="m-rudocsstatus-check"><a href="/ru/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsstatus"><span class="">Статус и планы</span></a></label>
   
 </li>
   </ul>
@@ -269,10 +285,15 @@
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#named">Именованные прерывания: локальный переход и возврат</a></li>
-    <li><a href="#catch">Перехват прерываний (try/catch)</a></li>
-    <li><a href="#обработка-ошибок">Обработка ошибок</a></li>
-    <li><a href="#см-также">См. также</a></li>
+    <li><a href="#named">Именованная передача: локальный переход и возврат</a></li>
+    <li><a href="#model">Модель исключений</a></li>
+    <li><a href="#catch">Перехват исключений (try/catch)</a>
+      <ul>
+        <li><a href="#native-throw">Бросок нативного исключения из TrustLang</a></li>
+      </ul>
+    </li>
+    <li><a href="#finally">Блок <code>finally</code></a></li>
+    <li><a href="#safety">Ошибки рантайма, <code>@assert</code>/<code>@verify</code> и <code>throw</code></a></li>
   </ul>
 </nav>
       </div>
@@ -283,17 +304,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -302,10 +326,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -313,19 +339,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -333,15 +360,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>Разделы сайта находятся в разработке.</strong></p>
-  <p>Материалы могут быть неполными или содержать ошибки.
-  Содержимое сайта будет синхронизировано с реализацией при выходе следующей версии,
-  тогда как текущая (0.6.0) предназначена для прототипирования синтаксиса и создания <a href="/ru/playground/">песочницы</a>.</p>
-</div>
-
-
 
             
   
@@ -353,11 +371,11 @@
   <li class="breadcrumb-item">
     <a href="/ru/docs/operators/">Выражения и инструкции</a></li>
   <li class="breadcrumb-item active" aria-current="page">
-    Возврат, прерывания и обработка ошибок</li>
+    Возврат, возбуждение и обработка исключений</li>
   </ol>
 </nav>
 <div class="td-content">
-	<h1>Возврат, прерывания и обработка ошибок</h1>
+	<h1>Возврат, возбуждение и обработка исключений</h1>
 	
 	<header class="article-meta">
 		<div class="taxonomy taxonomy-terms-article taxo-tags">
@@ -370,72 +388,146 @@
 </div>
 
   </header>
-	<p>Последовательность команд (<a href="/ru/docs/syntax/#block">блок кода</a>) можно прервать в любом месте
-специальными операторами прерывания. В <em>TrustLang</em> используются два вида прерываний, которые по
-смыслу соответствуют своей записи:</p>
-<ul>
-<li><strong>«положительное»</strong> прерывание <code>++</code> — возврат значения/сквозная передача потока (аналог <code>return</code>);</li>
-<li><strong>«отрицательное»</strong> прерывание <code>--</code> — ошибка (аналог <code>throw</code>).</li>
-</ul>
-<p>Прерывание может возвращать значение: <code>++ 'Строка' ++</code> — вернуть строку, <code>-- err --</code> — «бросить»
-ошибку (примерный аналог <code>throw err</code>). Если значение не указано, прерывание не возвращает ничего
-(пустое значение).</p>
-<h2 id="named">Именованные прерывания: локальный переход и возврат<a class="td-heading-self-link" href="#named" aria-label="Heading self-link"></a></h2><p>Именованные <a href="/ru/docs/syntax/#block">блоки кода</a> могут выступать локальными метками передачи
-потока управления. Если перед оператором прерывания указать пространство имён/метку блока, то такое
-<strong>именованное</strong> прерывание действует только для указанного блока:</p>
-<ul>
-<li><code>block ++</code> — <strong>break</strong> по метке <code>block</code> (выход из блока);</li>
-<li><code>block -+</code> — <strong>continue</strong> по метке (переход на первую инструкцию блока).</li>
-</ul>
-<p>Один и тот же фрагмент — именованный цикл с выходом по метке и переходом к началу блока — двумя
-формами:</p>
+	<p>Последовательность команд (<a href="/ru/docs/syntax/concept/#block">блок кода</a>) можно завершить досрочно в любом месте
+<strong>передачей управления</strong>. Вид задаётся записью символа:</p>
 <table>
-<tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
-<tr><td><pre><code>outer {
-    @loop {
-        @break outer;     # break по метке outer (как outer ++)
-        @continue outer;  # continue по метке outer (как outer -+)
-    };
-};</code></pre></td><td><pre><code>outer {
-    [1] &lt;-&gt; {
-        outer ++;   # break по метке outer
-        outer -+;   # continue по метке outer
-    };
-};
-</code></pre></td></tr>
+	<thead>
+			<tr>
+					<th>Вид</th>
+					<th>Запись</th>
+					<th>Аналог C++</th>
+					<th></th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>возврат по метке</td>
+					<td><code>name %| value |%</code></td>
+					<td><code>return</code> / <code>co_return</code></td>
+					<td></td>
+			</tr>
+			<tr>
+					<td>исключение (без метки)</td>
+					<td><code>%| value |%</code></td>
+					<td><code>throw value();</code></td>
+					<td></td>
+			</tr>
+			<tr>
+					<td>повторное исключение</td>
+					<td><code>%|%</code></td>
+					<td><code>throw;</code></td>
+					<td></td>
+			</tr>
+			<tr>
+					<td>выход из цикла</td>
+					<td><code>|&gt;|</code></td>
+					<td><code>break</code> (вперёд, за цикл)</td>
+					<td></td>
+			</tr>
+			<tr>
+					<td>к началу цикла</td>
+					<td><code>|&lt;|</code></td>
+					<td><code>continue</code> (назад, к началу)</td>
+					<td></td>
+			</tr>
+	</tbody>
 </table>
-<p>Тело функции — это блок кода, чьё имя совпадает с полным именем функции. Поэтому «положительное»
-прерывание по метке функции возвращает результат из неё (<code>func_name ++ value ++</code>); в DSL этому
-соответствует <code>@return</code>.</p>
-<h2 id="catch">Перехват прерываний (try/catch)<a class="td-heading-self-link" href="#catch" aria-label="Heading self-link"></a></h2><p>Неименованные прерывания можно «ловить». Для перехвата используются блоки кода со специальной
-семантикой, которые оборачивают тело в <code>try/catch</code> по классу прерывания:</p>
+<p>Единый оператор передачи управления — <code>%\| значение \|%</code>: если указано <strong>имя метки</strong> (именованный блок кода или имя функции/метода),
+это генерируется оператор возврата. Если метка блока не указана, создаётся возбуждение <strong>нативного</strong> C++-исключения (<code>throw</code>).</p>
+<h2 id="named">Именованная передача: локальный переход и возврат<a class="td-heading-self-link" href="#named" aria-label="Heading self-link"></a></h2><p>Именованные <a href="/ru/docs/syntax/concept/#block">блоки кода</a> тоже могут выступать локальными метками передачи потока управления:</p>
 <ul>
-<li><code>{+ ... +}</code> — перехватывает положительные прерывания (<code>IntPlus</code>);</li>
-<li><code>{- ... -}</code> — перехватывает отрицательные прерывания (<code>IntMinus</code>);</li>
-<li><code>{* ... *}</code> — перехватывает оба типа (<code>IntAny</code>).</li>
+<li><code>block |&gt;|</code> — <strong>break</strong> по метке <code>block</code> (выход из блока);</li>
+<li><code>block |&lt;|</code> — <strong>continue</strong> по метке (переход на первую инструкцию блока).</li>
 </ul>
-<p>Статус реализации (важные уточнения):</p>
+<p>Тело функции — это тоже именованный блок кода, чьё имя совпадает с полным именем функции. Передача «возврата» по метке
+функции возвращает результат из неё (<code>func_name %| значение |%</code>) и соответствует обычному <code>return</code>.</p>
+<h2 id="model">Модель исключений<a class="td-heading-self-link" href="#model" aria-label="Heading self-link"></a></h2><p>Исключения <em>TrustLang</em> — это <strong>нативные C++-исключения</strong>. Значение бросается «как есть»,
+поэтому его динамический тип и иерархия — это C++-иерархия. Из чего следуют три свойства:</p>
 <ul>
-<li><strong>неименованное</strong> <code>++ value ++</code> <em>всегда</em> бросает <code>IntPlus</code> (положительное/сквозное), а
-<code>-- err --</code> — <code>IntMinus</code> (ошибка), независимо от наличия и глубины обработчиков;</li>
-<li><strong>именованное</strong> <code>func ++ value ++</code> — обычный <code>return</code> из функции (метка обязана быть текущей
-функцией или глобальной <code>::</code>);</li>
-<li>неперехваченный класс пробрасывается насквозь; сквозной <code>++</code> проходит через вызовы функций до
-ближайшего <code>{+}</code>/<code>{*}</code>;</li>
-<li>перехват значения (например, через <code>match</code>) пока не реализован — перехваченное прерывание
-поглощается.</li>
+<li><strong>доверие к C++</strong>: исключение, брошенное нативным C++-кодом, перехватывается TrustLang-блоком
+<code>try</code>/<code>catch</code>; исключение, брошенное из TrustLang, перехватывается обычным C++ <code>catch(...)</code> в том же типе;</li>
+<li><strong>наследование</strong>: <code>catch</code> по базовому типу ловит подтипы, поэтому ветви перехвата упорядочиваются от производного типа к базовому;</li>
+<li><strong>без обёрток</strong>: проброс (<code>throw;</code>) не заворачивает исключение и наружу уходит исходный C++-тип.</li>
 </ul>
-<h2 id="обработка-ошибок">Обработка ошибок<a class="td-heading-self-link" href="#%d0%be%d0%b1%d1%80%d0%b0%d0%b1%d0%be%d1%82%d0%ba%d0%b0-%d0%be%d1%88%d0%b8%d0%b1%d0%be%d0%ba" aria-label="Heading self-link"></a></h2><p>«Отрицательное» прерывание используется для возврата ошибки лишь условно — оба вида прерываний
-равнозначны. Совместная обработка перехваченного значения в классическом стиле try/catch —
-через блоки перехвата (<code>{*}</code>, <code>{-}</code>, <code>{+}</code>) и оператор <a href="/ru/docs/operators/flow/">оценки выражения</a> — <strong>пока не
-реализована</strong>: перехваченное прерывание поглощается (см. <a href="/ru/docs/status/">Статус</a>).</p>
-<h2 id="см-также">См. также<a class="td-heading-self-link" href="#%d1%81%d0%bc-%d1%82%d0%b0%d0%ba%d0%b6%d0%b5" aria-label="Heading self-link"></a></h2><ul>
-<li><a href="/ru/docs/operators/with/">Менеджер контекста <code>with</code></a> — RAII и освобождение ресурсов при выходе из блока.</li>
-<li><a href="../operators/concurrency/">Многопоточность и асинхронность</a> — запланированные прерывания корутин
-(<code>@co_yield</code>/<code>@co_await</code>/<code>@co_return</code> не реализованы).</li>
-<li>DSL-эквиваленты (<code>@return</code>, <code>@break</code>, <code>@continue</code>) — <a href="/ru/docs/syntax/macros/">Keyword syntax (DSL)</a>.</li>
-</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
 
+MyErr ::= :Error {
+    errCode: Int32 := 0;
+    MyErr(c: Int32) := { errCode = c; };
+};
+
+fail(): Int32 := {
+    throw MyErr(42);           # (DSL) то же, что `%| MyErr(42) |%`
+};
+
+@main(): Int32 := {
+    try {
+        fail();
+    } catch(e: MyErr) {
+        @print(&#34;caught {}\n&#34;, e.errCode);
+    };
+    return 0;
+};
+</code></pre><h2 id="catch">Перехват исключений (try/catch)<a class="td-heading-self-link" href="#catch" aria-label="Heading self-link"></a></h2><p>Возбуждённые исключения перехватываются блоком <code>{| ... |}</code>, который оборачивает тело в нативный <code>try/catch</code>:
+Ветви перехвата задаются конструкцией <code>catch</code>:</p>
+<ul>
+<li><code>catch(:T)</code> — перехват по типу без связывания;</li>
+<li><code>catch(e:T)</code> — перехват со связыванием значения как локальной переменной <code>e</code>;</li>
+<li><code>catch(_)</code> / <code>catch(...)</code> — перехват любого не перехваченного ранее исключения.</li>
+</ul>
+<p>Перехват по базовому типу ловит подтипы (C++-наследование), поэтому ветви идут от производного
+типа к базовому, а <code>catch(_)</code>/<code>catch(...)</code> ставится последним:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+
+@main(): Int32 := {
+    try {
+        throw :Error(&#34;boom&#34;, 7);
+    } catch(e:Error) {
+        @print(&#34;{} ({})\n&#34;, e.message(), e.code());
+    } catch(e:Exception) {
+        @print(&#34;{}\n&#34;, e.what());
+    } catch(_) {
+        @print(&#34;other\n&#34;);
+    } else {
+        @print(&#34;else\n&#34;);
+    };
+    return 0;
+};
+</code></pre><p>В DSL-форме это выглядит привычно: <code>try { ... } catch(e:Error) { ... } catch(_) { ... } else { ... };</code>.</p>
+<h3 id="native-throw">Бросок нативного исключения из TrustLang<a class="td-heading-self-link" href="#native-throw" aria-label="Heading self-link"></a></h3><p><code>throw</code> с нативным типом-исключением порождает обычный C++ <code>throw</code>; оно видно как из TrustLang, так и из внешнего C++-кода:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">
+\std();
+\\stdcpp\stdexcept();
+
+fail(n: Int32): Int32 := {
+    if (n &lt; 0) { throw std::runtime_error(&#34;negative&#34;); };
+    return n;
+};
+</code></pre><p>Сгенерированный C++ содержит <code>throw std::runtime_error(&quot;negative&quot;)</code>, поэтому внешний C++
+<code>catch (const std::exception&amp; e)</code> перехватит его в исходном типе.</p>
+<h2 id="finally">Блок <code>finally</code><a class="td-heading-self-link" href="#finally" aria-label="Heading self-link"></a></h2><p>После <code>try</code>/<code>catch</code>/<code>else</code> можно указать блок <code>finally</code>, который выполняется <strong>при любом</strong> выходе из
+try-конструкции — нормальном, по <code>return</code>, по <code>throw</code> или по именованному переходу. В базовом синтаксисе
+маркер — <code>--&gt;</code> <strong>после</strong> блока; DSL-форма — <code>finally { ... }</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:Error) { B } finally { C };
+try { A } finally { C };
+</code></pre><p>В теле <code>finally</code> запрещены <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code>: RAII-страж не может корректно выполнить
+внешний переход, а исключение из деструктора при активном исключении ведёт к <code>std::terminate</code>.</p>
+<h2 id="safety">Ошибки рантайма, <code>@assert</code>/<code>@verify</code> и <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Проверки безопасности рантайма (переполнение знаковых целых, деление на ноль, границы
+контейнеров, <code>nullptr</code>, истёкшая <code>weak</code>/пустой <code>shared</code>) бросают <code>trust::Error</code> и <strong>ловятся</strong>
+<code>catch(e:Error)</code> (а также <code>catch(:std::runtime_error)</code> / <code>catch(:Exception)</code> / <code>catch(_)</code>):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+
+@main(): Int32 := {
+    v: Int32 := 200;
+    try {
+        c: Char := :Char(v);       # сужение вне диапазона -&gt; trust::Error
+        @print(&#34;unexpected {}\n&#34;, :Int32(c));
+    } catch(e: Error) {
+        @print(&#34;caught: {}\n&#34;, e.message());
+    };
+    return 0;
+};
+</code></pre>
 	
 </div>
 

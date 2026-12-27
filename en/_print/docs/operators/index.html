@@ -20,24 +20,24 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Expressions and statements | TrustLang</title>
-<meta name="description" content="Operators, expressions and control-flow constructs of TrustLang">
+<meta name="description" content="Operators, expressions and control constructs of TrustLang">
 <meta property="og:url" content="https://trust-lang.net/en/docs/operators/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Expressions and statements">
-	<meta property="og:description" content="Operators, expressions and control-flow constructs of TrustLang">
+	<meta property="og:description" content="Operators, expressions and control constructs of TrustLang">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="website">
 
 	<meta itemprop="name" content="Expressions and statements">
-	<meta itemprop="description" content="Operators, expressions and control-flow constructs of TrustLang">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="72">
+	<meta itemprop="description" content="Operators, expressions and control constructs of TrustLang">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="68">
 	<meta itemprop="keywords" content="Operators,Control-Flow">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Expressions and statements">
-	<meta name="twitter:description" content="Operators, expressions and control-flow constructs of TrustLang">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="Operators, expressions and control constructs of TrustLang">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -86,7 +86,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -117,7 +117,7 @@ This is the multi-page printable view of this section.
 
 
 <h1 class="title">Expressions and statements</h1>
-<div class="lead">Operators, expressions and control-flow constructs of TrustLang</div>
+<div class="lead">Operators, expressions and control constructs of TrustLang</div>
 
 
 
@@ -133,7 +133,7 @@ This is the multi-page printable view of this section.
     
     
 	
-<li>1: <a href="#pg-7edbb1fa264a4035aab30fe88ce04ffb">Creating objects and assignment</a></li>
+<li>1: <a href="#pg-7edbb1fa264a4035aab30fe88ce04ffb">Object creation and assignment</a></li>
 
 
     
@@ -165,7 +165,7 @@ This is the multi-page printable view of this section.
     
     
 	
-<li>5: <a href="#pg-e99fd20174576bba4e3f2aa683575cf1">Return, interrupts and error handling</a></li>
+<li>5: <a href="#pg-e99fd20174576bba4e3f2aa683575cf1">Return, throwing and handling exceptions</a></li>
 
 
     
@@ -175,12 +175,12 @@ This is the multi-page printable view of this section.
 
 
 <div class="content">
-      <p>In <em>TrustLang</em> <strong>any construct is an expression</strong> and returns a value, so it can be
-nested inside other expressions. Statements are separated by a semicolon <code>;</code>; a group of statements
+      <p>In <em>TrustLang</em> <strong>every construct is an expression</strong> and returns a value, so it can be
+nested in other expressions. Statements are separated by a semicolon <code>;</code>; a group of statements
 is enclosed in a code block <code>{ ... }</code>. The basic rules of blocks and expressions are described in
 <a href="/en/docs/syntax/">Syntax</a>.</p>
-<p>Handling of emergencies and guarantees of resource release are related to the
-<a href="/en/docs/safety/memory/">Memory</a> model, and typing operators — to the <a href="../types/type_system/">Type system</a>.</p>
+<p>Handling failures and resource-release guarantees relate to the <a href="/en/docs/safety/memory/">Memory</a> model,
+and typing operators relate to the <a href="/en/docs/types/concept/">Type system</a>.</p>
 
 </div>
 </div>
@@ -202,141 +202,234 @@ is enclosed in a code block <code>{ ... }</code>. The basic rules of blocks and 
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-7edbb1fa264a4035aab30fe88ce04ffb">1 - Creating objects and assignment</h1>
+	<h1 id="pg-7edbb1fa264a4035aab30fe88ce04ffb">1 - Object creation and assignment</h1>
     <div class="lead">Object creation and assignment operators, destructuring</div>
 	<!--
 ##### Object scope != object lifetime {#important}
-An object *always* has a name, even when the object itself is not physically created yet.
-The scope of a *name* is determined by its location in the program code (code block, namespace, module, etc.).
-An object may exist but be inaccessible from the current scope, for example, shadowed by another object with the same name.
+An object *name* always exists, even when the object itself has not been created physically yet.
+The scope of a *name* is determined by its placement in the program code (code block, namespace, file, etc.).
+An object may exist but be unreachable from the current scope, for example shadowed by another object with the same name.
 
-The lifetime of a local/automatic (i.e. temporary) object is always limited by the scope of the current code block,
-while the lifetime of a static object is limited by the lifetime of the module in which it is defined, or by the lifetime of the program if the object is global.
-But *initialization of the initial value of a static object* occurs in accordance with the executed program code,
-(i.e. when executing the code with the statement creating the static object).
+The lifetime of a local/automatic (i.e. temporary) object is always limited to the scope of the current code block,
+while the lifetime of a static object is limited to the lifetime of the file in which it is defined, or the lifetime of the program if the object is global.
+But *the initialization of the initial value of a static object* happens according to the executed program code
+(i.e. when the code with the creation operator of the static object runs).
 -->
-<h3 id="create">Creating objects<a class="td-heading-self-link" href="#create" aria-label="Heading self-link"></a></h3><p>TrustLang uses several operators to create objects:</p>
+<h3 id="create">Object creation<a class="td-heading-self-link" href="#create" aria-label="Heading self-link"></a></h3><p>Several operators are used to create objects in <em>TrustLang</em>:</p>
 <ul>
-<li>
-<p>&ldquo;<strong>:=</strong>&rdquo; — creates or assigns a value to a <strong>variable/function</strong> (an object by value).
-If an object with such a name does not exist yet, it is created; otherwise the value is reassigned.
-Example: <code>x := 5;</code>, <code>hello(str) := { ... };</code>.</p>
-</li>
-<li>
-<p>&ldquo;<strong>::=</strong>&rdquo; — declares a <strong>type</strong> (an alias or a typed type), for example <code>MyInt ::= :Int32;</code>,
-<code>Status ::= (OK=0, ERROR=1, BUSY=2,):Enum;</code>. Using &ldquo;<strong>::=</strong>&rdquo; to create
-values/functions is impossible — the compiler reports: <em>&ldquo;cannot assign a type &hellip; to a value variable; use &lsquo;::=&rsquo; to declare a type alias&rdquo;</em>.</p>
-<p>Also, a <strong>forward declaration of a native class</strong> is declared via <code>::=</code>:
-<code>String ::= %std::string { %size(): UInt64 := ...; };</code> — the RHS is the class name (native — with a leading <code>%</code>),
-the body <code>{ ... }</code> — interface members (methods/fields/constructors), each <code>:= ...</code> (without a body). Constructing
-an object — calling the class name: <code>s: String := String('hello');</code> → <code>std::string(&quot;hello&quot;)</code>. More — in
-<a href="/en/docs/types/native/">Native types</a>.</p>
-</li>
+<li>&ldquo;<strong>:=</strong>&rdquo; — creates an <strong>object</strong> (a variable or a function) in the current scope.</li>
+<li>&ldquo;<strong>::=</strong>&rdquo; — creates a new <strong>type</strong> in the current scope.</li>
+<li>&ldquo;<strong>:-</strong>&rdquo; — declares an alias for an existing <strong>object</strong>.</li>
+<li>&ldquo;<strong>::-</strong>&rdquo; — declares an alias of an existing <strong>type</strong>:</li>
 </ul>
-<p>The operators &ldquo;<strong>::-</strong>&rdquo; and &ldquo;<strong>:-</strong>&rdquo; are not implemented in the current version; earlier they were intended
-for pure functions and compile-time computed values.</p>
-<h3 id="assign">Assigning a new value<a class="td-heading-self-link" href="#assign" aria-label="Heading self-link"></a></h3><p>The operator &ldquo;<strong>=</strong>&rdquo; is used to assign a new value to already existing objects.
-If an object with the specified name is absent, a <em>compilation</em> error occurs.</p>
+<h3 id="declaration-vs-alias">Declaration, definition and alias<a class="td-heading-self-link" href="#declaration-vs-alias" aria-label="Heading self-link"></a></h3><table>
+	<thead>
+			<tr>
+					<th>Form</th>
+					<th>What it creates</th>
+					<th>Type</th>
+					<th>Value / body</th>
+					<th>C++ entity</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>x:Type := expr;</code></td>
+					<td>object <code>x</code> of type <code>Type</code></td>
+					<td><code>Type</code></td>
+					<td><strong>initial value <code>expr</code></strong></td>
+					<td>variable definition</td>
+			</tr>
+			<tr>
+					<td><code>x := expr;</code></td>
+					<td>variable with automatic type inference</td>
+					<td>inferred (e.g. <code>Int8</code> for <code>5</code>)</td>
+					<td>initial value <code>expr</code></td>
+					<td>variable definition</td>
+			</tr>
+			<tr>
+					<td><code>x:Type := ...;</code></td>
+					<td>forward declaration of <code>x</code> + type</td>
+					<td><code>Type</code></td>
+					<td>no value and no storage</td>
+					<td><code>extern</code> declaration</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := { … };</code></td>
+					<td>function</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>body</td>
+					<td>function definition</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := ...;</code></td>
+					<td>function</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>no definition</td>
+					<td>prototype</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := g ...;</code></td>
+					<td>function (own identity)</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>implementation — at the trust target</td>
+					<td>body via target</td>
+			</tr>
+			<tr>
+					<td><code>f(x:Float64):Float64 := %std::sqrt...;</code></td>
+					<td>trust name of a function</td>
+					<td><code>(Float64):Float64</code></td>
+					<td>native binding (import)</td>
+					<td>external symbol, not generated</td>
+			</tr>
+			<tr>
+					<td><code>f :- target;</code>, <code>alias target as f;</code></td>
+					<td><strong>nothing</strong></td>
+					<td>—</td>
+					<td>second name of the target</td>
+					<td><strong>not generated</strong></td>
+			</tr>
+			<tr>
+					<td><code>:A ::= :Class{ … };</code></td>
+					<td>new nominal type</td>
+					<td>—</td>
+					<td>—</td>
+					<td>new type (<code>Nominal</code> wrapper)</td>
+			</tr>
+			<tr>
+					<td><code>:A ::= :Class ...;</code></td>
+					<td>forward declaration of a type</td>
+					<td>—</td>
+					<td>—</td>
+					<td>incomplete type (forward)</td>
+			</tr>
+			<tr>
+					<td><code>:A ::- :Int32;</code></td>
+					<td>second name of a type (one <code>type</code>)</td>
+					<td>—</td>
+					<td>—</td>
+					<td>not generated</td>
+			</tr>
+			<tr>
+					<td><code>field := ...;</code></td>
+					<td>—</td>
+					<td>—</td>
+					<td>—</td>
+					<td><strong>forbidden</strong>: a data member cannot be forward-declared</td>
+			</tr>
+	</tbody>
+</table>
+<p>Rule: <strong>the <code>:=</code> operator never creates an alias</strong>; an alias is declared only by <code>:-</code>/<code>alias</code>
+(name) and <code>::-</code> (type). A forward declaration must be defined in the same file
+(see <a href="/en/docs/syntax/hierarchy/#module-interface">Module interface</a>); a class field has no forward
+declaration (see <a href="/en/docs/types/class/">Classes and structures</a>).</p>
+<h3 id="assign">Assigning a new value<a class="td-heading-self-link" href="#assign" aria-label="Heading self-link"></a></h3><p>The &ldquo;<strong>=</strong>&rdquo; operator assigns a new value to already existing objects.
+If no object with the given name exists, a <em>compilation</em> error occurs.</p>
 <!--
-~~If a [function](/en/docs/types/funcs/) or a [class method](/en/docs/types/class/) is overridden,
-the old value is not *removed*, but a stack of overridden names is created (a kind of table of virtual compile-time names),
-and the old (previous) object can be accessed from the new function by the system name "**$$**".*~~
+~~If a [function](/en/docs/types/funcs/) or a [class method](/en/docs/types/class/) is redefined,
+the old value is not *deleted*, but a stack of overridden names is created (a kind of virtual-name table of compile time),
+and the old (previous) object can be reached from the new function via the system name "**$$**".*~~
 -->
-<h4 id="swap">Value swap operator<a class="td-heading-self-link" href="#swap" aria-label="Heading self-link"></a></h4><p>The operator &ldquo;<strong>:=:</strong>&rdquo; (swap) does not create new variables, but only exchanges their values with each other.
-The variables must have identical/compatible data types, or have the type <strong><code>:None</code></strong>, i.e. <strong>&quot;<code>_</code>&quot;</strong>.
-It is used to implement the copy-and-swap idiom, since no errors can occur when the operator is executed.</p>
-<p>In the current implementation <code>:=:</code> is an exchange/move intrinsic (used as a statement; the result is
+<h4 id="walrus">Walrus (declaration-expression)<a class="td-heading-self-link" href="#walrus" aria-label="Heading self-link"></a></h4><p><code>(name := expr)</code> declares <code>name</code> right inside an expression: the subexpression value equals the value of <code>name</code>,
+and the declared <code>name</code> is visible further in the current block (the declaration is hoisted to the top of the block):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">r := (n := len(x)) + n;   # n declared; r = len(x) + n
+</code></pre><p>Outside supported positions (for example, in an <code>if</code>/<code>while</code> condition) walrus is not expanded and gives
+an explicit compilation error.</p>
+<h4 id="swap">Value swap operator<a class="td-heading-self-link" href="#swap" aria-label="Heading self-link"></a></h4><p>The &ldquo;<strong>:=:</strong>&rdquo; operator (swap) does not create new variables, it only exchanges their values.
+The variables must have the same/compatible data types, or the type <strong><code>:None</code></strong>, i.e. <strong>&quot;<code>_</code>&quot;</strong>.
+It is used to implement the copy-and-swap idiom, since the operator cannot fail.</p>
+<p>In the current implementation <code>:=:</code> is a swap/move intrinsic (used as a statement; the result is
 <code>void</code>): <code>a :=: b</code> expands to <code>std::swap(a, b)</code> (the types must be compatible, not necessarily
-references; exchanging incompatible types is an error with a diagnostic); the form <code>var :=: _</code> — moving the value
-into discard: the move is performed REALLY (a temporary is materialized, which is immediately destroyed),
-therefore <code>var</code> remains in a moved-from state, and for owning references (<code>unique</code>/<code>shared</code>) the resource is released.
+references; swapping incompatible types is an error with a diagnostic); the form <code>var :=: _</code> moves the value
+into discard: the move is performed FOR REAL (a temporary is materialised and immediately destroyed),
+so <code>var</code> stays in a moved-from state, and for owning references (<code>unique</code>/<code>shared</code>) the resource is
+released.
 See also <a href="/en/docs/safety/memory/">&ldquo;Reference types&rdquo;</a>.</p>
-<h4 id="append">Append element operator<a class="td-heading-self-link" href="#append" aria-label="Heading self-link"></a></h4><p>The operator &ldquo;<strong>[]=</strong>&rdquo; — an analog of <code>push_back</code>: it appends a new element to the container on the left, increasing its size by one.
+<h4 id="append">Element append operator<a class="td-heading-self-link" href="#append" aria-label="Heading self-link"></a></h4><p>The &ldquo;<strong>[]=</strong>&rdquo; operator is an analogue of <code>push_back</code>: it adds a new element to the container on the left, growing its size by one.
 General rule: <code>X []= v</code> is equivalent to <code>X.push_back(v)</code>.</p>
 <ul>
-<li>For a <strong>dictionary</strong> (<code>Dict</code>, including positional &ldquo;arrays&rdquo;), an unnamed append adds a positional element: <code>d []= 999</code>.</li>
-<li>For <strong>strings</strong>, it appends a character/string: <code>s []= 'd'</code> → <code>s.append(&quot;d&quot;)</code>.</li>
-<li>The right object of the operator must be compatible with the type of a single element of the left object
-(string width: the narrow <code>'...'</code> / the wide <code>&quot;...&quot;</code> must match the type of the string container).</li>
-<li>A nested LHS (<code>d['x'] []= v</code>, <code>d[0] []= v</code>, <code>d.field []= v</code>) — not yet implemented (compilation error).</li>
-<li><strong>Dictionary merge</strong> via the expansion operator <code>...</code>: <code>d []= ... dict2</code> or <code>d []= ... (a=1, b=2,)</code>
-adds <strong>all elements</strong> of the operand dictionary to the target (an analog of <code>extend</code>/<code>update</code>); the size of the target grows
-by the number of elements (for a literal and a dictionary with a known size — it is checked statically).</li>
+<li>For a <strong>dictionary</strong> (<code>Dict</code>, including positional &ldquo;arrays&rdquo;) an unnamed append adds a positional element: <code>d []= 999</code>.</li>
+<li>For <strong>strings</strong> it adds a character/string: <code>s []= 'd'</code> → <code>s.append(&quot;d&quot;)</code>.</li>
+<li>The right operand of the operator must be compatible with the element type of the left operand
+(string width: narrow <code>'...'</code> / wide <code>&quot;...&quot;</code> must match the type of the string container).</li>
+<li>Nested LHS (<code>d['x'] []= v</code>, <code>d[0] []= v</code>, <code>d.field []= v</code>) — not implemented yet (compilation error).</li>
+<li><strong>Dictionary merge</strong> through the unpack operator <code>...</code>: <code>d []= ... dict2</code> or <code>d []= ... (a=1, b=2,)</code>
+adds <strong>all elements</strong> of the operand dictionary to the target (an analogue of <code>extend</code>/<code>update</code>); the target size grows
+by the number of elements (for a literal and a dictionary of known size this is checked statically).</li>
 </ul>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">two</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">999</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># add a positional element → size 3</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#4e9a06">&#39;x&#39;</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># add one more element</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">a</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">b</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">200</span><span style="color:#000;font-weight:bold">,);</span>  <span style="color:#8f5902;font-style:italic"># merge a literal → size 5 (a and b added)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d2</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">three</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">4</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000">d2</span><span style="color:#000;font-weight:bold">;</span>     <span style="color:#8f5902;font-style:italic"># merge a dictionary variable → size 7</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">s</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#4e9a06">&#39;abc&#39;</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">s</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#4e9a06">&#39;d&#39;</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># the string became &#34;abcd&#34;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">s</span><span style="color:#000;font-weight:bold">);</span>   <span style="color:#8f5902;font-style:italic"># &gt; abcd</span>
-</span></span></code></pre></div><p>Adding a <strong>named</strong> element of a dictionary is performed by the assignment operator <code>d[name] = value</code> (set/add by key).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    d := (1, two=2,);
+    d []= 999;        # add a positional element -&gt; size 3
+    d []= &#34;x&#34;;        # add one more element
+    d []= ... (a=100, b=200,);  # literal merge -&gt; size 5 (a and b added)
+    d2 := (three=3, 4,);
+    d []= ... d2;     # dictionary-variable merge -&gt; size 7
+
+    s := &#34;abc&#34;;
+    s []= &#34;d&#34;;        # the string became &#34;abcd&#34;
+    @print(&#34;{}&#34;, s);   # &gt; abcd
+</code></pre><p>Adding a <strong>named</strong> dictionary element is done by the assignment operator <code>d[name] = value</code> (set/add by key).</p>
 <p><em>For example, when defining the class <code>:NewClass2</code>:</em></p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Class</span><span style="color:#000;font-weight:bold">{</span>       <span style="color:#8f5902;font-style:italic"># Base class</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field1</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># class field</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field2</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># class field</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">method1</span><span style="color:#000;font-weight:bold">():</span><span style="color:#000">Void</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{};</span>   <span style="color:#8f5902;font-style:italic"># method</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass2</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass</span><span style="color:#000;font-weight:bold">{</span>   <span style="color:#8f5902;font-style:italic"># inheritance</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field2</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># field field2 of the base class</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">method1</span><span style="color:#000;font-weight:bold">():</span><span style="color:#000">Void</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{};</span>   <span style="color:#8f5902;font-style:italic"># method override (override)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#a40000">$</span><span style="color:#000">var</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">99</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Create a temporary variable $var</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#a40000">$</span><span style="color:#000">var</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># The new variable shadows the higher-level $var</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#a40000">$</span><span style="color:#000">var</span><span style="color:#000;font-weight:bold">)</span>    <span style="color:#8f5902;font-style:italic"># &gt; 100</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#a40000">$</span><span style="color:#000">var</span><span style="color:#000;font-weight:bold">)</span>    <span style="color:#8f5902;font-style:italic"># &gt; 99</span>
-</span></span></code></pre></div><h3 id="expand">Assigning a value to several variables at once and the dictionary unpacking operator<a class="td-heading-self-link" href="#expand" aria-label="Heading self-link"></a></h3><p><em>TrustLang</em> supports the operation of assigning a value to several variables at once,
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    :NewClass ::= :Class{       # Base class
+        field1:Int32 := 1;      # class field
+        field2:Int32 := 2;      # class field
+        method1():Void := {};   # method
+    };
+
+    :NewClass2 ::= :NewClass{   # inheritance
+        field2:Int32 := 2;      # field2 of the base class
+        method1():Void := {};   # method override
+    };
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">    $var := 99; # Create a temporary variable $var
+    {
+        $var := 100; # A new variable shadows the outer $var
+        @print(&#34;{}&#34;, $var)    # &gt; 100
+    }
+    @print(&#34;{}&#34;, $var)    # &gt; 99
+</code></pre><h3 id="expand">Assigning a value to several variables at once and the dictionary unpack operator<a class="td-heading-self-link" href="#expand" aria-label="Heading self-link"></a></h3><p><em>TrustLang</em> supports assigning a value to several variables at once,
 which must be listed comma-separated to the left of the assignment operator.</p>
-<p>On the right side of the assignment operator there can be only one value,
-and to exchange the values of two variables, instead of writing <code>a,b = b,a;</code>
-you must use the <a href="/en/docs/operators/create/#swap">swap</a> operator:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">a</span> <span style="color:#ce5c00;font-weight:bold">:=</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#000">b</span><span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><p>As the right operand in the assignment operator, it is allowed to use the dictionary unpacking operator <strong>&hellip;</strong> (ellipsis),
+<p>On the right of the assignment operator there can be only one value,
+and to swap the values of two variables, instead of <code>a,b = b,a;</code>
+you need the <a href="/en/docs/operators/create/#swap">swap</a> operator:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    a :=: b;
+</code></pre><p>The right operand of the assignment operator may be the dictionary unpack operator <strong>&hellip;</strong> (an ellipsis),
 which can also be used when passing arguments to a function.</p>
 <!--
 ## Filling and repeating values {#comprehensions}
 
-The family of the **closing ellipsis** in a list of values. It is allowed only as the last element and
+The **closing ellipsis** family in a value list. It is allowed only as the last element and
 works uniformly in two positions:
 
-- **array literal/construct** — the number of positions defines the sized type (`Int32[N]`);
+- **array literal/construct** — the number of positions sets the sized type (`Int32[N]`);
 - **call arguments** — the number of positions equals the number of parameters of the callee (the same for **functions
   and methods**: `obj.method(1, ... 2 ...)`).
 
 Forms:
 
-- `... expr ...` — fill the remaining positions with the value `expr`, **recomputing** it for each
-  position:
-  ```python
+- `... expr ...` — fill the remaining positions with the value `expr`, **re-evaluating** it for every position:
+  ```trust
       v:Int32[10] := [2, 3, ... 42 ...,];   # [2, 3, 42, 42, 42, 42, 42, 42, 42, 42]
-      b:Int32[8]  := [1, ... next() ...,];  # next() is called for each position
+      b:Int32[8]  := [1, ... next ...,];  # next is called for every position
 
-      @func sum(a:Int32, b:Int32, c:Int32):Int32 { @return a + b + c; };
+      func sum(a:Int32, b:Int32, c:Int32):Int32 { return a + b + c; };
       sum(5, ... 7 ...);                    # sum(5, 7, 7) = 19
   ```
 - `...` (without an operand) — cyclically repeat **all previous** values up to the known number of
-  positions (the incomplete last cycle is truncated):
-  ```python
+  positions (an incomplete last cycle is truncated):
+  ```trust
       a:Int32[4] := [1, 2, ...,];           # [1, 2, 1, 2]
       w:Int32[8] := [1, 2, 3, ...,];        # [1, 2, 3, 1, 2, 3, 1, 2]
   ```
 
-The list expansion is performed by the compiler (the number of positions is known from the target type/signature), therefore
+The list expansion is done by the compiler (the number of positions is known from the target type/signature), so
 the operator does not affect C++ generation — the generated code contains an ordinary list of values.
 
-Compilation errors: the known number of positions is missing (the literal has no sized target type,
-the callee is variadic or its signature is unknown); the ellipsis is not last; there are more explicit elements
-than positions; there is nothing to repeat (`...` without previous values); the operand type is incompatible with
+Compilation errors: the number of positions is unknown (the literal has no sized target type,
+the callee is variadic or its signature is unknown); the ellipsis is not last; explicit elements
+exceed the number of positions; there is nothing to repeat (`...` without previous values); the operand type is incompatible with
 the target position.
 
-The filling of data when creating sized tensors and the operators of expanding a range/dictionary
-(`...`) during initialization and when passing arguments to a function are described in the section
+Filling data when creating sized tensors and the range/dictionary expansion operators
+(`...`) during initialization and argument passing are described in
 [Ranges, arrays and tensors](../types/containers/).
 
 -->
@@ -357,9 +450,9 @@ The filling of data when creating sized tensors and the operators of expanding a
     
 	<h1 id="pg-ea5ac913d5e7a66ba04d460bd4f51bee">2 - Operators</h1>
     
-	<h2 id="arithmetic-operators">Arithmetic operators<a class="td-heading-self-link" href="#arithmetic-operators" aria-label="Heading self-link"></a></h2><p>The arithmetic operators of <em>TrustLang</em> are applicable to <a href="/en/docs/types/numbers/">numeric types</a> and to assignment
-forms. Each binary operator has a paired analog <code>op=</code>, which performs the operation and
-assigns the result to the left operand (<code>a += 1;</code>):</p>
+	<h2 id="arithmetic">Arithmetic operators<a class="td-heading-self-link" href="#arithmetic" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> arithmetic operators apply to <a href="/en/docs/types/numbers/">numeric types</a> and compound-assignment
+forms. Every binary operator has a paired analogue <code>op=</code> that performs the operation and assigns
+the result to the left operand (<code>a += 1;</code>):</p>
 <table>
 	<thead>
 			<tr>
@@ -370,7 +463,7 @@ assigns the result to the left operand (<code>a += 1;</code>):</p>
 	<tbody>
 			<tr>
 					<td><code>+</code> / <code>+=</code></td>
-					<td>addition</td>
+					<td>addition (for strings — concatenation)</td>
 			</tr>
 			<tr>
 					<td><code>-</code> / <code>-=</code></td>
@@ -378,7 +471,7 @@ assigns the result to the left operand (<code>a += 1;</code>):</p>
 			</tr>
 			<tr>
 					<td><code>*</code> / <code>*=</code></td>
-					<td>multiplication (also applicable for repeating strings)</td>
+					<td>multiplication (for strings — repetition: <code>s * n</code>, <code>n * s</code>)</td>
 			</tr>
 			<tr>
 					<td><code>/</code> / <code>/=</code></td>
@@ -386,7 +479,7 @@ assigns the result to the left operand (<code>a += 1;</code>):</p>
 			</tr>
 			<tr>
 					<td><code>//</code> / <code>//=</code></td>
-					<td>integer division rounded toward the smaller value (as in Python)</td>
+					<td>integer division rounded down (as in Python)</td>
 			</tr>
 			<tr>
 					<td><code>%</code> / <code>%=</code></td>
@@ -394,65 +487,103 @@ assigns the result to the left operand (<code>a += 1;</code>):</p>
 			</tr>
 	</tbody>
 </table>
-<p>There is no separate exponentiation operator (the power is computed by a function/repeated multiplication).
-Arithmetic of rational numbers and <code>:BigInteger</code> is a separate strict branch: mixing with floating-point
-numbers requires an explicit conversion (see <a href="/en/docs/types/numbers/">Numbers and tensors</a>).</p>
-<h3 id="bitwise">Bitwise operators<a class="td-heading-self-link" href="#bitwise" aria-label="Heading self-link"></a></h3><p>The notations <code>.&lt;.</code> (shift left), <code>.&gt;.</code>/<code>.&gt;&gt;.</code> (shift right), <code>.&amp;.</code>, <code>.|.</code>, <code>.^.</code>, <code>.~.</code>
-(AND/OR/XOR/NOT) are recognized by the lexer and <strong>supported in SMT verification of contracts</strong>
-(translated into the BV operators <code>bvshl</code>/<code>bvashr</code>/<code>bvand</code>/<code>bvor</code>/<code>bvxor</code>/<code>bvnot</code>). Generation of
-<strong>executable</strong> C++ code for them is <strong>not yet implemented</strong> (planned) — in <code>.cppt</code> the operator
-is output as is. Status — in the section <a href="/en/docs/status/">Implementation status</a>.</p>
-<h2 id="arithmetic-comparison">Arithmetic comparison<a class="td-heading-self-link" href="#arithmetic-comparison" aria-label="Heading self-link"></a></h2><p>The arithmetic comparison operators are the classic <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>==</code>, <code>!=</code>.
-They are used to compare scalars and rational numbers; the equality operators <code>==</code> and <code>!=</code>
-also allow comparing composite values.</p>
-<h2 id="value-comparison">Value comparison<a class="td-heading-self-link" href="#value-comparison" aria-label="Heading self-link"></a></h2><ul>
-<li><code>==</code> and <code>!=</code> — comparison with automatic casting of compatible types for any objects.</li>
-<li><code>===</code> and <code>!==</code> — exact comparison for any objects (no automatic casting is performed);
-for objects, the placement addresses are compared.</li>
-</ul>
-<h2 id="type-comparison">Type comparison<a class="td-heading-self-link" href="#type-comparison" aria-label="Heading self-link"></a></h2><p>The type comparison operators return <code>Bool</code> and differ in the strictness of the check:</p>
+<p>There is no separate exponentiation operator (a power is computed by a function/repeated multiplication).
+Rational arithmetic and <code>:BigInteger</code> are a separate strict branch: mixing with floating-point
+numbers requires explicit conversion (see <a href="/en/docs/types/numbers/">Numbers and tensors</a>).</p>
+<h3 id="incdec">Increment and decrement<a class="td-heading-self-link" href="#incdec" aria-label="Heading self-link"></a></h3><p>The operators <code>++</code> (increment) and <code>--</code> (decrement) increase or decrease the target value by one.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Form</th>
+					<th>Notation</th>
+					<th>Expression result</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>prefix</td>
+					<td><code>++x</code>, <code>--x</code></td>
+					<td>the <strong>new</strong> target value</td>
+			</tr>
+			<tr>
+					<td>postfix</td>
+					<td><code>x++</code>, <code>x--</code></td>
+					<td>the <strong>old</strong> target value</td>
+			</tr>
+	</tbody>
+</table>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">  i := 0;
+  a := i++;   # a == 0, i == 1  (postfix — old value)
+  b := ++i;   # b == 2, i == 2  (prefix — new value)
+  i--;        # i == 1
+</code></pre><h3 id="logical">Logical operators<a class="td-heading-self-link" href="#logical" aria-label="Heading self-link"></a></h3><p><code>&amp;&amp;</code> and <code>||</code> apply <strong>only to <code>Bool()</code></strong> and there is no implicit conversion of a value to logical.</p>
 <table>
 	<thead>
 			<tr>
 					<th>Operator</th>
 					<th>Meaning</th>
+					<th>C++</th>
 			</tr>
 	</thead>
 	<tbody>
 			<tr>
-					<td><code>&lt;~</code></td>
-					<td><strong>nominal</strong> check: the type of the left operand matches the right type or is present in its inheritance hierarchy</td>
+					<td><code>!x</code></td>
+					<td>logical negation (logical conversion to <code>Bool()</code>, then inversion)</td>
+					<td><code>!x</code></td>
 			</tr>
 			<tr>
-					<td><code>~~</code></td>
-					<td><strong>duck</strong> (structural, non-strict): the left operand has all fields of the pattern on the right side</td>
+					<td><code>a &amp;&amp; b</code></td>
+					<td>logical AND (short-circuit)</td>
+					<td><code>a &amp;&amp; b</code></td>
 			</tr>
 			<tr>
-					<td><code>~~~</code></td>
-					<td><strong>strict</strong>: nominal identity of the type or an exact match of the pattern field set</td>
+					<td><code>a || b</code></td>
+					<td>logical OR (short-circuit)</td>
+					<td><code>a || b</code></td>
 			</tr>
 	</tbody>
 </table>
-<p>The right operand is a type name (<code>:Class</code>), a string literal with a type name or a pattern dictionary
-(<code>(field1=_, field2=0,)</code>; an empty dictionary is <code>(,)</code>). The left operand is a value (its type is checked)
-or a type name (<code>:Base &lt;~ :Derived</code>).</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">dog</span> <span style="color:#ce5c00;font-weight:bold">&lt;~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Animal</span><span style="color:#000;font-weight:bold">;</span>             <span style="color:#8f5902;font-style:italic"># type of dog is Animal or its descendant</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">dog</span> <span style="color:#ce5c00;font-weight:bold">~~~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Dog</span><span style="color:#000;font-weight:bold">;</span>               <span style="color:#8f5902;font-style:italic"># exact type identity</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Dog</span> <span style="color:#ce5c00;font-weight:bold">&lt;~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Animal</span><span style="color:#000;font-weight:bold">;</span>            <span style="color:#8f5902;font-style:italic"># Dog is a subtype of Animal (compile-time check)</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Animal</span> <span style="color:#ce5c00;font-weight:bold">&lt;~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Dog</span><span style="color:#000;font-weight:bold">;</span>            <span style="color:#8f5902;font-style:italic"># false (the reverse relation — by swapping the operands)</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">d</span> <span style="color:#ce5c00;font-weight:bold">~~</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,);</span>           <span style="color:#8f5902;font-style:italic"># d has the field field1</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">d</span> <span style="color:#ce5c00;font-weight:bold">~~~</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">field2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">,);</span><span style="color:#8f5902;font-style:italic"># exact set of fields</span>
-</span></span></code></pre></div><p>These operators have no negations — the <code>Bool</code> result is checked as usual: the <code>else</code> branch
-in <code>if</code>/<code>match</code>, or a comparison with <code>false</code>.</p>
-<h3 id="static-and-dynamic-checking">Static and dynamic checking<a class="td-heading-self-link" href="#static-and-dynamic-checking" aria-label="Heading self-link"></a></h3><ul>
-<li><strong>Static (the main path):</strong> if the type of the left operand is inferred at compile time, the result
-is folded into the constant <code>true</code>/<code>false</code> (inheritance — by the type registry). Zero cost
-in the generated code.</li>
-<li><strong>Dynamic:</strong> checks that require the runtime type of a value (erased <code>Any</code> values/elements of a dictionary
-with an unknown type), as well as a type name from a string <strong>variable</strong>, are <strong>not yet implemented</strong> —
-an explicit compilation diagnostic is issued.</li>
-</ul>
-
+<p><code>!x</code> is a <strong>logical conversion to <code>Bool()</code></strong>: the operand is converted to a logical value and then inverted.
+Forms: <code>Bool()</code> — the value itself; number/character — &ldquo;non-zero&rdquo; (<code>!0</code> — <code>true</code>, <code>!5</code> — <code>false</code>); string —
+non-emptiness; <code>Optional</code> — presence of a value; <code>:Any</code> — runtime check; user type — a declared
+conversion <code>Bool: Bool</code> (member, no parameters). The notation <code>!!x</code> gives the logical value itself (<code>Bool()</code>).</p>
+<p><code>1 &amp;&amp; true</code> is a compilation error: the operands of <code>&amp;&amp;</code>/<code>||</code> must be <code>Bool()</code>.</p>
+<p><strong>Comparison chains:</strong> <code>a &lt; b &lt; c</code> expands into <code>a &lt; b &amp;&amp; b &lt; c</code>, where the middle operand is evaluated <strong>once</strong>,
+the comparison order is left to right, and the fast evaluation path is preserved.</p>
+<h3 id="bitwise">Bitwise operators<a class="td-heading-self-link" href="#bitwise" aria-label="Heading self-link"></a></h3><p>The notations <code>.&lt;.</code> (shift left), <code>.&gt;&gt;.</code> (shift right <strong>by the type&rsquo;s sign</strong>: arithmetic for signed types,
+logical for unsigned ones), <code>.&gt;.</code> (always a logical/unsigned right shift), <code>.&amp;.</code>, <code>.|.</code>,
+<code>.^.</code> (AND/OR/XOR) are <strong>binary</strong> operators; <code>.~.</code> (unary NOT) is <strong>prefix</strong>.</p>
+<p>They all generate executable C++ code: <code>.&amp;.</code>→<code>&amp;</code>, <code>.|.</code>→<code>|</code>, <code>.^.</code>→<code>^</code>, <code>.&lt;.</code>→<code>&lt;&lt;</code>, <code>.&gt;&gt;.</code>→<code>&gt;&gt;</code>
+(for a signed type C++ <code>&gt;&gt;</code> gives an arithmetic shift, for an unsigned one a logical shift, which
+matches the &ldquo;shift by sign&rdquo;), <code>.&gt;.</code> — to an unsigned type of the same width followed by <code>&gt;&gt;</code>,
+<code>.~.</code>→<code>~</code>.</p>
+<p>Bitwise operators apply <strong>only to integer</strong> types (a floating-point operand is a
+compilation error). Integer division <code>//</code>/<code>//=</code> also requires <strong>integer</strong> operands. Under
+SMT verification of contracts the same operators are translated into BV operators
+(<code>bvshl</code>/<code>bvashr</code>/<code>bvlshr</code>/<code>bvand</code>/<code>bvor</code>/<code>bvxor</code>/<code>bvnot</code>).</p>
+<h2 id="comparison">Comparison operators<a class="td-heading-self-link" href="#comparison" aria-label="Heading self-link"></a></h2><p>Arithmetic comparison operators are the classic <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>==</code>, <code>!=</code>.
+They compare scalars and rational numbers; the equality operators <code>==</code> and <code>!=</code>
+also allow comparing compound values.</p>
+<p>The operators <code>==</code> and <code>!=</code> compare with <em>automatic conversion of compatible numeric types</em>.
+Whereas the exact comparison operators <code>===</code> and <code>!==</code> first compare the exact type without automatic conversion,
+to avoid implicit numeric conversions (<code>Int8 === Int32</code> is an error).</p>
+<p>Type comparison operators are described in the <a href="/en/docs/types/constraints/">type system</a>.</p>
+<h2 id="coalesce">The <code>??</code> operator<a class="td-heading-self-link" href="#coalesce" aria-label="Heading self-link"></a></h2><p>The default-value operator <code>a ?? b</code> returns the <strong>value</strong> of the left operand,
+and if it is empty (<code>_</code>) — the value of the right operand.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;
+y? : Int32 := _;
+a := x ?? 0;      # 5 (x has a value)
+b := y ?? 7;      # 7 (y is empty -&gt; default value)
+</code></pre><h2 id="safe-nav">Optional field access<a class="td-heading-self-link" href="#safe-nav" aria-label="Heading self-link"></a></h2><p>The safe navigation operator for fields <code>?.</code> allows accessing a field <strong>through <code>Optional</code></strong>.
+If the object is empty (<code>_</code>), the result is empty too (<code>Optional&lt;field&gt;</code>), without dereferencing,
+otherwise — the field value wrapped in <code>Optional</code>:</p>
+<p>The object is evaluated <strong>exactly once</strong>; it combines nicely with <code>??</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:Point ::= :Class{ x: Int32 := _; };
+p? : Point := :Point(3);
+q? : Point := _;
+a := p?.x ?? 0;     # 3 (p is not empty)
+b := q?.x ?? 7;     # 7 (q is empty -&gt; default value)
+</code></pre>
 </div>
 
 
@@ -469,42 +600,44 @@ an explicit compilation diagnostic is issued.</li>
     
 	<h1 id="pg-981a96fad502b40dfcbfa9af71282857">3 - Conditions and loops</h1>
     
-	<p>In <em>TrustLang</em> there is no <code>if</code> keyword: a condition is checked by a construct that in meaning corresponds to
-the mathematical &ldquo;follows&rdquo; — two dashes and an angle bracket <code>--&gt;</code>. The notation is easily combined into chains for
-checking several conditions of the &ldquo;else if&rdquo; kind. Below the construct is shown in both forms — the DSL macro
-and the base syntax (about the two notation forms see <a href="/en/docs/syntax/macros/">Macros and DSL</a>):</p>
+	<p>Base <em>TrustLang</em> syntax has no keywords. Condition and loop operators are written with a construct
+that matches the mathematical &ldquo;implies&rdquo; — two dashes and an angle bracket <code>--&gt;</code>.
+Below the construct is shown in both forms — as a DSL macro and in the base syntax (on the two notations see <a href="/en/docs/syntax/macros/">Macros and DSL</a>):</p>
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>@if( condition1 ) {
+<tr><td><pre><code>if( condition1 ) {
     action1
-} @elif( condition2 ) action2
-@else {
+} else if( condition2 ) action2
+else {
     action_otherwise
 };</code></pre></td><td><pre><code>[ condition1 ] --&gt; { action1 },
 [ condition2 ] --&gt; action2,
 [ ... ] --&gt; { action_otherwise };
 </code></pre></td></tr>
 </table>
-<p>To write loops, the operator <code>&lt;-&gt;</code> is used (in the base notation) or the macros <code>@while</code>/<code>@dowhile</code>
-(in DSL). The condition is written in square brackets; depending on the relative position of the condition and the
-body, a loop can be a precondition loop (<code>while</code>) or a postcondition loop (<code>do while</code>). Equivalent forms:</p>
+<p>For all operators <strong>termination with <code>;</code></strong> is mandatory, including after the last block <code>};</code>.</p>
+<p><strong>A condition must be a logical value</strong> or have an explicit notation with a DECLARED conversion to <code>Bool()</code>.
+<strong><code>Optional</code> is not an implicit logical value:</strong> a bare <code>if (opt)</code> is a compilation error, and the presence check must be done EXPLICITLY — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> or <code>if (:Bool(opt))</code>.</p>
+<p>Loops use the <code>&lt;-&gt;</code> operator (in the base notation) or the macros <code>while</code>/<code>dowhile</code>
+(in DSL). The condition is likewise written in square brackets, and depending on the relative placement of the condition and
+the body the loop can be written with a precondition (<code>while</code>) or with a postcondition (<code>do while</code>). Equivalent forms:</p>
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>@while( cond ) {
+<tr><td><pre><code>while( cond ) {
     loop body
 };</code></pre></td><td><pre><code>[ cond ] &lt;-&gt; {
     loop body
 };</code></pre></td></tr>
 <tr><td><pre><code>{
     loop body
-} @dowhile( cond );   # postcondition</code></pre>
+} dowhile( cond );   # postcondition</code></pre>
 </td><td><pre><code>{
     loop body
 } &lt;-&gt; [ cond ];   # postcondition</code></pre></td></tr>
-<tr><td><pre><code>@while( cond ) {
+<tr><td><pre><code>while( cond ) {
     ...
-} @else {
-    ...    # if cond == false at entry
+} else {
+    ...    # if cond == false on entry
 };</code></pre></td><td><pre><code>[ cond ] &lt;-&gt; {
     ...
 }, [ ... ] --&gt; {
@@ -512,71 +645,120 @@ body, a loop can be a precondition loop (<code>while</code>) or a postcondition 
 };
 </code></pre></td></tr>
 </table>
-<p>The precondition loop (<code>while</code>) supports an <code>else</code> branch, which is executed if the loop entry condition
-was never fulfilled.</p>
-<blockquote>
-<p><strong>Note:</strong> this differs from the analogous construct in Python, where the <code>else</code> section is always executed,
-except when the loop is interrupted by <code>break</code>.</p>
-</blockquote>
-<h2 id="iterating-over-collections-foreach">Iterating over collections (foreach)<a class="td-heading-self-link" href="#iterating-over-collections-foreach" aria-label="Heading self-link"></a></h2><p>The <code>foreach</code> loop has no separate DSL keyword — it is implemented by a loop with element destructuring and
-mutation of the source (the list expansion operator). An example of summing the elements of a dictionary:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">summa</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#204a87">dict</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">4</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">5</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span> <span style="color:#204a87">dict</span> <span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">&lt;-&gt;</span> <span style="color:#000;font-weight:bold">{</span>          <span style="color:#8f5902;font-style:italic"># loop condition — while there is data in dict</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># unpacking: the first element goes to item, the suffix dict... — the rest</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">item</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#204a87">dict</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#204a87">dict</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">summa</span> <span style="color:#ce5c00;font-weight:bold">+=</span> <span style="color:#000">item</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># accumulating the sum</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><h2 id="pattern-matching-match">Pattern matching (match)<a class="td-heading-self-link" href="#pattern-matching-match" aria-label="Heading self-link"></a></h2><p>The expression evaluation operator (<code>match</code>) is an approximate analog of the <em>switch</em>/<em>match</em> operators in other
-languages. It is specified by the construct <code>[ expression ] ==&gt; { ... }</code> (base syntax) or the macro <code>@match</code>
-(DSL), whose body lists condition branches. Equivalent forms:</p>
+<p>A loop with a precondition (<code>while</code>) supports an <code>else</code> branch, which runs if the loop entry condition was never satisfied.</p>
+<p><strong>Note:</strong> this behaviour differs from the similar construct in Python, where the <code>else</code> section always runs except when the loop is exited by <code>break</code>.</p>
+<h2 id="iif">Conditional expression <code>iif</code> (a replacement for the ternary <code>?:</code>)<a class="td-heading-self-link" href="#iif" aria-label="Heading self-link"></a></h2><p>To choose one of two values in an expression, use the macro <code>iif(cond, if_true, if_false)</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">y : Int32 := iif(x &gt; 0, 10, 20);
+</code></pre><p>The branches are evaluated <strong>lazily</strong>: in C++ this is <code>cond ? if_true : if_false</code>, so side effects of the unchosen branch do not happen.</p>
+<h2 id="if-constexpr">Compile-time branch (<code>if constexpr</code>)<a class="td-heading-self-link" href="#if-constexpr" aria-label="Heading self-link"></a></h2><p>The <code>@[comptime@]</code> attribute before the <code>--&gt;</code> marker marks a branch computable at compile time:
+the condition must be constant, and C++ emits <code>if constexpr (...)</code>.
+You can also use the C++-familiar form with the keyword <strong><code>constexpr</code></strong>:</p>
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>@match( $var ) ==&gt; {
-    @case( 1 ) { code };
-    @case( 1, 2 ) { code };
-    @default { code default };
-};</code></pre></td><td><pre><code>[ $var ] ==&gt; {
+<tr><td><pre><code> if constexpr (cond) {
+    ...;
+} else if constexpr (cond) {
+    ...;
+};</code></pre></td><td><pre><code>[ true ] @[comptime@] --&gt; {
+    ...;
+}, [ ... ] --&gt; {
+    ...;
+};
+</code></pre></td></tr>
+</table>
+<h2 id="if-consteval">Compile-time branch by EVALUATION TIME (<code>if consteval</code>)<a class="td-heading-self-link" href="#if-consteval" aria-label="Heading self-link"></a></h2><p>A condition branch that runs only when the current evaluation happens during compilation (C++ <code>if consteval</code>)
+is written with the &ldquo;no condition&rdquo; marker <code>_</code> and the same <code>comptime</code> attribute and is allowed only inside a function:</p>
+<table>
+<tr><th>DSL macros</th><th>Base syntax</th></tr>
+<tr><td><pre><code>
+if consteval {
+    fast();
+} else {
+    generic();
+};
+</code></pre></td><td><pre><code>
+[ _ ] @[comptime@] --&gt; {
+    fast();
+}, [ ... ] --&gt; {
+    generic();
+};
+</code></pre></td></tr>
+</table>
+<h2 id="local-init">Local declarations in a condition<a class="td-heading-self-link" href="#local-init" aria-label="Heading self-link"></a></h2><p>In the condition parentheses, before the final condition, local declarations in C++ style
+<code>if (init; cond)</code> can be given; the declared variable is visible in the condition and in the body of the statement (as in C++:
+in <code>if</code> — also in the nested <code>else</code> chain; in <code>while</code> — also in <code>else</code>; in <code>match</code> — in all branches):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">[ loc := value(); loc ] --&gt; { ... };     # if
+[ loc := next(); loc ] &lt;-&gt; { ... };      # while (precondition)
+[ loc := parse(); loc ] == { ... };      # match
+</code></pre><p>Only the <code>:=</code> declaration is allowed (the type is inferred; an explicit type is set by the initializer:
+<code>:Int32(expr)</code> or a literal <code>5:Int32</code>). Several declarations are separated by <code>;</code>
+(<code>if(a := 1; b := 2; a &lt; b)</code>) — this is a TrustLang extension over C++, where the init-statement is
+one statement.</p>
+<h2 id="foreach">Collection iteration (foreach)<a class="td-heading-self-link" href="#foreach" aria-label="Heading self-link"></a></h2><p>There is no separate <code>foreach</code> loop in DSL. It is implemented by a loop with element destructuring and
+source modification (the list unpack operator). Example of summing dictionary elements:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">summa := 0;
+dict := (1,2,3,4,5,);
+while( dict ){          # loop condition — while dict has data
+    # unpack: the first element goes to item, the dict... suffix — the rest
+    item, dict... := ... dict;
+    summa += item;      # accumulate the sum
+};
+</code></pre><h2 id="match">Pattern matching (match)<a class="td-heading-self-link" href="#match" aria-label="Heading self-link"></a></h2><p>The expression evaluation operator (<code>match</code>) is a rough analogue of <em>switch</em>/<em>match</em> operators in other
+languages. It is written as the construct <code>[ expression ] OP { ... }</code> (base syntax) or the <code>match</code> macro
+(DSL), whose body lists condition branches. <code>OP</code> is one of the comparison/check operators:
+<code>==</code>, <code>===</code>, <code>~</code>, <code>~~</code>, <code>~~~</code>, <code>&lt;~</code>, <code>&lt;~~</code>. Equivalent forms:</p>
+<table>
+<tr><th>DSL macros</th><th>Base syntax</th></tr>
+<tr><td><pre><code>match( $var ) == {
+    case( 1 ) { code };
+    case( 1, 2 ) { code };
+    default { code default };
+};</code></pre></td><td><pre><code>[ $var ] == {
     [1] --&gt; { code };             # $var == 1
     [1, 2] --&gt; { code };          # ($var == 1 || $var == 2)
     [...] --&gt; { code default };   # otherwise
-};</code></pre></td></tr>
+};
+</code></pre></td></tr>
 </table>
-<p>Although the operator looks externally like pattern matching, in essence it is a short notation
-of a multiple comparison operator: any comparison operator can be used as the evaluation operator:</p>
+<p>Although the operator looks like pattern matching, in fact it is shorthand for a
+multiple comparison operator: any operators that are valid in expressions can be used as the evaluation operator:</p>
 <ul>
-<li><code>==&gt;</code> — equality with type casting;</li>
-<li><code>===&gt;</code> — exact equality;</li>
-<li><code>~&gt;</code> — type check (class name);</li>
-<li><code>~~&gt;</code> — duck typing;</li>
-<li><code>~~~&gt;</code> — strict duck typing.</li>
+<li><code>==</code> — equality with type conversion;</li>
+<li><code>===</code> — exact equality;</li>
+<li><code>~</code> — type check (nominal: the given type or its descendant);</li>
+<li><code>~~</code> — fields: the value has all fields of the pattern type (field types exact);</li>
+<li><code>~~~</code> — fields: the value has exactly the fields of the pattern type;</li>
+<li><code>&lt;~</code> — interface: the value has all public methods of the pattern class;</li>
+<li><code>&lt;~~</code> — interface: the value has exactly those methods (exact signatures).</li>
 </ul>
-<p>If duck typing is used as the comparison operator, the evaluation turns into classic
-pattern matching by fields (the example is given in the <code>@match</code> form):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">value</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;2&#39;</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@match</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#a40000">$</span><span style="color:#000">value</span> <span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">~~&gt;</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">((</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,),</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">,))</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span> <span style="color:#8f5902;font-style:italic"># the field f2 is absent or is a number</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">((</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;&#34;</span><span style="color:#000;font-weight:bold">,),</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;&#39;</span><span style="color:#000;font-weight:bold">,))</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span> <span style="color:#8f5902;font-style:italic"># the field f2 is a string</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@default</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><h2 id="overriding-the-comparison-function-attribute-matcherfn">Overriding the comparison function (attribute <code>@[matcher(&quot;fn&quot;)]</code>)<a class="td-heading-self-link" href="#overriding-the-comparison-function-attribute-matcherfn" aria-label="Heading self-link"></a></h2><p>If value comparison does not reduce to <code>==</code> (for example, matching a string against a regular expression),
-the comparison function of <code>match</code> can be overridden with the attribute <code>@[matcher(&quot;fn&quot;)]</code>, where <code>fn</code> is a
-previously declared predicate function with the signature <code>bool fn(T_value, T_pattern)</code>. In each branch, instead of the
-comparison <code>(value == pattern)</code>, the predicate <code>fn(value, pattern)</code> is called; the checked expression (scrutinee)
-is evaluated once into a temporary variable. With a given matcher, the branches are always generated as an
-<code>if/else</code> chain (the <code>switch</code> operator is not applicable — the pattern is not required to be a constant).</p>
-<p>The attribute is placed between the value and the operator (in the &ldquo;raw&rdquo; form, since the <code>@match</code> macro requires the operator
-immediately after itself):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@func</span> <span style="color:#000">matches_regex</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">value</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">pattern</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Bool</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">s</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#4e9a06">&#39;foobar&#39;</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span> <span style="color:#a40000">$</span><span style="color:#000">s</span> <span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#000;font-weight:bold">[</span><span style="color:#000">matcher</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#34;matches_regex&#34;</span><span style="color:#000;font-weight:bold">)</span><span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">==&gt;</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;^foo&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;bar$&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#4e9a06">&#39;baz&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@default</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>The semantics verifies that <code>fn</code> is a declared predicate function with exactly two parameters and a boolean
-(Bool) return. The <code>@[matcher]</code> attribute is incompatible with matching by type (<code>~&gt;</code>/<code>~~&gt;</code>/<code>~~~&gt;</code>).</p>
+<p>Type-check operator branches are matched by the value TYPE, not by value:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">d := :Dog;
+match( d ) ~ {
+    case(:Animal) { ... };   # d: Dog() -&gt; Dog is a descendant of Animal
+    default { ... };
+};
+match( d ) ~~ {
+    case(:Animal) { ... };   # Dog has all fields of Animal (field types exact)
+    case(:Dog) { ... };      # exactly the fields of Dog: for `~~~`
+    default { ... };
+};
+</code></pre><p>Type comparison operators are described <a href="/en/docs/types/constraints/">in the type system</a>.</p>
+<h2 id="matcher">Overriding the comparison function (attribute <code>@[matcher(&quot;fn&quot;)@]</code>)<a class="td-heading-self-link" href="#matcher" aria-label="Heading self-link"></a></h2><p>If comparison by value does not boil down to <code>==</code> (for example, matching a string against a regular expression),
+the <code>match</code> comparison function can be overridden with the attribute <code>@[matcher(&quot;fn&quot;)@]</code>, where <code>fn</code> is a previously
+declared predicate function with the signature <code>bool fn(T_value, T_pattern)</code>. In each branch, instead of the comparison
+<code>(value == pattern)</code> the predicate <code>fn(value, pattern)</code> is called; the scrutinee expression
+is computed once into a temporary variable. With a matcher, branches are always generated as an
+<code>if/else</code> chain (<code>switch</code> is not applicable — the pattern need not be a constant).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">
+func matches_regex(value():StrChar, pattern:StrChar):Bool { ... };
 
+$s := &#34;foobar&#34;;
+match( $s ) @[matcher(&#34;matches_regex&#34;)@] == {
+    case(&#34;^foo&#34;) { ... };
+    case(&#34;bar$&#34;, &#34;baz&#34;) { ... };
+    default { ... };
+};
+</code></pre>
 </div>
 
 
@@ -593,49 +775,68 @@ immediately after itself):</p>
     
 	<h1 id="pg-e0b5db16e4c0cac9c46dfe0dc4956de1">4 - Context manager (with)</h1>
     <div class="lead">Group capture of references and automatic resource release (RAII)</div>
-	<p>The single statement for capturing a reference and synchronizing access to an object (<code>*ref</code>, <code>*ref(...)</code>)
-is executed for one action. Capturing a reference/synchronization object is a relatively slow
-operation, so performing it for each action is inefficient. The <strong>context manager</strong> (<code>with</code>)
-captures several references/objects at once and performs a group of actions under a common lock,
-and also serves for <strong>automatic resource release (RAII)</strong> when leaving the block.</p>
-<p>In the base syntax — the operator <code>**( ... )</code>; in DSL it corresponds to the macro <code>@with</code>
-(see <a href="/en/docs/syntax/macros/">Keyword syntax (DSL)</a>). Comparison of the notation forms using
-the example of capturing-locking a reference:</p>
+	<p>The single reference-capture and access-synchronisation operator (<code>*ref</code>, <code>*ref(...)</code>)
+acts for one operation. Capturing a reference/synchronisation object is a relatively slow
+operation, so doing it for every operation is inefficient. The <strong>context manager</strong> (<code>with</code>)
+captures several references/objects at once and runs a group of operations under a shared lock,
+and also serves <strong>automatic resource release (RAII)</strong> when leaving the block.</p>
+<p>In the base syntax it is the operator <code>|&amp;| ( ... )</code> (group reference capture); in DSL it corresponds to the <code>with</code> macro
+(see <a href="/en/docs/syntax/macros/">Keyword syntax (DSL)</a>). Comparison of the notations on the example of
+capturing-and-locking a reference:</p>
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>@with(lock = *ref) {
+<tr><td><pre><code>with(lock = *ref) {
     ...   # critical section
-};</code></pre></td><td><pre><code>**( lock = *ref ) {
+};</code></pre></td><td><pre><code>|&| ( lock = *ref ) {
     ...   # critical section
 };
 </code></pre></td></tr>
 </table>
-<h2 id="lock">Capturing and locking references<a class="td-heading-self-link" href="#lock" aria-label="Heading self-link"></a></h2><p>Reference variables are declared with the attributes <code>@[reftype(&quot;shared&quot;)@]</code>/<code>@[reftype(&quot;weak&quot;)@]</code> and
-are transpiled into <code>trust::Shared</code>/<code>trust::Weak</code>; the take operator <code>*ref</code>/<code>*^ref</code> captures a reference
-(<code>lock</code>/<code>lock_const</code>) and returns a guarded access <code>trust::Locker&lt;T&gt;</code>. More about reference
+<h2 id="lock">Reference capture and locking<a class="td-heading-self-link" href="#lock" aria-label="Heading self-link"></a></h2><p>Reference variables are declared by the attributes <code>@[reftype(&quot;shared&quot;)@]</code>/<code>@[reftype(&quot;weak&quot;)@]</code> and
+translated to <code>std::shared_ptr</code>/<code>std::weak_ptr</code> (guarded ones — <code>trust::AccessShared</code>/<code>trust::Weak&lt;AccessShared&gt;</code>); the take operator <code>*ref</code>/<code>*^ref</code> captures the reference
+(<code>trust::lock</code>/<code>trust::lock_const</code>) and returns the guarded access <code>trust::Locker&lt;T&gt;</code>. More on reference
 types and the reference model — in <a href="/en/docs/safety/memory/">Memory management</a>.</p>
-<p><code>with</code> stores a list of <code>(lock, binding)</code> pairs and binds the captured references to names inside the body:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@with</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">lock</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">*</span><span style="color:#000">ref</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span>     <span style="color:#8f5902;font-style:italic"># capture-lock of the reference ref</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">...</span>                  <span style="color:#8f5902;font-style:italic"># critical section</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@else</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>         <span style="color:#8f5902;font-style:italic"># capture error (ref == nullptr) → else</span>
-</span></span></code></pre></div><ul>
-<li><code>with(lock = *ref)</code> — creates a temporary lock <code>auto __cap = ref.lock();</code>, the binding <code>lock</code>
-is automatically dereferenced to the value; calling <code>lock()</code> throws <code>IntMinus</code> on failure → the <code>else</code> branch.</li>
-<li><code>with(_ = *ref)</code> — capture of the reference for the whole body without binding the value.</li>
-<li><code>with(*ref)</code> — a temporary lock: it is released immediately, the body is executed without a lock.</li>
+<p><code>with</code> keeps a list of <code>(lock, binding)</code> pairs and binds the captured references to names inside the body:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">with(lock = *ref) {     # capture-and-lock the reference ref
+    ...     # critical section
+} else { 
+    ...     # capture failure (ref == nullptr) → else
+};         
+</code></pre><ul>
+<li><code>with(lock = *ref)</code> — creates a temporary lock <code>auto __cap = ref.lock();</code>, the binding <code>lock()</code>
+is dereferenced automatically into the value; calling <code>lock()</code> throws <code>Error</code> on failure → the <code>else</code> branch.</li>
+<li><code>with(_ = *ref)</code> — capture the reference for the whole body without binding the value.</li>
+<li><code>with(*ref)</code> — a temporary lock: released immediately, the body runs without the lock.</li>
+<li><code>with(s = *w)</code> for weak (<code>*w</code> — upgrade into an owning <code>shared</code>): the binding <code>s</code> is an owning <code>shared</code> reference
+held for the duration of the block.</li>
 <li>Binding a reference variable without <code>*</code>/<code>*^</code> (<code>with(v = ref)</code>) — a compiler warning.</li>
 </ul>
-<h2 id="raii">Automatic resource release (RAII)<a class="td-heading-self-link" href="#raii" aria-label="Heading self-link"></a></h2><p>Besides capturing references, the context manager allows allocating and releasing resources: when leaving
-the block the <a href="/en/docs/types/class/">object destructor</a> is called (for objects by value). The release
-occurs before entering the <code>else</code> branch, if there is one:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@with</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">name</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000">expr</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span>  <span style="color:#8f5902;font-style:italic"># RAII capture of values</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@else</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>           <span style="color:#8f5902;font-style:italic"># on an exception in the initializer expr</span>
-</span></span></code></pre></div><p>This guarantees the closing of files, the release of captured resources, etc., regardless of how
-the nested code finished (normally, by an interrupt or by an error).</p>
-<h2 id="implementation-status">Implementation status<a class="td-heading-self-link" href="#implementation-status" aria-label="Heading self-link"></a></h2><p>The forms <code>&amp;</code>/<code>&amp;?</code>/<code>&amp;&amp;</code>, the <code>__timeout__</code> parameter, inter-thread synchronization and the types <code>:Class</code>/<code>:Thread</code>
-are <strong>not implemented</strong> in the current version (see <a href="/en/docs/status/">Status</a>). Working: reference variables
-<code>@[reftype(...)]</code>, capture of references <code>with(...)</code> with the <code>else</code> branch and RAII capture of values <code>with(name=expr)</code>.</p>
+<h2 id="raii">Automatic resource release (RAII)<a class="td-heading-self-link" href="#raii" aria-label="Heading self-link"></a></h2><p>Besides capturing references, the context manager can allocate and release resources: when leaving the
+block the <a href="/en/docs/types/class/">object destructor</a> is called (for objects by value). Release
+happens before entering the <code>else</code> branch, if any:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">with(name = expr, ...) {  # RAII capture of values
+    ...
+} else { 
+    ...     # if an exception occurs in the initializer expr
+};           
+</code></pre><p>This guarantees closing files, releasing captured resources, etc. regardless of how
+the nested code finished (normally, by an exit or by an error).</p>
+<h2 id="finally">Cleanup after the body and <code>else</code> (<code>finally</code>)<a class="td-heading-self-link" href="#finally" aria-label="Heading self-link"></a></h2><p>The context manager accepts a <code>finally</code> branch (the base form is <code>--&gt; { ... }</code>), which
+runs <strong>after the body</strong> and <strong>after the <code>else</code> branch</strong>, before releasing the lock and the capture destructors:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">with(lock = *ref) {
+    ...         # critical section
+} else { 
+    ...         # capture failure
+} finally { 
+    ...         # cleanup runs on any outcome of the body/else
+};      
+</code></pre><ul>
+<li>Success: body → <code>finally</code> → capture destructors.</li>
+<li>Capture failure: <code>else</code> → <code>finally</code> (the bindings are already destroyed).</li>
+<li>An exception in the body: <code>finally</code> runs while the exception is in flight, then the exception is propagated out.</li>
+<li>The <code>finally</code> branch has its own scope and <strong>does not see the <code>with</code> bindings</strong> (it also runs on the
+capture-failure path, where the bindings no longer exist).</li>
+</ul>
 
 </div>
 
@@ -651,74 +852,142 @@ are <strong>not implemented</strong> in the current version (see <a href="/en/do
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-e99fd20174576bba4e3f2aa683575cf1">5 - Return, interrupts and error handling</h1>
+	<h1 id="pg-e99fd20174576bba4e3f2aa683575cf1">5 - Return, throwing and handling exceptions</h1>
     
-	<p>A sequence of commands (a <a href="/en/docs/syntax/#block">code block</a>) can be interrupted at any point by
-special interrupt statements. <em>TrustLang</em> uses two kinds of interrupts, which in
-meaning correspond to their notation:</p>
-<ul>
-<li><strong>&ldquo;positive&rdquo;</strong> interrupt <code>++</code> — return of a value/through-flow (analog of <code>return</code>);</li>
-<li><strong>&ldquo;negative&rdquo;</strong> interrupt <code>--</code> — error (analog of <code>throw</code>).</li>
-</ul>
-<p>An interrupt can return a value: <code>++ 'String' ++</code> — return a string, <code>-- err --</code> — &ldquo;throw&rdquo;
-an error (a rough analog of <code>throw err</code>). If no value is specified, the interrupt returns nothing
-(an empty value).</p>
-<h2 id="named">Named interrupts: local jump and return<a class="td-heading-self-link" href="#named" aria-label="Heading self-link"></a></h2><p>Named <a href="/en/docs/syntax/#block">code blocks</a> can act as local labels for control-flow
-transfer. If a namespace/block label is specified before the interrupt statement, such a
-<strong>named</strong> interrupt acts only for the specified block:</p>
-<ul>
-<li><code>block ++</code> — <strong>break</strong> by the label <code>block</code> (exit from the block);</li>
-<li><code>block -+</code> — <strong>continue</strong> by the label (jump to the first statement of the block).</li>
-</ul>
-<p>The same fragment — a named loop with an exit by label and a jump to the beginning of the block — in two
-forms:</p>
+	<p>A sequence of commands (a <a href="/en/docs/syntax/concept/#block">code block</a>) can be terminated early anywhere by
+<strong>control transfer</strong>. The kind is set by the symbol notation:</p>
 <table>
-<tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>outer {
-    @loop {
-        @break outer;     # break by label outer (like outer ++)
-        @continue outer;  # continue by label outer (like outer -+)
-    };
-};</code></pre></td><td><pre><code>outer {
-    [1] &lt;-&gt; {
-        outer ++;   # break by label outer
-        outer -+;   # continue by label outer
-    };
-};
-</code></pre></td></tr>
+	<thead>
+			<tr>
+					<th>Kind</th>
+					<th>Notation</th>
+					<th>C++ analogue</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>return by label</td>
+					<td><code>name %| value |%</code></td>
+					<td><code>return</code> / <code>co_return</code></td>
+			</tr>
+			<tr>
+					<td>exception (no label)</td>
+					<td><code>%| value |%</code></td>
+					<td><code>throw value();</code></td>
+			</tr>
+			<tr>
+					<td>rethrow</td>
+					<td><code>%|%</code></td>
+					<td><code>throw;</code></td>
+			</tr>
+			<tr>
+					<td>loop exit</td>
+					<td><code>|&gt;|</code></td>
+					<td><code>break</code> (forward, out of the loop)</td>
+			</tr>
+			<tr>
+					<td>to the loop start</td>
+					<td><code>|&lt;|</code></td>
+					<td><code>continue</code> (backward, to the start)</td>
+			</tr>
+	</tbody>
 </table>
-<p>The function body is a code block whose name matches the full name of the function. Therefore a &ldquo;positive&rdquo;
-interrupt by the function label returns the result from it (<code>func_name ++ value ++</code>); in DSL this
-corresponds to <code>@return</code>.</p>
-<h2 id="catch">Capturing interrupts (try/catch)<a class="td-heading-self-link" href="#catch" aria-label="Heading self-link"></a></h2><p>Unnamed interrupts can be &ldquo;caught&rdquo;. For capturing, code blocks with a special
-semantics are used, which wrap the body in <code>try/catch</code> by the interrupt class:</p>
+<p>The unified control-transfer operator is <code>%\| value \|%</code>: if a <strong>label name</strong> is given (a named code block or a function/method name),
+this generates the return operator. If no block label is given, a <strong>native</strong> C++ exception is thrown (<code>throw</code>).</p>
+<h2 id="named">Named transfer: local jump and return<a class="td-heading-self-link" href="#named" aria-label="Heading self-link"></a></h2><p>Named <a href="/en/docs/syntax/concept/#block">code blocks</a> can also act as local transfer-of-control labels:</p>
 <ul>
-<li><code>{+ ... +}</code> — captures positive interrupts (<code>IntPlus</code>);</li>
-<li><code>{- ... -}</code> — captures negative interrupts (<code>IntMinus</code>);</li>
-<li><code>{* ... *}</code> — captures both types (<code>IntAny</code>).</li>
+<li><code>block |&gt;|</code> — <strong>break</strong> by the label <code>block</code> (exit the block);</li>
+<li><code>block |&lt;|</code> — <strong>continue</strong> by the label (jump to the first statement of the block).</li>
 </ul>
-<p>Implementation status (important clarifications):</p>
+<p>The body of a function is also a named code block whose name matches the full function name. A &ldquo;return&rdquo; transfer by the
+function label returns the result from it (<code>func_name %| value |%</code>) and corresponds to the ordinary <code>return</code>.</p>
+<h2 id="model">Exception model<a class="td-heading-self-link" href="#model" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> exceptions are <strong>native C++ exceptions</strong>. The value is thrown &ldquo;as is&rdquo;,
+so its dynamic type and hierarchy are the C++ hierarchy. Three properties follow:</p>
 <ul>
-<li>an <strong>unnamed</strong> <code>++ value ++</code> <em>always</em> throws <code>IntPlus</code> (positive/through), and
-<code>-- err --</code> — <code>IntMinus</code> (error), regardless of the presence and depth of handlers;</li>
-<li>a <strong>named</strong> <code>func ++ value ++</code> — an ordinary <code>return</code> from the function (the label must be the current
-function or the global <code>::</code>);</li>
-<li>an uncaught class is propagated through; a through <code>++</code> passes through function calls up to
-the nearest <code>{+}</code>/<code>{*}</code>;</li>
-<li>capturing a value (for example, via <code>match</code>) is not yet implemented — a captured interrupt
-is absorbed.</li>
+<li><strong>trust in C++</strong>: an exception thrown by native C++ code is caught by a TrustLang <code>try</code>/<code>catch</code>
+block; an exception thrown from TrustLang is caught by an ordinary C++ <code>catch(...)</code> in the same type;</li>
+<li><strong>inheritance</strong>: a <code>catch</code> by a base type catches subtypes, so catch branches are ordered from derived type to base type;</li>
+<li><strong>no wrappers</strong>: a rethrow (<code>throw;</code>) does not wrap the exception and the original C++ type goes out.</li>
 </ul>
-<h2 id="error-handling">Error handling<a class="td-heading-self-link" href="#error-handling" aria-label="Heading self-link"></a></h2><p>The &ldquo;negative&rdquo; interrupt is used to return an error only conventionally — both kinds of interrupts
-are equivalent. Joint processing of a captured value in the classic try/catch style —
-through capture blocks (<code>{*}</code>, <code>{-}</code>, <code>{+}</code>) and the <a href="/en/docs/operators/flow/">expression evaluation</a> operator — is <strong>not yet
-implemented</strong>: a captured interrupt is absorbed (see <a href="/en/docs/status/">Status</a>).</p>
-<h2 id="see-also">See also<a class="td-heading-self-link" href="#see-also" aria-label="Heading self-link"></a></h2><ul>
-<li><a href="/en/docs/operators/with/">Context manager <code>with</code></a> — RAII and resource release when leaving a block.</li>
-<li><a href="../operators/concurrency/">Multithreading and asynchrony</a> — planned coroutine interrupts
-(<code>@co_yield</code>/<code>@co_await</code>/<code>@co_return</code> are not implemented).</li>
-<li>DSL equivalents (<code>@return</code>, <code>@break</code>, <code>@continue</code>) — <a href="/en/docs/syntax/macros/">Keyword syntax (DSL)</a>.</li>
-</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
 
+MyErr ::= :Error {
+    errCode: Int32 := 0;
+    MyErr(c: Int32) := { errCode = c; };
+};
+
+fail(): Int32 := {
+    throw MyErr(42);           # (DSL) same as `%| MyErr(42) |%`
+};
+
+@main(): Int32 := {
+    try {
+        fail();
+    } catch(e: MyErr) {
+        @print(&#34;caught {}\n&#34;, e.errCode);
+    };
+    return 0;
+};
+</code></pre><h2 id="catch">Catching exceptions (try/catch)<a class="td-heading-self-link" href="#catch" aria-label="Heading self-link"></a></h2><p>Thrown exceptions are caught by the <code>{| ... |}</code> block, which wraps the body in native <code>try/catch</code>:
+Catch branches are given by the <code>catch</code> construct:</p>
+<ul>
+<li><code>catch(:T)</code> — catch by type without binding;</li>
+<li><code>catch(e:T)</code> — catch binding the value as the local variable <code>e</code>;</li>
+<li><code>catch(_)</code> / <code>catch(...)</code> — catch any exception not caught earlier.</li>
+</ul>
+<p>A catch by a base type catches subtypes (C++ inheritance), so branches go from the derived
+type to the base type, and <code>catch(_)</code>/<code>catch(...)</code> is placed last:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+
+@main(): Int32 := {
+    try {
+        throw :Error(&#34;boom&#34;, 7);
+    } catch(e:Error) {
+        @print(&#34;{} ({})\n&#34;, e.message(), e.code());
+    } catch(e:Exception) {
+        @print(&#34;{}\n&#34;, e.what());
+    } catch(_) {
+        @print(&#34;other\n&#34;);
+    } else {
+        @print(&#34;else\n&#34;);
+    };
+    return 0;
+};
+</code></pre><p>In DSL form this looks familiar: <code>try { ... } catch(e:Error) { ... } catch(_) { ... } else { ... };</code>.</p>
+<h3 id="native-throw">Throwing a native exception from TrustLang<a class="td-heading-self-link" href="#native-throw" aria-label="Heading self-link"></a></h3><p><code>throw</code> with a native exception type produces an ordinary C++ <code>throw</code>; it is visible both from TrustLang and from external C++ code:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">
+\std();
+\\stdcpp\stdexcept();
+
+fail(n: Int32): Int32 := {
+    if (n &lt; 0) { throw std::runtime_error(&#34;negative&#34;); };
+    return n;
+};
+</code></pre><p>The generated C++ contains <code>throw std::runtime_error(&quot;negative&quot;)</code>, so an external C++
+<code>catch (const std::exception&amp; e)</code> catches it in the original type.</p>
+<h2 id="finally">The <code>finally</code> block<a class="td-heading-self-link" href="#finally" aria-label="Heading self-link"></a></h2><p>After <code>try</code>/<code>catch</code>/<code>else</code> a <code>finally</code> block can be given, which runs on <strong>any</strong> exit from the
+try construct — normal, by <code>return</code>, by <code>throw</code> or by a named jump. In the base syntax the
+marker is <code>--&gt;</code> <strong>after</strong> the block; the DSL form is <code>finally { ... }</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:Error) { B } finally { C };
+try { A } finally { C };
+</code></pre><p>In the body of <code>finally</code> <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> are forbidden: an RAII guard cannot correctly perform
+an outer jump, and an exception from a destructor during an active exception leads to <code>std::terminate</code>.</p>
+<h2 id="safety">Runtime errors, <code>@assert</code>/<code>@verify</code> and <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Runtime safety checks (signed integer overflow, division by zero, container
+bounds, <code>nullptr</code>, an expired <code>weak</code>/an empty <code>shared</code>) throw <code>trust::Error</code> and <strong>are caught</strong> by
+<code>catch(e:Error)</code> (and also <code>catch(:std::runtime_error)</code> / <code>catch(:Exception)</code> / <code>catch(_)</code>):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+
+@main(): Int32 := {
+    v: Int32 := 200;
+    try {
+        c: Char := :Char(v);       # narrowing out of range -&gt; trust::Error
+        @print(&#34;unexpected {}\n&#34;, :Int32(c));
+    } catch(e: Error) {
+        @print(&#34;caught: {}\n&#34;, e.message());
+    };
+    return 0;
+};
+</code></pre>
 </div>
 
 

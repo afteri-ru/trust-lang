@@ -19,33 +19,37 @@
 <link rel="icon" type="image/png" href="/favicons/android-144x144.png" sizes="144x144">
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
-<title>Ranges, arrays and tensors | TrustLang</title>
-<meta name="description" content="Ranges, arrays and (in perspective) tensors are container (collection) types for working with sequences and multidimensional data.
-Ranges (:Range)A range is a type, an approximate analog of a “generator” in Python: it alternately yields elements in a given interval with a given step. In the text, a range is specified by two or three elements separated by two dots: 1..5 — from one to five with the default step 1; the step is specified by the third element: 0..10..2. As the boundaries and the step, not only literals but also variables and rational numbers can be used: 0.1..$stop..0.1 — from 0.1 to $stop with step 0.1; 0..100:Rational — a range of rational numbers.">
-<meta property="og:url" content="https://trust-lang.net/en/docs/types/containers/">
+<title>Optional values (`Optional&lt;T&gt;`) | TrustLang</title>
+<meta name="description" content="Optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header).
+Declaration syntaxThe ? marker is placed after the name, before :/:=:
+x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty optional x? := 5; # the type is inferred from the initializer, then wrapped field? : Int32 := _; # optional field f(a? : Int32): Int32; # parameter of type std::optional&lt;int32_t&gt; The equivalent explicit notation is the public attribute @[optional@] (like @[const@] for ^):">
+<meta property="og:url" content="https://trust-lang.net/en/docs/types/optional/">
 	<meta property="og:site_name" content="TrustLang">
-	<meta property="og:title" content="Ranges, arrays and tensors">
-	<meta property="og:description" content="Ranges, arrays and (in perspective) tensors are container (collection) types for working with sequences and multidimensional data.
-Ranges (:Range)A range is a type, an approximate analog of a “generator” in Python: it alternately yields elements in a given interval with a given step. In the text, a range is specified by two or three elements separated by two dots: 1..5 — from one to five with the default step 1; the step is specified by the third element: 0..10..2. As the boundaries and the step, not only literals but also variables and rational numbers can be used: 0.1..$stop..0.1 — from 0.1 to $stop with step 0.1; 0..100:Rational — a range of rational numbers.">
+	<meta property="og:title" content="Optional values (`Optional`)">
+	<meta property="og:description" content="Optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header).
+Declaration syntaxThe ? marker is placed after the name, before :/:=:
+x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty optional x? := 5; # the type is inferred from the initializer, then wrapped field? : Int32 := _; # optional field f(a? : Int32): Int32; # parameter of type std::optional&lt;int32_t&gt; The equivalent explicit notation is the public attribute @[optional@] (like @[const@] for ^):">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Types">
-		<meta property="article:tag" content="Collections">
+		<meta property="article:tag" content="Optional">
 
-	<meta itemprop="name" content="Ranges, arrays and tensors">
-	<meta itemprop="description" content="Ranges, arrays and (in perspective) tensors are container (collection) types for working with sequences and multidimensional data.
-Ranges (:Range)A range is a type, an approximate analog of a “generator” in Python: it alternately yields elements in a given interval with a given step. In the text, a range is specified by two or three elements separated by two dots: 1..5 — from one to five with the default step 1; the step is specified by the third element: 0..10..2. As the boundaries and the step, not only literals but also variables and rational numbers can be used: 0.1..$stop..0.1 — from 0.1 to $stop with step 0.1; 0..100:Rational — a range of rational numbers.">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="409">
-	<meta itemprop="keywords" content="Types,Collections">
+	<meta itemprop="name" content="Optional values (`Optional`)">
+	<meta itemprop="description" content="Optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header).
+Declaration syntaxThe ? marker is placed after the name, before :/:=:
+x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty optional x? := 5; # the type is inferred from the initializer, then wrapped field? : Int32 := _; # optional field f(a? : Int32): Int32; # parameter of type std::optional&lt;int32_t&gt; The equivalent explicit notation is the public attribute @[optional@] (like @[const@] for ^):">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="653">
+	<meta itemprop="keywords" content="Types,Optional">
 	<meta name="twitter:card" content="summary">
-	<meta name="twitter:title" content="Ranges, arrays and tensors">
-	<meta name="twitter:description" content="Ranges, arrays and (in perspective) tensors are container (collection) types for working with sequences and multidimensional data.
-Ranges (:Range)A range is a type, an approximate analog of a “generator” in Python: it alternately yields elements in a given interval with a given step. In the text, a range is specified by two or three elements separated by two dots: 1..5 — from one to five with the default step 1; the step is specified by the third element: 0..10..2. As the boundaries and the step, not only literals but also variables and rational numbers can be used: 0.1..$stop..0.1 — from 0.1 to $stop with step 0.1; 0..100:Rational — a range of rational numbers.">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:title" content="Optional values (`Optional`)">
+	<meta name="twitter:description" content="Optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header).
+Declaration syntaxThe ? marker is placed after the name, before :/:=:
+x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty optional x? := 5; # the type is inferred from the initializer, then wrapped field? : Int32 := _; # optional field f(a? : Int32): Int32; # parameter of type std::optional&lt;int32_t&gt; The equivalent explicit notation is the public attribute @[optional@] (like @[const@] for ^):">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -79,7 +83,7 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
         <div class="dropdown">
   <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">English</a>
   <ul class="dropdown-menu">
-    <li><a class="dropdown-item" href="/ru/docs/types/containers/">Русский</a></li>
+    <li><a class="dropdown-item" href="/ru/docs/types/optional/">Русский</a></li>
     </ul>
 </div></li>
       </ul>
@@ -94,7 +98,7 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -118,7 +122,7 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -131,7 +135,7 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
       <div class="dropdown">
   <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">English</a>
   <ul class="dropdown-menu">
-    <li><a class="dropdown-item" href="/ru/docs/types/containers/">Русский</a></li>
+    <li><a class="dropdown-item" href="/ru/docs/types/optional/">Русский</a></li>
     </ul>
 </div>
     </div>
@@ -150,11 +154,19 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxnaming-li">
   <input type="checkbox" id="m-endocssyntaxnaming-check"/>
-  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming of objects</span></a></label>
+  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming objects</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxcomments-li">
+  <input type="checkbox" id="m-endocssyntaxcomments-check"/>
+  <label for="m-endocssyntaxcomments-check"><a href="/en/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxcomments"><span class="">Comments and documentation</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxmacros-li">
   <input type="checkbox" id="m-endocssyntaxmacros-check"/>
   <label for="m-endocssyntaxmacros-check"><a href="/en/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxmacros"><span class="">Macros and DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxreflection-li">
+  <input type="checkbox" id="m-endocssyntaxreflection-check"/>
+  <label for="m-endocssyntaxreflection-check"><a href="/en/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxreflection"><span class="">Compiler builtins and reflection</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxhierarchy-li">
   <input type="checkbox" id="m-endocssyntaxhierarchy-check"/>
@@ -185,19 +197,27 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesclass-li">
   <input type="checkbox" id="m-endocstypesclass-check"/>
-  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes</span></a></label>
+  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes and structures</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesfuncs-li">
   <input type="checkbox" id="m-endocstypesfuncs-check"/>
   <label for="m-endocstypesfuncs-check"><a href="/en/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesfuncs"><span class="">Functions</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesconstraints-li">
+  <input type="checkbox" id="m-endocstypesconstraints-check"/>
+  <label for="m-endocstypesconstraints-check"><a href="/en/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesconstraints"><span class="">Type operations</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesnative-li">
   <input type="checkbox" id="m-endocstypesnative-check"/>
-  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types</span></a></label>
+  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types and C&#43;&#43; integration</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-endocstypescontainers-li">
-  <input type="checkbox" id="m-endocstypescontainers-check" checked/>
-  <label for="m-endocstypescontainers-check"><a href="/en/docs/types/containers/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-endocstypescontainers"><span class="td-sidebar-nav-active-item">Ranges, arrays and tensors</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-endocstypesoptional-li">
+  <input type="checkbox" id="m-endocstypesoptional-check" checked/>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="td-sidebar-nav-active-item">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
+  <input type="checkbox" id="m-endocstypesgenerics-check"/>
+  <label for="m-endocstypesgenerics-check"><a href="/en/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesgenerics"><span class="">Generic programming</span></a></label>
   
 </li>
   </ul>
@@ -208,7 +228,7 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
   <ul class="ul-2 foldable">
     <li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorscreate-li">
   <input type="checkbox" id="m-endocsoperatorscreate-check"/>
-  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Creating objects and assignment</span></a></label>
+  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Object creation and assignment</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorsoperators-li">
   <input type="checkbox" id="m-endocsoperatorsoperators-check"/>
@@ -224,7 +244,7 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorserrors-li">
   <input type="checkbox" id="m-endocsoperatorserrors-check"/>
-  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, interrupts and error handling</span></a></label>
+  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, throwing and handling exceptions</span></a></label>
   
 </li>
   </ul>
@@ -241,15 +261,15 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
   <input type="checkbox" id="m-endocssafetystack_check-check"/>
   <label for="m-endocssafetystack_check-check"><a href="/en/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetystack_check"><span class="">Stack overflow protection (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssafetydependent-li">
+  <input type="checkbox" id="m-endocssafetydependent-check"/>
+  <label for="m-endocssafetydependent-check"><a href="/en/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetydependent"><span class="">Pointer invalidation</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssandbox-li">
   <input type="checkbox" id="m-endocssandbox-check"/>
   <label for="m-endocssandbox-check"><a href="/en/docs/sandbox/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssandbox"><span class="">Playground</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsstatus-li">
-  <input type="checkbox" id="m-endocsstatus-check"/>
-  <label for="m-endocsstatus-check"><a href="/en/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsstatus"><span class="">Status and plans</span></a></label>
   
 </li>
   </ul>
@@ -268,12 +288,16 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#ranges-range">Ranges (:Range)</a></li>
-    <li><a href="#arrays-array">Arrays (:Array)</a></li>
-    <li><a href="#tensors-tensor">Tensors (:Tensor)</a></li>
-    <li><a href="#indexing">Indexing</a></li>
-    <li><a href="#iterating-over-collections">Iterating over collections</a></li>
-    <li><a href="#links">Links</a></li>
+    <li><a href="#declaration">Declaration syntax</a>
+      <ul>
+        <li><a href="#deferred-inference">Deferred inference</a></li>
+      </ul>
+    </li>
+    <li><a href="#explicit-type">Explicit type <code>Optional&lt;T&gt;</code></a></li>
+    <li><a href="#arity">Arity and compatibility</a></li>
+    <li><a href="#access">Accessing the value</a></li>
+    <li><a href="#references">References and <code>_</code></a></li>
+    <li><a href="#typescript">Difference from TypeScript</a></li>
   </ul>
 </nav>
       </div>
@@ -284,17 +308,20 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -303,10 +330,12 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -314,19 +343,20 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -334,15 +364,6 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>The site sections are under development.</strong></p>
-  <p>The materials may be incomplete or contain errors.
-  The site content will be synchronized with the implementation in the next release,
-  while the current version (0.6.0) is intended for syntax prototyping and for creating the <a href="/en/playground/">playground</a>.</p>
-</div>
-
-
 
             
   
@@ -354,57 +375,89 @@ Ranges (:Range)A range is a type, an approximate analog of a “generator” in 
   <li class="breadcrumb-item">
     <a href="/en/docs/types/">Data types</a></li>
   <li class="breadcrumb-item active" aria-current="page">
-    Ranges, arrays and tensors</li>
+    Optional values (`Optional&lt;T&gt;`)</li>
   </ol>
 </nav>
 <div class="td-content">
-	<h1>Ranges, arrays and tensors</h1>
+	<h1>Optional values (`Optional&lt;T&gt;`)</h1>
 	
 	<header class="article-meta">
 		<div class="taxonomy taxonomy-terms-article taxo-tags">
   <h5 class="taxonomy-title">Tags:</h5>
   <ul class="taxonomy-terms">
     <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span></a></li>
-    <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span></a></li>
+    <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span></a></li>
     </ul>
 </div>
 
   </header>
-	<p>Ranges, arrays and (in perspective) tensors are container (collection) types for working with
-sequences and multidimensional data.</p>
-<h2 id="ranges-range">Ranges (:Range)<a class="td-heading-self-link" href="#ranges-range" aria-label="Heading self-link"></a></h2><p>A range is a type, an approximate analog of a &ldquo;generator&rdquo; in Python: it alternately yields elements in a given
-interval with a given step. In the text, a range is specified by two or three elements separated by two dots:
-<code>1..5</code> — from one to five with the default step 1; the step is specified by the third element: <code>0..10..2</code>.
-As the boundaries and the step, not only literals but also variables and rational
-numbers can be used: <code>0.1..$stop..0.1</code> — from 0.1 to <code>$stop</code> with step 0.1; <code>0..100:Rational</code> — a range of rational numbers.</p>
-<h2 id="arrays-array">Arrays (:Array)<a class="td-heading-self-link" href="#arrays-array" aria-label="Heading self-link"></a></h2><p>One-dimensional arrays are supported by the literals <code>[1, 2, 3,]</code> (→ <code>std::vector&lt;Elem&gt;</code>), the constructor
-<code>:Array(...)</code>, access by index <code>a[i]</code> and array methods (<code>count</code>, <code>at</code>, <code>first</code>, <code>push_back</code>, &hellip;).
-Variables with an array type can be created both by value and as reference variables.</p>
-<p>The remaining positions of the array can be filled in with the operator <code>... expr ...</code> (as the last element) —
-the size is taken from the sized target type: <code>v:Int32[10] := [2, 3, ... 42 ...,];</code> (see
-<a href="/en/docs/operators/create/">Creating values: filling tensors</a>).</p>
-<h2 id="tensors-tensor">Tensors (:Tensor)<a class="td-heading-self-link" href="#tensors-tensor" aria-label="Heading self-link"></a></h2><p>Tensors are multidimensional arrays (based on LibTorch). In the current version <strong>multidimensional arrays and full-fledged
-tensors are not implemented</strong> (see <a href="/en/docs/status/">Status</a>) — the one-dimensional <code>:Array</code> and the type <code>:Range</code> are implemented.</p>
-<h2 id="indexing">Indexing<a class="td-heading-self-link" href="#indexing" aria-label="Heading self-link"></a></h2><p>Access to the elements of an array is performed by an integer index starting at 0:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">a</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">[</span><span style="color:#0000cf;font-weight:bold">10</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">20</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">30</span><span style="color:#000;font-weight:bold">,];</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">x</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">a</span><span style="color:#000;font-weight:bold">[</span><span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">];</span>   <span style="color:#8f5902;font-style:italic"># 10</span>
-</span></span></code></pre></div><p>Negative indices (as in Python) are <strong>not supported</strong>: the reference <code>a[-1]</code> throws a runtime exception.
-Ranges in the index (<code>a[1..3]</code>), <code>:None</code> values and the ellipsis <code>...</code> in the index are also not yet implemented.</p>
-<h2 id="iterating-over-collections">Iterating over collections<a class="td-heading-self-link" href="#iterating-over-collections" aria-label="Heading self-link"></a></h2><p>Iterating over the elements of an array, range or dictionary is performed by the loop <code>@while(collection)</code> with
-destructuring of the current element (a ready example — in the
-<a href="/en/playground/?file=foreach">playground</a>; more — <a href="/en/docs/operators/flow/">Loops</a>).</p>
-<p>The standard library provides the iterator type <code>Iterator&lt;T&gt;</code> — a class marked with <code>@[borrowed]</code>.
-It maps onto C++ <code>trust::AnyIterator&lt;T&gt;</code> (an erased unified cursor) and is available without explicit
-import (loaded by the prelude; disabled by <code>--no-stdlib</code>). Any variable of the type <code>Iterator&lt;T&gt;</code>
-is automatically dependent on the source object: use after mutation of the source —
-the diagnostic <code>-Wborrowed</code> (see <a href="../safety/invalidation/">Control of reference invalidation</a>). The attribute
-is inherited by derived types (<code>Iterator&lt;Int32&gt;</code> and others).</p>
-<h2 id="links">Links<a class="td-heading-self-link" href="#links" aria-label="Heading self-link"></a></h2><ul>
-<li><a href="/en/docs/types/numbers/">Numbers and tensors</a></li>
-<li><a href="/en/docs/types/dicts/">Dictionaries and sets</a></li>
-<li><a href="type_system/">Type conversion</a></li>
-<li><a href="type_system/">Type system</a></li>
+	<p><code>Optional&lt;T&gt;</code> is a value that may be absent. In C++ it maps to
+<code>std::optional&lt;T&gt;</code> (the <code>&lt;optional&gt;</code> header).</p>
+<h2 id="declaration">Declaration syntax<a class="td-heading-self-link" href="#declaration" aria-label="Heading self-link"></a></h2><p>The <code>?</code> marker is placed <strong>after the name</strong>, before <code>:</code>/<code>:=</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;          # std::optional&lt;int32_t&gt; x = 5;
+x? : Int32 := _;          # empty optional
+x? := 5;                  # the type is inferred from the initializer, then wrapped
+field? : Int32 := _;      # optional field
+f(a? : Int32): Int32;     # parameter of type std::optional&lt;int32_t&gt;
+</code></pre><p>The equivalent explicit notation is the public attribute <code>@[optional@]</code> (like <code>@[const@]</code> for <code>^</code>):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@[optional@] x : Int32 := 5;      # same as `x? : Int32 := 5`
+f(@[optional@] a : Int32): Int32; # parameter `a? : Int32`
+</code></pre><p>The <code>optional</code> attribute (and the <code>?</code> marker) is allowed only on a variable/field declaration or a function
+parameter. In other positions (call argument, dictionary/enum/variant element, destructuring target,
+type, function/class) it is an explicit error.</p>
+<h3 id="deferred-inference">Deferred inference<a class="td-heading-self-link" href="#deferred-inference" aria-label="Heading self-link"></a></h3><p><code>x? := _;</code> — a local optional variable with deferred inference of the inner type:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">x? := _;
+x = 5;                    # the inner type is inferred as the type of 5; the result is Optional&lt;T&gt;
+</code></pre><p>If the type is never inferred — the error &ldquo;cannot infer type&rdquo; when leaving the scope. At module
+level <code>x? := _;</code> requires an explicit type, like <code>x := _;</code>.</p>
+<p><code>x? := someOptional;</code> is an error: it is ambiguous whether <code>Optional&lt;U&gt;</code> or
+<code>Optional&lt;Optional&lt;U&gt;&gt;</code> is meant. Use an explicit type or <code>x := someOptional;</code>.</p>
+<h2 id="explicit-type">Explicit type <code>Optional&lt;T&gt;</code><a class="td-heading-self-link" href="#explicit-type" aria-label="Heading self-link"></a></h2><p>In type positions (return, alias, cast, nesting) an explicit constructor is used:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
+n : Optional&lt;Optional&lt;Int32&gt;&gt; := _;   # nesting only explicitly
+</code></pre><p>No <code>??</code>/<code>???</code>: the <code>?</code> sugar is exactly one level.</p>
+<h2 id="arity">Arity and compatibility<a class="td-heading-self-link" href="#arity" aria-label="Heading self-link"></a></h2><ul>
+<li><code>Optional&lt;T&gt;</code> has exactly one type argument; <code>Optional&lt;T, U&gt;</code> is an error.</li>
+<li><code>Optional&lt;T&gt; ← value</code> is allowed if <code>value</code> is compatible with <code>T</code>.</li>
+<li><code>T ← Optional&lt;T&gt;</code> is forbidden: explicit access to the value is required.</li>
+<li><code>Optional&lt;T&gt; ← Optional&lt;U&gt;</code> is allowed only when <code>T == U</code>.</li>
 </ul>
+<h2 id="access">Accessing the value<a class="td-heading-self-link" href="#access" aria-label="Heading self-link"></a></h2><p>The value is extracted <strong>explicitly</strong>; there is no implicit (flow) narrowing and no implicit logical use:</p>
+<ul>
+<li><code>*opt</code> — checked unwrapping: empty (<code>_</code>) → an exception (fail-closed, not UB); equivalent to
+<code>opt.value()</code>. For reading from a const <code>Optional</code> the result is <code>const T&amp;</code>.</li>
+<li><code>opt.has_value()</code> — presence check (Bool); <code>opt.value()</code> — unwrapping (empty → exception);
+<code>opt.value_or(def)</code> — the value or the replacement <code>def</code>.</li>
+<li><code>if (opt)</code> (a bare <code>Optional</code> as a condition) is an <strong>error</strong>: presence is checked explicitly — <code>if (!!opt)</code>,
+<code>if (opt.has_value())</code> or <code>if (:Bool(opt))</code> (see <a href="/en/docs/operators/flow/">Conditions and loops</a>).</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">o : Optional&lt;Int32&gt; := 5;
+if (o.has_value()) {      # or if (!!o)
+    v := *o;              # checked unwrapping (empty would be an exception)
+    @print(&#34;{}\n&#34;, v);    # 5
+};
+</code></pre><h2 id="references">References and <code>_</code><a class="td-heading-self-link" href="#references" aria-label="Heading self-link"></a></h2><p>The reference kind is applied <strong>before</strong> the optional wrapper:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* x? := 5;              # Optional&lt;shared&lt;T&gt;&gt;
+x? : &amp;*Int32 := 5;       # the same, explicit
+Optional&lt;&amp;*Int32&gt;        # short reference form in a type argument (without the attribute)
+</code></pre><p><code>x = _;</code> for an optional target means resetting to the empty value (<code>std::nullopt</code>).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;
+x = _;                   # x = std::nullopt
+</code></pre><p><code>_</code> is a full-fledged none literal in contextual positions: its admissibility is determined by the target
+type (initialization/assignment/<code>return</code>/call argument/literal element):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
+x : Optional&lt;Int32&gt; := _;        # std::nullopt
+f(a : Optional&lt;Int32&gt;): Void;
+f(_);                            # an empty optional as an argument
+h(): Optional&lt;Int32&gt; := { return _; };
+xs : Vector&lt;Optional&lt;Int32&gt;&gt; := [1, _ ,];   # contextual wrapping of literal elements
+</code></pre><p>For non-wrapper targets (for example <code>Int32</code>) <code>_</code> is a compilation error with a diagnostic about the target type.
+The same rule applies to <code>shared</code>/<code>weak</code>/<code>unique</code> (<code>return _;</code> and the <code>_</code> argument give an empty
+wrapper rather than <code>return;</code>/invalid C++).</p>
+<h2 id="typescript">Difference from TypeScript<a class="td-heading-self-link" href="#typescript" aria-label="Heading self-link"></a></h2><p>In TypeScript <code>x?: T</code> is <code>T | undefined</code>, and union types are flattened: there is no separate
+<code>Option&lt;Option&lt;T&gt;&gt;</code>. In TrustLang the target type is <code>std::optional&lt;T&gt;</code>, which <strong>does not
+flatten</strong>. Therefore nesting is expressed only by an explicit <code>Optional&lt;Optional&lt;T&gt;&gt;</code>, and
+the arity of <code>Optional</code> is always 1.</p>
 
 	
 </div>

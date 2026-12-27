@@ -30,14 +30,14 @@
 
 	<meta itemprop="name" content="Выражения и инструкции">
 	<meta itemprop="description" content="Операторы, выражения и управляющие конструкции TrustLang">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
+	<meta itemprop="dateModified" content="2026-12-24T01:32:48+03:00">
 	<meta itemprop="wordCount" content="57">
 	<meta itemprop="keywords" content="Operators,Control-Flow">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Выражения и инструкции">
 	<meta name="twitter:description" content="Операторы, выражения и управляющие конструкции TrustLang">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -62,7 +62,7 @@
         <a class="nav-link active" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link" href="/ru/blog/"><span>Статьи</span></a>
@@ -86,7 +86,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -165,7 +165,7 @@
     
     
 	
-<li>5: <a href="#pg-e99fd20174576bba4e3f2aa683575cf1">Возврат, прерывания и обработка ошибок</a></li>
+<li>5: <a href="#pg-e99fd20174576bba4e3f2aa683575cf1">Возврат, возбуждение и обработка исключений</a></li>
 
 
     
@@ -180,7 +180,7 @@
 заключается в блок кода <code>{ ... }</code>. Базовые правила блоков и выражений описаны в
 <a href="/ru/docs/syntax/">Синтаксисе</a>.</p>
 <p>Обработка аварийных ситуаций и гарантии освобождения ресурсов связаны с моделью
-<a href="/ru/docs/safety/memory/">Памяти</a>, а операторы типизации — с <a href="../types/type_system/">Системой типов</a>.</p>
+<a href="/ru/docs/safety/memory/">Памяти</a>, а операторы типизации — с <a href="/ru/docs/types/concept/">Системой типов</a>.</p>
 
 </div>
 </div>
@@ -207,42 +207,135 @@
 	<!--
 ##### Область видимости объекта != время жизни объекта {#important}
 У объекта *имя* есть всегда, даже тогда, когда сам объект физически еще не создан.
-Область видимости *имени* определяется его расположением в программном коде (блок кода, пространство имен, модуль и т.д.).
+Область видимости *имени* определяется его расположением в программном коде (блок кода, пространство имён, файл и т.д.).
 Объект может существовать, но быть не доступен из текущей области видимости, например, перекрыт другим объектом с таким же именем.
 
 Время жизни локального/автоматического (т.е. временного) объекта всегда ограничено областью видимости текущего блока кода,
-а время жизни статического объекта ограничено временем жизни модуля, в котором он определен или временем жизни программы, если объект глобальный.
-Но *инициализация начального занчения статического объекта* происходит в соответствии с выполняемым программным кодом,
+а время жизни статического объекта ограничено временем жизни файла, в котором он определён или временем жизни программы, если объект глобальный.
+Но *инициализация начального значения статического объекта* происходит в соответствии с выполняемым программным кодом,
 (т.е. при выполнении кода с оператором создания статического объекта).
 -->
-<h3 id="create">Создание объектов<a class="td-heading-self-link" href="#create" aria-label="Heading self-link"></a></h3><p>Для создания объектов в TrustLang используется несколько операторов:</p>
+<h3 id="create">Создание объектов<a class="td-heading-self-link" href="#create" aria-label="Heading self-link"></a></h3><p>Для создания объектов в <em>TrustLang</em> используется несколько операторов:</p>
 <ul>
-<li>
-<p>&ldquo;<strong>:=</strong>&rdquo; — создаёт или присваивает значение <strong>переменной/функции</strong> (объекту по значению).
-Если объекта с таким именем ещё нет, он создаётся; иначе значение переприсваивается.
-Пример: <code>x := 5;</code>, <code>hello(str) := { ... };</code>.</p>
-</li>
-<li>
-<p>&ldquo;<strong>::=</strong>&rdquo; — объявление <strong>типа</strong> (алиаса или типизированного типа), например <code>MyInt ::= :Int32;</code>,
-<code>Status ::= (OK=0, ERROR=1, BUSY=2,):Enum;</code>. Применять &ldquo;<strong>::=</strong>&rdquo; для создания
-значений/функций нельзя — компилятор сообщает: <em>&ldquo;cannot assign a type &hellip; to a value variable; use &lsquo;::=&rsquo; to declare a type alias&rdquo;</em>.</p>
-<p>Также через <code>::=</code> объявляется <strong>предварительное (forward) объявление нативного класса</strong>:
-<code>String ::= %std::string { %size(): UInt64 := ...; };</code> — RHS — имя класса (native — с ведущим <code>%</code>),
-тело <code>{ ... }</code> — члены-интерфейс (методы/поля/конструкторы), каждый <code>:= ...</code> (без тела). Конструирование
-объекта — вызов имени класса: <code>s: String := String('hello');</code> → <code>std::string(&quot;hello&quot;)</code>. Подробнее —
-<a href="/ru/docs/types/native/">Нативные типы</a>.</p>
-</li>
+<li>&ldquo;<strong>:=</strong>&rdquo; — создаёт <strong>объект</strong> (переменную или функцию) в текущей области видимости.</li>
+<li>&ldquo;<strong>::=</strong>&rdquo; — создание нового <strong>типа</strong> в текущей области видимости.</li>
+<li>&ldquo;<strong>:-</strong>&rdquo; — объявление алиаса для существующего <strong>объекта</strong>.</li>
+<li>&ldquo;<strong>::-</strong>&rdquo; — объявление алиаса существующего <strong>типа</strong>.</li>
 </ul>
-<p>Операторы &ldquo;<strong>::-</strong>&rdquo; и &ldquo;<strong>:-</strong>&rdquo; в текущей версии не реализованы; ранее они предназначались
-для чистых функций и значений, вычисляемых на этапе компиляции.</p>
+<h3 id="declaration-vs-alias">Объявление, определение и алиас<a class="td-heading-self-link" href="#declaration-vs-alias" aria-label="Heading self-link"></a></h3><table>
+	<thead>
+			<tr>
+					<th>Форма</th>
+					<th>Что создаёт</th>
+					<th>Тип</th>
+					<th>Значение / тело</th>
+					<th>C++-сущность</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>x:Type := expr;</code></td>
+					<td>объект <code>x</code> типа <code>Type</code></td>
+					<td><code>Type</code></td>
+					<td><strong>начальное значение <code>expr</code></strong></td>
+					<td>определение переменной</td>
+			</tr>
+			<tr>
+					<td><code>x := expr;</code></td>
+					<td>переменная с автоматическим выводом типа</td>
+					<td>выведенный (напр. <code>Int8</code> для <code>5</code>)</td>
+					<td>начальное значение <code>expr</code></td>
+					<td>определение переменной</td>
+			</tr>
+			<tr>
+					<td><code>x:Type := ...;</code></td>
+					<td>предварительное объявление <code>x</code> + тип</td>
+					<td><code>Type</code></td>
+					<td>без значения и места хранения</td>
+					<td><code>extern</code>-декларация</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := { … };</code></td>
+					<td>функцию</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>тело</td>
+					<td>определение функции</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := ...;</code></td>
+					<td>функцию</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>без определения</td>
+					<td>прототип</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := g ...;</code></td>
+					<td>функцию (своя идентичность)</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>реализация — у trust-цели</td>
+					<td>тело по цели</td>
+			</tr>
+			<tr>
+					<td><code>f(x:Float64):Float64 := %std::sqrt...;</code></td>
+					<td>trust-имя функции</td>
+					<td><code>(Float64):Float64</code></td>
+					<td>нативная привязка (импорт)</td>
+					<td>внешний символ, не генерируется</td>
+			</tr>
+			<tr>
+					<td><code>f :- target;</code>, <code>alias target as f;</code></td>
+					<td><strong>ничего</strong></td>
+					<td>—</td>
+					<td>второе имя цели</td>
+					<td><strong>не генерируется</strong></td>
+			</tr>
+			<tr>
+					<td><code>:A ::= :Class{ … };</code></td>
+					<td>новый номинальный тип</td>
+					<td>—</td>
+					<td>—</td>
+					<td>новый тип (<code>Nominal</code>-обёртка)</td>
+			</tr>
+			<tr>
+					<td><code>:A ::= :Class ...;</code></td>
+					<td>предварительное объявление типа</td>
+					<td>—</td>
+					<td>—</td>
+					<td>incomplete type (forward)</td>
+			</tr>
+			<tr>
+					<td><code>:A ::- :Int32;</code></td>
+					<td>второе имя типа (один <code>тип</code>)</td>
+					<td>—</td>
+					<td>—</td>
+					<td>не генерируется</td>
+			</tr>
+			<tr>
+					<td><code>field := ...;</code></td>
+					<td>—</td>
+					<td>—</td>
+					<td>—</td>
+					<td><strong>запрещено</strong>: член-данное нельзя предобъявить</td>
+			</tr>
+	</tbody>
+</table>
+<p>Правило: <strong>оператор <code>:=</code> никогда не создаёт алиас</strong>; алиас объявляют только <code>:-</code>/<code>alias</code>
+(имя) и <code>::-</code> (тип). Предварительное объявление обязано быть определено в этом же файле
+(см. <a href="/ru/docs/syntax/hierarchy/#module-interface">Интерфейс модуля</a>); у поля класса предварительного
+объявления не существует (см. <a href="/ru/docs/types/class/">Классы и структуры</a>).</p>
 <h3 id="assign">Присвоение нового значения<a class="td-heading-self-link" href="#assign" aria-label="Heading self-link"></a></h3><p>Оператор &ldquo;<strong>=</strong>&rdquo; применяется для присвоения нового значения уже существующим объектам.
 Если объект с указанным именем отсутствует, то возникает ошибка <em>компиляции</em>.</p>
 <!--
 ~~Если переопределяется [функция](/ru/docs/types/funcs/) или [метод класса](/ru/docs/types/class/),
-то старое значение не *удаляется*, а создается стек переопределенных имен (своего рода таблицу вирутальных имен времени компиляции),
+то старое значение не *удаляется*, а создается стек переопределенных имен (своего рода таблицу виртуальных имён времени компиляции),
 и к старому (предыдущему) объекту можно обратиться из новой функции по системному имени "**$$**".*~~ 
 -->
-<h4 id="swap">Оператор обмена значениями<a class="td-heading-self-link" href="#swap" aria-label="Heading self-link"></a></h4><p>Оператор &ldquo;<strong>:=:</strong>&rdquo; (swap) не создает новых переменных, а только обменивает их значения между собой.
+<h4 id="walrus">Walrus (объявление-выражение)<a class="td-heading-self-link" href="#walrus" aria-label="Heading self-link"></a></h4><p><code>(name := expr)</code> объявляет <code>name</code> прямо в выражении: значение подвыражения равно значению <code>name</code>,
+а объявленное <code>name</code> видно далее в текущем блоке (объявление поднимается в начало блока):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">r := (n := len(x)) + n;   # n объявлено; r = len(x) + n
+</code></pre><p>Вне поддерживаемых позиций (например, в условии <code>if</code>/<code>while</code>) walrus не разворачивается и даёт
+явную ошибку компиляции.</p>
+<h4 id="swap">Оператор обмена значениями<a class="td-heading-self-link" href="#swap" aria-label="Heading self-link"></a></h4><p>Оператор &ldquo;<strong>:=:</strong>&rdquo; (swap) не создаёт новых переменных, а только обменивает их значения между собой.
 Переменные должны иметь одинаковые/совместимые типы данных, либо иметь тип <strong><code>:None</code></strong>, т. е. <strong>&quot;<code>_</code>&quot;</strong>.<br>
 Используется для реализации идиомы копирования и замены (copy-and-swap idiom), так как при выполнении оператора не может быть ошибок.</p>
 <p>В текущей реализации <code>:=:</code> — интринсик обмена/перемещения (используется как инструкция; результат
@@ -264,41 +357,41 @@
 добавляет в цель <strong>все элементы</strong> словаря-операнда (аналог <code>extend</code>/<code>update</code>); размер цели растёт
 на число элементов (для литерала и словаря с известным размером — статически контролируется).</li>
 </ul>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">two</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">999</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># добавить позиционный элемент → size 3</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#4e9a06">&#39;x&#39;</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># добавить ещё один элемент</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">a</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">b</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">200</span><span style="color:#000;font-weight:bold">,);</span>  <span style="color:#8f5902;font-style:italic"># слияние литерала → size 5 (добавлены a и b)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d2</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">three</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">4</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000">d2</span><span style="color:#000;font-weight:bold">;</span>     <span style="color:#8f5902;font-style:italic"># слияние переменной-словаря → size 7</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">s</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#4e9a06">&#39;abc&#39;</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">s</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#4e9a06">&#39;d&#39;</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># строка стала &#34;abcd&#34;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">s</span><span style="color:#000;font-weight:bold">);</span>   <span style="color:#8f5902;font-style:italic"># &gt; abcd</span>
-</span></span></code></pre></div><p>Добавление <strong>именованного</strong> элемента словаря выполняется оператором присваивания <code>d[name] = value</code> (установка/добавление по ключу).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    d := (1, two=2,);
+    d []= 999;        # добавить позиционный элемент → size 3
+    d []= &#34;x&#34;;        # добавить ещё один элемент
+    d []= ... (a=100, b=200,);  # слияние литерала → size 5 (добавлены a и b)
+    d2 := (three=3, 4,);
+    d []= ... d2;     # слияние переменной-словаря → size 7
+
+    s := &#34;abc&#34;;
+    s []= &#34;d&#34;;        # строка стала &#34;abcd&#34;
+    @print(&#34;{}&#34;, s);   # &gt; abcd
+</code></pre><p>Добавление <strong>именованного</strong> элемента словаря выполняется оператором присваивания <code>d[name] = value</code> (установка/добавление по ключу).</p>
 <p><em>Например, при определении класса <code>:NewClass2</code>:</em></p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Class</span><span style="color:#000;font-weight:bold">{</span>       <span style="color:#8f5902;font-style:italic"># Базовый класс</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field1</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># поле класса</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field2</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># поле класса</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">method1</span><span style="color:#000;font-weight:bold">():</span><span style="color:#000">Void</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{};</span>   <span style="color:#8f5902;font-style:italic"># метод</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass2</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass</span><span style="color:#000;font-weight:bold">{</span>   <span style="color:#8f5902;font-style:italic"># наследование</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field2</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># поле field2 базового класса</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">method1</span><span style="color:#000;font-weight:bold">():</span><span style="color:#000">Void</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{};</span>   <span style="color:#8f5902;font-style:italic"># переопределение метода (override)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#a40000">$</span><span style="color:#000">var</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">99</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Создать временную переменную $var</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#a40000">$</span><span style="color:#000">var</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Новая переменная перекрывает $var более высокого уровня</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#a40000">$</span><span style="color:#000">var</span><span style="color:#000;font-weight:bold">)</span>    <span style="color:#8f5902;font-style:italic"># &gt; 100</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#a40000">$</span><span style="color:#000">var</span><span style="color:#000;font-weight:bold">)</span>    <span style="color:#8f5902;font-style:italic"># &gt; 99</span>
-</span></span></code></pre></div><h3 id="expand">Присваивание значения сразу нескольким переменным и оператор распаковки словаря<a class="td-heading-self-link" href="#expand" aria-label="Heading self-link"></a></h3><p><em>TrustLang</em> поддерживает операцию присваивания значения сразу нескольким переменным,
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    :NewClass ::= :Class{       # Базовый класс
+        field1:Int32 := 1;      # поле класса
+        field2:Int32 := 2;      # поле класса
+        method1():Void := {};   # метод
+    };
+
+    :NewClass2 ::= :NewClass{   # наследование
+        field2:Int32 := 2;      # поле field2 базового класса
+        method1():Void := {};   # переопределение метода (override)
+    };
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">    $var := 99; # Создать временную переменную $var
+    {
+        $var := 100; # Новая переменная перекрывает $var более высокого уровня
+        @print(&#34;{}&#34;, $var)    # &gt; 100
+    }
+    @print(&#34;{}&#34;, $var)    # &gt; 99
+</code></pre><h3 id="expand">Присваивание значения сразу нескольким переменным и оператор распаковки словаря<a class="td-heading-self-link" href="#expand" aria-label="Heading self-link"></a></h3><p><em>TrustLang</em> поддерживает операцию присваивания значения сразу нескольким переменным,
 которые должны быть перечислены через запятую слева от оператора присвоения.</p>
 <p>С правой стороны от оператора присвоения может находиться только одно значение,
 а для обмена значениями двух переменных, вместо записи <code>a,b = b,a;</code>
 нужно использовать оператор <a href="/ru/docs/operators/create/#swap">обмена</a>:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">a</span> <span style="color:#ce5c00;font-weight:bold">:=</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#000">b</span><span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><p>В качестве правого операнда в операторе присвоения допускается использовать оператор распаковки словаря <strong>&hellip;</strong> (многоточие),
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    a :=: b;
+</code></pre><p>В качестве правого операнда в операторе присвоения допускается использовать оператор распаковки словаря <strong>&hellip;</strong> (многоточие),
 который можно использовать и при передаче аргументов в функцию.</p>
 <!--
 ## Заполнение и повтор значений {#comprehensions}
@@ -314,16 +407,16 @@
 
 - `... expr ...` — заполнить оставшиеся позиции значением `expr`, **перевычисляя** его на каждую
   позицию:
-  ```python
+  ```trust
       v:Int32[10] := [2, 3, ... 42 ...,];   # [2, 3, 42, 42, 42, 42, 42, 42, 42, 42]
-      b:Int32[8]  := [1, ... next() ...,];  # next() вызывается на каждую позицию
+      b:Int32[8]  := [1, ... next ...,];  # next вызывается на каждую позицию
 
-      @func sum(a:Int32, b:Int32, c:Int32):Int32 { @return a + b + c; };
+      func sum(a:Int32, b:Int32, c:Int32):Int32 { return a + b + c; };
       sum(5, ... 7 ...);                    # sum(5, 7, 7) = 19
   ```
 - `...` (без операнда) — циклически повторить **все предыдущие** значения до известного числа
   позиций (неполный последний цикл усекается):
-  ```python
+  ```trust
       a:Int32[4] := [1, 2, ...,];           # [1, 2, 1, 2]
       w:Int32[8] := [1, 2, 3, ...,];        # [1, 2, 3, 1, 2, 3, 1, 2]
   ```
@@ -357,7 +450,7 @@
     
 	<h1 id="pg-ea5ac913d5e7a66ba04d460bd4f51bee">2 - Операторы</h1>
     
-	<h2 id="арифметические-операторы">Арифметические операторы<a class="td-heading-self-link" href="#%d0%b0%d1%80%d0%b8%d1%84%d0%bc%d0%b5%d1%82%d0%b8%d1%87%d0%b5%d1%81%d0%ba%d0%b8%d0%b5-%d0%be%d0%bf%d0%b5%d1%80%d0%b0%d1%82%d0%be%d1%80%d1%8b" aria-label="Heading self-link"></a></h2><p>Арифметические операторы <em>TrustLang</em> применимы к <a href="/ru/docs/types/numbers/">числовым типам</a> и формам с
+	<h2 id="arithmetic">Арифметические операторы<a class="td-heading-self-link" href="#arithmetic" aria-label="Heading self-link"></a></h2><p>Арифметические операторы <em>TrustLang</em> применимы к <a href="/ru/docs/types/numbers/">числовым типам</a> и формам с
 присваиванием. Каждый бинарный оператор имеет парный аналог <code>op=</code>, который выполняет операцию и
 присваивает результат левому операнду (<code>a += 1;</code>):</p>
 <table>
@@ -370,7 +463,7 @@
 	<tbody>
 			<tr>
 					<td><code>+</code> / <code>+=</code></td>
-					<td>сложение</td>
+					<td>сложение (для строк — конкатенация)</td>
 			</tr>
 			<tr>
 					<td><code>-</code> / <code>-=</code></td>
@@ -378,7 +471,7 @@
 			</tr>
 			<tr>
 					<td><code>*</code> / <code>*=</code></td>
-					<td>умножение (применимо и для повторения строк)</td>
+					<td>умножение (для строк — повторение: <code>s * n</code>, <code>n * s</code>)</td>
 			</tr>
 			<tr>
 					<td><code>/</code> / <code>/=</code></td>
@@ -397,62 +490,100 @@
 <p>Отдельного оператора возведения в степень нет (степень вычисляется функцией/повторным умножением).
 Арифметика рациональных чисел и <code>:BigInteger</code> — отдельная строгая ветка: смешивание с числами с
 плавающей точкой требует явного преобразования (см. <a href="/ru/docs/types/numbers/">Числа и тензоры</a>).</p>
-<h3 id="bitwise">Битовые (поразрядные) операторы<a class="td-heading-self-link" href="#bitwise" aria-label="Heading self-link"></a></h3><p>Записи <code>.&lt;.</code> (сдвиг влево), <code>.&gt;.</code>/<code>.&gt;&gt;.</code> (сдвиг вправо), <code>.&amp;.</code>, <code>.|.</code>, <code>.^.</code>, <code>.~.</code>
-(И/ИЛИ/ИСКЛ-ИЛИ/НЕ) распознаются лексером и <strong>поддерживаются при SMT-верификации контрактов</strong>
-(транслируются в BV-операторы <code>bvshl</code>/<code>bvashr</code>/<code>bvand</code>/<code>bvor</code>/<code>bvxor</code>/<code>bvnot</code>). Генерация
-<strong>исполняемого</strong> C++-кода для них ещё <strong>не реализована</strong> (запланировано) — в <code>.cppt</code> оператор
-выводится как есть. Статус — в разделе <a href="/ru/docs/status/">Статус реализации</a>.</p>
-<h2 id="арифметическое-сравнение">Арифметическое сравнение<a class="td-heading-self-link" href="#%d0%b0%d1%80%d0%b8%d1%84%d0%bc%d0%b5%d1%82%d0%b8%d1%87%d0%b5%d1%81%d0%ba%d0%be%d0%b5-%d1%81%d1%80%d0%b0%d0%b2%d0%bd%d0%b5%d0%bd%d0%b8%d0%b5" aria-label="Heading self-link"></a></h2><p>Операторы арифметического сравнения — классические <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>==</code>, <code>!=</code>.
-Они применяются для сравнения скаляров и рациональных чисел; операторы равенства <code>==</code> и <code>!=</code>
-позволяют сравнивать и составные значения.</p>
-<h2 id="сравнение-значений">Сравнение значений<a class="td-heading-self-link" href="#%d1%81%d1%80%d0%b0%d0%b2%d0%bd%d0%b5%d0%bd%d0%b8%d0%b5-%d0%b7%d0%bd%d0%b0%d1%87%d0%b5%d0%bd%d0%b8%d0%b9" aria-label="Heading self-link"></a></h2><ul>
-<li><code>==</code> и <code>!=</code> — сравнение с автоматическим приведением совместимых типов для любых объектов.</li>
-<li><code>===</code> и <code>!==</code> — точное сравнение для любых объектов (автоматического приведения не выполняется);
-для объектов сравниваются адреса размещения.</li>
-</ul>
-<h2 id="сравнение-типов">Сравнение типов<a class="td-heading-self-link" href="#%d1%81%d1%80%d0%b0%d0%b2%d0%bd%d0%b5%d0%bd%d0%b8%d0%b5-%d1%82%d0%b8%d0%bf%d0%be%d0%b2" aria-label="Heading self-link"></a></h2><p>Операторы сравнения типов возвращают <code>Bool</code> и различаются строгостью проверки:</p>
+<h3 id="incdec">Инкремент и декремент<a class="td-heading-self-link" href="#incdec" aria-label="Heading self-link"></a></h3><p>Операторы <code>++</code> (инкремент) и <code>--</code> (декремент) увеличивают или уменьшают значение цели на единицу.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Форма</th>
+					<th>Запись</th>
+					<th>Результат выражения</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>префиксная</td>
+					<td><code>++x</code>, <code>--x</code></td>
+					<td><strong>новое</strong> значение цели</td>
+			</tr>
+			<tr>
+					<td>постфиксная</td>
+					<td><code>x++</code>, <code>x--</code></td>
+					<td><strong>старое</strong> значение цели</td>
+			</tr>
+	</tbody>
+</table>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">  i := 0;
+  a := i++;   # a == 0, i == 1  (постфикс — старое значение)
+  b := ++i;   # b == 2, i == 2  (префикс — новое значение)
+  i--;        # i == 1
+</code></pre><h3 id="logical">Логические операторы<a class="td-heading-self-link" href="#logical" aria-label="Heading self-link"></a></h3><p><code>&amp;&amp;</code> и <code>||</code> применимы <strong>только к <code>Bool()</code></strong> и неявного приведения значения к логическому нет.</p>
 <table>
 	<thead>
 			<tr>
 					<th>Оператор</th>
 					<th>Смысл</th>
+					<th>C++</th>
 			</tr>
 	</thead>
 	<tbody>
 			<tr>
-					<td><code>&lt;~</code></td>
-					<td><strong>номинальная</strong> проверка: тип левого операнда совпадает с правым типом либо присутствует в его иерархии наследования</td>
+					<td><code>!x</code></td>
+					<td>логическое отрицание (логическое приведение к <code>Bool()</code>, затем инверсия)</td>
+					<td><code>!x</code></td>
 			</tr>
 			<tr>
-					<td><code>~~</code></td>
-					<td><strong>утиная</strong> (структурная, нестрогая): у левого операнда присутствуют все поля образца правой части</td>
+					<td><code>a &amp;&amp; b</code></td>
+					<td>логическое И (short-circuit)</td>
+					<td><code>a &amp;&amp; b</code></td>
 			</tr>
 			<tr>
-					<td><code>~~~</code></td>
-					<td><strong>строгая</strong>: номинальное тождество типа либо точное совпадение набора полей образца</td>
+					<td><code>a || b</code></td>
+					<td>логическое ИЛИ (short-circuit)</td>
+					<td><code>a || b</code></td>
 			</tr>
 	</tbody>
 </table>
-<p>Правый операнд — имя типа (<code>:Class</code>), строковый литерал с именем типа или словарь-образец
-(<code>(field1=_, field2=0,)</code>; пустой словарь — <code>(,)</code>). Левый операнд — значение (проверяется его тип)
-или имя типа (<code>:Base &lt;~ :Derived</code>).</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">dog</span> <span style="color:#ce5c00;font-weight:bold">&lt;~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Animal</span><span style="color:#000;font-weight:bold">;</span>             <span style="color:#8f5902;font-style:italic"># тип dog — Animal или его наследник</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">dog</span> <span style="color:#ce5c00;font-weight:bold">~~~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Dog</span><span style="color:#000;font-weight:bold">;</span>               <span style="color:#8f5902;font-style:italic"># точное тождество типа</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Dog</span> <span style="color:#ce5c00;font-weight:bold">&lt;~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Animal</span><span style="color:#000;font-weight:bold">;</span>            <span style="color:#8f5902;font-style:italic"># Dog — подтип Animal (проверка на этапе компиляции)</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Animal</span> <span style="color:#ce5c00;font-weight:bold">&lt;~</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Dog</span><span style="color:#000;font-weight:bold">;</span>            <span style="color:#8f5902;font-style:italic"># ложь (обратное отношение — перестановкой операндов)</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">d</span> <span style="color:#ce5c00;font-weight:bold">~~</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,);</span>           <span style="color:#8f5902;font-style:italic"># у d есть поле field1</span>
-</span></span><span style="display:flex;"><span><span style="color:#000">d</span> <span style="color:#ce5c00;font-weight:bold">~~~</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">field1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">field2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">,);</span><span style="color:#8f5902;font-style:italic"># точный набор полей</span>
-</span></span></code></pre></div><p>Отрицаний у этих операторов нет — результат <code>Bool</code> проверяется как обычно: ветка <code>else</code>
-в <code>if</code>/<code>match</code> либо сравнение с <code>false</code>.</p>
-<h3 id="статическая-и-динамическая-проверка">Статическая и динамическая проверка<a class="td-heading-self-link" href="#%d1%81%d1%82%d0%b0%d1%82%d0%b8%d1%87%d0%b5%d1%81%d0%ba%d0%b0%d1%8f-%d0%b8-%d0%b4%d0%b8%d0%bd%d0%b0%d0%bc%d0%b8%d1%87%d0%b5%d1%81%d0%ba%d0%b0%d1%8f-%d0%bf%d1%80%d0%be%d0%b2%d0%b5%d1%80%d0%ba%d0%b0" aria-label="Heading self-link"></a></h3><ul>
-<li><strong>Статика (основной путь):</strong> если тип левого операнда выведен на этапе компиляции, результат
-свёртывается в константу <code>true</code>/<code>false</code> (наследование — по реестру типов). Нулевая стоимость
-в генерируемом коде.</li>
-<li><strong>Динамика:</strong> проверки, требующие рантайм-типа значения (стёртые значения <code>Any</code>/элементы словаря
-с неизвестным типом), а также имя типа из строковой <strong>переменной</strong>, пока <strong>не реализованы</strong> —
-выдаётся явная диагностика компиляции.</li>
-</ul>
-
+<p><code>!x</code> — <strong>логическое приведение к <code>Bool()</code></strong>: операнд приводится к логическому значению, затем инвертируется.
+Формы: <code>Bool()</code> — само значение; число/символ — «не ноль» (<code>!0</code> — <code>true</code>, <code>!5</code> — <code>false</code>); строка —
+непустота; <code>Optional</code> — наличие значения; <code>:Any</code> — runtime-проверка; пользовательский тип — объявленная
+конверсия <code>Bool: Bool</code> (member, без параметров). Запись <code>!!x</code> даёт само логическое значение (<code>Bool()</code>).</p>
+<p><code>1 &amp;&amp; true</code> — ошибка компиляции: операнды <code>&amp;&amp;</code>/<code>||</code> обязаны быть <code>Bool()</code>.</p>
+<p><strong>Цепочки сравнений:</strong> <code>a &lt; b &lt; c</code> разворачивается в <code>a &lt; b &amp;&amp; b &lt; c</code>, где средний операнд вычисляется <strong>один раз</strong>,
+порядок сравнения слева направо, быстрый путь вычисления сохраняется.</p>
+<h3 id="bitwise">Битовые (поразрядные) операторы<a class="td-heading-self-link" href="#bitwise" aria-label="Heading self-link"></a></h3><p>Записи <code>.&lt;.</code> (сдвиг влево), <code>.&gt;&gt;.</code> (сдвиг вправо <strong>по знаку типа</strong>: для знаковых — арифметический,
+для беззнаковых — логический), <code>.&gt;.</code> (всегда логический/беззнаковый сдвиг вправо), <code>.&amp;.</code>, <code>.|.</code>,
+<code>.^.</code> (И/ИЛИ/ИСКЛ-ИЛИ) — <strong>бинарные</strong> операторы; <code>.~.</code> (унарное НЕ) — <strong>префиксный</strong>.</p>
+<p>Все они генерируют исполняемый C++-код: <code>.&amp;.</code>→<code>&amp;</code>, <code>.|.</code>→<code>|</code>, <code>.^.</code>→<code>^</code>, <code>.&lt;.</code>→<code>&lt;&lt;</code>, <code>.&gt;&gt;.</code>→<code>&gt;&gt;</code>
+(для знакового типа C++ <code>&gt;&gt;</code> даёт арифметический сдвиг, для беззнакового — логический, что и
+соответствует «сдвигу по знаку»), <code>.&gt;.</code> — к беззнаковому типу той же ширины с последующим <code>&gt;&gt;</code>,
+<code>.~.</code>→<code>~</code>.</p>
+<p>Битовые операторы применимы <strong>только к целым</strong> типам (операнд с плавающей точкой —
+ошибка компиляции). Целочисленное деление <code>//</code>/<code>//=</code> также требует <strong>целых</strong> операндов. При
+SMT-верификации контрактов те же операторы транслируются в BV-операторы
+(<code>bvshl</code>/<code>bvashr</code>/<code>bvlshr</code>/<code>bvand</code>/<code>bvor</code>/<code>bvxor</code>/<code>bvnot</code>).</p>
+<h2 id="comparison">Операторы сравнения<a class="td-heading-self-link" href="#comparison" aria-label="Heading self-link"></a></h2><p>Операторы арифметического сравнения — классические <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>==</code>, <code>!=</code>.
+Они применяются для сравнения скаляров и рациональных чисел; операторы равенства <code>==</code> и <code>!=</code>
+позволяют сравнивать и составные значения.</p>
+<p>Операторы <code>==</code> и <code>!=</code>  выполняют сравнение с <em>автоматическим приведением совместимых числовых типов</em>.
+Тогда как операторы точного сравнения <code>===</code> и <code>!==</code> сперва сравнивают точный тип без автоматического приведения,
+чтобы избежать неявных числовых преобразований (<code>Int8 === Int32</code> — ошибка).</p>
+<p>Операторы сравнения типов описаны <a href="/ru/docs/types/constraints/">в системе типов</a>.</p>
+<h2 id="coalesce">Оператор <code>??</code><a class="td-heading-self-link" href="#coalesce" aria-label="Heading self-link"></a></h2><p>Оператор значения по умолчанию <code>a ?? b</code> возвращает <strong>значение</strong> левого операнда,
+а если он пуст (<code>_</code>) — значение правого операнда.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;
+y? : Int32 := _;
+a := x ?? 0;      # 5 (значение x есть)
+b := y ?? 7;      # 7 (y пуст -&gt; значение по умолчанию)
+</code></pre><h2 id="safe-nav">Опциональный доступ к полю<a class="td-heading-self-link" href="#safe-nav" aria-label="Heading self-link"></a></h2><p>Оператор безопасной навигации для поля <code>?.</code> позволяет обращаться к полю <strong>сквозь <code>Optional</code></strong>.
+Если объект пуст (<code>_</code>), результат тоже пуст (<code>Optional&lt;поле&gt;</code>), без разыменования,
+иначе — значение поля, обёрнутое в <code>Optional</code>:</p>
+<p>Объект вычисляется <strong>ровно один раз</strong>; удобно комбинируется с <code>??</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:Point ::= :Class{ x: Int32 := _; };
+p? : Point := :Point(3);
+q? : Point := _;
+a := p?.x ?? 0;     # 3 (p не пуст)
+b := q?.x ?? 7;     # 7 (q пуст -&gt; значение по умолчанию)
+</code></pre>
 </div>
 
 
@@ -469,41 +600,43 @@
     
 	<h1 id="pg-981a96fad502b40dfcbfa9af71282857">3 - Условия и циклы</h1>
     
-	<p>В <em>TrustLang</em> нет ключевого слова <code>if</code>: условие проверяется конструкцией, которая по смыслу соответствует
-математическому «следует» — два тире и угловая скобка <code>--&gt;</code>. Запись легко объединяется в цепочки для
-проверки нескольких условий вида «else if». Ниже конструкция показана обеими формами — DSL-макросом
-и базовым синтаксисом (о двух формах записи см. <a href="/ru/docs/syntax/macros/">Макросы и DSL</a>):</p>
+	<p>В базовом синтаксисе <em>TrustLang</em> нет ключевых слов. Операторы проверки условий и циклов оформляются конструкцией,
+которая соответствует математическому «следует» — два тире и угловая скобка <code>--&gt;</code>.
+Ниже конструкция показана обеими формами — DSL-макросом и базовым синтаксисом (о двух формах записи см. <a href="/ru/docs/syntax/macros/">Макросы и DSL</a>):</p>
 <table>
 <tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
-<tr><td><pre><code>@if( условие1 ) {
+<tr><td><pre><code>if( условие1 ) {
     действие1
-} @elif( условие2 ) действие2
-@else {
+} else if( условие2 ) действие2
+else {
     действие_иначе
 };</code></pre></td><td><pre><code>[ условие1 ] --&gt; { действие1 },
 [ условие2 ] --&gt; действие2,
 [ ... ] --&gt; { действие_иначе };
 </code></pre></td></tr>
 </table>
-<p>Для записи циклов используется оператор <code>&lt;-&gt;</code> (в базовой записи) или макросы <code>@while</code>/<code>@dowhile</code>
-(в DSL). Условие записывается в квадратных скобках; в зависимости от взаимного расположения условия и
-тела цикл бывает с предусловием (<code>while</code>) или с постусловием (<code>do while</code>). Эквивалентные формы:</p>
+<p>Для всех операторов обязательно <strong>завершение <code>;</code></strong>, в том числе после последнего блока <code>};</code>.</p>
+<p><strong>Условие обязано быть логическим значением</strong> либо иметь явную запись с ОБЪЯВЛЕННОЙ конверсией в <code>Bool()</code>.
+<strong><code>Optional</code> не является неявным логическим значением:</strong> голое <code>if (opt)</code> — ошибка компиляции, и проверка наличия значения нужно выполнять ЯВНО — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> или <code>if (:Bool(opt))</code>.</p>
+<p>Для записи циклов используется оператор <code>&lt;-&gt;</code> (в базовой записи) или макросы <code>while</code>/<code>dowhile</code>
+(в DSL). Условие также записывается в квадратных скобках, и в зависимости от взаимного расположения условия и
+тела цикл можно записать с предусловием (<code>while</code>) или с постусловием (<code>do while</code>). Эквивалентные формы:</p>
 <table>
 <tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
-<tr><td><pre><code>@while( cond ) {
+<tr><td><pre><code>while( cond ) {
     тело цикла
 };</code></pre></td><td><pre><code>[ cond ] &lt;-&gt; {
     тело цикла
 };</code></pre></td></tr>
 <tr><td><pre><code>{
     тело цикла
-} @dowhile( cond );   # постусловие</code></pre>
+} dowhile( cond );   # постусловие</code></pre>
 </td><td><pre><code>{
     тело цикла
 } &lt;-&gt; [ cond ];   # постусловие</code></pre></td></tr>
-<tr><td><pre><code>@while( cond ) {
+<tr><td><pre><code>while( cond ) {
     ...
-} @else {
+} else {
     ...    # если cond == false при входе
 };</code></pre></td><td><pre><code>[ cond ] &lt;-&gt; {
     ...
@@ -511,72 +644,119 @@
     ...    # ветка else
 };</code></pre></td></tr>
 </table>
-<p>Цикл с предусловием (<code>while</code>) поддерживает ветку <code>else</code>, которая выполняется, если условие входа в цикл
-не было выполнено ни разу.</p>
-<blockquote>
-<p><strong>Внимание:</strong> это отличается от аналогичной конструкции в Python, где секция <code>else</code> выполняется всегда,
-кроме прерывания цикла по <code>break</code>.</p>
-</blockquote>
-<h2 id="перебор-коллекций-foreach">Перебор коллекций (foreach)<a class="td-heading-self-link" href="#%d0%bf%d0%b5%d1%80%d0%b5%d0%b1%d0%be%d1%80-%d0%ba%d0%be%d0%bb%d0%bb%d0%b5%d0%ba%d1%86%d0%b8%d0%b9-foreach" aria-label="Heading self-link"></a></h2><p>У цикла <code>foreach</code> нет отдельного ключа DSL — он реализуется циклом с деструктуризацией элемента и
-мутацией источника (оператор раскрытия списка). Пример суммирования элементов словаря:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">summa</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#204a87">dict</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">4</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">5</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span> <span style="color:#204a87">dict</span> <span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">&lt;-&gt;</span> <span style="color:#000;font-weight:bold">{</span>          <span style="color:#8f5902;font-style:italic"># условие цикла — пока в dict есть данные</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># распаковка: первый элемент переходит в item, суффикс dict... — оставшиеся</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">item</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#204a87">dict</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#204a87">dict</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">summa</span> <span style="color:#ce5c00;font-weight:bold">+=</span> <span style="color:#000">item</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># накопление суммы</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><h2 id="сопоставление-с-образцом-match">Сопоставление с образцом (match)<a class="td-heading-self-link" href="#%d1%81%d0%be%d0%bf%d0%be%d1%81%d1%82%d0%b0%d0%b2%d0%bb%d0%b5%d0%bd%d0%b8%d0%b5-%d1%81-%d0%be%d0%b1%d1%80%d0%b0%d0%b7%d1%86%d0%be%d0%bc-match" aria-label="Heading self-link"></a></h2><p>Оператор оценки выражения (<code>match</code>) — приблизительный аналог операторов <em>switch</em>/<em>match</em> в других
-языках. Он задаётся конструкцией <code>[ выражение ] ==&gt; { ... }</code> (базовый синтаксис) или макросом <code>@match</code>
-(DSL), в теле которых перечисляются ветки-условия. Эквивалентные формы:</p>
+<p>Цикл с предусловием (<code>while</code>) поддерживает ветку <code>else</code>, которая выполняется, если условие входа в цикл не было выполнено ни разу.</p>
+<p><strong>Внимание:</strong> это поведение отличается от аналогичной конструкции в Python, где секция <code>else</code> выполняется всегда, кроме выхода из цикла по <code>break</code>.</p>
+<h2 id="iif">Условное выражение <code>iif</code> (замена тернарного <code>?:</code>)<a class="td-heading-self-link" href="#iif" aria-label="Heading self-link"></a></h2><p>Для выбора одного из двух значений в выражении используйте макрос <code>iif(cond, if_true, if_false)</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">y : Int32 := iif(x &gt; 0, 10, 20);
+</code></pre><p>Ветви вычисляются <strong>лениво</strong>: в C++ это <code>cond ? if_true : if_false</code>, поэтому побочные эффекты невыбранной ветви не выполняются.</p>
+<h2 id="if-constexpr">Компиляционная ветвь (<code>if constexpr</code>)<a class="td-heading-self-link" href="#if-constexpr" aria-label="Heading self-link"></a></h2><p>Атрибут <code>@[comptime@]</code> перед маркером <code>--&gt;</code> помечает ветвь, вычислимую на этапе компиляции:
+условие обязано быть константным, а в C++ генерируется <code>if constexpr (...)</code>.
+Можно использовать и привычную для C++ форму записи с ключевым словом <strong><code>constexpr</code></strong>:</p>
 <table>
 <tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
-<tr><td><pre><code>@match( $var ) ==&gt; {
-    @case( 1 ) { code };
-    @case( 1, 2 ) { code };
-    @default { code default };
-};</code></pre></td><td><pre><code>[ $var ] ==&gt; {
+<tr><td><pre><code> if constexpr (cond) {
+    ...;
+} else if constexpr (cond) {
+    ...;
+};</code></pre></td><td><pre><code>[ true ] @[comptime@] --&gt; {
+    ...;
+}, [ ... ] --&gt; {
+    ...;
+};</code></pre></td></tr>
+</table>
+<h2 id="if-consteval">Компиляционная ветвь по ВРЕМЕНИ вычисления (<code>if consteval</code>)<a class="td-heading-self-link" href="#if-consteval" aria-label="Heading self-link"></a></h2><p>Ветвь условия, которая выполняется, только когда текущее вычисление происходит во время компиляции (C++ <code>if consteval</code>),
+оформляется маркером «без условия» <code>_</code> и тем же атрибутом <code>comptime</code> и допустима только внутри функции:</p>
+<table>
+<tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
+<tr><td><pre><code>
+if consteval {
+    fast();
+} else {
+    generic();
+};
+</code></pre></td><td><pre><code>
+[ _ ] @[comptime@] --&gt; {
+    fast();
+}, [ ... ] --&gt; {
+    generic();
+};
+</code></pre></td></tr>
+</table>
+<h2 id="local-init">Локальные объявления в условии<a class="td-heading-self-link" href="#local-init" aria-label="Heading self-link"></a></h2><p>В скобках условия перед финальным условием можно указать локальные объявления в стиле C++
+<code>if (init; cond)</code>; объявленная переменная видна в условии и в теле оператора (как в C++:
+в <code>if</code> — также во вложенной <code>else</code>-цепочке; в <code>while</code> — также в <code>else</code>; в <code>match</code> — во всех ветвях):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">[ loc := value(); loc ] --&gt; { ... };     # if
+[ loc := next(); loc ] &lt;-&gt; { ... };      # while (предусловие)
+[ loc := parse(); loc ] == { ... };      # match
+</code></pre><p>Допускается только объявление <code>:=</code> (тип выводится; явный тип задаётся инициализатором:
+<code>:Int32(expr)</code> или литерал <code>5:Int32</code>). Несколько объявлений разделяются <code>;</code>
+(<code>if(a := 1; b := 2; a &lt; b)</code>) — это расширение TrustLang относительно C++, где init-statement —
+один оператор.</p>
+<h2 id="foreach">Перебор коллекций (foreach)<a class="td-heading-self-link" href="#foreach" aria-label="Heading self-link"></a></h2><p>Отдельного цикла <code>foreach</code> в DSL нет. Он реализуется циклом с деструктуризацией элемента и
+изменением источника (оператора раскрытия списка). Пример суммирования элементов словаря:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">summa := 0;
+dict := (1,2,3,4,5,);
+while( dict ){          # условие цикла — пока в dict есть данные
+    # распаковка: первый элемент переходит в item, суффикс dict... — оставшиеся
+    item, dict... := ... dict;
+    summa += item;      # накопление суммы
+};
+</code></pre><h2 id="match">Сопоставление с образцом (match)<a class="td-heading-self-link" href="#match" aria-label="Heading self-link"></a></h2><p>Оператор оценки выражения (<code>match</code>) — приблизительный аналог операторов <em>switch</em>/<em>match</em> в других
+языках. Он задаётся конструкцией <code>[ выражение ] OP { ... }</code> (базовый синтаксис) или макросом <code>match</code>
+(DSL), в теле которых перечисляются ветки-условия. <code>OP</code> — один из операторов сравнения/проверки:
+<code>==</code>, <code>===</code>, <code>~</code>, <code>~~</code>, <code>~~~</code>, <code>&lt;~</code>, <code>&lt;~~</code>. Эквивалентные формы:</p>
+<table>
+<tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
+<tr><td><pre><code>match( $var ) == {
+    case( 1 ) { code };
+    case( 1, 2 ) { code };
+    default { code default };
+};</code></pre></td><td><pre><code>[ $var ] == {
     [1] --&gt; { code };             # $var == 1
     [1, 2] --&gt; { code };          # ($var == 1 || $var == 2)
     [...] --&gt; { code default };   # иначе
 };</code></pre></td></tr>
 </table>
 <p>Хотя оператор внешне похож на сопоставление с образцом (<em>pattern matching</em>), по сути это краткая запись
-множественного оператора сравнения: в качестве оператора оценки можно использовать любой оператор
-сравнения:</p>
+множественного оператора сравнения: в качестве оператора оценки можно использовать те же операторы, что
+и в выражениях:</p>
 <ul>
-<li><code>==&gt;</code> — равенство с приведением типов;</li>
-<li><code>===&gt;</code> — точное равенство;</li>
-<li><code>~&gt;</code> — проверка типа (имени класса);</li>
-<li><code>~~&gt;</code> — утиная типизация;</li>
-<li><code>~~~&gt;</code> — строгая утиная типизация.</li>
+<li><code>==</code> — равенство с приведением типов;</li>
+<li><code>===</code> — точное равенство;</li>
+<li><code>~</code> — проверка типа (номинал: указанный тип или его наследник);</li>
+<li><code>~~</code> — поля: у значения есть все поля образца-типа (типы полей точные);</li>
+<li><code>~~~</code> — поля: у значения ровно поля образца-типа;</li>
+<li><code>&lt;~</code> — интерфейс: у значения есть все публичные методы образца-класса;</li>
+<li><code>&lt;~~</code> — интерфейс: у значения ровно эти методы (точные сигнатуры).</li>
 </ul>
-<p>Если в качестве оператора сравнения используется утиная типизация, оценка превращается в классическое
-сопоставление с образцом по полям (пример приведён на форме <code>@match</code>):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">value</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;2&#39;</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@match</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#a40000">$</span><span style="color:#000">value</span> <span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">~~&gt;</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">((</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,),</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">,))</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span> <span style="color:#8f5902;font-style:italic"># поле f2 отсутствует или является числом</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">((</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;&#34;</span><span style="color:#000;font-weight:bold">,),</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;&#39;</span><span style="color:#000;font-weight:bold">,))</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span> <span style="color:#8f5902;font-style:italic"># поле f2 — строка</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@default</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><h2 id="переопределение-функции-сравнения-атрибут-matcherfn">Переопределение функции сравнения (атрибут <code>@[matcher(&quot;fn&quot;)]</code>)<a class="td-heading-self-link" href="#%d0%bf%d0%b5%d1%80%d0%b5%d0%be%d0%bf%d1%80%d0%b5%d0%b4%d0%b5%d0%bb%d0%b5%d0%bd%d0%b8%d0%b5-%d1%84%d1%83%d0%bd%d0%ba%d1%86%d0%b8%d0%b8-%d1%81%d1%80%d0%b0%d0%b2%d0%bd%d0%b5%d0%bd%d0%b8%d1%8f-%d0%b0%d1%82%d1%80%d0%b8%d0%b1%d1%83%d1%82-matcherfn" aria-label="Heading self-link"></a></h2><p>Если сравнение по значению не сводится к <code>==</code> (например, сопоставление строки с регулярным выражением),
-функцию сравнения <code>match</code> можно переопределить атрибутом <code>@[matcher(&quot;fn&quot;)]</code>, где <code>fn</code> — объявленная
+<p>Ветки операторов проверки типа сопоставляются по ТИПУ значения, а не по значению:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">d := :Dog;
+match( d ) ~ {
+    case(:Animal) { ... };   # d: Dog() -&gt; Dog является наследником Animal
+    default { ... };
+};
+match( d ) ~~ {
+    case(:Animal) { ... };   # у Dog есть все поля Animal (типы полей точные)
+    case(:Dog) { ... };      # ровно поля Dog: для `~~~`
+    default { ... };
+};
+</code></pre><p>Операторы сравнения типов описаны <a href="/ru/docs/types/constraints/">в системе типов</a>.</p>
+<h2 id="matcher">Переопределение функции сравнения (атрибут <code>@[matcher(&quot;fn&quot;)@]</code>)<a class="td-heading-self-link" href="#matcher" aria-label="Heading self-link"></a></h2><p>Если сравнение по значению не сводится к <code>==</code> (например, сопоставление строки с регулярным выражением),
+функцию сравнения <code>match</code> можно переопределить атрибутом <code>@[matcher(&quot;fn&quot;)@]</code>, где <code>fn</code> — объявленная
 ранее функция-предикат с сигнатурой <code>bool fn(T_value, T_pattern)</code>. В каждой ветке вместо сравнения
 <code>(value == pattern)</code> вызывается предикат <code>fn(value, pattern)</code>; проверяемое выражение (scrutinee)
 вычисляется один раз во временную переменную. При заданном матчере ветки всегда порождаются как
 <code>if/else</code>-цепочка (оператор <code>switch</code> неприменим — шаблон не обязан быть константой).</p>
-<p>Атрибут ставится между значением и оператором (на «сырой» форме, так как макрос <code>@match</code> требует оператор
-сразу после себя):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@func</span> <span style="color:#000">matches_regex</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">value</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">pattern</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Bool</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">s</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#4e9a06">&#39;foobar&#39;</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span> <span style="color:#a40000">$</span><span style="color:#000">s</span> <span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#000;font-weight:bold">[</span><span style="color:#000">matcher</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#34;matches_regex&#34;</span><span style="color:#000;font-weight:bold">)</span><span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">==&gt;</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;^foo&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;bar$&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#4e9a06">&#39;baz&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@default</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>Семантика проверяет, что <code>fn</code> — объявленная функция-предикат ровно с двумя параметрами и логическим
-(булевским) возвратом. Атрибут <code>@[matcher]</code> несовместим с сопоставлением по типу (<code>~&gt;</code>/<code>~~&gt;</code>/<code>~~~&gt;</code>).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">
+func matches_regex(value():StrChar, pattern:StrChar):Bool { ... };
 
+$s := &#34;foobar&#34;;
+match( $s ) @[matcher(&#34;matches_regex&#34;)@] == {
+    case(&#34;^foo&#34;) { ... };
+    case(&#34;bar$&#34;, &#34;baz&#34;) { ... };
+    default { ... };
+};
+</code></pre>
 </div>
 
 
@@ -598,44 +778,63 @@
 операция, поэтому выполнять её для каждого действия нерационально. <strong>Менеджер контекста</strong> (<code>with</code>)
 однократно захватывает сразу несколько ссылок/объектов и выполняет группу действий под общим локом,
 а также служит для <strong>автоматического освобождения ресурсов (RAII)</strong> при выходе из блока.</p>
-<p>В базовом синтаксисе — оператор <code>**( ... )</code>, в DSL ему соответствует макрос <code>@with</code>
+<p>В базовом синтаксисе — оператор <code>|&amp;| ( ... )</code> (групповой захват ссылок), в DSL ему соответствует макрос <code>with</code>
 (см. <a href="/ru/docs/syntax/macros/">Keyword syntax (DSL)</a>). Сравнение форм записи на примере
 захвата-блокировки ссылки:</p>
 <table>
 <tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
-<tr><td><pre><code>@with(lock = *ref) {
+<tr><td><pre><code>with(lock = *ref) {
     ...   # критическая секция
-};</code></pre></td><td><pre><code>**( lock = *ref ) {
+};</code></pre></td><td><pre><code>|&| ( lock = *ref ) {
     ...   # критическая секция
 };
 </code></pre></td></tr>
 </table>
 <h2 id="lock">Захват и блокировка ссылок<a class="td-heading-self-link" href="#lock" aria-label="Heading self-link"></a></h2><p>Ссылочные переменные объявляются атрибутами <code>@[reftype(&quot;shared&quot;)@]</code>/<code>@[reftype(&quot;weak&quot;)@]</code> и
-транслируются в <code>trust::Shared</code>/<code>trust::Weak</code>; оператор take <code>*ref</code>/<code>*^ref</code> захватывает ссылку
-(<code>lock</code>/<code>lock_const</code>) и возвращает охраняемый доступ <code>trust::Locker&lt;T&gt;</code>. Подробнее о ссылочных
+транслируются в <code>std::shared_ptr</code>/<code>std::weak_ptr</code> (охранённые — <code>trust::AccessShared</code>/<code>trust::Weak&lt;AccessShared&gt;</code>); оператор take <code>*ref</code>/<code>*^ref</code> захватывает ссылку
+(<code>trust::lock</code>/<code>trust::lock_const</code>) и возвращает охраняемый доступ <code>trust::Locker&lt;T&gt;</code>. Подробнее о ссылочных
 типах и модели ссылок — в <a href="/ru/docs/safety/memory/">Управлении памятью</a>.</p>
 <p><code>with</code> хранит список пар <code>(замок, привязка)</code> и связывает захваченные ссылки с именами внутри тела:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@with</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">lock</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">*</span><span style="color:#000">ref</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span>     <span style="color:#8f5902;font-style:italic"># захват-блокировка ссылки ref</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">...</span>                  <span style="color:#8f5902;font-style:italic"># критическая секция</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@else</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>         <span style="color:#8f5902;font-style:italic"># ошибка захвата (ref == nullptr) → else</span>
-</span></span></code></pre></div><ul>
-<li><code>with(lock = *ref)</code> — создаёт временный замок <code>auto __cap = ref.lock();</code>, привязка <code>lock</code>
-автоматически разыменовывается в значение; вызов <code>lock()</code> бросает <code>IntMinus</code> при сбое → ветка <code>else</code>.</li>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">with(lock = *ref) {     # захват-блокировка ссылки ref
+    ...     # критическая секция
+} else { 
+    ...     # ошибка захвата (ref == nullptr) → else
+};         
+</code></pre><ul>
+<li><code>with(lock = *ref)</code> — создаёт временный замок <code>auto __cap = ref.lock();</code>, привязка <code>lock()</code>
+автоматически разыменовывается в значение; вызов <code>lock()</code> бросает <code>Error</code> при сбое → ветка <code>else</code>.</li>
 <li><code>with(_ = *ref)</code> — захват ссылки на всё тело без привязки значения.</li>
 <li><code>with(*ref)</code> — временный лок: снимается сразу, тело выполняется без лока.</li>
+<li><code>with(s = *w)</code> для weak (<code>*w</code> — upgrade во владеющую <code>shared</code>): биндинг <code>s</code> — владеющая <code>shared</code>-ссылка,
+удерживаемая на время блока.</li>
 <li>Привязка ссылочной переменной без <code>*</code>/<code>*^</code> (<code>with(v = ref)</code>) — предупреждение компилятора.</li>
 </ul>
 <h2 id="raii">Автоматическое освобождение ресурсов (RAII)<a class="td-heading-self-link" href="#raii" aria-label="Heading self-link"></a></h2><p>Кроме захвата ссылок, менеджер контекста позволяет выделять и освобождать ресурсы: при выходе из
 блока вызывается <a href="/ru/docs/types/class/">деструктор объекта</a> (для объектов по значению). Освобождение
 происходит до попадания в ветку <code>else</code>, если она есть:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@with</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">name</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000">expr</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span>  <span style="color:#8f5902;font-style:italic"># RAII-захват значений</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@else</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>           <span style="color:#8f5902;font-style:italic"># при исключении в инициализаторе expr</span>
-</span></span></code></pre></div><p>Это гарантирует закрытие файлов, освобождение захваченных ресурсов и т. п. независимо от того, как
-завершился вложенный код (штатно, по прерыванию или по ошибке).</p>
-<h2 id="статус-реализации">Статус реализации<a class="td-heading-self-link" href="#%d1%81%d1%82%d0%b0%d1%82%d1%83%d1%81-%d1%80%d0%b5%d0%b0%d0%bb%d0%b8%d0%b7%d0%b0%d1%86%d0%b8%d0%b8" aria-label="Heading self-link"></a></h2><p>Формы <code>&amp;</code>/<code>&amp;?</code>/<code>&amp;&amp;</code>, параметр <code>__timeout__</code>, межпотоковая синхронизация и типы <code>:Class</code>/<code>:Thread</code>
-в текущей версии <strong>не реализованы</strong> (см. <a href="/ru/docs/status/">Статус</a>). Работают: ссылочные переменные
-<code>@[reftype(...)]</code>, захват ссылок <code>with(...)</code> с веткой <code>else</code> и RAII-захват значений <code>with(name=expr)</code>.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">with(name = expr, ...) {  # RAII-захват значений
+    ...
+} else { 
+    ...     # при исключении в инициализаторе expr
+};           
+</code></pre><p>Это гарантирует закрытие файлов, освобождение захваченных ресурсов и т. п. независимо от того, как
+завершился вложенный код (штатно, по исходу или по ошибке).</p>
+<h2 id="finally">Очистка после тела и <code>else</code> (<code>finally</code>)<a class="td-heading-self-link" href="#finally" aria-label="Heading self-link"></a></h2><p>Менеджер контекста принимает ветку <code>finally</code> (базовая форма — <code>--&gt; { ... }</code>), которая
+выполняется <strong>после тела</strong> и <strong>после ветки <code>else</code></strong>, до снятия лока и деструкторов захватов:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">with(lock = *ref) {
+    ...         # критическая секция
+} else { 
+    ...         # ошибка захвата
+} finally { 
+    ...         # очистка выполняется в любом исходе тела/else
+};      
+</code></pre><ul>
+<li>Успех: тело → <code>finally</code> → деструкторы захватов.</li>
+<li>Ошибка захвата: <code>else</code> → <code>finally</code> (биндинги уже уничтожены).</li>
+<li>Исключение в теле: <code>finally</code> выполняется при исключении, затем оно пробрасывается наружу.</li>
+<li>Ветка <code>finally</code> имеет собственный скоуп и <strong>не видит биндинги</strong> <code>with</code> (она выполняется и в пути
+отказа захвата, где биндингов уже нет).</li>
+</ul>
 
 </div>
 
@@ -651,74 +850,148 @@
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-e99fd20174576bba4e3f2aa683575cf1">5 - Возврат, прерывания и обработка ошибок</h1>
+	<h1 id="pg-e99fd20174576bba4e3f2aa683575cf1">5 - Возврат, возбуждение и обработка исключений</h1>
     
-	<p>Последовательность команд (<a href="/ru/docs/syntax/#block">блок кода</a>) можно прервать в любом месте
-специальными операторами прерывания. В <em>TrustLang</em> используются два вида прерываний, которые по
-смыслу соответствуют своей записи:</p>
-<ul>
-<li><strong>«положительное»</strong> прерывание <code>++</code> — возврат значения/сквозная передача потока (аналог <code>return</code>);</li>
-<li><strong>«отрицательное»</strong> прерывание <code>--</code> — ошибка (аналог <code>throw</code>).</li>
-</ul>
-<p>Прерывание может возвращать значение: <code>++ 'Строка' ++</code> — вернуть строку, <code>-- err --</code> — «бросить»
-ошибку (примерный аналог <code>throw err</code>). Если значение не указано, прерывание не возвращает ничего
-(пустое значение).</p>
-<h2 id="named">Именованные прерывания: локальный переход и возврат<a class="td-heading-self-link" href="#named" aria-label="Heading self-link"></a></h2><p>Именованные <a href="/ru/docs/syntax/#block">блоки кода</a> могут выступать локальными метками передачи
-потока управления. Если перед оператором прерывания указать пространство имён/метку блока, то такое
-<strong>именованное</strong> прерывание действует только для указанного блока:</p>
-<ul>
-<li><code>block ++</code> — <strong>break</strong> по метке <code>block</code> (выход из блока);</li>
-<li><code>block -+</code> — <strong>continue</strong> по метке (переход на первую инструкцию блока).</li>
-</ul>
-<p>Один и тот же фрагмент — именованный цикл с выходом по метке и переходом к началу блока — двумя
-формами:</p>
+	<p>Последовательность команд (<a href="/ru/docs/syntax/concept/#block">блок кода</a>) можно завершить досрочно в любом месте
+<strong>передачей управления</strong>. Вид задаётся записью символа:</p>
 <table>
-<tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
-<tr><td><pre><code>outer {
-    @loop {
-        @break outer;     # break по метке outer (как outer ++)
-        @continue outer;  # continue по метке outer (как outer -+)
-    };
-};</code></pre></td><td><pre><code>outer {
-    [1] &lt;-&gt; {
-        outer ++;   # break по метке outer
-        outer -+;   # continue по метке outer
-    };
-};
-</code></pre></td></tr>
+	<thead>
+			<tr>
+					<th>Вид</th>
+					<th>Запись</th>
+					<th>Аналог C++</th>
+					<th></th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>возврат по метке</td>
+					<td><code>name %| value |%</code></td>
+					<td><code>return</code> / <code>co_return</code></td>
+					<td></td>
+			</tr>
+			<tr>
+					<td>исключение (без метки)</td>
+					<td><code>%| value |%</code></td>
+					<td><code>throw value();</code></td>
+					<td></td>
+			</tr>
+			<tr>
+					<td>повторное исключение</td>
+					<td><code>%|%</code></td>
+					<td><code>throw;</code></td>
+					<td></td>
+			</tr>
+			<tr>
+					<td>выход из цикла</td>
+					<td><code>|&gt;|</code></td>
+					<td><code>break</code> (вперёд, за цикл)</td>
+					<td></td>
+			</tr>
+			<tr>
+					<td>к началу цикла</td>
+					<td><code>|&lt;|</code></td>
+					<td><code>continue</code> (назад, к началу)</td>
+					<td></td>
+			</tr>
+	</tbody>
 </table>
-<p>Тело функции — это блок кода, чьё имя совпадает с полным именем функции. Поэтому «положительное»
-прерывание по метке функции возвращает результат из неё (<code>func_name ++ value ++</code>); в DSL этому
-соответствует <code>@return</code>.</p>
-<h2 id="catch">Перехват прерываний (try/catch)<a class="td-heading-self-link" href="#catch" aria-label="Heading self-link"></a></h2><p>Неименованные прерывания можно «ловить». Для перехвата используются блоки кода со специальной
-семантикой, которые оборачивают тело в <code>try/catch</code> по классу прерывания:</p>
+<p>Единый оператор передачи управления — <code>%\| значение \|%</code>: если указано <strong>имя метки</strong> (именованный блок кода или имя функции/метода),
+это генерируется оператор возврата. Если метка блока не указана, создаётся возбуждение <strong>нативного</strong> C++-исключения (<code>throw</code>).</p>
+<h2 id="named">Именованная передача: локальный переход и возврат<a class="td-heading-self-link" href="#named" aria-label="Heading self-link"></a></h2><p>Именованные <a href="/ru/docs/syntax/concept/#block">блоки кода</a> тоже могут выступать локальными метками передачи потока управления:</p>
 <ul>
-<li><code>{+ ... +}</code> — перехватывает положительные прерывания (<code>IntPlus</code>);</li>
-<li><code>{- ... -}</code> — перехватывает отрицательные прерывания (<code>IntMinus</code>);</li>
-<li><code>{* ... *}</code> — перехватывает оба типа (<code>IntAny</code>).</li>
+<li><code>block |&gt;|</code> — <strong>break</strong> по метке <code>block</code> (выход из блока);</li>
+<li><code>block |&lt;|</code> — <strong>continue</strong> по метке (переход на первую инструкцию блока).</li>
 </ul>
-<p>Статус реализации (важные уточнения):</p>
+<p>Тело функции — это тоже именованный блок кода, чьё имя совпадает с полным именем функции. Передача «возврата» по метке
+функции возвращает результат из неё (<code>func_name %| значение |%</code>) и соответствует обычному <code>return</code>.</p>
+<h2 id="model">Модель исключений<a class="td-heading-self-link" href="#model" aria-label="Heading self-link"></a></h2><p>Исключения <em>TrustLang</em> — это <strong>нативные C++-исключения</strong>. Значение бросается «как есть»,
+поэтому его динамический тип и иерархия — это C++-иерархия. Из чего следуют три свойства:</p>
 <ul>
-<li><strong>неименованное</strong> <code>++ value ++</code> <em>всегда</em> бросает <code>IntPlus</code> (положительное/сквозное), а
-<code>-- err --</code> — <code>IntMinus</code> (ошибка), независимо от наличия и глубины обработчиков;</li>
-<li><strong>именованное</strong> <code>func ++ value ++</code> — обычный <code>return</code> из функции (метка обязана быть текущей
-функцией или глобальной <code>::</code>);</li>
-<li>неперехваченный класс пробрасывается насквозь; сквозной <code>++</code> проходит через вызовы функций до
-ближайшего <code>{+}</code>/<code>{*}</code>;</li>
-<li>перехват значения (например, через <code>match</code>) пока не реализован — перехваченное прерывание
-поглощается.</li>
+<li><strong>доверие к C++</strong>: исключение, брошенное нативным C++-кодом, перехватывается TrustLang-блоком
+<code>try</code>/<code>catch</code>; исключение, брошенное из TrustLang, перехватывается обычным C++ <code>catch(...)</code> в том же типе;</li>
+<li><strong>наследование</strong>: <code>catch</code> по базовому типу ловит подтипы, поэтому ветви перехвата упорядочиваются от производного типа к базовому;</li>
+<li><strong>без обёрток</strong>: проброс (<code>throw;</code>) не заворачивает исключение и наружу уходит исходный C++-тип.</li>
 </ul>
-<h2 id="обработка-ошибок">Обработка ошибок<a class="td-heading-self-link" href="#%d0%be%d0%b1%d1%80%d0%b0%d0%b1%d0%be%d1%82%d0%ba%d0%b0-%d0%be%d1%88%d0%b8%d0%b1%d0%be%d0%ba" aria-label="Heading self-link"></a></h2><p>«Отрицательное» прерывание используется для возврата ошибки лишь условно — оба вида прерываний
-равнозначны. Совместная обработка перехваченного значения в классическом стиле try/catch —
-через блоки перехвата (<code>{*}</code>, <code>{-}</code>, <code>{+}</code>) и оператор <a href="/ru/docs/operators/flow/">оценки выражения</a> — <strong>пока не
-реализована</strong>: перехваченное прерывание поглощается (см. <a href="/ru/docs/status/">Статус</a>).</p>
-<h2 id="см-также">См. также<a class="td-heading-self-link" href="#%d1%81%d0%bc-%d1%82%d0%b0%d0%ba%d0%b6%d0%b5" aria-label="Heading self-link"></a></h2><ul>
-<li><a href="/ru/docs/operators/with/">Менеджер контекста <code>with</code></a> — RAII и освобождение ресурсов при выходе из блока.</li>
-<li><a href="../operators/concurrency/">Многопоточность и асинхронность</a> — запланированные прерывания корутин
-(<code>@co_yield</code>/<code>@co_await</code>/<code>@co_return</code> не реализованы).</li>
-<li>DSL-эквиваленты (<code>@return</code>, <code>@break</code>, <code>@continue</code>) — <a href="/ru/docs/syntax/macros/">Keyword syntax (DSL)</a>.</li>
-</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
 
+MyErr ::= :Error {
+    errCode: Int32 := 0;
+    MyErr(c: Int32) := { errCode = c; };
+};
+
+fail(): Int32 := {
+    throw MyErr(42);           # (DSL) то же, что `%| MyErr(42) |%`
+};
+
+@main(): Int32 := {
+    try {
+        fail();
+    } catch(e: MyErr) {
+        @print(&#34;caught {}\n&#34;, e.errCode);
+    };
+    return 0;
+};
+</code></pre><h2 id="catch">Перехват исключений (try/catch)<a class="td-heading-self-link" href="#catch" aria-label="Heading self-link"></a></h2><p>Возбуждённые исключения перехватываются блоком <code>{| ... |}</code>, который оборачивает тело в нативный <code>try/catch</code>:
+Ветви перехвата задаются конструкцией <code>catch</code>:</p>
+<ul>
+<li><code>catch(:T)</code> — перехват по типу без связывания;</li>
+<li><code>catch(e:T)</code> — перехват со связыванием значения как локальной переменной <code>e</code>;</li>
+<li><code>catch(_)</code> / <code>catch(...)</code> — перехват любого не перехваченного ранее исключения.</li>
+</ul>
+<p>Перехват по базовому типу ловит подтипы (C++-наследование), поэтому ветви идут от производного
+типа к базовому, а <code>catch(_)</code>/<code>catch(...)</code> ставится последним:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+
+@main(): Int32 := {
+    try {
+        throw :Error(&#34;boom&#34;, 7);
+    } catch(e:Error) {
+        @print(&#34;{} ({})\n&#34;, e.message(), e.code());
+    } catch(e:Exception) {
+        @print(&#34;{}\n&#34;, e.what());
+    } catch(_) {
+        @print(&#34;other\n&#34;);
+    } else {
+        @print(&#34;else\n&#34;);
+    };
+    return 0;
+};
+</code></pre><p>В DSL-форме это выглядит привычно: <code>try { ... } catch(e:Error) { ... } catch(_) { ... } else { ... };</code>.</p>
+<h3 id="native-throw">Бросок нативного исключения из TrustLang<a class="td-heading-self-link" href="#native-throw" aria-label="Heading self-link"></a></h3><p><code>throw</code> с нативным типом-исключением порождает обычный C++ <code>throw</code>; оно видно как из TrustLang, так и из внешнего C++-кода:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">
+\std();
+\\stdcpp\stdexcept();
+
+fail(n: Int32): Int32 := {
+    if (n &lt; 0) { throw std::runtime_error(&#34;negative&#34;); };
+    return n;
+};
+</code></pre><p>Сгенерированный C++ содержит <code>throw std::runtime_error(&quot;negative&quot;)</code>, поэтому внешний C++
+<code>catch (const std::exception&amp; e)</code> перехватит его в исходном типе.</p>
+<h2 id="finally">Блок <code>finally</code><a class="td-heading-self-link" href="#finally" aria-label="Heading self-link"></a></h2><p>После <code>try</code>/<code>catch</code>/<code>else</code> можно указать блок <code>finally</code>, который выполняется <strong>при любом</strong> выходе из
+try-конструкции — нормальном, по <code>return</code>, по <code>throw</code> или по именованному переходу. В базовом синтаксисе
+маркер — <code>--&gt;</code> <strong>после</strong> блока; DSL-форма — <code>finally { ... }</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:Error) { B } finally { C };
+try { A } finally { C };
+</code></pre><p>В теле <code>finally</code> запрещены <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code>: RAII-страж не может корректно выполнить
+внешний переход, а исключение из деструктора при активном исключении ведёт к <code>std::terminate</code>.</p>
+<h2 id="safety">Ошибки рантайма, <code>@assert</code>/<code>@verify</code> и <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Проверки безопасности рантайма (переполнение знаковых целых, деление на ноль, границы
+контейнеров, <code>nullptr</code>, истёкшая <code>weak</code>/пустой <code>shared</code>) бросают <code>trust::Error</code> и <strong>ловятся</strong>
+<code>catch(e:Error)</code> (а также <code>catch(:std::runtime_error)</code> / <code>catch(:Exception)</code> / <code>catch(_)</code>):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+
+@main(): Int32 := {
+    v: Int32 := 200;
+    try {
+        c: Char := :Char(v);       # сужение вне диапазона -&gt; trust::Error
+        @print(&#34;unexpected {}\n&#34;, :Int32(c));
+    } catch(e: Error) {
+        @print(&#34;caught: {}\n&#34;, e.message());
+    };
+    return 0;
+};
+</code></pre>
 </div>
 
 

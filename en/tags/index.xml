@@ -10,20 +10,20 @@
 		
 		
 		
-			<lastBuildDate>Wed, 09 Sep 2026 15:37:53 +0300</lastBuildDate>
+			<lastBuildDate>Sun, 27 Dec 2026 10:56:49 +0300</lastBuildDate>
 		
 			<atom:link href="https://trust-lang.net/en/tags/index.xml" rel="self" type="application/rss+xml" />
 			<item>
 				<title>Release</title>
 				<link>https://trust-lang.net/en/tags/release/</link>
-				<pubDate>Wed, 23 Sep 2026 00:00:00 +0000</pubDate>
+				<pubDate>Thu, 24 Dec 2026 00:00:00 +0000</pubDate>
 				<guid>https://trust-lang.net/en/tags/release/</guid>
 				<description></description>
 			</item>
 			<item>
 				<title>Trust-Lang</title>
 				<link>https://trust-lang.net/en/tags/trust-lang/</link>
-				<pubDate>Wed, 23 Sep 2026 00:00:00 +0000</pubDate>
+				<pubDate>Thu, 24 Dec 2026 00:00:00 +0000</pubDate>
 				<guid>https://trust-lang.net/en/tags/trust-lang/</guid>
 				<description></description>
 			</item>
@@ -217,6 +217,13 @@
 				<description></description>
 			</item>
 			<item>
+				<title>Comments</title>
+				<link>https://trust-lang.net/en/tags/comments/</link>
+				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+				<guid>https://trust-lang.net/en/tags/comments/</guid>
+				<description></description>
+			</item>
+			<item>
 				<title>Concurrency</title>
 				<link>https://trust-lang.net/en/tags/concurrency/</link>
 				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
@@ -228,6 +235,20 @@
 				<link>https://trust-lang.net/en/tags/context/</link>
 				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
 				<guid>https://trust-lang.net/en/tags/context/</guid>
+				<description></description>
+			</item>
+			<item>
+				<title>Dependent</title>
+				<link>https://trust-lang.net/en/tags/dependent/</link>
+				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+				<guid>https://trust-lang.net/en/tags/dependent/</guid>
+				<description></description>
+			</item>
+			<item>
+				<title>Documentation</title>
+				<link>https://trust-lang.net/en/tags/documentation/</link>
+				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+				<guid>https://trust-lang.net/en/tags/documentation/</guid>
 				<description></description>
 			</item>
 			<item>
@@ -266,6 +287,13 @@
 				<description></description>
 			</item>
 			<item>
+				<title>Native</title>
+				<link>https://trust-lang.net/en/tags/native/</link>
+				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+				<guid>https://trust-lang.net/en/tags/native/</guid>
+				<description></description>
+			</item>
+			<item>
 				<title>Numbers</title>
 				<link>https://trust-lang.net/en/tags/numbers/</link>
 				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
@@ -284,6 +312,13 @@
 				<link>https://trust-lang.net/en/tags/operators/</link>
 				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
 				<guid>https://trust-lang.net/en/tags/operators/</guid>
+				<description></description>
+			</item>
+			<item>
+				<title>Optional</title>
+				<link>https://trust-lang.net/en/tags/optional/</link>
+				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+				<guid>https://trust-lang.net/en/tags/optional/</guid>
 				<description></description>
 			</item>
 			<item>
@@ -312,6 +347,13 @@
 				<link>https://trust-lang.net/en/tags/references/</link>
 				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
 				<guid>https://trust-lang.net/en/tags/references/</guid>
+				<description></description>
+			</item>
+			<item>
+				<title>Reflection</title>
+				<link>https://trust-lang.net/en/tags/reflection/</link>
+				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+				<guid>https://trust-lang.net/en/tags/reflection/</guid>
 				<description></description>
 			</item>
 			<item>

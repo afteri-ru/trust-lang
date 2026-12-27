@@ -30,22 +30,22 @@
 	<meta property="og:locale" content="ru">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Getting-Started">
 		<meta property="article:tag" content="Playground">
 
 	<meta itemprop="name" content="Песочница (playground)">
 	<meta itemprop="description" content="Что такое песочницаПесочница (playground) — это интерактивная веб-страница, где можно писать код на TrustLang прямо в браузере и сразу видеть сгенерированный результат транспиляции в C&#43;&#43;. Это «живой» пример языка с встроенным редактором и подсветкой кода, выбором примеров из списка, выводом диагностических сообщений, кросс-навигация между кодом и C&#43;&#43; и кнопкой для скачивания итогового build-архива.
 Ссылки на состояние песочницы (URL-параметры)Страницу песочницы можно открыть сразу в нужном состоянии, передав опциональные параметры в URL (query-string). Все параметры необязательны и без line позиция курсора не меняется:">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="539">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="560">
 	<meta itemprop="keywords" content="Getting-Started,Playground">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Песочница (playground)">
 	<meta name="twitter:description" content="Что такое песочницаПесочница (playground) — это интерактивная веб-страница, где можно писать код на TrustLang прямо в браузере и сразу видеть сгенерированный результат транспиляции в C&#43;&#43;. Это «живой» пример языка с встроенным редактором и подсветкой кода, выбором примеров из списка, выводом диагностических сообщений, кросс-навигация между кодом и C&#43;&#43; и кнопкой для скачивания итогового build-архива.
 Ссылки на состояние песочницы (URL-параметры)Страницу песочницы можно открыть сразу в нужном состоянии, передав опциональные параметры в URL (query-string). Все параметры необязательны и без line позиция курсора не меняется:">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -70,7 +70,7 @@
         <a class="nav-link active" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link" href="/ru/blog/"><span>Статьи</span></a>
@@ -94,7 +94,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -118,7 +118,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -152,9 +152,17 @@
   <input type="checkbox" id="m-rudocssyntaxnaming-check"/>
   <label for="m-rudocssyntaxnaming-check"><a href="/ru/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxnaming"><span class="">Именование объектов</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxcomments-li">
+  <input type="checkbox" id="m-rudocssyntaxcomments-check"/>
+  <label for="m-rudocssyntaxcomments-check"><a href="/ru/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxcomments"><span class="">Комментарии и документация</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxmacros-li">
   <input type="checkbox" id="m-rudocssyntaxmacros-check"/>
   <label for="m-rudocssyntaxmacros-check"><a href="/ru/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxmacros"><span class="">Макросы и DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxreflection-li">
+  <input type="checkbox" id="m-rudocssyntaxreflection-check"/>
+  <label for="m-rudocssyntaxreflection-check"><a href="/ru/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxreflection"><span class="">Встроенные функции и рефлексия</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxhierarchy-li">
   <input type="checkbox" id="m-rudocssyntaxhierarchy-check"/>
@@ -185,19 +193,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesclass-li">
   <input type="checkbox" id="m-rudocstypesclass-check"/>
-  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы</span></a></label>
+  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы и структуры</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesfuncs-li">
   <input type="checkbox" id="m-rudocstypesfuncs-check"/>
   <label for="m-rudocstypesfuncs-check"><a href="/ru/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesfuncs"><span class="">Функции</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesconstraints-li">
+  <input type="checkbox" id="m-rudocstypesconstraints-check"/>
+  <label for="m-rudocstypesconstraints-check"><a href="/ru/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesconstraints"><span class="">Операции над типами</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesnative-li">
   <input type="checkbox" id="m-rudocstypesnative-check"/>
-  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы</span></a></label>
+  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы и интеграция с C&#43;&#43;</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypescontainers-li">
-  <input type="checkbox" id="m-rudocstypescontainers-check"/>
-  <label for="m-rudocstypescontainers-check"><a href="/ru/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypescontainers"><span class="">Диапазоны, массивы и тензоры</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesoptional-li">
+  <input type="checkbox" id="m-rudocstypesoptional-check"/>
+  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesgenerics-li">
+  <input type="checkbox" id="m-rudocstypesgenerics-check"/>
+  <label for="m-rudocstypesgenerics-check"><a href="/ru/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesgenerics"><span class="">Обобщённое программирование</span></a></label>
   
 </li>
   </ul>
@@ -224,7 +240,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsoperatorserrors-li">
   <input type="checkbox" id="m-rudocsoperatorserrors-check"/>
-  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, прерывания и обработка ошибок</span></a></label>
+  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, возбуждение и обработка исключений</span></a></label>
   
 </li>
   </ul>
@@ -241,15 +257,15 @@
   <input type="checkbox" id="m-rudocssafetystack_check-check"/>
   <label for="m-rudocssafetystack_check-check"><a href="/ru/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetystack_check"><span class="">Защита стека от переполнения (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssafetydependent-li">
+  <input type="checkbox" id="m-rudocssafetydependent-check"/>
+  <label for="m-rudocssafetydependent-check"><a href="/ru/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetydependent"><span class="">Инвалидация указателей</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-rudocssandbox-li">
   <input type="checkbox" id="m-rudocssandbox-check" checked/>
   <label for="m-rudocssandbox-check"><a href="/ru/docs/sandbox/" title="Песочница (playground)" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-rudocssandbox"><span class="td-sidebar-nav-active-item">Песочница</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsstatus-li">
-  <input type="checkbox" id="m-rudocsstatus-check"/>
-  <label for="m-rudocsstatus-check"><a href="/ru/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsstatus"><span class="">Статус и планы</span></a></label>
   
 </li>
   </ul>
@@ -268,13 +284,13 @@
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#что-такое-песочница">Что такое песочница</a></li>
-    <li><a href="#ссылки-на-состояние-песочницы-url-параметры">Ссылки на состояние песочницы (URL-параметры)</a></li>
-    <li><a href="#статус-строка-песочницы">Статус-строка песочницы</a></li>
-    <li><a href="#как-запустить-свой-воркер">Как запустить свой воркер</a></li>
-    <li><a href="#песочница-работает-по-трёхуровневой-схеме">Песочница работает по трёхуровневой схеме</a>
+    <li><a href="#overview">Что такое песочница</a></li>
+    <li><a href="#url-params">Ссылки на состояние песочницы (URL-параметры)</a></li>
+    <li><a href="#status-line">Статус-строка песочницы</a></li>
+    <li><a href="#worker">Как запустить свой воркер</a></li>
+    <li><a href="#architecture">Песочница работает по трёхуровневой схеме</a>
       <ul>
-        <li><a href="#шаги">Шаги</a></li>
+        <li><a href="#steps">Шаги</a></li>
       </ul>
     </li>
   </ul>
@@ -287,17 +303,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -306,10 +325,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -317,19 +338,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -337,15 +359,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>Разделы сайта находятся в разработке.</strong></p>
-  <p>Материалы могут быть неполными или содержать ошибки.
-  Содержимое сайта будет синхронизировано с реализацией при выходе следующей версии,
-  тогда как текущая (0.6.0) предназначена для прототипирования синтаксиса и создания <a href="/ru/playground/">песочницы</a>.</p>
-</div>
-
-
 
             
   
@@ -371,11 +384,11 @@
 </div>
 
   </header>
-	<h2 id="что-такое-песочница">Что такое песочница<a class="td-heading-self-link" href="#%d1%87%d1%82%d0%be-%d1%82%d0%b0%d0%ba%d0%be%d0%b5-%d0%bf%d0%b5%d1%81%d0%be%d1%87%d0%bd%d0%b8%d1%86%d0%b0" aria-label="Heading self-link"></a></h2><p><strong>Песочница (playground)</strong> — это интерактивная веб-страница, где можно писать код на
+	<h2 id="overview">Что такое песочница<a class="td-heading-self-link" href="#overview" aria-label="Heading self-link"></a></h2><p><strong>Песочница (playground)</strong> — это интерактивная веб-страница, где можно писать код на
 TrustLang прямо в браузере и сразу видеть сгенерированный результат транспиляции в C++.
 Это «живой» пример языка с встроенным редактором и подсветкой кода, выбором примеров из списка,
 выводом диагностических сообщений, кросс-навигация между кодом и C++ и кнопкой для скачивания итогового build-архива.</p>
-<h2 id="ссылки-на-состояние-песочницы-url-параметры">Ссылки на состояние песочницы (URL-параметры)<a class="td-heading-self-link" href="#%d1%81%d1%81%d1%8b%d0%bb%d0%ba%d0%b8-%d0%bd%d0%b0-%d1%81%d0%be%d1%81%d1%82%d0%be%d1%8f%d0%bd%d0%b8%d0%b5-%d0%bf%d0%b5%d1%81%d0%be%d1%87%d0%bd%d0%b8%d1%86%d1%8b-url-%d0%bf%d0%b0%d1%80%d0%b0%d0%bc%d0%b5%d1%82%d1%80%d1%8b" aria-label="Heading self-link"></a></h2><p>Страницу песочницы можно открыть сразу в нужном состоянии, передав опциональные параметры
+<h2 id="url-params">Ссылки на состояние песочницы (URL-параметры)<a class="td-heading-self-link" href="#url-params" aria-label="Heading self-link"></a></h2><p>Страницу песочницы можно открыть сразу в нужном состоянии, передав опциональные параметры
 в URL (query-string). Все параметры необязательны и без <code>line</code> позиция курсора не меняется:</p>
 <ul>
 <li><code>file=&lt;имя файла примера&gt;</code> — выбрать предопределённый файл из списка примеров (комбобокс);</li>
@@ -389,7 +402,7 @@ TrustLang прямо в браузере и сразу видеть сгенер
 выводится диапазон (<code>→ cpp: N</code> / <code>→ trust: N</code>) и ссылка «🔗 copy link»,
 клик на которую копирует в буфер обмена URL текущего состояния песочницы (выбранный файл,
 окно и позицию/выделение курсора), чтобы им можно было поделиться.</p>
-<h2 id="статус-строка-песочницы">Статус-строка песочницы<a class="td-heading-self-link" href="#%d1%81%d1%82%d0%b0%d1%82%d1%83%d1%81-%d1%81%d1%82%d1%80%d0%be%d0%ba%d0%b0-%d0%bf%d0%b5%d1%81%d0%be%d1%87%d0%bd%d0%b8%d1%86%d1%8b" aria-label="Heading self-link"></a></h2><p>Страница сама по себе ничего не вычисляет — она отправляет код на <strong>роутер/балансировщик</strong>
+<h2 id="status-line">Статус-строка песочницы<a class="td-heading-self-link" href="#status-line" aria-label="Heading self-link"></a></h2><p>Страница сама по себе ничего не вычисляет — она отправляет код на <strong>роутер/балансировщик</strong>
 (playground), который распределяет задачу транспиляции исходного кода на свободный <strong>исполнительный узел
 (worker)</strong>, и уже тот выполняет транспиляцию Trust → C++, а результат возвращается обработанным балансировщику и отображается на странице браузера.</p>
 <p>Внизу страницы отображается постоянный индикатор связи с балансировщиком:</p>
@@ -398,13 +411,13 @@ TrustLang прямо в браузере и сразу видеть сгенер
 <li>🟠 <strong>balancer online · no workers</strong> — связь есть, но свободных воркеров нет;</li>
 <li>🔴 <strong>no connection to the balancer</strong> — балансировщик недоступен (сетевой сбой или балансировщик остановлен).</li>
 </ul>
-<h2 id="как-запустить-свой-воркер">Как запустить свой воркер<a class="td-heading-self-link" href="#%d0%ba%d0%b0%d0%ba-%d0%b7%d0%b0%d0%bf%d1%83%d1%81%d1%82%d0%b8%d1%82%d1%8c-%d1%81%d0%b2%d0%be%d0%b9-%d0%b2%d0%be%d1%80%d0%ba%d0%b5%d1%80" aria-label="Heading self-link"></a></h2><p>Вы можете помочь проекту и запустить свой узел-исполнитель за несколько минут. Для этого нужно:</p>
+<h2 id="worker">Как запустить свой воркер<a class="td-heading-self-link" href="#worker" aria-label="Heading self-link"></a></h2><p>Вы можете помочь проекту и запустить свой узел-исполнитель за несколько минут. Для этого нужно:</p>
 <ul>
 <li>Linux-сервер (VPS) с <code>systemd</code> и возможностью исходящего TCP-соединения к балансировщику (обычный интернет).</li>
-<li>Дистрибутив <code>trust-lang-*.tar.gz</code> или <code>deb</code> пакет (содержит <code>trust-playground</code> и <code>trust-lsp</code>).</li>
+<li>Дистрибутив <code>trust-lang-*.tar.gz</code> или <code>deb</code> пакеты <code>trust-lang-&lt;major&gt;</code> + <code>trust-playground-&lt;major&gt;</code> (узел и <code>trust-lsp</code>).</li>
 <li>Токен воркера (64 hex-символа) — выдаются администратором.</li>
 </ul>
-<h2 id="песочница-работает-по-трёхуровневой-схеме">Песочница работает по трёхуровневой схеме<a class="td-heading-self-link" href="#%d0%bf%d0%b5%d1%81%d0%be%d1%87%d0%bd%d0%b8%d1%86%d0%b0-%d1%80%d0%b0%d0%b1%d0%be%d1%82%d0%b0%d0%b5%d1%82-%d0%bf%d0%be-%d1%82%d1%80%d1%91%d1%85%d1%83%d1%80%d0%be%d0%b2%d0%bd%d0%b5%d0%b2%d0%be%d0%b9-%d1%81%d1%85%d0%b5%d0%bc%d0%b5" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code>браузер (статическая страница)
+<h2 id="architecture">Песочница работает по трёхуровневой схеме<a class="td-heading-self-link" href="#architecture" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code>браузер (статическая страница)
         │  POST /run, GET /health, POST /download
         ▼
 балансировщик (playground)
@@ -422,24 +435,31 @@ TrustLang прямо в браузере и сразу видеть сгенер
 регистрируются по токену и выполняют транспиляцию в изолированном субпроцессе с лимитами памяти, времени и размера вывода.</li>
 <li>Если свободных воркеров нет, балансировщик отвечает «нет воркеров» со ссылкой на эту инструкцию.</li>
 </ul>
-<h3 id="шаги">Шаги<a class="td-heading-self-link" href="#%d1%88%d0%b0%d0%b3%d0%b8" aria-label="Heading self-link"></a></h3><ol>
+<h3 id="steps">Шаги<a class="td-heading-self-link" href="#steps" aria-label="Heading self-link"></a></h3><ol>
 <li>
 <p><strong>Получите токен доступа</strong> у администратора проекта (<a href="mailto:admin@trust-lang.net">admin@trust-lang.net</a>). Воркер аутентифицируется этим токеном.</p>
 </li>
 <li>
-<p><strong>Скопируйте или соберите дистрибутив</strong>:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>cmake -B _build <span style="color:#ce5c00;font-weight:bold">&amp;&amp;</span> cmake --build _build --target trust-playground trust-lsp
-</span></span><span style="display:flex;"><span>cmake --build _build --target package
+<p><strong>Установите дистрибутив</strong>:</p>
+<ul>
+<li>из <code>.deb</code> пакетов (узел — отдельный пакет <code>trust-playground-&lt;major&gt;</code>):
+<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo apt install ./trust-lang-&lt;major&gt;_*.deb ./trust-playground-&lt;major&gt;_*.deb
+</span></span></code></pre></div>затем укажите токен в <code>/etc/trust-playground/trust-playground.conf</code> (<code>worker.token=...</code>) и включите сервис:
+<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo systemctl <span style="color:#204a87">enable</span> --now trust-playground
 </span></span></code></pre></div></li>
+<li>или из архива <code>trust-lang-*.tar.gz</code>: распакуйте его и запустите скрипт из поставки
+(он настраивает systemd-сервис <code>trust-playground</code> по бинарникам дистрибутива, ничего не копируя):
+<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo &lt;распакованный&gt;/lib/trust-lang-&lt;major&gt;/share/playground/trust-playground-service.sh --token &lt;ТОКЕН&gt;
+</span></span></code></pre></div>Логи сервиса: <code>journalctl -u trust-playground -f</code>. Удаление: тот же скрипт с <code>--uninstall</code>
+(проверить план без изменений: <code>--dry-run</code>).</li>
+</ul>
+</li>
 <li>
-<p><strong>Запустите воркер напрямую</strong> (без root и без скрипта установки). Он читает настройки из <code>trust-playground.conf</code> рядом с бинарником или через опции в командной строке:</p>
+<p><strong>Либо запуск без сервиса</strong> (без root, для локальной проверки): бинарник читает настройки из
+<code>trust-playground.conf</code> рядом с собой или из опций командной строки:</p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>./trust-playground --token &lt;ТОКЕН&gt; --lsp /path/to/trust-lsp
-</span></span></code></pre></div><p>После чего в консоли появится сообщение <code>settings saved to ./trust-playground.conf as defaults</code>
-и запустится воркер со статистикой работы в реальном времени, а в следующий раз для запуска будет достаточно просто:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>./trust-playground
-</span></span></code></pre></div><p>Или для работы <strong>в фоне</strong>:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>nohup ./trust-playground &gt;&gt; trust-playground-worker.log 2&gt;<span style="color:#000;font-weight:bold">&amp;</span><span style="color:#0000cf;font-weight:bold">1</span> <span style="color:#000;font-weight:bold">&amp;</span>
-</span></span></code></pre></div><p>Остановка в фоне: <code>pkill -x trust-playground</code>.</p>
+</span></span></code></pre></div><p>После чего появится сообщение <code>settings saved to ./trust-playground.conf as defaults</code>, и
+в следующий раз достаточно <code>./trust-playground</code>.</p>
 </li>
 </ol>
 

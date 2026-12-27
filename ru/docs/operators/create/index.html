@@ -28,21 +28,21 @@
 	<meta property="og:locale" content="ru">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Operators">
 		<meta property="article:tag" content="Types">
 		<meta property="article:tag" content="Assign">
 
 	<meta itemprop="name" content="Создание объектов и присваивание">
 	<meta itemprop="description" content="Операторы создания и присваивания объектов, деструктуризация">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="664">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="807">
 	<meta itemprop="keywords" content="Operators,Types,Assign">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Создание объектов и присваивание">
 	<meta name="twitter:description" content="Операторы создания и присваивания объектов, деструктуризация">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -67,7 +67,7 @@
         <a class="nav-link active" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link" href="/ru/blog/"><span>Статьи</span></a>
@@ -91,7 +91,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -115,7 +115,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -149,9 +149,17 @@
   <input type="checkbox" id="m-rudocssyntaxnaming-check"/>
   <label for="m-rudocssyntaxnaming-check"><a href="/ru/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxnaming"><span class="">Именование объектов</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxcomments-li">
+  <input type="checkbox" id="m-rudocssyntaxcomments-check"/>
+  <label for="m-rudocssyntaxcomments-check"><a href="/ru/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxcomments"><span class="">Комментарии и документация</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxmacros-li">
   <input type="checkbox" id="m-rudocssyntaxmacros-check"/>
   <label for="m-rudocssyntaxmacros-check"><a href="/ru/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxmacros"><span class="">Макросы и DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxreflection-li">
+  <input type="checkbox" id="m-rudocssyntaxreflection-check"/>
+  <label for="m-rudocssyntaxreflection-check"><a href="/ru/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxreflection"><span class="">Встроенные функции и рефлексия</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxhierarchy-li">
   <input type="checkbox" id="m-rudocssyntaxhierarchy-check"/>
@@ -182,19 +190,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesclass-li">
   <input type="checkbox" id="m-rudocstypesclass-check"/>
-  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы</span></a></label>
+  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы и структуры</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesfuncs-li">
   <input type="checkbox" id="m-rudocstypesfuncs-check"/>
   <label for="m-rudocstypesfuncs-check"><a href="/ru/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesfuncs"><span class="">Функции</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesconstraints-li">
+  <input type="checkbox" id="m-rudocstypesconstraints-check"/>
+  <label for="m-rudocstypesconstraints-check"><a href="/ru/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesconstraints"><span class="">Операции над типами</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesnative-li">
   <input type="checkbox" id="m-rudocstypesnative-check"/>
-  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы</span></a></label>
+  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы и интеграция с C&#43;&#43;</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypescontainers-li">
-  <input type="checkbox" id="m-rudocstypescontainers-check"/>
-  <label for="m-rudocstypescontainers-check"><a href="/ru/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypescontainers"><span class="">Диапазоны, массивы и тензоры</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesoptional-li">
+  <input type="checkbox" id="m-rudocstypesoptional-check"/>
+  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesgenerics-li">
+  <input type="checkbox" id="m-rudocstypesgenerics-check"/>
+  <label for="m-rudocstypesgenerics-check"><a href="/ru/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesgenerics"><span class="">Обобщённое программирование</span></a></label>
   
 </li>
   </ul>
@@ -221,7 +237,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsoperatorserrors-li">
   <input type="checkbox" id="m-rudocsoperatorserrors-check"/>
-  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, прерывания и обработка ошибок</span></a></label>
+  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, возбуждение и обработка исключений</span></a></label>
   
 </li>
   </ul>
@@ -238,15 +254,15 @@
   <input type="checkbox" id="m-rudocssafetystack_check-check"/>
   <label for="m-rudocssafetystack_check-check"><a href="/ru/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetystack_check"><span class="">Защита стека от переполнения (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssafetydependent-li">
+  <input type="checkbox" id="m-rudocssafetydependent-check"/>
+  <label for="m-rudocssafetydependent-check"><a href="/ru/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetydependent"><span class="">Инвалидация указателей</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssandbox-li">
   <input type="checkbox" id="m-rudocssandbox-check"/>
   <label for="m-rudocssandbox-check"><a href="/ru/docs/sandbox/" title="Песочница (playground)" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssandbox"><span class="">Песочница</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsstatus-li">
-  <input type="checkbox" id="m-rudocsstatus-check"/>
-  <label for="m-rudocsstatus-check"><a href="/ru/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsstatus"><span class="">Статус и планы</span></a></label>
   
 </li>
   </ul>
@@ -268,6 +284,7 @@
     <li>
       <ul>
         <li><a href="#create">Создание объектов</a></li>
+        <li><a href="#declaration-vs-alias">Объявление, определение и алиас</a></li>
         <li><a href="#assign">Присвоение нового значения</a></li>
         <li><a href="#expand">Присваивание значения сразу нескольким переменным и оператор распаковки словаря</a></li>
       </ul>
@@ -282,17 +299,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -301,10 +321,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -312,19 +334,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -332,15 +355,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>Разделы сайта находятся в разработке.</strong></p>
-  <p>Материалы могут быть неполными или содержать ошибки.
-  Содержимое сайта будет синхронизировано с реализацией при выходе следующей версии,
-  тогда как текущая (0.6.0) предназначена для прототипирования синтаксиса и создания <a href="/ru/playground/">песочницы</a>.</p>
-</div>
-
-
 
             
   
@@ -372,42 +386,135 @@
 	<!--
 ##### Область видимости объекта != время жизни объекта {#important}
 У объекта *имя* есть всегда, даже тогда, когда сам объект физически еще не создан.
-Область видимости *имени* определяется его расположением в программном коде (блок кода, пространство имен, модуль и т.д.).
+Область видимости *имени* определяется его расположением в программном коде (блок кода, пространство имён, файл и т.д.).
 Объект может существовать, но быть не доступен из текущей области видимости, например, перекрыт другим объектом с таким же именем.
 
 Время жизни локального/автоматического (т.е. временного) объекта всегда ограничено областью видимости текущего блока кода,
-а время жизни статического объекта ограничено временем жизни модуля, в котором он определен или временем жизни программы, если объект глобальный.
-Но *инициализация начального занчения статического объекта* происходит в соответствии с выполняемым программным кодом,
+а время жизни статического объекта ограничено временем жизни файла, в котором он определён или временем жизни программы, если объект глобальный.
+Но *инициализация начального значения статического объекта* происходит в соответствии с выполняемым программным кодом,
 (т.е. при выполнении кода с оператором создания статического объекта).
 -->
-<h3 id="create">Создание объектов<a class="td-heading-self-link" href="#create" aria-label="Heading self-link"></a></h3><p>Для создания объектов в TrustLang используется несколько операторов:</p>
+<h3 id="create">Создание объектов<a class="td-heading-self-link" href="#create" aria-label="Heading self-link"></a></h3><p>Для создания объектов в <em>TrustLang</em> используется несколько операторов:</p>
 <ul>
-<li>
-<p>&ldquo;<strong>:=</strong>&rdquo; — создаёт или присваивает значение <strong>переменной/функции</strong> (объекту по значению).
-Если объекта с таким именем ещё нет, он создаётся; иначе значение переприсваивается.
-Пример: <code>x := 5;</code>, <code>hello(str) := { ... };</code>.</p>
-</li>
-<li>
-<p>&ldquo;<strong>::=</strong>&rdquo; — объявление <strong>типа</strong> (алиаса или типизированного типа), например <code>MyInt ::= :Int32;</code>,
-<code>Status ::= (OK=0, ERROR=1, BUSY=2,):Enum;</code>. Применять &ldquo;<strong>::=</strong>&rdquo; для создания
-значений/функций нельзя — компилятор сообщает: <em>&ldquo;cannot assign a type &hellip; to a value variable; use &lsquo;::=&rsquo; to declare a type alias&rdquo;</em>.</p>
-<p>Также через <code>::=</code> объявляется <strong>предварительное (forward) объявление нативного класса</strong>:
-<code>String ::= %std::string { %size(): UInt64 := ...; };</code> — RHS — имя класса (native — с ведущим <code>%</code>),
-тело <code>{ ... }</code> — члены-интерфейс (методы/поля/конструкторы), каждый <code>:= ...</code> (без тела). Конструирование
-объекта — вызов имени класса: <code>s: String := String('hello');</code> → <code>std::string(&quot;hello&quot;)</code>. Подробнее —
-<a href="/ru/docs/types/native/">Нативные типы</a>.</p>
-</li>
+<li>&ldquo;<strong>:=</strong>&rdquo; — создаёт <strong>объект</strong> (переменную или функцию) в текущей области видимости.</li>
+<li>&ldquo;<strong>::=</strong>&rdquo; — создание нового <strong>типа</strong> в текущей области видимости.</li>
+<li>&ldquo;<strong>:-</strong>&rdquo; — объявление алиаса для существующего <strong>объекта</strong>.</li>
+<li>&ldquo;<strong>::-</strong>&rdquo; — объявление алиаса существующего <strong>типа</strong>.</li>
 </ul>
-<p>Операторы &ldquo;<strong>::-</strong>&rdquo; и &ldquo;<strong>:-</strong>&rdquo; в текущей версии не реализованы; ранее они предназначались
-для чистых функций и значений, вычисляемых на этапе компиляции.</p>
+<h3 id="declaration-vs-alias">Объявление, определение и алиас<a class="td-heading-self-link" href="#declaration-vs-alias" aria-label="Heading self-link"></a></h3><table>
+	<thead>
+			<tr>
+					<th>Форма</th>
+					<th>Что создаёт</th>
+					<th>Тип</th>
+					<th>Значение / тело</th>
+					<th>C++-сущность</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>x:Type := expr;</code></td>
+					<td>объект <code>x</code> типа <code>Type</code></td>
+					<td><code>Type</code></td>
+					<td><strong>начальное значение <code>expr</code></strong></td>
+					<td>определение переменной</td>
+			</tr>
+			<tr>
+					<td><code>x := expr;</code></td>
+					<td>переменная с автоматическим выводом типа</td>
+					<td>выведенный (напр. <code>Int8</code> для <code>5</code>)</td>
+					<td>начальное значение <code>expr</code></td>
+					<td>определение переменной</td>
+			</tr>
+			<tr>
+					<td><code>x:Type := ...;</code></td>
+					<td>предварительное объявление <code>x</code> + тип</td>
+					<td><code>Type</code></td>
+					<td>без значения и места хранения</td>
+					<td><code>extern</code>-декларация</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := { … };</code></td>
+					<td>функцию</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>тело</td>
+					<td>определение функции</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := ...;</code></td>
+					<td>функцию</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>без определения</td>
+					<td>прототип</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := g ...;</code></td>
+					<td>функцию (своя идентичность)</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>реализация — у trust-цели</td>
+					<td>тело по цели</td>
+			</tr>
+			<tr>
+					<td><code>f(x:Float64):Float64 := %std::sqrt...;</code></td>
+					<td>trust-имя функции</td>
+					<td><code>(Float64):Float64</code></td>
+					<td>нативная привязка (импорт)</td>
+					<td>внешний символ, не генерируется</td>
+			</tr>
+			<tr>
+					<td><code>f :- target;</code>, <code>alias target as f;</code></td>
+					<td><strong>ничего</strong></td>
+					<td>—</td>
+					<td>второе имя цели</td>
+					<td><strong>не генерируется</strong></td>
+			</tr>
+			<tr>
+					<td><code>:A ::= :Class{ … };</code></td>
+					<td>новый номинальный тип</td>
+					<td>—</td>
+					<td>—</td>
+					<td>новый тип (<code>Nominal</code>-обёртка)</td>
+			</tr>
+			<tr>
+					<td><code>:A ::= :Class ...;</code></td>
+					<td>предварительное объявление типа</td>
+					<td>—</td>
+					<td>—</td>
+					<td>incomplete type (forward)</td>
+			</tr>
+			<tr>
+					<td><code>:A ::- :Int32;</code></td>
+					<td>второе имя типа (один <code>тип</code>)</td>
+					<td>—</td>
+					<td>—</td>
+					<td>не генерируется</td>
+			</tr>
+			<tr>
+					<td><code>field := ...;</code></td>
+					<td>—</td>
+					<td>—</td>
+					<td>—</td>
+					<td><strong>запрещено</strong>: член-данное нельзя предобъявить</td>
+			</tr>
+	</tbody>
+</table>
+<p>Правило: <strong>оператор <code>:=</code> никогда не создаёт алиас</strong>; алиас объявляют только <code>:-</code>/<code>alias</code>
+(имя) и <code>::-</code> (тип). Предварительное объявление обязано быть определено в этом же файле
+(см. <a href="/ru/docs/syntax/hierarchy/#module-interface">Интерфейс модуля</a>); у поля класса предварительного
+объявления не существует (см. <a href="/ru/docs/types/class/">Классы и структуры</a>).</p>
 <h3 id="assign">Присвоение нового значения<a class="td-heading-self-link" href="#assign" aria-label="Heading self-link"></a></h3><p>Оператор &ldquo;<strong>=</strong>&rdquo; применяется для присвоения нового значения уже существующим объектам.
 Если объект с указанным именем отсутствует, то возникает ошибка <em>компиляции</em>.</p>
 <!--
 ~~Если переопределяется [функция](/ru/docs/types/funcs/) или [метод класса](/ru/docs/types/class/),
-то старое значение не *удаляется*, а создается стек переопределенных имен (своего рода таблицу вирутальных имен времени компиляции),
+то старое значение не *удаляется*, а создается стек переопределенных имен (своего рода таблицу виртуальных имён времени компиляции),
 и к старому (предыдущему) объекту можно обратиться из новой функции по системному имени "**$$**".*~~ 
 -->
-<h4 id="swap">Оператор обмена значениями<a class="td-heading-self-link" href="#swap" aria-label="Heading self-link"></a></h4><p>Оператор &ldquo;<strong>:=:</strong>&rdquo; (swap) не создает новых переменных, а только обменивает их значения между собой.
+<h4 id="walrus">Walrus (объявление-выражение)<a class="td-heading-self-link" href="#walrus" aria-label="Heading self-link"></a></h4><p><code>(name := expr)</code> объявляет <code>name</code> прямо в выражении: значение подвыражения равно значению <code>name</code>,
+а объявленное <code>name</code> видно далее в текущем блоке (объявление поднимается в начало блока):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">r := (n := len(x)) + n;   # n объявлено; r = len(x) + n
+</code></pre><p>Вне поддерживаемых позиций (например, в условии <code>if</code>/<code>while</code>) walrus не разворачивается и даёт
+явную ошибку компиляции.</p>
+<h4 id="swap">Оператор обмена значениями<a class="td-heading-self-link" href="#swap" aria-label="Heading self-link"></a></h4><p>Оператор &ldquo;<strong>:=:</strong>&rdquo; (swap) не создаёт новых переменных, а только обменивает их значения между собой.
 Переменные должны иметь одинаковые/совместимые типы данных, либо иметь тип <strong><code>:None</code></strong>, т. е. <strong>&quot;<code>_</code>&quot;</strong>.<br>
 Используется для реализации идиомы копирования и замены (copy-and-swap idiom), так как при выполнении оператора не может быть ошибок.</p>
 <p>В текущей реализации <code>:=:</code> — интринсик обмена/перемещения (используется как инструкция; результат
@@ -429,41 +536,41 @@
 добавляет в цель <strong>все элементы</strong> словаря-операнда (аналог <code>extend</code>/<code>update</code>); размер цели растёт
 на число элементов (для литерала и словаря с известным размером — статически контролируется).</li>
 </ul>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">two</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">999</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># добавить позиционный элемент → size 3</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#4e9a06">&#39;x&#39;</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># добавить ещё один элемент</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">a</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">b</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">200</span><span style="color:#000;font-weight:bold">,);</span>  <span style="color:#8f5902;font-style:italic"># слияние литерала → size 5 (добавлены a и b)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d2</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">three</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">4</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000">d2</span><span style="color:#000;font-weight:bold">;</span>     <span style="color:#8f5902;font-style:italic"># слияние переменной-словаря → size 7</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">s</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#4e9a06">&#39;abc&#39;</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">s</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#4e9a06">&#39;d&#39;</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># строка стала &#34;abcd&#34;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">s</span><span style="color:#000;font-weight:bold">);</span>   <span style="color:#8f5902;font-style:italic"># &gt; abcd</span>
-</span></span></code></pre></div><p>Добавление <strong>именованного</strong> элемента словаря выполняется оператором присваивания <code>d[name] = value</code> (установка/добавление по ключу).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    d := (1, two=2,);
+    d []= 999;        # добавить позиционный элемент → size 3
+    d []= &#34;x&#34;;        # добавить ещё один элемент
+    d []= ... (a=100, b=200,);  # слияние литерала → size 5 (добавлены a и b)
+    d2 := (three=3, 4,);
+    d []= ... d2;     # слияние переменной-словаря → size 7
+
+    s := &#34;abc&#34;;
+    s []= &#34;d&#34;;        # строка стала &#34;abcd&#34;
+    @print(&#34;{}&#34;, s);   # &gt; abcd
+</code></pre><p>Добавление <strong>именованного</strong> элемента словаря выполняется оператором присваивания <code>d[name] = value</code> (установка/добавление по ключу).</p>
 <p><em>Например, при определении класса <code>:NewClass2</code>:</em></p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Class</span><span style="color:#000;font-weight:bold">{</span>       <span style="color:#8f5902;font-style:italic"># Базовый класс</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field1</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># поле класса</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field2</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># поле класса</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">method1</span><span style="color:#000;font-weight:bold">():</span><span style="color:#000">Void</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{};</span>   <span style="color:#8f5902;font-style:italic"># метод</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass2</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass</span><span style="color:#000;font-weight:bold">{</span>   <span style="color:#8f5902;font-style:italic"># наследование</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field2</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># поле field2 базового класса</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">method1</span><span style="color:#000;font-weight:bold">():</span><span style="color:#000">Void</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{};</span>   <span style="color:#8f5902;font-style:italic"># переопределение метода (override)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#a40000">$</span><span style="color:#000">var</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">99</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Создать временную переменную $var</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#a40000">$</span><span style="color:#000">var</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Новая переменная перекрывает $var более высокого уровня</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#a40000">$</span><span style="color:#000">var</span><span style="color:#000;font-weight:bold">)</span>    <span style="color:#8f5902;font-style:italic"># &gt; 100</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#a40000">$</span><span style="color:#000">var</span><span style="color:#000;font-weight:bold">)</span>    <span style="color:#8f5902;font-style:italic"># &gt; 99</span>
-</span></span></code></pre></div><h3 id="expand">Присваивание значения сразу нескольким переменным и оператор распаковки словаря<a class="td-heading-self-link" href="#expand" aria-label="Heading self-link"></a></h3><p><em>TrustLang</em> поддерживает операцию присваивания значения сразу нескольким переменным,
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    :NewClass ::= :Class{       # Базовый класс
+        field1:Int32 := 1;      # поле класса
+        field2:Int32 := 2;      # поле класса
+        method1():Void := {};   # метод
+    };
+
+    :NewClass2 ::= :NewClass{   # наследование
+        field2:Int32 := 2;      # поле field2 базового класса
+        method1():Void := {};   # переопределение метода (override)
+    };
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">    $var := 99; # Создать временную переменную $var
+    {
+        $var := 100; # Новая переменная перекрывает $var более высокого уровня
+        @print(&#34;{}&#34;, $var)    # &gt; 100
+    }
+    @print(&#34;{}&#34;, $var)    # &gt; 99
+</code></pre><h3 id="expand">Присваивание значения сразу нескольким переменным и оператор распаковки словаря<a class="td-heading-self-link" href="#expand" aria-label="Heading self-link"></a></h3><p><em>TrustLang</em> поддерживает операцию присваивания значения сразу нескольким переменным,
 которые должны быть перечислены через запятую слева от оператора присвоения.</p>
 <p>С правой стороны от оператора присвоения может находиться только одно значение,
 а для обмена значениями двух переменных, вместо записи <code>a,b = b,a;</code>
 нужно использовать оператор <a href="/ru/docs/operators/create/#swap">обмена</a>:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">a</span> <span style="color:#ce5c00;font-weight:bold">:=</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#000">b</span><span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><p>В качестве правого операнда в операторе присвоения допускается использовать оператор распаковки словаря <strong>&hellip;</strong> (многоточие),
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    a :=: b;
+</code></pre><p>В качестве правого операнда в операторе присвоения допускается использовать оператор распаковки словаря <strong>&hellip;</strong> (многоточие),
 который можно использовать и при передаче аргументов в функцию.</p>
 <!--
 ## Заполнение и повтор значений {#comprehensions}
@@ -479,16 +586,16 @@
 
 - `... expr ...` — заполнить оставшиеся позиции значением `expr`, **перевычисляя** его на каждую
   позицию:
-  ```python
+  ```trust
       v:Int32[10] := [2, 3, ... 42 ...,];   # [2, 3, 42, 42, 42, 42, 42, 42, 42, 42]
-      b:Int32[8]  := [1, ... next() ...,];  # next() вызывается на каждую позицию
+      b:Int32[8]  := [1, ... next ...,];  # next вызывается на каждую позицию
 
-      @func sum(a:Int32, b:Int32, c:Int32):Int32 { @return a + b + c; };
+      func sum(a:Int32, b:Int32, c:Int32):Int32 { return a + b + c; };
       sum(5, ... 7 ...);                    # sum(5, 7, 7) = 19
   ```
 - `...` (без операнда) — циклически повторить **все предыдущие** значения до известного числа
   позиций (неполный последний цикл усекается):
-  ```python
+  ```trust
       a:Int32[4] := [1, 2, ...,];           # [1, 2, 1, 2]
       w:Int32[8] := [1, 2, 3, ...,];        # [1, 2, 3, 1, 2, 3, 1, 2]
   ```

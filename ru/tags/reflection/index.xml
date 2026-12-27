@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+	<channel>
+		<title>Reflection on TrustLang</title>
+		<link>https://trust-lang.net/ru/tags/reflection/</link>
+		<description>Recent content in Reflection on TrustLang</description>
+		<generator>Hugo</generator>
+		<language>ru</language>
+		
+		
+		
+		
+			<atom:link href="https://trust-lang.net/ru/tags/reflection/index.xml" rel="self" type="application/rss+xml" />
+			<item>
+				<title>Встроенные функции и рефлексия</title>
+				<link>https://trust-lang.net/ru/docs/syntax/reflection/</link>
+				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+				<guid>https://trust-lang.net/ru/docs/syntax/reflection/</guid>
+				<description>&lt;p&gt;Встроенные функции &lt;strong&gt;компилятора&lt;/strong&gt; имеют вид &lt;code&gt;_имя_&lt;/code&gt; (по одному подчёркиванию до и после имени)&#xA;и чем-то похожи на «dunder»-имена в Python, но используется только одно подчёркивание.&lt;/p&gt;&#xA;&lt;p&gt;Статическая рефлексия — информация о коде, реализованная по аналогии со статической рефлексией C++.&#xA;В общем виде возвращается &lt;strong&gt;хэндл сущности&lt;/strong&gt; (аналог C++26 &lt;code&gt;std::meta::info&lt;/code&gt;), который содержит&#xA;всю информацию об объекте. И с помощью встроенных функций — запросов (&lt;code&gt;_name_of_&lt;/code&gt;, &lt;code&gt;_annotations_of_&lt;/code&gt;, &lt;code&gt;_access_of_&lt;/code&gt;, …)&#xA;можно единообразно получать информацию о любой сущности. Хэндл существует только во время компиляции.&lt;/p&gt;</description>
+			</item>
+	</channel>
+</rss>

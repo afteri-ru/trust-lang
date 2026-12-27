@@ -35,8 +35,8 @@
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Compiler implementation">
 	<meta name="twitter:description" content="TrustLang site">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -85,7 +85,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -197,13 +197,13 @@ This is the multi-page printable view of this section.
 <p>As a result, I decided to publish an article based on my old notes from back in the days when the idea of <a href="/en/">TrustLang</a> had not yet fully crystallized, but I already wanted to write real code and test different concepts.</p>
 <p>After all, in the life of almost any programmer there may come a moment when a bright idea comes to his mind — to develop his own programming language. Maybe not for the sake of conquering the world, on par with C/C++, Python or at least PHP, but as a personal pet project, with which, on long winter evenings, he will hone his own skill.</p>
 <p>And since for any language (not only a programming one) everything starts with the analysis of its grammar, the very first task of the creator will be the choice of tools for the syntax analysis of the source text.</p>
-<p>This is a story — notes for memory about the torments of choosing a lexer-parser bundle for parsing the grammar of TrustLang. And also an attempt to describe and systematize conclusions about the features of the different analyzers that I had to work with when choosing a parser for parsing the grammar of my own programming language.</p>
+<p>This is a story — notes for memory about the torments of choosing a lexer-parser bundle for parsing the grammar of TrustLang. And also an attempt to describe and systematize conclusions about the features of the different compilers that I had to work with when choosing a parser for parsing the grammar of my own programming language.</p>
 <h3 id="terms-used">Terms used.<a class="td-heading-self-link" href="#terms-used" aria-label="Heading self-link"></a></h3><p>So that it is clear what will be discussed further.</p>
 <blockquote>
 <p>Lexer — a computer program or library whose task is to split the input data stream into separate, unrelated fragments, which are customarily called tokens or lexemes.</p>
 <p>Parser — based on a sequence of tokens, performs syntax analysis, for example builds an abstract syntax tree (AST).</p>
 </blockquote>
-<h2 id="attempt-no-1--flex--bison">Attempt No. 1 — Flex + Bison<a class="td-heading-self-link" href="#attempt-no-1--flex--bison" aria-label="Heading self-link"></a></h2><p><a href="https://github.com/westes/flex">GitHub - westes/flex: The Fast Lexical Analyzer - scanner generator for lexing in C and C++</a>
+<h2 id="attempt-no-1--flex--bison">Attempt No. 1 — Flex + Bison<a class="td-heading-self-link" href="#attempt-no-1--flex--bison" aria-label="Heading self-link"></a></h2><p><a href="https://github.com/westes/flex">GitHub - westes/flex: The Fast Lexical Compiler - scanner generator for lexing in C and C++</a>
 <a href="https://www.gnu.org/software/bison/">Bison - GNU Project - Free Software Foundation</a></p>
 <p>After reading some clever books, I started with the classics: Flex + Bison. These are old and long-refined applications with the widest configuration capabilities, with which one can describe the syntax and obtain the source files of the lexer and parser for a language with almost any grammar.</p>
 <p>Unfortunately, these old-timers have a very high entry threshold and a heavy legacy. The definition of a custom lexer class through <code>#define</code> alone is worth something, as well as the lack of proper C++ support. Forced dances with a tambourine for parsing a single line, when one does not need to analyze the whole file, and other not always obvious problems and various unclear conventions.</p>
@@ -214,7 +214,7 @@ This is the multi-page printable view of this section.
 <p>Therefore the search for a lexer + parser bundle continued, and after reading another article saying that language parsers can be made on regexes, I decided to look at what exists in this direction:</p>
 <h2 id="attempt-no-3--a-parser-on-regexes-re2c">Attempt No. 3 — a parser on regexes, re2c<a class="td-heading-self-link" href="#attempt-no-3--a-parser-on-regexes-re2c" aria-label="Heading self-link"></a></h2><p>From the description of <a href="https://re2c.org/">re2c</a>:</p>
 <blockquote>
-<p>In essence, with this thing one can write lexical analyzers on the fly in a few minutes.</p>
+<p>In essence, with this thing one can write lexical compilers on the fly in a few minutes.</p>
 </blockquote>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-c++" data-lang="c++"><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic">/*!re2c
 </span></span></span><span style="display:flex;"><span><span style="color:#8f5902;font-style:italic">        re2c:define:YYPEEK       = &#34;*cursor&#34;;
@@ -240,7 +240,7 @@ This is the multi-page printable view of this section.
 <p>Then another unclear behavior surfaced in another place. As a result, I decided to abandon the unfriendly support and look at what other parser options exist.</p>
 <hr>
 <p>*) Two years later my ticket was closed with a comment that only ASCII characters are supported.</p>
-<h2 id="attempt-no-5--the-foreign-parser-antlr">Attempt No. 5 — the foreign parser ANTLR<a class="td-heading-self-link" href="#attempt-no-5--the-foreign-parser-antlr" aria-label="Heading self-link"></a></h2><p>I decided to refuse the use of <a href="https://www.antlr.org/">ANTLR</a> (from English ANother Tool for Language Recognition) — a generator of top-down analyzers for formal languages — right away because it is written in Java.</p>
+<h2 id="attempt-no-5--the-foreign-parser-antlr">Attempt No. 5 — the foreign parser ANTLR<a class="td-heading-self-link" href="#attempt-no-5--the-foreign-parser-antlr" aria-label="Heading self-link"></a></h2><p>I decided to refuse the use of <a href="https://www.antlr.org/">ANTLR</a> (from English ANother Tool for Language Recognition) — a generator of top-down compilers for formal languages — right away because it is written in Java.</p>
 <p>There are no religious preferences in this, since I was looking for a parser generator that could be made embedded directly into the runtime environment, and in the case of ANTLR and the JRE this would be difficult.</p>
 <p>Thus I again returned to the old-timers Flex and Bison, with which everything had begun.</p>
 <h2 id="attempt-no-6-the-last-one--returning-to-flex--bison">Attempt No. 6, the last one — returning to Flex + Bison<a class="td-heading-self-link" href="#attempt-no-6-the-last-one--returning-to-flex--bison" aria-label="Heading self-link"></a></h2><p>All the experiments described above took a few months in total, as a result of which kilobytes of source code and test examples were written, dozens of articles were read, and as a result — a return to the original Flex + Bison bundle, but now with a solid baggage of experience in applying various variants of lexers-parsers.</p>
@@ -253,7 +253,7 @@ This is the multi-page printable view of this section.
 <p>In this case, maintaining the description of the language grammar becomes significantly simpler (fewer syntax rules, simpler formal description, etc.), and most importantly, when describing the grammar one does not need to think about lval or rval, where a reference can be specified and where not — i.e. one can specify everything and everywhere, and the analysis of the admissibility of using specific terms will be performed later during the AST analysis.</p>
 <p><em>Abandoning the full analysis of the language grammar at the level of the lexer-parser and transferring the checking of the correctness of syntactic constructs to the stage of parsing the syntax tree makes it possible to reduce and significantly simplify the description of grammar rules many times over, if not by orders of magnitude!</em></p>
 <p>Such an assumption is very useful at the initial stage of creating a language (one can focus on the general concept, instead of constant edits to the grammar), and also significantly simplifies the future maintenance and/or extension of the syntax.</p>
-<h2 id="macros-and-modification-of-the-grammar-at-runtime">Macros and modification of the grammar at Runtime<a class="td-heading-self-link" href="#macros-and-modification-of-the-grammar-at-runtime" aria-label="Heading self-link"></a></h2><p>However powerful flex+bison may be, this bundle has one architectural problem. The logic of flex and bison is built on finite state machines, and it is impossible to change the grammar of the language during the execution of the application, all the more so because Bison itself calls the lexer to obtain the next portion of data, and it is very difficult to slip modified data to it right during operation. And one so wanted to make it possible to expand macros and modify the syntax in a single pass of the analyzer!</p>
+<h2 id="macros-and-modification-of-the-grammar-at-runtime">Macros and modification of the grammar at Runtime<a class="td-heading-self-link" href="#macros-and-modification-of-the-grammar-at-runtime" aria-label="Heading self-link"></a></h2><p>However powerful flex+bison may be, this bundle has one architectural problem. The logic of flex and bison is built on finite state machines, and it is impossible to change the grammar of the language during the execution of the application, all the more so because Bison itself calls the lexer to obtain the next portion of data, and it is very difficult to slip modified data to it right during operation. And one so wanted to make it possible to expand macros and modify the syntax in a single pass of the compiler!</p>
 <p>For this, I had to redo the logic of flex+bison so that the parser received data from the lexer not directly from yylex, but through a function — a proxy. This intermediate function puts the read lexemes into an internal buffer. The data in the buffer is analyzed for the presence of macros, and only after their expansion are the lexemes given to the parser from the top of the buffer one at a time. More about TrustLang macros can be read <a href="/en/blog/implementation/dsl-with-macros/">here</a>.</p>
 <h2 id="the-most-important-thing-in-developing-a-grammar">The most important thing in developing a grammar!<a class="td-heading-self-link" href="#the-most-important-thing-in-developing-a-grammar" aria-label="Heading self-link"></a></h2><p>But the most important advice was given to me by a friend who once participated in a project to develop a parser for a programming language. And in the correctness of his advice — <strong>write tests for the grammar</strong> — I have become convinced many times. Even so, <strong>WRITE TESTS FOR THE GRAMMAR</strong>.</p>
 <p>Tests for the language grammar are a much more important thing than any of the tools used. Only tests make it possible to make sure that a new feature in the language has not broken the old work. And if it did break it, then first of all one needs to add a new test that would pin down the broken scenario, and only after that can one calmly continue experiments with new grammatical constructs.</p>
@@ -372,7 +372,7 @@ Due to this, one can use terms without mandatory modifiers to indicate specific 
 <p>The classical replacement of one term by a sequence of lexemes, including incomplete syntactic constructs. It is processed once by the lexer at the definition of the macro. The macro body is analyzed by the parser when it is used, therefore possible syntax errors will be noticed only when the macro is expanded.</p>
 </li>
 <li>
-<p>The classical replacement of one term by a text string that is fed to the input of the lexer. Only the macro name is processed once by the lexer at its definition, which makes it possible to modify the macro body and to change/combine/modify lexemes before they are fed to the analyzer. Syntax errors will be noticed only when the macro is expanded.</p>
+<p>The classical replacement of one term by a text string that is fed to the input of the lexer. Only the macro name is processed once by the lexer at its definition, which makes it possible to modify the macro body and to change/combine/modify lexemes before they are fed to the compiler. Syntax errors will be noticed only when the macro is expanded.</p>
 </li>
 </ol>
 <p>4, 5 and 6. Replacing a sequence of several lexemes (patterns) by an expression, a sequence of lexemes or a text string, respectively.</p>

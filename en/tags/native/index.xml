@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+	<channel>
+		<title>Native on TrustLang</title>
+		<link>https://trust-lang.net/en/tags/native/</link>
+		<description>Recent content in Native on TrustLang</description>
+		<generator>Hugo</generator>
+		<language>en</language>
+		
+		
+		
+		
+			<atom:link href="https://trust-lang.net/en/tags/native/index.xml" rel="self" type="application/rss+xml" />
+			<item>
+				<title>Native types and C&#43;&#43; integration</title>
+				<link>https://trust-lang.net/en/docs/types/native/</link>
+				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+				<guid>https://trust-lang.net/en/docs/types/native/</guid>
+				<description>&lt;p&gt;&lt;em&gt;TrustLang&lt;/em&gt; works with C/C++ directly: it calls native functions, uses existing C++ classes and&#xA;templates, exports its own implementations to C++ and embeds C++ code. A native name is written with a&#xA;leading percent sign &lt;code&gt;%&lt;/code&gt; and given &lt;strong&gt;to the right&lt;/strong&gt; of the creation operator; the trust name is given&#xA;&lt;strong&gt;to the left&lt;/strong&gt;.&lt;/p&gt;&#xA;&lt;h2 id=&#34;brief&#34;&gt;Brief&lt;a class=&#34;td-heading-self-link&#34; href=&#34;#brief&#34; aria-label=&#34;Heading self-link&#34;&gt;&lt;/a&gt;&lt;/h2&gt;&lt;ul&gt;&#xA;&lt;li&gt;import of a function/variable: &lt;code&gt;sqr(x:Float64):Float64 := %std::sqrt...;&lt;/code&gt;;&lt;/li&gt;&#xA;&lt;li&gt;connecting a library and a header: &lt;code&gt;@[link(&amp;quot;m&amp;quot;)@]&lt;/code&gt;, &lt;code&gt;@[include(&amp;quot;&amp;lt;cmath&amp;gt;&amp;quot;)@]&lt;/code&gt;;&lt;/li&gt;&#xA;&lt;li&gt;a native C++ class/template: &lt;code&gt;String ::- %std::string { ... };&lt;/code&gt;;&lt;/li&gt;&#xA;&lt;li&gt;exporting an own function to C++: &lt;code&gt;@[export(&amp;quot;ns::fib&amp;quot;)@] fib(n:Int32):Int32 := { ... };&lt;/code&gt;;&lt;/li&gt;&#xA;&lt;li&gt;ready STL interfaces: &lt;code&gt;\\stdcpp\string();&lt;/code&gt;, &lt;code&gt;\\stdcpp\vector();&lt;/code&gt; and others;&lt;/li&gt;&#xA;&lt;li&gt;embedding C++: &lt;code&gt;{% for (int i = 0; i &amp;lt; 10; ++i) { ... } %}&lt;/code&gt;.&lt;/li&gt;&#xA;&lt;/ul&gt;&#xA;&lt;h2 id=&#34;import&#34;&gt;Importing native objects&lt;a class=&#34;td-heading-self-link&#34; href=&#34;#import&#34; aria-label=&#34;Heading self-link&#34;&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;An &lt;strong&gt;import&lt;/strong&gt; binds a &lt;strong&gt;trust name&lt;/strong&gt; of a function/variable to the name of an existing native function or&#xA;variable. Argument types and the return type are always given explicitly.&lt;/p&gt;</description>
+			</item>
+	</channel>
+</rss>

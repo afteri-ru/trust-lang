@@ -19,30 +19,30 @@
 <link rel="icon" type="image/png" href="/favicons/android-144x144.png" sizes="144x144">
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
-<title>Creating objects and assignment | TrustLang</title>
+<title>Object creation and assignment | TrustLang</title>
 <meta name="description" content="Object creation and assignment operators, destructuring">
 <meta property="og:url" content="https://trust-lang.net/en/docs/operators/create/">
 	<meta property="og:site_name" content="TrustLang">
-	<meta property="og:title" content="Creating objects and assignment">
+	<meta property="og:title" content="Object creation and assignment">
 	<meta property="og:description" content="Object creation and assignment operators, destructuring">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Operators">
 		<meta property="article:tag" content="Types">
 		<meta property="article:tag" content="Assign">
 
-	<meta itemprop="name" content="Creating objects and assignment">
+	<meta itemprop="name" content="Object creation and assignment">
 	<meta itemprop="description" content="Object creation and assignment operators, destructuring">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="810">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="935">
 	<meta itemprop="keywords" content="Operators,Types,Assign">
 	<meta name="twitter:card" content="summary">
-	<meta name="twitter:title" content="Creating objects and assignment">
+	<meta name="twitter:title" content="Object creation and assignment">
 	<meta name="twitter:description" content="Object creation and assignment operators, destructuring">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -91,7 +91,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -115,7 +115,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -147,11 +147,19 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxnaming-li">
   <input type="checkbox" id="m-endocssyntaxnaming-check"/>
-  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming of objects</span></a></label>
+  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming objects</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxcomments-li">
+  <input type="checkbox" id="m-endocssyntaxcomments-check"/>
+  <label for="m-endocssyntaxcomments-check"><a href="/en/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxcomments"><span class="">Comments and documentation</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxmacros-li">
   <input type="checkbox" id="m-endocssyntaxmacros-check"/>
   <label for="m-endocssyntaxmacros-check"><a href="/en/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxmacros"><span class="">Macros and DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxreflection-li">
+  <input type="checkbox" id="m-endocssyntaxreflection-check"/>
+  <label for="m-endocssyntaxreflection-check"><a href="/en/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxreflection"><span class="">Compiler builtins and reflection</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxhierarchy-li">
   <input type="checkbox" id="m-endocssyntaxhierarchy-check"/>
@@ -182,19 +190,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesclass-li">
   <input type="checkbox" id="m-endocstypesclass-check"/>
-  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes</span></a></label>
+  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes and structures</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesfuncs-li">
   <input type="checkbox" id="m-endocstypesfuncs-check"/>
   <label for="m-endocstypesfuncs-check"><a href="/en/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesfuncs"><span class="">Functions</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesconstraints-li">
+  <input type="checkbox" id="m-endocstypesconstraints-check"/>
+  <label for="m-endocstypesconstraints-check"><a href="/en/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesconstraints"><span class="">Type operations</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesnative-li">
   <input type="checkbox" id="m-endocstypesnative-check"/>
-  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types</span></a></label>
+  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types and C&#43;&#43; integration</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypescontainers-li">
-  <input type="checkbox" id="m-endocstypescontainers-check"/>
-  <label for="m-endocstypescontainers-check"><a href="/en/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypescontainers"><span class="">Ranges, arrays and tensors</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
+  <input type="checkbox" id="m-endocstypesoptional-check"/>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
+  <input type="checkbox" id="m-endocstypesgenerics-check"/>
+  <label for="m-endocstypesgenerics-check"><a href="/en/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesgenerics"><span class="">Generic programming</span></a></label>
   
 </li>
   </ul>
@@ -205,7 +221,7 @@
   <ul class="ul-2 foldable">
     <li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-endocsoperatorscreate-li">
   <input type="checkbox" id="m-endocsoperatorscreate-check" checked/>
-  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="td-sidebar-nav-active-item">Creating objects and assignment</span></a></label>
+  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="td-sidebar-nav-active-item">Object creation and assignment</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorsoperators-li">
   <input type="checkbox" id="m-endocsoperatorsoperators-check"/>
@@ -221,7 +237,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorserrors-li">
   <input type="checkbox" id="m-endocsoperatorserrors-check"/>
-  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, interrupts and error handling</span></a></label>
+  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, throwing and handling exceptions</span></a></label>
   
 </li>
   </ul>
@@ -238,15 +254,15 @@
   <input type="checkbox" id="m-endocssafetystack_check-check"/>
   <label for="m-endocssafetystack_check-check"><a href="/en/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetystack_check"><span class="">Stack overflow protection (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssafetydependent-li">
+  <input type="checkbox" id="m-endocssafetydependent-check"/>
+  <label for="m-endocssafetydependent-check"><a href="/en/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetydependent"><span class="">Pointer invalidation</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssandbox-li">
   <input type="checkbox" id="m-endocssandbox-check"/>
   <label for="m-endocssandbox-check"><a href="/en/docs/sandbox/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssandbox"><span class="">Playground</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsstatus-li">
-  <input type="checkbox" id="m-endocsstatus-check"/>
-  <label for="m-endocsstatus-check"><a href="/en/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsstatus"><span class="">Status and plans</span></a></label>
   
 </li>
   </ul>
@@ -267,9 +283,10 @@
   <ul>
     <li>
       <ul>
-        <li><a href="#create">Creating objects</a></li>
+        <li><a href="#create">Object creation</a></li>
+        <li><a href="#declaration-vs-alias">Declaration, definition and alias</a></li>
         <li><a href="#assign">Assigning a new value</a></li>
-        <li><a href="#expand">Assigning a value to several variables at once and the dictionary unpacking operator</a></li>
+        <li><a href="#expand">Assigning a value to several variables at once and the dictionary unpack operator</a></li>
       </ul>
     </li>
   </ul>
@@ -282,17 +299,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -301,10 +321,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -312,19 +334,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -332,15 +355,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>The site sections are under development.</strong></p>
-  <p>The materials may be incomplete or contain errors.
-  The site content will be synchronized with the implementation in the next release,
-  while the current version (0.6.0) is intended for syntax prototyping and for creating the <a href="/en/playground/">playground</a>.</p>
-</div>
-
-
 
             
   
@@ -352,11 +366,11 @@
   <li class="breadcrumb-item">
     <a href="/en/docs/operators/">Expressions and statements</a></li>
   <li class="breadcrumb-item active" aria-current="page">
-    Creating objects and assignment</li>
+    Object creation and assignment</li>
   </ol>
 </nav>
 <div class="td-content">
-	<h1>Creating objects and assignment</h1>
+	<h1>Object creation and assignment</h1>
 	<div class="lead">Object creation and assignment operators, destructuring</div>
 	<header class="article-meta">
 		<div class="taxonomy taxonomy-terms-article taxo-tags">
@@ -371,137 +385,230 @@
   </header>
 	<!--
 ##### Object scope != object lifetime {#important}
-An object *always* has a name, even when the object itself is not physically created yet.
-The scope of a *name* is determined by its location in the program code (code block, namespace, module, etc.).
-An object may exist but be inaccessible from the current scope, for example, shadowed by another object with the same name.
+An object *name* always exists, even when the object itself has not been created physically yet.
+The scope of a *name* is determined by its placement in the program code (code block, namespace, file, etc.).
+An object may exist but be unreachable from the current scope, for example shadowed by another object with the same name.
 
-The lifetime of a local/automatic (i.e. temporary) object is always limited by the scope of the current code block,
-while the lifetime of a static object is limited by the lifetime of the module in which it is defined, or by the lifetime of the program if the object is global.
-But *initialization of the initial value of a static object* occurs in accordance with the executed program code,
-(i.e. when executing the code with the statement creating the static object).
+The lifetime of a local/automatic (i.e. temporary) object is always limited to the scope of the current code block,
+while the lifetime of a static object is limited to the lifetime of the file in which it is defined, or the lifetime of the program if the object is global.
+But *the initialization of the initial value of a static object* happens according to the executed program code
+(i.e. when the code with the creation operator of the static object runs).
 -->
-<h3 id="create">Creating objects<a class="td-heading-self-link" href="#create" aria-label="Heading self-link"></a></h3><p>TrustLang uses several operators to create objects:</p>
+<h3 id="create">Object creation<a class="td-heading-self-link" href="#create" aria-label="Heading self-link"></a></h3><p>Several operators are used to create objects in <em>TrustLang</em>:</p>
 <ul>
-<li>
-<p>&ldquo;<strong>:=</strong>&rdquo; — creates or assigns a value to a <strong>variable/function</strong> (an object by value).
-If an object with such a name does not exist yet, it is created; otherwise the value is reassigned.
-Example: <code>x := 5;</code>, <code>hello(str) := { ... };</code>.</p>
-</li>
-<li>
-<p>&ldquo;<strong>::=</strong>&rdquo; — declares a <strong>type</strong> (an alias or a typed type), for example <code>MyInt ::= :Int32;</code>,
-<code>Status ::= (OK=0, ERROR=1, BUSY=2,):Enum;</code>. Using &ldquo;<strong>::=</strong>&rdquo; to create
-values/functions is impossible — the compiler reports: <em>&ldquo;cannot assign a type &hellip; to a value variable; use &lsquo;::=&rsquo; to declare a type alias&rdquo;</em>.</p>
-<p>Also, a <strong>forward declaration of a native class</strong> is declared via <code>::=</code>:
-<code>String ::= %std::string { %size(): UInt64 := ...; };</code> — the RHS is the class name (native — with a leading <code>%</code>),
-the body <code>{ ... }</code> — interface members (methods/fields/constructors), each <code>:= ...</code> (without a body). Constructing
-an object — calling the class name: <code>s: String := String('hello');</code> → <code>std::string(&quot;hello&quot;)</code>. More — in
-<a href="/en/docs/types/native/">Native types</a>.</p>
-</li>
+<li>&ldquo;<strong>:=</strong>&rdquo; — creates an <strong>object</strong> (a variable or a function) in the current scope.</li>
+<li>&ldquo;<strong>::=</strong>&rdquo; — creates a new <strong>type</strong> in the current scope.</li>
+<li>&ldquo;<strong>:-</strong>&rdquo; — declares an alias for an existing <strong>object</strong>.</li>
+<li>&ldquo;<strong>::-</strong>&rdquo; — declares an alias of an existing <strong>type</strong>:</li>
 </ul>
-<p>The operators &ldquo;<strong>::-</strong>&rdquo; and &ldquo;<strong>:-</strong>&rdquo; are not implemented in the current version; earlier they were intended
-for pure functions and compile-time computed values.</p>
-<h3 id="assign">Assigning a new value<a class="td-heading-self-link" href="#assign" aria-label="Heading self-link"></a></h3><p>The operator &ldquo;<strong>=</strong>&rdquo; is used to assign a new value to already existing objects.
-If an object with the specified name is absent, a <em>compilation</em> error occurs.</p>
+<h3 id="declaration-vs-alias">Declaration, definition and alias<a class="td-heading-self-link" href="#declaration-vs-alias" aria-label="Heading self-link"></a></h3><table>
+	<thead>
+			<tr>
+					<th>Form</th>
+					<th>What it creates</th>
+					<th>Type</th>
+					<th>Value / body</th>
+					<th>C++ entity</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>x:Type := expr;</code></td>
+					<td>object <code>x</code> of type <code>Type</code></td>
+					<td><code>Type</code></td>
+					<td><strong>initial value <code>expr</code></strong></td>
+					<td>variable definition</td>
+			</tr>
+			<tr>
+					<td><code>x := expr;</code></td>
+					<td>variable with automatic type inference</td>
+					<td>inferred (e.g. <code>Int8</code> for <code>5</code>)</td>
+					<td>initial value <code>expr</code></td>
+					<td>variable definition</td>
+			</tr>
+			<tr>
+					<td><code>x:Type := ...;</code></td>
+					<td>forward declaration of <code>x</code> + type</td>
+					<td><code>Type</code></td>
+					<td>no value and no storage</td>
+					<td><code>extern</code> declaration</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := { … };</code></td>
+					<td>function</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>body</td>
+					<td>function definition</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := ...;</code></td>
+					<td>function</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>no definition</td>
+					<td>prototype</td>
+			</tr>
+			<tr>
+					<td><code>f(a:Int32):Int32 := g ...;</code></td>
+					<td>function (own identity)</td>
+					<td><code>(Int32):Int32</code></td>
+					<td>implementation — at the trust target</td>
+					<td>body via target</td>
+			</tr>
+			<tr>
+					<td><code>f(x:Float64):Float64 := %std::sqrt...;</code></td>
+					<td>trust name of a function</td>
+					<td><code>(Float64):Float64</code></td>
+					<td>native binding (import)</td>
+					<td>external symbol, not generated</td>
+			</tr>
+			<tr>
+					<td><code>f :- target;</code>, <code>alias target as f;</code></td>
+					<td><strong>nothing</strong></td>
+					<td>—</td>
+					<td>second name of the target</td>
+					<td><strong>not generated</strong></td>
+			</tr>
+			<tr>
+					<td><code>:A ::= :Class{ … };</code></td>
+					<td>new nominal type</td>
+					<td>—</td>
+					<td>—</td>
+					<td>new type (<code>Nominal</code> wrapper)</td>
+			</tr>
+			<tr>
+					<td><code>:A ::= :Class ...;</code></td>
+					<td>forward declaration of a type</td>
+					<td>—</td>
+					<td>—</td>
+					<td>incomplete type (forward)</td>
+			</tr>
+			<tr>
+					<td><code>:A ::- :Int32;</code></td>
+					<td>second name of a type (one <code>type</code>)</td>
+					<td>—</td>
+					<td>—</td>
+					<td>not generated</td>
+			</tr>
+			<tr>
+					<td><code>field := ...;</code></td>
+					<td>—</td>
+					<td>—</td>
+					<td>—</td>
+					<td><strong>forbidden</strong>: a data member cannot be forward-declared</td>
+			</tr>
+	</tbody>
+</table>
+<p>Rule: <strong>the <code>:=</code> operator never creates an alias</strong>; an alias is declared only by <code>:-</code>/<code>alias</code>
+(name) and <code>::-</code> (type). A forward declaration must be defined in the same file
+(see <a href="/en/docs/syntax/hierarchy/#module-interface">Module interface</a>); a class field has no forward
+declaration (see <a href="/en/docs/types/class/">Classes and structures</a>).</p>
+<h3 id="assign">Assigning a new value<a class="td-heading-self-link" href="#assign" aria-label="Heading self-link"></a></h3><p>The &ldquo;<strong>=</strong>&rdquo; operator assigns a new value to already existing objects.
+If no object with the given name exists, a <em>compilation</em> error occurs.</p>
 <!--
-~~If a [function](/en/docs/types/funcs/) or a [class method](/en/docs/types/class/) is overridden,
-the old value is not *removed*, but a stack of overridden names is created (a kind of table of virtual compile-time names),
-and the old (previous) object can be accessed from the new function by the system name "**$$**".*~~
+~~If a [function](/en/docs/types/funcs/) or a [class method](/en/docs/types/class/) is redefined,
+the old value is not *deleted*, but a stack of overridden names is created (a kind of virtual-name table of compile time),
+and the old (previous) object can be reached from the new function via the system name "**$$**".*~~
 -->
-<h4 id="swap">Value swap operator<a class="td-heading-self-link" href="#swap" aria-label="Heading self-link"></a></h4><p>The operator &ldquo;<strong>:=:</strong>&rdquo; (swap) does not create new variables, but only exchanges their values with each other.
-The variables must have identical/compatible data types, or have the type <strong><code>:None</code></strong>, i.e. <strong>&quot;<code>_</code>&quot;</strong>.
-It is used to implement the copy-and-swap idiom, since no errors can occur when the operator is executed.</p>
-<p>In the current implementation <code>:=:</code> is an exchange/move intrinsic (used as a statement; the result is
+<h4 id="walrus">Walrus (declaration-expression)<a class="td-heading-self-link" href="#walrus" aria-label="Heading self-link"></a></h4><p><code>(name := expr)</code> declares <code>name</code> right inside an expression: the subexpression value equals the value of <code>name</code>,
+and the declared <code>name</code> is visible further in the current block (the declaration is hoisted to the top of the block):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">r := (n := len(x)) + n;   # n declared; r = len(x) + n
+</code></pre><p>Outside supported positions (for example, in an <code>if</code>/<code>while</code> condition) walrus is not expanded and gives
+an explicit compilation error.</p>
+<h4 id="swap">Value swap operator<a class="td-heading-self-link" href="#swap" aria-label="Heading self-link"></a></h4><p>The &ldquo;<strong>:=:</strong>&rdquo; operator (swap) does not create new variables, it only exchanges their values.
+The variables must have the same/compatible data types, or the type <strong><code>:None</code></strong>, i.e. <strong>&quot;<code>_</code>&quot;</strong>.
+It is used to implement the copy-and-swap idiom, since the operator cannot fail.</p>
+<p>In the current implementation <code>:=:</code> is a swap/move intrinsic (used as a statement; the result is
 <code>void</code>): <code>a :=: b</code> expands to <code>std::swap(a, b)</code> (the types must be compatible, not necessarily
-references; exchanging incompatible types is an error with a diagnostic); the form <code>var :=: _</code> — moving the value
-into discard: the move is performed REALLY (a temporary is materialized, which is immediately destroyed),
-therefore <code>var</code> remains in a moved-from state, and for owning references (<code>unique</code>/<code>shared</code>) the resource is released.
+references; swapping incompatible types is an error with a diagnostic); the form <code>var :=: _</code> moves the value
+into discard: the move is performed FOR REAL (a temporary is materialised and immediately destroyed),
+so <code>var</code> stays in a moved-from state, and for owning references (<code>unique</code>/<code>shared</code>) the resource is
+released.
 See also <a href="/en/docs/safety/memory/">&ldquo;Reference types&rdquo;</a>.</p>
-<h4 id="append">Append element operator<a class="td-heading-self-link" href="#append" aria-label="Heading self-link"></a></h4><p>The operator &ldquo;<strong>[]=</strong>&rdquo; — an analog of <code>push_back</code>: it appends a new element to the container on the left, increasing its size by one.
+<h4 id="append">Element append operator<a class="td-heading-self-link" href="#append" aria-label="Heading self-link"></a></h4><p>The &ldquo;<strong>[]=</strong>&rdquo; operator is an analogue of <code>push_back</code>: it adds a new element to the container on the left, growing its size by one.
 General rule: <code>X []= v</code> is equivalent to <code>X.push_back(v)</code>.</p>
 <ul>
-<li>For a <strong>dictionary</strong> (<code>Dict</code>, including positional &ldquo;arrays&rdquo;), an unnamed append adds a positional element: <code>d []= 999</code>.</li>
-<li>For <strong>strings</strong>, it appends a character/string: <code>s []= 'd'</code> → <code>s.append(&quot;d&quot;)</code>.</li>
-<li>The right object of the operator must be compatible with the type of a single element of the left object
-(string width: the narrow <code>'...'</code> / the wide <code>&quot;...&quot;</code> must match the type of the string container).</li>
-<li>A nested LHS (<code>d['x'] []= v</code>, <code>d[0] []= v</code>, <code>d.field []= v</code>) — not yet implemented (compilation error).</li>
-<li><strong>Dictionary merge</strong> via the expansion operator <code>...</code>: <code>d []= ... dict2</code> or <code>d []= ... (a=1, b=2,)</code>
-adds <strong>all elements</strong> of the operand dictionary to the target (an analog of <code>extend</code>/<code>update</code>); the size of the target grows
-by the number of elements (for a literal and a dictionary with a known size — it is checked statically).</li>
+<li>For a <strong>dictionary</strong> (<code>Dict</code>, including positional &ldquo;arrays&rdquo;) an unnamed append adds a positional element: <code>d []= 999</code>.</li>
+<li>For <strong>strings</strong> it adds a character/string: <code>s []= 'd'</code> → <code>s.append(&quot;d&quot;)</code>.</li>
+<li>The right operand of the operator must be compatible with the element type of the left operand
+(string width: narrow <code>'...'</code> / wide <code>&quot;...&quot;</code> must match the type of the string container).</li>
+<li>Nested LHS (<code>d['x'] []= v</code>, <code>d[0] []= v</code>, <code>d.field []= v</code>) — not implemented yet (compilation error).</li>
+<li><strong>Dictionary merge</strong> through the unpack operator <code>...</code>: <code>d []= ... dict2</code> or <code>d []= ... (a=1, b=2,)</code>
+adds <strong>all elements</strong> of the operand dictionary to the target (an analogue of <code>extend</code>/<code>update</code>); the target size grows
+by the number of elements (for a literal and a dictionary of known size this is checked statically).</li>
 </ul>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">two</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">999</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># add a positional element → size 3</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#4e9a06">&#39;x&#39;</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># add one more element</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">a</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">b</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">200</span><span style="color:#000;font-weight:bold">,);</span>  <span style="color:#8f5902;font-style:italic"># merge a literal → size 5 (a and b added)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d2</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">three</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#0000cf;font-weight:bold">4</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">d</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000">d2</span><span style="color:#000;font-weight:bold">;</span>     <span style="color:#8f5902;font-style:italic"># merge a dictionary variable → size 7</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">s</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#4e9a06">&#39;abc&#39;</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">s</span> <span style="color:#000;font-weight:bold">[]</span><span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#4e9a06">&#39;d&#39;</span><span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># the string became &#34;abcd&#34;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">s</span><span style="color:#000;font-weight:bold">);</span>   <span style="color:#8f5902;font-style:italic"># &gt; abcd</span>
-</span></span></code></pre></div><p>Adding a <strong>named</strong> element of a dictionary is performed by the assignment operator <code>d[name] = value</code> (set/add by key).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    d := (1, two=2,);
+    d []= 999;        # add a positional element -&gt; size 3
+    d []= &#34;x&#34;;        # add one more element
+    d []= ... (a=100, b=200,);  # literal merge -&gt; size 5 (a and b added)
+    d2 := (three=3, 4,);
+    d []= ... d2;     # dictionary-variable merge -&gt; size 7
+
+    s := &#34;abc&#34;;
+    s []= &#34;d&#34;;        # the string became &#34;abcd&#34;
+    @print(&#34;{}&#34;, s);   # &gt; abcd
+</code></pre><p>Adding a <strong>named</strong> dictionary element is done by the assignment operator <code>d[name] = value</code> (set/add by key).</p>
 <p><em>For example, when defining the class <code>:NewClass2</code>:</em></p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">Class</span><span style="color:#000;font-weight:bold">{</span>       <span style="color:#8f5902;font-style:italic"># Base class</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field1</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># class field</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field2</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># class field</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">method1</span><span style="color:#000;font-weight:bold">():</span><span style="color:#000">Void</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{};</span>   <span style="color:#8f5902;font-style:italic"># method</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass2</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">:</span><span style="color:#000">NewClass</span><span style="color:#000;font-weight:bold">{</span>   <span style="color:#8f5902;font-style:italic"># inheritance</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">field2</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># field field2 of the base class</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">method1</span><span style="color:#000;font-weight:bold">():</span><span style="color:#000">Void</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{};</span>   <span style="color:#8f5902;font-style:italic"># method override (override)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#a40000">$</span><span style="color:#000">var</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">99</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Create a temporary variable $var</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#a40000">$</span><span style="color:#000">var</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">100</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># The new variable shadows the higher-level $var</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#a40000">$</span><span style="color:#000">var</span><span style="color:#000;font-weight:bold">)</span>    <span style="color:#8f5902;font-style:italic"># &gt; 100</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@print</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;</span><span style="color:#4e9a06">{}</span><span style="color:#4e9a06">&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#a40000">$</span><span style="color:#000">var</span><span style="color:#000;font-weight:bold">)</span>    <span style="color:#8f5902;font-style:italic"># &gt; 99</span>
-</span></span></code></pre></div><h3 id="expand">Assigning a value to several variables at once and the dictionary unpacking operator<a class="td-heading-self-link" href="#expand" aria-label="Heading self-link"></a></h3><p><em>TrustLang</em> supports the operation of assigning a value to several variables at once,
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    :NewClass ::= :Class{       # Base class
+        field1:Int32 := 1;      # class field
+        field2:Int32 := 2;      # class field
+        method1():Void := {};   # method
+    };
+
+    :NewClass2 ::= :NewClass{   # inheritance
+        field2:Int32 := 2;      # field2 of the base class
+        method1():Void := {};   # method override
+    };
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">    $var := 99; # Create a temporary variable $var
+    {
+        $var := 100; # A new variable shadows the outer $var
+        @print(&#34;{}&#34;, $var)    # &gt; 100
+    }
+    @print(&#34;{}&#34;, $var)    # &gt; 99
+</code></pre><h3 id="expand">Assigning a value to several variables at once and the dictionary unpack operator<a class="td-heading-self-link" href="#expand" aria-label="Heading self-link"></a></h3><p><em>TrustLang</em> supports assigning a value to several variables at once,
 which must be listed comma-separated to the left of the assignment operator.</p>
-<p>On the right side of the assignment operator there can be only one value,
-and to exchange the values of two variables, instead of writing <code>a,b = b,a;</code>
-you must use the <a href="/en/docs/operators/create/#swap">swap</a> operator:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">a</span> <span style="color:#ce5c00;font-weight:bold">:=</span><span style="color:#000;font-weight:bold">:</span> <span style="color:#000">b</span><span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><p>As the right operand in the assignment operator, it is allowed to use the dictionary unpacking operator <strong>&hellip;</strong> (ellipsis),
+<p>On the right of the assignment operator there can be only one value,
+and to swap the values of two variables, instead of <code>a,b = b,a;</code>
+you need the <a href="/en/docs/operators/create/#swap">swap</a> operator:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    a :=: b;
+</code></pre><p>The right operand of the assignment operator may be the dictionary unpack operator <strong>&hellip;</strong> (an ellipsis),
 which can also be used when passing arguments to a function.</p>
 <!--
 ## Filling and repeating values {#comprehensions}
 
-The family of the **closing ellipsis** in a list of values. It is allowed only as the last element and
+The **closing ellipsis** family in a value list. It is allowed only as the last element and
 works uniformly in two positions:
 
-- **array literal/construct** — the number of positions defines the sized type (`Int32[N]`);
+- **array literal/construct** — the number of positions sets the sized type (`Int32[N]`);
 - **call arguments** — the number of positions equals the number of parameters of the callee (the same for **functions
   and methods**: `obj.method(1, ... 2 ...)`).
 
 Forms:
 
-- `... expr ...` — fill the remaining positions with the value `expr`, **recomputing** it for each
-  position:
-  ```python
+- `... expr ...` — fill the remaining positions with the value `expr`, **re-evaluating** it for every position:
+  ```trust
       v:Int32[10] := [2, 3, ... 42 ...,];   # [2, 3, 42, 42, 42, 42, 42, 42, 42, 42]
-      b:Int32[8]  := [1, ... next() ...,];  # next() is called for each position
+      b:Int32[8]  := [1, ... next ...,];  # next is called for every position
 
-      @func sum(a:Int32, b:Int32, c:Int32):Int32 { @return a + b + c; };
+      func sum(a:Int32, b:Int32, c:Int32):Int32 { return a + b + c; };
       sum(5, ... 7 ...);                    # sum(5, 7, 7) = 19
   ```
 - `...` (without an operand) — cyclically repeat **all previous** values up to the known number of
-  positions (the incomplete last cycle is truncated):
-  ```python
+  positions (an incomplete last cycle is truncated):
+  ```trust
       a:Int32[4] := [1, 2, ...,];           # [1, 2, 1, 2]
       w:Int32[8] := [1, 2, 3, ...,];        # [1, 2, 3, 1, 2, 3, 1, 2]
   ```
 
-The list expansion is performed by the compiler (the number of positions is known from the target type/signature), therefore
+The list expansion is done by the compiler (the number of positions is known from the target type/signature), so
 the operator does not affect C++ generation — the generated code contains an ordinary list of values.
 
-Compilation errors: the known number of positions is missing (the literal has no sized target type,
-the callee is variadic or its signature is unknown); the ellipsis is not last; there are more explicit elements
-than positions; there is nothing to repeat (`...` without previous values); the operand type is incompatible with
+Compilation errors: the number of positions is unknown (the literal has no sized target type,
+the callee is variadic or its signature is unknown); the ellipsis is not last; explicit elements
+exceed the number of positions; there is nothing to repeat (`...` without previous values); the operand type is incompatible with
 the target position.
 
-The filling of data when creating sized tensors and the operators of expanding a range/dictionary
-(`...`) during initialization and when passing arguments to a function are described in the section
+Filling data when creating sized tensors and the range/dictionary expansion operators
+(`...`) during initialization and argument passing are described in
 [Ranges, arrays and tensors](../types/containers/).
 
 -->

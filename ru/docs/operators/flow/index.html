@@ -20,32 +20,32 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Условия и циклы | TrustLang</title>
-<meta name="description" content="В TrustLang нет ключевого слова if: условие проверяется конструкцией, которая по смыслу соответствует математическому «следует» — два тире и угловая скобка --&gt;. Запись легко объединяется в цепочки для проверки нескольких условий вида «else if». Ниже конструкция показана обеими формами — DSL-макросом и базовым синтаксисом (о двух формах записи см. Макросы и DSL):
-Макросы DSLБазовый синтаксис @if( условие1 ) { действие1 } @elif( условие2 ) действие2 @else { действие_иначе };[ условие1 ] --&gt; { действие1 }, [ условие2 ] --&gt; действие2, [ ... ] --&gt; { действие_иначе }; Для записи циклов используется оператор &lt;-&gt; (в базовой записи) или макросы @while/@dowhile (в DSL). Условие записывается в квадратных скобках; в зависимости от взаимного расположения условия и тела цикл бывает с предусловием (while) или с постусловием (do while). Эквивалентные формы:">
+<meta name="description" content="В базовом синтаксисе TrustLang нет ключевых слов. Операторы проверки условий и циклов оформляются конструкцией, которая соответствует математическому «следует» — два тире и угловая скобка --&gt;. Ниже конструкция показана обеими формами — DSL-макросом и базовым синтаксисом (о двух формах записи см. Макросы и DSL):
+Макросы DSLБазовый синтаксис if( условие1 ) { действие1 } else if( условие2 ) действие2 else { действие_иначе };[ условие1 ] --&gt; { действие1 }, [ условие2 ] --&gt; действие2, [ ... ] --&gt; { действие_иначе }; Для всех операторов обязательно завершение ;, в том числе после последнего блока };.">
 <meta property="og:url" content="https://trust-lang.net/ru/docs/operators/flow/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Условия и циклы">
-	<meta property="og:description" content="В TrustLang нет ключевого слова if: условие проверяется конструкцией, которая по смыслу соответствует математическому «следует» — два тире и угловая скобка --&gt;. Запись легко объединяется в цепочки для проверки нескольких условий вида «else if». Ниже конструкция показана обеими формами — DSL-макросом и базовым синтаксисом (о двух формах записи см. Макросы и DSL):
-Макросы DSLБазовый синтаксис @if( условие1 ) { действие1 } @elif( условие2 ) действие2 @else { действие_иначе };[ условие1 ] --&gt; { действие1 }, [ условие2 ] --&gt; действие2, [ ... ] --&gt; { действие_иначе }; Для записи циклов используется оператор &lt;-&gt; (в базовой записи) или макросы @while/@dowhile (в DSL). Условие записывается в квадратных скобках; в зависимости от взаимного расположения условия и тела цикл бывает с предусловием (while) или с постусловием (do while). Эквивалентные формы:">
+	<meta property="og:description" content="В базовом синтаксисе TrustLang нет ключевых слов. Операторы проверки условий и циклов оформляются конструкцией, которая соответствует математическому «следует» — два тире и угловая скобка --&gt;. Ниже конструкция показана обеими формами — DSL-макросом и базовым синтаксисом (о двух формах записи см. Макросы и DSL):
+Макросы DSLБазовый синтаксис if( условие1 ) { действие1 } else if( условие2 ) действие2 else { действие_иначе };[ условие1 ] --&gt; { действие1 }, [ условие2 ] --&gt; действие2, [ ... ] --&gt; { действие_иначе }; Для всех операторов обязательно завершение ;, в том числе после последнего блока };.">
 	<meta property="og:locale" content="ru">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Operators">
 		<meta property="article:tag" content="Control-Flow">
 
 	<meta itemprop="name" content="Условия и циклы">
-	<meta itemprop="description" content="В TrustLang нет ключевого слова if: условие проверяется конструкцией, которая по смыслу соответствует математическому «следует» — два тире и угловая скобка --&gt;. Запись легко объединяется в цепочки для проверки нескольких условий вида «else if». Ниже конструкция показана обеими формами — DSL-макросом и базовым синтаксисом (о двух формах записи см. Макросы и DSL):
-Макросы DSLБазовый синтаксис @if( условие1 ) { действие1 } @elif( условие2 ) действие2 @else { действие_иначе };[ условие1 ] --&gt; { действие1 }, [ условие2 ] --&gt; действие2, [ ... ] --&gt; { действие_иначе }; Для записи циклов используется оператор &lt;-&gt; (в базовой записи) или макросы @while/@dowhile (в DSL). Условие записывается в квадратных скобках; в зависимости от взаимного расположения условия и тела цикл бывает с предусловием (while) или с постусловием (do while). Эквивалентные формы:">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="659">
+	<meta itemprop="description" content="В базовом синтаксисе TrustLang нет ключевых слов. Операторы проверки условий и циклов оформляются конструкцией, которая соответствует математическому «следует» — два тире и угловая скобка --&gt;. Ниже конструкция показана обеими формами — DSL-макросом и базовым синтаксисом (о двух формах записи см. Макросы и DSL):
+Макросы DSLБазовый синтаксис if( условие1 ) { действие1 } else if( условие2 ) действие2 else { действие_иначе };[ условие1 ] --&gt; { действие1 }, [ условие2 ] --&gt; действие2, [ ... ] --&gt; { действие_иначе }; Для всех операторов обязательно завершение ;, в том числе после последнего блока };.">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="1034">
 	<meta itemprop="keywords" content="Operators,Control-Flow">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Условия и циклы">
-	<meta name="twitter:description" content="В TrustLang нет ключевого слова if: условие проверяется конструкцией, которая по смыслу соответствует математическому «следует» — два тире и угловая скобка --&gt;. Запись легко объединяется в цепочки для проверки нескольких условий вида «else if». Ниже конструкция показана обеими формами — DSL-макросом и базовым синтаксисом (о двух формах записи см. Макросы и DSL):
-Макросы DSLБазовый синтаксис @if( условие1 ) { действие1 } @elif( условие2 ) действие2 @else { действие_иначе };[ условие1 ] --&gt; { действие1 }, [ условие2 ] --&gt; действие2, [ ... ] --&gt; { действие_иначе }; Для записи циклов используется оператор &lt;-&gt; (в базовой записи) или макросы @while/@dowhile (в DSL). Условие записывается в квадратных скобках; в зависимости от взаимного расположения условия и тела цикл бывает с предусловием (while) или с постусловием (do while). Эквивалентные формы:">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="В базовом синтаксисе TrustLang нет ключевых слов. Операторы проверки условий и циклов оформляются конструкцией, которая соответствует математическому «следует» — два тире и угловая скобка --&gt;. Ниже конструкция показана обеими формами — DSL-макросом и базовым синтаксисом (о двух формах записи см. Макросы и DSL):
+Макросы DSLБазовый синтаксис if( условие1 ) { действие1 } else if( условие2 ) действие2 else { действие_иначе };[ условие1 ] --&gt; { действие1 }, [ условие2 ] --&gt; действие2, [ ... ] --&gt; { действие_иначе }; Для всех операторов обязательно завершение ;, в том числе после последнего блока };.">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -70,7 +70,7 @@
         <a class="nav-link active" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link" href="/ru/blog/"><span>Статьи</span></a>
@@ -94,7 +94,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -118,7 +118,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -152,9 +152,17 @@
   <input type="checkbox" id="m-rudocssyntaxnaming-check"/>
   <label for="m-rudocssyntaxnaming-check"><a href="/ru/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxnaming"><span class="">Именование объектов</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxcomments-li">
+  <input type="checkbox" id="m-rudocssyntaxcomments-check"/>
+  <label for="m-rudocssyntaxcomments-check"><a href="/ru/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxcomments"><span class="">Комментарии и документация</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxmacros-li">
   <input type="checkbox" id="m-rudocssyntaxmacros-check"/>
   <label for="m-rudocssyntaxmacros-check"><a href="/ru/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxmacros"><span class="">Макросы и DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxreflection-li">
+  <input type="checkbox" id="m-rudocssyntaxreflection-check"/>
+  <label for="m-rudocssyntaxreflection-check"><a href="/ru/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxreflection"><span class="">Встроенные функции и рефлексия</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxhierarchy-li">
   <input type="checkbox" id="m-rudocssyntaxhierarchy-check"/>
@@ -185,19 +193,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesclass-li">
   <input type="checkbox" id="m-rudocstypesclass-check"/>
-  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы</span></a></label>
+  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы и структуры</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesfuncs-li">
   <input type="checkbox" id="m-rudocstypesfuncs-check"/>
   <label for="m-rudocstypesfuncs-check"><a href="/ru/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesfuncs"><span class="">Функции</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesconstraints-li">
+  <input type="checkbox" id="m-rudocstypesconstraints-check"/>
+  <label for="m-rudocstypesconstraints-check"><a href="/ru/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesconstraints"><span class="">Операции над типами</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesnative-li">
   <input type="checkbox" id="m-rudocstypesnative-check"/>
-  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы</span></a></label>
+  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы и интеграция с C&#43;&#43;</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypescontainers-li">
-  <input type="checkbox" id="m-rudocstypescontainers-check"/>
-  <label for="m-rudocstypescontainers-check"><a href="/ru/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypescontainers"><span class="">Диапазоны, массивы и тензоры</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesoptional-li">
+  <input type="checkbox" id="m-rudocstypesoptional-check"/>
+  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesgenerics-li">
+  <input type="checkbox" id="m-rudocstypesgenerics-check"/>
+  <label for="m-rudocstypesgenerics-check"><a href="/ru/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesgenerics"><span class="">Обобщённое программирование</span></a></label>
   
 </li>
   </ul>
@@ -224,7 +240,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsoperatorserrors-li">
   <input type="checkbox" id="m-rudocsoperatorserrors-check"/>
-  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, прерывания и обработка ошибок</span></a></label>
+  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, возбуждение и обработка исключений</span></a></label>
   
 </li>
   </ul>
@@ -241,15 +257,15 @@
   <input type="checkbox" id="m-rudocssafetystack_check-check"/>
   <label for="m-rudocssafetystack_check-check"><a href="/ru/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetystack_check"><span class="">Защита стека от переполнения (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssafetydependent-li">
+  <input type="checkbox" id="m-rudocssafetydependent-check"/>
+  <label for="m-rudocssafetydependent-check"><a href="/ru/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetydependent"><span class="">Инвалидация указателей</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssandbox-li">
   <input type="checkbox" id="m-rudocssandbox-check"/>
   <label for="m-rudocssandbox-check"><a href="/ru/docs/sandbox/" title="Песочница (playground)" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssandbox"><span class="">Песочница</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsstatus-li">
-  <input type="checkbox" id="m-rudocsstatus-check"/>
-  <label for="m-rudocsstatus-check"><a href="/ru/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsstatus"><span class="">Статус и планы</span></a></label>
   
 </li>
   </ul>
@@ -268,9 +284,13 @@
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#перебор-коллекций-foreach">Перебор коллекций (foreach)</a></li>
-    <li><a href="#сопоставление-с-образцом-match">Сопоставление с образцом (match)</a></li>
-    <li><a href="#переопределение-функции-сравнения-атрибут-matcherfn">Переопределение функции сравнения (атрибут <code>@[matcher(&#34;fn&#34;)]</code>)</a></li>
+    <li><a href="#iif">Условное выражение <code>iif</code> (замена тернарного <code>?:</code>)</a></li>
+    <li><a href="#if-constexpr">Компиляционная ветвь (<code>if constexpr</code>)</a></li>
+    <li><a href="#if-consteval">Компиляционная ветвь по ВРЕМЕНИ вычисления (<code>if consteval</code>)</a></li>
+    <li><a href="#local-init">Локальные объявления в условии</a></li>
+    <li><a href="#foreach">Перебор коллекций (foreach)</a></li>
+    <li><a href="#match">Сопоставление с образцом (match)</a></li>
+    <li><a href="#matcher">Переопределение функции сравнения (атрибут <code>@[matcher(&#34;fn&#34;)@]</code>)</a></li>
   </ul>
 </nav>
       </div>
@@ -281,17 +301,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -300,10 +323,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -311,19 +336,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -331,15 +357,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>Разделы сайта находятся в разработке.</strong></p>
-  <p>Материалы могут быть неполными или содержать ошибки.
-  Содержимое сайта будет синхронизировано с реализацией при выходе следующей версии,
-  тогда как текущая (0.6.0) предназначена для прототипирования синтаксиса и создания <a href="/ru/playground/">песочницы</a>.</p>
-</div>
-
-
 
             
   
@@ -367,41 +384,43 @@
 </div>
 
   </header>
-	<p>В <em>TrustLang</em> нет ключевого слова <code>if</code>: условие проверяется конструкцией, которая по смыслу соответствует
-математическому «следует» — два тире и угловая скобка <code>--&gt;</code>. Запись легко объединяется в цепочки для
-проверки нескольких условий вида «else if». Ниже конструкция показана обеими формами — DSL-макросом
-и базовым синтаксисом (о двух формах записи см. <a href="/ru/docs/syntax/macros/">Макросы и DSL</a>):</p>
+	<p>В базовом синтаксисе <em>TrustLang</em> нет ключевых слов. Операторы проверки условий и циклов оформляются конструкцией,
+которая соответствует математическому «следует» — два тире и угловая скобка <code>--&gt;</code>.
+Ниже конструкция показана обеими формами — DSL-макросом и базовым синтаксисом (о двух формах записи см. <a href="/ru/docs/syntax/macros/">Макросы и DSL</a>):</p>
 <table>
 <tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
-<tr><td><pre><code>@if( условие1 ) {
+<tr><td><pre><code>if( условие1 ) {
     действие1
-} @elif( условие2 ) действие2
-@else {
+} else if( условие2 ) действие2
+else {
     действие_иначе
 };</code></pre></td><td><pre><code>[ условие1 ] --&gt; { действие1 },
 [ условие2 ] --&gt; действие2,
 [ ... ] --&gt; { действие_иначе };
 </code></pre></td></tr>
 </table>
-<p>Для записи циклов используется оператор <code>&lt;-&gt;</code> (в базовой записи) или макросы <code>@while</code>/<code>@dowhile</code>
-(в DSL). Условие записывается в квадратных скобках; в зависимости от взаимного расположения условия и
-тела цикл бывает с предусловием (<code>while</code>) или с постусловием (<code>do while</code>). Эквивалентные формы:</p>
+<p>Для всех операторов обязательно <strong>завершение <code>;</code></strong>, в том числе после последнего блока <code>};</code>.</p>
+<p><strong>Условие обязано быть логическим значением</strong> либо иметь явную запись с ОБЪЯВЛЕННОЙ конверсией в <code>Bool()</code>.
+<strong><code>Optional</code> не является неявным логическим значением:</strong> голое <code>if (opt)</code> — ошибка компиляции, и проверка наличия значения нужно выполнять ЯВНО — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> или <code>if (:Bool(opt))</code>.</p>
+<p>Для записи циклов используется оператор <code>&lt;-&gt;</code> (в базовой записи) или макросы <code>while</code>/<code>dowhile</code>
+(в DSL). Условие также записывается в квадратных скобках, и в зависимости от взаимного расположения условия и
+тела цикл можно записать с предусловием (<code>while</code>) или с постусловием (<code>do while</code>). Эквивалентные формы:</p>
 <table>
 <tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
-<tr><td><pre><code>@while( cond ) {
+<tr><td><pre><code>while( cond ) {
     тело цикла
 };</code></pre></td><td><pre><code>[ cond ] &lt;-&gt; {
     тело цикла
 };</code></pre></td></tr>
 <tr><td><pre><code>{
     тело цикла
-} @dowhile( cond );   # постусловие</code></pre>
+} dowhile( cond );   # постусловие</code></pre>
 </td><td><pre><code>{
     тело цикла
 } &lt;-&gt; [ cond ];   # постусловие</code></pre></td></tr>
-<tr><td><pre><code>@while( cond ) {
+<tr><td><pre><code>while( cond ) {
     ...
-} @else {
+} else {
     ...    # если cond == false при входе
 };</code></pre></td><td><pre><code>[ cond ] &lt;-&gt; {
     ...
@@ -409,72 +428,119 @@
     ...    # ветка else
 };</code></pre></td></tr>
 </table>
-<p>Цикл с предусловием (<code>while</code>) поддерживает ветку <code>else</code>, которая выполняется, если условие входа в цикл
-не было выполнено ни разу.</p>
-<blockquote>
-<p><strong>Внимание:</strong> это отличается от аналогичной конструкции в Python, где секция <code>else</code> выполняется всегда,
-кроме прерывания цикла по <code>break</code>.</p>
-</blockquote>
-<h2 id="перебор-коллекций-foreach">Перебор коллекций (foreach)<a class="td-heading-self-link" href="#%d0%bf%d0%b5%d1%80%d0%b5%d0%b1%d0%be%d1%80-%d0%ba%d0%be%d0%bb%d0%bb%d0%b5%d0%ba%d1%86%d0%b8%d0%b9-foreach" aria-label="Heading self-link"></a></h2><p>У цикла <code>foreach</code> нет отдельного ключа DSL — он реализуется циклом с деструктуризацией элемента и
-мутацией источника (оператор раскрытия списка). Пример суммирования элементов словаря:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">summa</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#204a87">dict</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">4</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">5</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span> <span style="color:#204a87">dict</span> <span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">&lt;-&gt;</span> <span style="color:#000;font-weight:bold">{</span>          <span style="color:#8f5902;font-style:italic"># условие цикла — пока в dict есть данные</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># распаковка: первый элемент переходит в item, суффикс dict... — оставшиеся</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">item</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#204a87">dict</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#204a87">dict</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">summa</span> <span style="color:#ce5c00;font-weight:bold">+=</span> <span style="color:#000">item</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># накопление суммы</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><h2 id="сопоставление-с-образцом-match">Сопоставление с образцом (match)<a class="td-heading-self-link" href="#%d1%81%d0%be%d0%bf%d0%be%d1%81%d1%82%d0%b0%d0%b2%d0%bb%d0%b5%d0%bd%d0%b8%d0%b5-%d1%81-%d0%be%d0%b1%d1%80%d0%b0%d0%b7%d1%86%d0%be%d0%bc-match" aria-label="Heading self-link"></a></h2><p>Оператор оценки выражения (<code>match</code>) — приблизительный аналог операторов <em>switch</em>/<em>match</em> в других
-языках. Он задаётся конструкцией <code>[ выражение ] ==&gt; { ... }</code> (базовый синтаксис) или макросом <code>@match</code>
-(DSL), в теле которых перечисляются ветки-условия. Эквивалентные формы:</p>
+<p>Цикл с предусловием (<code>while</code>) поддерживает ветку <code>else</code>, которая выполняется, если условие входа в цикл не было выполнено ни разу.</p>
+<p><strong>Внимание:</strong> это поведение отличается от аналогичной конструкции в Python, где секция <code>else</code> выполняется всегда, кроме выхода из цикла по <code>break</code>.</p>
+<h2 id="iif">Условное выражение <code>iif</code> (замена тернарного <code>?:</code>)<a class="td-heading-self-link" href="#iif" aria-label="Heading self-link"></a></h2><p>Для выбора одного из двух значений в выражении используйте макрос <code>iif(cond, if_true, if_false)</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">y : Int32 := iif(x &gt; 0, 10, 20);
+</code></pre><p>Ветви вычисляются <strong>лениво</strong>: в C++ это <code>cond ? if_true : if_false</code>, поэтому побочные эффекты невыбранной ветви не выполняются.</p>
+<h2 id="if-constexpr">Компиляционная ветвь (<code>if constexpr</code>)<a class="td-heading-self-link" href="#if-constexpr" aria-label="Heading self-link"></a></h2><p>Атрибут <code>@[comptime@]</code> перед маркером <code>--&gt;</code> помечает ветвь, вычислимую на этапе компиляции:
+условие обязано быть константным, а в C++ генерируется <code>if constexpr (...)</code>.
+Можно использовать и привычную для C++ форму записи с ключевым словом <strong><code>constexpr</code></strong>:</p>
 <table>
 <tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
-<tr><td><pre><code>@match( $var ) ==&gt; {
-    @case( 1 ) { code };
-    @case( 1, 2 ) { code };
-    @default { code default };
-};</code></pre></td><td><pre><code>[ $var ] ==&gt; {
+<tr><td><pre><code> if constexpr (cond) {
+    ...;
+} else if constexpr (cond) {
+    ...;
+};</code></pre></td><td><pre><code>[ true ] @[comptime@] --&gt; {
+    ...;
+}, [ ... ] --&gt; {
+    ...;
+};</code></pre></td></tr>
+</table>
+<h2 id="if-consteval">Компиляционная ветвь по ВРЕМЕНИ вычисления (<code>if consteval</code>)<a class="td-heading-self-link" href="#if-consteval" aria-label="Heading self-link"></a></h2><p>Ветвь условия, которая выполняется, только когда текущее вычисление происходит во время компиляции (C++ <code>if consteval</code>),
+оформляется маркером «без условия» <code>_</code> и тем же атрибутом <code>comptime</code> и допустима только внутри функции:</p>
+<table>
+<tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
+<tr><td><pre><code>
+if consteval {
+    fast();
+} else {
+    generic();
+};
+</code></pre></td><td><pre><code>
+[ _ ] @[comptime@] --&gt; {
+    fast();
+}, [ ... ] --&gt; {
+    generic();
+};
+</code></pre></td></tr>
+</table>
+<h2 id="local-init">Локальные объявления в условии<a class="td-heading-self-link" href="#local-init" aria-label="Heading self-link"></a></h2><p>В скобках условия перед финальным условием можно указать локальные объявления в стиле C++
+<code>if (init; cond)</code>; объявленная переменная видна в условии и в теле оператора (как в C++:
+в <code>if</code> — также во вложенной <code>else</code>-цепочке; в <code>while</code> — также в <code>else</code>; в <code>match</code> — во всех ветвях):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">[ loc := value(); loc ] --&gt; { ... };     # if
+[ loc := next(); loc ] &lt;-&gt; { ... };      # while (предусловие)
+[ loc := parse(); loc ] == { ... };      # match
+</code></pre><p>Допускается только объявление <code>:=</code> (тип выводится; явный тип задаётся инициализатором:
+<code>:Int32(expr)</code> или литерал <code>5:Int32</code>). Несколько объявлений разделяются <code>;</code>
+(<code>if(a := 1; b := 2; a &lt; b)</code>) — это расширение TrustLang относительно C++, где init-statement —
+один оператор.</p>
+<h2 id="foreach">Перебор коллекций (foreach)<a class="td-heading-self-link" href="#foreach" aria-label="Heading self-link"></a></h2><p>Отдельного цикла <code>foreach</code> в DSL нет. Он реализуется циклом с деструктуризацией элемента и
+изменением источника (оператора раскрытия списка). Пример суммирования элементов словаря:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">summa := 0;
+dict := (1,2,3,4,5,);
+while( dict ){          # условие цикла — пока в dict есть данные
+    # распаковка: первый элемент переходит в item, суффикс dict... — оставшиеся
+    item, dict... := ... dict;
+    summa += item;      # накопление суммы
+};
+</code></pre><h2 id="match">Сопоставление с образцом (match)<a class="td-heading-self-link" href="#match" aria-label="Heading self-link"></a></h2><p>Оператор оценки выражения (<code>match</code>) — приблизительный аналог операторов <em>switch</em>/<em>match</em> в других
+языках. Он задаётся конструкцией <code>[ выражение ] OP { ... }</code> (базовый синтаксис) или макросом <code>match</code>
+(DSL), в теле которых перечисляются ветки-условия. <code>OP</code> — один из операторов сравнения/проверки:
+<code>==</code>, <code>===</code>, <code>~</code>, <code>~~</code>, <code>~~~</code>, <code>&lt;~</code>, <code>&lt;~~</code>. Эквивалентные формы:</p>
+<table>
+<tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
+<tr><td><pre><code>match( $var ) == {
+    case( 1 ) { code };
+    case( 1, 2 ) { code };
+    default { code default };
+};</code></pre></td><td><pre><code>[ $var ] == {
     [1] --&gt; { code };             # $var == 1
     [1, 2] --&gt; { code };          # ($var == 1 || $var == 2)
     [...] --&gt; { code default };   # иначе
 };</code></pre></td></tr>
 </table>
 <p>Хотя оператор внешне похож на сопоставление с образцом (<em>pattern matching</em>), по сути это краткая запись
-множественного оператора сравнения: в качестве оператора оценки можно использовать любой оператор
-сравнения:</p>
+множественного оператора сравнения: в качестве оператора оценки можно использовать те же операторы, что
+и в выражениях:</p>
 <ul>
-<li><code>==&gt;</code> — равенство с приведением типов;</li>
-<li><code>===&gt;</code> — точное равенство;</li>
-<li><code>~&gt;</code> — проверка типа (имени класса);</li>
-<li><code>~~&gt;</code> — утиная типизация;</li>
-<li><code>~~~&gt;</code> — строгая утиная типизация.</li>
+<li><code>==</code> — равенство с приведением типов;</li>
+<li><code>===</code> — точное равенство;</li>
+<li><code>~</code> — проверка типа (номинал: указанный тип или его наследник);</li>
+<li><code>~~</code> — поля: у значения есть все поля образца-типа (типы полей точные);</li>
+<li><code>~~~</code> — поля: у значения ровно поля образца-типа;</li>
+<li><code>&lt;~</code> — интерфейс: у значения есть все публичные методы образца-класса;</li>
+<li><code>&lt;~~</code> — интерфейс: у значения ровно эти методы (точные сигнатуры).</li>
 </ul>
-<p>Если в качестве оператора сравнения используется утиная типизация, оценка превращается в классическое
-сопоставление с образцом по полям (пример приведён на форме <code>@match</code>):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">value</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;2&#39;</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@match</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#a40000">$</span><span style="color:#000">value</span> <span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">~~&gt;</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">((</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,),</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">,))</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span> <span style="color:#8f5902;font-style:italic"># поле f2 отсутствует или является числом</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">((</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;&#34;</span><span style="color:#000;font-weight:bold">,),</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;&#39;</span><span style="color:#000;font-weight:bold">,))</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span> <span style="color:#8f5902;font-style:italic"># поле f2 — строка</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@default</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><h2 id="переопределение-функции-сравнения-атрибут-matcherfn">Переопределение функции сравнения (атрибут <code>@[matcher(&quot;fn&quot;)]</code>)<a class="td-heading-self-link" href="#%d0%bf%d0%b5%d1%80%d0%b5%d0%be%d0%bf%d1%80%d0%b5%d0%b4%d0%b5%d0%bb%d0%b5%d0%bd%d0%b8%d0%b5-%d1%84%d1%83%d0%bd%d0%ba%d1%86%d0%b8%d0%b8-%d1%81%d1%80%d0%b0%d0%b2%d0%bd%d0%b5%d0%bd%d0%b8%d1%8f-%d0%b0%d1%82%d1%80%d0%b8%d0%b1%d1%83%d1%82-matcherfn" aria-label="Heading self-link"></a></h2><p>Если сравнение по значению не сводится к <code>==</code> (например, сопоставление строки с регулярным выражением),
-функцию сравнения <code>match</code> можно переопределить атрибутом <code>@[matcher(&quot;fn&quot;)]</code>, где <code>fn</code> — объявленная
+<p>Ветки операторов проверки типа сопоставляются по ТИПУ значения, а не по значению:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">d := :Dog;
+match( d ) ~ {
+    case(:Animal) { ... };   # d: Dog() -&gt; Dog является наследником Animal
+    default { ... };
+};
+match( d ) ~~ {
+    case(:Animal) { ... };   # у Dog есть все поля Animal (типы полей точные)
+    case(:Dog) { ... };      # ровно поля Dog: для `~~~`
+    default { ... };
+};
+</code></pre><p>Операторы сравнения типов описаны <a href="/ru/docs/types/constraints/">в системе типов</a>.</p>
+<h2 id="matcher">Переопределение функции сравнения (атрибут <code>@[matcher(&quot;fn&quot;)@]</code>)<a class="td-heading-self-link" href="#matcher" aria-label="Heading self-link"></a></h2><p>Если сравнение по значению не сводится к <code>==</code> (например, сопоставление строки с регулярным выражением),
+функцию сравнения <code>match</code> можно переопределить атрибутом <code>@[matcher(&quot;fn&quot;)@]</code>, где <code>fn</code> — объявленная
 ранее функция-предикат с сигнатурой <code>bool fn(T_value, T_pattern)</code>. В каждой ветке вместо сравнения
 <code>(value == pattern)</code> вызывается предикат <code>fn(value, pattern)</code>; проверяемое выражение (scrutinee)
 вычисляется один раз во временную переменную. При заданном матчере ветки всегда порождаются как
 <code>if/else</code>-цепочка (оператор <code>switch</code> неприменим — шаблон не обязан быть константой).</p>
-<p>Атрибут ставится между значением и оператором (на «сырой» форме, так как макрос <code>@match</code> требует оператор
-сразу после себя):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@func</span> <span style="color:#000">matches_regex</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">value</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">pattern</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Bool</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">s</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#4e9a06">&#39;foobar&#39;</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span> <span style="color:#a40000">$</span><span style="color:#000">s</span> <span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#000;font-weight:bold">[</span><span style="color:#000">matcher</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#34;matches_regex&#34;</span><span style="color:#000;font-weight:bold">)</span><span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">==&gt;</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;^foo&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;bar$&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#4e9a06">&#39;baz&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@default</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>Семантика проверяет, что <code>fn</code> — объявленная функция-предикат ровно с двумя параметрами и логическим
-(булевским) возвратом. Атрибут <code>@[matcher]</code> несовместим с сопоставлением по типу (<code>~&gt;</code>/<code>~~&gt;</code>/<code>~~~&gt;</code>).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">
+func matches_regex(value():StrChar, pattern:StrChar):Bool { ... };
 
+$s := &#34;foobar&#34;;
+match( $s ) @[matcher(&#34;matches_regex&#34;)@] == {
+    case(&#34;^foo&#34;) { ... };
+    case(&#34;bar$&#34;, &#34;baz&#34;) { ... };
+    default { ... };
+};
+</code></pre>
 	
 </div>
 

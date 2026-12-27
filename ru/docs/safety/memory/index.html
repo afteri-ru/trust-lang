@@ -21,32 +21,32 @@
 
 <title>Управление памятью и совместный доступ | TrustLang</title>
 <meta name="description" content="Ни один способ управления памятью не является лучшим или универсальным: в разных условиях выигрывают разные подходы:
-Ручное управление памятью может делать всё, что угодно, кроме одного — гарантировать отсутствие ошибок. Анализ владения и заимствования на этапе компиляции позволяет доказать корректность кода без дополнительных рантайм-проверок, но некоторые сценарии и алгоритмы не могут быть доказаны статически на этапе компиляции. Подсчёт сильных и слабых ссылок во время выполнения удобен для разделяемого владения, но имеет ненулевую стоимость и не защищает от циклических и перекрёстных зависимостей. Сборка мусора упрощает работу со сложными циклическими структурами, но имеет самые дорогие накладные расходы и недетерминированное выполнение. Ни один из перечисленных способов управления памятью не включает в себя вопросы межпотоковой синхронизации доступа к памяти. Поэтому выбирать только один способ управления памятью в языке программирования — это значит заранее ограничить его возможности и добавить лишние накладные расходы. Из этих соображений концепция управления памятью TrustLang допускает расширение реализации модели управления памятью с минимальным влиянием на синтаксис языка и определяется требованиями (гарантиями) для работы с памятью.">
+Ручное управление памятью может делать всё, что угодно, кроме одного — гарантировать отсутствие ошибок. Анализ владения и инвалидации производных представлений на этапе компиляции позволяет доказать корректность кода без дополнительных рантайм-проверок, но некоторые сценарии и алгоритмы не могут быть доказаны статически на этапе компиляции. Подсчёт сильных и слабых ссылок во время выполнения удобен для разделяемого владения, но имеет ненулевую стоимость и не защищает от циклических и перекрёстных зависимостей. Сборка мусора упрощает работу со сложными циклическими структурами, но имеет самые дорогие накладные расходы и недетерминированное выполнение. Ни один из перечисленных способов управления памятью не включает в себя вопросы межпотоковой синхронизации доступа к памяти. Поэтому выбирать только один способ управления памятью в языке программирования — это значит заранее ограничить его возможности и добавить лишние накладные расходы. Из этих соображений концепция управления памятью TrustLang допускает расширение реализации модели управления памятью с минимальным влиянием на синтаксис языка и определяется требованиями (гарантиями) для работы с памятью.">
 <meta property="og:url" content="https://trust-lang.net/ru/docs/safety/memory/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Управление памятью и совместный доступ">
 	<meta property="og:description" content="Ни один способ управления памятью не является лучшим или универсальным: в разных условиях выигрывают разные подходы:
-Ручное управление памятью может делать всё, что угодно, кроме одного — гарантировать отсутствие ошибок. Анализ владения и заимствования на этапе компиляции позволяет доказать корректность кода без дополнительных рантайм-проверок, но некоторые сценарии и алгоритмы не могут быть доказаны статически на этапе компиляции. Подсчёт сильных и слабых ссылок во время выполнения удобен для разделяемого владения, но имеет ненулевую стоимость и не защищает от циклических и перекрёстных зависимостей. Сборка мусора упрощает работу со сложными циклическими структурами, но имеет самые дорогие накладные расходы и недетерминированное выполнение. Ни один из перечисленных способов управления памятью не включает в себя вопросы межпотоковой синхронизации доступа к памяти. Поэтому выбирать только один способ управления памятью в языке программирования — это значит заранее ограничить его возможности и добавить лишние накладные расходы. Из этих соображений концепция управления памятью TrustLang допускает расширение реализации модели управления памятью с минимальным влиянием на синтаксис языка и определяется требованиями (гарантиями) для работы с памятью.">
+Ручное управление памятью может делать всё, что угодно, кроме одного — гарантировать отсутствие ошибок. Анализ владения и инвалидации производных представлений на этапе компиляции позволяет доказать корректность кода без дополнительных рантайм-проверок, но некоторые сценарии и алгоритмы не могут быть доказаны статически на этапе компиляции. Подсчёт сильных и слабых ссылок во время выполнения удобен для разделяемого владения, но имеет ненулевую стоимость и не защищает от циклических и перекрёстных зависимостей. Сборка мусора упрощает работу со сложными циклическими структурами, но имеет самые дорогие накладные расходы и недетерминированное выполнение. Ни один из перечисленных способов управления памятью не включает в себя вопросы межпотоковой синхронизации доступа к памяти. Поэтому выбирать только один способ управления памятью в языке программирования — это значит заранее ограничить его возможности и добавить лишние накладные расходы. Из этих соображений концепция управления памятью TrustLang допускает расширение реализации модели управления памятью с минимальным влиянием на синтаксис языка и определяется требованиями (гарантиями) для работы с памятью.">
 	<meta property="og:locale" content="ru">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Syntax">
 		<meta property="article:tag" content="Memory-Safety">
 		<meta property="article:tag" content="Concurrency">
 
 	<meta itemprop="name" content="Управление памятью и совместный доступ">
 	<meta itemprop="description" content="Ни один способ управления памятью не является лучшим или универсальным: в разных условиях выигрывают разные подходы:
-Ручное управление памятью может делать всё, что угодно, кроме одного — гарантировать отсутствие ошибок. Анализ владения и заимствования на этапе компиляции позволяет доказать корректность кода без дополнительных рантайм-проверок, но некоторые сценарии и алгоритмы не могут быть доказаны статически на этапе компиляции. Подсчёт сильных и слабых ссылок во время выполнения удобен для разделяемого владения, но имеет ненулевую стоимость и не защищает от циклических и перекрёстных зависимостей. Сборка мусора упрощает работу со сложными циклическими структурами, но имеет самые дорогие накладные расходы и недетерминированное выполнение. Ни один из перечисленных способов управления памятью не включает в себя вопросы межпотоковой синхронизации доступа к памяти. Поэтому выбирать только один способ управления памятью в языке программирования — это значит заранее ограничить его возможности и добавить лишние накладные расходы. Из этих соображений концепция управления памятью TrustLang допускает расширение реализации модели управления памятью с минимальным влиянием на синтаксис языка и определяется требованиями (гарантиями) для работы с памятью.">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="353">
+Ручное управление памятью может делать всё, что угодно, кроме одного — гарантировать отсутствие ошибок. Анализ владения и инвалидации производных представлений на этапе компиляции позволяет доказать корректность кода без дополнительных рантайм-проверок, но некоторые сценарии и алгоритмы не могут быть доказаны статически на этапе компиляции. Подсчёт сильных и слабых ссылок во время выполнения удобен для разделяемого владения, но имеет ненулевую стоимость и не защищает от циклических и перекрёстных зависимостей. Сборка мусора упрощает работу со сложными циклическими структурами, но имеет самые дорогие накладные расходы и недетерминированное выполнение. Ни один из перечисленных способов управления памятью не включает в себя вопросы межпотоковой синхронизации доступа к памяти. Поэтому выбирать только один способ управления памятью в языке программирования — это значит заранее ограничить его возможности и добавить лишние накладные расходы. Из этих соображений концепция управления памятью TrustLang допускает расширение реализации модели управления памятью с минимальным влиянием на синтаксис языка и определяется требованиями (гарантиями) для работы с памятью.">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="1171">
 	<meta itemprop="keywords" content="Syntax,Memory-Safety,Concurrency">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Управление памятью и совместный доступ">
 	<meta name="twitter:description" content="Ни один способ управления памятью не является лучшим или универсальным: в разных условиях выигрывают разные подходы:
-Ручное управление памятью может делать всё, что угодно, кроме одного — гарантировать отсутствие ошибок. Анализ владения и заимствования на этапе компиляции позволяет доказать корректность кода без дополнительных рантайм-проверок, но некоторые сценарии и алгоритмы не могут быть доказаны статически на этапе компиляции. Подсчёт сильных и слабых ссылок во время выполнения удобен для разделяемого владения, но имеет ненулевую стоимость и не защищает от циклических и перекрёстных зависимостей. Сборка мусора упрощает работу со сложными циклическими структурами, но имеет самые дорогие накладные расходы и недетерминированное выполнение. Ни один из перечисленных способов управления памятью не включает в себя вопросы межпотоковой синхронизации доступа к памяти. Поэтому выбирать только один способ управления памятью в языке программирования — это значит заранее ограничить его возможности и добавить лишние накладные расходы. Из этих соображений концепция управления памятью TrustLang допускает расширение реализации модели управления памятью с минимальным влиянием на синтаксис языка и определяется требованиями (гарантиями) для работы с памятью.">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+Ручное управление памятью может делать всё, что угодно, кроме одного — гарантировать отсутствие ошибок. Анализ владения и инвалидации производных представлений на этапе компиляции позволяет доказать корректность кода без дополнительных рантайм-проверок, но некоторые сценарии и алгоритмы не могут быть доказаны статически на этапе компиляции. Подсчёт сильных и слабых ссылок во время выполнения удобен для разделяемого владения, но имеет ненулевую стоимость и не защищает от циклических и перекрёстных зависимостей. Сборка мусора упрощает работу со сложными циклическими структурами, но имеет самые дорогие накладные расходы и недетерминированное выполнение. Ни один из перечисленных способов управления памятью не включает в себя вопросы межпотоковой синхронизации доступа к памяти. Поэтому выбирать только один способ управления памятью в языке программирования — это значит заранее ограничить его возможности и добавить лишние накладные расходы. Из этих соображений концепция управления памятью TrustLang допускает расширение реализации модели управления памятью с минимальным влиянием на синтаксис языка и определяется требованиями (гарантиями) для работы с памятью.">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -71,7 +71,7 @@
         <a class="nav-link active" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link" href="/ru/blog/"><span>Статьи</span></a>
@@ -95,7 +95,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -119,7 +119,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -153,9 +153,17 @@
   <input type="checkbox" id="m-rudocssyntaxnaming-check"/>
   <label for="m-rudocssyntaxnaming-check"><a href="/ru/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxnaming"><span class="">Именование объектов</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxcomments-li">
+  <input type="checkbox" id="m-rudocssyntaxcomments-check"/>
+  <label for="m-rudocssyntaxcomments-check"><a href="/ru/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxcomments"><span class="">Комментарии и документация</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxmacros-li">
   <input type="checkbox" id="m-rudocssyntaxmacros-check"/>
   <label for="m-rudocssyntaxmacros-check"><a href="/ru/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxmacros"><span class="">Макросы и DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxreflection-li">
+  <input type="checkbox" id="m-rudocssyntaxreflection-check"/>
+  <label for="m-rudocssyntaxreflection-check"><a href="/ru/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssyntaxreflection"><span class="">Встроенные функции и рефлексия</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssyntaxhierarchy-li">
   <input type="checkbox" id="m-rudocssyntaxhierarchy-check"/>
@@ -186,19 +194,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesclass-li">
   <input type="checkbox" id="m-rudocstypesclass-check"/>
-  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы</span></a></label>
+  <label for="m-rudocstypesclass-check"><a href="/ru/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesclass"><span class="">Классы и структуры</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesfuncs-li">
   <input type="checkbox" id="m-rudocstypesfuncs-check"/>
   <label for="m-rudocstypesfuncs-check"><a href="/ru/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesfuncs"><span class="">Функции</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesconstraints-li">
+  <input type="checkbox" id="m-rudocstypesconstraints-check"/>
+  <label for="m-rudocstypesconstraints-check"><a href="/ru/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesconstraints"><span class="">Операции над типами</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesnative-li">
   <input type="checkbox" id="m-rudocstypesnative-check"/>
-  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы</span></a></label>
+  <label for="m-rudocstypesnative-check"><a href="/ru/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesnative"><span class="">Нативные типы и интеграция с C&#43;&#43;</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypescontainers-li">
-  <input type="checkbox" id="m-rudocstypescontainers-check"/>
-  <label for="m-rudocstypescontainers-check"><a href="/ru/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypescontainers"><span class="">Диапазоны, массивы и тензоры</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesoptional-li">
+  <input type="checkbox" id="m-rudocstypesoptional-check"/>
+  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesgenerics-li">
+  <input type="checkbox" id="m-rudocstypesgenerics-check"/>
+  <label for="m-rudocstypesgenerics-check"><a href="/ru/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesgenerics"><span class="">Обобщённое программирование</span></a></label>
   
 </li>
   </ul>
@@ -225,7 +241,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsoperatorserrors-li">
   <input type="checkbox" id="m-rudocsoperatorserrors-check"/>
-  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, прерывания и обработка ошибок</span></a></label>
+  <label for="m-rudocsoperatorserrors-check"><a href="/ru/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsoperatorserrors"><span class="">Возврат, возбуждение и обработка исключений</span></a></label>
   
 </li>
   </ul>
@@ -242,15 +258,15 @@
   <input type="checkbox" id="m-rudocssafetystack_check-check"/>
   <label for="m-rudocssafetystack_check-check"><a href="/ru/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetystack_check"><span class="">Защита стека от переполнения (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssafetydependent-li">
+  <input type="checkbox" id="m-rudocssafetydependent-check"/>
+  <label for="m-rudocssafetydependent-check"><a href="/ru/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssafetydependent"><span class="">Инвалидация указателей</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocssandbox-li">
   <input type="checkbox" id="m-rudocssandbox-check"/>
   <label for="m-rudocssandbox-check"><a href="/ru/docs/sandbox/" title="Песочница (playground)" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocssandbox"><span class="">Песочница</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocsstatus-li">
-  <input type="checkbox" id="m-rudocsstatus-check"/>
-  <label for="m-rudocsstatus-check"><a href="/ru/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocsstatus"><span class="">Статус и планы</span></a></label>
   
 </li>
   </ul>
@@ -270,6 +286,11 @@
         <nav id="TableOfContents">
   <ul>
     <li><a href="#concept">Модель управления памятью</a></li>
+    <li><a href="#rules">Модель жизненного цикла: ортогональные оси</a></li>
+    <li><a href="#variables">Виды ссылок</a></li>
+    <li><a href="#access">Политики доступа (ось доступа и синхронизации)</a></li>
+    <li><a href="#lock">Разыменование ссылки и захват владения</a></li>
+    <li><a href="#move">Перемещение и обмен владением</a></li>
   </ul>
 </nav>
       </div>
@@ -280,17 +301,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -299,10 +323,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -310,19 +336,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -330,15 +357,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>Разделы сайта находятся в разработке.</strong></p>
-  <p>Материалы могут быть неполными или содержать ошибки.
-  Содержимое сайта будет синхронизировано с реализацией при выходе следующей версии,
-  тогда как текущая (0.6.0) предназначена для прототипирования синтаксиса и создания <a href="/ru/playground/">песочницы</a>.</p>
-</div>
-
-
 
             
   
@@ -370,7 +388,7 @@
 	<p>Ни один способ управления памятью не является лучшим или универсальным: в разных условиях выигрывают разные подходы:</p>
 <ul>
 <li>Ручное управление памятью может делать всё, что угодно, кроме одного — гарантировать отсутствие ошибок.</li>
-<li>Анализ владения и заимствования на этапе компиляции позволяет доказать корректность кода без дополнительных
+<li>Анализ владения и инвалидации производных представлений на этапе компиляции позволяет доказать корректность кода без дополнительных
 рантайм-проверок, но некоторые сценарии и алгоритмы не могут быть доказаны статически на этапе компиляции.</li>
 <li>Подсчёт сильных и слабых ссылок во время выполнения удобен для разделяемого владения, но имеет ненулевую
 стоимость и не защищает от циклических и перекрёстных зависимостей.</li>
@@ -384,136 +402,211 @@
 <li>Семантика языка делит переменные не по способу внутренней реализации, а по семантике, т. е. переменная по значению может хранить данные в куче, но при копировании должно выполняться и создание копии всех её данных, находящихся в куче.</li>
 <li>Полное описание жизненного цикла объекта всегда включает в себя несколько <strong>ортогональных</strong> осей и никакая сокращённая символьная запись в принципе не может закодировать всё множество комбинаций (вид ссылки, доступ, принадлежность к региону (время жизни), наличие деструктора у объекта и т. п.). Поэтому сокращённая символьная запись типов переменных предназначена только для переменных, жизненный цикл которых компилятор может верифицировать в автоматическом режиме во время компиляции (преимущественно для <strong>локальных областей</strong>).</li>
 <li>В идентичность типов данных включаются не только типы ссылок, но и способы межпоточной синхронизации доступа.</li>
-<li>Так как требуется взаимодействие с C++-кодом, то от сырых указателей на данные полностью уйти нельзя, но для них вводятся жёсткие ограничения на уровне компилятора (статического анализатора), чтобы <a href="https://github.com/rsashka/memsafe">ограничить ошибки при работе с памятью</a>.</li>
-<li>Работа с памятью должна включать в себя и <a href="/ru/docs/safety/stack_check/">защиту стека от переполнения</a>.</li>
+<li>Так как требуется взаимодействие с C++-кодом, то от <em>сырых указателей</em> полностью уйти нельзя, но для них вводятся жёсткие ограничения на уровне компилятора (статического анализатора), чтобы <a href="https://github.com/rsashka/memsafe">ограничить ошибки при работе с памятью</a>.</li>
 </ul>
-<p>Текущая модель управления памятью находится на стадии тестирования и будет задокументирована в <a href="/ru/docs/status/">версии 0.7.0</a>.
-Обсудить эти и другие концепции проекта можно на Reddit <a href="https://www.reddit.com/r/trust_lang/">https://www.reddit.com/r/trust_lang/</a></p>
-<!--
-Во всех остальных случаях исопльзуется семантическое описание жизенного цикла объектов.
-Концепция управления памятью в *TrustLang* опирается на требования (гарантии), которые должны быть обеспечены языком и состоит из следующих пунктов:
+<p>Обсудить эти и другие концепции проекта можно на Reddit: <a href="https://www.reddit.com/r/trust_lang/">https://www.reddit.com/r/trust_lang/</a></p>
+<h2 id="rules">Модель жизненного цикла: ортогональные оси<a class="td-heading-self-link" href="#rules" aria-label="Heading self-link"></a></h2><p>Жизненный цикл объекта описывается несколькими <strong>ортогональными</strong> аспектами; каждый выражается своим атрибутом (один атрибут — один аспект).</p>
+<table>
+	<thead>
+			<tr>
+					<th>Аспект</th>
+					<th>Атрибут</th>
+					<th>Смысл</th>
+					<th>Входит в идентичность типа</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Владение (вид ссылки)</td>
+					<td><code>@[reftype(&lt;kind&gt;)@]</code></td>
+					<td>кто и как владеет объектом</td>
+					<td>да</td>
+			</tr>
+			<tr>
+					<td>Доступ/синхронизация</td>
+					<td>2-й <code>reftype</code></td>
+					<td>как синхронизируется доступ</td>
+					<td>да</td>
+			</tr>
+			<tr>
+					<td>Зависимость объектов</td>
+					<td><code>@[dependent@]</code></td>
+					<td>данные по ссылке зависят от другого объекта (инвалидация при его изменении)</td>
+					<td>нет (только анализ)</td>
+			</tr>
+			<tr>
+					<td>Область/времени жизни/region</td>
+					<td><code>@[lifetime(&lt;area&gt;[, &lt;name&gt;])@]</code></td>
+					<td>как долго валиден невладеющий view</td>
+					<td>нет (только анализ)</td>
+			</tr>
+			<tr>
+					<td>Разрушение</td>
+					<td><code>@[deleter(D)@]</code></td>
+					<td>как освобождается ресурс</td>
+					<td>да для <code>unique</code>, стирается для <code>shared</code></td>
+			</tr>
+			<tr>
+					<td>Мутабельность</td>
+					<td><code>@[const@]</code> / <code>^</code></td>
+					<td>константность доступа</td>
+					<td>квалификатор</td>
+			</tr>
+			<tr>
+					<td>Стабильность адреса</td>
+					<td><code>@[pin@]</code></td>
+					<td>адрес — часть идентичности (запрет записи/move/swap)</td>
+					<td>нет (только анализ)</td>
+			</tr>
+	</tbody>
+</table>
+<p>Вид ссылки задаётся атрибутом <code>@[reftype(&quot;...&quot;)@]</code> (или символическим маркером <code>&amp;!</code>/<code>&amp;*</code>/<code>&amp;?</code>/<code>&amp;</code>) перед <strong>типом</strong> (т.е. сразу после <code>:</code>)
+или перед именем <strong>переменной</strong>, если тип выводится автоматически (авто-вывод типа из инициализатора).</p>
+<h2 id="variables">Виды ссылок<a class="td-heading-self-link" href="#variables" aria-label="Heading self-link"></a></h2><table>
+	<thead>
+			<tr>
+					<th>Вид (<code>@[reftype(&quot;…&quot;)@]</code>)</th>
+					<th>Маркер</th>
+					<th>Смысл</th>
+					<th>C++-тип</th>
+					<th>Копируемость</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>shared</code></td>
+					<td><code>&amp;*</code></td>
+					<td>совместное владение (счётчик ссылок)</td>
+					<td><code>std::shared_ptr&lt;T&gt;</code></td>
+					<td>копируется (счётчик растёт)</td>
+			</tr>
+			<tr>
+					<td><code>weak</code></td>
+					<td><code>&amp;?</code></td>
+					<td>слабая (невладеющая) ссылка на <code>shared</code></td>
+					<td><code>std::weak_ptr&lt;T&gt;</code></td>
+					<td>копируется</td>
+			</tr>
+			<tr>
+					<td><code>unique</code></td>
+					<td><code>&amp;!</code></td>
+					<td>эксклюзивное владение (единственный владелец)</td>
+					<td><code>std::unique_ptr&lt;T&gt;</code> / <code>std::unique_ptr&lt;T, D&gt;</code> (с deleter&rsquo;ом)</td>
+					<td><strong>move-only</strong></td>
+			</tr>
+			<tr>
+					<td><code>ptr</code></td>
+					<td><code>@[reftype(&quot;ptr&quot;)@]</code></td>
+					<td>сырой указатель (только локально)</td>
+					<td><code>T*</code></td>
+					<td>копируется</td>
+			</tr>
+			<tr>
+					<td><code>ref</code></td>
+					<td><code>@[reftype(&quot;ref&quot;)@]</code></td>
+					<td>нативная ссылка (только локально)</td>
+					<td><code>T&amp;</code></td>
+					<td>—</td>
+			</tr>
+			<tr>
+					<td><code>mptr</code></td>
+					<td><code>@[reftype(&quot;mptr&quot;)@] Class::Member</code></td>
+					<td>указатель на член класса</td>
+					<td><code>T C::*</code></td>
+					<td>копируется</td>
+			</tr>
+			<tr>
+					<td><code>rref</code></td>
+					<td><code>@[reftype(&quot;rref&quot;)@]</code></td>
+					<td>rvalue-ссылка (нативный вид)</td>
+					<td><code>T&amp;&amp;</code></td>
+					<td>— (rebind)</td>
+			</tr>
+	</tbody>
+</table>
+<p>Зависимое представление — это <strong>свойство</strong> (<code>@[dependent@]</code>), а не отдельный вид ссылки.</p>
+<p>Примеры:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : @[reftype(&#34;shared&#34;)@] Int32 := 5;    # канонически: вид у типа -&gt; std::shared_ptr&lt;int32_t&gt;
+u : @[reftype(&#34;unique&#34;)@] Int32 := 10;    # std::unique_ptr&lt;int32_t&gt;
+w : @[reftype(&#34;weak&#34;)@] Int32 := &amp;? s;   # std::weak_ptr&lt;int32_t&gt; (weak создаётся явно через &amp;?)
+x : &amp;*Int32 := 5;                        # маркер у ТИПА: то же, что shared
+&amp;* y := 7;                               # маркер у ПЕРЕМЕННОЙ, тип опущен (авто-вывод) -&gt; shared
+&amp;? z := &amp;? x;                            # weak из shared (авто-вывод)
+&amp;* bad : Int32 := 5;                     # ОШИБКА: вид у переменной, но у явного типа вида нет
+&amp;* dup : &amp;*Int32 := 5;                   # ПРЕДУПРЕЖДЕНИЕ -Wref-kind-dup (лишний квалификатор)
+x : &amp;*^Int32 := 5;                       # маркер с &#39;^&#39;: const-привязка -&gt; const std::shared_ptr&lt;int32_t&gt;
+x : @[reftype(ptr)@] Int32^ := ...;     # низкоуровневый const pointee -&gt; const int32_t* (часть identity типа)
+</code></pre><p><strong>Нативные виды.</strong> Сырые виды ссылок C++ (<code>ptr</code>/<code>ref</code>/<code>rref</code>) задаются только явным указанием атрибута <code>@[reftype(...)@]</code>.
+Краткая запись есть только для умных ссылок.</p>
+<h2 id="access">Политики доступа (ось доступа и синхронизации)<a class="td-heading-self-link" href="#access" aria-label="Heading self-link"></a></h2><p>Политика доступа — 2-й (и при необходимости 3-й — класс реализации) аргумент <code>reftype</code>; входит в тип.
+Пользовательские политики доступа задаются только для <code>shared</code>/<code>weak</code>.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : @[reftype(&#34;shared&#34;, AccessMutex)@] Int32 := 5;    # trust::AccessShared&lt;int32_t, AccessMutex&gt;
+</code></pre><p>Политики доступа к общим переменным определяют способ охраняемого доступа к данным,
+который выполняется одновременно при операции захвата (разыменовании) ссылки.</p>
+<h2 id="lock">Разыменование ссылки и захват владения<a class="td-heading-self-link" href="#lock" aria-label="Heading self-link"></a></h2><p>Доступ к значению ссылки — оператор разыменования. <code>*</code> снимает ОДИН уровень ссылки:
+для <code>shared</code> — захват (с блокировкой при синхронизации) и доступ к данным; для <code>weak</code> — преобразование во
+владеющую <code>shared</code> (получить доступ к данным можно вторым <code>*</code>: <code>**w</code>):</p>
+<ul>
+<li>
+<p><code>*ref</code> — захват для чтения/записи (для <code>weak</code>: upgrade во владеющую <code>shared</code>);</p>
+</li>
+<li>
+<p><code>**weak</code> — значение через weak (upgrade + разыменование);</p>
+</li>
+<li>
+<p><code>*^ ref</code> — захват только для чтения (const);</p>
+</li>
+<li>
+<p><code>&amp;^ ref</code> — создать <strong>константную</strong> ссылку (<code>const T&amp;</code>) от неконстантной переменной; цель read-only,
+запись через неё — ошибка компиляции. Взятие неконстантной ссылки (<code>&amp;ref</code>) от иммутабельного значения —
+ошибка (используйте <code>&amp;^ref</code>);</p>
+</li>
+<li>
+<p><code>with(l = *ref) { ... }</code> — удержание захвата на весь блок; несколько ссылок — групповой захват.</p>
+</li>
+<li>
+<p><strong>групповой захват</strong> нескольких ссылок: <code>with(a = *r1, b = *r2) { a.field; b.method(); }</code> — для
+синхронизированных ссылок (<code>ptr</code>/<code>shared</code>/<code>weak</code>/<code>unique</code>) привязки разыменовываются в теле;
+<code>with(x = ref)</code> без <code>*</code> — это копия ссылки, а не захват (предупреждение <code>-Wwith-without-capture</code>);
+для нативного <code>ref</code> <code>with</code> не нужен — доступ прямой.</p>
+</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* b := A();
+x := (*b).x;          # разыменование + поле
+y := (*b).f();        # разыменование + метод
+with(p = *r1, q = *r2) {  # групповой захват ссылок
+  p.value; q.value; 
+};   
+</code></pre><p>Повторный захват одного объекта в одном выражении (<code>*a + *a</code>) — предупреждение <code>-Wdouble-capture</code>
+(для синхронизированных ссылок это самоблокировка).</p>
+<p><strong>Сброс <code>= _</code>:</strong> <code>Optional&lt;T&gt;</code> → <code>std::nullopt</code>; <code>weak</code>/<code>shared</code>/<code>unique</code> → <code>reset()</code> (пустая
+валидная ссылка); <code>dependent</code>-view → снятие представления; value-типы — возврат в
+неинициализированное состояние (чтение до записи — ошибка). Объявление <code>x : shared&lt;T&gt; := _</code>
+(аналогично <code>weak</code>/<code>unique</code>/<code>Optional&lt;T&gt;</code>) создаёт пустую валидную ссылку. Запись в проекцию
+(<code>(*p).weak_field = _</code>, <code>p.field = _</code>) не меняет инициализированность корня <code>p</code>.</p>
+<p><strong>Самоадресация (<code>shared_from_this()</code>/<code>weak_from_this()</code>).</strong> Класс с <code>@[enable_shared_from_this@]</code>
+наследует <code>std::enable_shared_from_this&lt;C&gt;</code>; в его методах доступны <code>shared_from_this(): shared&lt;C&gt;</code> и
+<code>weak_from_this(): weak&lt;C&gt;</code> (control block привязывается при создании объекта через <code>shared</code>; для
+синхронизированных <code>AccessShared</code> control block не привязывается — <code>shared_from_this()</code> бросает
+<code>trust::Error</code>; вызов вне помеченного класса/метода — ошибка компиляции). В <code>@[const@]</code>-методе
+результат — <code>shared&lt;const C&gt;</code>/<code>weak&lt;const C&gt;</code> (как C++ const-перегрузки <code>std::enable_shared_from_this</code>):
+объявите возврат с pointee-const (<code>@[reftype(&quot;shared&quot;)@] C^</code>) или снимите <code>@[const@]</code> с метода;
+возврат такого значения как <code>shared&lt;C&gt;</code> — семантическая ошибка (снятие pointee-const запрещено).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@[enable_shared_from_this@]
+Node ::= :Class {
+    self_ref(): @[reftype(&#34;shared&#34;)@] Node := { return shared_from_this(); };
+};
+</code></pre><h2 id="move">Перемещение и обмен владением<a class="td-heading-self-link" href="#move" aria-label="Heading self-link"></a></h2><p>Оператор <code>:=:</code>:</p>
+<ul>
+<li><code>a :=: b</code> — обмен самих переменных (владений/ссылок) одного вида; типы должны быть
+совместимы (обмен возможен и для значений);</li>
+<li><code>*a :=: *b</code> — обмен значений по ссылкам;</li>
+<li><code>x :=: _</code> — перемещение в discard (владелец остаётся moved-from; для <code>unique</code>/<code>shared</code> ресурс
+освобождается автоматически);</li>
+<li><code>move(x)</code> → <code>x :=: _</code>, <code>swap(a, b)</code> → <code>a :=: b</code> (<code>@move</code>/<code>@swap</code> — те же макросы).</li>
+</ul>
+<p>Готовые примеры — в <a href="/ru/playground/?file=refs">песочнице</a>.</p>
 
- и включает в себя [RAII](https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization)
-
-## Модель жизненного цикла: ортогональные оси {#rules}
-
-Жизненный цикл объекта описывается несколькими **ортогональными** аспектами; каждый выражается своим атрибутом (один атрибут — один аспект).
-
-| Аспект | Атрибут | Смысл | Входит в идентичность типа |
-|---|---|---|---|
-| Владение (вид ссылки) | `@[reftype(<kind>)@]` | кто и как владеет объектом | да |
-| Доступ/синхронизация | 2-й/3-й аргумент `reftype` | как синхронизируется доступ | да |
-| Зависимость объектов  | `@[borrowing@]` | кто и как владеет объектом | да |
-| Область/времени жизни/region | `@[lifetime(<area>[, <name>])@]` | как долго валиден невладеющий view | нет (только анализ) |
-| Разрушение | `@[deleter(D@)]` | как освобождается ресурс | да для `unique`, стирается для `shared` |
-| Мутабельность | `@[readonly@]` / `^` | константность доступа | квалификатор |
-| Стабильность адреса | `@[pin@]` | адрес — часть идентичности | **не реализовано** |
-
-Вид ссылки задаётся атрибутом `@[reftype("...")@]` (или символическим маркером `&&`/`&*`/`&?`) перед **типом** (т.е. после `:`)
-или перед **переменной** при использовании авто-вывода типа переменной.
-Вложенные ссылки выражаются цепочкой отдельных ссылочных типов, а не «ссылкой на ссылку» в одном объявлении.
-
-## Виды ссылок {#variables}
-
-Все варианты вида ссылки (`RefType`):
-
-| Вид (`@[reftype("…")]`) | Маркер | Смысл | C++-тип | Копируемость |
-|---|---|---|---|---|
-| `value` | — | владение значением (без ссылки) | `T` | по типу `T` |
-| `shared` | `&*` | совместное владение (счётчик ссылок) | `trust::Shared<T>` | копируется (счётчик растёт) |
-| `weak` | `&?` | слабая (невладеющая) ссылка на `shared` | `trust::Weak<trust::Shared<T>>` | копируется |
-| `unique` | `&&` | эксклюзивное владение (единственный владелец) | `trust::StaticUnique<T>` (inline) / `trust::Unique<T,D>` (с deleter'ом) | **move-only** |
-| `ptr` | `@[reftype("ptr")@]` | сырой указатель (только явно) | `T*` | копируется |
-| `ref` | `@[reftype("ref")@]` | нативная ссылка (только явно) | `T&` | — |
-| `mptr` | — | указатель на член | `T C::*` | копируется |
-| `rref` | — | rvalue-ссылка | `T&&` | **зарезервирован, не реализован** |
-| `ptrptr` | — | указатель на указатель | `T**` | **зарезервирован, не реализован** |
-| `locker` | — | охранник доступа к `shared`/`weak` (результат `lock()`) | `trust::Locker<T>` | move-only |
-
-Примеры:
-
-```python
-s : @[reftype("shared")@] Int32 := 5;    # канонически: вид у типа -> trust::Shared<int32_t>
-u : @[reftype("unique")@] Int32 := 10;    # trust::StaticUnique<int32_t> (inline, zero-cost)
-w : @[reftype("weak")@] Int32 := s;      # trust::Weak<trust::Shared<int32_t>>
-x : &*Int32 := 5;                        # маркер у ТИПА: то же, что shared
-&* y := 7;                               # маркер у ПЕРЕМЕННОЙ, тип опущен (авто-вывод) -> shared
-&? z := & x;                             # weak из shared (авто-вывод)
-&* bad : Int32 := 5;                     # ОШИБКА: вид у переменной, но у явного типа вида нет
-&* dup : &*Int32 := 5;                   # ПРЕДУПРЕЖДЕНИЕ -Wref-kind-dup (лишний квалификатор)
-```
-
-**Копируемость.** `shared`/`weak` копируются; `unique` **move-only** — копирование (инициализация/
-присваивание из другого `unique`) запрещено, перенос владения — только `a :=: b` (swap) или `a :=: _`.
-
-**Нативные виды.** Сырые `ptr`/`ref` задаются только явным `@[reftype(...)]` (переходная ось
-совместимости с C++) и не смешиваются с умными ссылками.
-
-## Политики доступа (ось доступа и синхронизации) {#access}
-
-Политика — 2-й (и при необходимости 3-й — класс реализации) аргумент `reftype`; входит в тип.
-Пользовательские политики доступа задаются только для `shared`/`weak`. У `unique` политика тоже
-есть, но она **фиксирована** и не параметризуется: монопольный (эксклюзивный) доступ
-единственного владельца.
-
-```python
-s : @[reftype("shared", AccessMutex)@] Int32 := 5;    # trust::AccessShared<int32_t, AccessMutex>
-```
-
-| Вид | Политики | Форма доступа |
-|---|---|---|
-| `shared`/`weak` | `AccessMutex`, `AccessRwMutex`, `AccessSingleThread` | охраняемый захват `lock()`/`lock_const()` |
-| `unique` | фиксирована: монопольный (эксклюзивный) доступ | прямой доступ `*u` (zero-cost) |
-
-## Deleter: освобождение внешних ресурсов {#deleter}
-
-Атрибут `@[deleter(D)@]` задаёт deleter-функтор (`D::operator()(V*)`) для **владеющих** видов:
-
-```python
-h : @[reftype("unique")@] @[deleter(FileDeleter)@] File := open_file(...);
-```
-
-- Допустим только на владеющих видах (`unique`/`shared`); на невладеющих — ошибка.
-- Для `unique` `D` **входит в тип**: `trust::Unique<T, D>` (как `std::unique_ptr<T, D>`), поэтому
-  `unique<T, D1>` и `unique<T, D2>` — разные типы.
-- Для `shared` `D` **стирается** из типа (`trust::Shared<T>`) и применяется при создании/`adopt`.
-
-## Области времени жизни (region) и `@[lifetime@]` {#region}
-
-`@[lifetime(<area>[, <name>])@]` помечает **невладеющий view** (`ptr`/`ref`) границей валидности (регион). Контракт валидируется; статический анализ регионов и escape-правила возврата из функции — в разработке. Детали — в [Статусе](../status/).
-
-## Стабильность адреса (`@[pin@]`) {#pin}
-
-`@[pin]` (адрес — часть идентичности объекта) в текущей версии **не реализован**.
-
-## Разыменование и захват {#lock}
-
-Доступ к значению ссылки — оператор разыменования, одновременно выполняющий захват (для
-`shared`/`weak` — с блокировкой при синхронизации):
-
-- `*ref` — захват для чтения/записи;
-- `*^ref` — захват только для чтения (const);
-- `with(l = *ref) { ... }` — удержание захвата на весь блок; несколько ссылок — групповой захват.
-
-Повторный захват одного объекта в одном выражении (`*a + *a`) — предупреждение `-Wdouble-capture`
-(для синхронизированных ссылок это самоблокировка).
-
-Охраняемый доступ к синхронизируемому объекту даёт гвард `trust::Locker<T>` (для `shared`/`weak`;
-результат `lock()`/`lock_const()`). У `unique` политика тоже определена — монопольный
-(эксклюзивный) доступ: владелец единственный, поэтому доступ `*u` прямой, без рантайм-гварда;
-сырые `ptr`/`ref` также без гварда.
-
-## Перемещение и обмен владением {#move}
-
-Оператор `:=:`:
-
-- `a :=: b` — обмен самих ссылок (владений) одного вида;
-- `*a :=: *b` — обмен значений по ссылкам;
-- `x :=: _` — перемещение в discard (владелец остаётся moved-from; для `unique`/`shared` ресурс
-  освобождается автоматически);
-- `@move(x)` → `x :=: _`, `@swap(a, b)` → `a :=: b`.
-
--->
 	
 </div>
 

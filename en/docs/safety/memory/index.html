@@ -20,33 +20,33 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Memory management and shared access | TrustLang</title>
-<meta name="description" content="No single memory management approach is the best or universal: different approaches win under different conditions:
-Manual memory management can do anything, except one thing — guarantee the absence of errors. Ownership and borrowing analysis at compile time makes it possible to prove the correctness of code without additional runtime checks, but some scenarios and algorithms cannot be proven statically at compile time. Counting strong and weak references at runtime is convenient for shared ownership, but has a non-zero cost and does not protect against cyclic and cross dependencies. Garbage collection simplifies working with complex cyclic structures, but has the most expensive overhead and non-deterministic execution. None of the listed memory management approaches includes the issues of inter-thread memory access synchronization. Therefore, choosing only one memory management approach in a programming language means deliberately limiting its capabilities and adding unnecessary overhead. For these reasons, the memory management concept of TrustLang allows extending the implementation of the memory management model with minimal impact on the language syntax and is defined by the requirements (guarantees) for working with memory.">
+<meta name="description" content="No single memory management approach is the best or universal: different conditions favour different approaches:
+Manual memory management can do anything except one thing — guarantee the absence of errors. Analysis of ownership and invalidation of derived views at compile time allows proving code correctness without extra runtime checks, but some scenarios and algorithms cannot be proven statically at compile time. Counting strong and weak references at run time is convenient for shared ownership, but has a non-zero cost and does not protect against cyclic and cross dependencies. Garbage collection simplifies working with complex cyclic structures, but has the highest overhead and non-deterministic execution. None of the listed memory management approaches includes inter-thread synchronisation of memory access. Therefore choosing only one memory management approach in a programming language means limiting its capabilities in advance and adding extra overhead. For these reasons the TrustLang memory management concept allows extending the memory model implementation with minimal impact on the language syntax and is defined by the requirements (guarantees) for working with memory.">
 <meta property="og:url" content="https://trust-lang.net/en/docs/safety/memory/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Memory management and shared access">
-	<meta property="og:description" content="No single memory management approach is the best or universal: different approaches win under different conditions:
-Manual memory management can do anything, except one thing — guarantee the absence of errors. Ownership and borrowing analysis at compile time makes it possible to prove the correctness of code without additional runtime checks, but some scenarios and algorithms cannot be proven statically at compile time. Counting strong and weak references at runtime is convenient for shared ownership, but has a non-zero cost and does not protect against cyclic and cross dependencies. Garbage collection simplifies working with complex cyclic structures, but has the most expensive overhead and non-deterministic execution. None of the listed memory management approaches includes the issues of inter-thread memory access synchronization. Therefore, choosing only one memory management approach in a programming language means deliberately limiting its capabilities and adding unnecessary overhead. For these reasons, the memory management concept of TrustLang allows extending the implementation of the memory management model with minimal impact on the language syntax and is defined by the requirements (guarantees) for working with memory.">
+	<meta property="og:description" content="No single memory management approach is the best or universal: different conditions favour different approaches:
+Manual memory management can do anything except one thing — guarantee the absence of errors. Analysis of ownership and invalidation of derived views at compile time allows proving code correctness without extra runtime checks, but some scenarios and algorithms cannot be proven statically at compile time. Counting strong and weak references at run time is convenient for shared ownership, but has a non-zero cost and does not protect against cyclic and cross dependencies. Garbage collection simplifies working with complex cyclic structures, but has the highest overhead and non-deterministic execution. None of the listed memory management approaches includes inter-thread synchronisation of memory access. Therefore choosing only one memory management approach in a programming language means limiting its capabilities in advance and adding extra overhead. For these reasons the TrustLang memory management concept allows extending the memory model implementation with minimal impact on the language syntax and is defined by the requirements (guarantees) for working with memory.">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Syntax">
 		<meta property="article:tag" content="Memory-Safety">
 		<meta property="article:tag" content="Concurrency">
 
 	<meta itemprop="name" content="Memory management and shared access">
-	<meta itemprop="description" content="No single memory management approach is the best or universal: different approaches win under different conditions:
-Manual memory management can do anything, except one thing — guarantee the absence of errors. Ownership and borrowing analysis at compile time makes it possible to prove the correctness of code without additional runtime checks, but some scenarios and algorithms cannot be proven statically at compile time. Counting strong and weak references at runtime is convenient for shared ownership, but has a non-zero cost and does not protect against cyclic and cross dependencies. Garbage collection simplifies working with complex cyclic structures, but has the most expensive overhead and non-deterministic execution. None of the listed memory management approaches includes the issues of inter-thread memory access synchronization. Therefore, choosing only one memory management approach in a programming language means deliberately limiting its capabilities and adding unnecessary overhead. For these reasons, the memory management concept of TrustLang allows extending the implementation of the memory management model with minimal impact on the language syntax and is defined by the requirements (guarantees) for working with memory.">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="389">
+	<meta itemprop="description" content="No single memory management approach is the best or universal: different conditions favour different approaches:
+Manual memory management can do anything except one thing — guarantee the absence of errors. Analysis of ownership and invalidation of derived views at compile time allows proving code correctness without extra runtime checks, but some scenarios and algorithms cannot be proven statically at compile time. Counting strong and weak references at run time is convenient for shared ownership, but has a non-zero cost and does not protect against cyclic and cross dependencies. Garbage collection simplifies working with complex cyclic structures, but has the highest overhead and non-deterministic execution. None of the listed memory management approaches includes inter-thread synchronisation of memory access. Therefore choosing only one memory management approach in a programming language means limiting its capabilities in advance and adding extra overhead. For these reasons the TrustLang memory management concept allows extending the memory model implementation with minimal impact on the language syntax and is defined by the requirements (guarantees) for working with memory.">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="1303">
 	<meta itemprop="keywords" content="Syntax,Memory-Safety,Concurrency">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Memory management and shared access">
-	<meta name="twitter:description" content="No single memory management approach is the best or universal: different approaches win under different conditions:
-Manual memory management can do anything, except one thing — guarantee the absence of errors. Ownership and borrowing analysis at compile time makes it possible to prove the correctness of code without additional runtime checks, but some scenarios and algorithms cannot be proven statically at compile time. Counting strong and weak references at runtime is convenient for shared ownership, but has a non-zero cost and does not protect against cyclic and cross dependencies. Garbage collection simplifies working with complex cyclic structures, but has the most expensive overhead and non-deterministic execution. None of the listed memory management approaches includes the issues of inter-thread memory access synchronization. Therefore, choosing only one memory management approach in a programming language means deliberately limiting its capabilities and adding unnecessary overhead. For these reasons, the memory management concept of TrustLang allows extending the implementation of the memory management model with minimal impact on the language syntax and is defined by the requirements (guarantees) for working with memory.">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="No single memory management approach is the best or universal: different conditions favour different approaches:
+Manual memory management can do anything except one thing — guarantee the absence of errors. Analysis of ownership and invalidation of derived views at compile time allows proving code correctness without extra runtime checks, but some scenarios and algorithms cannot be proven statically at compile time. Counting strong and weak references at run time is convenient for shared ownership, but has a non-zero cost and does not protect against cyclic and cross dependencies. Garbage collection simplifies working with complex cyclic structures, but has the highest overhead and non-deterministic execution. None of the listed memory management approaches includes inter-thread synchronisation of memory access. Therefore choosing only one memory management approach in a programming language means limiting its capabilities in advance and adding extra overhead. For these reasons the TrustLang memory management concept allows extending the memory model implementation with minimal impact on the language syntax and is defined by the requirements (guarantees) for working with memory.">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -95,7 +95,7 @@ Manual memory management can do anything, except one thing — guarantee the abs
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -119,7 +119,7 @@ Manual memory management can do anything, except one thing — guarantee the abs
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -151,11 +151,19 @@ Manual memory management can do anything, except one thing — guarantee the abs
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxnaming-li">
   <input type="checkbox" id="m-endocssyntaxnaming-check"/>
-  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming of objects</span></a></label>
+  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming objects</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxcomments-li">
+  <input type="checkbox" id="m-endocssyntaxcomments-check"/>
+  <label for="m-endocssyntaxcomments-check"><a href="/en/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxcomments"><span class="">Comments and documentation</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxmacros-li">
   <input type="checkbox" id="m-endocssyntaxmacros-check"/>
   <label for="m-endocssyntaxmacros-check"><a href="/en/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxmacros"><span class="">Macros and DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxreflection-li">
+  <input type="checkbox" id="m-endocssyntaxreflection-check"/>
+  <label for="m-endocssyntaxreflection-check"><a href="/en/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxreflection"><span class="">Compiler builtins and reflection</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxhierarchy-li">
   <input type="checkbox" id="m-endocssyntaxhierarchy-check"/>
@@ -186,19 +194,27 @@ Manual memory management can do anything, except one thing — guarantee the abs
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesclass-li">
   <input type="checkbox" id="m-endocstypesclass-check"/>
-  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes</span></a></label>
+  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes and structures</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesfuncs-li">
   <input type="checkbox" id="m-endocstypesfuncs-check"/>
   <label for="m-endocstypesfuncs-check"><a href="/en/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesfuncs"><span class="">Functions</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesconstraints-li">
+  <input type="checkbox" id="m-endocstypesconstraints-check"/>
+  <label for="m-endocstypesconstraints-check"><a href="/en/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesconstraints"><span class="">Type operations</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesnative-li">
   <input type="checkbox" id="m-endocstypesnative-check"/>
-  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types</span></a></label>
+  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types and C&#43;&#43; integration</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypescontainers-li">
-  <input type="checkbox" id="m-endocstypescontainers-check"/>
-  <label for="m-endocstypescontainers-check"><a href="/en/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypescontainers"><span class="">Ranges, arrays and tensors</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
+  <input type="checkbox" id="m-endocstypesoptional-check"/>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
+  <input type="checkbox" id="m-endocstypesgenerics-check"/>
+  <label for="m-endocstypesgenerics-check"><a href="/en/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesgenerics"><span class="">Generic programming</span></a></label>
   
 </li>
   </ul>
@@ -209,7 +225,7 @@ Manual memory management can do anything, except one thing — guarantee the abs
   <ul class="ul-2 foldable">
     <li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorscreate-li">
   <input type="checkbox" id="m-endocsoperatorscreate-check"/>
-  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Creating objects and assignment</span></a></label>
+  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Object creation and assignment</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorsoperators-li">
   <input type="checkbox" id="m-endocsoperatorsoperators-check"/>
@@ -225,7 +241,7 @@ Manual memory management can do anything, except one thing — guarantee the abs
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorserrors-li">
   <input type="checkbox" id="m-endocsoperatorserrors-check"/>
-  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, interrupts and error handling</span></a></label>
+  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, throwing and handling exceptions</span></a></label>
   
 </li>
   </ul>
@@ -242,15 +258,15 @@ Manual memory management can do anything, except one thing — guarantee the abs
   <input type="checkbox" id="m-endocssafetystack_check-check"/>
   <label for="m-endocssafetystack_check-check"><a href="/en/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetystack_check"><span class="">Stack overflow protection (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssafetydependent-li">
+  <input type="checkbox" id="m-endocssafetydependent-check"/>
+  <label for="m-endocssafetydependent-check"><a href="/en/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetydependent"><span class="">Pointer invalidation</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssandbox-li">
   <input type="checkbox" id="m-endocssandbox-check"/>
   <label for="m-endocssandbox-check"><a href="/en/docs/sandbox/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssandbox"><span class="">Playground</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsstatus-li">
-  <input type="checkbox" id="m-endocsstatus-check"/>
-  <label for="m-endocsstatus-check"><a href="/en/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsstatus"><span class="">Status and plans</span></a></label>
   
 </li>
   </ul>
@@ -270,6 +286,11 @@ Manual memory management can do anything, except one thing — guarantee the abs
         <nav id="TableOfContents">
   <ul>
     <li><a href="#concept">Memory management model</a></li>
+    <li><a href="#rules">Lifecycle model: orthogonal axes</a></li>
+    <li><a href="#variables">Reference kinds</a></li>
+    <li><a href="#access">Access policies (the access and synchronisation axis)</a></li>
+    <li><a href="#lock">Reference dereference and ownership capture</a></li>
+    <li><a href="#move">Move and ownership swap</a></li>
   </ul>
 </nav>
       </div>
@@ -280,17 +301,20 @@ Manual memory management can do anything, except one thing — guarantee the abs
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -299,10 +323,12 @@ Manual memory management can do anything, except one thing — guarantee the abs
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -310,19 +336,20 @@ Manual memory management can do anything, except one thing — guarantee the abs
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -330,15 +357,6 @@ Manual memory management can do anything, except one thing — guarantee the abs
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>The site sections are under development.</strong></p>
-  <p>The materials may be incomplete or contain errors.
-  The site content will be synchronized with the implementation in the next release,
-  while the current version (0.6.0) is intended for syntax prototyping and for creating the <a href="/en/playground/">playground</a>.</p>
-</div>
-
-
 
             
   
@@ -367,153 +385,227 @@ Manual memory management can do anything, except one thing — guarantee the abs
 </div>
 
   </header>
-	<p>No single memory management approach is the best or universal: different approaches win under different conditions:</p>
+	<p>No single memory management approach is the best or universal: different conditions favour different approaches:</p>
 <ul>
-<li>Manual memory management can do anything, except one thing — guarantee the absence of errors.</li>
-<li>Ownership and borrowing analysis at compile time makes it possible to prove the correctness of code without additional
+<li>Manual memory management can do anything except one thing — guarantee the absence of errors.</li>
+<li>Analysis of ownership and invalidation of derived views at compile time allows proving code correctness without extra
 runtime checks, but some scenarios and algorithms cannot be proven statically at compile time.</li>
-<li>Counting strong and weak references at runtime is convenient for shared ownership, but has a non-zero
+<li>Counting strong and weak references at run time is convenient for shared ownership, but has a non-zero
 cost and does not protect against cyclic and cross dependencies.</li>
-<li>Garbage collection simplifies working with complex cyclic structures, but has the most expensive overhead
+<li>Garbage collection simplifies working with complex cyclic structures, but has the highest overhead
 and non-deterministic execution.</li>
-<li>None of the listed memory management approaches includes the issues of inter-thread
-memory access synchronization.</li>
+<li>None of the listed memory management approaches includes inter-thread
+synchronisation of memory access.</li>
 </ul>
-<p>Therefore, choosing only one memory management approach in a programming language means deliberately limiting its capabilities and adding unnecessary overhead. For these reasons, the memory management concept of <em>TrustLang</em> allows extending the implementation of the memory management model with minimal impact on the language syntax and is defined by the requirements (guarantees) for working with memory.</p>
+<p>Therefore choosing only one memory management approach in a programming language means limiting its capabilities in advance and adding extra overhead. For these reasons the <em>TrustLang</em> memory management concept allows extending the memory model implementation with minimal impact on the language syntax and is defined by the requirements (guarantees) for working with memory.</p>
 <h2 id="concept">Memory management model<a class="td-heading-self-link" href="#concept" aria-label="Heading self-link"></a></h2><ul>
-<li>The language semantics divides variables not by the method of internal implementation, but by semantics, i.e. a variable by value may store data in the heap, but when copying, a copy of all its data located in the heap must also be created.</li>
-<li>A complete description of an object&rsquo;s lifetime always includes several <strong>orthogonal</strong> axes and no abbreviated symbolic notation can in principle encode the whole set of combinations (reference kind, access, region membership (lifetime), presence of a destructor for the object, etc.). Therefore, the abbreviated symbolic notation of variable types is intended only for variables whose lifetime the compiler can verify automatically at compile time (mainly for <strong>local scopes</strong>).</li>
-<li>The identity of data types includes not only reference types, but also the methods of inter-thread access synchronization.</li>
-<li>Since interaction with C++ code is required, it is impossible to completely abandon raw pointers to data, but strict restrictions are introduced for them at the level of the compiler (static analyzer) in order to <a href="https://github.com/rsashka/memsafe">limit errors when working with memory</a>.</li>
-<li>Working with memory must also include <a href="/en/docs/safety/stack_check/">protection of the stack from overflow</a>.</li>
+<li>Language semantics divides variables not by internal implementation, but by semantics, i.e. a variable by value may hold data in the heap, but on copying a copy of all its heap data must be created as well.</li>
+<li>A complete description of an object lifecycle always includes several <strong>orthogonal</strong> axes, and no shorthand symbolic notation can encode the whole set of combinations (reference kind, access, region membership (lifetime), presence of a destructor, etc.). Therefore shorthand symbolic notation of variable types is intended only for variables whose lifecycle the compiler can verify automatically at compile time (primarily for <strong>local scopes</strong>).</li>
+<li>Data type identity includes not only reference kinds but also the ways of inter-thread access synchronisation.</li>
+<li>Since interaction with C++ code is required, <em>raw pointers</em> cannot be abandoned completely, but hard compiler-level (static analyser) restrictions are imposed on them to <a href="https://github.com/rsashka/memsafe">limit memory errors</a>.</li>
 </ul>
-<p>The current memory management model is at the testing stage and will be documented in <a href="/en/docs/status/">version 0.7.0</a>.
-These and other project concepts can be discussed on Reddit <a href="https://www.reddit.com/r/trust_lang/">https://www.reddit.com/r/trust_lang/</a></p>
-<!--
-In all other cases, a semantic description of the object lifetime is used.
-The memory management concept in *TrustLang* relies on the requirements (guarantees) that must be provided by the language and consists of the following points:
-
- and includes [RAII](https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization)
-
-## Lifetime model: orthogonal axes {#rules}
-
-The lifetime of an object is described by several **orthogonal** aspects; each is expressed by its own attribute (one attribute — one aspect).
-
-| Aspect | Attribute | Meaning | Part of the type identity |
-|---|---|---|---|
-| Ownership (reference kind) | `@[reftype(<kind>)@]` | who owns the object and how | yes |
-| Access/synchronization | 2nd/3rd argument of `reftype` | how access is synchronized | yes |
-| Object dependency  | `@[borrowing@]` | who owns the object and how | yes |
-| Lifetime region | `@[lifetime(<area>[, <name>])@]` | how long a non-owning view is valid | no (analysis only) |
-| Destruction | `@[deleter(D@)]` | how the resource is released | yes for `unique`, erased for `shared` |
-| Mutability | `@[readonly@]` / `^` | constness of access | qualifier |
-| Address stability | `@[pin@]` | the address is part of the identity | **not implemented** |
-
-The reference kind is specified by the attribute `@[reftype("...")@]` (or the symbolic marker `&&`/`&*`/`&?`) before the **type** (i.e. after `:`)
-or before the **variable** when automatic type inference of the variable is used.
-Nested references are expressed by a chain of separate reference types, not by a "reference to a reference" in one declaration.
-
-## Reference kinds {#variables}
-
-All variants of the reference kind (`RefType`):
-
-| Kind (`@[reftype("…")]`) | Marker | Meaning | C++ type | Copyability |
-|---|---|---|---|---|
-| `value` | — | ownership of a value (no reference) | `T` | by the type `T` |
-| `shared` | `&*` | shared ownership (reference counter) | `trust::Shared<T>` | copied (the counter grows) |
-| `weak` | `&?` | weak (non-owning) reference to `shared` | `trust::Weak<trust::Shared<T>>` | copied |
-| `unique` | `&&` | exclusive ownership (single owner) | `trust::StaticUnique<T>` (inline) / `trust::Unique<T,D>` (with a deleter) | **move-only** |
-| `ptr` | `@[reftype("ptr")@]` | raw pointer (explicit only) | `T*` | copied |
-| `ref` | `@[reftype("ref")@]` | native reference (explicit only) | `T&` | — |
-| `mptr` | — | pointer to member | `T C::*` | copied |
-| `rref` | — | rvalue reference | `T&&` | **reserved, not implemented** |
-| `ptrptr` | — | pointer to pointer | `T**` | **reserved, not implemented** |
-| `locker` | — | access guard to `shared`/`weak` (result of `lock()`) | `trust::Locker<T>` | move-only |
-
-Examples:
-
-```python
-s : @[reftype("shared")@] Int32 := 5;    # canonically: the kind is on the type -> trust::Shared<int32_t>
-u : @[reftype("unique")@] Int32 := 10;    # trust::StaticUnique<int32_t> (inline, zero-cost)
-w : @[reftype("weak")@] Int32 := s;      # trust::Weak<trust::Shared<int32_t>>
-x : &*Int32 := 5;                        # marker on the TYPE: the same as shared
-&* y := 7;                               # marker on the VARIABLE, type omitted (auto-inference) -> shared
-&? z := & x;                             # weak from shared (auto-inference)
-&* bad : Int32 := 5;                     # ERROR: the kind is on the variable, but the explicit type has no kind
-&* dup : &*Int32 := 5;                   # WARNING -Wref-kind-dup (redundant qualifier)
-```
-
-**Copyability.** `shared`/`weak` are copied; `unique` is **move-only** — copying (initialization/
-assignment from another `unique`) is forbidden, ownership transfer is only `a :=: b` (swap) or `a :=: _`.
-
-**Native kinds.** Raw `ptr`/`ref` are specified only by an explicit `@[reftype(...)]` (a transitional compatibility axis
-with C++) and are not mixed with smart references.
-
-## Access policies (the access and synchronization axis) {#access}
-
-A policy is the 2nd (and, if necessary, the 3rd — the implementation class) argument of `reftype`; it is part of the type.
-Custom access policies are specified only for `shared`/`weak`. `unique` also has a policy, but it is
-**fixed** and not parameterizable: exclusive (monopolistic) access of the
-single owner.
-
-```python
-s : @[reftype("shared", AccessMutex)@] Int32 := 5;    # trust::AccessShared<int32_t, AccessMutex>
-```
-
-| Kind | Policies | Access form |
-|---|---|---|
-| `shared`/`weak` | `AccessMutex`, `AccessRwMutex`, `AccessSingleThread` | guarded capture `lock()`/`lock_const()` |
-| `unique` | fixed: exclusive (monopolistic) access | direct access `*u` (zero-cost) |
-
-## Deleter: releasing external resources {#deleter}
-
-The attribute `@[deleter(D)@]` specifies a deleter functor (`D::operator()(V*)`) for **owning** kinds:
-
-```python
-h : @[reftype("unique")@] @[deleter(FileDeleter)@] File := open_file(...);
-```
-
-- It is allowed only on owning kinds (`unique`/`shared`); on non-owning kinds it is an error.
-- For `unique`, `D` is **part of the type**: `trust::Unique<T, D>` (like `std::unique_ptr<T, D>`), therefore
-  `unique<T, D1>` and `unique<T, D2>` are different types.
-- For `shared`, `D` is **erased** from the type (`trust::Shared<T>`) and is applied at creation/`adopt`.
-
-## Lifetime regions and `@[lifetime@]` {#region}
-
-`@[lifetime(<area>[, <name>])@]` marks a **non-owning view** (`ptr`/`ref`) with a validity boundary (a region). The contract is validated; static region analysis and escape rules for returning from a function are under development. Details — in [Status](../status/).
-
-## Address stability (`@[pin@]`) {#pin}
-
-`@[pin]` (the address is part of the object identity) is **not implemented** in the current version.
-
-## Dereferencing and capture {#lock}
-
-Access to the value of a reference is the dereference operator, which simultaneously performs capture (for
-`shared`/`weak` — with locking during synchronization):
-
-- `*ref` — capture for reading/writing;
-- `*^ref` — capture for reading only (const);
-- `with(l = *ref) { ... }` — holding the capture for the whole block; several references — a group capture.
-
-A repeated capture of the same object in one expression (`*a + *a`) is a warning `-Wdouble-capture`
-(for synchronized references this is self-locking).
-
-Guarded access to a synchronized object is provided by the guard `trust::Locker<T>` (for `shared`/`weak`;
-the result of `lock()`/`lock_const()`). For `unique` a policy is also defined — exclusive
-(monopolistic) access: there is only one owner, therefore access `*u` is direct, without a runtime guard;
-raw `ptr`/`ref` are also without a guard.
-
-## Move and exchange of ownership {#move}
-
-The operator `:=:`:
-
-- `a :=: b` — exchange of the references (ownerships) themselves of the same kind;
-- `*a :=: *b` — exchange of values through the references;
-- `x :=: _` — move to discard (the owner remains moved-from; for `unique`/`shared` the resource is
-  released automatically);
-- `@move(x)` → `x :=: _`, `@swap(a, b)` → `a :=: b`.
-
--->
+<p>You can discuss these and other project concepts on Reddit: <a href="https://www.reddit.com/r/trust_lang/">https://www.reddit.com/r/trust_lang/</a></p>
+<h2 id="rules">Lifecycle model: orthogonal axes<a class="td-heading-self-link" href="#rules" aria-label="Heading self-link"></a></h2><p>An object lifecycle is described by several <strong>orthogonal</strong> aspects; each is expressed by its own attribute (one attribute — one aspect).</p>
+<table>
+	<thead>
+			<tr>
+					<th>Aspect</th>
+					<th>Attribute</th>
+					<th>Meaning</th>
+					<th>Part of type identity</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Ownership (reference kind)</td>
+					<td><code>@[reftype(&lt;kind&gt;)@]</code></td>
+					<td>who owns the object and how</td>
+					<td>yes</td>
+			</tr>
+			<tr>
+					<td>Access/synchronisation</td>
+					<td>2nd <code>reftype</code> argument</td>
+					<td>how access is synchronised</td>
+					<td>yes</td>
+			</tr>
+			<tr>
+					<td>Object dependency</td>
+					<td><code>@[dependent@]</code></td>
+					<td>data behind the reference depends on another object (invalidated when it changes)</td>
+					<td>no (analysis only)</td>
+			</tr>
+			<tr>
+					<td>Scope/lifetime/region</td>
+					<td><code>@[lifetime(&lt;area&gt;[, &lt;name&gt;])@]</code></td>
+					<td>how long a non-owning view is valid</td>
+					<td>no (analysis only)</td>
+			</tr>
+			<tr>
+					<td>Destruction</td>
+					<td><code>@[deleter(D)@]</code></td>
+					<td>how the resource is freed</td>
+					<td>yes for <code>unique</code>, erased for <code>shared</code></td>
+			</tr>
+			<tr>
+					<td>Mutability</td>
+					<td><code>@[const@]</code> / <code>^</code></td>
+					<td>constness of access</td>
+					<td>qualifier</td>
+			</tr>
+			<tr>
+					<td>Address stability</td>
+					<td><code>@[pin@]</code></td>
+					<td>the address is part of identity (no write/move/swap)</td>
+					<td>no (analysis only)</td>
+			</tr>
+	</tbody>
+</table>
+<p>The reference kind is set by the attribute <code>@[reftype(&quot;...&quot;)@]</code> (or the symbolic marker <code>&amp;!</code>/<code>&amp;*</code>/<code>&amp;?</code>/<code>&amp;</code>) before the <strong>type</strong> (i.e. right after <code>:</code>)
+or before the <strong>variable</strong> name, if the type is inferred automatically (type inference from the initializer).</p>
+<h2 id="variables">Reference kinds<a class="td-heading-self-link" href="#variables" aria-label="Heading self-link"></a></h2><table>
+	<thead>
+			<tr>
+					<th>Kind (<code>@[reftype(&quot;…&quot;)@]</code>)</th>
+					<th>Marker</th>
+					<th>Meaning</th>
+					<th>C++ type</th>
+					<th>Copyable</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>shared</code></td>
+					<td><code>&amp;*</code></td>
+					<td>shared ownership (reference count)</td>
+					<td><code>std::shared_ptr&lt;T&gt;</code></td>
+					<td>copyable (the count grows)</td>
+			</tr>
+			<tr>
+					<td><code>weak</code></td>
+					<td><code>&amp;?</code></td>
+					<td>weak (non-owning) reference to <code>shared</code></td>
+					<td><code>std::weak_ptr&lt;T&gt;</code></td>
+					<td>copyable</td>
+			</tr>
+			<tr>
+					<td><code>unique</code></td>
+					<td><code>&amp;!</code></td>
+					<td>exclusive ownership (single owner)</td>
+					<td><code>std::unique_ptr&lt;T&gt;</code> / <code>std::unique_ptr&lt;T, D&gt;</code> (with a deleter)</td>
+					<td><strong>move-only</strong></td>
+			</tr>
+			<tr>
+					<td><code>ptr</code></td>
+					<td><code>@[reftype(&quot;ptr&quot;)@]</code></td>
+					<td>raw pointer (local only)</td>
+					<td><code>T*</code></td>
+					<td>copyable</td>
+			</tr>
+			<tr>
+					<td><code>ref</code></td>
+					<td><code>@[reftype(&quot;ref&quot;)@]</code></td>
+					<td>native reference (local only)</td>
+					<td><code>T&amp;</code></td>
+					<td>—</td>
+			</tr>
+			<tr>
+					<td><code>mptr</code></td>
+					<td><code>@[reftype(&quot;mptr&quot;)@] Class::Member</code></td>
+					<td>pointer to a class member</td>
+					<td><code>T C::*</code></td>
+					<td>copyable</td>
+			</tr>
+			<tr>
+					<td><code>rref</code></td>
+					<td><code>@[reftype(&quot;rref&quot;)@]</code></td>
+					<td>rvalue reference (native kind)</td>
+					<td><code>T&amp;&amp;</code></td>
+					<td>— (rebind)</td>
+			</tr>
+	</tbody>
+</table>
+<p>A dependent view is a <strong>property</strong> (<code>@[dependent@]</code>), not a separate reference kind.</p>
+<p>Examples:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : @[reftype(&#34;shared&#34;)@] Int32 := 5;    # canonical: kind on the type -&gt; std::shared_ptr&lt;int32_t&gt;
+u : @[reftype(&#34;unique&#34;)@] Int32 := 10;    # std::unique_ptr&lt;int32_t&gt;
+w : @[reftype(&#34;weak&#34;)@] Int32 := &amp;? s;   # std::weak_ptr&lt;int32_t&gt; (weak is created explicitly via &amp;?)
+x : &amp;*Int32 := 5;                        # marker on the TYPE: same as shared
+&amp;* y := 7;                               # marker on the VARIABLE, type omitted (inferred) -&gt; shared
+&amp;? z := &amp;? x;                            # weak from shared (inferred)
+&amp;* bad : Int32 := 5;                     # ERROR: kind on the variable, but the explicit type has no kind
+&amp;* dup : &amp;*Int32 := 5;                   # WARNING -Wref-kind-dup (redundant qualifier)
+x : &amp;*^Int32 := 5;                       # marker with &#39;^&#39;: const binding -&gt; const std::shared_ptr&lt;int32_t&gt;
+x : @[reftype(ptr)@] Int32^ := ...;     # low-level const pointee -&gt; const int32_t* (part of type identity)
+</code></pre><p><strong>Native kinds.</strong> Raw C++ reference kinds (<code>ptr</code>/<code>ref</code>/<code>rref</code>) are set only by an explicit <code>@[reftype(...)@]</code> attribute.
+Shorthand notation exists only for smart references.</p>
+<h2 id="access">Access policies (the access and synchronisation axis)<a class="td-heading-self-link" href="#access" aria-label="Heading self-link"></a></h2><p>An access policy is the 2nd (and, if needed, 3rd — the implementation class) argument of <code>reftype</code>; it is part of the type.
+User access policies are given only for <code>shared</code>/<code>weak</code>.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : @[reftype(&#34;shared&#34;, AccessMutex)@] Int32 := 5;    # trust::AccessShared&lt;int32_t, AccessMutex&gt;
+</code></pre><p>Access policies for shared variables determine how guarded access to the data is performed,
+which runs simultaneously with the operation of capturing (dereferencing) the reference.</p>
+<h2 id="lock">Reference dereference and ownership capture<a class="td-heading-self-link" href="#lock" aria-label="Heading self-link"></a></h2><p>Access to the value of a reference is the dereference operator. <code>*</code> removes ONE reference level:
+for <code>shared</code> — capture (with locking when synchronised) and access to the data; for <code>weak</code> — conversion into an
+owning <code>shared</code> (the data can be reached with a second <code>*</code>: <code>**w</code>):</p>
+<ul>
+<li>
+<p><code>*ref</code> — capture for read/write (for <code>weak</code>: upgrade into an owning <code>shared</code>);</p>
+</li>
+<li>
+<p><code>**weak</code> — the value through a weak reference (upgrade + dereference);</p>
+</li>
+<li>
+<p><code>*^ ref</code> — capture for reading only (const);</p>
+</li>
+<li>
+<p><code>&amp;^ ref</code> — create a <strong>const</strong> reference (<code>const T&amp;</code>) from a non-const variable; the target is read-only,
+writing through it is a compilation error. Taking a non-const reference (<code>&amp;ref</code>) from an immutable value is
+an error (use <code>&amp;^ref</code>);</p>
+</li>
+<li>
+<p><code>with(l = *ref) { ... }</code> — hold the capture for the whole block; several references — group capture.</p>
+</li>
+<li>
+<p><strong>group capture</strong> of several references: <code>with(a = *r1, b = *r2) { a.field; b.method(); }</code> — for
+synchronised references (<code>ptr</code>/<code>shared</code>/<code>weak</code>/<code>unique</code>) the bindings are dereferenced in the body;
+<code>with(x = ref)</code> without <code>*</code> is a copy of the reference, not a capture (warning <code>-Wwith-without-capture</code>);
+for a native <code>ref</code> <code>with</code> is not needed — access is direct.</p>
+</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* b := A();
+x := (*b).x;          # dereference + field
+y := (*b).f();        # dereference + method
+with(p = *r1, q = *r2) {  # group capture of references
+  p.value; q.value; 
+};   
+</code></pre><p>Re-capturing one object in one expression (<code>*a + *a</code>) is a warning <code>-Wdouble-capture</code>
+(for synchronised references this is self-locking).</p>
+<p><strong>Reset <code>= _</code>:</strong> <code>Optional&lt;T&gt;</code> → <code>std::nullopt</code>; <code>weak</code>/<code>shared</code>/<code>unique</code> → <code>reset()</code> (an empty
+valid reference); a <code>dependent</code>-view → the view is released; value types — back to the
+uninitialized state (reading before writing is an error). The declaration <code>x : shared&lt;T&gt; := _</code>
+(similarly <code>weak</code>/<code>unique</code>/<code>Optional&lt;T&gt;</code>) creates an empty valid reference. Writing to a projection
+(<code>(*p).weak_field = _</code>, <code>p.field = _</code>) does not change the initialization state of the root <code>p</code>.</p>
+<p><strong>Self-addressing (<code>shared_from_this()</code>/<code>weak_from_this()</code>).</strong> A class with <code>@[enable_shared_from_this@]</code>
+inherits <code>std::enable_shared_from_this&lt;C&gt;</code>; its methods can use <code>shared_from_this(): shared&lt;C&gt;</code> and
+<code>weak_from_this(): weak&lt;C&gt;</code> (the control block is bound when the object is created via <code>shared</code>; for
+synchronised <code>AccessShared</code> the control block is not bound — <code>shared_from_this()</code> throws
+<code>trust::Error</code>; a call outside a marked class/method is a compilation error). In a <code>@[const@]</code> method
+the result is <code>shared&lt;const C&gt;</code>/<code>weak&lt;const C&gt;</code> (like the C++ const overloads of <code>std::enable_shared_from_this</code>):
+declare the return with pointee-const (<code>@[reftype(&quot;shared&quot;)@] C^</code>) or remove <code>@[const@]</code> from the method;
+returning such a value as <code>shared&lt;C&gt;</code> is a semantic error (removing pointee-const is forbidden).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@[enable_shared_from_this@]
+Node ::= :Class {
+    self_ref(): @[reftype(&#34;shared&#34;)@] Node := { return shared_from_this(); };
+};
+</code></pre><h2 id="move">Move and ownership swap<a class="td-heading-self-link" href="#move" aria-label="Heading self-link"></a></h2><p>The <code>:=:</code> operator:</p>
+<ul>
+<li><code>a :=: b</code> — swaps the variables themselves (ownerships/references) of one kind; the types must be
+compatible (swapping is possible for values too);</li>
+<li><code>*a :=: *b</code> — swaps the values behind the references;</li>
+<li><code>x :=: _</code> — move into discard (the owner stays moved-from; for <code>unique</code>/<code>shared</code> the resource is
+released automatically);</li>
+<li><code>move(x)</code> → <code>x :=: _</code>, <code>swap(a, b)</code> → <code>a :=: b</code> (<code>@move</code>/<code>@swap</code> — the same macros).</li>
+</ul>
+<p>Ready examples — in the <a href="/en/playground/?file=refs">playground</a>.</p>
 
 	
 </div>

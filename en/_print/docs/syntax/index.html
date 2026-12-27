@@ -35,8 +35,8 @@
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Syntax">
 	<meta name="twitter:description" content="Concept and rules of the TrustLang programming language syntax">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -85,7 +85,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -140,7 +140,7 @@ This is the multi-page printable view of this section.
     
     
 	
-<li>2: <a href="#pg-28b53fb8430486ae7623f0a46251832e">Naming of objects</a></li>
+<li>2: <a href="#pg-28b53fb8430486ae7623f0a46251832e">Naming objects</a></li>
 
 
     
@@ -148,7 +148,7 @@ This is the multi-page printable view of this section.
     
     
 	
-<li>3: <a href="#pg-66431dc9242fce562d24bb69bdc576f3">Macros and DSL</a></li>
+<li>3: <a href="#pg-ddc07efaaa19d49173f3d0a13d1a5590">Comments and documentation</a></li>
 
 
     
@@ -156,7 +156,23 @@ This is the multi-page printable view of this section.
     
     
 	
-<li>4: <a href="#pg-4267d81e8a604cfb1bb57ebd0f650139">Code hierarchy</a></li>
+<li>4: <a href="#pg-66431dc9242fce562d24bb69bdc576f3">Macros and DSL</a></li>
+
+
+    
+  
+    
+    
+	
+<li>5: <a href="#pg-f41557e864ade3d15ea3507d9d85655e">Compiler builtins and reflection</a></li>
+
+
+    
+  
+    
+    
+	
+<li>6: <a href="#pg-4267d81e8a604cfb1bb57ebd0f650139">Code hierarchy</a></li>
 
 
     
@@ -189,44 +205,43 @@ This is the multi-page printable view of this section.
     
 	<h1 id="pg-e14c0288eeff7e4def0200cc36ee492e">1 - Concept</h1>
     <div class="lead">Concept and rules of the TrustLang programming language syntax</div>
-	<h2 id="fundamental-notions">Fundamental notions<a class="td-heading-self-link" href="#fundamental-notions" aria-label="Heading self-link"></a></h2><p>The <em>TrustLang</em> syntax has several rules common to the whole language:</p>
-<ul>
-<li>The language is built on <strong>grammar rules</strong>, not on keywords. The lexer and parser
-are single-pass, simple and fast, while the usual keyword notation
-(<code>@if</code>, <code>@while</code>, <code>@func</code>, &hellip;) is implemented on top of the base syntax through
-<a href="/en/docs/syntax/macros/">macros</a>.</li>
-<li>Terms of the source text are first recognized by the lexer and processed by the <strong>macro processor</strong>,
-and only then reach the parser. This makes it possible to modify even basic syntax constructs with macros.</li>
-<li>Statements (operators) are separated by a semicolon <code>;</code>.</li>
-<li>Code blocks are written in curly braces <code>{ ... }</code>.</li>
-<li>Any construct (including a code block) is an expression and
-<a href="/en/blog/language-design/expression-statement/">returns a value</a>, so it can be nested
-inside other expressions.</li>
-</ul>
-<p>The <em>TrustLang</em> syntax can be conventionally divided into several layers, each responsible
-for its own area:</p>
+	<p>The <em>TrustLang</em> syntax can be roughly split into several levels, each responsible for its own area:</p>
 <ol>
-<li><strong>Algorithmic layer</strong> — the minimally required basis describing the algorithm itself:
-literals, <a href="/en/docs/syntax/naming/">named objects</a>, operators and control-flow constructs
-(<a href="/en/docs/operators/">Operators</a>). This layer is optimized for machine parsing and contains no
-&ldquo;syntactic sugar&rdquo;.</li>
-<li><strong>Formatting layer</strong> — means of formatting and simplifying the notation that do not affect the algorithm:
-<a href="/en/docs/syntax/macros/">macros</a>, auxiliary checks.</li>
-<li><strong>Attributes</strong> — a separate layer for recording properties of elements that do not change the algorithm,
-but affect the details of its implementation (optimizations, integration with C/C++).</li>
-<li><strong>Verification</strong> — the layer of <a href="../safety/verification/">contracts</a>, which does not intersect with the others
-and affects neither the algorithm nor its implementation, but serves to prove the correctness of the algorithm.</li>
+<li><strong>Algorithmic</strong> — the basis that describes the algorithm itself:
+literals, <a href="/en/docs/syntax/naming/">named objects</a>, operators and control constructs
+(<a href="/en/docs/operators/">Operators</a>). This syntax is optimised for machine parsing and has no &ldquo;syntactic sugar&rdquo;.</li>
+<li><strong>Stylistic</strong> — various techniques that do not affect the algorithm but make the code easier to read,
+for example keywords implemented with <a href="/en/docs/syntax/macros/">macros</a>.</li>
+<li><strong>Compiler builtins</strong> — special reserved identifiers for interacting with the compiler,
+for example for <a href="/en/docs/syntax/reflection/">static reflection</a> or syntax checks.</li>
+<li><strong>Attributes</strong> — properties of language elements that do not change the algorithm
+but affect the details of its implementation (optimisations, C/C++ integration, etc.).
+An attribute is written in square brackets with a leading <code>@</code>, i.e. <code>@[ name @]</code>.</li>
+<li><strong>Verification</strong> — various <a href="../safety/verification/">contracts</a> that affect neither the algorithm
+nor its implementation and are meant to prove program correctness.</li>
 </ol>
+<h2 id="basics">Syntax basics of <em>TrustLang</em><a class="td-heading-self-link" href="#basics" aria-label="Heading self-link"></a></h2><ul>
+<li>The language is built on <strong>grammatical rules</strong>, not on keywords, so the lexer and parser
+stay single-pass, simple and fast.</li>
+<li>Terms of the source program text are processed by the macro processor,
+which replaces sequences of terms in the parser read loop.
+This allows macros to modify even basic syntactic constructs,
+while the usual keyword notation (<code>if</code>, <code>while</code>, <code>func</code>, &hellip;) is implemented with <a href="/en/docs/syntax/macros/">macros</a>.</li>
+<li>All statements (operators) always end with a semicolon <code>;</code>.</li>
+<li>Line comments start with <strong><code>#</code></strong> or three <strong><code>///</code></strong>, and block comments, like in C++, with <strong><code>/* text */</code></strong>
+and may be nested (<a href="/en/docs/syntax/comments/">more</a>).</li>
+<li>Almost any construct is an expression and may have a return value.</li>
+<li>Code blocks are written in curly braces <code>{ ... }</code>.</li>
+</ul>
 <h2 id="block">Code blocks<a class="td-heading-self-link" href="#block" aria-label="Heading self-link"></a></h2><p>A sequence of consecutive statements is grouped into a <strong>code block</strong> <code>{ ... }</code>, which
-is executed as a whole and is terminated by a semicolon <code>;</code>. A code block returns the value
-of its last statement; the type of that value can be restricted explicitly: <code>{ ... }:Type</code>.</p>
+runs as a single unit and ends with a semicolon <code>;</code>. A code block returns the value
+of its last statement.</p>
 <p>Code blocks are used to limit the scope of variables (see
-<a href="/en/docs/syntax/hierarchy/">Code hierarchy</a>) and can be named — then they act as local
-control-transfer labels (see <a href="/en/docs/operators/errors/">Return, interrupts and errors</a>).
-The function body is also a code block in the namespace of its definition. Capturing and interrupting
-the flow inside a block are described in the section <a href="/en/docs/operators/errors/">Error handling</a>.</p>
-<p>A code block with <strong>native syntax</strong> <code>{% ... %}</code> contains source text in the implementation language
-(C++), which is inserted into the output text directly (see <a href="/en/docs/types/native/">Native types</a>).</p>
+<a href="/en/docs/syntax/hierarchy/">Code hierarchy</a>) and may be named — then they act as local
+transfer-of-control labels (see <a href="/en/docs/operators/errors/">Return, exceptions and error handling</a>).
+The body of a function or class is also a code block in the namespace of its declaration.</p>
+<p>A code block with <strong>native syntax</strong> <code>{% ... %}</code> contains C++ source text,
+which is inserted into the output text directly (see <a href="/en/docs/types/native/">Native types</a>).</p>
 
 </div>
 
@@ -242,113 +257,136 @@ the flow inside a block are described in the section <a href="/en/docs/operators
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-28b53fb8430486ae7623f0a46251832e">2 - Naming of objects</h1>
-    <div class="lead">Rules for naming variables, functions and data types</div>
-	<p>As names of objects and names of data types you can use letters, digits and underscores in any
-combinations, provided that the first character of the name is not a digit.</p>
-<p>A name cannot consist of a single underscore, since this is a special term used for service
-purposes.</p>
-<p>To avoid name collisions you can use a <a href="/en/docs/syntax/hierarchy/">namespace</a>
-and a <a href="/en/docs/syntax/hierarchy/">modular code structure</a>, which <em>TrustLang</em> supports simultaneously.
-<a href="/en/docs/types/funcs/#overriding">Overriding</a> and <a href="/en/docs/types/funcs/#overload">overloading</a> of functions are allowed.</p>
-<p>When <a href="/en/docs/operators/create/">creating objects</a>, the identifier name may contain one or several special
-characters — qualifiers (or <a href="https://en.wikipedia.org/wiki/Sigil_%28computer_programming%29">sigils</a>), each of which has a fixed meaning.</p>
+	<h1 id="pg-28b53fb8430486ae7623f0a46251832e">2 - Naming objects</h1>
+    <div class="lead">Naming rules for variables, functions and data types</div>
+	<p>Object names and data type names may consist of letters, digits and underscores in any combination, provided the first character of a name is not a digit.</p>
+<p>A name cannot consist of a single underscore, since that is a special term used for service purposes.</p>
+<p>To avoid name collisions, <a href="/en/docs/syntax/hierarchy/">namespaces</a> are used,
+while source files are grouped logically by the <a href="/en/docs/syntax/hierarchy/">code file structure</a>.</p>
+<p>An identifier name may contain one or more special characters — qualifiers
+(or <a href="https://en.wikipedia.org/wiki/Sigil_%28computer_programming%29">sigils</a>), each with a fixed meaning.</p>
 <h3 id="sigil">Name qualifiers<a class="td-heading-self-link" href="#sigil" aria-label="Heading self-link"></a></h3><ul>
-<li>&lsquo;<strong>@</strong>&rsquo; — the <em>at</em> prefix is used to indicate the name of a <a href="/en/docs/syntax/macros/">macro</a>,
-which is processed by the preprocessor before the syntax analysis of the program source text begins.</li>
-<li>&lsquo;<strong>$</strong>&rsquo; — the dollar sign at the beginning of an object name denotes a <em>temporary</em> name whose lifetime is
-<a href="/en/docs/safety/memory/#rules">limited by the language semantics</a>.</li>
+<li>&lsquo;<strong>@</strong>&rsquo; — the <em>at</em> prefix is used to denote a <a href="/en/docs/syntax/macros/">macro</a> name,
+which is processed by the preprocessor before the source text is parsed.
+Macros are written with <code>@</code> (<code>@main</code>, <code>@printf</code>, <code>@myMacro</code>, …). Keyword macros from the
+<code>keywords</code> list (<code>true</code>, <code>false</code>, <code>finally</code>, <code>if</code>, <code>while</code>, …) are written <strong>without</strong> <code>@</code>.</li>
+<li>&lsquo;<strong>$</strong>&rsquo; — the dollar sign at the beginning of a name — is a <strong>local (temporary) variable</strong>: <code>$x := expr;</code>. The lifetime of
+such a name is <a href="/en/docs/safety/memory/#rules">limited by the language semantics</a> (local scope).</li>
 <li>&lsquo;<strong>::</strong>&rsquo; — the double colon separates <a href="/en/docs/syntax/hierarchy/">namespaces</a>
-and is a sign of a <em>static</em> object whose value is preserved after leaving the current scope.
-If a name starts with &lsquo;<strong>::</strong>&rsquo;, its scope will be global and it will be accessible from other program modules.</li>
-<li>&lsquo;<strong>.</strong>&rsquo; — the <em>dot</em> prefix is used when accessing a field of a module or class (it restricts the scope to the current object only).
-The <em>dot</em> prefix can also be used when defining or calling a function to indicate the name of an argument
-that cannot be shadowed by a preprocessor macro.</li>
-<li>&lsquo;<strong>\</strong>&rsquo; — the <em>backslash</em> at the beginning of a name denotes a <a href="/en/docs/syntax/hierarchy/">program module name</a>,
-and also separates directory names in the hierarchy of program module placement in the file system.</li>
-<li>&lsquo;<strong>:</strong>&rsquo; — the colon at the beginning of a term denotes the name of a data <a href="/en/docs/types/">type</a> or a constructor of a <a href="/en/docs/types/class/">class</a>, which is always <em>static</em></li>
-<li>&lsquo;<strong>%</strong>&rsquo; — the <em>percent sign</em> prefix is specified for <a href="/en/docs/types/native/">native names of variables and functions</a></li>
+and marks a <em>static</em> object whose value survives leaving the current scope.
+If a name starts with &lsquo;<strong>::</strong>&rsquo;, its scope is global and it is available from other files of the program.</li>
+<li>&lsquo;<strong>.</strong>&rsquo; — the <em>dot</em> sigil: the name <code>.name</code> denotes a field/method name or a named argument/element label (<code>.arg=value</code>, <code>.arg:Type</code>).</li>
+<li>&lsquo;<strong>\</strong>&rsquo; — the <em>backslash</em> at the beginning of a name denotes a file (package or module) path:
+<code>\file</code> — a file in the project root, <code>\\group\...</code> — a group directory, <code>\\\pkg\...</code> — a package;
+The separator between several names/directories is a single <code>\</code>. See <a href="/en/docs/syntax/hierarchy/">packages and modules</a>.</li>
+<li>&lsquo;<strong>:</strong>&rsquo; — the colon at the beginning of a term denotes a <a href="/en/docs/types/">type</a> name or a <a href="/en/docs/types/class/">class</a> constructor,
+which is always <em>static</em>.</li>
+<li>&lsquo;<strong>%</strong>&rsquo; — the <em>percent sign</em> denotes a <a href="/en/docs/types/native/">native C++ name</a>,
+usually the <strong>RHS target</strong> of a native binding in a declaration, for example <code>name := %cpp...;</code></li>
 </ul>
-<h3 id="name-lookup">Name lookup<a class="td-heading-self-link" href="#name-lookup" aria-label="Heading self-link"></a></h3><p>If an object name contains no <a href="/en/docs/syntax/naming/#sigil">qualifier</a>, it is <em>simple</em>.</p>
+<h3 id="name-lookup">Name resolution (name lookup)<a class="td-heading-self-link" href="#name-lookup" aria-label="Heading self-link"></a></h3><p>If an object name contains no <a href="/en/docs/syntax/naming/#sigil">qualifier</a>, it is <em>simple</em>.</p>
 <p>When <em>TrustLang</em> encounters a <em>simple</em> object name without a qualifier,
-the name lookup algorithm comes into play, which binds the <em>simple</em> name encountered in the program source text
-to its declaration or the created object.</p>
-<p>The lookup of <em>simple</em> names <em>without a qualifier</em> (<em>name lookup</em>, or search for the name of a function/variable) always occurs in a strictly defined order:</p>
+name resolution (name lookup) comes into play, binding the <em>simple</em> name found in the source text
+to its declaration or to the created object.</p>
+<p>Resolution of <em>simple</em> names <em>without a qualifier</em> (<em>name lookup</em>, or searching for a function/variable name) always happens in a strictly defined order:</p>
 <ul>
-<li>first, the name is searched among macros</li>
-<li>in the case of a function call, static name resolution is performed upon <a href="/en/docs/types/funcs/#overload">function overloading</a></li>
-<li>then the name is searched among local objects before objects of the current module</li>
-<li>last, the search is performed among static objects with a gradual expansion of the search namespace from the current to the global one</li>
+<li>first of all the name is searched among macros;</li>
+<li>in the case of a function call, static name resolution is performed on <a href="/en/docs/types/funcs/#cpp-interop">function overloading</a>;</li>
+<li>then the name is searched among local objects, up to the objects of the current file;</li>
+<li>last of all the search runs among static objects, gradually extending the namespace of the search area from the current one to the global one.</li>
 </ul>
-<p>Such a name resolution order always provides the ability to redefine
-global/local objects or function argument names for already existing code without serious changes to it.</p>
-<p>For example, for the name <code>name</code> in the namespace <strong><code>ns</code></strong>, the search occurs in the following order:
-<code>@name</code> → <code>%name</code> → <code>$name</code> → <code>ns::name</code> → <code>::ns::name</code> → <code>::name</code>,
+<p>This resolution order always allows overriding global/local objects or function argument names for existing code without major changes to it.</p>
+<p>For example, for the name <code>name</code> in the namespace <strong><code>ns</code></strong> the search goes in the following order:
+<code>@name</code> → <code>$name</code> → <code>ns::name</code> → <code>::ns::name</code> → <code>::name</code>,
 and for the argument name <code>arg</code> only <code>@arg</code> is checked:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">ns</span><span style="color:#000;font-weight:bold">::</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">name</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">arg</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;value&#39;</span><span style="color:#000;font-weight:bold">);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>At the same time, there is always the ability to specify a concrete object regardless of the resolution algorithm of <em>simple</em> names.
-It is enough to specify the <a href="/en/docs/syntax/naming/#sigil">qualifier</a> in the object name explicitly.</p>
-<p>For example, to refer to the global object <strong>name</strong> from the namespace <strong>ns</strong> of the example above, you must use the full object name <code>::ns::name</code>,
-and the named argument <em>&rsquo;<strong>.</strong> arg&rsquo;</em> will not be replaced by the macro <code>@arg</code>, if such is defined:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">::</span><span style="color:#000">ns</span><span style="color:#000;font-weight:bold">::</span><span style="color:#000">name</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">arg</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;value&#39;</span><span style="color:#000;font-weight:bold">);</span>
-</span></span></code></pre></div><h3 id="using">Extension of namespace search<a class="td-heading-self-link" href="#using" aria-label="Heading self-link"></a></h3><p>To specify several namespaces for an extended search when resolving <em>simple</em> names <em>without a qualifier</em>,
-the syntactic construct <code>... = ns::name, ns::name2;</code> is used, or <code>@using(ns::name, ns::name2);</code> when using <a href="/en/docs/syntax/macros/">DSL</a>.</p>
-<p>The search in the listed namespaces is performed in the order they are specified until the end of the current code block,
-until the next extended search statement or until the statement <code>... = _;</code>,
-which cancels the extended search in namespaces until the end of the current code block (until the end of the module).</p>
-<h3 id="forward-declaration">Forward declaration<a class="td-heading-self-link" href="#forward-declaration" aria-label="Heading self-link"></a></h3><p>In the program text you can refer only to really existing (created) objects.
-But for those cases when you need to refer to an object that is created in another module or will be created later,
-you can make a forward declaration, in which the compiler registers the name and type of the object without actually creating it.</p>
-<p>A forward declaration allows referring only to static objects (data types),
-or local fields of a class, which the compiler does not know about yet but which will be defined later during compilation.</p>
-<p>For a forward declaration, the full qualified name is used, which must
-exactly match the object name at its subsequent creation.</p>
-<p>For a forward declaration, the same syntax is used as for the real <a href="/en/docs/operators/create/">creation</a> of an object,
-only an ellipsis must be specified to the right of the creation operator.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    ns:: {
+        name(arg=&#34;value&#34;);
+    };
+</code></pre><p>At the same time, it is always possible to point to a specific object regardless of the <em>simple</em>-name resolution algorithm:
+just give an explicit <a href="/en/docs/syntax/naming/#sigil">qualifier</a> in the object name.</p>
+<p>For example, to reach the global object <strong>name</strong> from the namespace <strong>ns</strong> in the example above, the full name <code>::ns::name</code> is needed,
+and the named argument <em>&rsquo;<strong>.</strong> arg&rsquo;</em> will not be replaced by the macro <code>@arg</code> even if it is defined:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    ::ns::name(.arg=&#34;value&#34;);
+</code></pre><h3 id="using">Namespace search extension<a class="td-heading-self-link" href="#using" aria-label="Heading self-link"></a></h3><p>To resolve <em>simple</em> names <em>without a qualifier</em> in several namespaces, the
+syntactic construct <code>... = ns, ns::sub;</code> is used (without DSL), and with
+<a href="/en/docs/syntax/macros/">DSL</a> — a C++-style macro <code>using namespace ns;</code>.</p>
+<p>Namespaces are listed in search order. The extended search is bound to the <strong>current
+scope</strong> (block/function/file): the paths accumulate and act until the end of the scope.</p>
+<p>A namespace name to search in must exist: an unknown (mistyped) namespace is a
+compilation error. If several targets in ONE search area contain the same short name,
+<strong>overload sets are merged</strong> (the C++/D/Ada model): selection is by call arguments.</p>
+<h3 id="forward-declaration">Forward declaration<a class="td-heading-self-link" href="#forward-declaration" aria-label="Heading self-link"></a></h3><p>A forward declaration is a declaration <strong>without a definition</strong>.</p>
+<p>A forward declaration uses the fully qualified name, which must
+exactly match the object name at its later creation.</p>
+<p>A forward declaration uses the same syntax as the actual <a href="/en/docs/operators/create/">creation</a> of an object,
+only an ellipsis must be given to the right of the creation operator.</p>
 <p>The scope of a forward declaration corresponds to the scope of its placement,
-not to the real scope of the object that will be created subsequently.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Forward definition of a module variable</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Applies to the whole module</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">var_module</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">func</span><span style="color:#000;font-weight:bold">()</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#000">func2</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">var_module</span><span style="color:#000;font-weight:bold">);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">func2</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#a40000">$</span><span style="color:#000">arg</span><span style="color:#ce5c00;font-weight:bold">*</span><span style="color:#a40000">$</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">var_module</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><h3 id="args">Argument names, special and system names<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>The notation of function argument names is very similar to accessing arguments in bash scripts,
+not to the actual scope and lifetime of the object that will be created later.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">
+    # Forward declaration of a file variable
+    # Valid for the whole file
+    var_module:Int32 := ...;
+
+    use_module():None := {
+        return square(var_module);
+    };
+
+    square(arg:Int32):Int32 := {
+        return $arg*$arg;
+    }
+
+    var_module:Int32 := 1;
+</code></pre><h3 id="args">Argument names, special and system names<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>Argument names in functions resemble argument references in bash scripts,
 where &ldquo;<strong>$1</strong>&rdquo; or &ldquo;<strong>$name</strong>&rdquo; is the ordinal number or the name of the corresponding argument.</p>
-<p>The reserved name &ldquo;<strong>$0</strong>&rdquo; denotes the current object, and the name &ldquo;<strong>$$</strong>&rdquo; denotes the parent object.</p>
-<p>All function arguments are collected in a single dictionary with the special name <strong>$*</strong></p>
-<p>The immutable virtual compiler variable &ldquo;<strong>$^</strong>&rdquo; contains the result of the last statement or code block.</p>
+<p>The reserved name &ldquo;<strong>$0</strong>&rdquo; (<code>*this</code>) denotes the current object.</p>
+<p>With a leading colon, <code>:$</code> denotes the <strong>static type of the current context</strong>: inside the body of a type
+(class/record — in a method or field) it is that very type.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:Point ::= :Class{
+    clone():$ := { p:$ := $0; return p; };   # :$ == :Point
+};
+</code></pre><p>The form <code>:$0</code> denotes the <strong>runtime dynamic type descriptor value of the current object</strong>
+(an analogue of C++ <code>typeid(*this)</code>);</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:Base ::= :Class{
+    kind():TypeInfo := { return :$0; };   # :$0 == typeid(*this)
+};
+</code></pre><p>All function arguments are collected in a single dictionary with the special name <strong>$*</strong>.</p>
+<p>The immutable compiler virtual variable &ldquo;<strong>$^</strong>&rdquo; holds the result of the last statement or code block.</p>
 <h3 id="immutable">Immutable objects<a class="td-heading-self-link" href="#immutable" aria-label="Heading self-link"></a></h3><p>TrustLang implements dynamic <a href="https://en.wikipedia.org/wiki/Immutable_object">immutability</a>.
-This is a property of a lexical object, not a property of a data type, and means
-that an object can become immutable not only at the moment of creation,
-but also in the future during one of the assignments/mutations of the value.</p>
-<p>To give an object the property of immutability (inability to change its value further in the program text),
-the character &lsquo;<strong>^</strong>&rsquo; <em>caret</em> (roof/house) is used after the object name.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">val</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Create mutable variable</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">val</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Set new value </span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">val</span><span style="color:#ce5c00;font-weight:bold">^</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Set unchangeable value </span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">val</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Error  !!!</span>
-</span></span></code></pre></div><p>The immutability property of function arguments depends on the type of the function.
-For <a href="/en/docs/types/funcs/#pure">pure functions</a>, arguments passed by reference (owning variables) are always immutable.
-The mutability property of the remaining arguments is specified when defining the function on a common basis:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">func</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#000">arg1</span><span style="color:#ce5c00;font-weight:bold">^</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">arg2</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">arg1</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span>    <span style="color:#8f5902;font-style:italic"># Error (arg1 - immutable)</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">arg2</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span>    <span style="color:#8f5902;font-style:italic"># OK</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">arg2</span><span style="color:#ce5c00;font-weight:bold">^</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span>    <span style="color:#8f5902;font-style:italic"># OK - set immutable value</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">arg2</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">;</span>    <span style="color:#8f5902;font-style:italic"># Already error</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span>
-</span></span></code></pre></div><h3 id="immutability-of-calls-and-attributes">Immutability of calls and attributes<a class="td-heading-self-link" href="#immutability-of-calls-and-attributes" aria-label="Heading self-link"></a></h3><p>The immutability attribute can also relate to function calls. Pure functions and forced compile-time evaluation (<code>::-</code>, <code>cube^(...)</code>) are <strong>not implemented</strong> in the current version — see <a href="/en/docs/types/funcs/">Functions</a> and <a href="/en/docs/status/">Status</a>. Object attributes (including the real form <code>@[name(...)]</code> before a declaration) are described in the section <a href="/en/docs/syntax/macros/">Macros</a> and <a href="/en/docs/types/native/">Interaction with C/C++</a>.</p>
+It is not only a property of a data type, but also a property of a lexical object,
+i.e. an object can become immutable not only at definition time,
+but also later, at one of the assignment/modification operations.</p>
+<p>To make an object immutable (unable to change its value later in the program text),
+the symbol &lsquo;<strong>^</strong>&rsquo; <em>caret</em> is used after the object name.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    val := 0; # Create mutable variable
+    val = 1; # Set new value 
+    val^ = 2; # Set unchangeable value 
+    val = 3; # Error  !!!
+</code></pre><h3 id="conventions">Naming conventions (recommendations)<a class="td-heading-self-link" href="#conventions" aria-label="Heading self-link"></a></h3><p>The recommended naming style. It is not syntactically mandatory and is checked by the optional
+<code>-Wnaming</code> option (off by default; when enabled — all categories at <code>warning</code> level).</p>
+<ul>
+<li><strong>Classes, structures, types</strong> — <code>PascalCase</code>: <code>TokenStream</code>, <code>Point</code>.</li>
+<li><strong>Namespaces and modules</strong> — lowercase: <code>trust::parser</code>, <code>ns::sub</code> (a module name — lowercase
+Latin letters, digits and <code>_</code>).</li>
+<li><strong>Template definitions</strong> (instantiated into concrete types) — the <code>T</code> prefix: <code>TBigInteger</code>, <code>TRational</code>;
+a concrete instance type — without <code>T</code>: <code>BigInteger</code>, <code>Rational</code>.</li>
+<li><strong>Functions and methods</strong> — <code>camelCase</code>, the name contains a verb: <code>parseToken</code>, <code>getAsInteger</code>.</li>
+<li><strong>Local variables</strong> — the <code>$</code> sigil (a temporary name) and <code>snake_case</code>: <code>$token_count</code>.</li>
+<li><strong>Class fields</strong> — <code>snake_case</code> (<code>token_list</code>).</li>
+<li><strong>Constants</strong> — <code>kPascalCase</code> (<code>kMaxTokens</code>).</li>
+<li><strong>Enumeration values</strong> — <code>PascalCase</code> (<code>Integer</code>, <code>Circle</code>).</li>
+<li><strong>Predicates and boolean values</strong> — the <code>is</code>/<code>has</code> prefix: <code>isZero</code>, <code>hasField</code>.</li>
+<li><strong>Macros</strong> — the <code>@</code> sigil, except keyword macros from the <code>keywords</code> list, which are written without
+<code>@</code>; a macro name is <code>camelCase</code> (<code>@myMacro</code>), constant macros are <code>@ALL_CAPS</code> (<code>@BUFFER_SIZE</code>).</li>
+<li><strong>Operators</strong> are declared with a literal in back quotes — <code>`==`</code>, <code>`[]`</code>, <code> </code> ``,
+which is converted into a reserved name (<code>_eq_</code>, <code>_getitem_</code>, <code>_call_</code>).</li>
+<li><strong>Algorithmic constructs</strong> are written with DSL keywords (<code>if</code>, <code>while</code>, <code>match</code>, …) rather than the
+base symbolic form.</li>
+<li><strong>Smart pointers (ownership)</strong> are given by markers: <code>shared</code> — <code>&amp;*</code>, <code>weak</code> — <code>&amp;?</code>, <code>unique</code> — <code>&amp;!</code>
+(on the type: <code>x : &amp;*Int32 := 5;</code>, or on the variable when the type is omitted: <code>&amp;* x := 5;</code>).</li>
+<li>Do not mix Latin and Cyrillic letters in one identifier.</li>
+<li>A name must be self-describing: convey meaning, units and ownership. A comment explains
+&ldquo;why&rdquo; (an invariant, a constraint, a non-obvious decision), not &ldquo;what&rdquo; the code does.</li>
+</ul>
 
 </div>
 
@@ -364,215 +402,250 @@ The mutability property of the remaining arguments is specified when defining th
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-66431dc9242fce562d24bb69bdc576f3">3 - Macros and DSL</h1>
+	<h1 id="pg-ddc07efaaa19d49173f3d0a13d1a5590">3 - Comments and documentation</h1>
+    <div class="lead">TrustLang comments and documentation comments of declarations (leading and trailing)</div>
+	<p>In <strong>TrustLang</strong> comments are split into ordinary ones (they never reach the AST or the generated
+C++) and <strong>documentation</strong> comments — they are attached to a declaration or statement and are
+available to tooling (LSP hover) and to the reader of the generated C++ code.</p>
+<h2 id="ordinary">Ordinary comments<a class="td-heading-self-link" href="#ordinary" aria-label="Heading self-link"></a></h2><p>Ordinary comments are <strong><code># text</code></strong> (a comment up to the end of the line) and <strong><code>/* text */</code></strong>
+(an ordinary block comment, may be nested).
+Ordinary comments may appear anywhere in the source text.</p>
+<h2 id="documentation">Documentation comments<a class="td-heading-self-link" href="#documentation" aria-label="Heading self-link"></a></h2><p>Documentation comments are attached to a declaration/statement:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Form</th>
+					<th>Kind</th>
+					<th>Documents the declaration</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>## text</code></td>
+					<td>leading line</td>
+					<td>that <strong>follows</strong></td>
+			</tr>
+			<tr>
+					<td><code>/// text</code></td>
+					<td>leading line</td>
+					<td>that <strong>follows</strong></td>
+			</tr>
+			<tr>
+					<td><code>/** text */</code></td>
+					<td>leading block</td>
+					<td>that <strong>follows</strong></td>
+			</tr>
+			<tr>
+					<td><code>##&lt; text</code></td>
+					<td>trailing line</td>
+					<td>that <strong>precedes</strong></td>
+			</tr>
+			<tr>
+					<td><code>///&lt; text</code></td>
+					<td>trailing line</td>
+					<td>that <strong>precedes</strong></td>
+			</tr>
+			<tr>
+					<td><code>/**&lt; ... */</code></td>
+					<td>trailing block</td>
+					<td>that <strong>precedes</strong></td>
+			</tr>
+	</tbody>
+</table>
+<p>The block documentation comment <code>/** */</code> is <strong>not nestable</strong>, unlike the ordinary block
+comment <code>/* */</code>, which does allow nesting. There is no trailing block form <code>/**&lt;</code> without the closing <code>*/</code>.</p>
+<h3 id="examples">Comment examples<a class="td-heading-self-link" href="#examples" aria-label="Heading self-link"></a></h3><pre tabindex="0"><code class="language-trust" data-lang="trust">## Documentation of the variable before its declaration
+x := 42;
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">x := 1; ##&lt; Trailing documentation comment for the variable x
+</code></pre><p>A trailing comment documents the <strong>previous</strong> declaration/statement. In the generated C++ it is
+printed <strong>after</strong> that declaration on its line — the position is preserved:</p>
+<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-cpp" data-lang="cpp"><span style="display:flex;"><span><span style="color:#204a87;font-weight:bold">int8_t</span> <span style="color:#000">x</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic">///&lt; Trailing documentation comment for the variable x
+</span></span></span></code></pre></div><h3 id="suppression">Suppressing comments in C++<a class="td-heading-self-link" href="#suppression" aria-label="Heading self-link"></a></h3><p>By default documentation comments are emitted into the generated C++ file.
+Comment output is controlled by the option <code>-fcomments</code> or <code>-fno-comments</code>
+to suppress comment output.</p>
+
+</div>
+
+
+
     
-	<p>Macros in <strong>TrustLang</strong> are elements of metaprogramming.</p>
-<p>A macro is one or several consecutive terms that are replaced by another term
-or by a whole syntactic construct (a sequence of lexemes) and
-act as specialized regular expressions for searching and replacing sequences of terms.</p>
-<p>Macros are processed by the <strong>lexer</strong> before sending tokens to the parser for syntax analysis,
-which makes it possible to change even the syntax of the language, for example, to turn the <em>TrustLang</em> syntax based on grammar rules
-into the more familiar keyword-based syntax,
-since such text is easier to perceive when subsequently reading the program source code.</p>
-<h3 id="defining-macros">Defining macros<a class="td-heading-self-link" href="#defining-macros" aria-label="Heading self-link"></a></h3><p>Defining macros is similar to the <a href="/en/docs/operators/create/">definition</a> of other objects and consists of three parts
-<strong><macro name> &lt;creation/assignment operator&gt; <macro body></strong> and ends with the semicolon &ldquo;<strong>;</strong>&rdquo;,
-i.e. the usual operators <strong>:=</strong> or <strong>=</strong> are used to create a new or redefine an existing object,
-and the macro name is specified between two characters &ldquo;<strong>@@</strong>&rdquo; and may contain one or several lexemes (terms).</p>
-<p>All macros belong to the global namespace, therefore the first term in the macro name must be unique,
-otherwise it will shadow local and global variables during <a href="/en/docs/syntax/naming/">name lookup</a>,
-if they are written in the program text without <a href="/en/docs/syntax/naming/#sigil">qualifiers (sigils)</a>.</p>
-<p>The body of a macro can be a valid language expression, a sequence of lexemes (which is enclosed in double at-signs &ldquo;<strong>@@</strong>&rdquo;,
-i.e. <strong><code>@@ lexeme1 lexeme2 @@</code></strong>) or an ordinary text string (which must be specified between triple at-signs &ldquo;<strong>@@@</strong>&rdquo;, i.e. <strong><code>@@@ text string @@@@</code></strong>).</p>
-<p>In the macro name, after the first term, there may be one or several patterns.
-A <em>pattern</em> is a term that, when matching a sequence of lexemes with the macro identifier,
-can be replaced by any other single term (i.e. in fact this is matching by a given template pattern).</p>
-<p>To create a pattern term, you must put a dollar sign at the beginning of its identifier (which corresponds to the qualifier of a local variable),
-i.e. the macro name <code>@@ FUNC $name @@</code> will match both the sequence of lexemes <code>FUNC my_func_name</code> and <code>FUNC other_name_func</code>.</p>
-<p>To delete a macro, a special syntax is used: <code>@@ name @@@@;</code> or <code>@@ two terms @@@@;</code>,
-i.e. the macro name is specified after the opening <code>@@</code>, and the deletion is finished by the universal terminator <code>@@@@</code>.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Macro body from a text string (as in the C/C++ preprocessor)</span>
-</span></span><span style="display:flex;"><span>    @@ macro_str @@@ string - macro body @@@@<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># A string for the lexer</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Deleting the macro @macro_str</span>
-</span></span><span style="display:flex;"><span>    @@ macro_str @@@@<span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><h3 id="args">Macro arguments and their expansion<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>Macros can be defined both with arguments (parameters in parentheses) and without them.
-If a macro was defined with arguments, their checking will be performed by the macro processor when defining and expanding the macro.
-If a macro was defined without arguments, their presence is ignored by the macro processor.</p>
-<p><strong>The first term of the macro name is the key of a <em>group</em> of macros</strong>: one group may contain <strong>many
-macros with the same first name but different arity</strong> (a different number/composition of additional
-terms), for example <code>break</code>, <code>break $label</code>, <code>break $a $b</code>. Such macros coexist and do not conflict.</p>
-<p>When expanding, the <strong>longest (most specific)</strong> macro is selected from the group — the one that
-consumes the most terms of the input buffer. The &ldquo;duplication&rdquo; diagnostic is issued <strong>only when the signature (all terms) fully
-coincides</strong>, and not when only the first name coincides. Different arities of
-one group are not duplicates.</p>
-<p>Macros with arguments in parentheses and without them are also different signatures: the call-form and the bracketless form
-with the same first name can coexist (the bracketless form is also matched to a call, consuming
-only the first term; the call-form — the whole call).</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    @@ macro @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Macro without arguments</span>
-</span></span><span style="display:flex;"><span>    @@ macro <span style="color:#000">$value</span> @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#ce5c00;font-weight:bold">(</span>@<span style="color:#000">$value</span><span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Macro with an additional pattern term (different arity)</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    macro<span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># OK -&gt; term;          (the arity-1 form)</span>
-</span></span><span style="display:flex;"><span>    macro 42<span style="color:#000;font-weight:bold">;</span>     <span style="color:#8f5902;font-style:italic"># OK -&gt; term(42);      (the arity-2 form, longest-match)</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># But </span>
-</span></span><span style="display:flex;"><span>    @@ call<span style="color:#ce5c00;font-weight:bold">()</span> @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#ce5c00;font-weight:bold">()</span><span style="color:#000;font-weight:bold">;</span> 
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    call<span style="color:#ce5c00;font-weight:bold">()</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># OK -&gt; term();</span>
-</span></span><span style="display:flex;"><span>    call<span style="color:#000;font-weight:bold">;</span>   <span style="color:#8f5902;font-style:italic"># OK -&gt; term;  (the bracketless form `call`, if it is defined)</span>
-</span></span></code></pre></div><p>If arguments are specified when defining a macro, the place for inserting them in the macro body
-is written as the name of a local variable preceded by the character &ldquo;<strong>@</strong>&rdquo;, i.e. <strong>@$arg</strong>.</p>
-<p>The place for inserting the number of actually passed arguments is marked by the lexeme &ldquo;<strong>@$#</strong>&rdquo;.
-If the passed arguments need to be inserted as a dictionary, the place for insertion is marked by the lexeme &ldquo;<strong>@$*</strong>&rdquo;.</p>
-<p>If a macro accepts an arbitrary number of arguments (the macro arguments end with an ellipsis),
-then the place for inserting them into the macro body is marked by the lexeme &ldquo;<strong>@$&hellip;</strong>&rdquo;.</p>
-<p>By analogy with the C/C++ preprocessor, to join two lexemes into one in the macro body, the operator &ldquo;<strong>@##</strong>&rdquo; is used,
-and to convert a lexeme into a text string, the operators <strong>@#</strong>, <strong>@#&quot;</strong> or <strong>@#&rsquo;</strong> are used, for example
-<code>@@macro($arg)@@ := @@ func_ @## @$arg( @#&quot; arg ) @;</code>, then the call <code>macro(name);</code> will be transformed into <code>func_name (&quot;name&quot;);</code></p>
-<p>Examples of using macros:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Ordinary macros (the macro body is a valid expression)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000">macro</span> <span style="color:#ce5c00;font-weight:bold">@@</span>        <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">replace</span><span style="color:#000;font-weight:bold">();</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000">macro2</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>  <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#000">call</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">);</span> <span style="color:#000">call</span><span style="color:#000;font-weight:bold">()};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Macro bodies from a sequence of lexemes</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">if</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>    <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">[</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># The expression may be incomplete</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">elif</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>  <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">,[</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">else</span> <span style="color:#ce5c00;font-weight:bold">@@</span>       <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">,[</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span> 
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Writing a conditional statement using</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># the macros defined above</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@if</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#000">condition</span> <span style="color:#000;font-weight:bold">){</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@elif</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#000">condition2</span> <span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@else</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>For example, the same logic &ldquo;loop up to 5&rdquo; — in two forms:</p>
+	
+  
+    
+    
+	
+    
+
+<div class="td-content" style="page-break-before: always">
+    
+	<h1 id="pg-66431dc9242fce562d24bb69bdc576f3">4 - Macros and DSL</h1>
+    
+	<p>Macros in <strong>TrustLang</strong> are a <strong>syntactic extension</strong> (DSL) mechanism, not a type-level
+metaprogramming one. Macros are expanded before the AST and the type system are built, so they do
+not see data types, are not checked by the type system and cannot choose an implementation by type.</p>
+<p>A macro is one or more consecutive terms that are replaced by another term or by a whole
+syntactic construct (a sequence of lexemes) and act as specialised regular expressions for
+searching and replacing sequences of terms.</p>
+<h3 id="definition">Defining macros<a class="td-heading-self-link" href="#definition" aria-label="Heading self-link"></a></h3><p>A macro definition consists of three parts:
+<strong><code>@@</code> <macro name> <body marker> <macro body> <code>@@@@</code> ;</strong>, where the body marker is <code>@@</code>
+(a sequence of terms) or <code>@@@</code> (a text string), and <code>@@@@</code> is the universal terminator.</p>
+<p>A macro name may contain one or more lexemes (terms), where the first name must be symbolic.</p>
+<p>The macro body may be a valid language expression, a sequence of lexemes (enclosed in double
+&ldquo;at&rdquo; signs <strong>&quot;@@&quot;</strong>, i.e. <strong><code>@@ lexeme1 lexeme2 @@</code></strong>) or a plain text string (which must be given between
+triple &ldquo;at&rdquo; signs <strong>&quot;@@@&quot;</strong>, i.e. <strong><code>@@@ text string @@@@</code></strong>).</p>
+<p>Macros have <strong>file scope</strong>. Macros defined in an imported file are local to it and after the
+import completes are <strong>not visible</strong> to the importer. Macros of the calling file defined <strong>before</strong> the import statement
+are visible in the imported file (it inherits the macro scopes already open).
+Therefore shadowing of local and global variables during <a href="/en/docs/syntax/naming/">name resolution</a>
+is possible only within the visible macro scope.</p>
+<p>After the first term a macro name may contain one or more patterns (matching templates).
+A <em>pattern</em> is a term that, when matching a sequence of lexemes against a macro identifier,
+can be replaced by any other single term (i.e. it is in fact matching against the given pattern).</p>
+<h3 id="args">Macro arguments and their expansion<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>Macros can be defined both with arguments (parameters in parentheses) and without them.
+If a macro was defined with arguments, they are checked by the macro processor when the macro is defined and expanded.
+If a macro was defined without arguments, <em>their presence is ignored by the macro processor</em>.</p>
+<p>The <strong>first term of a macro name is the key of a macro <em>group</em></strong>: one group may contain <strong>many
+macros with the same first name but a different arity</strong> (a different number/set of extra
+terms), for example <code>break</code>, <code>break $label</code>, <code>break $a $b</code>.</p>
+<p>On expansion the <strong>longest (most specific)</strong> macro of the group is chosen — the one that consumes
+the most terms of the input buffer.</p>
+<p>Macros with parenthesised arguments and without them are different signatures too: the call form and the
+parenthesis-less form with one first name can coexist (the parenthesis-less form also matches a call,
+consuming only the first term; the call form matches the whole call).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    @@ macro @@ term @@@@; # Macro without arguments
+    @@ macro $value @@ term(@$value) @@@@; # Macro with an extra pattern term (different arity)
+
+    @macro;        # OK -&gt; term();        (arity 1 form)
+    @macro 42;     # OK -&gt; term(42);      (arity 2 form, longest-match)
+</code></pre><p>If arguments were given in the macro definition, the place for inserting them into the macro body
+is written as a local variable name preceded by the <strong>&quot;@&quot;</strong> character, i.e. <strong>@$arg</strong>.</p>
+<p>The place for inserting the number of arguments actually passed is marked by the lexeme <strong>&quot;@$#&quot;</strong>.
+If the passed arguments are to be inserted as a dictionary, the insertion place is marked by the lexeme <strong>&quot;@$*&quot;</strong>.</p>
+<p>If a macro accepts an arbitrary number of arguments (the macro arguments are terminated by an ellipsis),
+their insertion place in the macro body is marked by the lexeme <strong>&quot;@$&hellip;&quot;</strong>.</p>
+<p>By analogy with the C/C++ preprocessor, the <strong>&quot;@##&quot;</strong> operator is used to paste two lexemes into one in the macro body,
+and the <strong>@#</strong>, <strong>@#&quot;</strong> or <strong>@#&rsquo;</strong> operators convert a lexeme into a text string, for example,
+<code>@@ macro($arg) @@ func_ @## @$arg( @#&quot; arg ) @@@@;</code>, then the call <code>macro(name);</code> is transformed into <code>func_name (&quot;name&quot;);</code></p>
+<p>Macro usage examples:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    # Macros with a sequence-of-terms body
+    @@ macro @@        replace @@@@;
+    @@ macro2(arg) @@  { call(@$arg); call()} @@@@;
+
+    # The macro body may be an incomplete expression
+    @@ if(...) @@    [ @$... ]--&gt; @@@@;
+    @@ elif(...) @@  ,[ @$... ]--&gt; @@@@;
+    @@ else @@       ,[...]--&gt; @@@@;
+
+    # The conditional statement written using
+    # the macros defined above
+    if( condition ){
+        ...
+    } elif( condition2 ) {
+        ...
+    } else {
+        ...
+    };
+</code></pre><p>For example, the same &ldquo;loop up to 5&rdquo; logic in two forms:</p>
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
 <tr><td><pre><code>count := 1;
-@while( true ) {
-    @if( count &gt; 5 ) {
-        @return 42;
+while( true ) {
+    if( count &gt; 5 ) {
+        return 42;
     };
     count += 1;
 };</code></pre></td><td><pre><code>count := 1;
 [ 1 ] &lt;-&gt; {
     [ count &gt; 5 ] --&gt; {
-        -- 42 --;
+        %| 42 |%;
     };
     count += 1;
 };
 </code></pre></td></tr>
 </table>
-<h3 id="compiler-debug-output-__debug__-__debug_scope__">Compiler debug output (<code>@__DEBUG__</code>, <code>@__DEBUG_SCOPE__</code>)<a class="td-heading-self-link" href="#compiler-debug-output-__debug__-__debug_scope__" aria-label="Heading self-link"></a></h3><p>Built-in system macros for debugging <strong>the compiler itself</strong> (they work only in a debug build
-of the compiler; in a release build the call produces no output and is accompanied by a warning). Both macros
-do not generate code — the analyzer applies the effect and removes the marker.</p>
+<h3 id="keywords">Keywords<a class="td-heading-self-link" href="#keywords" aria-label="Heading self-link"></a></h3><p>Keywords are macros from the <code>keywords</code> list in the file <code>stdlib/core/dsl.src</code>,
+which can be printed as a reference with <code>trustc -Whelp-keywords</code>.</p>
+<h2 id="platform">Platform macros and conditional compilation<a class="td-heading-self-link" href="#platform" aria-label="Heading self-link"></a></h2><p>For different target systems the compiler provides predefined macros
+to control conditional compilation:</p>
 <ul>
-<li><code>@__DEBUG__(&lt;masks&gt;)</code> — controls the <strong>filter</strong> of messages that the compiler creates through
-<code>TRUST_DEBUG</code>; <code>@__DEBUG__()</code> — disable. The application of the filter is <strong>duplicated in the output itself</strong> as an echo
-(<code>@__DEBUG__: debug messages ENABLED, filter='…'</code> / <code>DISABLED (empty filter)</code>) — so it is visible that the filtering
-parameters were applied/changed/disabled. The echo and the filter do not affect the state dump.</li>
-<li><code>@__DEBUG_SCOPE__([&lt;name masks&gt;...] [, key=value...])</code> — prints the <strong>current state of the
-analyzer</strong> at this point (regardless of the <code>@__DEBUG__</code> filter). Positional arguments — only
-a <strong>name filter</strong> (masks comma-separated); an <strong>empty call <code>@__DEBUG_SCOPE__()</code> prints the full dump</strong>.
-Named options (values without quotes): <code>level=current|all</code>, <code>types=on|off</code>, <code>max=&lt;N&gt;</code>, <code>count=only</code>.</li>
+<li><code>@_TARGET_TRIPLE_</code> — the triple of the target system;</li>
+<li><code>@_TARGET_OS_</code> — the operating system <code>windows | linux | darwin</code>;</li>
+<li><code>@_TARGET_ARCH_</code> — the architecture (the first component of the triple).</li>
 </ul>
-<p><strong>Prefixes of output lines</strong> (each line): for <code>TRUST_DEBUG</code> messages — <code>.../file:line</code> of the <strong>call
-site in the compiler</strong>; for the output of <code>@__DEBUG__</code>/<code>@__DEBUG_SCOPE__</code> — <code>.../file:line</code> of <strong>the
-macro itself</strong> in the <code>.src</code>. Directories in the path are replaced with an ellipsis (<code>.../file.src:12: </code>).</p>
-<p>Named options are checked <strong>when the macro is parsed</strong>: for an unknown name/value, a
-diagnostic is issued with the full list of supported options and allowed values.</p>
-<p>Filtering of messages is mandatory: without a specified <code>@__DEBUG__</code> filter, <code>TRUST_DEBUG</code> messages are not
-printed. You can filter by a keyword, by a component, by a file and by a compiler path.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@__DEBUG__(&#34;scope,resolve&#34;);        # enable TRUST_DEBUG messages by these keywords
-x := 1;
-@__DEBUG_SCOPE__();                                        # full dump of the analyzer state
-@__DEBUG_SCOPE__(&#34;x*&#34;, level=all, types=on, max=10);       # with a name filter and options
-@__DEBUG__();                       # disable messages (does not affect the dump)
-</code></pre><p>Output (a fragment): <code>prog.src:1: @__DEBUG__: debug messages ENABLED, filter='scope,resolve'</code>,
-<code>src/semantic/name_resolution.cpp:129: enter FuncDecl depth=3</code>,
-<code>prog.src:3: scope: depth=2 names=1</code>, <code>prog.src:3:   [1] ModuleDecl \</code>prog.src`: x`.</p>
-<h3 id="keyword-syntax-dsl-the-familiar-keyword-based-syntax">Keyword syntax (DSL): the familiar keyword-based syntax<a class="td-heading-self-link" href="#keyword-syntax-dsl-the-familiar-keyword-based-syntax" aria-label="Heading self-link"></a></h3><h3 id="peculiarities-of-associative-memory">Peculiarities of associative memory<a class="td-heading-self-link" href="#peculiarities-of-associative-memory" aria-label="Heading self-link"></a></h3><p>The <em>TrustLang</em> syntax is based on strict rules without using keywords,
-and however logical it may look, association by keywords is recalled much more easily, for example <strong>if</strong>,
-than the combination <em>minus minus right angle bracket</em> <strong>&ndash;&gt;</strong>.
-Because of this, it makes sense to use not the &ldquo;pure&rdquo; base syntax, but a more familiar dialect using keywords.</p>
-<p><em>TrustLang</em> already contains a set of macros that extend the rule-based base syntax of <em>TrustLang</em>
-with a set of predefined keywords, as in classic programming languages,
-which can be adapted or supplemented for your own domain.</p>
-<h2 id="mnemonic-commands-func">Mnemonic commands (<code>@func</code>)<a class="td-heading-self-link" href="#mnemonic-commands-func" aria-label="Heading self-link"></a></h2><p>To avoid having to remember grammar rules and special characters, some DSL macros are designed as
-<strong>mnemonic commands</strong> — macro commands with a convenient name instead of combinations of special characters.</p>
-<p>The <code>@func</code> command — defining a function without needing to remember the operator <code>:=</code>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@func myfn ( a:Int32 ) { @print(&#39;{}&#39;, a); };
-@func add ( a:Int32, b:Int32 ): Int32 { @return a + b; };
-# → void myfn(int32_t a);  int32_t add(int32_t a, int32_t b);
-</code></pre><ul>
-<li><code>@func &lt;name&gt; ( &lt;arguments&gt; ) { &lt;body&gt; }</code> — a function definition (Void). It expands into
-<code>&lt;name&gt;( &lt;arguments&gt; ) := { &lt;body&gt; }</code>.</li>
-<li><code>@func &lt;name&gt; ( &lt;arguments&gt; ): &lt;type&gt; { &lt;body&gt; }</code> — a function definition with a return type.
-It expands into <code>&lt;name&gt;( &lt;arguments&gt; ): &lt;type&gt; := { &lt;body&gt; }</code>. <code>&lt;type&gt;</code> can be composite
-(for example <code>Tuple(Int32, Int32)</code>).</li>
+<p>Choosing one of N branches is the pragma <code>@_OPTION_SWITCH_(@_TARGET_OS_, &lt;label&gt;, &lt;branch&gt;, ..., _, &lt;default&gt;)</code>.
+Branches are given as &ldquo;raw sequences of characters&rdquo; in double back quotes (<code> </code>&hellip;<code> </code>); the label <code>_</code> is
+the default branch, and unchosen branches do not get into the program.</p>
+<p>Boolean features are checked with <code>@_OPTION_TRUE_</code>/<code>@_OPTION_FALSE_</code>/<code>@_OPTION_IIF_</code>. Low-level platform code
+(<code>dlopen</code>/<code>LoadLibraryW</code>, encodings, allocators) stays in native C++ behind a stable header.</p>
+<p>For conditional compilation you can check feature flags that are switched on/off by <code>-f&lt;flag&gt;</code>/<code>-fno-&lt;flag&gt;</code> or
+<code>-W&lt;flag&gt;</code>/<code>-Wno-&lt;flag&gt;</code>.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): StrChar :=
+    @_OPTION_SWITCH_(@_TARGET_OS_,
+        &#34;windows&#34;, ``{ return &#34;win&#34;; }``,
+        &#34;linux&#34;,   ``{ return &#34;lin&#34;; }``,
+        _,         ``{ return &#34;other&#34;; }``);
+
+# Selection by the FEATURE flag `assert`, switched on by `-Wassert`.
+buildKind(): StrChar :=
+    @_OPTION_IIF_(&#34;assert&#34;, ``{ return &#34;checked&#34;; }``, ``{ return &#34;fast&#34;; }``);
+</code></pre>
+</div>
+
+
+
+    
+	
+  
+    
+    
+	
+    
+
+<div class="td-content" style="page-break-before: always">
+    
+	<h1 id="pg-f41557e864ade3d15ea3507d9d85655e">5 - Compiler builtins and reflection</h1>
+    <div class="lead">Reserved names <em>name</em>(&hellip;) — compile-time static reflection of entities (type/declaration/member)</div>
+	<p><strong>Compiler</strong> built-in functions have the form <code>_name_</code> (one underscore before and after the name)
+and resemble Python &ldquo;dunder&rdquo; names, but only one underscore is used.</p>
+<p>Static reflection is information about code, implemented similarly to C++ static reflection.
+In general it returns an <strong>entity handle</strong> (an analogue of C++26 <code>std::meta::info</code>), which contains
+all information about the object. With built-in query functions (<code>_name_of_</code>, <code>_annotations_of_</code>, <code>_access_of_</code>, …)
+you can obtain information about any entity in a uniform way. A handle exists only at compile time.</p>
+<p>The compiler recognises built-in functions by a closed registry: an unknown <code>_name_</code> in a call
+position is an error <code>-Wreflect-unknown</code> with a hint of the closest name. System operator names
+(<code>_eq_</code>, <code>_getitem_</code>, <code>_call_</code>, …) form a separate, likewise closed space: they can be <strong>declared</strong>
+as operator functions, but cannot be called as reflectors; the equivalent notation of operators is a symbol (<code>==</code>, <code>`[]`</code>,
+<code> </code> ``) or a system-name literal.</p>
+<h2 id="rules">Rules<a class="td-heading-self-link" href="#rules" aria-label="Heading self-link"></a></h2><ul>
+<li>Both name forms — the surface <code>`name_of`</code> and the reserved <code>_name_of_</code> — are <strong>complete equivalents</strong>; below,
+for brevity, the reserved form is used, while new code should prefer the surface form.</li>
+<li>A <strong>type argument</strong> is written <strong>only</strong> with the <code>:</code> sigil — <code>:T</code> (in <code>_member_of_(:T, &quot;field&quot;)</code> and
+type reflectors). A bare name in a value position is a value (its type).</li>
+<li>Handle expressions (<code>_decl_of_</code>/<code>_member_of_</code>) are valid <strong>only</strong> as a query argument.</li>
+<li>The result is an ordinary language value (<code>:StrChar</code>, <code>:Bool</code>, <code>:Int64</code>, <code>:Array&lt;StrChar&gt;</code>, <code>:MetaInfo</code>,
+<code>:Dict&lt;StrChar, MetaInfo&gt;</code>), fully computed at compile time.</li>
+<li>An error situation (wrong kind of entity, unknown name, wrong arity) is <strong>always an error</strong>;</li>
+<li>There is no dynamic reflection: all queries are folded at compile time. <code>-freflection</code> allows
+<strong>only</strong> a type name from a string variable for the check operators (<code>~</code>/<code>&lt;~</code>/<code>&lt;~~</code>). See <a href="/en/docs/operators/operators/">Operators</a>.</li>
 </ul>
-<blockquote>
-<p><strong>Note:</strong> the name <code>func</code> is reserved by DSL (like <code>main</code>, <code>module</code>, <code>return</code>, <code>if</code>, etc.),
-therefore do not use it as the name of a function/variable.</p>
-</blockquote>
-<h3 id="constants">Constants<a class="td-heading-self-link" href="#constants" aria-label="Heading self-link"></a></h3><ul>
-<li><em>@true</em> — 1:Bool</li>
-<li><em>@yes</em> — 1:Bool</li>
-<li><em>@false</em> — 0:Bool</li>
-<li><em>@no</em> — 0:Bool</li>
+<h2 id="example">Example<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">
+\std();
+:Animal ::= :Class{ age:Int32 := 0; };
+:Dog ::= :Animal{ @[maybe_unused@] breed:StrChar := &#34;&#34;; };
+
+@main():Int32 := {
+    tn  := _name_of_(:Dog);                              # &#34;Dog&#34;
+    ti  := _type_of_(:Dog);                              # :MetaInfo — type identity
+    names := _data_member_names_of_(:Dog);               # [&#34;breed&#34;]
+    acc := _access_of_(_member_of_(:Dog, &#34;breed&#34;));      # &#34;public&#34;
+    ann := _annotations_of_(_member_of_(:Dog, &#34;breed&#34;)); # [&#34;maybe_unused&#34;]
+    @print(&#34;{} {} {} {}\n&#34;, tn, names[0], acc, ann[0]);
+    return 0;
+}
+</code></pre><h2 id="help">Help and tools<a class="td-heading-self-link" href="#help" aria-label="Heading self-link"></a></h2><ul>
+<li><code>-Whelp-reflect</code> — the list of all built-in reflectors with descriptions (a projection of the compiler registry).</li>
+<li>LSP completion includes the names of built-in functions.</li>
 </ul>
-<h3 id="operators">Operators<a class="td-heading-self-link" href="#operators" aria-label="Heading self-link"></a></h3><ul>
-<li>
-<p><em>@if(&hellip;)</em> — The first conditional operator</p>
-</li>
-<li>
-<p><em>@elif(&hellip;)</em> — The second and all subsequent conditional operators</p>
-</li>
-<li>
-<p><em>@else</em> — The <em>otherwise</em> operator</p>
-</li>
-<li>
-<p><em>@while(&hellip;)</em> — The precondition loop operator</p>
-</li>
-<li>
-<p><em>@dowhile(&hellip;)</em> — The postcondition loop operator</p>
-</li>
-<li>
-<p><em>@loop</em> — The infinite loop operator</p>
-</li>
-<li>
-<p><em>@break [label]</em> — Exit from the nearest loop or from the named block <code>label</code> (one identifier, without <code>::</code>). Without a label: <code>@break;</code></p>
-</li>
-<li>
-<p><em>@continue [label]</em> — Jump to the beginning of the nearest loop or the named block <code>label</code> (one identifier, without <code>::</code>). Without a label: <code>@continue;</code></p>
-</li>
-<li>
-<p><em>@return [value]</em> — Exit from the current function (an analog of break by the function name <code>@__FUNCTION__</code>). Void form: <code>@return;</code>. With a value: <code>@return &lt;value&gt;;</code> (one rvalue: a name, literal, string, call or dictionary <code>(a, b,)</code> in parentheses)</p>
-</li>
-<li>
-<p><em>@match( &hellip; )</em> — The expression evaluation operator</p>
-</li>
-<li>
-<p><em>@case( &hellip; )</em> — The pattern comparison operator</p>
-</li>
-<li>
-<p><em>@default</em> — The default selection operator</p>
-</li>
-</ul>
-<h2 id="built-in-functions-and-checks">Built-in functions and checks<a class="td-heading-self-link" href="#built-in-functions-and-checks" aria-label="Heading self-link"></a></h2><ul>
-<li><em>@assert( cond )</em> — Evaluate the expression and check it for truth at runtime</li>
-<li><em>@assert( cond, &lsquo;fmt&rsquo;, args&hellip; )</em> — A check with a message: on failure, instead of the condition text, <code>std::format(fmt, args...)</code> is output (the format string is a narrow literal <code>'...'</code>)</li>
-<li><em>@verify( cond )</em> — Evaluate the expression and check it for truth at runtime; unlike <code>@assert</code>, the condition is evaluated even when checks are disabled</li>
-<li><em>@verify( cond, &lsquo;fmt&rsquo;, args&hellip; )</em> — The same, but with a format message on failure</li>
-</ul>
-<p><em>If you run the compiler with the flag <code>-Wno-assert</code>, then the runtime checks of <code>@assert</code> are removed from the program text,
-while the computations inside <code>@verify</code> are performed, but their result is ignored.</em></p>
-<p><a id="check-area"></a></p>
-<h2 id="predefined-macros">Predefined macros<a class="td-heading-self-link" href="#predefined-macros" aria-label="Heading self-link"></a></h2><p>During the operation of the <em>TrustLang</em> parser, several reserved macros are automatically formed,
-some of which correspond to the C/C++ preprocessor macros.
-These predefined macros can be used as ordinary constants.</p>
 
 </div>
 
@@ -588,86 +661,140 @@ These predefined macros can be used as ordinary constants.</p>
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-4267d81e8a604cfb1bb57ebd0f650139">4 - Code hierarchy</h1>
+	<h1 id="pg-4267d81e8a604cfb1bb57ebd0f650139">6 - Code hierarchy</h1>
     <div class="lead">Namespaces, modules and packages</div>
-	<h2 id="namespaces">Namespaces<a class="td-heading-self-link" href="#namespaces" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> supports namespaces; the separator, as in C++, is the double colon <code>::</code>.
-A namespace can be specified both for an individual identifier and for a whole
-<a href="/en/docs/operators/#block">code block</a>.</p>
-<p>Unlike <code>namespace</code> in C++, namespaces in <em>TrustLang</em> serve not only to organize code into
-logical groups and to avoid name conflicts: a name in which a namespace is explicitly specified refers
-to <strong>static</strong> objects (memory for which is allocated at compile time).</p>
-<p>A global name cannot be shadowed by a macro or a local variable during
-<a href="/en/docs/syntax/naming/#name-lookup">name lookup</a>. To create a global (static)
-variable, it is enough to write its name with the global qualifier <code>::var</code>. The namespace for
-a code block is specified before the opening curly brace (<code>ns:: { ... };</code>).</p>
-<pre tabindex="0"><code>::var := 0;    # global variable (not shadowed by a macro/local)
+	<p>Source files are grouped logically by the file structure, while name collisions are avoided with
+namespaces, which do not depend on where they are declared/placed (namespaces from different modules are merged).</p>
+<h2 id="namespaces">Namespaces<a class="td-heading-self-link" href="#namespaces" aria-label="Heading self-link"></a></h2><p>The namespace separator is <code>::</code>, as in C++. A namespace is set for a single name or for a code block:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">::var := 0;          # global (static) variable
 
-ns:: {          # namespace ns
-    a:Int32 := 2;   # ns::a
-    sub:: {         # nested namespace
-        c:Int32 := 3;   # ns::sub::c
-    };
+ns:: {
+    a:Int32 := 2;    # ns::a
+    sub:: { c:Int32 := 3; };   # ns::sub::c
 };
-</code></pre><h2 id="modules">Modules<a class="td-heading-self-link" href="#modules" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> implements program modules and packages: the idea of hierarchical file placement in
-file-system directories (as in Python), but the name separator is not a dot, but a backslash <code>\</code>.</p>
-<p>A module name may contain only lowercase English letters, digits and the underscore character (except
-the first and last positions). The restriction is due to the direct mapping of module names onto
-file-system objects: different file systems may have different encodings and case requirements.</p>
-<p>A module is understood as a <strong>file</strong> with source code (the <code>*.src</code> extension). Modules store frequently used
-functions, classes, constants, etc. They are conventionally divided into modules and programs: programs are intended for
-direct launch, modules — for import into other programs (functionally they do not differ).</p>
-<h3 id="thread-local">Module objects<a class="td-heading-self-link" href="#thread-local" aria-label="Heading self-link"></a></h3><p>All objects defined inside one module without specifying a global namespace are visible
-only within the current file and in modules connected after its definition.</p>
-<p>The lifetime of static and local variables of the top level of a module is the same and is limited by the lifetime
-of the module itself, but for multithreading they differ: a <strong>static</strong> module variable always
-exists in a single instance for all threads, while a <strong>local</strong> module variable is its own for
-each thread (an analog of <code>thread_local</code> in C++11).</p>
-<h3 id="import">Importing modules<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h3><p>A relative module name starts with one <code>\</code> character and points to a file relative to the current
-module. An absolute name starts with <code>\\</code> and points to a file relative to the directory of the current
-executable file (or the module search directories, which can be overridden, for example, by
-command-line arguments).</p>
-<p>The simplest way to import a module is to write its name with parentheses as a function call; in the parentheses you can
-pass module initialization arguments, the list of imported functions, etc. If the module name is preceded
-by the preprocessor character (<code>@\dir\module()</code>), the module imports not only code but also its macros
-(only with static loading).</p>
-<p>Modules can be loaded statically or dynamically (by analogy with static and dynamic
-linking of libraries):</p>
+</code></pre><h2 id="modules">Modules and packages<a class="td-heading-self-link" href="#modules" aria-label="Heading self-link"></a></h2><p>TrustLang code is assembled from familiar levels: sources, libraries and applications.</p>
 <ul>
-<li><code>\dir\module()</code> — static loading by relative path;</li>
-<li><code>@\dir\module()</code> — static loading with macro import;</li>
-<li><code>\\root\dir\module()</code> — static loading by absolute path;</li>
-<li><code>\\( &quot;dir\file&quot; )</code> — dynamic loading at runtime (with dynamic linking
-macros cannot be imported).</li>
+<li>A <strong>module</strong> (<code>*.src</code>) is the unit of source text, import and interface.</li>
+<li>The path separator is the backslash <code>\</code>; path components are lowercase Latin letters,
+digits and <code>_</code>.</li>
+<li>The first meaningful line of a file is the module <em>header</em> with a logical path (<code>\lib;</code> for the file <code>lib.src</code>).
+The header must match the file path.</li>
+<li>A <strong>package</strong> (<code>*.trust</code>) is the name of a directory that contains the manifest file <code>trust.toml</code>.
+A package is a portable set (archive) of <code>*.src</code> sources and C++ header files as a distribution unit.</li>
 </ul>
-<p>With dynamic loading, the compilation of the module and all checks are performed at application runtime;
-static loading allows detecting possible errors at compile time.</p>
-<p>Besides import by source text, TrustLang describes a <strong>semantic ABI</strong> — a way of
-representing a compiled module in which binary symbols are bound to a typed
-semantic definition, while the matching of objects is performed by the language compiler. The principle
-is described in <a href="../sabi/">Semantic ABI of modules</a>.</p>
-<h2 id="package">Packages<a class="td-heading-self-link" href="#package" aria-label="Heading self-link"></a></h2><p>A package is a directory that includes other directories and modules and contains an additional file
-<code>__init__.src</code>. Packages are used as a complement to namespaces and allow working with modules
-through specifying the nesting level. Unlike Python and Java, where modules/packages <em>replace</em> namespaces,
-in <em>TrustLang</em> the modular structure and namespaces are used simultaneously and, when specifying a full
-name, are combined: <code>\root\dir\module::ns::name::var</code>, where <code>root</code> and <code>dir</code> are directories relative to
-the current module, <code>module</code> is the file name (<code>root/dir/module.src</code>).</p>
-<p>The file <code>__init__.src</code>, unlike Python, cannot be empty — it must explicitly load
-the modules that belong to the package:</p>
-<pre tabindex="0"><code>\simper();
-\compper();
-\annuity();
-</code></pre><p>Package import uses the same syntax as module import. An example of the package <code>fincalc</code>
-(<code>__init__.src</code> + modules <code>simper.src</code>, <code>compper.src</code>, <code>annuity.src</code>):</p>
-<pre tabindex="0"><code>\fincalc();                 # import the whole package
-\fincalc\simper();          # import a single module
-sp := \fincalc\simper();    # import a module with an alias
-\fincalc\simper(__import__=&#34;fv&#34;);  # import a specific function
-</code></pre><h2 id="namespaces-and-classes">Namespaces and classes<a class="td-heading-self-link" href="#namespaces-and-classes" aria-label="Heading self-link"></a></h2><p>In <em>TrustLang</em>, decoration (mangling) of names by argument types is not used. Class methods
-(when OOP is implemented) get unique identifiers by analogy with Python: a global
-function with the class and method names joined through <code>::</code> (for the class <code>:NewClass</code> and the method <code>method</code> —
-<code>NewClass::method</code>). This makes it possible to define class methods outside the class body by specifying the desired name in the
-namespace. Full-fledged OOP is not implemented in the current version (see <a href="/en/docs/types/class/">Classes</a> and
-<a href="/en/docs/status/">Status</a>).</p>
+<p>A module is connected by the import <code>\\module();</code> or <code>\\dir\module();</code>.
+A package is connected by the import <code>\\\pkg();</code> — the package marker is three backslashes before the name.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Item</th>
+					<th>Purpose</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>*.src</code></td>
+					<td>source text (import unit — a module)</td>
+			</tr>
+			<tr>
+					<td><code>*.trust</code></td>
+					<td>source package: <code>*.src</code> files and/or nested packages</td>
+			</tr>
+			<tr>
+					<td><code>*.hppt</code></td>
+					<td>generated C++ module header (interface for C++)</td>
+			</tr>
+			<tr>
+					<td><code>*.cppt</code></td>
+					<td>generated C++ implementation (do not edit by hand)</td>
+			</tr>
+			<tr>
+					<td><code>*.a</code> / <code>*.so</code></td>
+					<td>library with the ordinary C++ ABI</td>
+			</tr>
+			<tr>
+					<td>application</td>
+					<td>final executable</td>
+			</tr>
+	</tbody>
+</table>
+<p>All modules belonging to one package are compiled as a single Translation Unit (C++ is generated as one <code>.cppt</code> file).
+An application or a library (all of its modules) is a Translation Unit as well.</p>
+<h2 id="module-interface">Module interface<a class="td-heading-self-link" href="#module-interface" aria-label="Heading self-link"></a></h2><p>The module interface is the set of identifiers available for use in other modules.
+The module interface is almost a complete analogue of a <code>.h</code>/<code>.hpp</code> file in C++, and it can be set explicitly in the header:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib {
+    f(x:Int32):Int32 := ...;      # declared here, defined in the file body
+    :Point ::= :Struct{ x:Int32 := _; };   # public type
+};
+</code></pre><ul>
+<li>If a module interface is declared, only the declarations from the block belong to it, and all other declarations of the file are private.</li>
+<li>A forward declaration of a function/variable must be defined in the current module.</li>
+<li>Inside the module interface you can declare namespaces and <strong>re-export</strong> with parentheses:
+<code>\lib(a, b);</code> — the owner&rsquo;s names become available for use.</li>
+<li>If no interface block is given, all top-level declarations of the module are exported.</li>
+</ul>
+<h2 id="visibility">Name visibility<a class="td-heading-self-link" href="#visibility" aria-label="Heading self-link"></a></h2><p>Name visibility can be controlled inside a module and a package.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Where</th>
+					<th>Visibility</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>file export / block <code>\path { ... };</code></td>
+					<td>visible to all consumers</td>
+			</tr>
+			<tr>
+					<td><code>_:: { ... }</code></td>
+					<td>protected: modules inside the package</td>
+			</tr>
+			<tr>
+					<td><code>__:: { ... }</code></td>
+					<td>private: only this module</td>
+			</tr>
+	</tbody>
+</table>
+<h2 id="import">Import<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">\file();              # import a file (parentheses are mandatory)
+\\group();            # import all .src in the group directory
+\\group\dir();        # import the dir directory
+\\\pkg();             # first-level groups and root files of a package
+\\\pkg\dir();         # a directory inside a package
+</code></pre><ul>
+<li>Import is <strong>positional</strong>: a name is available only after the import statement in the current scope.</li>
+<li>A cyclic dependency of files is a compilation error.</li>
+<li>A limited set of identifiers can be imported by <strong>mask</strong>, i.e. a filter of visible names can be set:
+<code>\lib(a, b*);</code> — where <code>?</code> is one character and <code>*</code> is any sequence of characters.
+An empty list imports all names.
+<ul>
+<li>Import is not transitive: imported names are not passed on automatically.</li>
+</ul>
+</li>
+</ul>
+<p>Example:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib();
+\\math\utils(box, *ring);
+</code></pre><h2 id="func-alias">Aliases<a class="td-heading-self-link" href="#func-alias" aria-label="Heading self-link"></a></h2><ul>
+<li>
+<p><strong>Name alias</strong> (<code>:-</code>) — a new name for an existing function or value:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\facade {
+    \lib(g);
+    f :- g;          # facade: the client calls f, the implementation stays with g
+};
+</code></pre></li>
+<li>
+<p><strong>Type alias</strong> (<code>::-</code>) — a second name of the same type (the same TypeId):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:A ::- :Int32;       # A — another name for Int32
+:B ::= :Int32;       # B — a new nominal type
+</code></pre></li>
+<li>
+<p><strong>Namespace alias</strong> (<code>a :- ns::;</code>) — shorthand for a namespace: <code>a::name</code>.</p>
+</li>
+<li>
+<p>A type alias creates no new entity in C++: the target name is used.</p>
+</li>
+</ul>
 
 </div>
 

@@ -20,28 +20,32 @@
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
 <title>Conditions and loops | TrustLang</title>
-<meta name="description" content="In TrustLang there is no if keyword: a condition is checked by a construct that in meaning corresponds to the mathematical “follows” — two dashes and an angle bracket --&gt;. The notation is easily combined into chains for checking several conditions of the “else if” kind. Below the construct is shown in both forms — the DSL macro and the base syntax (about the two notation forms see Macros and DSL):">
+<meta name="description" content="Base TrustLang syntax has no keywords. Condition and loop operators are written with a construct that matches the mathematical “implies” — two dashes and an angle bracket --&gt;. Below the construct is shown in both forms — as a DSL macro and in the base syntax (on the two notations see Macros and DSL):
+DSL macrosBase syntax if( condition1 ) { action1 } else if( condition2 ) action2 else { action_otherwise };[ condition1 ] --&gt; { action1 }, [ condition2 ] --&gt; action2, [ ... ] --&gt; { action_otherwise }; For all operators termination with ; is mandatory, including after the last block };.">
 <meta property="og:url" content="https://trust-lang.net/en/docs/operators/flow/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Conditions and loops">
-	<meta property="og:description" content="In TrustLang there is no if keyword: a condition is checked by a construct that in meaning corresponds to the mathematical “follows” — two dashes and an angle bracket --&gt;. The notation is easily combined into chains for checking several conditions of the “else if” kind. Below the construct is shown in both forms — the DSL macro and the base syntax (about the two notation forms see Macros and DSL):">
+	<meta property="og:description" content="Base TrustLang syntax has no keywords. Condition and loop operators are written with a construct that matches the mathematical “implies” — two dashes and an angle bracket --&gt;. Below the construct is shown in both forms — as a DSL macro and in the base syntax (on the two notations see Macros and DSL):
+DSL macrosBase syntax if( condition1 ) { action1 } else if( condition2 ) action2 else { action_otherwise };[ condition1 ] --&gt; { action1 }, [ condition2 ] --&gt; action2, [ ... ] --&gt; { action_otherwise }; For all operators termination with ; is mandatory, including after the last block };.">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-09-09T15:37:53+03:00">
+		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
 		<meta property="article:tag" content="Operators">
 		<meta property="article:tag" content="Control-Flow">
 
 	<meta itemprop="name" content="Conditions and loops">
-	<meta itemprop="description" content="In TrustLang there is no if keyword: a condition is checked by a construct that in meaning corresponds to the mathematical “follows” — two dashes and an angle bracket --&gt;. The notation is easily combined into chains for checking several conditions of the “else if” kind. Below the construct is shown in both forms — the DSL macro and the base syntax (about the two notation forms see Macros and DSL):">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="776">
+	<meta itemprop="description" content="Base TrustLang syntax has no keywords. Condition and loop operators are written with a construct that matches the mathematical “implies” — two dashes and an angle bracket --&gt;. Below the construct is shown in both forms — as a DSL macro and in the base syntax (on the two notations see Macros and DSL):
+DSL macrosBase syntax if( condition1 ) { action1 } else if( condition2 ) action2 else { action_otherwise };[ condition1 ] --&gt; { action1 }, [ condition2 ] --&gt; action2, [ ... ] --&gt; { action_otherwise }; For all operators termination with ; is mandatory, including after the last block };.">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="1174">
 	<meta itemprop="keywords" content="Operators,Control-Flow">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Conditions and loops">
-	<meta name="twitter:description" content="In TrustLang there is no if keyword: a condition is checked by a construct that in meaning corresponds to the mathematical “follows” — two dashes and an angle bracket --&gt;. The notation is easily combined into chains for checking several conditions of the “else if” kind. Below the construct is shown in both forms — the DSL macro and the base syntax (about the two notation forms see Macros and DSL):">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+	<meta name="twitter:description" content="Base TrustLang syntax has no keywords. Condition and loop operators are written with a construct that matches the mathematical “implies” — two dashes and an angle bracket --&gt;. Below the construct is shown in both forms — as a DSL macro and in the base syntax (on the two notations see Macros and DSL):
+DSL macrosBase syntax if( condition1 ) { action1 } else if( condition2 ) action2 else { action_otherwise };[ condition1 ] --&gt; { action1 }, [ condition2 ] --&gt; action2, [ ... ] --&gt; { action_otherwise }; For all operators termination with ; is mandatory, including after the last block };.">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -90,7 +94,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -114,7 +118,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -146,11 +150,19 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxnaming-li">
   <input type="checkbox" id="m-endocssyntaxnaming-check"/>
-  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming of objects</span></a></label>
+  <label for="m-endocssyntaxnaming-check"><a href="/en/docs/syntax/naming/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxnaming"><span class="">Naming objects</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxcomments-li">
+  <input type="checkbox" id="m-endocssyntaxcomments-check"/>
+  <label for="m-endocssyntaxcomments-check"><a href="/en/docs/syntax/comments/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxcomments"><span class="">Comments and documentation</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxmacros-li">
   <input type="checkbox" id="m-endocssyntaxmacros-check"/>
   <label for="m-endocssyntaxmacros-check"><a href="/en/docs/syntax/macros/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxmacros"><span class="">Macros and DSL</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxreflection-li">
+  <input type="checkbox" id="m-endocssyntaxreflection-check"/>
+  <label for="m-endocssyntaxreflection-check"><a href="/en/docs/syntax/reflection/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssyntaxreflection"><span class="">Compiler builtins and reflection</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssyntaxhierarchy-li">
   <input type="checkbox" id="m-endocssyntaxhierarchy-check"/>
@@ -181,19 +193,27 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesclass-li">
   <input type="checkbox" id="m-endocstypesclass-check"/>
-  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes</span></a></label>
+  <label for="m-endocstypesclass-check"><a href="/en/docs/types/class/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesclass"><span class="">Classes and structures</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesfuncs-li">
   <input type="checkbox" id="m-endocstypesfuncs-check"/>
   <label for="m-endocstypesfuncs-check"><a href="/en/docs/types/funcs/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesfuncs"><span class="">Functions</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesconstraints-li">
+  <input type="checkbox" id="m-endocstypesconstraints-check"/>
+  <label for="m-endocstypesconstraints-check"><a href="/en/docs/types/constraints/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesconstraints"><span class="">Type operations</span></a></label>
+  
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesnative-li">
   <input type="checkbox" id="m-endocstypesnative-check"/>
-  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types</span></a></label>
+  <label for="m-endocstypesnative-check"><a href="/en/docs/types/native/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesnative"><span class="">Native types and C&#43;&#43; integration</span></a></label>
   
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypescontainers-li">
-  <input type="checkbox" id="m-endocstypescontainers-check"/>
-  <label for="m-endocstypescontainers-check"><a href="/en/docs/types/containers/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypescontainers"><span class="">Ranges, arrays and tensors</span></a></label>
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
+  <input type="checkbox" id="m-endocstypesoptional-check"/>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
+  <input type="checkbox" id="m-endocstypesgenerics-check"/>
+  <label for="m-endocstypesgenerics-check"><a href="/en/docs/types/generics/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesgenerics"><span class="">Generic programming</span></a></label>
   
 </li>
   </ul>
@@ -204,7 +224,7 @@
   <ul class="ul-2 foldable">
     <li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorscreate-li">
   <input type="checkbox" id="m-endocsoperatorscreate-check"/>
-  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Creating objects and assignment</span></a></label>
+  <label for="m-endocsoperatorscreate-check"><a href="/en/docs/operators/create/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorscreate"><span class="">Object creation and assignment</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorsoperators-li">
   <input type="checkbox" id="m-endocsoperatorsoperators-check"/>
@@ -220,7 +240,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsoperatorserrors-li">
   <input type="checkbox" id="m-endocsoperatorserrors-check"/>
-  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, interrupts and error handling</span></a></label>
+  <label for="m-endocsoperatorserrors-check"><a href="/en/docs/operators/errors/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsoperatorserrors"><span class="">Return, throwing and handling exceptions</span></a></label>
   
 </li>
   </ul>
@@ -237,15 +257,15 @@
   <input type="checkbox" id="m-endocssafetystack_check-check"/>
   <label for="m-endocssafetystack_check-check"><a href="/en/docs/safety/stack_check/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetystack_check"><span class="">Stack overflow protection (stack check)</span></a></label>
   
+</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssafetydependent-li">
+  <input type="checkbox" id="m-endocssafetydependent-check"/>
+  <label for="m-endocssafetydependent-check"><a href="/en/docs/safety/dependent/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssafetydependent"><span class="">Pointer invalidation</span></a></label>
+  
 </li>
   </ul>
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocssandbox-li">
   <input type="checkbox" id="m-endocssandbox-check"/>
   <label for="m-endocssandbox-check"><a href="/en/docs/sandbox/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocssandbox"><span class="">Playground</span></a></label>
-  
-</li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocsstatus-li">
-  <input type="checkbox" id="m-endocsstatus-check"/>
-  <label for="m-endocsstatus-check"><a href="/en/docs/status/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocsstatus"><span class="">Status and plans</span></a></label>
   
 </li>
   </ul>
@@ -264,9 +284,13 @@
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#iterating-over-collections-foreach">Iterating over collections (foreach)</a></li>
-    <li><a href="#pattern-matching-match">Pattern matching (match)</a></li>
-    <li><a href="#overriding-the-comparison-function-attribute-matcherfn">Overriding the comparison function (attribute <code>@[matcher(&#34;fn&#34;)]</code>)</a></li>
+    <li><a href="#iif">Conditional expression <code>iif</code> (a replacement for the ternary <code>?:</code>)</a></li>
+    <li><a href="#if-constexpr">Compile-time branch (<code>if constexpr</code>)</a></li>
+    <li><a href="#if-consteval">Compile-time branch by EVALUATION TIME (<code>if consteval</code>)</a></li>
+    <li><a href="#local-init">Local declarations in a condition</a></li>
+    <li><a href="#foreach">Collection iteration (foreach)</a></li>
+    <li><a href="#match">Pattern matching (match)</a></li>
+    <li><a href="#matcher">Overriding the comparison function (attribute <code>@[matcher(&#34;fn&#34;)@]</code>)</a></li>
   </ul>
 </nav>
       </div>
@@ -277,17 +301,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/ai/" data-taxonomy-term="ai"><span class="taxonomy-label">Ai</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/assign/" data-taxonomy-term="assign"><span class="taxonomy-label">Assign</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/c&#43;&#43;/" data-taxonomy-term="c&#43;&#43;"><span class="taxonomy-label">C&#43;&#43;</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/collections/" data-taxonomy-term="collections"><span class="taxonomy-label">Collections</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comments/" data-taxonomy-term="comments"><span class="taxonomy-label">Comments</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/comparison/" data-taxonomy-term="comparison"><span class="taxonomy-label">Comparison</span><span class="taxonomy-count">6</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/compiler/" data-taxonomy-term="compiler"><span class="taxonomy-label">Compiler</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dsl/" data-taxonomy-term="dsl"><span class="taxonomy-label">Dsl</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/economy/" data-taxonomy-term="economy"><span class="taxonomy-label">Economy</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/errors/" data-taxonomy-term="errors"><span class="taxonomy-label">Errors</span><span class="taxonomy-count">2</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/generics/" data-taxonomy-term="generics"><span class="taxonomy-label">Generics</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/getting-started/" data-taxonomy-term="getting-started"><span class="taxonomy-label">Getting-Started</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/language-design/" data-taxonomy-term="language-design"><span class="taxonomy-label">Language-Design</span><span class="taxonomy-count">13</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/macros/" data-taxonomy-term="macros"><span class="taxonomy-label">Macros</span><span class="taxonomy-count">2</span></a></li>
@@ -296,10 +323,12 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/modules/" data-taxonomy-term="modules"><span class="taxonomy-label">Modules</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/namespaces/" data-taxonomy-term="namespaces"><span class="taxonomy-label">Namespaces</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/naming/" data-taxonomy-term="naming"><span class="taxonomy-label">Naming</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/native/" data-taxonomy-term="native"><span class="taxonomy-label">Native</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/numbers/" data-taxonomy-term="numbers"><span class="taxonomy-label">Numbers</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/oop/" data-taxonomy-term="oop"><span class="taxonomy-label">Oop</span><span class="taxonomy-count">3</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">6</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/operators/" data-taxonomy-term="operators"><span class="taxonomy-label">Operators</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/optional/" data-taxonomy-term="optional"><span class="taxonomy-label">Optional</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/overview/" data-taxonomy-term="overview"><span class="taxonomy-label">Overview</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/parser/" data-taxonomy-term="parser"><span class="taxonomy-label">Parser</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/playground/" data-taxonomy-term="playground"><span class="taxonomy-label">Playground</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/programming/" data-taxonomy-term="programming"><span class="taxonomy-label">Programming</span><span class="taxonomy-count">7</span></a></li>
@@ -307,19 +336,20 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/python/" data-taxonomy-term="python"><span class="taxonomy-label">Python</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/raii/" data-taxonomy-term="raii"><span class="taxonomy-label">Raii</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">6</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">2</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">14</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">9</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">10</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">4</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
     </div>
   
@@ -327,15 +357,6 @@
           </aside>
           <main class="col-12 col-md-9 col-xl-8 ps-md-5" role="main">
             
-
-<div class="pageinfo pageinfo-primary" role="note">
-  <p><strong>The site sections are under development.</strong></p>
-  <p>The materials may be incomplete or contain errors.
-  The site content will be synchronized with the implementation in the next release,
-  while the current version (0.6.0) is intended for syntax prototyping and for creating the <a href="/en/playground/">playground</a>.</p>
-</div>
-
-
 
             
   
@@ -363,42 +384,44 @@
 </div>
 
   </header>
-	<p>In <em>TrustLang</em> there is no <code>if</code> keyword: a condition is checked by a construct that in meaning corresponds to
-the mathematical &ldquo;follows&rdquo; — two dashes and an angle bracket <code>--&gt;</code>. The notation is easily combined into chains for
-checking several conditions of the &ldquo;else if&rdquo; kind. Below the construct is shown in both forms — the DSL macro
-and the base syntax (about the two notation forms see <a href="/en/docs/syntax/macros/">Macros and DSL</a>):</p>
+	<p>Base <em>TrustLang</em> syntax has no keywords. Condition and loop operators are written with a construct
+that matches the mathematical &ldquo;implies&rdquo; — two dashes and an angle bracket <code>--&gt;</code>.
+Below the construct is shown in both forms — as a DSL macro and in the base syntax (on the two notations see <a href="/en/docs/syntax/macros/">Macros and DSL</a>):</p>
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>@if( condition1 ) {
+<tr><td><pre><code>if( condition1 ) {
     action1
-} @elif( condition2 ) action2
-@else {
+} else if( condition2 ) action2
+else {
     action_otherwise
 };</code></pre></td><td><pre><code>[ condition1 ] --&gt; { action1 },
 [ condition2 ] --&gt; action2,
 [ ... ] --&gt; { action_otherwise };
 </code></pre></td></tr>
 </table>
-<p>To write loops, the operator <code>&lt;-&gt;</code> is used (in the base notation) or the macros <code>@while</code>/<code>@dowhile</code>
-(in DSL). The condition is written in square brackets; depending on the relative position of the condition and the
-body, a loop can be a precondition loop (<code>while</code>) or a postcondition loop (<code>do while</code>). Equivalent forms:</p>
+<p>For all operators <strong>termination with <code>;</code></strong> is mandatory, including after the last block <code>};</code>.</p>
+<p><strong>A condition must be a logical value</strong> or have an explicit notation with a DECLARED conversion to <code>Bool()</code>.
+<strong><code>Optional</code> is not an implicit logical value:</strong> a bare <code>if (opt)</code> is a compilation error, and the presence check must be done EXPLICITLY — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> or <code>if (:Bool(opt))</code>.</p>
+<p>Loops use the <code>&lt;-&gt;</code> operator (in the base notation) or the macros <code>while</code>/<code>dowhile</code>
+(in DSL). The condition is likewise written in square brackets, and depending on the relative placement of the condition and
+the body the loop can be written with a precondition (<code>while</code>) or with a postcondition (<code>do while</code>). Equivalent forms:</p>
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>@while( cond ) {
+<tr><td><pre><code>while( cond ) {
     loop body
 };</code></pre></td><td><pre><code>[ cond ] &lt;-&gt; {
     loop body
 };</code></pre></td></tr>
 <tr><td><pre><code>{
     loop body
-} @dowhile( cond );   # postcondition</code></pre>
+} dowhile( cond );   # postcondition</code></pre>
 </td><td><pre><code>{
     loop body
 } &lt;-&gt; [ cond ];   # postcondition</code></pre></td></tr>
-<tr><td><pre><code>@while( cond ) {
+<tr><td><pre><code>while( cond ) {
     ...
-} @else {
-    ...    # if cond == false at entry
+} else {
+    ...    # if cond == false on entry
 };</code></pre></td><td><pre><code>[ cond ] &lt;-&gt; {
     ...
 }, [ ... ] --&gt; {
@@ -406,71 +429,120 @@ body, a loop can be a precondition loop (<code>while</code>) or a postcondition 
 };
 </code></pre></td></tr>
 </table>
-<p>The precondition loop (<code>while</code>) supports an <code>else</code> branch, which is executed if the loop entry condition
-was never fulfilled.</p>
-<blockquote>
-<p><strong>Note:</strong> this differs from the analogous construct in Python, where the <code>else</code> section is always executed,
-except when the loop is interrupted by <code>break</code>.</p>
-</blockquote>
-<h2 id="iterating-over-collections-foreach">Iterating over collections (foreach)<a class="td-heading-self-link" href="#iterating-over-collections-foreach" aria-label="Heading self-link"></a></h2><p>The <code>foreach</code> loop has no separate DSL keyword — it is implemented by a loop with element destructuring and
-mutation of the source (the list expansion operator). An example of summing the elements of a dictionary:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#000">summa</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#204a87">dict</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">4</span><span style="color:#000;font-weight:bold">,</span><span style="color:#0000cf;font-weight:bold">5</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span> <span style="color:#204a87">dict</span> <span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">&lt;-&gt;</span> <span style="color:#000;font-weight:bold">{</span>          <span style="color:#8f5902;font-style:italic"># loop condition — while there is data in dict</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># unpacking: the first element goes to item, the suffix dict... — the rest</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">item</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#204a87">dict</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#204a87">dict</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">summa</span> <span style="color:#ce5c00;font-weight:bold">+=</span> <span style="color:#000">item</span><span style="color:#000;font-weight:bold">;</span>      <span style="color:#8f5902;font-style:italic"># accumulating the sum</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><h2 id="pattern-matching-match">Pattern matching (match)<a class="td-heading-self-link" href="#pattern-matching-match" aria-label="Heading self-link"></a></h2><p>The expression evaluation operator (<code>match</code>) is an approximate analog of the <em>switch</em>/<em>match</em> operators in other
-languages. It is specified by the construct <code>[ expression ] ==&gt; { ... }</code> (base syntax) or the macro <code>@match</code>
-(DSL), whose body lists condition branches. Equivalent forms:</p>
+<p>A loop with a precondition (<code>while</code>) supports an <code>else</code> branch, which runs if the loop entry condition was never satisfied.</p>
+<p><strong>Note:</strong> this behaviour differs from the similar construct in Python, where the <code>else</code> section always runs except when the loop is exited by <code>break</code>.</p>
+<h2 id="iif">Conditional expression <code>iif</code> (a replacement for the ternary <code>?:</code>)<a class="td-heading-self-link" href="#iif" aria-label="Heading self-link"></a></h2><p>To choose one of two values in an expression, use the macro <code>iif(cond, if_true, if_false)</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">y : Int32 := iif(x &gt; 0, 10, 20);
+</code></pre><p>The branches are evaluated <strong>lazily</strong>: in C++ this is <code>cond ? if_true : if_false</code>, so side effects of the unchosen branch do not happen.</p>
+<h2 id="if-constexpr">Compile-time branch (<code>if constexpr</code>)<a class="td-heading-self-link" href="#if-constexpr" aria-label="Heading self-link"></a></h2><p>The <code>@[comptime@]</code> attribute before the <code>--&gt;</code> marker marks a branch computable at compile time:
+the condition must be constant, and C++ emits <code>if constexpr (...)</code>.
+You can also use the C++-familiar form with the keyword <strong><code>constexpr</code></strong>:</p>
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>@match( $var ) ==&gt; {
-    @case( 1 ) { code };
-    @case( 1, 2 ) { code };
-    @default { code default };
-};</code></pre></td><td><pre><code>[ $var ] ==&gt; {
+<tr><td><pre><code> if constexpr (cond) {
+    ...;
+} else if constexpr (cond) {
+    ...;
+};</code></pre></td><td><pre><code>[ true ] @[comptime@] --&gt; {
+    ...;
+}, [ ... ] --&gt; {
+    ...;
+};
+</code></pre></td></tr>
+</table>
+<h2 id="if-consteval">Compile-time branch by EVALUATION TIME (<code>if consteval</code>)<a class="td-heading-self-link" href="#if-consteval" aria-label="Heading self-link"></a></h2><p>A condition branch that runs only when the current evaluation happens during compilation (C++ <code>if consteval</code>)
+is written with the &ldquo;no condition&rdquo; marker <code>_</code> and the same <code>comptime</code> attribute and is allowed only inside a function:</p>
+<table>
+<tr><th>DSL macros</th><th>Base syntax</th></tr>
+<tr><td><pre><code>
+if consteval {
+    fast();
+} else {
+    generic();
+};
+</code></pre></td><td><pre><code>
+[ _ ] @[comptime@] --&gt; {
+    fast();
+}, [ ... ] --&gt; {
+    generic();
+};
+</code></pre></td></tr>
+</table>
+<h2 id="local-init">Local declarations in a condition<a class="td-heading-self-link" href="#local-init" aria-label="Heading self-link"></a></h2><p>In the condition parentheses, before the final condition, local declarations in C++ style
+<code>if (init; cond)</code> can be given; the declared variable is visible in the condition and in the body of the statement (as in C++:
+in <code>if</code> — also in the nested <code>else</code> chain; in <code>while</code> — also in <code>else</code>; in <code>match</code> — in all branches):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">[ loc := value(); loc ] --&gt; { ... };     # if
+[ loc := next(); loc ] &lt;-&gt; { ... };      # while (precondition)
+[ loc := parse(); loc ] == { ... };      # match
+</code></pre><p>Only the <code>:=</code> declaration is allowed (the type is inferred; an explicit type is set by the initializer:
+<code>:Int32(expr)</code> or a literal <code>5:Int32</code>). Several declarations are separated by <code>;</code>
+(<code>if(a := 1; b := 2; a &lt; b)</code>) — this is a TrustLang extension over C++, where the init-statement is
+one statement.</p>
+<h2 id="foreach">Collection iteration (foreach)<a class="td-heading-self-link" href="#foreach" aria-label="Heading self-link"></a></h2><p>There is no separate <code>foreach</code> loop in DSL. It is implemented by a loop with element destructuring and
+source modification (the list unpack operator). Example of summing dictionary elements:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">summa := 0;
+dict := (1,2,3,4,5,);
+while( dict ){          # loop condition — while dict has data
+    # unpack: the first element goes to item, the dict... suffix — the rest
+    item, dict... := ... dict;
+    summa += item;      # accumulate the sum
+};
+</code></pre><h2 id="match">Pattern matching (match)<a class="td-heading-self-link" href="#match" aria-label="Heading self-link"></a></h2><p>The expression evaluation operator (<code>match</code>) is a rough analogue of <em>switch</em>/<em>match</em> operators in other
+languages. It is written as the construct <code>[ expression ] OP { ... }</code> (base syntax) or the <code>match</code> macro
+(DSL), whose body lists condition branches. <code>OP</code> is one of the comparison/check operators:
+<code>==</code>, <code>===</code>, <code>~</code>, <code>~~</code>, <code>~~~</code>, <code>&lt;~</code>, <code>&lt;~~</code>. Equivalent forms:</p>
+<table>
+<tr><th>DSL macros</th><th>Base syntax</th></tr>
+<tr><td><pre><code>match( $var ) == {
+    case( 1 ) { code };
+    case( 1, 2 ) { code };
+    default { code default };
+};</code></pre></td><td><pre><code>[ $var ] == {
     [1] --&gt; { code };             # $var == 1
     [1, 2] --&gt; { code };          # ($var == 1 || $var == 2)
     [...] --&gt; { code default };   # otherwise
-};</code></pre></td></tr>
+};
+</code></pre></td></tr>
 </table>
-<p>Although the operator looks externally like pattern matching, in essence it is a short notation
-of a multiple comparison operator: any comparison operator can be used as the evaluation operator:</p>
+<p>Although the operator looks like pattern matching, in fact it is shorthand for a
+multiple comparison operator: any operators that are valid in expressions can be used as the evaluation operator:</p>
 <ul>
-<li><code>==&gt;</code> — equality with type casting;</li>
-<li><code>===&gt;</code> — exact equality;</li>
-<li><code>~&gt;</code> — type check (class name);</li>
-<li><code>~~&gt;</code> — duck typing;</li>
-<li><code>~~~&gt;</code> — strict duck typing.</li>
+<li><code>==</code> — equality with type conversion;</li>
+<li><code>===</code> — exact equality;</li>
+<li><code>~</code> — type check (nominal: the given type or its descendant);</li>
+<li><code>~~</code> — fields: the value has all fields of the pattern type (field types exact);</li>
+<li><code>~~~</code> — fields: the value has exactly the fields of the pattern type;</li>
+<li><code>&lt;~</code> — interface: the value has all public methods of the pattern class;</li>
+<li><code>&lt;~~</code> — interface: the value has exactly those methods (exact signatures).</li>
 </ul>
-<p>If duck typing is used as the comparison operator, the evaluation turns into classic
-pattern matching by fields (the example is given in the <code>@match</code> form):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">value</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;2&#39;</span><span style="color:#000;font-weight:bold">,);</span>
-</span></span><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@match</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#a40000">$</span><span style="color:#000">value</span> <span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">~~&gt;</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">((</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,),</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">,))</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span> <span style="color:#8f5902;font-style:italic"># the field f2 is absent or is a number</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">((</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#34;&#34;</span><span style="color:#000;font-weight:bold">,),</span> <span style="color:#000;font-weight:bold">(</span><span style="color:#000">f1</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#000">_</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">f2</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;&#39;</span><span style="color:#000;font-weight:bold">,))</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span> <span style="color:#8f5902;font-style:italic"># the field f2 is a string</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@default</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><h2 id="overriding-the-comparison-function-attribute-matcherfn">Overriding the comparison function (attribute <code>@[matcher(&quot;fn&quot;)]</code>)<a class="td-heading-self-link" href="#overriding-the-comparison-function-attribute-matcherfn" aria-label="Heading self-link"></a></h2><p>If value comparison does not reduce to <code>==</code> (for example, matching a string against a regular expression),
-the comparison function of <code>match</code> can be overridden with the attribute <code>@[matcher(&quot;fn&quot;)]</code>, where <code>fn</code> is a
-previously declared predicate function with the signature <code>bool fn(T_value, T_pattern)</code>. In each branch, instead of the
-comparison <code>(value == pattern)</code>, the predicate <code>fn(value, pattern)</code> is called; the checked expression (scrutinee)
-is evaluated once into a temporary variable. With a given matcher, the branches are always generated as an
-<code>if/else</code> chain (the <code>switch</code> operator is not applicable — the pattern is not required to be a constant).</p>
-<p>The attribute is placed between the value and the operator (in the &ldquo;raw&rdquo; form, since the <code>@match</code> macro requires the operator
-immediately after itself):</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#5c35cc;font-weight:bold">@func</span> <span style="color:#000">matches_regex</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">value</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">pattern</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">StrChar</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Bool</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#a40000">$</span><span style="color:#000">s</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#4e9a06">&#39;foobar&#39;</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">[</span> <span style="color:#a40000">$</span><span style="color:#000">s</span> <span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#000;font-weight:bold">[</span><span style="color:#000">matcher</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#34;matches_regex&#34;</span><span style="color:#000;font-weight:bold">)</span><span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#000;font-weight:bold">]</span> <span style="color:#ce5c00;font-weight:bold">==&gt;</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;^foo&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@case</span><span style="color:#000;font-weight:bold">(</span><span style="color:#4e9a06">&#39;bar$&#39;</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#4e9a06">&#39;baz&#39;</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@default</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>The semantics verifies that <code>fn</code> is a declared predicate function with exactly two parameters and a boolean
-(Bool) return. The <code>@[matcher]</code> attribute is incompatible with matching by type (<code>~&gt;</code>/<code>~~&gt;</code>/<code>~~~&gt;</code>).</p>
+<p>Type-check operator branches are matched by the value TYPE, not by value:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">d := :Dog;
+match( d ) ~ {
+    case(:Animal) { ... };   # d: Dog() -&gt; Dog is a descendant of Animal
+    default { ... };
+};
+match( d ) ~~ {
+    case(:Animal) { ... };   # Dog has all fields of Animal (field types exact)
+    case(:Dog) { ... };      # exactly the fields of Dog: for `~~~`
+    default { ... };
+};
+</code></pre><p>Type comparison operators are described <a href="/en/docs/types/constraints/">in the type system</a>.</p>
+<h2 id="matcher">Overriding the comparison function (attribute <code>@[matcher(&quot;fn&quot;)@]</code>)<a class="td-heading-self-link" href="#matcher" aria-label="Heading self-link"></a></h2><p>If comparison by value does not boil down to <code>==</code> (for example, matching a string against a regular expression),
+the <code>match</code> comparison function can be overridden with the attribute <code>@[matcher(&quot;fn&quot;)@]</code>, where <code>fn</code> is a previously
+declared predicate function with the signature <code>bool fn(T_value, T_pattern)</code>. In each branch, instead of the comparison
+<code>(value == pattern)</code> the predicate <code>fn(value, pattern)</code> is called; the scrutinee expression
+is computed once into a temporary variable. With a matcher, branches are always generated as an
+<code>if/else</code> chain (<code>switch</code> is not applicable — the pattern need not be a constant).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">
+func matches_regex(value():StrChar, pattern:StrChar):Bool { ... };
 
+$s := &#34;foobar&#34;;
+match( $s ) @[matcher(&#34;matches_regex&#34;)@] == {
+    case(&#34;^foo&#34;) { ... };
+    case(&#34;bar$&#34;, &#34;baz&#34;) { ... };
+    default { ... };
+};
+</code></pre>
 	
 </div>
 

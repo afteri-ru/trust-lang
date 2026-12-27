@@ -35,8 +35,8 @@
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Philosophy of programming">
 	<meta name="twitter:description" content="TrustLang site">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -85,7 +85,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -470,21 +470,21 @@ excludes duplicate files from the count (compares their hash sums), and also out
 an approximate cost estimate of developing the analyzed project and other characteristics.</p>
 <p>I was initially interested in the volume of sources in C/C++ and maybe also in Assembly, if there turned out to be quite a lot of such files.
 But after starting work I was very glad that I did not reinvent the wheel, but took a ready-made tool,
-since it separately counted the statistics of the source files of the Yacc/Bison syntax analyzer (.y),
+since it separately counted the statistics of the source files of the Yacc/Bison syntax compiler (.y),
 which determines the actual complexity of the parser (read: the complexity of the syntax of the programming language).</p>
-<p>I took the old gcc sources from <a href="https://gcc.gnu.org/mirrors.html">https://gcc.gnu.org/mirrors.html</a>, but before running the analyzer I deleted the directories of other compilers (ada, fortran, java, etc.),
+<p>I took the old gcc sources from <a href="https://gcc.gnu.org/mirrors.html">https://gcc.gnu.org/mirrors.html</a>, but before running the compiler I deleted the directories of other compilers (ada, fortran, java, etc.),
 so that they would not get into the final statistics.</p>
 <h2 id="results-in-parrots">Results in &ldquo;parrots&rdquo;<a class="td-heading-self-link" href="#results-in-parrots" aria-label="Heading self-link"></a></h2><p><img src="/en/blog/programming/complex-prog/graph1.jpeg" alt=""></p>
 <p><strong>Final statistics</strong></p>
 <p><img src="/en/blog/programming/complex-prog/graph2.png" alt=""></p>
-<p><strong>Volume of the Yacc/Bison syntax analyzer code</strong></p>
+<p><strong>Volume of the Yacc/Bison syntax compiler code</strong></p>
 <p><img src="/en/blog/programming/complex-prog/graph3.jpeg" alt=""></p>
 <p><strong>Volume of the overall GCC code base (for the C and C++ languages only)</strong></p>
-<h2 id="conclusions">Conclusions<a class="td-heading-self-link" href="#conclusions" aria-label="Heading self-link"></a></h2><p>Unfortunately, the Yacc/Bison syntax analyzer was used only up to version 3, and after that its use came to naught.
+<h2 id="conclusions">Conclusions<a class="td-heading-self-link" href="#conclusions" aria-label="Heading self-link"></a></h2><p>Unfortunately, the Yacc/Bison syntax compiler was used only up to version 3, and after that its use came to naught.
 Therefore one can evaluate the complexity of the C/C++ syntax with the help of the volume of the parser code only approximately up to 1996-98,
 after which it began to be gradually removed, i.e. over a little less than ten years.
-But even over this period the volume of the code base of the syntax analyzer grew twofold, which approximately corresponds in time to the implementation of the C99 standard.</p>
-<p>But even if we do not take into account the code of the syntax analyzer, the volume of the overall code base also correlates with the introduction of new C++ standards: C99, C11 and C14.</p>
+But even over this period the volume of the code base of the syntax compiler grew twofold, which approximately corresponds in time to the implementation of the C99 standard.</p>
+<p>But even if we do not take into account the code of the syntax compiler, the volume of the overall code base also correlates with the introduction of new C++ standards: C99, C11 and C14.</p>
 <p>The graph does not show a pronounced peak for C+17 and subsequent versions, but I assume
 that with the current volume of the code base (more than 4 million lines of C and C++ code alone), the few thousand lines
 needed to support the syntactic constructs of the new standards are simply unnoticeable.</p>

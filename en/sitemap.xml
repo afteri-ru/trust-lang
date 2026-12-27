@@ -3,7 +3,7 @@
   xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://trust-lang.net/en/docs/types/concept/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -16,7 +16,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/types/numbers/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -29,7 +29,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/types/strings/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -42,7 +42,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/types/dicts/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -55,7 +55,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/types/class/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -68,7 +68,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/types/funcs/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -80,8 +80,21 @@
                 href="https://trust-lang.net/ru/docs/types/funcs/"
                 />
   </url><url>
+    <loc>https://trust-lang.net/en/docs/types/constraints/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/docs/types/constraints/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/docs/types/constraints/"
+                />
+  </url><url>
     <loc>https://trust-lang.net/en/docs/types/native/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -94,7 +107,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -107,7 +120,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/syntax/concept/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -120,7 +133,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/operators/create/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -145,17 +158,17 @@
                 href="https://trust-lang.net/ru/blog/theory/"
                 />
   </url><url>
-    <loc>https://trust-lang.net/en/docs/types/containers/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <loc>https://trust-lang.net/en/docs/types/optional/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
-                href="https://trust-lang.net/en/docs/types/containers/"
+                href="https://trust-lang.net/en/docs/types/optional/"
                 />
     <xhtml:link
                 rel="alternate"
                 hreflang="ru"
-                href="https://trust-lang.net/ru/docs/types/containers/"
+                href="https://trust-lang.net/ru/docs/types/optional/"
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/syntax/</loc>
@@ -185,7 +198,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/syntax/naming/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -198,7 +211,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/operators/operators/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -223,6 +236,19 @@
                 href="https://trust-lang.net/ru/blog/language-design/"
                 />
   </url><url>
+    <loc>https://trust-lang.net/en/docs/syntax/comments/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/docs/syntax/comments/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/docs/syntax/comments/"
+                />
+  </url><url>
     <loc>https://trust-lang.net/en/playground/</loc>
     <lastmod>2026-08-21T10:20:00+03:00</lastmod>
     <xhtml:link
@@ -237,7 +263,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/operators/flow/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -250,7 +276,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/types/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -276,7 +302,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/syntax/macros/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -288,8 +314,21 @@
                 href="https://trust-lang.net/ru/docs/syntax/macros/"
                 />
   </url><url>
+    <loc>https://trust-lang.net/en/docs/syntax/reflection/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/docs/syntax/reflection/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/docs/syntax/reflection/"
+                />
+  </url><url>
     <loc>https://trust-lang.net/en/docs/syntax/hierarchy/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -315,7 +354,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/operators/with/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -328,7 +367,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/operators/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -341,7 +380,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/safety/memory/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -353,8 +392,21 @@
                 href="https://trust-lang.net/ru/docs/safety/memory/"
                 />
   </url><url>
+    <loc>https://trust-lang.net/en/docs/types/generics/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/docs/types/generics/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/docs/types/generics/"
+                />
+  </url><url>
     <loc>https://trust-lang.net/en/docs/safety/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -367,7 +419,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/sandbox/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -380,7 +432,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/operators/errors/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -419,7 +471,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/docs/safety/stack_check/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -444,6 +496,19 @@
                 href="https://trust-lang.net/ru/blog/ai/"
                 />
   </url><url>
+    <loc>https://trust-lang.net/en/docs/safety/dependent/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/docs/safety/dependent/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/docs/safety/dependent/"
+                />
+  </url><url>
     <loc>https://trust-lang.net/en/blog/releases/</loc>
     <lastmod>2026-09-09T15:37:53+03:00</lastmod>
     <xhtml:link
@@ -457,21 +522,8 @@
                 href="https://trust-lang.net/ru/blog/releases/"
                 />
   </url><url>
-    <loc>https://trust-lang.net/en/docs/status/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
-    <xhtml:link
-                rel="alternate"
-                hreflang="en"
-                href="https://trust-lang.net/en/docs/status/"
-                />
-    <xhtml:link
-                rel="alternate"
-                hreflang="ru"
-                href="https://trust-lang.net/ru/docs/status/"
-                />
-  </url><url>
     <loc>https://trust-lang.net/en/tags/release/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -484,7 +536,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -497,7 +549,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/trust-lang/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -507,6 +559,19 @@
                 rel="alternate"
                 hreflang="ru"
                 href="https://trust-lang.net/ru/tags/trust-lang/"
+                />
+  </url><url>
+    <loc>https://trust-lang.net/en/blog/releases/v0.7.0/</loc>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/blog/releases/v0.7.0/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/blog/releases/v0.7.0/"
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/releases/v0.6.0/</loc>
@@ -523,7 +588,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/language-design/expression-statement/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -536,7 +601,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/parser/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -549,7 +614,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/programming-languages/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -562,7 +627,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/semantics/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -575,7 +640,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/syntax/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -588,7 +653,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/ai/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -601,7 +666,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/c&#43;&#43;/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -614,7 +679,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/comparison/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -627,7 +692,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/python/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -640,7 +705,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/rust/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -653,7 +718,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/comparison/cpp-rust-vs-python/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -666,7 +731,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/programming/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -705,7 +770,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/compiler/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -718,7 +783,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/memory-safety/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -757,7 +822,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/security/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -796,7 +861,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/comparison/generics/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -809,7 +874,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/generics/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -822,7 +887,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/safety/stack-overflow/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -835,7 +900,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/runtime/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -848,7 +913,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/verification/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -861,7 +926,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/development/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -887,7 +952,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/errors/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -913,7 +978,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/safety/language-guarantees/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -952,7 +1017,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/language-design/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -978,7 +1043,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/control-flow/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1004,7 +1069,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/releases/v0.4.0/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1017,7 +1082,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/implementation/parser-nuances/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1030,7 +1095,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/dsl/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1043,7 +1108,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/implementation/dsl-with-macros/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1056,7 +1121,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/macros/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1069,7 +1134,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/releases/v0.3.0/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1082,7 +1147,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/releases/v0.2.0/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-10-13T20:55:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1095,7 +1160,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/releases/v0.1.0/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1108,7 +1173,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/language-design/trust-lang/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1147,7 +1212,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/overview/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1160,7 +1225,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/programming/complex-prog/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1199,7 +1264,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/blog/language-design/inter-prog/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-24T01:32:48+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1212,7 +1277,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/assign/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1237,7 +1302,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/collections/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1249,8 +1314,21 @@
                 href="https://trust-lang.net/ru/tags/collections/"
                 />
   </url><url>
+    <loc>https://trust-lang.net/en/tags/comments/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/tags/comments/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/tags/comments/"
+                />
+  </url><url>
     <loc>https://trust-lang.net/en/tags/concurrency/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1263,7 +1341,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/context/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1275,8 +1353,34 @@
                 href="https://trust-lang.net/ru/tags/context/"
                 />
   </url><url>
+    <loc>https://trust-lang.net/en/tags/dependent/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/tags/dependent/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/tags/dependent/"
+                />
+  </url><url>
+    <loc>https://trust-lang.net/en/tags/documentation/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/tags/documentation/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/tags/documentation/"
+                />
+  </url><url>
     <loc>https://trust-lang.net/en/tags/getting-started/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1289,7 +1393,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/memory/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1302,7 +1406,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/modules/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1315,7 +1419,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/namespaces/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1328,7 +1432,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/naming/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1340,8 +1444,21 @@
                 href="https://trust-lang.net/ru/tags/naming/"
                 />
   </url><url>
+    <loc>https://trust-lang.net/en/tags/native/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/tags/native/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/tags/native/"
+                />
+  </url><url>
     <loc>https://trust-lang.net/en/tags/numbers/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1354,7 +1471,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/oop/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1367,7 +1484,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/operators/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1379,8 +1496,21 @@
                 href="https://trust-lang.net/ru/tags/operators/"
                 />
   </url><url>
+    <loc>https://trust-lang.net/en/tags/optional/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/tags/optional/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/tags/optional/"
+                />
+  </url><url>
     <loc>https://trust-lang.net/en/tags/playground/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1393,7 +1523,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/raii/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1406,7 +1536,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/recursion/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1419,7 +1549,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/references/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1431,8 +1561,21 @@
                 href="https://trust-lang.net/ru/tags/references/"
                 />
   </url><url>
+    <loc>https://trust-lang.net/en/tags/reflection/</loc>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://trust-lang.net/en/tags/reflection/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="ru"
+                href="https://trust-lang.net/ru/tags/reflection/"
+                />
+  </url><url>
     <loc>https://trust-lang.net/en/tags/safety/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1458,7 +1601,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/stack-check/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1471,7 +1614,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"
@@ -1484,7 +1627,7 @@
                 />
   </url><url>
     <loc>https://trust-lang.net/en/tags/types/</loc>
-    <lastmod>2026-09-09T15:37:53+03:00</lastmod>
+    <lastmod>2026-12-27T10:56:49+03:00</lastmod>
     <xhtml:link
                 rel="alternate"
                 hreflang="en"

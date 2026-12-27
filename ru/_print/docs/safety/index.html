@@ -30,14 +30,14 @@
 
 	<meta itemprop="name" content="Гарантии и безопасность">
 	<meta itemprop="description" content="Свод фич TrustLang, отвечающих за безопасность и качество кода">
-	<meta itemprop="dateModified" content="2026-09-09T15:37:53+03:00">
-	<meta itemprop="wordCount" content="247">
+	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
+	<meta itemprop="wordCount" content="300">
 	<meta itemprop="keywords" content="Trust-Lang,Safety,Verification,Memory">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Гарантии и безопасность">
 	<meta name="twitter:description" content="Свод фич TrustLang, отвечающих за безопасность и качество кода">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -62,7 +62,7 @@
         <a class="nav-link active" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link" href="/ru/blog/"><span>Статьи</span></a>
@@ -86,7 +86,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -146,6 +146,14 @@
 
     
   
+    
+    
+	
+<li>3: <a href="#pg-9e12da3b5ac47d5248c3098b48ce6947">Инвалидация указателей</a></li>
+
+
+    
+  
 
     </ul>
 
@@ -154,10 +162,17 @@
       <p>Раздел объединяет возможности <em>TrustLang</em>, которые отвечают за <strong>безопасность и качество</strong>
 программ: безопасное управление памятью, защиту от гонок данных, контроль корректности на этапе
 компиляции и формальную верификацию.</p>
+<blockquote>
+<p><strong>Безопасность — обязательное требование, а не опция.</strong> Принцип C++ «нет накладных расходов за то,
+что не используется» <strong>не применяется</strong> к безопасности/надёжности: гарантии и проверки нельзя
+отключать ради удобства или производительности. Ослабление требований допустимо <strong>только при
+доказанной безопасности</strong> кода (SMT-доказательство, проверенный контракт/инвариант); иначе действует
+полный набор гарантий, а проверки сохраняются как наблюдаемые операции и не устраняются оптимизатором.</p>
+</blockquote>
 <p>Каждая возможность описана подробно <strong>ровно в одном месте</strong> (страница-источник) и лишь
 упоминается здесь с выжимкой и ссылкой. Подробные перечни опций/диагностик не дублируются —
-их источник в справке инструмента (<code>trust --help</code>, <code>trust -Whelp</code>, LSP-ховеры).</p>
-<h2 id="возможности-раздела">Возможности раздела<a class="td-heading-self-link" href="#%d0%b2%d0%be%d0%b7%d0%bc%d0%be%d0%b6%d0%bd%d0%be%d1%81%d1%82%d0%b8-%d1%80%d0%b0%d0%b7%d0%b4%d0%b5%d0%bb%d0%b0" aria-label="Heading self-link"></a></h2><table>
+их источник в справке инструмента (<code>trustc --help</code>, <code>trustc -Whelp</code>, LSP-ховеры).</p>
+<h2 id="features">Возможности раздела<a class="td-heading-self-link" href="#features" aria-label="Heading self-link"></a></h2><table>
 	<thead>
 			<tr>
 					<th>Возможность</th>
@@ -189,7 +204,7 @@
 			<tr>
 					<td>Статическая типизация и контроль приведения</td>
 					<td>Номинальная проверка типов на этапе компиляции; сужение с контролем диапазона</td>
-					<td><a href="../types/type_system/">Система типов</a></td>
+					<td><a href="/ru/docs/types/concept/">Система типов</a></td>
 			</tr>
 			<tr>
 					<td>Диапазонные проверки чисел</td>
@@ -198,7 +213,7 @@
 			</tr>
 			<tr>
 					<td>Контроль целочисленного переполнения</td>
-					<td>Встроен и <strong>включён по умолчанию</strong>: переполнение знаковой арифметики (UB в C++) → перехватываемое <code>IntMinus</code></td>
+					<td>Встроен и <strong>включён по умолчанию</strong>: переполнение знаковой арифметики (UB в C++) → перехватываемое <code>Error</code></td>
 					<td><a href="/ru/docs/types/numbers/#overflow">Числа</a></td>
 			</tr>
 			<tr>
@@ -207,9 +222,9 @@
 					<td><a href="/ru/docs/safety/stack_check/">stack_check</a></td>
 			</tr>
 			<tr>
-					<td>Контроль инвалидации ссылок (borrowed)</td>
-					<td>Запрет использования зависимых ссылок после мутации источника (висячие ссылки)</td>
-					<td><a href="invalidation/">invalidation</a></td>
+					<td>Контроль инвалидации производных представлений (<code>@[dependent@]</code>, <code>-Wdependent-*</code>)</td>
+					<td>Запрет мутации/перемещения источника при живых представлениях (висячие ссылки); это не модель заимствования Rust</td>
+					<td><a href="/ru/docs/safety/dependent/">dependent</a></td>
 			</tr>
 	</tbody>
 </table>
@@ -217,12 +232,11 @@
 <p>Модель безопасной памяти портирована на C++ в отдельный проект
 <a href="https://github.com/rsashka/memsafe">memsafe</a>.</p>
 </blockquote>
-<h2 id="смежные-темы">Смежные темы<a class="td-heading-self-link" href="#%d1%81%d0%bc%d0%b5%d0%b6%d0%bd%d1%8b%d0%b5-%d1%82%d0%b5%d0%bc%d1%8b" aria-label="Heading self-link"></a></h2><ul>
+<h2 id="related">Смежные темы<a class="td-heading-self-link" href="#related" aria-label="Heading self-link"></a></h2><ul>
 <li><strong>Многопоточность и асинхронность</strong> (корутины, <code>:AsyncTask</code>/<code>:AsyncPool</code>) — это
 функциональная возможность языка, а не фича безопасности; описана в
-<a href="../operators/concurrency/">Выражениях и потоке управления</a>. К безопасности относится лишь
+<a href="concurrency/">Многопоточности и асинхронности</a>. К безопасности относится лишь
 защита от гонок, которую обеспечивает модель ссылок из <a href="/ru/docs/safety/memory/">Памяти</a>.</li>
-<li><a href="/ru/docs/status/">Статус реализации</a> — границы реализации фич этого раздела.</li>
 </ul>
 
 </div>
@@ -250,7 +264,7 @@
 	<p>Ни один способ управления памятью не является лучшим или универсальным: в разных условиях выигрывают разные подходы:</p>
 <ul>
 <li>Ручное управление памятью может делать всё, что угодно, кроме одного — гарантировать отсутствие ошибок.</li>
-<li>Анализ владения и заимствования на этапе компиляции позволяет доказать корректность кода без дополнительных
+<li>Анализ владения и инвалидации производных представлений на этапе компиляции позволяет доказать корректность кода без дополнительных
 рантайм-проверок, но некоторые сценарии и алгоритмы не могут быть доказаны статически на этапе компиляции.</li>
 <li>Подсчёт сильных и слабых ссылок во время выполнения удобен для разделяемого владения, но имеет ненулевую
 стоимость и не защищает от циклических и перекрёстных зависимостей.</li>
@@ -264,136 +278,211 @@
 <li>Семантика языка делит переменные не по способу внутренней реализации, а по семантике, т. е. переменная по значению может хранить данные в куче, но при копировании должно выполняться и создание копии всех её данных, находящихся в куче.</li>
 <li>Полное описание жизненного цикла объекта всегда включает в себя несколько <strong>ортогональных</strong> осей и никакая сокращённая символьная запись в принципе не может закодировать всё множество комбинаций (вид ссылки, доступ, принадлежность к региону (время жизни), наличие деструктора у объекта и т. п.). Поэтому сокращённая символьная запись типов переменных предназначена только для переменных, жизненный цикл которых компилятор может верифицировать в автоматическом режиме во время компиляции (преимущественно для <strong>локальных областей</strong>).</li>
 <li>В идентичность типов данных включаются не только типы ссылок, но и способы межпоточной синхронизации доступа.</li>
-<li>Так как требуется взаимодействие с C++-кодом, то от сырых указателей на данные полностью уйти нельзя, но для них вводятся жёсткие ограничения на уровне компилятора (статического анализатора), чтобы <a href="https://github.com/rsashka/memsafe">ограничить ошибки при работе с памятью</a>.</li>
-<li>Работа с памятью должна включать в себя и <a href="/ru/docs/safety/stack_check/">защиту стека от переполнения</a>.</li>
+<li>Так как требуется взаимодействие с C++-кодом, то от <em>сырых указателей</em> полностью уйти нельзя, но для них вводятся жёсткие ограничения на уровне компилятора (статического анализатора), чтобы <a href="https://github.com/rsashka/memsafe">ограничить ошибки при работе с памятью</a>.</li>
 </ul>
-<p>Текущая модель управления памятью находится на стадии тестирования и будет задокументирована в <a href="/ru/docs/status/">версии 0.7.0</a>.
-Обсудить эти и другие концепции проекта можно на Reddit <a href="https://www.reddit.com/r/trust_lang/">https://www.reddit.com/r/trust_lang/</a></p>
-<!--
-Во всех остальных случаях исопльзуется семантическое описание жизенного цикла объектов.
-Концепция управления памятью в *TrustLang* опирается на требования (гарантии), которые должны быть обеспечены языком и состоит из следующих пунктов:
+<p>Обсудить эти и другие концепции проекта можно на Reddit: <a href="https://www.reddit.com/r/trust_lang/">https://www.reddit.com/r/trust_lang/</a></p>
+<h2 id="rules">Модель жизненного цикла: ортогональные оси<a class="td-heading-self-link" href="#rules" aria-label="Heading self-link"></a></h2><p>Жизненный цикл объекта описывается несколькими <strong>ортогональными</strong> аспектами; каждый выражается своим атрибутом (один атрибут — один аспект).</p>
+<table>
+	<thead>
+			<tr>
+					<th>Аспект</th>
+					<th>Атрибут</th>
+					<th>Смысл</th>
+					<th>Входит в идентичность типа</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Владение (вид ссылки)</td>
+					<td><code>@[reftype(&lt;kind&gt;)@]</code></td>
+					<td>кто и как владеет объектом</td>
+					<td>да</td>
+			</tr>
+			<tr>
+					<td>Доступ/синхронизация</td>
+					<td>2-й <code>reftype</code></td>
+					<td>как синхронизируется доступ</td>
+					<td>да</td>
+			</tr>
+			<tr>
+					<td>Зависимость объектов</td>
+					<td><code>@[dependent@]</code></td>
+					<td>данные по ссылке зависят от другого объекта (инвалидация при его изменении)</td>
+					<td>нет (только анализ)</td>
+			</tr>
+			<tr>
+					<td>Область/времени жизни/region</td>
+					<td><code>@[lifetime(&lt;area&gt;[, &lt;name&gt;])@]</code></td>
+					<td>как долго валиден невладеющий view</td>
+					<td>нет (только анализ)</td>
+			</tr>
+			<tr>
+					<td>Разрушение</td>
+					<td><code>@[deleter(D)@]</code></td>
+					<td>как освобождается ресурс</td>
+					<td>да для <code>unique</code>, стирается для <code>shared</code></td>
+			</tr>
+			<tr>
+					<td>Мутабельность</td>
+					<td><code>@[const@]</code> / <code>^</code></td>
+					<td>константность доступа</td>
+					<td>квалификатор</td>
+			</tr>
+			<tr>
+					<td>Стабильность адреса</td>
+					<td><code>@[pin@]</code></td>
+					<td>адрес — часть идентичности (запрет записи/move/swap)</td>
+					<td>нет (только анализ)</td>
+			</tr>
+	</tbody>
+</table>
+<p>Вид ссылки задаётся атрибутом <code>@[reftype(&quot;...&quot;)@]</code> (или символическим маркером <code>&amp;!</code>/<code>&amp;*</code>/<code>&amp;?</code>/<code>&amp;</code>) перед <strong>типом</strong> (т.е. сразу после <code>:</code>)
+или перед именем <strong>переменной</strong>, если тип выводится автоматически (авто-вывод типа из инициализатора).</p>
+<h2 id="variables">Виды ссылок<a class="td-heading-self-link" href="#variables" aria-label="Heading self-link"></a></h2><table>
+	<thead>
+			<tr>
+					<th>Вид (<code>@[reftype(&quot;…&quot;)@]</code>)</th>
+					<th>Маркер</th>
+					<th>Смысл</th>
+					<th>C++-тип</th>
+					<th>Копируемость</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>shared</code></td>
+					<td><code>&amp;*</code></td>
+					<td>совместное владение (счётчик ссылок)</td>
+					<td><code>std::shared_ptr&lt;T&gt;</code></td>
+					<td>копируется (счётчик растёт)</td>
+			</tr>
+			<tr>
+					<td><code>weak</code></td>
+					<td><code>&amp;?</code></td>
+					<td>слабая (невладеющая) ссылка на <code>shared</code></td>
+					<td><code>std::weak_ptr&lt;T&gt;</code></td>
+					<td>копируется</td>
+			</tr>
+			<tr>
+					<td><code>unique</code></td>
+					<td><code>&amp;!</code></td>
+					<td>эксклюзивное владение (единственный владелец)</td>
+					<td><code>std::unique_ptr&lt;T&gt;</code> / <code>std::unique_ptr&lt;T, D&gt;</code> (с deleter&rsquo;ом)</td>
+					<td><strong>move-only</strong></td>
+			</tr>
+			<tr>
+					<td><code>ptr</code></td>
+					<td><code>@[reftype(&quot;ptr&quot;)@]</code></td>
+					<td>сырой указатель (только локально)</td>
+					<td><code>T*</code></td>
+					<td>копируется</td>
+			</tr>
+			<tr>
+					<td><code>ref</code></td>
+					<td><code>@[reftype(&quot;ref&quot;)@]</code></td>
+					<td>нативная ссылка (только локально)</td>
+					<td><code>T&amp;</code></td>
+					<td>—</td>
+			</tr>
+			<tr>
+					<td><code>mptr</code></td>
+					<td><code>@[reftype(&quot;mptr&quot;)@] Class::Member</code></td>
+					<td>указатель на член класса</td>
+					<td><code>T C::*</code></td>
+					<td>копируется</td>
+			</tr>
+			<tr>
+					<td><code>rref</code></td>
+					<td><code>@[reftype(&quot;rref&quot;)@]</code></td>
+					<td>rvalue-ссылка (нативный вид)</td>
+					<td><code>T&amp;&amp;</code></td>
+					<td>— (rebind)</td>
+			</tr>
+	</tbody>
+</table>
+<p>Зависимое представление — это <strong>свойство</strong> (<code>@[dependent@]</code>), а не отдельный вид ссылки.</p>
+<p>Примеры:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : @[reftype(&#34;shared&#34;)@] Int32 := 5;    # канонически: вид у типа -&gt; std::shared_ptr&lt;int32_t&gt;
+u : @[reftype(&#34;unique&#34;)@] Int32 := 10;    # std::unique_ptr&lt;int32_t&gt;
+w : @[reftype(&#34;weak&#34;)@] Int32 := &amp;? s;   # std::weak_ptr&lt;int32_t&gt; (weak создаётся явно через &amp;?)
+x : &amp;*Int32 := 5;                        # маркер у ТИПА: то же, что shared
+&amp;* y := 7;                               # маркер у ПЕРЕМЕННОЙ, тип опущен (авто-вывод) -&gt; shared
+&amp;? z := &amp;? x;                            # weak из shared (авто-вывод)
+&amp;* bad : Int32 := 5;                     # ОШИБКА: вид у переменной, но у явного типа вида нет
+&amp;* dup : &amp;*Int32 := 5;                   # ПРЕДУПРЕЖДЕНИЕ -Wref-kind-dup (лишний квалификатор)
+x : &amp;*^Int32 := 5;                       # маркер с &#39;^&#39;: const-привязка -&gt; const std::shared_ptr&lt;int32_t&gt;
+x : @[reftype(ptr)@] Int32^ := ...;     # низкоуровневый const pointee -&gt; const int32_t* (часть identity типа)
+</code></pre><p><strong>Нативные виды.</strong> Сырые виды ссылок C++ (<code>ptr</code>/<code>ref</code>/<code>rref</code>) задаются только явным указанием атрибута <code>@[reftype(...)@]</code>.
+Краткая запись есть только для умных ссылок.</p>
+<h2 id="access">Политики доступа (ось доступа и синхронизации)<a class="td-heading-self-link" href="#access" aria-label="Heading self-link"></a></h2><p>Политика доступа — 2-й (и при необходимости 3-й — класс реализации) аргумент <code>reftype</code>; входит в тип.
+Пользовательские политики доступа задаются только для <code>shared</code>/<code>weak</code>.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : @[reftype(&#34;shared&#34;, AccessMutex)@] Int32 := 5;    # trust::AccessShared&lt;int32_t, AccessMutex&gt;
+</code></pre><p>Политики доступа к общим переменным определяют способ охраняемого доступа к данным,
+который выполняется одновременно при операции захвата (разыменовании) ссылки.</p>
+<h2 id="lock">Разыменование ссылки и захват владения<a class="td-heading-self-link" href="#lock" aria-label="Heading self-link"></a></h2><p>Доступ к значению ссылки — оператор разыменования. <code>*</code> снимает ОДИН уровень ссылки:
+для <code>shared</code> — захват (с блокировкой при синхронизации) и доступ к данным; для <code>weak</code> — преобразование во
+владеющую <code>shared</code> (получить доступ к данным можно вторым <code>*</code>: <code>**w</code>):</p>
+<ul>
+<li>
+<p><code>*ref</code> — захват для чтения/записи (для <code>weak</code>: upgrade во владеющую <code>shared</code>);</p>
+</li>
+<li>
+<p><code>**weak</code> — значение через weak (upgrade + разыменование);</p>
+</li>
+<li>
+<p><code>*^ ref</code> — захват только для чтения (const);</p>
+</li>
+<li>
+<p><code>&amp;^ ref</code> — создать <strong>константную</strong> ссылку (<code>const T&amp;</code>) от неконстантной переменной; цель read-only,
+запись через неё — ошибка компиляции. Взятие неконстантной ссылки (<code>&amp;ref</code>) от иммутабельного значения —
+ошибка (используйте <code>&amp;^ref</code>);</p>
+</li>
+<li>
+<p><code>with(l = *ref) { ... }</code> — удержание захвата на весь блок; несколько ссылок — групповой захват.</p>
+</li>
+<li>
+<p><strong>групповой захват</strong> нескольких ссылок: <code>with(a = *r1, b = *r2) { a.field; b.method(); }</code> — для
+синхронизированных ссылок (<code>ptr</code>/<code>shared</code>/<code>weak</code>/<code>unique</code>) привязки разыменовываются в теле;
+<code>with(x = ref)</code> без <code>*</code> — это копия ссылки, а не захват (предупреждение <code>-Wwith-without-capture</code>);
+для нативного <code>ref</code> <code>with</code> не нужен — доступ прямой.</p>
+</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* b := A();
+x := (*b).x;          # разыменование + поле
+y := (*b).f();        # разыменование + метод
+with(p = *r1, q = *r2) {  # групповой захват ссылок
+  p.value; q.value; 
+};   
+</code></pre><p>Повторный захват одного объекта в одном выражении (<code>*a + *a</code>) — предупреждение <code>-Wdouble-capture</code>
+(для синхронизированных ссылок это самоблокировка).</p>
+<p><strong>Сброс <code>= _</code>:</strong> <code>Optional&lt;T&gt;</code> → <code>std::nullopt</code>; <code>weak</code>/<code>shared</code>/<code>unique</code> → <code>reset()</code> (пустая
+валидная ссылка); <code>dependent</code>-view → снятие представления; value-типы — возврат в
+неинициализированное состояние (чтение до записи — ошибка). Объявление <code>x : shared&lt;T&gt; := _</code>
+(аналогично <code>weak</code>/<code>unique</code>/<code>Optional&lt;T&gt;</code>) создаёт пустую валидную ссылку. Запись в проекцию
+(<code>(*p).weak_field = _</code>, <code>p.field = _</code>) не меняет инициализированность корня <code>p</code>.</p>
+<p><strong>Самоадресация (<code>shared_from_this()</code>/<code>weak_from_this()</code>).</strong> Класс с <code>@[enable_shared_from_this@]</code>
+наследует <code>std::enable_shared_from_this&lt;C&gt;</code>; в его методах доступны <code>shared_from_this(): shared&lt;C&gt;</code> и
+<code>weak_from_this(): weak&lt;C&gt;</code> (control block привязывается при создании объекта через <code>shared</code>; для
+синхронизированных <code>AccessShared</code> control block не привязывается — <code>shared_from_this()</code> бросает
+<code>trust::Error</code>; вызов вне помеченного класса/метода — ошибка компиляции). В <code>@[const@]</code>-методе
+результат — <code>shared&lt;const C&gt;</code>/<code>weak&lt;const C&gt;</code> (как C++ const-перегрузки <code>std::enable_shared_from_this</code>):
+объявите возврат с pointee-const (<code>@[reftype(&quot;shared&quot;)@] C^</code>) или снимите <code>@[const@]</code> с метода;
+возврат такого значения как <code>shared&lt;C&gt;</code> — семантическая ошибка (снятие pointee-const запрещено).</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@[enable_shared_from_this@]
+Node ::= :Class {
+    self_ref(): @[reftype(&#34;shared&#34;)@] Node := { return shared_from_this(); };
+};
+</code></pre><h2 id="move">Перемещение и обмен владением<a class="td-heading-self-link" href="#move" aria-label="Heading self-link"></a></h2><p>Оператор <code>:=:</code>:</p>
+<ul>
+<li><code>a :=: b</code> — обмен самих переменных (владений/ссылок) одного вида; типы должны быть
+совместимы (обмен возможен и для значений);</li>
+<li><code>*a :=: *b</code> — обмен значений по ссылкам;</li>
+<li><code>x :=: _</code> — перемещение в discard (владелец остаётся moved-from; для <code>unique</code>/<code>shared</code> ресурс
+освобождается автоматически);</li>
+<li><code>move(x)</code> → <code>x :=: _</code>, <code>swap(a, b)</code> → <code>a :=: b</code> (<code>@move</code>/<code>@swap</code> — те же макросы).</li>
+</ul>
+<p>Готовые примеры — в <a href="/ru/playground/?file=refs">песочнице</a>.</p>
 
- и включает в себя [RAII](https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization)
-
-## Модель жизненного цикла: ортогональные оси {#rules}
-
-Жизненный цикл объекта описывается несколькими **ортогональными** аспектами; каждый выражается своим атрибутом (один атрибут — один аспект).
-
-| Аспект | Атрибут | Смысл | Входит в идентичность типа |
-|---|---|---|---|
-| Владение (вид ссылки) | `@[reftype(<kind>)@]` | кто и как владеет объектом | да |
-| Доступ/синхронизация | 2-й/3-й аргумент `reftype` | как синхронизируется доступ | да |
-| Зависимость объектов  | `@[borrowing@]` | кто и как владеет объектом | да |
-| Область/времени жизни/region | `@[lifetime(<area>[, <name>])@]` | как долго валиден невладеющий view | нет (только анализ) |
-| Разрушение | `@[deleter(D@)]` | как освобождается ресурс | да для `unique`, стирается для `shared` |
-| Мутабельность | `@[readonly@]` / `^` | константность доступа | квалификатор |
-| Стабильность адреса | `@[pin@]` | адрес — часть идентичности | **не реализовано** |
-
-Вид ссылки задаётся атрибутом `@[reftype("...")@]` (или символическим маркером `&&`/`&*`/`&?`) перед **типом** (т.е. после `:`)
-или перед **переменной** при использовании авто-вывода типа переменной.
-Вложенные ссылки выражаются цепочкой отдельных ссылочных типов, а не «ссылкой на ссылку» в одном объявлении.
-
-## Виды ссылок {#variables}
-
-Все варианты вида ссылки (`RefType`):
-
-| Вид (`@[reftype("…")]`) | Маркер | Смысл | C++-тип | Копируемость |
-|---|---|---|---|---|
-| `value` | — | владение значением (без ссылки) | `T` | по типу `T` |
-| `shared` | `&*` | совместное владение (счётчик ссылок) | `trust::Shared<T>` | копируется (счётчик растёт) |
-| `weak` | `&?` | слабая (невладеющая) ссылка на `shared` | `trust::Weak<trust::Shared<T>>` | копируется |
-| `unique` | `&&` | эксклюзивное владение (единственный владелец) | `trust::StaticUnique<T>` (inline) / `trust::Unique<T,D>` (с deleter'ом) | **move-only** |
-| `ptr` | `@[reftype("ptr")@]` | сырой указатель (только явно) | `T*` | копируется |
-| `ref` | `@[reftype("ref")@]` | нативная ссылка (только явно) | `T&` | — |
-| `mptr` | — | указатель на член | `T C::*` | копируется |
-| `rref` | — | rvalue-ссылка | `T&&` | **зарезервирован, не реализован** |
-| `ptrptr` | — | указатель на указатель | `T**` | **зарезервирован, не реализован** |
-| `locker` | — | охранник доступа к `shared`/`weak` (результат `lock()`) | `trust::Locker<T>` | move-only |
-
-Примеры:
-
-```python
-s : @[reftype("shared")@] Int32 := 5;    # канонически: вид у типа -> trust::Shared<int32_t>
-u : @[reftype("unique")@] Int32 := 10;    # trust::StaticUnique<int32_t> (inline, zero-cost)
-w : @[reftype("weak")@] Int32 := s;      # trust::Weak<trust::Shared<int32_t>>
-x : &*Int32 := 5;                        # маркер у ТИПА: то же, что shared
-&* y := 7;                               # маркер у ПЕРЕМЕННОЙ, тип опущен (авто-вывод) -> shared
-&? z := & x;                             # weak из shared (авто-вывод)
-&* bad : Int32 := 5;                     # ОШИБКА: вид у переменной, но у явного типа вида нет
-&* dup : &*Int32 := 5;                   # ПРЕДУПРЕЖДЕНИЕ -Wref-kind-dup (лишний квалификатор)
-```
-
-**Копируемость.** `shared`/`weak` копируются; `unique` **move-only** — копирование (инициализация/
-присваивание из другого `unique`) запрещено, перенос владения — только `a :=: b` (swap) или `a :=: _`.
-
-**Нативные виды.** Сырые `ptr`/`ref` задаются только явным `@[reftype(...)]` (переходная ось
-совместимости с C++) и не смешиваются с умными ссылками.
-
-## Политики доступа (ось доступа и синхронизации) {#access}
-
-Политика — 2-й (и при необходимости 3-й — класс реализации) аргумент `reftype`; входит в тип.
-Пользовательские политики доступа задаются только для `shared`/`weak`. У `unique` политика тоже
-есть, но она **фиксирована** и не параметризуется: монопольный (эксклюзивный) доступ
-единственного владельца.
-
-```python
-s : @[reftype("shared", AccessMutex)@] Int32 := 5;    # trust::AccessShared<int32_t, AccessMutex>
-```
-
-| Вид | Политики | Форма доступа |
-|---|---|---|
-| `shared`/`weak` | `AccessMutex`, `AccessRwMutex`, `AccessSingleThread` | охраняемый захват `lock()`/`lock_const()` |
-| `unique` | фиксирована: монопольный (эксклюзивный) доступ | прямой доступ `*u` (zero-cost) |
-
-## Deleter: освобождение внешних ресурсов {#deleter}
-
-Атрибут `@[deleter(D)@]` задаёт deleter-функтор (`D::operator()(V*)`) для **владеющих** видов:
-
-```python
-h : @[reftype("unique")@] @[deleter(FileDeleter)@] File := open_file(...);
-```
-
-- Допустим только на владеющих видах (`unique`/`shared`); на невладеющих — ошибка.
-- Для `unique` `D` **входит в тип**: `trust::Unique<T, D>` (как `std::unique_ptr<T, D>`), поэтому
-  `unique<T, D1>` и `unique<T, D2>` — разные типы.
-- Для `shared` `D` **стирается** из типа (`trust::Shared<T>`) и применяется при создании/`adopt`.
-
-## Области времени жизни (region) и `@[lifetime@]` {#region}
-
-`@[lifetime(<area>[, <name>])@]` помечает **невладеющий view** (`ptr`/`ref`) границей валидности (регион). Контракт валидируется; статический анализ регионов и escape-правила возврата из функции — в разработке. Детали — в [Статусе](../status/).
-
-## Стабильность адреса (`@[pin@]`) {#pin}
-
-`@[pin]` (адрес — часть идентичности объекта) в текущей версии **не реализован**.
-
-## Разыменование и захват {#lock}
-
-Доступ к значению ссылки — оператор разыменования, одновременно выполняющий захват (для
-`shared`/`weak` — с блокировкой при синхронизации):
-
-- `*ref` — захват для чтения/записи;
-- `*^ref` — захват только для чтения (const);
-- `with(l = *ref) { ... }` — удержание захвата на весь блок; несколько ссылок — групповой захват.
-
-Повторный захват одного объекта в одном выражении (`*a + *a`) — предупреждение `-Wdouble-capture`
-(для синхронизированных ссылок это самоблокировка).
-
-Охраняемый доступ к синхронизируемому объекту даёт гвард `trust::Locker<T>` (для `shared`/`weak`;
-результат `lock()`/`lock_const()`). У `unique` политика тоже определена — монопольный
-(эксклюзивный) доступ: владелец единственный, поэтому доступ `*u` прямой, без рантайм-гварда;
-сырые `ptr`/`ref` также без гварда.
-
-## Перемещение и обмен владением {#move}
-
-Оператор `:=:`:
-
-- `a :=: b` — обмен самих ссылок (владений) одного вида;
-- `*a :=: *b` — обмен значений по ссылкам;
-- `x :=: _` — перемещение в discard (владелец остаётся moved-from; для `unique`/`shared` ресурс
-  освобождается автоматически);
-- `@move(x)` → `x :=: _`, `@swap(a, b)` → `a :=: b`.
-
--->
 </div>
 
 
@@ -411,63 +500,58 @@ h : @[reftype("unique")@] @[deleter(FileDeleter)@] File := open_file(...);
 	<h1 id="pg-fe7021d99ae3fcba3e52984ad291a28d">2 - Защита стека от переполнения (stack check)</h1>
     <div class="lead">Превращение переполнения стека в перехватываемое исключение вместо аварийного завершения</div>
 	<p>В <em>TrustLang</em> встроена <a href="https://github.com/afteri-ru/stack-check">защита стека от переполнения</a>. Перед вызовом защищаемой функции проверяется свободное место на стеке потока, и если его недостаточно — вместо аварийного завершения всего приложения (<code>segmentation fault</code>) создаётся <strong>программное исключение <code>stack_overflow</code></strong>, которое можно перехватить и обработать внутри приложения, после чего продолжить выполнение программы.</p>
-<p>Здесь будет подробное описание реализации и способов использования.</p>
-<p>А сейчас можно посмотреть примеры использования: <a href="/ru/playground/?file=fibonacci">рекурсивное вычисление чисел Фибоначчи</a> и <a href="/ru/playground/?file=prime">рекурсивная проверка чисел на простоту</a></p>
-<!--
+<p>Это экспериментальная опция для специфического применения, например для контроля переполнения стека в рекурсивных алгоритмах.
+Хотя использовать её не рекомендуется, т.к. контроль рекурсии встроен в статический анализатор,
+а защитные страницы стека существуют всегда и имеют нулевые накладные расходы при использовании.</p>
+<p>Примеры защиты стека от переполнения можно посмотреть в песочнице: <a href="/ru/playground/?file=fibonacci">рекурсивное вычисление чисел Фибоначчи</a> и <a href="/ru/playground/?file=prime">рекурсивная проверка чисел на простоту</a>.</p>
 
-## Атрибут `@[stack_check@]`
+</div>
 
-Защищаемые функции помечаются атрибутом `@[stack_check@]`:
 
-- `@[stack_check@]` — перед каждым вызовом функции проверяется максимальный размер её стека из
-  секции `.stack_sizes` (`check_stack_limit`, требуется сборка с `-fstack-size-section`);
-- `@[stack_check(N)@]` — проверяется, что свободно не меньше `N` байт плюс резерв
-  (`check_overflow(N)`).
 
-Пример рекурсии, защищённой атрибутом (переполнение ловится, а не роняет программу):
+    
+	
+  
+    
+    
+	
+    
 
-```trust
-@[ stack_check @]
-%fib(n:BigInteger):Tuple(sum:BigInteger, fib:BigInteger) := {
-    if (n < 3) {
-        $one:BigInteger := 1;
-        return :Tuple($one, $one);
-    };
-    p := fib(n - 1);
-    return (p.0 + p.1, p.sum,):Tuple;
-};
+<div class="td-content" style="page-break-before: always">
+    
+	<h1 id="pg-9e12da3b5ac47d5248c3098b48ce6947">3 - Инвалидация указателей</h1>
+    <div class="lead">Запрет мутации источника, пока живы производные представления</div>
+	<p>В C++ существует фундаментальная проблема инвалидации ссылок и итераторов в памяти —
+ситуация, когда ссылка, указатель или итератор перестают указывать на валидный объект и обращение к ним ведёт к неопределённому поведению.</p>
+<p>TrustLang отслеживает такие ссылки или объекты, которые хранят у себя такие ссылки,
+за счёт маркировки атрибутом <code>@[dependent@]</code> и сообщает об изменении источника на этапе компиляции программы.
+Диагностика выдаётся в точке изменения источника ссылки.</p>
+<blockquote>
+<p>Это не модель заимствования Rust! Проверяется именно <strong>инвалидация представления при мутации
+или перемещении источника</strong>, а не эксклюзивность или передача займов/владения.</p>
+</blockquote>
+<p>Атрибут <code>@[dependent@]</code> — это <strong>свойство</strong> (зависимость), а не отдельный вид ссылки. Он копируется
+при создании и присваивании (<code>x := w</code>, <code>y = w</code>). Без атрибута <code>&amp; v</code> — обычная ссылка.</p>
+<h2 id="example">Пример<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;abcdef&#34;;
+xs : Vector&lt;StrSpan&gt; := [strSpanOf(s),];
+s = &#34;changed&#34;;        # ошибка компилятора: источник изменён при живом xs
+</code></pre><h2 id="release">Контроль инвалидации (освобождение представления)<a class="td-heading-self-link" href="#release" aria-label="Heading self-link"></a></h2><p>Зависимость снимается любым из способов:</p>
+<ul>
+<li>перепривязкой переменной со ссылкой к другому значению (<code>w = b;</code>);</li>
+<li>сбросом (очисткой) ссылки (<code>w = _;</code>);</li>
+<li>выходом ссылки из области видимости;</li>
+<li>вызовом метода объекта, помеченного <code>@[releases@]</code> (например, <code>clear()</code>/<code>reset()</code>).</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;abc&#34;;
+p := s.c_str();     # @[dependent@]-view
+p = _;              # освободили представление
+s = &#34;xyz&#34;;          # мутация источника разрешена
+</code></pre><h2 id="not-violation">Что не является нарушением<a class="td-heading-self-link" href="#not-violation" aria-label="Heading self-link"></a></h2><ul>
+<li>Копия значения (<code>obj[i]</code>, копирование объекта) — не представление.</li>
+<li>Const-методы источника (не мутирующие данные) не инвалидируют представление.</li>
+</ul>
+<p>Подробнее в <a href="/ru/docs/safety/memory/">Управлении памятью</a>. <a href="/ru/playground/?file=refs">Пример в песочнице</a>.</p>
 
-@main(argv^:Dict, args^:Dict) := {
-    try_error {
-        fib(1000000);
-    } catch(_) {
-        @print('STACK OVERFLOW caught\\n');
-    };
-    return 0;
-};
-```
-
-## Режимы контроля (`--stack-check=<mode>`)
-
-Монотонная шкала режимов (`trust --help`):
-
-- `off` — контроль выключен (атрибуты — no-op, рекурсия не анализируется);
-- `explicit` (по умолчанию) — проверки только явно размеченных функций и явных вызовов;
-- `recursion` — как `explicit` плюс диагностика незащищённых рекурсивных функций
-  (`-Wstack-check-infer`);
-- `auto` — как `recursion` плюс авто-маркировка рекурсивных функций.
-
-Защитный резерв задаётся `--stack-check-reserve=<байты>` (по умолчанию — рантайм-дефолт `8192`).
-Работающие примеры — [песочница fibonacci](/ru/playground/?file=fibonacci); готовые тесты контроля
-стека — `test/lit/.../e2e/stack/*`.
-
-## Рантайм-функции контроля
-
-Для явного управления доступны нативные функции `%trust_stack_check(N)`,
-`%trust_stack_check_set_reserve(...)`, `%trust_stack_check_get_reserve()`,
-`%trust_stack_check_get_limit()` и `%trust_stack_check_set_limit(...)`. Полные сигнатуры — в
-справке `trust --help` / `-Whelp`.
--->
 </div>
 
 

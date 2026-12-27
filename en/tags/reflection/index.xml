@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+	<channel>
+		<title>Reflection on TrustLang</title>
+		<link>https://trust-lang.net/en/tags/reflection/</link>
+		<description>Recent content in Reflection on TrustLang</description>
+		<generator>Hugo</generator>
+		<language>en</language>
+		
+		
+		
+		
+			<atom:link href="https://trust-lang.net/en/tags/reflection/index.xml" rel="self" type="application/rss+xml" />
+			<item>
+				<title>Compiler builtins and reflection</title>
+				<link>https://trust-lang.net/en/docs/syntax/reflection/</link>
+				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+				<guid>https://trust-lang.net/en/docs/syntax/reflection/</guid>
+				<description>&lt;p&gt;&lt;strong&gt;Compiler&lt;/strong&gt; built-in functions have the form &lt;code&gt;_name_&lt;/code&gt; (one underscore before and after the name)&#xA;and resemble Python &amp;ldquo;dunder&amp;rdquo; names, but only one underscore is used.&lt;/p&gt;&#xA;&lt;p&gt;Static reflection is information about code, implemented similarly to C++ static reflection.&#xA;In general it returns an &lt;strong&gt;entity handle&lt;/strong&gt; (an analogue of C++26 &lt;code&gt;std::meta::info&lt;/code&gt;), which contains&#xA;all information about the object. With built-in query functions (&lt;code&gt;_name_of_&lt;/code&gt;, &lt;code&gt;_annotations_of_&lt;/code&gt;, &lt;code&gt;_access_of_&lt;/code&gt;, …)&#xA;you can obtain information about any entity in a uniform way. A handle exists only at compile time.&lt;/p&gt;</description>
+			</item>
+	</channel>
+</rss>

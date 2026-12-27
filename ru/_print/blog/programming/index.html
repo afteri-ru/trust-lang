@@ -35,8 +35,8 @@
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Философия программирования">
 	<meta name="twitter:description" content="TrustLang сайт">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -61,7 +61,7 @@
         <a class="nav-link" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link active" href="/ru/blog/"><span>Статьи</span></a>
@@ -85,7 +85,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -470,21 +470,21 @@
 примерную оценку стоимости разработки анализируемого проекта и другие характеристики.</p>
 <p>Меня изначально интересовал объем исходников на С/С++ и может быть еще на Ассемблере, если таких файлов окажется достаточно много.
 Но после начала работы очень обрадовался, что не стал изобретать велосипед, а взял готовую тулзу,
-т.к. она отдельно считала статистику исходных файлов синтаксического анализатора Yacc/Bison (.y),
+т.к. она отдельно считала статистику исходных файлов синтаксического компилятора Yacc/Bison (.y),
 который и определяет фактическую сложность парсера (читай сложность синтаксиса языка программирования).</p>
-<p>Старые исходники gcc брал с <a href="https://gcc.gnu.org/mirrors.html">https://gcc.gnu.org/mirrors.html</a>, но перед запуском анализатора удалил каталоги других компиляторов (ada, fortran, java и т.д.),
+<p>Старые исходники gcc брал с <a href="https://gcc.gnu.org/mirrors.html">https://gcc.gnu.org/mirrors.html</a>, но перед запуском компилятора удалил каталоги других компиляторов (ada, fortran, java и т.д.),
 чтобы они не попадали в итоговую статистику.</p>
 <h2 id="результаты-в-попугаях">Результаты в попугаях<a class="td-heading-self-link" href="#%d1%80%d0%b5%d0%b7%d1%83%d0%bb%d1%8c%d1%82%d0%b0%d1%82%d1%8b-%d0%b2-%d0%bf%d0%be%d0%bf%d1%83%d0%b3%d0%b0%d1%8f%d1%85" aria-label="Heading self-link"></a></h2><p><img src="/ru/blog/programming/complex-prog/graph1.jpeg" alt=""></p>
 <p><strong>Итоговая статистика</strong></p>
 <p><img src="/ru/blog/programming/complex-prog/graph2.png" alt=""></p>
-<p><strong>Объем кода синтаксического анализатора Yacc/Bison</strong></p>
+<p><strong>Объем кода синтаксического компилятора Yacc/Bison</strong></p>
 <p><img src="/ru/blog/programming/complex-prog/graph3.jpeg" alt=""></p>
 <p><strong>Объем общей которой базы GCC (только для языков C и C++)</strong></p>
-<h2 id="выводы">Выводы<a class="td-heading-self-link" href="#%d0%b2%d1%8b%d0%b2%d0%be%d0%b4%d1%8b" aria-label="Heading self-link"></a></h2><p>К сожалению, синтаксический анализатор Yacc/Bison использовался только до 3 версии, а после его использование свелось на нет.
+<h2 id="выводы">Выводы<a class="td-heading-self-link" href="#%d0%b2%d1%8b%d0%b2%d0%be%d0%b4%d1%8b" aria-label="Heading self-link"></a></h2><p>К сожалению, синтаксический компилятор Yacc/Bison использовался только до 3 версии, а после его использование свелось на нет.
 Поэтому оценить сложность синтаксиса С/С++ с помощью объема кода парсера можно лишь примерно до 1996-98 года,
 после чего его стали постепенно выпиливать, т.е. чуть менее, чем за десять лет.
-Но даже за этот период объем кодовой базы синтаксического анализатора вырос двукратно, что примерно соответствует по времени реализации стандарта C99.</p>
-<p>Но даже если не учитывать код синтаксического анализатора, то объем общей кодовой базы так же коррелирует с внедрением новых стандартов C++: C99, С11 и C14.</p>
+Но даже за этот период объем кодовой базы синтаксического компилятора вырос двукратно, что примерно соответствует по времени реализации стандарта C99.</p>
+<p>Но даже если не учитывать код синтаксического компилятора, то объем общей кодовой базы так же коррелирует с внедрением новых стандартов C++: C99, С11 и C14.</p>
 <p>На графике не видно выраженного пика для С+17 и следующих версий, но предполагаю,
 что при текущем объеме кодой базы (более 4 миллионов строк только С и С++ кода), несколько тысяч строк,
 необходимых для поддержки синтаксических конструкций новых стандартов просто незаметно.</p>

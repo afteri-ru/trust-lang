@@ -10,7 +10,7 @@
 		
 		
 		
-			<lastBuildDate>Wed, 09 Sep 2026 15:37:53 +0300</lastBuildDate>
+			<lastBuildDate>Sun, 27 Dec 2026 10:56:49 +0300</lastBuildDate>
 		
 			<atom:link href="https://trust-lang.net/en/tags/macros/index.xml" rel="self" type="application/rss+xml" />
 			<item>
@@ -18,7 +18,7 @@
 				<link>https://trust-lang.net/en/docs/syntax/macros/</link>
 				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
 				<guid>https://trust-lang.net/en/docs/syntax/macros/</guid>
-				<description>&lt;p&gt;Macros in &lt;strong&gt;TrustLang&lt;/strong&gt; are elements of metaprogramming.&lt;/p&gt;&#xA;&lt;p&gt;A macro is one or several consecutive terms that are replaced by another term&#xA;or by a whole syntactic construct (a sequence of lexemes) and&#xA;act as specialized regular expressions for searching and replacing sequences of terms.&lt;/p&gt;&#xA;&lt;p&gt;Macros are processed by the &lt;strong&gt;lexer&lt;/strong&gt; before sending tokens to the parser for syntax analysis,&#xA;which makes it possible to change even the syntax of the language, for example, to turn the &lt;em&gt;TrustLang&lt;/em&gt; syntax based on grammar rules&#xA;into the more familiar keyword-based syntax,&#xA;since such text is easier to perceive when subsequently reading the program source code.&lt;/p&gt;</description>
+				<description>&lt;p&gt;Macros in &lt;strong&gt;TrustLang&lt;/strong&gt; are a &lt;strong&gt;syntactic extension&lt;/strong&gt; (DSL) mechanism, not a type-level&#xA;metaprogramming one. Macros are expanded before the AST and the type system are built, so they do&#xA;not see data types, are not checked by the type system and cannot choose an implementation by type.&lt;/p&gt;&#xA;&lt;p&gt;A macro is one or more consecutive terms that are replaced by another term or by a whole&#xA;syntactic construct (a sequence of lexemes) and act as specialised regular expressions for&#xA;searching and replacing sequences of terms.&lt;/p&gt;</description>
 			</item>
 			<item>
 				<title>DSL (domain-specific language) implementation with macros</title>

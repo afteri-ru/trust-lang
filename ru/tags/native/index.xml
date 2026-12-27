@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+	<channel>
+		<title>Native on TrustLang</title>
+		<link>https://trust-lang.net/ru/tags/native/</link>
+		<description>Recent content in Native on TrustLang</description>
+		<generator>Hugo</generator>
+		<language>ru</language>
+		
+		
+		
+		
+			<atom:link href="https://trust-lang.net/ru/tags/native/index.xml" rel="self" type="application/rss+xml" />
+			<item>
+				<title>Нативные типы и интеграция с C&#43;&#43;</title>
+				<link>https://trust-lang.net/ru/docs/types/native/</link>
+				<pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+				<guid>https://trust-lang.net/ru/docs/types/native/</guid>
+				<description>&lt;p&gt;&lt;em&gt;TrustLang&lt;/em&gt; напрямую работает с C/C++: вызывает нативные функции, использует готовые C++-классы и&#xA;шаблоны, экспортирует свои реализации в C++ и встраивает C++-код. Нативное имя записывается с&#xA;ведущим символом процента &lt;code&gt;%&lt;/code&gt; и указывается &lt;strong&gt;справа&lt;/strong&gt; от оператора создания; trust-имя задаётся&#xA;&lt;strong&gt;слева&lt;/strong&gt;.&lt;/p&gt;&#xA;&lt;h2 id=&#34;brief&#34;&gt;Кратко&lt;a class=&#34;td-heading-self-link&#34; href=&#34;#brief&#34; aria-label=&#34;Heading self-link&#34;&gt;&lt;/a&gt;&lt;/h2&gt;&lt;ul&gt;&#xA;&lt;li&gt;импорт функции/переменной: &lt;code&gt;sqr(x:Float64):Float64 := %std::sqrt...;&lt;/code&gt;;&lt;/li&gt;&#xA;&lt;li&gt;подключение библиотеки и заголовка: &lt;code&gt;@[link(&amp;quot;m&amp;quot;)@]&lt;/code&gt;, &lt;code&gt;@[include(&amp;quot;&amp;lt;cmath&amp;gt;&amp;quot;)@]&lt;/code&gt;;&lt;/li&gt;&#xA;&lt;li&gt;нативный C++-класс/шаблон: &lt;code&gt;String ::- %std::string { ... };&lt;/code&gt;;&lt;/li&gt;&#xA;&lt;li&gt;экспорт своей функции в C++: &lt;code&gt;@[export(&amp;quot;ns::fib&amp;quot;)@] fib(n:Int32):Int32 := { ... };&lt;/code&gt;;&lt;/li&gt;&#xA;&lt;li&gt;готовые интерфейсы STL: &lt;code&gt;\\stdcpp\string();&lt;/code&gt;, &lt;code&gt;\\stdcpp\vector();&lt;/code&gt; и др.;&lt;/li&gt;&#xA;&lt;li&gt;встраивание C++: &lt;code&gt;{% for (int i = 0; i &amp;lt; 10; ++i) { ... } %}&lt;/code&gt;.&lt;/li&gt;&#xA;&lt;/ul&gt;&#xA;&lt;h2 id=&#34;import&#34;&gt;Импорт нативных объектов&lt;a class=&#34;td-heading-self-link&#34; href=&#34;#import&#34; aria-label=&#34;Heading self-link&#34;&gt;&lt;/a&gt;&lt;/h2&gt;&lt;p&gt;&lt;strong&gt;Импорт&lt;/strong&gt; связывает &lt;strong&gt;trust-имя&lt;/strong&gt; функции/переменной с именем существующей нативной функции или&#xA;переменной. Типы аргументов и возвращаемого значения всегда указываются явно.&lt;/p&gt;</description>
+			</item>
+	</channel>
+</rss>

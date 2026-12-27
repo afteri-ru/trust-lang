@@ -35,8 +35,8 @@
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Releases">
 	<meta name="twitter:description" content="TrustLang site">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -85,7 +85,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -132,6 +132,16 @@ This is the multi-page printable view of this section.
   
   
 
+  
+    
+    
+	
+
+    <li><a href="#pg-a757729041ec674785eddd6b2c1694e2">TrustLang v0.7.0</a></li>
+
+
+
+    
   
     
     
@@ -211,6 +221,146 @@ This is the multi-page printable view of this section.
   
 
 <div class="td-content" style="">
+    <h1 id="pg-a757729041ec674785eddd6b2c1694e2">TrustLang v0.7.0</h1>
+	
+	<div class="td-byline mb-4">
+		
+        
+		<time datetime="2026-12-24" class="text-body-secondary">Thursday, December 24, 2026</time>
+        
+	</div>
+	<h2 id="about-version-070">About version 0.7.0<a class="td-heading-self-link" href="#about-version-070" aria-label="Heading self-link"></a></h2><p>Version 0.7.0 moves from a syntax prototype (0.6.0) to a working language that can port real C++
+code. The release is centred on keeping the whole C/C++ ecosystem while providing a safe memory model,
+strict compile-time error checking and incremental adoption: one module, class or method at a time.</p>
+<h2 id="key-advantages">Key advantages<a class="td-heading-self-link" href="#key-advantages" aria-label="Heading self-link"></a></h2><h3 id="c-as-part-of-the-language-not-an-add-on">C++ as part of the language, not an add-on<a class="td-heading-self-link" href="#c-as-part-of-the-language-not-an-add-on" aria-label="Heading self-link"></a></h3><ul>
+<li>Native types, classes, templates and functions are imported directly (<code>%name</code>) and used without
+FFI wrappers; embedded C++ and header inclusion are part of the language.</li>
+<li>The C++ standard library is available through <code>\\stdcpp\...</code> modules: <code>std::string</code>, <code>std::vector</code>,
+<code>std::map</code>, <code>std::filesystem</code> and others — with the regular C++ ABI.</li>
+<li><code>@[export(&quot;ns::name&quot;)@]</code> produces an exact C++ name and mangling: a TrustLang implementation can
+<strong>replace an existing C++ translation unit without changing headers or call sites</strong>. Import
+<code>std::string</code> and declare the function with the required signature
+(<a href="/en/docs/types/native/">native types</a>, <a href="https://trust-lang.net/en/playground/?file=class_extension">example</a> — string extension, <code>@[supersede@]</code> and C++ ABI export in one file).</li>
+<li>Mixed builds: some classes and methods stay in C++, others are ported to TrustLang; the original
+C++ class stays unchanged.</li>
+</ul>
+<h3 id="safe-memory-without-a-garbage-collector">Safe memory without a garbage collector<a class="td-heading-self-link" href="#safe-memory-without-a-garbage-collector" aria-label="Heading self-link"></a></h3><ul>
+<li>Ownership is explicit: <code>shared</code>, <code>weak</code>, <code>unique</code>, borrowing <code>&amp;</code>; move and swap via <code>:=:</code> and
+<code>move</code>/<code>swap</code>.</li>
+<li>The compiler tracks view invalidation: mutating a source while views, iterators, borrows or weak
+watchers are alive is diagnosed in advance
+(<a href="/en/docs/safety/memory/">memory management</a>, <a href="/en/docs/safety/dependent/">invalidation control</a>).</li>
+<li>Stack overflow is a regular catchable exception instead of a crash
+(<a href="/en/docs/safety/stack_check/">stack protection</a>).</li>
+</ul>
+<h3 id="reliability-and-clear-errors">Reliability and clear errors<a class="td-heading-self-link" href="#reliability-and-clear-errors" aria-label="Heading self-link"></a></h3><ul>
+<li>Familiar C++ constructs are checked with precise diagnostics and ready replacements: <code>//</code> is
+division rather than a comment, <code>?:</code> is replaced by <code>if</code>, bitwise operators use dotted forms, and
+reserved DSL names are suggested by the compiler.</li>
+<li>Semantic checks (const correctness, a missing type import, export name reachability) report an
+error on the original <code>.src</code> line, not in generated C++.</li>
+<li>Safety and arithmetic checks remain observable in optimized builds.</li>
+</ul>
+<h3 id="an-expressive-modern-language">An expressive modern language<a class="td-heading-self-link" href="#an-expressive-modern-language" aria-label="Heading self-link"></a></h3><ul>
+<li>Closed type system, type sets, <code>Optional</code>, exact and dynamic casts, <code>:Variant</code>/<code>:Enum</code>, tuples and
+dictionaries.</li>
+<li>Generic programming: generic functions and methods, type packs, class templates, type inference
+(<a href="/en/docs/types/generics/">generics</a>).</li>
+<li>String families with UTF-8/16/32 and wide characters, non-owning <code>StrSpan</code>/<code>ByteSpan</code>, tensors and
+containers, string operators and formatting.</li>
+<li>Coroutines and async, static reflection, contracts and SMT-checked verification.</li>
+</ul>
+<h3 id="incremental-adoption-and-extensibility">Incremental adoption and extensibility<a class="td-heading-self-link" href="#incremental-adoption-and-extensibility" aria-label="Heading self-link"></a></h3><ul>
+<li>Modules, groups and <code>*.trust</code> packages; the separate <code>trust-pm</code> package manager.</li>
+<li><strong>Class extension without changing the source definition:</strong> a new method is declared in the
+type&rsquo;s namespace area (<code>Type:: { ... }</code>), replacing an existing member uses <code>@[supersede@]</code>; a
+native class can be ported method by method without changing the C++ header
+(<a href="/en/docs/types/class-extension/">class extension</a>, <a href="https://trust-lang.net/en/playground/?file=class_extension">example</a> — string extension, <code>@[supersede@]</code> and C++ ABI export in one file).</li>
+<li>Tooling: the <code>trustc</code> compiler, LSP server, debug server, VS Code extension and a browser
+playground.</li>
+</ul>
+<h2 id="what-changed-since-060">What changed since 0.6.0<a class="td-heading-self-link" href="#what-changed-since-060" aria-label="Heading self-link"></a></h2><table>
+	<thead>
+			<tr>
+					<th>Area</th>
+					<th>0.6.0</th>
+					<th>0.7.0</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Purpose</td>
+					<td>syntax and tooling prototype</td>
+					<td>working language for real C++ code</td>
+			</tr>
+			<tr>
+					<td>C++</td>
+					<td>basic import</td>
+					<td>native classes/templates, <code>\\stdcpp\...</code>, embed, exact ABI export for TU replacement, <code>trust-import</code>, mixed builds</td>
+			</tr>
+			<tr>
+					<td>Memory</td>
+					<td>concept and RAII</td>
+					<td>working <code>shared</code>/<code>weak</code>/<code>unique</code>, borrows <code>&amp;</code>, <code>@[dependent@]</code>, access policies, <code>with</code>, stack overflow as an exception</td>
+			</tr>
+			<tr>
+					<td>Types</td>
+					<td>basic types and parser</td>
+					<td>type sets, <code>Optional</code>, exact casts, <code>:Variant</code>/<code>:Enum</code>, reflection, string families and view types, tensors, generic packs and CTAD, coroutines</td>
+			</tr>
+			<tr>
+					<td>Errors</td>
+					<td>early checks</td>
+					<td>semantic diagnostics in <code>.src</code>, fix-its for C++ habits, fail-closed behaviour without internal errors on user errors</td>
+			</tr>
+			<tr>
+					<td>Modularity</td>
+					<td>a single file</td>
+					<td>modules, groups, <code>*.trust</code> packages, <code>trust-pm</code>, class extension without changing a definition</td>
+			</tr>
+	</tbody>
+</table>
+<h2 id="verified-by-a-real-port">Verified by a real port<a class="td-heading-self-link" href="#verified-by-a-real-port" aria-label="Heading self-link"></a></h2><p>The release was checked not only by examples: LibSass was ported to TrustLang — <strong>24 modules (~4.8
+thousand lines)</strong> with incremental integration into an existing C++ project.</p>
+<ul>
+<li>Translation-unit replacement works: <code>util_string</code> was replaced by a TrustLang implementation with
+exact C++ symbols — <code>nm -C</code> shows the original names, and C++ headers and call sites were untouched.</li>
+<li><code>shared</code>/<code>weak</code> are directly compatible with <code>std::shared_ptr</code>, including passing by <code>const&amp;</code> and
+accessing the object without extra copies.</li>
+<li>The issues found during porting (10 issues: stdlib cache in containers, multi-line doc comments in
+a class, <code>@[const@]</code> on a const receiver, <code>std::string</code> export, accessing <code>shared</code> through <code>ref</code>,
+<code>@[export@]</code> name reachability, manual path, reserved names, C++ <code>//</code> comments and a missing
+<code>std::string</code> import) are fixed and pinned by behavioural tests.</li>
+</ul>
+<h2 id="try-it">Try it<a class="td-heading-self-link" href="#try-it" aria-label="Heading self-link"></a></h2><ul>
+<li><a href="https://trust-lang.net/en/playground/">Playground examples</a>: <code>hello</code>, <code>rational</code>, <code>class_extension</code>
+(string extension, <code>@[supersede@]</code> and C++ ABI export), <code>shared_ref_interop</code>, <code>native_functions</code>, <code>native_link</code>, <code>foreach</code>.</li>
+<li><a href="/en/docs/types/native/">Native types and C++ integration</a></li>
+<li><a href="/en/docs/safety/memory/">Memory management</a> and <a href="/en/docs/safety/dependent/">invalidation control</a></li>
+<li><a href="/en/docs/types/class-extension/">Class extension</a></li>
+<li><a href="/en/docs/status/">Status and limitations</a></li>
+</ul>
+<p>Version 0.7.0 is a major step towards a working tool, but not 1.0: current implementation boundaries
+and open directions are collected on the <a href="/en/docs/status/">Status</a> page.</p>
+
+</div>
+
+
+
+
+
+    
+	
+  
+    
+    
+	
+    
+
+
+  
+
+<div class="td-content" style="page-break-before: always">
     <h1 id="pg-9d3157a4b85f04c552b9dc4e0605e241">TrustLang v0.6.0</h1>
 	
 	<div class="td-byline mb-4">
@@ -253,14 +403,14 @@ content with the implementation comes in the next version.</p>
 	</div>
 	<h2 id="new-features-and-changes-in-the-newlang-syntax">New features and changes in the NewLang syntax<a class="td-heading-self-link" href="#new-features-and-changes-in-the-newlang-syntax" aria-label="Heading self-link"></a></h2><ul>
 <li>Reworked the definition of object types using the <a href="/en/docs/syntax/naming/">prefix naming (sigil)</a></li>
-<li>Interrupting the execution flow and returning can now be done for <a href="/en/docs/operators/throw/">named code blocks</a>.</li>
+<li>Interrupting the execution flow and returning can now be done for <a href="/en/docs/operators/errors/">named code blocks</a>.</li>
 <li>Simplified the syntax for importing <a href="/en/docs/types/native/">native variables and functions (C/C++)</a></li>
 <li>Stabilized the syntax for <a href="/en/docs/operators/create/#comprehensions">initializing with initial data</a> the values of tensors, dictionaries and arguments in function calls.</li>
 <li>Added built-in macros for writing code using keywords in a <a href="/en/docs/syntax/macros/">DSL</a> style</li>
 </ul>
 <h2 id="new-compiler-features-nlc">New compiler features (nlc)<a class="td-heading-self-link" href="#new-compiler-features-nlc" aria-label="Heading self-link"></a></h2><ul>
 <li>The macro processor has been completely redesigned.</li>
-<li>Reworked the compiler architecture with division into parser, macro processor, syntax analyzer, interpreter and code generator.</li>
+<li>Reworked the compiler architecture with division into parser, macro processor, syntax compiler, interpreter and code generator.</li>
 </ul>
 <h2 id="miscellaneous">Miscellaneous<a class="td-heading-self-link" href="#miscellaneous" aria-label="Heading self-link"></a></h2><ul>
 <li>The documentation <a href="/en/">website</a> has been ported to <a href="https://gohugo.io/">Hugo</a> and made bilingual.</li>
@@ -315,7 +465,7 @@ content with the implementation comes in the next version.</p>
 <p>In <em>NewLang</em>, tensor computations and rational numbers of unlimited precision are available &ldquo;out of the box&rdquo;. They are supported at the syntax level for writing literals of the corresponding types, while simple arithmetic data types are scalars (tensors of zero dimension). The implementation of tensor computations is made on the basis of the <a href="https://pytorch.org/">libtorch</a> library, and rational numbers using <a href="https://github.com/openssl/openssl/blob/master/crypto/bn/README.pod">OpenSSL</a>.</p>
 <h2 id="new-global-features-and-changes-in-the-syntax">New global features and changes in the syntax:<a class="td-heading-self-link" href="#new-global-features-and-changes-in-the-syntax" aria-label="Heading self-link"></a></h2><h3 id="simple-pure-functions-removed">Simple pure functions removed<a class="td-heading-self-link" href="#simple-pure-functions-removed" aria-label="Heading self-link"></a></h3><p>Earlier I tried to use the predicate syntax from Prolog, in which condition checks are written with commas. But this idea turned out to be a failure, and the operators themselves simply terrible (I tested different variants, but each time I got a lot of negative feedback), so now I decided to abandon them completely.</p>
 <p>They turned out not only difficult to perceive, but also in fact unnecessary, since they were easily replaced by an ordinary function with a combination of ordinary logical operations.</p>
-<h3 id="the-syntax-of-the-operators-for-checking-conditions-and-loops-has-been-fixed">The syntax of the operators for checking <a href="/en/docs/operators/if/">conditions</a> and <a href="/en/docs/operators/while/">loops</a> has been fixed.<a class="td-heading-self-link" href="#the-syntax-of-the-operators-for-checking-conditions-and-loops-has-been-fixed" aria-label="Heading self-link"></a></h3><p>The syntax of the operators for checking a condition (implication) and of the loop has been changed and simplified, for which only one variant each has been left. The condition check is written as the mathematical consequence operator <strong>&ndash;&gt;</strong>, and the loop with the help of the operator <strong>&lt;-&gt;</strong>.</p>
+<h3 id="the-syntax-of-the-operators-for-checking-conditions-and-loops-has-been-fixed">The syntax of the operators for checking <a href="/en/docs/operators/flow/">conditions</a> and <a href="/en/docs/operators/flow/">loops</a> has been fixed.<a class="td-heading-self-link" href="#the-syntax-of-the-operators-for-checking-conditions-and-loops-has-been-fixed" aria-label="Heading self-link"></a></h3><p>The syntax of the operators for checking a condition (implication) and of the loop has been changed and simplified, for which only one variant each has been left. The condition check is written as the mathematical consequence operator <strong>&ndash;&gt;</strong>, and the loop with the help of the operator <strong>&lt;-&gt;</strong>.</p>
 <p>But to simplify the notation, one can use macros, in which case the condition checks and loops turn into the classical</p>
 <pre tabindex="0"><code>\if(...){
     ...
@@ -328,7 +478,7 @@ content with the implementation comes in the next version.</p>
 <pre tabindex="0"><code> \while( ... ){ 
      ...
  }; 
-</code></pre><h3 id="the-else-construct-of-loop-operators">The else construct of loop operators<a class="td-heading-self-link" href="#the-else-construct-of-loop-operators" aria-label="Heading self-link"></a></h3><p>Now the loop operator <strong>while</strong> supports the <a href="/en/docs/operators/while/"><strong>else</strong></a> construct, which is executed if the loop entry condition was not fulfilled. <em>This behavior differs from the analogous constructs in the Python language, in which the <strong>else</strong> section is always executed, except when the loop is interrupted by break.</em></p>
+</code></pre><h3 id="the-else-construct-of-loop-operators">The else construct of loop operators<a class="td-heading-self-link" href="#the-else-construct-of-loop-operators" aria-label="Heading self-link"></a></h3><p>Now the loop operator <strong>while</strong> supports the <a href="/en/docs/operators/flow/"><strong>else</strong></a> construct, which is executed if the loop entry condition was not fulfilled. <em>This behavior differs from the analogous constructs in the Python language, in which the <strong>else</strong> section is always executed, except when the loop is interrupted by break.</em></p>
 <p>The <strong>else</strong> branch of a loop operator is written the same way as the otherwise branch in a conditional operator, i.e.</p>
 <pre tabindex="0"><code>[ cond ] &lt;-&gt; {
    ...
@@ -341,7 +491,7 @@ content with the implementation comes in the next version.</p>
 } \else {
    ...
 };
-</code></pre><h3 id="namespaces">Namespaces<a class="td-heading-self-link" href="#namespaces" aria-label="Heading self-link"></a></h3><p><a href="/en/docs/syntax/namespace/">Namespaces</a> have been added to the NewLang syntax, in a style very similar to C++. Names are separated by a double colon, and to define a namespace it must be specified before the opening curly brace.</p>
+</code></pre><h3 id="namespaces">Namespaces<a class="td-heading-self-link" href="#namespaces" aria-label="Heading self-link"></a></h3><p><a href="/en/docs/syntax/hierarchy/">Namespaces</a> have been added to the NewLang syntax, in a style very similar to C++. Names are separated by a double colon, and to define a namespace it must be specified before the opening curly brace.</p>
 <pre tabindex="0"><code>ns {
     name {
         var := 0; # The variable name will be ns::name::var
@@ -397,21 +547,21 @@ For example, <code>{* ... *} :Type1</code> — an interrupt of the form <code>++
 <li><a href="/en/docs/syntax/">Syntax of <em>NewLang</em></a></li>
 <li><a href="/en/docs/types/">Detailed description of data types</a></li>
 <li><a href="/en/docs/operators/">Operators and control constructs</a></li>
-<li><a href="/en/_print/docs/">All documentation on <em>NewLang</em> on one page</a></li>
+<li><a href="/en/docs/">All documentation on <em>NewLang</em> on one page</a></li>
 </ul>
 <h2 id="feedback">Feedback<a class="td-heading-self-link" href="#feedback" aria-label="Heading self-link"></a></h2><p>If you have suggestions for developing new or improving already existing functionality of <em>NewLang</em>, <a href="https://github.com/afteri-ru/trust-lang/discussions">write</a>.</p>
 <h2 id="code-examples">Code examples<a class="td-heading-self-link" href="#code-examples" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code>#!../output/nlc --eval
 # Definition of the hello function
 hello(str) := { 
     # Import of a standard C function
-    printf := :Pointer(&#39;printf(format:FmtChar, ...):Int32&#39;);
+    printf := :Pointer(&#34;printf(format:FmtChar, ...):Int32&#34;);
     # Calling a C function with type checking of the arguments against the format string
-    printf(&#39;%s&#39;, $str);  
+    printf(&#34;%s&#34;, $str);  
     # Returning a value from the hello function
      $str;
 };
 
-hello(&#39;Hello, world!&#39;); # Call the function&lt;/code&gt;
+hello(&#34;Hello, world!&#34;); # Call the function&lt;/code&gt;
 </code></pre><p>Output (the first line is output by printf, and the second is the return value of the hello function):</p>
 <pre tabindex="0"><code>    Hello, world!
     Hello, world!
@@ -552,16 +702,16 @@ For example, the loop</li>
 #!../output/nlc --eval
 <h1 id="definition-of-the-hello-function">Definition of the hello function<a class="td-heading-self-link" href="#definition-of-the-hello-function" aria-label="Heading self-link"></a></h1><p>hello(str) := {</p>
 <pre><code># Import of a standard C function
-printf := :Pointer('printf(format:FmtChar, ...):Int32');
+printf := :Pointer(&quot;printf(format:FmtChar, ...):Int32&quot;);
 
 # Calling a C function with type checking of the arguments against the format string
-printf('%s', $str);  
+printf(&quot;%s&quot;, $str);  
 
 # Returning a value from the hello function
  $str;
 </code></pre>
 <p>};</p>
-<p>hello(&lsquo;Hello, world!&rsquo;); # Call the function</p>
+<p>hello(&ldquo;Hello, world!&rdquo;); # Call the function</p>
 <pre tabindex="0"><code>Output (the first line is output by printf, and the second is the return value of the hello function):
 </code></pre><pre><code>Hello, world!
 Hello, world!
@@ -687,7 +837,7 @@ fact # Output the final result</p>
 <p>Using three different operators for creating/changing objects makes it possible to control such operations more flexibly and to detect logical errors in the code at an earlier stage.</p>
 <pre tabindex="0"><code>var ::= 1.0; # Create a new variable var without specifying a type
 var = 100; # Assign a new value to an already existing variable
-printf := @import(&#39;printf(format:Format, ...):Int&#39;); /* Create a new or redefine the object printf, which will be the result of executing the global function @import */
+printf := @import(&#34;printf(format:Format, ...):Int&#34;); /* Create a new or redefine the object printf, which will be the result of executing the global function @import */
 </code></pre><h1 id="object-identifiers-and-modifiers">Object identifiers and modifiers<a class="td-heading-self-link" href="#object-identifiers-and-modifiers" aria-label="Heading self-link"></a></h1><p>As identifiers one can use letters, digits and underscores in any combinations, provided that the first character of the identifier is not a digit.</p>
 <p>NewLang has the possibility of specifying the scope and lifetime of an object using a modifier — a special character before the variable name. This may seem a bit similar to Hungarian notation, but unlike it, the modifier has nothing to do with the type of the object and is not part of the identifier name. Moreover, strictly defined characters are used as modifiers, whose purpose is determined in advance.</p>
 <ul>
@@ -732,7 +882,7 @@ $var_short := 1000; # The type Short is inferred automatically
 $var_bool := [0, 1, 0, 1,]; # A tensor of 4 elements. The type Bool is inferred automatically
 $tensor[10,10]:Int := 1; # A tensor Int of size 2x2 initialized with 1
 $scalar := $tensor[5,5]; # Assign to a scalar the value of the specified tensor element
-</code></pre><h2 id="strings">Strings<a class="td-heading-self-link" href="#strings" aria-label="Heading self-link"></a></h2><p>Two types of strings are supported: StrWide — character (wide) and StrChar — byte. The difference between them lies in the type of the single element. For character strings the single element is the wide character <em>wchar_t</em>, and for a byte string the single element is one byte (more precisely <em>char</em>, i.e. a signed byte). Character string literals in the source text are written in &ldquo;double quotes&rdquo;, and byte strings in &lsquo;single quotes&rsquo;.</p>
+</code></pre><h2 id="strings">Strings<a class="td-heading-self-link" href="#strings" aria-label="Heading self-link"></a></h2><p>Two types of strings are supported: StrWide — character (wide) and StrChar — byte. The difference between them lies in the type of the single element. For character strings the single element is the wide character <em>wchar_t</em>, and for a byte string the single element is one byte (more precisely <em>char</em>, i.e. a signed byte). Character string literals in the source text are written in single quotes <code>'…'</code>, and byte strings in double quotes <code>&quot;…&quot;</code>.</p>
 <p>The number of elements of a character string is returned in wide characters, and the size of a byte string in bytes, therefore access to a string element by index occurs respectively either to a character or to a byte.</p>
 <p>An important point. Any variable can be addressed in the same way as a function (by writing parentheses after its name). The result of this operation will be the creation of a copy/clone of the object. Moreover, some types (dictionaries, classes and character strings) can be used as a template when creating a copy of an object with modified properties, if the new and/or changed values are specified in parentheses, as arguments in function calls. So, if when creating a copy one specifies a set of new data in parentheses, then the resulting copy will contain the already changed data.</p>
 <p><em>For example:</em></p>
@@ -766,7 +916,7 @@ $result := $template(&#34;template&#34;, name = &#34;String&#34;); # result = &#
 <p><em>For example:</em></p>
 <pre tabindex="0"><code>func_and(arg1, arg2) :&amp;&amp;= arg1==3, arg2 &gt; 0;  # A simple pure function, logical AND
 func_or(arg1, arg2) :||= arg1==3, arg2 &gt; 0; # A simple pure function, logical OR
-func_xor(arg1, arg2) :^^= arg1==3, arg2 &gt; 0;  # A simple pure function, exclusive OR
+func_xor(arg1, arg2) := (arg1==3) != (arg2 &gt; 0);  # A simple pure function, exclusive OR
 </code></pre><h2 id="special-data-types">Special data types:<a class="td-heading-self-link" href="#special-data-types" aria-label="Heading self-link"></a></h2><h3 id="empty-none">Empty (:None)<a class="td-heading-self-link" href="#empty-none" aria-label="Heading self-link"></a></h3><p><strong>:None</strong> (empty) — contains no value (more precisely it has a single value None) and is compatible with any other data type. It is indicated in the program text as a single underscore &ldquo;_&rdquo;. Uninitialized variables have None, and an attempt to read from such a variable raises an error.</p>
 <p>The type of a variable can be specified explicitly or inferred automatically from the assigned value. A new value can be assigned to an already initialized variable only for a compatible type, since implicit type conversions are not allowed.</p>
 <pre tabindex="0"><code>$var := _; # Create an uninitialized variable
@@ -780,7 +930,7 @@ $var = 0,5; # Now it is possible, since None is compatible with any type
 <p>As an index of tensors one can also specify an arbitrary number of dimensions with the help of an ellipsis, i.e.</p>
 <pre tabindex="0"><code>$tensor[…, 0] = 0; # Zero out all the first elements in each dimension.
 </code></pre><h2 id="type-conversion">Type conversion<a class="td-heading-self-link" href="#type-conversion" aria-label="Heading self-link"></a></h2><h3 id="explicit-type-casting">Explicit type casting<a class="td-heading-self-link" href="#explicit-type-casting" aria-label="Heading self-link"></a></h3><p>Despite the dynamic typing of the language, if the type of a variable is specified explicitly, then automatic type casting is not performed, and to assign a value of an incompatible type to the variable an explicit conversion is required.</p>
-<p>Since the symbolic names of types relate to implementation details, an explicit conversion to a concrete data type is performed by calling a function with the name of the type, i.e. :Bool(), :StrWide(), :Long(), etc.</p>
+<p>Since the symbolic names of types relate to implementation details, an explicit conversion to a concrete data type is performed by calling a function with the name of the type, i.e. :Bool, :StrWide, :Long, etc.</p>
 <p>To convert any data type to a string, one can also use the string concatenation operator, which converts any data type to a string representation. But, since there are two string types (byte and wide strings), the string type is determined by the first argument in the concatenation/joining operator <strong>++</strong>. Also, any value can be converted to a string with the help of a template string.</p>
 <pre tabindex="0"><code>&#34;&#34; ++ 123;   # &#34;123&#34; - a wide character string
 &#39;&#39; ++ 123;   # &#39;123&#39; - a byte string
@@ -856,7 +1006,7 @@ val := 12345;   # A number
 var ~ name;         
 var ~ :class;       # A type name
 var ~ &#34;class&#34;;      # A string literal with the type name
-</code></pre><h2 id="duck-typing">Duck typing<a class="td-heading-self-link" href="#duck-typing" aria-label="Heading self-link"></a></h2><p>The duck typing operator, two tilde symbols <strong>~~</strong>, is an approximate analog of the isinstance() function in Python, which for simple types compares the immediate compatibility of the type of the left operand with respect to the right one. And for dictionaries and classes, the left operand is checked for the presence of all the field names present in the right operand, i.e.:</p>
+</code></pre><h2 id="duck-typing">Duck typing<a class="td-heading-self-link" href="#duck-typing" aria-label="Heading self-link"></a></h2><p>The duck typing operator, two tilde symbols <strong>~~</strong>, is an approximate analog of the isinstance function in Python, which for simple types compares the immediate compatibility of the type of the left operand with respect to the right one. And for dictionaries and classes, the left operand is checked for the presence of all the field names present in the right operand, i.e.:</p>
 <pre tabindex="0"><code>(field1=&#34;value&#34;, field2=2,) ~~ (); # True (i.e. the left operand is a dictionary)
 (field1=&#34;value&#34;, field2=2,) ~~ (field1=_); # Also true (since the field field1 is present in the left operand)
 (field1=&#34;value&#34;, field2=2,) ~~ (not_found=_); # False, since the field not_found is absent in the left operand
@@ -908,9 +1058,9 @@ dict := (1,2,3,4,5,);
 };
 </code></pre><h2 id="interrupt-return-operators">Interrupt (return) operators<a class="td-heading-self-link" href="#interrupt-return-operators" aria-label="Heading self-link"></a></h2><p>Two minus symbols <strong>&ndash;</strong> are used as the interrupt/return operator. The operator makes it possible to interrupt the execution of a sequence of commands and/or return data from the current function/code block and is the closest analog of the <strong>return</strong> and <strong>throw</strong> operators simultaneously. In order to return data, they must be specified between two interrupt operators, i.e. <code>--100--; # Return the specified value</code>. If the return value is not specified explicitly, then the value <em>None</em> will be returned.</p>
 <h2 id="sequence-code-blocklambda-function">Sequence (code block/lambda function)<a class="td-heading-self-link" href="#sequence-code-blocklambda-function" aria-label="Heading self-link"></a></h2><p>An algorithmic construct that is responsible for the sequential execution of several commands/statements and returns the result of the execution of the last of them. Also, the result of the execution can be a value that is returned with the help of the interrupt (return) operator. This is very similar to a classical lambda function, only it is executed immediately during its definition, and the result of its execution is saved into the variable.</p>
-<p>A sequence without interrupt capture is formatted as a sequence of ordinary and curly braces, i.e. <code>(){ run code };</code> or the same, but saving the result of the execution in a variable: <code>$result := (){ run(); code() };</code>. But if an interrupt operator is executed inside such a function, then it will never return control and will not save the returned value into the variable <em>$result</em>!</p>
-<p>To capture interrupts, including returned values, one must use the sequence-with-interrupt-capture construct, which is formatted as a sequence of ordinary and <strong>double</strong> curly braces, i.e. <code>$error := (){{ run(); error();code() }};</code>. Such a construct captures all returns and interrupts if they occur during the execution of the sequence of commands. In this case any result will be saved in the variable <em>$error</em> both on normal completion and in the case of an error.</p>
-<p>For finer tuning of interrupt capture, one should use the typed construct, when it is explicitly specified which types of interrupts should be captured. <code>$runtime := (){{ run(); error(); code() }}:ErrorRuntime;</code>. Such a construct will return a result only in the case of successful completion (when a non-typed value is returned with the help of the interrupt operator, for example, <code>--&quot;String&quot;--;</code>), or when an interrupt is created with the specification of a concrete type <strong>&ndash;:ErrorRuntime(&ldquo;Error description&rdquo;)&ndash;;</strong>. But if any other typed interrupt occurs, the value will not be captured and everything will work as in the very first variant, i.e. without capturing the interrupt and without saving the returned value into the variable.</p>
+<p>A sequence without interrupt capture is formatted as a sequence of ordinary and curly braces, i.e. <code>{ run code };</code> or the same, but saving the result of the execution in a variable: <code>$result :={ run; code };</code>. But if an interrupt operator is executed inside such a function, then it will never return control and will not save the returned value into the variable <em>$result</em>!</p>
+<p>To capture interrupts, including returned values, one must use the sequence-with-interrupt-capture construct, which is formatted as a sequence of ordinary and <strong>double</strong> curly braces, i.e. <code>$error() :={{ run; error;code }};</code>. Such a construct captures all returns and interrupts if they occur during the execution of the sequence of commands. In this case any result will be saved in the variable <em>$error</em> both on normal completion and in the case of an error.</p>
+<p>For finer tuning of interrupt capture, one should use the typed construct, when it is explicitly specified which types of interrupts should be captured. <code>$runtime :={{ run; error; code }}:ErrorRuntime;</code>. Such a construct will return a result only in the case of successful completion (when a non-typed value is returned with the help of the interrupt operator, for example, <code>--&quot;String&quot;--;</code>), or when an interrupt is created with the specification of a concrete type <strong>&ndash;:ErrorRuntime(&ldquo;Error description&rdquo;)&ndash;;</strong>. But if any other typed interrupt occurs, the value will not be captured and everything will work as in the very first variant, i.e. without capturing the interrupt and without saving the returned value into the variable.</p>
 <h2 id="error-handling-strategy">Error handling strategy<a class="td-heading-self-link" href="#error-handling-strategy" aria-label="Heading self-link"></a></h2><p>Error handling consists of a combination of two elements: an operator for interrupting execution with the specification of the type of the returned value and an algorithmic construct &ldquo;sequence&rdquo; with the possibility of capturing an interrupt of a given type.</p>
 <p>This differs a little from the classical variant of exception handling, which in ordinary programming languages is usually formatted with the keywords try… catch… finally with various variations. After all, the main goal of such syntactic constructs is to single out a section of code where an error may occur, and to catch and handle the correct type of data (exceptions), since <strong>NewLang</strong> does not distinguish between return operators and exception generation.</p>
 <h3 id="the-approach-to-exception-handling-is-as-follows">The approach to exception handling is as follows:<a class="td-heading-self-link" href="#the-approach-to-exception-handling-is-as-follows" aria-label="Heading self-link"></a></h3><p>The program code that may lead to an error is enclosed in double curly braces, and the result of the execution of such a code block is assigned to a variable. After that the returned value is analyzed, for example by the pattern comparison operator:</p>

@@ -35,8 +35,8 @@
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Синтаксис">
 	<meta name="twitter:description" content="Концепция и правила синтаксиса языка программирования TrustLang">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -61,7 +61,7 @@
         <a class="nav-link active" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link" href="/ru/blog/"><span>Статьи</span></a>
@@ -85,7 +85,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -148,7 +148,7 @@
     
     
 	
-<li>3: <a href="#pg-66431dc9242fce562d24bb69bdc576f3">Макросы и DSL</a></li>
+<li>3: <a href="#pg-ddc07efaaa19d49173f3d0a13d1a5590">Комментарии и документация</a></li>
 
 
     
@@ -156,7 +156,23 @@
     
     
 	
-<li>4: <a href="#pg-4267d81e8a604cfb1bb57ebd0f650139">Иерархия кода</a></li>
+<li>4: <a href="#pg-66431dc9242fce562d24bb69bdc576f3">Макросы и DSL</a></li>
+
+
+    
+  
+    
+    
+	
+<li>5: <a href="#pg-f41557e864ade3d15ea3507d9d85655e">Встроенные функции и рефлексия</a></li>
+
+
+    
+  
+    
+    
+	
+<li>6: <a href="#pg-4267d81e8a604cfb1bb57ebd0f650139">Иерархия кода</a></li>
 
 
     
@@ -189,44 +205,45 @@
     
 	<h1 id="pg-e14c0288eeff7e4def0200cc36ee492e">1 - Концепция</h1>
     <div class="lead">Концепция и правила синтаксиса языка программирования TrustLang</div>
-	<h2 id="фундаментальные-понятия">Фундаментальные понятия<a class="td-heading-self-link" href="#%d1%84%d1%83%d0%bd%d0%b4%d0%b0%d0%bc%d0%b5%d0%bd%d1%82%d0%b0%d0%bb%d1%8c%d0%bd%d1%8b%d0%b5-%d0%bf%d0%be%d0%bd%d1%8f%d1%82%d0%b8%d1%8f" aria-label="Heading self-link"></a></h2><p>Синтаксис <em>TrustLang</em> имеет несколько общих для всего языка правил:</p>
-<ul>
-<li>Язык построен на <strong>грамматических правилах</strong>, а не на ключевых словах. Лексер и парсер
-получаются однопроходными, простыми и быстрыми, а привычная запись с ключевыми словами
-(<code>@if</code>, <code>@while</code>, <code>@func</code>, &hellip;) реализуется поверх базового синтаксиса через
-<a href="/ru/docs/syntax/macros/">макросы</a>.</li>
-<li>Термины исходного текста сначала распознаются лексером и обрабатываются <strong>макропроцессором</strong>,
-и только затем попадают в парсер. Это позволяет с помощью макросов модифицировать даже базовые синтаксические конструкции.</li>
-<li>Инструкции (операторы) разделяются точкой с запятой <code>;</code>.</li>
-<li>Блоки кода записываются в фигурных скобках <code>{ ... }</code>.</li>
-<li>Любая конструкция (в том числе блок кода) является выражением и
-<a href="/ru/blog/language-design/expression-statement/">возвращает значение</a>, поэтому её можно вкладывать
-в другие выражения.</li>
-</ul>
-<p>Синтаксис <em>TrustLang</em> можно условно разделить на несколько слоёв, каждый из которых отвечает
-за свою область:</p>
+	<p>Синтаксис <em>TrustLang</em> условно можно разделить на несколько уровней, каждый из которых отвечает за свою область:</p>
 <ol>
-<li><strong>Алгоритмический слой</strong> — минимально необходимая основа, описывающая сам алгоритм:
+<li><strong>Алгоритмический</strong> — основа, которая описывает непосредственно сам алгоритм:
 литералы, <a href="/ru/docs/syntax/naming/">именованные объекты</a>, операторы и управляющие конструкции
-(<a href="/ru/docs/operators/">Операторы</a>). Этот слой оптимизирован для машинного разбора и не содержит
+(<a href="/ru/docs/operators/">Операторы</a>). Этот синтаксис оптимизирован для машинного разбора и не содержит
 «синтаксического сахара».</li>
-<li><strong>Оформительский слой</strong> — не влияющие на алгоритм средства оформления и упрощения записи:
-<a href="/ru/docs/syntax/macros/">макросы</a>, вспомогательные проверки.</li>
-<li><strong>Атрибуты</strong> — отдельный слой записи свойств элементов, которые не меняют алгоритм,
-но влияют на детали его реализации (оптимизации, интеграция с C/C++).</li>
-<li><strong>Верификация</strong> — слой <a href="../safety/verification/">контрактов</a>, который не пересекается с остальными
-и не влияет ни на алгоритм, ни на его реализацию, а служит для доказательства корректности алгоритма.</li>
+<li><strong>Оформительский</strong> — различные приёмы, которые не влияют на алгоритм, а предназначены для
+упрощения понимания кода, например ключевые слова с помощью <a href="/ru/docs/syntax/macros/">макросов</a>.</li>
+<li><strong>Встроенные функции</strong> — специальные зарезервированные идентификаторы для взаимодействия
+с компилятором, например для <a href="/ru/docs/syntax/reflection/">статической рефлексии</a> или проверки
+синтаксиса.</li>
+<li><strong>Атрибуты</strong> — свойства элементов языка, которые не меняют алгоритм,
+но влияют на детали его реализации (оптимизации, интеграция с C/C++ и т.д.).
+Атрибут записывается в квадратных скобках с ведущим <code>@</code>, т.е. <code>@[ name @]</code>.</li>
+<li><strong>Верификация</strong> — различные <a href="../safety/verification/">контракты</a>, которые не влияют ни на алгоритм,
+ни на его реализацию и предназначены для доказательства корректности программы.</li>
 </ol>
+<h2 id="basics">Основы синтаксиса <em>TrustLang</em><a class="td-heading-self-link" href="#basics" aria-label="Heading self-link"></a></h2><ul>
+<li>Язык построен на <strong>грамматических правилах</strong>, а не на ключевых словах, поэтому лексер и парсер
+получаются однопроходными, простыми и быстрыми.</li>
+<li>Термины исходного текста программы обрабатываются макропроцессором,
+который заменяет последовательности терминов в read-цикле парсера.
+Это позволяет с помощью макросов модифицировать даже базовые синтаксические конструкции,
+а привычная запись с ключевыми словами (<code>if</code>, <code>while</code>, <code>func</code>, &hellip;) реализуется с помощью <a href="/ru/docs/syntax/macros/">макросов</a>.</li>
+<li>Все инструкции (операторы) всегда завершаются точкой с запятой <code>;</code>.</li>
+<li>Строчные комментарии начинаются на <strong><code>#</code></strong> или три <strong><code>///</code></strong>, а блочные как в C++ <strong><code>/* текст */</code></strong>
+и могут быть вложенными (<a href="/ru/docs/syntax/comments/">подробнее</a>).</li>
+<li>Почти любая конструкция является выражением и может иметь возвращаемое значение.</li>
+<li>Блоки кода записываются в фигурных скобках <code>{ ... }</code>.</li>
+</ul>
 <h2 id="block">Блоки кода<a class="td-heading-self-link" href="#block" aria-label="Heading self-link"></a></h2><p>Последовательность идущих подряд инструкций группируется в <strong>блок кода</strong> <code>{ ... }</code>, который
 выполняется как единое целое и завершается точкой с запятой <code>;</code>. Блок кода возвращает значение
-своей последней инструкции; тип этого значения можно ограничить явно: <code>{ ... }:Type</code>.</p>
+своей последней инструкции;</p>
 <p>Блоки кода используются для ограничения области видимости переменных (см.
 <a href="/ru/docs/syntax/hierarchy/">Иерархия кода</a>) и могут быть именованными — тогда они выступают локальными
-метками передачи потока управления (см. <a href="/ru/docs/operators/errors/">Возврат, прерывания и ошибки</a>).
-Тело функции тоже является блоком кода в пространстве имён её определения. Перехват и прерывание
-потока внутри блока описаны в разделе <a href="/ru/docs/operators/errors/">Обработка ошибок</a>.</p>
-<p>Блок кода с <strong>нативным синтаксисом</strong> <code>{% ... %}</code> содержит исходный текст на языке реализации
-(C++), который подставляется в выходной текст напрямую (см. <a href="/ru/docs/types/native/">Нативные типы</a>).</p>
+метками передачи потока управления (см. <a href="/ru/docs/operators/errors/">Возврат, исключения и обработка ошибок</a>).
+Тело функции или класса тоже является блоком кода в пространстве имён её определения.</p>
+<p>Блок кода с <strong>нативным синтаксисом</strong> <code>{% ... %}</code> содержит исходный текст на языке C++,
+который подставляется в выходной текст напрямую (см. <a href="/ru/docs/types/native/">Нативные типы</a>).</p>
 
 </div>
 
@@ -246,25 +263,28 @@
     <div class="lead">Правила именования переменных, функций и типов данных</div>
 	<p>В качестве имен объектов и названий типов данных можно использовать буквы, цифры и знаки подчеркивания в любых комбинациях, при условии, что первый символ имени не является цифрой.</p>
 <p>Имя не может состоять из единственного знака подчеркивания, так как это специальный термин, который используется в служебных целях.</p>
-<p>Для избежания коллизий имен можно использовать <a href="/ru/docs/syntax/hierarchy/">пространство имен</a>
-и <a href="/ru/docs/syntax/hierarchy/">модульную структуру кода</a>, которые <em>TrustLang</em> поддерживает одновременно.
-Допускается <a href="/ru/docs/types/funcs/#overriding">переопределение</a> и <a href="/ru/docs/types/funcs/#overload">перегрузка</a> функций.</p>
-<p>При <a href="/ru/docs/operators/create/">создании объектов</a> имя идентификатора может содержать один или несколько специальных символов — квалификаторов
+<p>Для избежания коллизий имён используются <a href="/ru/docs/syntax/hierarchy/">пространства имён</a>,
+а для логической группировки исходных файлов используется <a href="/ru/docs/syntax/hierarchy/">файловая структура кода</a>.</p>
+<p>Имя идентификатора может содержать один или несколько специальных символов — квалификаторов
 (или <a href="https://en.wikipedia.org/wiki/Sigil_%28computer_programming%29">сигилов</a>), за которыми закреплено определённое значение.</p>
 <h3 id="sigil">Квалификаторы имён<a class="td-heading-self-link" href="#sigil" aria-label="Heading self-link"></a></h3><ul>
 <li>&lsquo;<strong>@</strong>&rsquo; — префикс <em>собачка</em> используется для указания имени <a href="/ru/docs/syntax/macros/">макроса</a>,
-который обрабатывается препроцессором до начала синтаксического анализа исходного текста программы.</li>
-<li>&lsquo;<strong>$</strong>&rsquo; — знак доллара в начале имени объекта обозначает <em>временное</em> имя, время жизни которого <a href="/ru/docs/safety/memory/#rules">ограничено семантикой языка</a>.</li>
+который обрабатывается препроцессором до начала синтаксического анализа исходного текста программы.
+Макросы пишутся с <code>@</code> (<code>@main</code>, <code>@printf</code>, <code>@myMacro</code>, …). Макросы-ключевые слова из
+списка <code>keywords</code> (<code>true</code>, <code>false</code>, <code>finally</code>, <code>if</code>, <code>while</code>, …) записываются <strong>без</strong> <code>@</code>.</li>
+<li>&lsquo;<strong>$</strong>&rsquo; — знак доллара в начале имени, — это <strong>локальная (временная) переменная</strong>: <code>$x := expr;</code>. Время жизни
+такого имени <a href="/ru/docs/safety/memory/#rules">ограничено семантикой языка</a> (локальная область).</li>
 <li>&lsquo;<strong>::</strong>&rsquo; — двойное двоеточие разделяет <a href="/ru/docs/syntax/hierarchy/">пространства имён</a>
 и является признаком <em>постоянного</em> объекта, значение которого сохраняется после выхода из текущей области видимости.
-Если имя начинается с &lsquo;<strong>::</strong>&rsquo;, то область его видимости будет глобальной и он будет доступен из других модулей программы.</li>
-<li>&lsquo;<strong>.</strong>&rsquo; — префикс <em>точка</em> используется при обращении к полю модуля или класса (ограничивает область видимости только текущим объектом).
-Префикс <em>точка</em> также может быть использован при определении или вызове функции для указания имени аргумента,
-который нельзя перекрыть макросом препроцессора.</li>
-<li>&lsquo;<strong>\</strong>&rsquo; — <em>обратный слеш</em> в начале имени обозначает <a href="/ru/docs/syntax/hierarchy/">имя программного модуля</a>,
-а также разделяет имена каталогов в иерархии размещения программных модулей в файловой системе.</li>
-<li>&lsquo;<strong>:</strong>&rsquo; — двоеточие в начале термина обозначает имя <a href="/ru/docs/types/">типа</a> данных или конструктор <a href="/ru/docs/types/class/">класса</a>, который всегда является <em>постоянным</em></li>
-<li>&lsquo;<strong>%</strong>&rsquo; — префикс <em>знак процента</em> указывается для <a href="/ru/docs/types/native/">нативных имён переменных и функций</a></li>
+Если имя начинается с &lsquo;<strong>::</strong>&rsquo;, то область его видимости будет глобальной и он будет доступен из других файлов программы.</li>
+<li>&lsquo;<strong>.</strong>&rsquo; — <em>dot</em>-сигил: имя <code>.name</code> обозначает имя поля/метода или метка именованного аргумента/элемента (<code>.arg=value</code>, <code>.arg:Type</code>).</li>
+<li>&lsquo;<strong>\</strong>&rsquo; — <em>обратная косая черта</em> в начале имени обозначает путь файла (пакета или модуля):
+<code>\file</code> — файл в корне проекта, <code>\\group\...</code> — группа-каталог, <code>\\\pkg\...</code> — пакет;
+Разделитель между несколькими именами/каталогами — одиночный <code>\</code>. См. <a href="/ru/docs/syntax/hierarchy/">пакеты и модули</a>.</li>
+<li>&lsquo;<strong>:</strong>&rsquo; — двоеточие в начале термина обозначает имя <a href="/ru/docs/types/">типа</a> или конструктор <a href="/ru/docs/types/class/">класса</a>,
+который всегда является <em>постоянным</em>.</li>
+<li>&lsquo;<strong>%</strong>&rsquo; — <em>знак процента</em> обозначает <a href="/ru/docs/types/native/">нативное C++-имя</a>,
+обычно <strong>RHS-цель</strong> для нативной привязки в объявлении, например <code>name := %cpp...;</code></li>
 </ul>
 <h3 id="name-lookup">Разрешение имен (name lookup)<a class="td-heading-self-link" href="#name-lookup" aria-label="Heading self-link"></a></h3><p>Если имя объекта не содержит <a href="/ru/docs/syntax/naming/#sigil">квалификатора</a>, оно является <em>простым</em>.</p>
 <p>Когда <em>TrustLang</em> встречает <em>простое</em> имя объекта без квалификатора,
@@ -273,79 +293,103 @@
 <p>Разрешение <em>простых</em> имен <em>без квалификатора</em> (<em>name lookup</em>, или поиск имени функции/переменной) происходит всегда в строго определённом порядке:</p>
 <ul>
 <li>в первую очередь происходит поиск имени среди макросов</li>
-<li>в случае вызова функции выполняется статическое разрешение имен при <a href="/ru/docs/types/funcs/#overload">перегрузке функций</a></li>
-<li>далее выполняется поиск имени среди локальных объектов до объектов текущего модуля</li>
-<li>в последнюю очередь выполняется поиск среди статических объектов с постепенным расширением пространства имен области поиска от текущей до глобальной</li>
+<li>в случае вызова функции, выполняется статическое разрешение имён при <a href="/ru/docs/types/funcs/#cpp-interop">перегрузке функций</a></li>
+<li>далее выполняется поиск имени среди локальных объектов до объектов текущего файла</li>
+<li>в последнюю очередь выполняется поиск среди статических объектов с постепенным расширением пространства имён области поиска от текущей до глобальной</li>
 </ul>
 <p>Такая последовательность разрешения имён всегда предоставляет возможность переопределить
 глобальные/локальные объекты или имена аргументов у функций для уже существующего кода без его серьёзных изменений.</p>
 <p>Например, для имени <code>name</code> в области имён <strong><code>ns</code></strong> поиск происходит в следующей последовательности:
-<code>@name</code> → <code>%name</code> → <code>$name</code> → <code>ns::name</code> → <code>::ns::name</code> → <code>::name</code>,
+<code>@name</code> → <code>$name</code> → <code>ns::name</code> → <code>::ns::name</code> → <code>::name</code>,
 а для имени аргумента <code>arg</code> проверяется только <code>@arg</code>:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">ns</span><span style="color:#000;font-weight:bold">::</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">name</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">arg</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;value&#39;</span><span style="color:#000;font-weight:bold">);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>И в то же время всегда остаётся возможность указать конкретный объект независимо от работы алгоритма разрешения <em>простых</em> имён.
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    ns:: {
+        name(arg=&#34;value&#34;);
+    };
+</code></pre><p>И в то же время всегда остаётся возможность указать конкретный объект независимо от работы алгоритма разрешения <em>простых</em> имён.
 Достаточно указать <a href="/ru/docs/syntax/naming/#sigil">квалификатор</a> в имени объекта в явном виде.</p>
 <p>Например, обратиться к глобальному объекту <strong>name</strong> из пространства имён <strong>ns</strong> из примера выше нужно по полному имени объекта <code>::ns::name</code>,
 а именованный аргумент <em>&rsquo;<strong>.</strong> arg&rsquo;</em> не будет заменён макросом <code>@arg</code>, если такой будет определён:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">::</span><span style="color:#000">ns</span><span style="color:#000;font-weight:bold">::</span><span style="color:#000">name</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">.</span><span style="color:#000">arg</span><span style="color:#ce5c00;font-weight:bold">=</span><span style="color:#4e9a06">&#39;value&#39;</span><span style="color:#000;font-weight:bold">);</span>
-</span></span></code></pre></div><h3 id="using">Расширение поиска пространства имён<a class="td-heading-self-link" href="#using" aria-label="Heading self-link"></a></h3><p>Для указания нескольких областей имен для расширенного поиска при разрешении <em>простых</em> имён <em>без квалификатора</em>,
-используется синтаксическая конструкция <code>... = ns::name, ns::name2;</code> или <code>@using(ns::name, ns::name2);</code> при использовании <a href="/ru/docs/syntax/macros/">DSL</a>.</p>
-<p>Поиск в перечисленных областях имён производится в порядке их указания до конца текущего блока кода,
-до следующего оператора расширенного поиска или до оператора <code>... = _;</code>,
-который отменяет расширенный поиск в пространствах имен до конца текущего блока кода (до конца модуля).</p>
-<h3 id="forward-declaration">Предварительное объявление<a class="td-heading-self-link" href="#forward-declaration" aria-label="Heading self-link"></a></h3><p>В тексте программы можно ссылаться только на реально существующие (созданные) объекты.
-Но для тех случаев, когда требуется сослаться на объект, который создан в другом модуле или будет создан позже,
-можно сделать предварительное объявление, при котором компилятор регистрирует имя и тип объекта без его реального создания.</p>
-<p>За счет предварительного объявления можно ссылаться только на статические объекты (типы данных),
-или локальные поля класса, о которых компилятор ещё не знает, но которые будут определены в процессе компиляции позже.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    ::ns::name(.arg=&#34;value&#34;);
+</code></pre><h3 id="using">Расширение поиска пространства имён<a class="td-heading-self-link" href="#using" aria-label="Heading self-link"></a></h3><p>Для разрешения <em>простых</em> имён <em>без квалификатора</em> в нескольких областях имён используется
+синтаксическая конструкция <code>... = ns, ns::sub;</code> (без DSL), а при использовании
+<a href="/ru/docs/syntax/macros/">DSL</a> — макрос в стиле C++ <code>using namespace ns;</code>.</p>
+<p>Области имён указываются в порядке поиска. Расширенный поиск привязан к <strong>текущей области
+видимости</strong> (блок/функция/файл): пути накапливаются и действуют до конца области.</p>
+<p>Имя области для поиска обязано существовать: неизвестная (ошибочно написанная) область —
+ошибка компиляции. Если в ОДНОЙ области поиска несколько целей содержат одно короткое имя,
+<strong>наборы перегрузок сливаются</strong> (модель C++/D/Ada): выбор — по аргументам вызова.</p>
+<h3 id="forward-declaration">Предварительное объявление<a class="td-heading-self-link" href="#forward-declaration" aria-label="Heading self-link"></a></h3><p>Предварительное объявление — это объявление <strong>без определения</strong>.</p>
 <p>Для предварительного объявления используется полное квалифицированное имя, которое должно
 в точности совпадать с именем объекта при его последующем создании.</p>
 <p>Для предварительного объявления используется такой же синтаксис, как и при реальном <a href="/ru/docs/operators/create/">создании</a> объекта,
 только справа от оператора создания должно быть указано многоточие.</p>
 <p>Область видимости предварительного объявления соответствует области видимости его размещения,
-а не реальной области видимости объекта, который будет впоследствии создан.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Предварительное определение переменной модуля</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Действует для всего модуля</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">var_module</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">func</span><span style="color:#000;font-weight:bold">()</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#000">func2</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">var_module</span><span style="color:#000;font-weight:bold">);</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">func2</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">):</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#5c35cc;font-weight:bold">@return</span> <span style="color:#a40000">$</span><span style="color:#000">arg</span><span style="color:#ce5c00;font-weight:bold">*</span><span style="color:#a40000">$</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">var_module</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><h3 id="args">Имена аргументов, специальные и системные имена<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>Обозначение имен аргументов у функций очень похоже на обращение к аргументам в bash-скриптах,
+а не реальной области видимости объекта и времени жизни, который будет впоследствии создан.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">
+    # Предварительное определение переменной файла
+    # Действует для всего файла
+    var_module:Int32 := ...;
+
+    use_module():None := {
+        return square(var_module);
+    };
+
+    square(arg:Int32):Int32 := {
+        return $arg*$arg;
+    }
+
+    var_module:Int32 := 1;
+</code></pre><h3 id="args">Имена аргументов, специальные и системные имена<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>Обозначение имен аргументов у функций похоже на обращение к аргументам в bash-скриптах,
 где &ldquo;<strong>$1</strong>&rdquo; или &ldquo;<strong>$name</strong>&rdquo; — порядковый номер или имя соответствующего аргумента.</p>
-<p>Зарезервированное имя &ldquo;<strong>$0</strong>&rdquo; обозначает текущий объект, а именем &ldquo;<strong>$$</strong>&rdquo; обозначается родительский объект.</p>
-<p>Все аргументы функции собраны в одном словаре со специальным именем <strong>$*</strong></p>
+<p>Зарезервированное имя &ldquo;<strong>$0</strong>&rdquo; (<code>*this</code>) обозначает текущий объект.</p>
+<p>С ведущим двоеточием <code>:$</code> обозначает <strong>статический тип текущего контекста</strong>: внутри тела типа
+(класс/record — в методе или поле) это сам этот тип.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:Point ::= :Class{
+    clone():$ := { p:$ := $0; return p; };   # :$ == :Point
+};
+</code></pre><p>Формой <code>:$0</code> обозначается <strong>значение рантайм-дескриптора динамического типа текущего объекта</strong>
+(аналог C++ <code>typeid(*this)</code>);</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:Base ::= :Class{
+    kind():TypeInfo := { return :$0; };   # :$0 == typeid(*this)
+};
+</code></pre><p>Все аргументы функции собраны в одном словаре со специальным именем <strong>$*</strong>.</p>
 <p>Неизменяемая виртуальная переменная компилятора &ldquo;<strong>$^</strong>&rdquo; содержит результат выполнения последнего оператора или блока кода.</p>
 <h3 id="immutable">Неизменяемые объекты<a class="td-heading-self-link" href="#immutable" aria-label="Heading self-link"></a></h3><p>TrustLang реализует динамическую <a href="https://en.wikipedia.org/wiki/Immutable_object">иммутабельность</a>.
-Это свойство лексического объекта, а не свойство типа данных и означает,
-что объект может стать неизменяемым не только в момент создания,
-но и в будущем при одной из операций присвоения/изменения значения.</p>
-<p>Для придания объекту свойства иммутабельности (невозможности изменять свое значение далее по тексту программы),
+Это не только свойство типа данных, но и свойство лексического объекта,
+т. е. объект может стать неизменяемым не только в момент определения,
+но и впоследствии при одной из операций присвоения/изменения значения.</p>
+<p>Для придания объекту свойства иммутабельности (невозможности изменять своё значение далее по тексту программы),
 используются символ &lsquo;<strong>^</strong>&rsquo; <em>карет</em> (крышечка/домик) после имени объекта.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">val</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#0000cf;font-weight:bold">0</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Create mutable variable</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">val</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Set new value </span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">val</span><span style="color:#ce5c00;font-weight:bold">^</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Set unchangeable value </span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000">val</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Error  !!!</span>
-</span></span></code></pre></div><p>Свойство иммутабельности у аргументов функций зависит от типа функции.
-У <a href="/ru/docs/types/funcs/#pure">чистых функций</a> аргументы, передаваемые по ссылке (владеющие переменные), всегда иммутабельные.
-Свойство мутабельности у остальных аргументов указывается при определении функции на общих основаниях:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#000">func</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#000">arg1</span><span style="color:#ce5c00;font-weight:bold">^</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">,</span> <span style="color:#000">arg2</span><span style="color:#000;font-weight:bold">:</span><span style="color:#000">Int32</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">arg1</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span>    <span style="color:#8f5902;font-style:italic"># Error (arg1 - immutable)</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">arg2</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span>    <span style="color:#8f5902;font-style:italic"># OK</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">arg2</span><span style="color:#ce5c00;font-weight:bold">^</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">2</span><span style="color:#000;font-weight:bold">;</span>    <span style="color:#8f5902;font-style:italic"># OK - set immutable value</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#000">arg2</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">3</span><span style="color:#000;font-weight:bold">;</span>    <span style="color:#8f5902;font-style:italic"># Already error</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span>
-</span></span></code></pre></div><h3 id="иммутабельность-вызовов-и-атрибуты">Иммутабельность вызовов и атрибуты<a class="td-heading-self-link" href="#%d0%b8%d0%bc%d0%bc%d1%83%d1%82%d0%b0%d0%b1%d0%b5%d0%bb%d1%8c%d0%bd%d0%be%d1%81%d1%82%d1%8c-%d0%b2%d1%8b%d0%b7%d0%be%d0%b2%d0%be%d0%b2-%d0%b8-%d0%b0%d1%82%d1%80%d0%b8%d0%b1%d1%83%d1%82%d1%8b" aria-label="Heading self-link"></a></h3><p>Признак неизменяемости может относиться и к вызовам функций. Чистые функции и принудительное вычисление на этапе компиляции (<code>::-</code>, <code>cube^(...)</code>) в текущей версии <strong>не реализованы</strong> — см. <a href="/ru/docs/types/funcs/">Функции</a> и <a href="/ru/docs/status/">Статус</a>. Атрибуты объектов (в т.ч. реальная форма <code>@[имя(...)]</code> перед объявлением) описаны в разделе <a href="/ru/docs/syntax/macros/">Макросы</a> и <a href="/ru/docs/types/native/">Взаимодействие с C/C++</a>.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    val := 0; # Создать изменяемую переменную
+    val = 1; # Присвоить новое значение
+    val^ = 2; # Зафиксировать неизменяемое значение
+    val = 3; # Ошибка !!!
+</code></pre><h3 id="conventions">Соглашения об именовании (рекомендации)<a class="td-heading-self-link" href="#conventions" aria-label="Heading self-link"></a></h3><p>Рекомендуемый стиль имён. Синтаксически он не обязателен и проверяется опциональным компилятором
+<code>-Wnaming</code> (по умолчанию выключен; при включении — все категории на уровне <code>warning</code>).</p>
+<ul>
+<li><strong>Классы, структуры, типы</strong> — <code>PascalCase</code>: <code>TokenStream</code>, <code>Point</code>.</li>
+<li><strong>Пространства имён и модули</strong> — нижний регистр: <code>trust::parser</code>, <code>ns::sub</code> (имя модуля — строчные
+латинские буквы, цифры и <code>_</code>).</li>
+<li><strong>Шаблоны-определения</strong> (инстанцируемые в конкретные типы) — префикс <code>T</code>: <code>TBigInteger</code>, <code>TRational</code>;
+конкретный тип-инстанс — без <code>T</code>: <code>BigInteger</code>, <code>Rational</code>.</li>
+<li><strong>Функции и методы</strong> — <code>camelCase</code>, имя содержит глагол: <code>parseToken</code>, <code>getAsInteger</code>.</li>
+<li><strong>Локальные переменные</strong> — сигил <code>$</code> (временное имя) и <code>snake_case</code>: <code>$token_count</code>.</li>
+<li><strong>Поля классов</strong> — <code>snake_case</code> (<code>token_list</code>).</li>
+<li><strong>Константы</strong> — <code>kPascalCase</code> (<code>kMaxTokens</code>).</li>
+<li><strong>Значения перечислений</strong> — <code>PascalCase</code> (<code>Integer</code>, <code>Circle</code>).</li>
+<li><strong>Предикаты и булевы значения</strong> — префикс <code>is</code>/<code>has</code>: <code>isZero</code>, <code>hasField</code>.</li>
+<li><strong>Макросы</strong> — сигил <code>@</code>, кроме макросов-ключевых слов из списка <code>keywords</code>, которые пишутся без
+<code>@</code>; имя макроса — <code>camelCase</code> (<code>@myMacro</code>), макросы-константы — <code>@ALL_CAPS</code> (<code>@BUFFER_SIZE</code>).</li>
+<li><strong>Операторы</strong> объявляются литералом в обратных кавычках — <code>`==`</code>, <code>`[]`</code>, <code> </code> ``,
+которое преобразуется в зарезервированное имя (<code>_eq_</code>, <code>_getitem_</code>, <code>_call_</code>).</li>
+<li><strong>Алгоритмические конструкции</strong> записываются DSL-ключевыми словами (<code>if</code>, <code>while</code>, <code>match</code>, …), а не
+базовой символьной формой.</li>
+<li><strong>Умные указатели (владение)</strong> задаются маркерами: <code>shared</code> — <code>&amp;*</code>, <code>weak</code> — <code>&amp;?</code>, <code>unique</code> — <code>&amp;!</code>
+(у типа: <code>x : &amp;*Int32 := 5;</code>, либо у переменной при опущенном типе: <code>&amp;* x := 5;</code>).</li>
+<li>Не смешивайте латиницу и кириллицу в одном идентификаторе.</li>
+<li>Имя должно быть самодокументируемым: передавать смысл, единицы и владение. Комментарий объясняет
+«почему» (инвариант, ограничение, неочевидное решение), а не «что» делает код.</li>
+</ul>
 
 </div>
 
@@ -361,62 +405,121 @@
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-66431dc9242fce562d24bb69bdc576f3">3 - Макросы и DSL</h1>
+	<h1 id="pg-ddc07efaaa19d49173f3d0a13d1a5590">3 - Комментарии и документация</h1>
+    <div class="lead">Комментарии TrustLang и документирующие комментарии объявлений (ведущие и хвостовые)</div>
+	<p>В <strong>TrustLang</strong> комментарии делятся на обычные (не попадают в AST и в сгенерированный C++) и
+<strong>документирующие</strong> — они привязываются к объявлению или оператору и доступны инструментам
+(подсказки в LSP) и читателю сгенерированного C++-кода.</p>
+<h2 id="ordinary">Обычные комментарии<a class="td-heading-self-link" href="#ordinary" aria-label="Heading self-link"></a></h2><p>Обычные комментарии — это <strong><code># текст</code></strong> (комментарий до конца строки) и <strong><code>/* текст */</code></strong>
+(обычный блочный комментарий, может быть вложенным).
+Обычные комментарии могут располагаться в любом месте исходного текста.</p>
+<h2 id="documentation">Документирующие комментарии<a class="td-heading-self-link" href="#documentation" aria-label="Heading self-link"></a></h2><p>Документирующие комментарии привязываются к объявлению/оператору:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Форма</th>
+					<th>Вид</th>
+					<th>Документирует объявление</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>## текст</code></td>
+					<td>ведущий строчный</td>
+					<td>которое идёт <strong>после</strong></td>
+			</tr>
+			<tr>
+					<td><code>/// текст</code></td>
+					<td>ведущий строчный</td>
+					<td>которое идёт <strong>после</strong></td>
+			</tr>
+			<tr>
+					<td><code>/** текст */</code></td>
+					<td>ведущий блочный</td>
+					<td>которое идёт <strong>после</strong></td>
+			</tr>
+			<tr>
+					<td><code>##&lt; текст</code></td>
+					<td>хвостовой строчный</td>
+					<td>которое идёт <strong>перед</strong></td>
+			</tr>
+			<tr>
+					<td><code>///&lt; текст</code></td>
+					<td>хвостовой строчный</td>
+					<td>которое идёт <strong>перед</strong></td>
+			</tr>
+			<tr>
+					<td><code>/**&lt; ... */</code></td>
+					<td>хвостовой блочный</td>
+					<td>которое идёт <strong>перед</strong></td>
+			</tr>
+	</tbody>
+</table>
+<p>Блочный документирующий комментарий <code>/** */</code> <strong>не вложенный</strong>, в отличие от обычного блочного
+<code>/* */</code>, который вложенность допускает. Хвостовой блочной формы <code>/**&lt;</code> без завершения <code>*/</code> нет.</p>
+<h3 id="examples">Примеры комментариев<a class="td-heading-self-link" href="#examples" aria-label="Heading self-link"></a></h3><pre tabindex="0"><code class="language-trust" data-lang="trust">## Документация переменной перед объявлением
+x := 42;
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">x := 1; ##&lt; Хвостовой документирующий комментарий для переменной x
+</code></pre><p>Хвостовой комментарий документирует <strong>предыдущее</strong> объявление/оператор. В сгенерированном C++ он
+печатается <strong>после</strong> этого объявления на его строке — позиция сохраняется:</p>
+<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-cpp" data-lang="cpp"><span style="display:flex;"><span><span style="color:#204a87;font-weight:bold">int8_t</span> <span style="color:#000">x</span> <span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#0000cf;font-weight:bold">1</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic">///&lt; Хвостовой документирующий комментарий для переменной x
+</span></span></span></code></pre></div><h3 id="suppression">Подавление комментариев в C++<a class="td-heading-self-link" href="#suppression" aria-label="Heading self-link"></a></h3><p>По умолчанию документирующие комментарии выводятся в генерируемый C++-файл.
+За управление выводом комментариев отвечает опция <code>-fcomments</code> или <code>-fno-comments</code>
+для подавления вывода комментариев.</p>
+
+</div>
+
+
+
     
-	<p>Макросы в <strong>TrustLang</strong> являются элементами метапрограммирования.</p>
+	
+  
+    
+    
+	
+    
+
+<div class="td-content" style="page-break-before: always">
+    
+	<h1 id="pg-66431dc9242fce562d24bb69bdc576f3">4 - Макросы и DSL</h1>
+    
+	<p>Макросы в <strong>TrustLang</strong> — это механизм <strong>синтаксического расширения</strong> (DSL), а не типового
+метапрограммирования. Макросы раскрываются до построения AST и системы типов, поэтому они не
+видят типы данных, не проверяются типовой системой и не могут выбирать реализацию по типу.</p>
 <p>Макрос — это один или несколько последовательных терминов, которые заменяются на другой термин
 или на целую синтаксическую конструкцию (последовательность лексем) и
 выступают в роли специализированных регулярных выражений для поиска и замены последовательностей терминов.</p>
-<p>Макросы обрабатываются <strong>лексером</strong> перед отправкой токенов в парсер для синтаксического анализа,
-что позволяет изменять даже синтаксис языка, например, превратить синтаксис <em>TrustLang</em> на основе грамматических правил
-в более привычный синтаксис на основе ключевых слов,
-так как такой текст легче воспринимается при последующем чтении исходного кода программы.</p>
-<h3 id="определение-макросов">Определение макросов<a class="td-heading-self-link" href="#%d0%be%d0%bf%d1%80%d0%b5%d0%b4%d0%b5%d0%bb%d0%b5%d0%bd%d0%b8%d0%b5-%d0%bc%d0%b0%d0%ba%d1%80%d0%be%d1%81%d0%be%d0%b2" aria-label="Heading self-link"></a></h3><p>Определение макросов аналогично <a href="/ru/docs/operators/create/">определению</a> других объектов и состоит из трёх частей
-<strong>&lt;имя макроса&gt; &lt;оператор создания/присвоения&gt; &lt;тело макроса&gt;</strong> и завершается точкой с запятой &ldquo;<strong>;</strong>&rdquo;,
-т. е. применяются обычные операторы <strong>:=</strong> или <strong>=</strong> для создания нового или переопределения уже существующего объекта,
-а имя макроса указывается между двумя символами <strong>&quot;@@&quot;</strong> и может содержать одну или несколько лексем (терминов).</p>
-<p>Все макросы относятся к глобальному пространству имен, поэтому первый термин в имени макроса должен быть уникальным,
-иначе он будет перекрывать локальные и глобальные переменные при <a href="/ru/docs/syntax/naming/">разрешении имен</a>,
-если они записаны в тексте программы без <a href="/ru/docs/syntax/naming/#sigil">квалификаторов (сигилов)</a>.</p>
+<h3 id="definition">Определение макросов<a class="td-heading-self-link" href="#definition" aria-label="Heading self-link"></a></h3><p>Определение макроса состоит из трёх частей:
+<strong><code>@@</code> &lt;имя макроса&gt; &lt;маркер тела&gt; &lt;тело макроса&gt; <code>@@@@</code> ;</strong>, где маркер тела — <code>@@</code>
+(последовательность терминов) или <code>@@@</code> (текстовая строка), а <code>@@@@</code> — универсальный терминатор.</p>
+<p>Имя макроса может содержать одну или несколько лексем (терминов), где первое имя обязательно символьное.</p>
 <p>Телом макроса может быть корректное выражение языка, последовательность лексем (которая заключается в двойные собачки <strong>&quot;@@&quot;</strong>,
 т. е. <strong><code>@@ лексема1 лексема2 @@</code></strong>) или обычная текстовая строка (которую нужно указать между тройными собачками <strong>&quot;@@@&quot;</strong>, т. е. <strong><code>@@@ текстовая строка @@@@</code></strong>).</p>
-<p>В имени макроса после первого термина могут присутствовать один или несколько образцов.
+<p>Макросы имеют <strong>область видимости файла</strong>. Макросы, определённые в импортируемом файле, локальны для него
+и после завершения импорта <strong>не видны</strong> импортёру. Макросы вызывающего файла, определённые <strong>до</strong> оператора импорта,
+видны в импортируемом файле (он наследует уже открытые области макросов).
+Поэтому перекрытие локальных и глобальных переменных при <a href="/ru/docs/syntax/naming/">разрешении имён</a>
+возможно только в пределах видимой области макросов.</p>
+<p>В имени макроса после первого термина могут присутствовать один или несколько образцов (шаблонов сопоставления).
 <em>Образец</em> — это термин, который при сопоставлении последовательности лексем с идентификатором макроса
 может заменяться любым другим одиночным термином (т. е. фактически это сопоставление по заданному шаблонному образцу).</p>
-<p>Для создания термина-образца в начале его идентификатора нужно поставить знак доллара (что соответствует квалификатору локальной переменной),
-т. е. имя макроса <code>@@ FUNC $name @@</code> будет соответствовать последовательности лексем как <code>FUNC my_func_name</code>, так и <code>FUNC other_name_func</code>.</p>
-<p>Для удаления макроса используется специальный синтаксис: <code>@@ name @@@@;</code> или <code>@@ два термина @@@@;</code>,
-т. е. имя макроса указывается после открывающего <code>@@</code>, а завершает удаление универсальный терминатор <code>@@@@</code>.</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Тело макроса из текстовой строки (как в препроцессоре С/С++)</span>
-</span></span><span style="display:flex;"><span>    @@ macro_str @@@ строка - тело макроса @@@@<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Строка для лексера</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Удаления макроса @macro_str</span>
-</span></span><span style="display:flex;"><span>    @@ macro_str @@@@<span style="color:#000;font-weight:bold">;</span>
-</span></span></code></pre></div><h3 id="args">Аргументы макросов и их раскрытие<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>Макросы можно определять как с аргументами (параметрами в скобках), так и без них.
+<h3 id="args">Аргументы макросов и их раскрытие<a class="td-heading-self-link" href="#args" aria-label="Heading self-link"></a></h3><p>Макросы можно определять как с аргументами (параметрами в скобках), так и без них.
 Если макрос был определён с аргументами, то их проверка будет выполняться макропроцессором при определении и раскрытии макроса.
-Если макрос был определён без аргументов, то их наличие макропроцессором игнорируется.</p>
+Если макрос был определён без аргументов, то <em>их наличие макропроцессором игнорируется</em>.</p>
 <p><strong>Первый терм имени макроса является ключом <em>группы</em> макросов</strong>: в одной группе может быть <strong>много
 макросов с одинаковым первым именем, но разной арностью</strong> (разным числом/составом дополнительных
-термов), например <code>break</code>, <code>break $label</code>, <code>break $a $b</code>. Такие макросы сосуществуют и не конфликтуют.</p>
+термов), например <code>break</code>, <code>break $label</code>, <code>break $a $b</code>.</p>
 <p>При раскрытии из макросов группы выбирается <strong>самый длинный (наиболее специфичный)</strong> — тот, который
-потребляет больше всего термов входного буфера. Диагностика «duplication» выдается <strong>только при полном
-совпадении сигнатуры (всех термов)</strong>, а не при совпадении одного лишь первого имени. Разные арности
-одной группы дубликатами не являются.</p>
+потребляет больше всего термов входного буфера.</p>
 <p>Макросы с аргументами в скобках и без них — тоже разные сигнатуры: форма-вызов и бесскобочная форма
 с одним первым именем могут сосуществовать (бесскобочная форма сопоставляется и вызову, потребляя
 только первый терм; форма-вызов — всему вызову целиком).</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>    @@ macro @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Макрос без аргументов</span>
-</span></span><span style="display:flex;"><span>    @@ macro <span style="color:#000">$value</span> @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#ce5c00;font-weight:bold">(</span>@<span style="color:#000">$value</span><span style="color:#ce5c00;font-weight:bold">)</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Макрос с дополнительным термом-шаблоном (другая арность)</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    macro<span style="color:#000;font-weight:bold">;</span>        <span style="color:#8f5902;font-style:italic"># ОК -&gt; term;          (форма арности 1)</span>
-</span></span><span style="display:flex;"><span>    macro 42<span style="color:#000;font-weight:bold">;</span>     <span style="color:#8f5902;font-style:italic"># ОК -&gt; term(42);      (форма арности 2, longest-match)</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Но </span>
-</span></span><span style="display:flex;"><span>    @@ call<span style="color:#ce5c00;font-weight:bold">()</span> @@ :<span style="color:#ce5c00;font-weight:bold">=</span> term<span style="color:#ce5c00;font-weight:bold">()</span><span style="color:#000;font-weight:bold">;</span> 
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    call<span style="color:#ce5c00;font-weight:bold">()</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># ОК -&gt; term();</span>
-</span></span><span style="display:flex;"><span>    call<span style="color:#000;font-weight:bold">;</span>   <span style="color:#8f5902;font-style:italic"># ОК -&gt; term;  (бесскобочная форма `call`, если она определёна)</span>
-</span></span></code></pre></div><p>Если при определении макроса указаны аргументы, то место для их вставки в теле макроса
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    @@ macro @@ term @@@@; # Макрос без аргументов
+    @@ macro $value @@ term(@$value) @@@@; # Макрос с дополнительным термом-шаблоном (другая арность)
+
+    @macro;        # ОК -&gt; term();        (форма арности 1)
+    @macro 42;     # ОК -&gt; term(42);      (форма арности 2, longest-match)
+</code></pre><p>Если при определении макроса указаны аргументы, то место для их вставки в теле макроса
 записывается как имя локальной переменной, перед которой добавлен символ <strong>&quot;@&quot;</strong>, т. е. <strong>@$arg</strong>.</p>
 <p>Место для вставки числа реально переданных аргументов отмечается лексемой <strong>&quot;@$#&quot;</strong>.
 Если требуется вставить переданные аргументы в виде словаря, то место для вставки отмечается лексемой <strong>&quot;@$*&quot;</strong>.</p>
@@ -424,152 +527,127 @@
 то место их вставки в тело макроса отмечается лексемой <strong>&quot;@$&hellip;&quot;</strong>.</p>
 <p>По аналогии с препроцессором C/C++ для соединения двух лексем в одну в теле макроса используется оператор <strong>&quot;@##&quot;</strong>,
 а для преобразования лексемы в текстовую строку применяются операторы <strong>@#</strong>, <strong>@#&quot;</strong> или <strong>@#&rsquo;</strong>, например,
-<code>@@macro($arg)@@ := @@ func_ @## @$arg( @#&quot; arg ) @;</code>, тогда вызов <code>macro(name);</code> будет преобразован в <code>func_name (&quot;name&quot;);</code></p>
+<code>@@ macro($arg) @@ func_ @## @$arg( @#&quot; arg ) @@@@;</code>, тогда вызов <code>macro(name);</code> будет преобразован в <code>func_name (&quot;name&quot;);</code></p>
 <p>Примеры использования макросов:</p>
-<div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Обычные макросы (тело макроса корректное выражение)</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000">macro</span> <span style="color:#ce5c00;font-weight:bold">@@</span>        <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000">replace</span><span style="color:#000;font-weight:bold">();</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000">macro2</span><span style="color:#000;font-weight:bold">(</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>  <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#000;font-weight:bold">{</span> <span style="color:#000">call</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#000">arg</span><span style="color:#000;font-weight:bold">);</span> <span style="color:#000">call</span><span style="color:#000;font-weight:bold">()};</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Тело макросов из последовательности лексем</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">if</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>    <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">[</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Выражение может быть не полным</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">elif</span><span style="color:#000;font-weight:bold">(</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">)</span> <span style="color:#ce5c00;font-weight:bold">@@</span>  <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">,[</span> <span style="color:#ce5c00;font-weight:bold">@</span><span style="color:#a40000">$</span><span style="color:#ce5c00;font-weight:bold">...</span> <span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#204a87;font-weight:bold">else</span> <span style="color:#ce5c00;font-weight:bold">@@</span>       <span style="color:#ce5c00;font-weight:bold">:=</span> <span style="color:#ce5c00;font-weight:bold">@@</span> <span style="color:#000;font-weight:bold">,[</span><span style="color:#ce5c00;font-weight:bold">...</span><span style="color:#000;font-weight:bold">]</span><span style="color:#ce5c00;font-weight:bold">--&gt;</span> <span style="color:#ce5c00;font-weight:bold">@@</span><span style="color:#000;font-weight:bold">;</span>
-</span></span><span style="display:flex;"><span> 
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># Запись условного оператора с использованием </span>
-</span></span><span style="display:flex;"><span>    <span style="color:#8f5902;font-style:italic"># определённых выше макросов</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#5c35cc;font-weight:bold">@if</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#000">condition</span> <span style="color:#000;font-weight:bold">){</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@elif</span><span style="color:#000;font-weight:bold">(</span> <span style="color:#000">condition2</span> <span style="color:#000;font-weight:bold">)</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">}</span> <span style="color:#5c35cc;font-weight:bold">@else</span> <span style="color:#000;font-weight:bold">{</span>
-</span></span><span style="display:flex;"><span>        <span style="color:#ce5c00;font-weight:bold">...</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#000;font-weight:bold">};</span>
-</span></span></code></pre></div><p>Например, одна и та же логика «цикл до 5» — двумя формами:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">    # Макросы с телом-последовательностью терминов
+    @@ macro @@        replace @@@@;
+    @@ macro2(arg) @@  { call(@$arg); call()} @@@@;
+
+    # Тело макроса может быть неполным выражением
+    @@ if(...) @@    [ @$... ]--&gt; @@@@;
+    @@ elif(...) @@  ,[ @$... ]--&gt; @@@@;
+    @@ else @@       ,[...]--&gt; @@@@;
+ 
+    # Запись условного оператора с использованием 
+    # определённых выше макросов
+    if( condition ){
+        ...
+    } elif( condition2 ) {
+        ...
+    } else {
+        ...
+    };
+</code></pre><p>Например, одна и та же логика «цикл до 5» — двумя формами:</p>
 <table>
 <tr><th>Макросы DSL</th><th>Базовый синтаксис</th></tr>
 <tr><td><pre><code>count := 1;
-@while( true ) {
-    @if( count &gt; 5 ) {
-        @return 42;
+while( true ) {
+    if( count &gt; 5 ) {
+        return 42;
     };
     count += 1;
 };</code></pre></td><td><pre><code>count := 1;
 [ 1 ] &lt;-&gt; {
     [ count &gt; 5 ] --&gt; {
-        -- 42 --;
+        %| 42 |%;
     };
     count += 1;
 };
 </code></pre></td></tr>
 </table>
-<h3 id="отладочный-вывод-компилятора-__debug__-__debug_scope__">Отладочный вывод компилятора (<code>@__DEBUG__</code>, <code>@__DEBUG_SCOPE__</code>)<a class="td-heading-self-link" href="#%d0%be%d1%82%d0%bb%d0%b0%d0%b4%d0%be%d1%87%d0%bd%d1%8b%d0%b9-%d0%b2%d1%8b%d0%b2%d0%be%d0%b4-%d0%ba%d0%be%d0%bc%d0%bf%d0%b8%d0%bb%d1%8f%d1%82%d0%be%d1%80%d0%b0-__debug__-__debug_scope__" aria-label="Heading self-link"></a></h3><p>Встроенные системные макросы для отладки <strong>самого компилятора</strong> (работают только в debug-сборке
-компилятора; в релизной сборке вызов не даёт вывода и сопровождается предупреждением). Оба макроса
-не генерируют код — анализатор применяет эффект и удаляет маркер.</p>
+<h3 id="keywords">Ключевые слова<a class="td-heading-self-link" href="#keywords" aria-label="Heading self-link"></a></h3><p>Ключевые слова — это макросы из списка <code>keywords</code> в файле <code>stdlib/core/dsl.src</code>,
+который можно вывести в виде справки <code>trustc -Whelp-keywords</code>.</p>
+<h2 id="platform">Платформенные макросы и условная компиляция<a class="td-heading-self-link" href="#platform" aria-label="Heading self-link"></a></h2><p>Для разных целевых систем предусмотрены предопределённые макросы компилятора,
+с помощью которых можно управлять условной компиляцией:</p>
 <ul>
-<li><code>@__DEBUG__(&lt;masks&gt;)</code> — управляет <strong>фильтром</strong> сообщений, которые создаёт компилятор через
-<code>TRUST_DEBUG</code>; <code>@__DEBUG__()</code> — выключить. Применение фильтра <strong>дублируется в самом выводе</strong> эхом
-(<code>@__DEBUG__: debug messages ENABLED, filter='…'</code> / <code>DISABLED (empty filter)</code>) — видно, что
-параметры фильтрации применились/изменились/выключены. На дамп состояния эхо и фильтр не влияют.</li>
-<li><code>@__DEBUG_SCOPE__([&lt;маски имён&gt;...] [, key=value...])</code> — печатает <strong>текущее состояние
-анализатора</strong> в этой точке (независимо от фильтра <code>@__DEBUG__</code>). Позиционные аргументы — только
-<strong>фильтр имён</strong> (маски через запятую); <strong>пустой вызов <code>@__DEBUG_SCOPE__()</code> печатает полный дамп</strong>.
-Именованные опции (значения без кавычек): <code>level=current|all</code>, <code>types=on|off</code>, <code>max=&lt;N&gt;</code>, <code>count=only</code>.</li>
+<li><code>@_TARGET_TRIPLE_</code> — triple целевой системы;</li>
+<li><code>@_TARGET_OS_</code> — операционная система <code>windows | linux | darwin</code>;</li>
+<li><code>@_TARGET_ARCH_</code> — архитектура (первый компонент triple).</li>
 </ul>
-<p><strong>Префиксы строк вывода</strong> (каждая строка): для сообщений <code>TRUST_DEBUG</code> — <code>.../файл:строка</code> <strong>места
-вызова в компиляторе</strong>; для вывода <code>@__DEBUG__</code>/<code>@__DEBUG_SCOPE__</code> — <code>.../файл:строка</code> <strong>самого
-макроса</strong> в <code>.src</code>. Каталоги в пути заменяются многоточием (<code>.../file.src:12: </code>).</p>
-<p>Именованные опции проверяются <strong>при разборе макроса</strong>: при неизвестном имени/значении выдаётся
-диагностика с полным списком поддерживаемых опций и допустимых значений.</p>
-<p>Фильтрация сообщений обязательна: без заданного <code>@__DEBUG__</code>-фильтра сообщения <code>TRUST_DEBUG</code> не
-печатаются. Фильтровать можно по ключевому слову, по компоненту, по файлу и по пути компилятора.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@__DEBUG__(&#34;scope,resolve&#34;);        # включить сообщения TRUST_DEBUG по этим ключевым словам
-x := 1;
-@__DEBUG_SCOPE__();                                        # полный дамп состояния анализатора
-@__DEBUG_SCOPE__(&#34;x*&#34;, level=all, types=on, max=10);       # с фильтром имён и опциями
-@__DEBUG__();                       # выключить сообщения (на дамп не влияет)
-</code></pre><p>Вывод (фрагмент): <code>prog.src:1: @__DEBUG__: debug messages ENABLED, filter='scope,resolve'</code>,
-<code>src/semantic/name_resolution.cpp:129: enter FuncDecl depth=3</code>,
-<code>prog.src:3: scope: depth=2 names=1</code>, <code>prog.src:3:   [1] ModuleDecl \</code>prog.src`: x`.</p>
-<h3 id="keyword-syntax-dsl-привычный-синтаксис-на-ключевых-словах">Keyword syntax (DSL): привычный синтаксис на ключевых словах<a class="td-heading-self-link" href="#keyword-syntax-dsl-%d0%bf%d1%80%d0%b8%d0%b2%d1%8b%d1%87%d0%bd%d1%8b%d0%b9-%d1%81%d0%b8%d0%bd%d1%82%d0%b0%d0%ba%d1%81%d0%b8%d1%81-%d0%bd%d0%b0-%d0%ba%d0%bb%d1%8e%d1%87%d0%b5%d0%b2%d1%8b%d1%85-%d1%81%d0%bb%d0%be%d0%b2%d0%b0%d1%85" aria-label="Heading self-link"></a></h3><h3 id="особенности-ассоциативной-памяти">Особенности ассоциативной памяти<a class="td-heading-self-link" href="#%d0%be%d1%81%d0%be%d0%b1%d0%b5%d0%bd%d0%bd%d0%be%d1%81%d1%82%d0%b8-%d0%b0%d1%81%d1%81%d0%be%d1%86%d0%b8%d0%b0%d1%82%d0%b8%d0%b2%d0%bd%d0%be%d0%b9-%d0%bf%d0%b0%d0%bc%d1%8f%d1%82%d0%b8" aria-label="Heading self-link"></a></h3><p>Синтаксис языка <em>TrustLang</em> основан на строгих правилах без использования ключевых слов,
-и как бы он ни выглядел логичным, ассоциация по ключевым словам вспоминается гораздо легче, например <strong>if</strong>,
-чем комбинация <em>минус минус правая угловая скобка</em> <strong>&ndash;&gt;</strong>.
-Из-за этого имеет смысл использовать не &ldquo;чистый&rdquo; базовый синтаксис, а более привычный диалект с использованием ключевых слов.</p>
-<p><em>TrustLang</em> уже содержит набор макросов, которые расширяют базовый синтаксис <em>TrustLang</em>, основанный на правилах,
-набором предопределённых ключевых слов как в классических языках программирования,
-которые можно адаптировать или дополнить под собственную предметную область.</p>
-<h2 id="мнемонические-команды-func">Мнемонические команды (<code>@func</code>)<a class="td-heading-self-link" href="#%d0%bc%d0%bd%d0%b5%d0%bc%d0%be%d0%bd%d0%b8%d1%87%d0%b5%d1%81%d0%ba%d0%b8%d0%b5-%d0%ba%d0%be%d0%bc%d0%b0%d0%bd%d0%b4%d1%8b-func" aria-label="Heading self-link"></a></h2><p>Чтобы не запоминать правила грамматики и специальные символы, часть DSL-макросов оформлена как
-<strong>мнемонические команды</strong> — команды-макросы с удобным именем вместо комбинаций специальных символов.</p>
-<p>Команда <code>@func</code> — определение функции без необходимости помнить оператор <code>:=</code>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@func myfn ( a:Int32 ) { @print(&#39;{}&#39;, a); };
-@func add ( a:Int32, b:Int32 ): Int32 { @return a + b; };
-# → void myfn(int32_t a);  int32_t add(int32_t a, int32_t b);
-</code></pre><ul>
-<li><code>@func &lt;имя&gt; ( &lt;аргументы&gt; ) { &lt;тело&gt; }</code> — определение функции (Void). Раскрывается в
-<code>&lt;имя&gt;( &lt;аргументы&gt; ) := { &lt;тело&gt; }</code>.</li>
-<li><code>@func &lt;имя&gt; ( &lt;аргументы&gt; ): &lt;тип&gt; { &lt;тело&gt; }</code> — определение функции с типом возврата.
-Раскрывается в <code>&lt;имя&gt;( &lt;аргументы&gt; ): &lt;тип&gt; := { &lt;тело&gt; }</code>. <code>&lt;тип&gt;</code> может быть составным
-(например <code>Tuple(Int32, Int32)</code>).</li>
+<p>Выбор одной из N веток — прагма <code>@_OPTION_SWITCH_(@_TARGET_OS_, &lt;label&gt;, &lt;branch&gt;, ..., _, &lt;default&gt;)</code>.
+Ветки задаются «сырыми последовательностями символов» в двойных обратных кавычках (<code> </code>&hellip;<code> </code>); метка <code>_</code> —
+ветка по умолчанию, невыбранные ветки в программу не попадают.</p>
+<p>Булевы фичи проверяются <code>@_OPTION_TRUE_</code>/<code>@_OPTION_FALSE_</code>/<code>@_OPTION_IIF_</code>. Низкоуровневый платформенный код
+(<code>dlopen</code>/<code>LoadLibraryW</code>, кодировки, аллокаторы) держится в нативном C++ за стабильным заголовком.</p>
+<p>Для условной компиляции можно проверять feature-флаги, которые включаются/выключаются <code>-f&lt;flag&gt;</code>/<code>-fno-&lt;flag&gt;</code> или
+<code>-W&lt;flag&gt;</code>/<code>-Wno-&lt;flag&gt;</code>.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): StrChar :=
+    @_OPTION_SWITCH_(@_TARGET_OS_,
+        &#34;windows&#34;, ``{ return &#34;win&#34;; }``,
+        &#34;linux&#34;,   ``{ return &#34;lin&#34;; }``,
+        _,         ``{ return &#34;other&#34;; }``);
+
+# Выбор по FEATURE-флагу `assert` включается `-Wassert`.
+buildKind(): StrChar :=
+    @_OPTION_IIF_(&#34;assert&#34;, ``{ return &#34;checked&#34;; }``, ``{ return &#34;fast&#34;; }``);
+</code></pre>
+</div>
+
+
+
+    
+	
+  
+    
+    
+	
+    
+
+<div class="td-content" style="page-break-before: always">
+    
+	<h1 id="pg-f41557e864ade3d15ea3507d9d85655e">5 - Встроенные функции и рефлексия</h1>
+    <div class="lead">Зарезервированные имена <em>name</em>(&hellip;) — статическая рефлексия сущностей (тип/объявление/член) на этапе компиляции</div>
+	<p>Встроенные функции <strong>компилятора</strong> имеют вид <code>_имя_</code> (по одному подчёркиванию до и после имени)
+и чем-то похожи на «dunder»-имена в Python, но используется только одно подчёркивание.</p>
+<p>Статическая рефлексия — информация о коде, реализованная по аналогии со статической рефлексией C++.
+В общем виде возвращается <strong>хэндл сущности</strong> (аналог C++26 <code>std::meta::info</code>), который содержит
+всю информацию об объекте. И с помощью встроенных функций — запросов (<code>_name_of_</code>, <code>_annotations_of_</code>, <code>_access_of_</code>, …)
+можно единообразно получать информацию о любой сущности. Хэндл существует только во время компиляции.</p>
+<p>Компилятор распознаёт встроенные функции по закрытому реестру: неизвестное <code>_имя_</code> в позиции
+вызова — ошибка <code>-Wreflect-unknown</code> с подсказкой ближайшего имени. Системные имена операторов
+(<code>_eq_</code>, <code>_getitem_</code>, <code>_call_</code>, …) — отдельное, тоже закрытое пространство: их можно <strong>объявлять</strong>
+как функции-операторы, но нельзя вызвать как рефлектор; равнозначная запись операторов — символ (<code>==</code>, <code>`[]`</code>,
+<code> </code> ``) или литерал системного имени.</p>
+<h2 id="rules">Правила<a class="td-heading-self-link" href="#rules" aria-label="Heading self-link"></a></h2><ul>
+<li>Обе формы имени — поверхностная <code>`name_of`</code> и reserved <code>_name_of_</code> — <strong>полные аналоги</strong>; ниже для
+краткости используется reserved-форма, в новом коде предпочтительна поверхностная.</li>
+<li><strong>Типовой аргумент</strong> записывается <strong>только</strong> с сигилом <code>:</code> — <code>:T</code> (в <code>_member_of_(:T, &quot;field&quot;)</code> и
+type-рефлекторах). Голое имя в позиции значения — значение (его тип).</li>
+<li>Хэндл-выражения (<code>_decl_of_</code>/<code>_member_of_</code>) действительны <strong>только</strong> как аргумент запроса.</li>
+<li>Результат — обычное значение языка (<code>:StrChar</code>, <code>:Bool</code>, <code>:Int64</code>, <code>:Array&lt;StrChar&gt;</code>, <code>:MetaInfo</code>,
+<code>:Dict&lt;StrChar, MetaInfo&gt;</code>), полностью вычисленное на компиляции.</li>
+<li>Ошибочная ситуация (не тот вид сущности, неизвестное имя, неверная арность) — <strong>всегда ошибка</strong>;</li>
+<li>Динамической рефлексии нет: все запросы сворачиваются на компиляции. <code>-freflection</code> разрешает
+<strong>только</strong> имя типа из строковой переменной для операторов проверки (<code>~</code>/<code>&lt;~</code>/<code>&lt;~~</code>). См. <a href="/ru/docs/operators/operators/">Операторы</a>.</li>
 </ul>
-<blockquote>
-<p><strong>Внимание:</strong> имя <code>func</code> зарезервировано DSL (как <code>main</code>, <code>module</code>, <code>return</code>, <code>if</code> и др.),
-поэтому не используйте его как имя функции/переменной.</p>
-</blockquote>
-<h3 id="константы">Константы<a class="td-heading-self-link" href="#%d0%ba%d0%be%d0%bd%d1%81%d1%82%d0%b0%d0%bd%d1%82%d1%8b" aria-label="Heading self-link"></a></h3><ul>
-<li><em>@true</em> — 1:Bool</li>
-<li><em>@yes</em> — 1:Bool</li>
-<li><em>@false</em> — 0:Bool</li>
-<li><em>@no</em> — 0:Bool</li>
+<h2 id="example">Пример<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">
+\std();
+:Animal ::= :Class{ age:Int32 := 0; };
+:Dog ::= :Animal{ @[maybe_unused@] breed:StrChar := &#34;&#34;; };
+
+@main():Int32 := {
+    tn  := _name_of_(:Dog);                              # &#34;Dog&#34;
+    ti  := _type_of_(:Dog);                              # :MetaInfo — типовая идентичность
+    names := _data_member_names_of_(:Dog);               # [&#34;breed&#34;]
+    acc := _access_of_(_member_of_(:Dog, &#34;breed&#34;));      # &#34;public&#34;
+    ann := _annotations_of_(_member_of_(:Dog, &#34;breed&#34;)); # [&#34;maybe_unused&#34;]
+    @print(&#34;{} {} {} {}\n&#34;, tn, names[0], acc, ann[0]);
+    return 0;
+}
+</code></pre><h2 id="help">Справка и инструменты<a class="td-heading-self-link" href="#help" aria-label="Heading self-link"></a></h2><ul>
+<li><code>-Whelp-reflect</code> — список всех встроенных рефлекторов с описаниями (проекция реестра компилятора).</li>
+<li>Автодополнение LSP включает имена встроенных функций.</li>
 </ul>
-<h3 id="операторы">Операторы<a class="td-heading-self-link" href="#%d0%be%d0%bf%d0%b5%d1%80%d0%b0%d1%82%d0%be%d1%80%d1%8b" aria-label="Heading self-link"></a></h3><ul>
-<li>
-<p><em>@if(&hellip;)</em> — Первый условный оператор</p>
-</li>
-<li>
-<p><em>@elif(&hellip;)</em> — Второй и все последующие условные операторы</p>
-</li>
-<li>
-<p><em>@else</em> — Оператор <em>иначе</em></p>
-</li>
-<li>
-<p><em>@while(&hellip;)</em> — Оператор цикла с предусловием</p>
-</li>
-<li>
-<p><em>@dowhile(&hellip;)</em> — Оператор цикла с постусловием</p>
-</li>
-<li>
-<p><em>@loop</em> — Оператор бесконечного цикла</p>
-</li>
-<li>
-<p><em>@break [метка]</em> — Выход из ближайшего цикла или из именованного блока <code>метка</code> (один идентификатор, без <code>::</code>). Без метки: <code>@break;</code></p>
-</li>
-<li>
-<p><em>@continue [метка]</em> — Переход на начало ближайшего цикла или именованного блока <code>метка</code> (один идентификатор, без <code>::</code>). Без метки: <code>@continue;</code></p>
-</li>
-<li>
-<p><em>@return [значение]</em> — Выход из текущей функции (аналог break по имени функции <code>@__FUNCTION__</code>). Void-форма: <code>@return;</code>. Со значением: <code>@return &lt;значение&gt;;</code> (один rvalue: имя, литерал, строка, вызов или словарь <code>(a, b,)</code> в скобках)</p>
-</li>
-<li>
-<p><em>@match( &hellip; )</em> — Оператор оценки выражения</p>
-</li>
-<li>
-<p><em>@case( &hellip; )</em> — Оператор сравнения с образцом</p>
-</li>
-<li>
-<p><em>@default</em> — Оператор выбора по умолчанию</p>
-</li>
-</ul>
-<h2 id="встроенные-функции-и-проверки">Встроенные функции и проверки<a class="td-heading-self-link" href="#%d0%b2%d1%81%d1%82%d1%80%d0%be%d0%b5%d0%bd%d0%bd%d1%8b%d0%b5-%d1%84%d1%83%d0%bd%d0%ba%d1%86%d0%b8%d0%b8-%d0%b8-%d0%bf%d1%80%d0%be%d0%b2%d0%b5%d1%80%d0%ba%d0%b8" aria-label="Heading self-link"></a></h2><ul>
-<li><em>@assert( cond )</em> — Вычислить выражение и проверить его на истинность во время выполнения</li>
-<li><em>@assert( cond, &lsquo;fmt&rsquo;, args&hellip; )</em> — Проверка с сообщением: при провале вместо текста условия выводится <code>std::format(fmt, args...)</code> (форматная строка — узкий литерал <code>'...'</code>)</li>
-<li><em>@verify( cond )</em> — Вычислить выражение и проверить его на истинность во время выполнения; в отличие от <code>@assert</code>, условие вычисляется даже при отключённых проверках</li>
-<li><em>@verify( cond, &lsquo;fmt&rsquo;, args&hellip; )</em> — То же, но с форматным сообщением при провале</li>
-</ul>
-<p><em>Если запустить компилятор с флагом <code>-Wno-assert</code>, тогда рантайм проверки <code>@assert</code> удаляются из текста программы,
-а вычисления внутри <code>@verify</code> выполняются, но их результат игнорируется.</em></p>
-<p><a id="check-area"></a></p>
-<h2 id="предопределённые-макросы">Предопределённые макросы<a class="td-heading-self-link" href="#%d0%bf%d1%80%d0%b5%d0%b4%d0%be%d0%bf%d1%80%d0%b5%d0%b4%d0%b5%d0%bb%d1%91%d0%bd%d0%bd%d1%8b%d0%b5-%d0%bc%d0%b0%d0%ba%d1%80%d0%be%d1%81%d1%8b" aria-label="Heading self-link"></a></h2><p>При работе парсера <em>TrustLang</em> автоматически формируются несколько зарезервированных макросов,
-часть из которых соответствует макросам препроцессора у C/C++.
-Данные предопределённые макросы можно использовать как обычные константы.</p>
 
 </div>
 
@@ -585,86 +663,141 @@ x := 1;
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-4267d81e8a604cfb1bb57ebd0f650139">4 - Иерархия кода</h1>
+	<h1 id="pg-4267d81e8a604cfb1bb57ebd0f650139">6 - Иерархия кода</h1>
     <div class="lead">Области имён, модули и пакеты</div>
-	<h2 id="пространства-имён">Пространства имён<a class="td-heading-self-link" href="#%d0%bf%d1%80%d0%be%d1%81%d1%82%d1%80%d0%b0%d0%bd%d1%81%d1%82%d0%b2%d0%b0-%d0%b8%d0%bc%d1%91%d0%bd" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> поддерживает пространства имён; разделитель, как и в C++, — двойное двоеточие <code>::</code>.
-Область имён может быть указана как для отдельного идентификатора, так и для целого
-<a href="/ru/docs/operators/#block">блока кода</a>.</p>
-<p>В отличие от <code>namespace</code> в C++, области имён в <em>TrustLang</em> служат не только для организации кода
-логическими группами и избежания конфликтов имён: имя, в котором явно указана область имён, относится
-к <strong>статическим</strong> объектам (память под которые выделяется на этапе компиляции).</p>
-<p>Глобальное имя не может быть перекрыто макросом или локальной переменной при
-<a href="/ru/docs/syntax/naming/#name-lookup">разрешении имён (name lookup)</a>. Чтобы создать глобальную (статическую)
-переменную, достаточно записать её имя с глобальным квалификатором <code>::var</code>. Пространство имён для
-блока кода указывают перед открывающей фигурной скобкой (<code>ns:: { ... };</code>).</p>
-<pre tabindex="0"><code>::var := 0;    # глобальная переменная (не перекрывается макросом/локальной)
+	<p>Для логической группировки исходных файлов используется файловая структура,
+а для избежания коллизий имён используются пространства имён,
+которые не зависят от места их определения/расположения (области имён из разных модулей объединяются).</p>
+<h2 id="namespaces">Пространства имён<a class="td-heading-self-link" href="#namespaces" aria-label="Heading self-link"></a></h2><p>Разделитель пространств имён — <code>::</code>, как в C++. Область имён задаётся для отдельного имени или для блока кода:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">::var := 0;          # глобальная (статическая) переменная
 
-ns:: {          # область имён ns
-    a:Int32 := 2;   # ns::a
-    sub:: {         # вложенная область имён
-        c:Int32 := 3;   # ns::sub::c
-    };
+ns:: {
+    a:Int32 := 2;    # ns::a
+    sub:: { c:Int32 := 3; };   # ns::sub::c
 };
-</code></pre><h2 id="модули">Модули<a class="td-heading-self-link" href="#%d0%bc%d0%be%d0%b4%d1%83%d0%bb%d0%b8" aria-label="Heading self-link"></a></h2><p><em>TrustLang</em> реализует программные модули и пакеты: идея иерархического расположения файлов в
-каталогах файловой системы (как в Python), но разделитель имён — не точка, а обратная косая черта <code>\</code>.</p>
-<p>Имя модуля может содержать только строчные английские буквы, цифры и символ подчёркивания (кроме
-первой и последней позиций). Ограничение связано с прямым отображением имён модулей на объекты
-файловой системы: у разных файловых систем могут различаться кодировки и требования к регистру.</p>
-<p>Под модулем понимается <strong>файл</strong> с исходным кодом (расширение <code>*.src</code>). Модули хранят часто используемые
-функции, классы, константы и т. п. Их условно делят на модули и программы: программы предназначены для
-непосредственного запуска, модули — для импорта в другие программы (функционально они не отличаются).</p>
-<h3 id="thread-local">Объекты модуля<a class="td-heading-self-link" href="#thread-local" aria-label="Heading self-link"></a></h3><p>Все объекты, определённые внутри одного модуля без указания глобального пространства имён, видны
-только в рамках текущего файла и в модулях, подключённых после его определения.</p>
-<p>Время жизни статических и локальных переменных верхнего уровня модуля одинаково и ограничено временем
-жизни самого модуля, но для многопоточности они различаются: <strong>статическая</strong> переменная модуля всегда
-существует в единственном экземпляре для всех потоков, а <strong>локальная</strong> переменная модуля — своя для
-каждого потока (аналог <code>thread_local</code> в C++11).</p>
-<h3 id="import">Импорт модулей<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h3><p>Относительное имя модуля начинается с одного символа <code>\</code> и указывает на файл относительно текущего
-модуля. Абсолютное имя начинается с <code>\\</code> и указывает на файл относительно каталога текущего
-исполняемого файла (или каталогов поиска модулей, которые можно переопределить, например, аргументами
-командной строки).</p>
-<p>Проще всего импортировать модуль, записав его имя со скобками как вызов функции; в скобках можно
-передать аргументы инициализации модуля, список импортируемых функций и т. д. Если перед именем модуля
-стоит символ препроцессора (<code>@\dir\module()</code>), модуль импортирует не только код, но и свои макросы
-(только при статической загрузке).</p>
-<p>Загрузка модулей возможна статически или динамически (по аналогии со статической и динамической
-линковкой библиотек):</p>
+</code></pre><h2 id="modules">Модули и пакеты<a class="td-heading-self-link" href="#modules" aria-label="Heading self-link"></a></h2><p>Код TrustLang собирается из привычных уровней: исходники, библиотеки и приложения.</p>
 <ul>
-<li><code>\dir\module()</code> — статическая загрузка по относительному пути;</li>
-<li><code>@\dir\module()</code> — статическая загрузка с импортом макросов;</li>
-<li><code>\\root\dir\module()</code> — статическая загрузка по абсолютному пути;</li>
-<li><code>\( &quot;каталог\файл&quot; )</code> — динамическая загрузка во время выполнения (при динамической линковке
-макросы импортировать нельзя).</li>
+<li><strong>Модуль</strong> (<code>*.src</code>) — это единица исходного текста, импорта и интерфейса.</li>
+<li>Разделитель пути — обратная косая черта <code>\</code>; имена компонентов пути — строчные латинские буквы,
+цифры и <code>_</code>.</li>
+<li>Первая значимая строка файла — это <em>заголовок</em> модуля с логическим путём (<code>\lib;</code> для файла <code>lib.src</code>).
+Заголовок обязан совпадать с путём файла.</li>
+<li><strong>Пакет</strong> (<code>*.trust</code>) — имя каталога, внутри которого находится файл манифеста <code>trust.toml</code>.
+Пакет — это портативный набор (архив) исходников <code>*.src</code> и заголовочных C++-файлов как единица распространения (дистрибуции).</li>
 </ul>
-<p>При динамической загрузке компиляция модуля и все проверки выполняются во время выполнения приложения;
-статическая загрузка позволяет выявить возможные ошибки на этапе компиляции.</p>
-<p>Помимо импорта по исходному тексту, TrustLang описывает <strong>семантический ABI</strong> — способ
-представления скомпилированного модуля, при котором бинарные символы связаны с типизированным
-семантическим определением, а сопоставление объектов выполняет компилятор языка. Принцип
-описан в <a href="../sabi/">Семантическом ABI модулей</a>.</p>
-<h2 id="package">Пакеты<a class="td-heading-self-link" href="#package" aria-label="Heading self-link"></a></h2><p>Пакет — это каталог, который включает другие каталоги и модули и содержит дополнительный файл
-<code>__init__.src</code>. Пакеты используются как дополнение к пространствам имён и позволяют работать с модулями
-через указание уровня вложенности. В отличие от Python и Java, где модули/пакеты <em>заменяют</em> пространства
-имён, в <em>TrustLang</em> модульная структура и области имён используются одновременно и при указании полного
-имени объединяются: <code>\root\dir\module::ns::name::var</code>, где <code>root</code> и <code>dir</code> — каталоги относительно
-текущего модуля, <code>module</code> — имя файла (<code>root/dir/module.src</code>).</p>
-<p>Файл <code>__init__.src</code>, в отличие от Python, не может быть пустым — он должен в явном виде загружать
-входящие в пакет модули:</p>
-<pre tabindex="0"><code>\simper();
-\compper();
-\annuity();
-</code></pre><p>Импорт пакетов использует тот же синтаксис, что и импорт модулей. Пример пакета <code>fincalc</code>
-(<code>__init__.src</code> + модули <code>simper.src</code>, <code>compper.src</code>, <code>annuity.src</code>):</p>
-<pre tabindex="0"><code>\fincalc();                 # импорт всего пакета
-\fincalc\simper();          # импорт одного модуля
-sp := \fincalc\simper();    # импорт модуля с псевдонимом
-\fincalc\simper(__import__=&#34;fv&#34;);  # импорт конкретной функции
-</code></pre><h2 id="пространства-имён-и-классы">Пространства имён и классы<a class="td-heading-self-link" href="#%d0%bf%d1%80%d0%be%d1%81%d1%82%d1%80%d0%b0%d0%bd%d1%81%d1%82%d0%b2%d0%b0-%d0%b8%d0%bc%d1%91%d0%bd-%d0%b8-%d0%ba%d0%bb%d0%b0%d1%81%d1%81%d1%8b" aria-label="Heading self-link"></a></h2><p>В <em>TrustLang</em> не применяется декорирование (манглинг) имён по типам аргументов. Методы классов
-(когда ООП будет реализовано) получают уникальные идентификаторы по аналогии с Python: глобальная
-функция с именем класса и метода, объединёнными через <code>::</code> (для класса <code>:NewClass</code> и метода <code>method</code> —
-<code>NewClass::method</code>). Это позволяет определять методы класса вне тела класса, указав нужное имя в
-пространстве имён. Полноценное ООП в текущей версии не реализовано (см. <a href="/ru/docs/types/class/">Классы</a> и
-<a href="/ru/docs/status/">Статус</a>).</p>
+<p>Модуль подключается импортом <code>\\module();</code> или <code>\\dir\module();</code>.
+Пакет подключается импортом <code>\\\pkg();</code> — признак подключения пакета: три косые черты перед именем.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Что</th>
+					<th>Назначение</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>*.src</code></td>
+					<td>исходный текст (единица импорта — модуль)</td>
+			</tr>
+			<tr>
+					<td><code>*.trust</code></td>
+					<td>пакет исходников: файлы <code>*.src</code> и/или вложенные пакеты</td>
+			</tr>
+			<tr>
+					<td><code>*.hppt</code></td>
+					<td>сгенерированный C++-заголовок модуля (интерфейс для C++)</td>
+			</tr>
+			<tr>
+					<td><code>*.cppt</code></td>
+					<td>сгенерированная C++-реализация (вручную не редактируется)</td>
+			</tr>
+			<tr>
+					<td><code>*.a</code> / <code>*.so</code></td>
+					<td>библиотека с обычным C++ ABI</td>
+			</tr>
+			<tr>
+					<td>приложение</td>
+					<td>итоговый исполняемый файл</td>
+			</tr>
+	</tbody>
+</table>
+<p>Все модули, входящие в один пакет, компилируются как единый Translation Unit (C++ генерируется в виде одного <code>.cppt</code>-файла).
+Приложение или библиотека (все его модули) тоже являются Translation Unit.</p>
+<h2 id="module-interface">Интерфейс модуля<a class="td-heading-self-link" href="#module-interface" aria-label="Heading self-link"></a></h2><p>Интерфейс модуля — набор идентификаторов, которые доступны для использования в других модулях.
+Интерфейс модуля — это почти полный аналог <code>.h</code>/<code>.hpp</code>-файла в C++, и его можно явно задать в заголовке:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib {
+    f(x:Int32):Int32 := ...;      # объявлено здесь, определено в теле файла
+    :Point ::= :Struct{ x:Int32 := _; };   # публичный тип
+};
+</code></pre><ul>
+<li>Если интерфейс модуля объявлен, то в него входят только объявления из блока, а все остальные объявления файла будут приватными.</li>
+<li>Предварительное объявление функции/переменной обязано быть определено в текущем модуле.</li>
+<li>Внутри интерфейса модуля можно объявлять области имён и <strong>реэкспортировать</strong> с помощью круглых скобок:
+<code>\lib(a, b);</code> — имена владельца становятся доступны для использования.</li>
+<li>Если блок интерфейса не указан, то экспортируются все объявления верхнего уровня модуля.</li>
+</ul>
+<h2 id="visibility">Видимость имён<a class="td-heading-self-link" href="#visibility" aria-label="Heading self-link"></a></h2><p>Видимостью имён можно управлять внутри модуля и пакета.</p>
+<table>
+	<thead>
+			<tr>
+					<th>Где</th>
+					<th>Видимость</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>экспорт файла / блок <code>\path { ... };</code></td>
+					<td>видно всем потребителям</td>
+			</tr>
+			<tr>
+					<td><code>_:: { ... }</code></td>
+					<td>protected: модули внутри пакета</td>
+			</tr>
+			<tr>
+					<td><code>__:: { ... }</code></td>
+					<td>private: только этот модуль</td>
+			</tr>
+	</tbody>
+</table>
+<h2 id="import">Импорт<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">\file();              # импорт файла (скобки обязательны)
+\\group();            # импорт всех .src в каталоге group
+\\group\dir();        # импорт каталога dir
+\\\pkg();             # группы первого уровня и корневые файлы пакета
+\\\pkg\dir();         # каталог внутри пакета
+</code></pre><ul>
+<li>Импорт <strong>позиционен</strong>: имя доступно только после оператора импорта в текущем скоупе.</li>
+<li>Циклическая зависимость файлов — ошибка компиляции.</li>
+<li>Импортировать можно ограниченный набор идентификаторов по <strong>маске</strong>, т.е. задать фильтр видимых имен:
+<code>\lib(a, b*);</code> — где <code>?</code> — один символ, а <code>*</code> — любая последовательность символов.
+Пустой список импортирует все имена.
+<ul>
+<li>Импорт не транзитивен: импортированные имена не передаются дальше автоматически.</li>
+</ul>
+</li>
+</ul>
+<p>Пример:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib();
+\\math\utils(box, *ring);
+</code></pre><h2 id="func-alias">Алиасы<a class="td-heading-self-link" href="#func-alias" aria-label="Heading self-link"></a></h2><ul>
+<li>
+<p><strong>Алиас имени</strong> (<code>:-</code>) — новое имя существующей функции или значения:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\facade {
+    \lib(g);
+    f :- g;          # фасад: клиент вызывает f, реализация остаётся у g
+};
+</code></pre></li>
+<li>
+<p><strong>Алиас типа</strong> (<code>::-</code>) — второе имя того же типа (один и тот же TypeId):</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">:A ::- :Int32;       # A — другое имя Int32
+:B ::= :Int32;       # B — новый номинальный тип
+</code></pre></li>
+<li>
+<p><strong>Алиас namespace</strong> (<code>a :- ns::;</code>) — сокращение для области имён: <code>a::name</code>.</p>
+</li>
+<li>
+<p>Тип-алиас не создаёт новую сущность в C++: используется имя цели.</p>
+</li>
+</ul>
 
 </div>
 

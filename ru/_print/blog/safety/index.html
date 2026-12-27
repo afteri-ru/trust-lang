@@ -35,8 +35,8 @@
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Безопасность ПО">
 	<meta name="twitter:description" content="TrustLang сайт">
-<link rel="preload" href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" as="style" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
-<link href="/scss/main.min.e6e33e685234e1d4eb3d95aaca400338da986c7532e6734593301de706f92beb.css" rel="stylesheet" integrity="sha256-5uM&#43;aFI04dTrPZWqykADONqYbHUy5nNFkzAd5wb5K&#43;s=" crossorigin="anonymous">
+<link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
+<link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
   src="https://code.jquery.com/jquery-3.7.1.min.js"
   integrity="sha512-v2CJ7UaYy4JwqLDIrZUI/4hqeoQieOmAZNXBeQyjo21dadnwR+8ZaIJVT8EE2iyI61OV8e6M8PP2/4hpQINQ/g=="
@@ -61,7 +61,7 @@
         <a class="nav-link" href="/ru/docs/"><span>О проекте</span></a>
       </li>
       <li class="nav-item">
-        <a class="nav-link" href="/ru/playground/"><span>Playground</span></a>
+        <a class="nav-link" href="/ru/playground/"><span>Песочница</span></a>
       </li>
       <li class="nav-item">
         <a class="nav-link active" href="/ru/blog/"><span>Статьи</span></a>
@@ -85,7 +85,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.558ecf4dcdc911f7726eae1513be340f.json"
+    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -191,7 +191,7 @@
 	</div>
 	<p>7 января в 14:53 2026</p>
 <p><a href="https://habr.com/ru/article/983394">Fetching Title#4teb</a></p>
-<p>Развивая идею <a href="/ru/blog/safety/language-guarantees/">доверенного языка программирования</a> я пришел к выводу, что за счет ограничений синтаксиса и создания соответствующих проверок в статическом анализаторе кода, можно защититься практически ото всех технических ошибок, кроме двух - контроль динамически выделяемой памяти и переполнения стека.</p>
+<p>Развивая идею <a href="/ru/blog/safety/language-guarantees/">доверенного языка программирования</a> я пришел к выводу, что за счет ограничений синтаксиса и создания соответствующих проверок в статическом компиляторе кода, можно защититься практически ото всех технических ошибок, кроме двух - контроль динамически выделяемой памяти и переполнения стека.</p>
 <p>Причем, если для подсчета ссылок в рантайме, решения существуют, то контроль переполнения стека невозможно сделать не только во время анализа исходного текста программы, но это практически невозможно и во время выполнения приложения! Ведь ошибка переполнение стека (stack overflow) - это всегда фатально, так как не существует способа поймать и обработать эту ошибку изнутри выполняемой программы, чтобы потом продолжить её выполнение как ни в чем не бывало.</p>
 <p>Существует ли хотя бы теоретическая возможность защититься от ошибок переполнения стека и сделать из нее обычную ошибку (исключение), которую можно поймать (обработать) в самом приложении, чтобы была возможность продолжить выполнение программы без боязни последующей ошибки сегментации (segmentation fault) или повреждения стека (stack smashing)?</p>
 <p><a href="/ru/blog/safety/stack-overflow/#body">Пропустить лирику и перейти сразу к описанию решения</a></p>
@@ -297,7 +297,7 @@
 </span></span><span style="display:flex;"><span><span style="color:#000;font-weight:bold">}</span>
 </span></span></code></pre></div><p>После чего файл компилируется с подключением clang плагина:</p>
 <div class="highlight"><pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>$ clang++ -std<span style="color:#ce5c00;font-weight:bold">=</span>c++20 -Xclang -load -Xclang stack_check_clang.so -Xclang -add-plugin -Xclang stack_check -lpthread filename.cpp
-</span></span></code></pre></div><h2 id="детали-реализации">Детали реализации<a class="td-heading-self-link" href="#%d0%b4%d0%b5%d1%82%d0%b0%d0%bb%d0%b8-%d1%80%d0%b5%d0%b0%d0%bb%d0%b8%d0%b7%d0%b0%d1%86%d0%b8%d0%b8" aria-label="Heading self-link"></a></h2><p>Финальный размер стека для вызова функции зависит от множества факторов, таких как целевая платформа, степень оптимизации программы, соглашение о вызове конкретной функции и т. д., из-за чего его нельзя вычислить с помощью статического анализатора кода на основе AST или проанализировав IR-представление, а можно определить только на этапе генерации машинных инструкций под конкретную целевую платформу.</p>
+</span></span></code></pre></div><h2 id="детали-реализации">Детали реализации<a class="td-heading-self-link" href="#%d0%b4%d0%b5%d1%82%d0%b0%d0%bb%d0%b8-%d1%80%d0%b5%d0%b0%d0%bb%d0%b8%d0%b7%d0%b0%d1%86%d0%b8%d0%b8" aria-label="Heading self-link"></a></h2><p>Финальный размер стека для вызова функции зависит от множества факторов, таких как целевая платформа, степень оптимизации программы, соглашение о вызове конкретной функции и т. д., из-за чего его нельзя вычислить с помощью статического компилятора кода на основе AST или проанализировав IR-представление, а можно определить только на этапе генерации машинных инструкций под конкретную целевую платформу.</p>
 <p>Причём для целей автоматического контроля (для функций, отмеченных атрибутом <code>stack_check_size</code> или <code>stack_check_limit</code>) минимальный размер свободного пространства на стеке не может быть меньше определённого фиксированного порога, который требуется для создания программного исключения с информацией об ошибке. Размер такого порога зависит от реализации, и на него влияет целевая платформа, операционная система, степень оптимизации программы и прочие факторы.</p>
 <p>Основная функциональность контроля переполнения стека находится в классе <code>trust::stack_check</code>. Информация о размере стека хранится в статических полях класса, индивидуально для каждого потока (<em>Thread Local</em> - локальное хранилище потоков, TLS), что позволяет однократно запрашивать параметры стека для каждого потока при инициализации структуры, а при проверке размера свободного места на стеке с помощью метода <code>stack_check::check_overflow(N)</code> сравнивать текущий указатель стека с нижней границей выделенной под стек области памяти.</p>
 <p>Для использования библиотеки в приложении необходимо определить статическую переменную <code>const thread_local trust::stack_check trust::stack_check::info</code>, а для указания минимального лимита свободного пространства на стеке присвоить соответствующее значение макросу <code>STACK_SIZE_LIMIT</code>.</p>
@@ -337,7 +337,7 @@
 <p>Но даже не смотря на некоторое разочарование от постоянных ошибок при использовании  LLM и попытки навязать подписку на собственные программные продукты, применение генеративных нейросетей позволило сэкономить кучу сил и времени на изучении примеров кода.</p>
 <p>Я сейчас вообще перестал вручную писать скрипты, править конфигурационные файлы для VSCode или разбираться с ошибками в CMakeLists.txt. Конечно я не думаю, что LLM в скором времени и в самом деле смогут заменить программиста, но реально облегчить работу разработчиков они могут уже сейчас.</p>
 <h2 id="статус-интеграции-в-trustlang">Статус интеграции в TrustLang<a class="td-heading-self-link" href="#%d1%81%d1%82%d0%b0%d1%82%d1%83%d1%81-%d0%b8%d0%bd%d1%82%d0%b5%d0%b3%d1%80%d0%b0%d1%86%d0%b8%d0%b8-%d0%b2-trustlang" aria-label="Heading self-link"></a></h2><p>Функциональность контроля переполнения стека встроена в компилятор <a href="/ru/docs/">TrustLang</a> как
-контроль <strong>на этапе кодогенерации</strong> (роль clang-плагина берёт транспилятор, а рантайм-примитивы
+контроль <strong>на этапе генерации</strong> (роль clang-плагина берёт транспилятор, а рантайм-примитивы
 <code>trust::stack_check</code> — публичный рантайм-заголовок <code>trust/stack_check.hpp</code>).</p>
 <ul>
 <li><strong>Атрибуты функций</strong> (вставка проверки ПЕРЕД каждым вызовом помеченной функции):
@@ -349,12 +349,12 @@
 </li>
 <li><strong>Отдельные функции</strong> (реальные C++-функции рантайма, явные вызовы в коде, <code>%</code>-префикс):
 <ul>
-<li><code>%trust_stack_check(N)</code> — <code>check_overflow(N)</code> (free ≥ N + reserve);</li>
-<li><code>%trust_stack_check()</code> — <code>check_stack_limit()</code> (free ≥ m_stack_limit + reserve);</li>
-<li><code>%trust_stack_check_set_reserve(N)</code> — <code>set_reserve(N)</code> (мин. резерв для всех функций);</li>
-<li><code>%trust_stack_check_get_reserve()</code> — <code>get_reserve()</code>;</li>
-<li><code>%trust_stack_check_get_limit()</code> — <code>get_limit()</code> (текущий <code>m_stack_limit</code>);</li>
-<li><code>%trust_stack_check_set_limit(f1, f2, ...)</code> — <code>set_limit({&amp;c_f1, &amp;c_f2})</code> (ограничить <code>m_stack_limit</code>
+<li><code>trust_stack_check(N)</code> — <code>check_overflow(N)</code> (free ≥ N + reserve);</li>
+<li><code>trust_stack_check()</code> — <code>check_stack_limit()</code> (free ≥ m_stack_limit + reserve);</li>
+<li><code>trust_stack_check_set_reserve(N)</code> — <code>set_reserve(N)</code> (мин. резерв для всех функций);</li>
+<li><code>trust_stack_check_get_reserve()</code> — <code>get_reserve()</code>;</li>
+<li><code>trust_stack_check_get_limit()</code> — <code>get_limit()</code> (текущий <code>m_stack_limit</code>);</li>
+<li><code>trust_stack_check_set_limit(f1, f2, ...)</code> — <code>set_limit({&amp;c_f1, &amp;c_f2})</code> (ограничить <code>m_stack_limit</code>
 перечисленными функциями; пусто = все функции <code>.stack_sizes</code>).</li>
 </ul>
 </li>
@@ -363,9 +363,9 @@
 <li><strong>Управление</strong>:
 <ul>
 <li><code>--stack-check=&lt;off|explicit|recursion|auto&gt;</code> (default <code>explicit</code>), <code>-Wstack-check=&lt;mode&gt;</code>,
-<code>-Wno-stack-check</code>; из кода — <code>@__OPTION__(&quot;stack-check&quot;, &quot;...&quot;)</code> + <code>@__OPTION_PUSH__/POP__</code>;</li>
+<code>-Wno-stack-check</code>; из кода — <code>@_OPTION_(&quot;stack-check&quot;, &quot;...&quot;)</code> + <code>@_OPTION_PUSH_/POP__</code>;</li>
 <li>минимальный резерв — <code>--stack-check-reserve=&lt;bytes&gt;</code> (default 8192) / <code>-Wstack-check-reserve=</code> /
-<code>@__OPTION__(&quot;stack-check-reserve&quot;, &quot;...&quot;)</code>;</li>
+<code>@_OPTION_(&quot;stack-check-reserve&quot;, &quot;...&quot;)</code>;</li>
 <li><code>--stack-check-functions=&lt;names&gt;</code> — ограничить <code>m_stack_limit</code> перечисленными функциями (пусто = все);</li>
 <li><code>recursion</code> — диагностика <code>-Wstack-check-infer</code> для незащищённых рекурсивных функций;
 <code>auto</code> — авто-маркировка рекурсивных функций.</li>
@@ -376,9 +376,9 @@
 </ul>
 <p>Пример:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@[stack_check@]
-@func recurse(n:Int32):Int32 {
-    @if(n &lt;= 0) { @return 0; };
-    @return recurse(n - 1) + 1;
+func recurse(n:Int32):Int32 {
+    if(n &lt;= 0) { return 0; };
+    return recurse(n - 1) + 1;
 };
 </code></pre>
 </div>
@@ -419,7 +419,7 @@
 <p>Эти проблемы и создают парадокс: разработчики вынуждены тратить время и ресурсы на переписывание существующего кода на Rust и одновременно жертвовать безопасностью ради функциональности, так как из-за своих архитектурных ограничений Rust не может гарантировать отсутствие ошибок для некоторых сценариев использования, чем фактически нивелирует все свои преимущества.</p>
 <h3 id="текущая-ситуация-в-области-безопасной-разработки">Текущая ситуация в области безопасной разработки<a class="td-heading-self-link" href="#%d1%82%d0%b5%d0%ba%d1%83%d1%89%d0%b0%d1%8f-%d1%81%d0%b8%d1%82%d1%83%d0%b0%d1%86%d0%b8%d1%8f-%d0%b2-%d0%be%d0%b1%d0%bb%d0%b0%d1%81%d1%82%d0%b8-%d0%b1%d0%b5%d0%b7%d0%be%d0%bf%d0%b0%d1%81%d0%bd%d0%be%d0%b9-%d1%80%d0%b0%d0%b7%d1%80%d0%b0%d0%b1%d0%be%d1%82%d0%ba%d0%b8" aria-label="Heading self-link"></a></h3><p>И это только самые явные проблемы, которые касаются только безопасного управления памятью. Тогда как к техническим ошибкам в ПО можно отнести и различные варианты переполнений: разрядности чисел, нехватка оперативной памяти, переполнение стека, который всегда выделяется заранее и имеет фиксированный размер и т. д.</p>
 <p>Конечно, и в С++ ситуация постепенно меняется в лучшую сторону, в том числе за счёт внедрения различных механизмов безопасности приложений на уровне генерации кода компилятором (&ldquo;харденинг&rdquo;), но основная проблема заключается в том, что для языков программирования в принципе отсутствует единая теория (или подход) к оценке безопасной разработки. Общая теория, которая позволяла бы оценивать возможность реализации типовых алгоритмов и сравнивать языки программирования между собой в части безопасности программного кода.</p>
-<p>Сейчас для проверок на наличие ошибок в исходном коде используются множество различных инструментов, начиная от статических анализаторов и заканчивая различными вариантами тестирования.  Но ещё несколько десятилетий назад Эдсгер Дейкстра сказал в <a href="http://pascal.hansotten.com/uploads/dijkstra/Structured%20Programming.pdf">Dahl, O.-J., Dijkstra, E.W., Hoare, C.A.R. Structured Programming</a>: «Тестирование выявляет только наличие, но никак не отсутствие ошибок».</p>
+<p>Сейчас для проверок на наличие ошибок в исходном коде используются множество различных инструментов, начиная от статических компиляторов и заканчивая различными вариантами тестирования.  Но ещё несколько десятилетий назад Эдсгер Дейкстра сказал в <a href="http://pascal.hansotten.com/uploads/dijkstra/Structured%20Programming.pdf">Dahl, O.-J., Dijkstra, E.W., Hoare, C.A.R. Structured Programming</a>: «Тестирование выявляет только наличие, но никак не отсутствие ошибок».</p>
 <p>К тому же каждый инструмент или подход проверят только свою область, но часто непонятно, что осталось &ldquo;за скобками&rdquo;. Подобная ситуация похожа на разноцветное лоскутное одеяло, где каждый из его кусочков отвечает за свою конкретную часть безопасности, но нет понимания его общего размера.</p>
 <p>И если раньше подобная ситуация была нормой, так как при создании языков программирования их авторы старались реализовать как можно больше возможностей, чтобы упростить и ускорить написание программ, то сейчас тенденции значительно изменились. Серебряная пуля, которую безуспешно искал Брукс (о десятикратном снижении стоимости разработки), уже давным-давно найдена, используется, и имя ей - Free Software и Open Source. А с появлением LLM стоимость разработки типовых решений снизилась ещё сильнее.</p>
 <p>Поэтому в настоящий момент более актуальной становится не скорость создания ПО, а качество получаемого результата. Но чтобы управлять качеством создаваемого ПО, нужно не только иметь возможность его измерять и сравнивать, но и понимать возможности и ограничения используемых инструментов (применяемых языков программирования) в области безопасной разработки. И с этой точки зрения использование Rust, несмотря на его ограничения, всё равно будет более предпочтительным за счёт хоть каких-то гарантий, чем продолжение использования С++ с его вседозволенностью и возможностью совершать даже самые глупые ошибки на ровном месте.</p>
