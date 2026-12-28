@@ -362,7 +362,7 @@ TEST_F(SemanticTest, EnumMemberAccessResolvesToEnumType) {
 
 TEST_F(SemanticTest, VariantDeclRegistersType) {
     // Value ::= :Variant(RED=5, GREEN='g',) → TypeDecl+DictLiteral(аннотация Variant).
-    // Каждый член имеет СВОЙ тип (Int8 и StrChar) - гетерогенный вариант.
+    // Каждый член имеет СВОЙ тип (Int8 и std::string) - гетерогенный вариант.
     auto dict = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral);
     dict->m_type = std::make_shared<IdentType>(std::string("Variant"));
     dict->m_body.push_back(std::make_shared<ElementMember>(std::string("RED"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "5")));
@@ -385,7 +385,7 @@ TEST_F(SemanticTest, VariantDeclRegistersType) {
     EXPECT_EQ(vd->members[0].name, "RED");
     EXPECT_EQ(m_types->read().store().desugaredTypeId(vd->members[0].type), m_types->read().getType(type::Int8));
     EXPECT_EQ(vd->members[1].name, "GREEN");
-    EXPECT_EQ(m_types->read().store().desugaredTypeId(vd->members[1].type), m_types->read().getType(type::StrChar));
+    EXPECT_EQ(m_types->read().store().desugaredTypeId(vd->members[1].type), m_types->read().getType(type::String));
 }
 
 TEST_F(SemanticTest, VariantUnknownMemberTypeReportsError) {
@@ -1018,7 +1018,7 @@ TEST_F(SemanticTest, LintUnusedParameterWarning) {
 }
 
 TEST_F(SemanticTest, ContextMacroNamespaceStringified) {
-    // ns:: { x := @# @::; };  → инициализатор становится StrChar "::ns::"
+    // ns:: { x := @# @::; };  → инициализатор становится std::string "::ns::"
     auto ns = std::make_shared<ScopeBlock>("ns::");
     auto var = std::make_shared<VarDecl>("x", nullptr, std::make_shared<ContextMacro>(ParserToken::Kind::ContextMacro, "@#@::"));
     ns->m_body.push_back(std::move(var));
@@ -1036,7 +1036,7 @@ TEST_F(SemanticTest, ContextMacroNamespaceStringified) {
 }
 
 TEST_F(SemanticTest, ContextMacroFuncSigAlwaysString) {
-    // @_FUNCSIG_ внутри функции → сразу StrChar с сигнатурой.
+    // @_FUNCSIG_ внутри функции → сразу std::string с сигнатурой.
     auto fn = std::make_shared<FuncDecl>("f");
     fn->m_type = std::make_shared<IdentType>("Void");
     fn->m_definition =
@@ -1476,8 +1476,8 @@ TEST_F(SemanticTest, AnyOperandResultPromotion) {
 }
 
 TEST_F(SemanticTest, LiteralBoolAndStringWidthTyping) {
-    // t := 1 → Int8; c := "w" (двойные кавычки, байтовая строка) → StrChar;
-    // s := L"hi" (литерал широкой строки) → StrWChar.
+    // t := 1 → Int8; c := "w" (двойные кавычки, байтовая строка) → std::string;
+    // s := L"hi" (литерал широкой строки) → std::wstring.
     auto tt = Term::Create(TermID::NAME, "t", {}, parser::token_type::NAME);
     auto tvar = std::make_shared<VarDecl>(std::move(tt), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1"));
     auto tc = Term::Create(TermID::NAME, "c", {}, parser::token_type::NAME);
@@ -1494,8 +1494,8 @@ TEST_F(SemanticTest, LiteralBoolAndStringWidthTyping) {
     ASSERT_TRUE(test::runTestSemantic(runner, seq, "\\unit-semantic"));
 
     EXPECT_EQ(static_cast<VarDecl&>(*seq[0]).inferredType.getTypeId(), m_types->read().findType(type::Int8).value_or(INVALID_TYPE_ID));
-    EXPECT_EQ(static_cast<VarDecl&>(*seq[1]).inferredType.getTypeId(), m_types->read().findType(type::StrChar).value_or(INVALID_TYPE_ID));
-    EXPECT_EQ(static_cast<VarDecl&>(*seq[2]).inferredType.getTypeId(), m_types->read().findType(type::StrWChar).value_or(INVALID_TYPE_ID));
+    EXPECT_EQ(static_cast<VarDecl&>(*seq[1]).inferredType.getTypeId(), m_types->read().findType(type::String).value_or(INVALID_TYPE_ID));
+    EXPECT_EQ(static_cast<VarDecl&>(*seq[2]).inferredType.getTypeId(), m_types->read().findType(type::WString).value_or(INVALID_TYPE_ID));
 }
 
 TEST_F(SemanticTest, DictIntElementArithmeticIsInt32) {
@@ -1740,7 +1740,7 @@ TEST_F(SemanticTest, NamespaceScopeIntegrationDepsPropagateToTypeFacts) {
 
     // Идентичность объявления и целевой C++-факт `%std::logic_error` назначаются ДО семантики
     // (боевой `Pipeline` делает это тем же вызовом).
-    assignDeclarationIds(ast, "\\scope_attr_test", &m_ctx.declCppFacts(), &m_ctx.declNodes());
+    assignDeclarationIds(ast, "\\\\scope_attr_test", &m_ctx.declCppFacts(), &m_ctx.declNodes());
 
     SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(ast));
@@ -1763,7 +1763,7 @@ TEST_F(SemanticTest, NamespaceScopeIntegrationDepsInheritOuterScopes) {
     TermPtr term = parser.ParseText("@[include(\"<outer>\")@] a:: { @[include(\"<inner>\")@] b:: { x ::- %std::string { }; }; };");
     ASSERT_TRUE(term);
     std::vector<AstNodePtr> ast = TermToAstConverter::termToAst(term, m_ctx);
-    assignDeclarationIds(ast, "\\scope_attr_nested", &m_ctx.declCppFacts(), &m_ctx.declNodes());
+    assignDeclarationIds(ast, "\\\\scope_attr_nested", &m_ctx.declCppFacts(), &m_ctx.declNodes());
 
     SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(ast));

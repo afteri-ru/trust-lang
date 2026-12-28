@@ -9,12 +9,12 @@
 
 //--- k/consts.src
 \\k\consts;
-\std();
+\\std();
 @[comptime@]
 kNpos^: Int64 := -1;
 
 //--- main.src
-\std();
+\\std();
 \\k\consts();
 @main(): Int32 := { @print("{}\n", kNpos); return 0; };
 

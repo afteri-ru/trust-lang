@@ -10,7 +10,7 @@
 # WIN: legacy::win_open
 # WIN-NOT: legacy::posix_open
 
-\std();
+\\std();
 @[include("<platform_open.hpp>")@]
 
 open_file(code: Int64): Int64 :=

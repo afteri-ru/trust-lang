@@ -1,19 +1,24 @@
 #!../_build/trustc --run
 #
-# One file, two capabilities:
-#   1. Extending a standard class (`Str`/`StrChar`) without changing its definition:
+# One file, four capabilities:
+#   1. Extending a standard class (`std::string`) without changing its definition:
 #      a new method `quoted` and replacing the existing `empty` with `@[supersede@]`.
-#   2. Exact C++ ABI export with `std::string`: TrustLang functions can replace
+#   2. Named arguments of methods of an imported C++ class (`substr(.len = ..., .pos = ...)`)
+#      and of an added method with a default parameter (`quoted(.quote = "'")`): arguments are
+#      bound by parameter names declared in the interface and emitted positionally in the
+#      declared parameter order.
+#   3. Exact C++ ABI export with `std::string`: TrustLang functions can replace
 #      existing C++ translation-unit functions without changing headers/call sites.
+#   4. Importing a native C function with `@[include]`/`@[link]` (`sqrt`).
 
-\std();
+\\std();
 \\stdcpp\string();
 
-Str:: {
-    quoted(s: StrChar): StrChar := { return "\"" + s + "\""; };
+std::basic_string:: {
+    quoted(s: std::string, quote: std::string = "\""): std::string := { return quote + s + quote; };
 
     @[supersede@]
-    empty(s: StrChar): Bool := { return false; };
+    empty(s: std::string): Bool := { return false; };
 };
 
 @[export("Legacy::echo")@]
@@ -28,10 +33,14 @@ sqrt(x: Float64): Float64 := %sqrt...;
 
 
 @main(): Int32 := {
-    s : StrChar := "trust";
+    s : std::string := "trust";
     @print("quoted={}\n", s.quoted());
-    e : StrChar := "";
+    @print("quoted'={}\n", s.quoted(.quote = "'"));
+    e : std::string := "";
     @print("empty('')={} (superseded)\n", e.empty());
+
+    part : std::string := s.substr(.len = 2, .pos = 1);
+    @print("substr(1,2)={}\n", part);
 
     a : std::string := :std::string("hello");
     @print("abi_len={}\n", legacyLen(a));

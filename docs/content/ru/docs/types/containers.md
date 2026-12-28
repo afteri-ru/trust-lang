@@ -26,19 +26,22 @@ draft: true
 вещественные (`Float16/32/64`), `Rational`, `BigInteger`. Нечисловые типы, `:Any` и комплексные числа
 диапазоном не являются (нужен полный порядок) — это ошибка.
 
-## Массивы и векторы (:Array, :Vector) {#arrays}
+## Массивы и векторы (std::array, std::vector) {#arrays}
 
 Одномерные последовательности представлены ДВУМЯ разными встроенными контейнерами, и их C++-представление
 однозначно (вид хранится в типе, а не в константности):
 
-- `:Vector<Elem>` — динамический, C++ `std::vector<Elem>` (рост/уменьшение: `push_back`, `pop_back()`,
-  `resize`, `clear()`, ...).
-- `:Array<Elem, [N]>` — фиксированный, C++ `std::array<Elem, N>`; у него только доступ/размер (роста нет).
+- `std::vector<Elem>` — динамический (рост/уменьшение: `push_back`, `pop_back()`, `resize`, `clear()`, ...).
+- `std::array<Elem, N>` — фиксированный; только доступ/размер (роста нет).
 
-Литерал `[1, 2, 3,]` без явного типа (неконстантный) → `Vector`; фиксированная аннотация `:Elem[N]`
-(`v:Int32[10] := [...]`) и константная `:Array^(...)` → `Array`. Конструктор `:Array(...)` фиксирует размер
-(N = число элементов тела), `:Vector(...)` создаёт динамический контейнер. Доступ по индексу `a[i]` и общие
-методы (`count`, `at`, `first()`, `last()`, ...) работают для обоих; рост (`push_back`, `resize`) — только `:Vector`.
+Канонические имена типов — C++-имена встроенных шаблонов `std::vector<Elem, Alloc>` и `std::array<Elem, N>`
+(полный C++ ABI; `<vector>`/`<array>` подключаются on-use после загрузки `\\stdcpp\vector();` / `\\stdcpp\array();`,
+входят в `\\std();`). `:Vector`/`Vector`/`vector` и `:Array`/`Array`/`array` — вторые имена того же `TypeId`.
+
+Литерал `[1, 2, 3,]` без явного типа (неконстантный) → `std::vector`; фиксированная аннотация `:Elem[N]`
+(`v:Int32[10] := [...]`) и константная `:Array^(...)` → `std::array`. Конструктор `:std::array(...)` фиксирует размер
+(N = число элементов тела), `:std::vector(...)` создаёт динамический контейнер. Доступ по индексу `a[i]` и общие
+методы (`size`, `at`, `front()`, `back()`, ...) работают для обоих; рост (`push_back`, `resize`) — только `std::vector`.
 Переменные с типом массива могут создаваться как по значению, так и как ссылочные.
 
 Оставшиеся позиции массива можно дозаполнить оператором `... expr ...` (последним элементом) —
@@ -49,50 +52,51 @@ draft: true
 переменной/поля, присваивание, `return`, аргумент функции/метода/конструктора) типизируется по ЦЕЛИ:
 элементы приводятся к элементному типу цели (целочисленный литерал, влезающий в цель, принимает её тип),
 пустой `[,]` получает элементный тип параметра, вложенный литерал поддерживается для
-`Vector<Vector<T>>`/`Array<Array<T,N>,M>`. При несовместимости элемента — ошибка (без неявного сужения).
-Для фиксированного `:Array<Elem,N>` длина БЕЗ заполнителя обязана быть **точно равна `N`** (каскадного
-zero-fill нет): `a : Array<UInt8,3> := [0xEF, 0xBB, 0xBF,];`; для меньшего числа позиций используйте
+`std::vector<std::vector<T>>`/`std::array<std::array<T,N>,M>`. При несовместимости элемента — ошибка (без неявного сужения).
+Для фиксированного `std::array<Elem,N>` длина БЕЗ заполнителя обязана быть **точно равна `N`** (каскадного
+zero-fill нет): `a : std::array<UInt8,3> := [0xEF, 0xBB, 0xBF,];`; для меньшего числа позиций используйте
 `[1, 2, ... 7 ...,]` или `...` (см. `operators/create`).
 
-### Перенос C++ `std::vector` / `Vectorized` {#vector-migration}
+### Перенос C++ `std::vector` {#vector-migration}
 
 Соответствие методов для миграции легаси-кода:
 
-| C++ (`std::vector` / `Vectorized`) | TrustLang `:Vector<Elem>` |
+| C++ (`std::vector`) | TrustLang `std::vector<Elem>` |
 |---|---|
-| `size()`, `empty()`, `at(i)`, `front()`, `back()`, `operator[]` | `size()`, `empty()`, `at(i)`/`v[i]` (checked), `first()`, `last()` |
+| `size()`, `empty()`, `at(i)`, `front()`, `back()`, `operator[]` | `size()`, `empty()`, `at(i)`/`v[i]` (checked), `front()`, `back()` |
 | `push_back(v)`, `emplace_back(v)` | `push_back(v)`, `emplace_back(v)` |
 | `pop_back()` | `pop_back()` |
-| `insert(pos, v)` / `erase(pos)` | `insert(pos, v)` / `erase(pos)` (по индексу, проверка границ: нарушение — `trust::Error`, не UB) |
+| `insert(pos, v)` / `erase(pos)` | `insert(pos, v)` / `erase(pos)` (по индексу, проверка границ: нарушение — `std::out_of_range`, не UB) |
 | `clear()`, `resize(n)`, `reserve(n)`, `assign(n, v)` | `clear()`, `resize(n)`, `reserve(n)`, `assign(n, v)` |
-| `concat(other)` / вставка элементов другого вектора | цикла `push_back` (рецепт ниже) либо `insert` каждого элемента |
-| `unshift(v)` / `prepend(v)` | `a.insert(0, v)` (или новый `Vector` с элементом и копированием) |
+| вставка элементов другого вектора | цикл `push_back` (рецепт ниже) либо `insert` каждого элемента |
+| вставка в начало | `a.insert(0, v)` (или новый `std::vector` с элементом и копированием) |
 
 `insert`/`erase` работают по **индексу** (итераторные формы `std::vector` в модель не входят).
-Для `Block::concat`/`unshift`:
+Рецепты:
 
 ```trust
-# concat: дописать b в конец a
+# дописать b в конец a
 i : Int64 := 0;
 while (i < :Int64(b.size())) {
     a.push_back(b[:UInt64(i)]);
     i += 1;
 };
-# unshift: вставка в начало (по одному, чтобы сохранить порядок)
+# вставка в начало (по одному, чтобы сохранить порядок)
 a.insert(0, x);
 # erase первого элемента
 if (a.size() > 0) { a.erase(0); };
 ```
 
-Встраиваемые элементы с зависимым типом (`Vector<StrSpan>`) отслеживаются зависимым компилятором;
+Встраиваемые элементы с зависимым типом (`std::vector<std::string_view>`) отслеживаются зависимым компилятором;
 `@[releases@]`-метод `clear()` снимает зависимость, частичное удаление (`pop_back()`/`erase`) сохраняет.
 
 **Контейнер как `ref`-параметр (C++ `std::vector<...>&`).** Для выходных/мутирующих параметров
-используется `@[reftype("ref")@]` — в том числе на контейнерах (`Vector<T>`, `Dict<K,V>`) и
-generic-алиасах (`:Ints ::- :Vector<Int32>` — второе имя того же типа):
+используется `@[reftype("ref")@]` — в том числе на контейнерах (`std::vector<T>`, `Dict`, `OrderedMap<K,V>`) и
+generic-алиасах (`:Ints ::- :std::vector<Int32>` — второе имя того же типа):
 
 ```trust
-:Ints ::- :Vector<Int32>;
+\\std();
+:Ints ::- :std::vector<Int32>;
 appendOne(out: @[reftype("ref")@] Ints, v: Int32) := { out.push_back(v); };
 
 xs : Ints := [1,];
@@ -114,7 +118,7 @@ record-тип; таблица — фиксированный массив зап
 (без `^`) — как `constinit`; `@[comptime@]`-функция (доступ) — как `consteval`:
 
 ```trust
-:Row ::= :Class{ str:String := _; val:Int32 := _; name:String := "default"; };
+:Row ::= :Class{ str:std::string := _; val:Int32 := _; name:std::string := "default"; };
 
 @[comptime@]
 rows^: Row[3] := [               # → constexpr std::array<Row, 3>
@@ -196,17 +200,22 @@ x := a[0];   # 10
 ```
 
 `a[i]` — **единый** перегружаемый оператор индексации `_getitem_` (как `[]` в C++/Python): он
-работает и для встроенных контейнеров (`:Array`/`:Str`/`:Tensor`), и для пользовательских типов,
+работает и для встроенных контейнеров (`std::array`/`std::basic_string`/`:Tensor`), и для пользовательских типов,
 объявивших `_getitem_`. Арность перегружаема: `_getitem_(i)` — элемент, `_getitem_(i, j, …)` —
 мульти-индекс (тензор), `_getitem_(r: Range)` — срез. Границы проверяются по умолчанию; выход за
 диапазон — исключение (проверяемый доступ `trust::seq_at`).
 
 Отрицательный индекс считается **от конца** (как в Python/Julia): `a[-1]` — последний элемент.
 
-Срез `a[i..j]` (диапазон в индексе) для `:Array` и строк даёт **невладеющее представление** (view,
+Срез `a[i..j]` (диапазон в индексе) для `std::array` и строк даёт **невладеющее представление** —
+`std::span<const Elem>` (read-only view; TrustLang-запись `std::span<Elem^>`, C++ `std::span<const Elem>`;
 аналог Rust `&v[a..b]`/Go `s[a:b]`); границы зажимаются в `[0, size]`, шаг среза не поддерживается.
+Материализация view во владеющий `std::vector<Elem>` — присваивание/инициализация (C++-конструктор от
+диапазона итераторов); мутабельный `std::span<Elem>` строится из контейнера явно
+(`:std::span<Int32>(v)`) и допускает запись. C++-конверсия `std::span<T>` → `std::span<const T>`
+разрешена, снятие const — ошибка.
 Для тензоров в индексе поддерживаются `...` (остальные оси) и `_` (`:None` — новая ось) в составе единого
-оператора `[]`; для `:Array`/строк/словарей значения `:None` в индексе не реализованы.
+оператора `[]`; для `std::array`/строк/словарей значения `:None` в индексе не реализованы.
 
 ## Перебор коллекций {#iteration}
 
@@ -215,35 +224,34 @@ x := a[0];   # 10
 [песочнице](/ru/playground/?file=foreach); подробнее — [Циклы](../operators/flow/)).
 
 Стандартная библиотека предоставляет **семейство видов итераторов** — разные типы над ОДНИМ
-type-erased курсором C++ `trust::TIterator<T>` (доступны через зонтичный `\std();`, реэкспорт `iterator`).
-Вид задаёт направление и набор доступных методов (ошибка типа вместо runtime-ветки):
+type-erased курсором C++ `trust::IteratorCore<T, Cap, Dir>` (доступны через зонтичный `\\std();`, реэкспорт `iterator`).
+Вид задаётся ПАРАМЕТРАМИ единого шаблона (обёрток-подвидов нет; параметры входят в identity типа):
 
-| Вид | Методы | Источники |
-|---|---|---|
-| `IterForward<T>` | `*`, `++`, `hasNext` | forward-only (`std::forward_list`) |
-| `IterBidirectional<T>` | + `--` | `std::list`, `std::set`, … |
-| `IterRandomAccess<T>` | + `at(offset)`, `advance(offset)` | `:Vector`, `std::vector`, `std::deque` |
-| `IterReverseBidirectional<T>` | как bidirectional, `++` идёт назад | `rbegin` двунаправленных |
-| `IterReverseRandomAccess<T>` | как random-access, `++` идёт назад | `rbegin` `:Vector`/`std::deque` |
+| Параметр | Теги |
+|---|---|
+| `Cap` (способность) | `:ForwardCap`, `:BidirectionalCap`, `:RandomAccessCap` (по умолчанию) |
+| `Dir` (направление) | `:ForwardDir` (по умолчанию, `begin/end`), `:ReverseDir` (`rbegin/rend`) |
 
-Все виды помечены `@[dependent@]`. Курсор создаётся **конструктором вида** от **ОДНОГО** объекта:
-`IterRandomAccess(v)` (прямое) или `IterReverseRandomAccess(v)` (обратное) — пара `begin/end`/`rbegin/rend`
-формируется внутри конструктора, поэтому «итератор из двух разных объектов» невыразим. Тип элемента
-выводится автоматически (CTAD из элемента контейнера), явная аннотация необязательна. Интерфейс: `*it`,
-`++it`, `it++`, `--it`, `it--` (где вид это допускает), завершённость — условие по самому курсору
-`while(it)` (C++ `explicit operator bool`; метода `hasNext` нет). Прямой и обратный направления и разные
-виды — **разные типы**: смешать или присвоить нельзя (ошибка компилятора). Пока курсор жив, менять источник
-нельзя — диагностика `-Wdependent` в точке мутации (см. [Контроль инвалидации производных представлений](../safety/dependent/)).
-Зависимость снимается `it = _;` или привязкой к другому источнику.
+Методы (все объявлены один раз на шаблоне): `*`, `++`, `at(offset)`, `advance(offset)`, а также `--`
+(на forward-only источнике — fail-closed `std::runtime_error`, без UB); завершённость — условие по самому
+курсору `while(it)` (C++ `explicit operator bool`; метода `hasNext` нет). Разные `Cap`/`Dir` — **разные
+типы**: смешать прямой и обратный нельзя (ошибка компилятора). Шаблон помечен `@[dependent@]`. Курсор
+создаётся CTAD-конструктором от ОДНОГО объекта (`Iterator(v)` выводит элемент из `value_type` контейнера;
+`Cap`/`Dir` берутся из типа-цели либо дефолтны): `it : Iterator<:Int32> := Iterator(v);` (random-access,
+прямое) или `r : Iterator<:Int32, :RandomAccessCap, :ReverseDir> := Iterator(v);` (обратное) — пара
+`begin/end`/`rbegin/rend` формируется внутри конструктора, поэтому «итератор из двух разных объектов»
+невыразим. Пока курсор жив, менять источник нельзя — диагностика `-Wdependent` в точке мутации (см.
+[Контроль инвалидации производных представлений](../safety/dependent/)). Зависимость снимается `it = _;`
+или привязкой к другому источнику.
 
-### Обход и алгоритмы над `:Vector` {#vector-algorithms}
+### Обход и алгоритмы над `std::vector` {#vector-algorithms}
 
-Динамический `:Vector` обходится тем же курсором: `it := IterRandomAccess(v);` (элемент выводится из `v`),
-обратный обход — `IterReverseRandomAccess(v)` (единый механизм `trust::TIterator`, см. выше; второй способ
-обхода не вводится).
+Динамический `std::vector` обходится тем же курсором: `it := Iterator(v);` (CTAD выводит элемент из `v`),
+обратный обход — `r : Iterator<:Int32, :RandomAccessCap, :ReverseDir> := Iterator(v);` (единый шаблон
+`Iterator`, см. выше; второй способ обхода не вводится).
 
-Стандартная библиотека предоставляет безопасные алгоритмы над `:Vector` (модуль `algorithm`,
-грузится `\std();`; фиксированный `:Array` динамического API не имеет и обходится индексом `a[i]`):
+Стандартная библиотека предоставляет безопасные алгоритмы над `std::vector` (модуль `algorithm`,
+грузится `\\std();`; фиксированный `std::array` динамического API не имеет и обходится индексом `a[i]`):
 
 ```trust
 v := [3, 1, 2, 2, 1,];
@@ -254,8 +262,8 @@ i := index_of(v, 2); # индекс первого вхождения или -1
 has := contains(v, 2);          # есть ли значение
 j := find(v, 3);     # индекс первого вхождения или -1
 sort_by(v, [](a: Int8, b: Int8): Bool { return a > b; });  # по компаратору (стабильная)
-v.insert(1, 9);      # позиционная вставка (проверка границ: trust::Error)
-v.erase(0);          # удаление по позиции (проверка границ: trust::Error)
+v.insert(1, 9);      # позиционная вставка (проверка границ: std::out_of_range)
+v.erase(0);          # удаление по позиции (проверка границ: std::out_of_range)
 remove(v, 2);        # удалить все вхождения значения
 remove_if(v, [](x: Int8): Bool { return x < 0; });
 j := find_if(v, [](x: Int8): Bool { return x == 3; });
@@ -269,13 +277,14 @@ all := all_of(v, [](x: Int8): Bool { return x >= 0; });
 
 Модули `\\stdcpp\*;` дают точные алиасы нативных C++-шаблонов (класс-обёртка НЕ генерируется; нужный
 `<header>` подключается on-use): `vector`, `deque`, `list`, `forward_list`, `set`, `multiset`, `multimap`,
-`unordered_set`, `unordered_map`, `unordered_multiset`, `unordered_multimap`, `stack`, `queue`,
-`priority_queue`, а также `map`, `string`, `string_view`. Тип объявляется как `std::name<...>` (например,
-`std::set<Int32>`, `std::unordered_map<StrChar, Int32>`), методы — нативные методы C++. Для
-`map`/`unordered_map` — `insert(k, v)`/`emplace(k, v)` (вставка, если ключа нет) и `find(k)` (`Optional<V>`,
-пусто если нет); для `set`/`unordered_set` — `insert(k)`/`emplace(k)`; доступ — `at`/`count`/`contains`/
-`erase`/`[]`. Обход — вид-курсор `Iter*`, создаваемый от ОДНОГО объекта; элемент (`std::pair<K,V>` у `map`)
-выводится из объявленного члена `value_type` контейнера: `it := IterBidirectional(m);`.
+`unordered_set`, `unordered_map`, `unordered_multiset`, `unordered_multimap`, `stack`, `queue` (также `priority_queue` —
+в том же модуле `<queue>`), а также `map`, `string`, `string_view`, `span`, `expected`, `bitset`, `valarray`. Тип объявляется как `std::name<...>` (например,
+`std::set<Int32>`, `std::unordered_map<std::string, Int32>`), методы — нативные методы C++. `std::span<Elem>` —
+мутабельный view (полный C++ ABI); read-only-view среза — `std::span<Elem^>` (`std::span<const Elem>`).
+Для `map`/`unordered_map` — `insert(k, v)`/`emplace(k, v)` (вставка, если ключа нет) и `find(k)` (`std::optional<V>`,
+пусто если нет); `value_type` равен точному C++ `std::pair<const K, V>`; для `set`/`unordered_set` — `insert(k)`/`emplace(k)`; доступ — `at`/`count`/`contains`/
+`erase`/`[]`. Обход — курсор `Iterator<T, Cap, Dir>` от ОДНОГО объекта; элемент (`std::pair<const K,V>` у `map`)
+задаётся типовым аргументом явно: `it := Iterator(m);`.
 
 Пометка `@[dependent@]` ставится на методы, возвращающие **view/ссылку на внутренние данные** (`data`, `c_str`):
 полученная переменная зависима от источника, а мутация источника при живом view диагностируется (`-Wdependent`).
@@ -286,7 +295,7 @@ all := all_of(v, [](x: Int8): Bool { return x >= 0; });
 только **хвостовые** аргументы — ровно как в C++:
 
 - последовательности (`std::vector`, `std::deque`, `std::list`, `std::forward_list`) — элемент + **аллокатор**
-  (`std::allocator<Elem>` по умолчанию, симметрично строкам `Str<Elem, Alloc>`); `Vector<Int32>` разворачивается в
+  (`std::allocator<Elem>` по умолчанию, симметрично строкам `std::basic_string<Elem, Traits, Alloc>`); `std::vector<Int32>` разворачивается в
   `std::vector<int32_t, std::allocator<int32_t>>`;
 - ассоциативные (`std::map`/`set`/`unordered_*`) — промежуточные **функторы** (`std::less`/`std::hash`/
   `std::equal_to`) + аллокатор: `std::map<K, V>` → `std::map<K, V, std::less<K>, std::allocator<std::pair<const K, V>>>`;
@@ -294,7 +303,7 @@ all := all_of(v, [](x: Int8): Bool { return x >= 0; });
 
 Поскольку параметры позиционны, задать **только** аллокатор можно, повторив предыдущие дефолты явно —
 `std::map<K, V, std::less<K>, MyAlloc>` (как в C++). `std::array` аллокатора не имеет (фиксированный массив без
-динамической памяти) — `Array<Elem, [N]>` параметра аллокатора не получает.
+динамической памяти) — `std::array<Elem, [N]>` параметра аллокатора не получает.
 
 ### Ограничения ключа и интерфейс хеширования {#key-constraints}
 
@@ -306,7 +315,7 @@ all := all_of(v, [](x: Int8): Bool { return x >= 0; });
   (в C++ `std::unordered_map` требует И `std::hash<K>`, И `std::equal_to<K>`).
 
 Интерфейс хеширования `:IHashable` (требует метод `hash(): UInt64`) и равенства `:IEquatable` объявлены
-в загружаемом модуле stdlib (`\stdcpp\key_constraints()`), а не в компиляторе; для встроенных типов
+в загружаемом модуле stdlib (`\\stdcpp\functional()`), а не в компиляторе; для встроенных типов
 хешируемость — intrinsic-возможность. Пользовательский функтор (`Compare`/`Hash`/`KeyEq` с `operator()`,
 системное имя `_call_`), переданный в типовом аргументе контейнера, задаёт контракт сам и снимает
 bound-проверку ключа K; без функтора дефолтный ключ проверяется fail-closed (`std::less<K>`/`std::hash<K>`).
@@ -316,6 +325,16 @@ C++-проекция границы — делегированная прове�
 `is_equality_comparable`/`is_hashable`). Для trust-класса с публичным const-методом `hash(): UInt64`
 компилятор генерирует специализацию импортированного `std::hash<T>` (в области `std`), поэтому дефолтный
 `Hash = std::hash<K>` в `std::unordered_map`/`OrderedMap` работает без ручной C++-специализации.
+
+### Битовые наборы и математические массивы (`std::bitset`, `std::valarray`) {#bitset-valarray}
+
+`std::bitset<N>` (`\\stdcpp\bitset();`) — битовый набор фиксированного размера `N` (value-NTTP):
+`size/count/test/set/reset/flip/all/any/none/to_string/to_ulong/to_ullong`, доступ `b[i]`; сравнение —
+через `to_ullong()`/элементы (операторы сравнения с value-NTTP не объявляются).
+
+`std::valarray<T>` (`\\stdcpp\valarray();`) — числовой массив: `size/sum/min/max/resize/shift/cshift`,
+элементный доступ `v[i]` (нативный `operator[]`, запись `v[i] = x`). Обобщённые поэлементные
+арифметические операторы не объявлены (ограничение модели).
 
 ## Ссылки {#see-also}
 

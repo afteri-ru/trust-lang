@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # A5 container-model: `std::map::insert(k, v)` (адаптер `trust::mapInsert`), `.emplace(k, v)` (C++11)
-# и `.find(k)` (`Optional<V>`).
+# и `.find(k)` (`std::optional<V>`).
 \\stdcpp\map();
 
 @main(): Int32 := {

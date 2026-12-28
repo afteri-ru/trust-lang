@@ -4,7 +4,7 @@
 #
 # Единый `:Enum` (CPlain для целочисленных значений): unsigned-underlying (UInt16) + C-тег
 # `@[export("TAG")@]` + helper-функции в области имени enum (`Kind$`) + печать/конверсия.
-\std();
+\\std();
 
 @[export("ExtKind")@] Kind ::= (Low:UInt16=0, High:UInt16=65000,):Enum;
 

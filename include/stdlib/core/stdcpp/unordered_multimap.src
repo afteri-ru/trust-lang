@@ -1,17 +1,43 @@
 \\stdcpp\unordered_multimap;
 # Модуль имени C++-заголовка `<unordered_map>`: интерфейс `std::unordered_multimap<K,V>` (точный алиас).
-\\builtin\string();
+\\stdcpp\string();
 \\builtin\dict();
+\\stdcpp\utility();   # определение `std::pair` (элемент-член `value_type`)
 \\stdcpp\functional(); # функторы-дефолты Hash/KeyEqual; `std::pair<const K,V>`-хелпер
-\\stdcpp\key_constraints(); # интерфейс-ограничение ключа `:IHashable`
 @[include("<unordered_map>")@]
 std:: {
-    <K <~ (:IEquatable, :IHashable), V, Hash = :std::hash<:K>, KeyEq = :std::equal_to<:K>, Alloc = :allocator<:std::MapValue<:K,:V>>> unordered_multimap ::- %std::unordered_multimap<K, V, Hash, KeyEq, Alloc> {
-        .size(): UInt64 := ...;
-        .empty(): Bool := ...;
+    <K <~ (:IEquatable, :IHashable), V, Hash = :std::hash<:K>, KeyEq = :std::equal_to<:K>, Alloc = :std::allocator<:std::pair<:K^,:V>>> unordered_multimap ::- %std::unordered_multimap<K, V, Hash, KeyEq, Alloc> {
+        :value_type ::- :std::pair<:K^,:V>;
+        :key_type ::- :K;
+        :mapped_type ::- :V;
+        :size_type ::- :UInt64;
+        :allocator_type ::- :Alloc;
+        .size^(): UInt64 := ...;
+        .empty^(): Bool := ...;
+        .max_size^(): UInt64 := ...;
+        .get_allocator^(): Alloc := ...;
+        @[releases@]
         .clear(): Void := ...;
-        .count(k: K): UInt64 := ...;
-        .contains(k: K): Bool := ...;
+        .count^(k: K): UInt64 := ...;
+        .contains^(k: K): Bool := ...;
         .erase(k: K): UInt64 := ...;
+        .insert(k: K, v: V): Void := %trust::mapInsert ...;
+        .emplace(k: K, v: V): Void := ...;
+        .bucket_count^(): UInt64 := ...;
+        .load_factor^(): Float64 := ...;
+        .max_load_factor^(): Float64 := ...;
+        .max_load_factor(f: Float64): Void := ...;
+        .rehash(n: UInt64): Void := ...;
+        .reserve(n: UInt64): Void := ...;
+        .swap(other: @[reftype("ref")@] std::unordered_multimap<:K, :V, :Hash, :KeyEq, :Alloc>): Void := ...;
     };
 };
+
+# Сравнения `std::unordered_multimap` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+<K,V> _eq_(a: @[reftype("ref")@] std::unordered_multimap<:K,:V>, b: @[reftype("ref")@] std::unordered_multimap<:K,:V>): Bool := ...;
+<K,V> _ne_(a: @[reftype("ref")@] std::unordered_multimap<:K,:V>, b: @[reftype("ref")@] std::unordered_multimap<:K,:V>): Bool := ...;
+
+# [naming.generic-vs-concrete]: `UnorderedMultimap`/`TUnorderedMultimap`/`unordered_multimap` — вторые имена.
+:UnorderedMultimap ::- :std::unordered_multimap;
+:TUnorderedMultimap ::- :std::unordered_multimap;
+:unordered_multimap ::- :std::unordered_multimap;

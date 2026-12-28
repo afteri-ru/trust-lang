@@ -5,7 +5,7 @@
 #
 # Обратная связь (R15): макрос из `@[include]`-заголовка не подменяет имя константы TrustLang-модуля
 # (кодоген эмитит `#undef` для top-level имён после инклюдов).
-\std();
+\\std();
 @[include("legacy_macro_fb.hpp")@]
 LegacyThing ::- %legacy::Thing { };
 @[include("legacy_macro_fb.hpp")@]

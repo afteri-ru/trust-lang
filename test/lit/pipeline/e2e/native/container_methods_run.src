@@ -10,7 +10,7 @@
 \\stdcpp\unordered_map();
 
 @main(): Int32 := {
-    v : Vector<Int32> := [1, 2, 3,];
+    v : std::vector<Int32> := [1, 2, 3,];
     v.emplace_back(4);     # 1,2,3,4
     v.assign(2, 7);        # 7,7
     v.emplace_back(4);     # 7,7,4

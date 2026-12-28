@@ -1,4 +1,4 @@
-\exceptions();
+\\stdcpp\stdexcept();
 \\builtin\rational_openssl();
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 

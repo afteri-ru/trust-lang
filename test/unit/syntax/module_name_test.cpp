@@ -13,8 +13,8 @@ namespace {
 using trust::encodeModuleNameForIdent;
 
 TEST(ModuleNameEncoding, EncodesScopeKind) {
-    // Однокомпонентное имя (stem/\file) — как есть; тип scope входит в имя составных путей.
-    EXPECT_EQ("hello", encodeModuleNameForIdent("\\hello"));
+    // Однокомпонентное имя (stem/\\module) — как есть; тип scope входит в имя составных путей.
+    EXPECT_EQ("hello", encodeModuleNameForIdent("\\\\hello"));
     EXPECT_EQ("m_util_string", encodeModuleNameForIdent("\\\\util\\string"));
     EXPECT_EQ("p_tensor_math_matrix", encodeModuleNameForIdent("\\\\\\tensor\\math\\matrix"));
     // Проектный и пакетный пути с одинаковым остатком не совпадают.
@@ -34,7 +34,7 @@ TEST(ModuleNameEncoding, InjectiveForCollisionPronePaths) {
 
 TEST(ModuleNameEncoding, DecodingIsUnambiguous) {
     // Обратное преобразование после снятия ТЕГА SCOPE: `__` -> '_', `_` -> '\\'.
-    for (const char* path : {"\\hello", "\\\\a\\b_c", "\\\\a_b\\c", "\\\\\\pkg\\m\\f_g", "\\\\x\\a_b_c"}) {
+    for (const char* path : {"\\\\hello", "\\\\a\\b_c", "\\\\a_b\\c", "\\\\\\pkg\\m\\f_g", "\\\\x\\a_b_c"}) {
         const std::string encoded = encodeModuleNameForIdent(path);
         std::string_view expected(path);
         expected.remove_prefix(expected.find_first_not_of('\\'));

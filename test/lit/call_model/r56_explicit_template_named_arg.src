@@ -2,7 +2,7 @@
 #
 # [ice.only-unreachable]/[call.single-entity-and-axes]: именованные аргументы в явной форме вызова с типовыми аргументами
 # `:f<:T>(.name=value)` fail-closed: диагностика, а не молчаливый positional-вызов и не ICE.
-\std();
+\\std();
 <T> idv(v: T): T := { return v; };
 @main(): Int32 := {
     x := :idv<:Int32>(.v = 7);

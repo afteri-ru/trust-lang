@@ -5,7 +5,7 @@
 # [call.single-entity-and-axes]: оператор-метод имеет реальную идентичность `DeclId` (`CallableOverload::decl`), поэтому
 # явная instance-форма `V::_eq_(p, q)` проецируется кодогеном по `CallSelection` (без `::`-разбора
 # и повторного поиска в MethodTable).
-\std();
+\\std();
 
 :V ::= :Class{
     v: Int32 := _;

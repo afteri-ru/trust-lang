@@ -2,10 +2,10 @@
 #
 # Тензор-цель: источник-тензор с ДРУГИМ dtype или статической формой — явная ошибка
 # (нет неявного приведения Tensor→Tensor).
-\std();
+\\std();
 
 a :Float32[2,2] := [1,2,3,4,];
-b :Double[2,2] := a;
+b :Float64[2,2] := a;
 # CHECK: error: cannot convert '{{.*}}' to '{{.*}}': tensor element types differ
 
 c :Float32[2,3] := a;

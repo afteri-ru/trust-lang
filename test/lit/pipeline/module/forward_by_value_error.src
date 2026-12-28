@@ -7,14 +7,14 @@
 # Владеющая `unique`-ссылка тоже требует полного типа (C++ разрушает объект), а `ptr` — нет.
 
 //--- main.src
-\lib(Handle);
+\\lib(Handle);
 :Holder ::= :Struct{ h: Handle := _; };
 take(h: Handle):Int32 := { return 0; };
 uniq(h: @[reftype("unique")@] Handle):Int32 := { return 0; };
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib {
+\\lib {
     Handle ::= :Struct ...;
 };
 :Handle ::= :Struct{ id:Int32 := _; };

@@ -4,12 +4,13 @@
 # RUN: %run-if-full '$TD/atomic_run > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Библиотечный `atomic<T>` (`\atomic();`): лоуэрится в std::atomic<T>; операции load/store/exchange/
+# Библиотечный `atomic<T>` (`\\atomic();`): лоуэрится в std::atomic<T>; операции load/store/exchange/
 # compare_exchange_strong/fetch_add. Отдельного compiler-флага atomic нет.
-\std();
-\atomic();
+\\std();
+\\atomic();
 @main():Int32 := {
-    a : atomic<Int32> := 0;
+    a : std::atomic<Int32> := 0;
+    b : atomic<Int32> := 0;   # второе имя того же TypeId
     a.store(5);
     @print("v={}\n", a.load());
     e : Int32 := 5;

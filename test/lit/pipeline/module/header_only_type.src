@@ -11,11 +11,11 @@
 # и модуль не входит в `SRC_MODULES`.
 
 //--- main.src
-\lib(Point);
+\\lib(Point);
 @main():Int32 := { $p: Point := Point(5); return p.x - 5; };
 
 //--- lib.src
-\lib {
+\\lib {
     :Point ::= :Struct{ x:Int32 := _; };
 };
 

@@ -65,7 +65,7 @@ const CallExpr* findCallByCalleeText(const std::vector<const CallExpr*>& calls, 
 }
 
 TEST(CallModelSelection, StdFormatLiteralSelectsOrdinaryDeclaration) {
-    AnalyzedHir analyzed("f():StrChar := { return \"ab{}{}\"(1, \"x\"); };\n");
+    AnalyzedHir analyzed("f():std::string := { return \"ab{}{}\"(1, \"x\"); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr& call = onlyCallWithCallee(calls, builtinStdFormatDeclId());
@@ -91,7 +91,7 @@ TEST(CallModelSelection, StdFormatLiteralSelectsOrdinaryDeclaration) {
 }
 
 TEST(CallModelSelection, StdFormatNamedArgumentsRewriteLiteralText) {
-    AnalyzedHir analyzed("f():StrChar := { s := \"ab{$name}{}\"(7, name = \"N\"); return s; };\n");
+    AnalyzedHir analyzed("f():std::string := { s := \"ab{$name}{}\"(7, name = \"N\"); return s; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr& call = onlyCallWithCallee(calls, builtinStdFormatDeclId());
@@ -108,7 +108,7 @@ TEST(CallModelSelection, StdFormatNamedArgumentsRewriteLiteralText) {
 }
 
 TEST(CallModelSelection, PrintfLiteralSelectsRuntimeSymbol) {
-    AnalyzedHir analyzed("f():StrChar := { s := @[format(\"printf\")@] \"%d %s\"(42, \"hi\"); return s; };\n");
+    AnalyzedHir analyzed("f():std::string := { s := @[format(\"printf\")@] \"%d %s\"(42, \"hi\"); return s; };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr& call = onlyCallWithCallee(calls, runtimeSymbolDeclId(RuntimeSymbolId::kFormatPrintf));
@@ -132,7 +132,7 @@ TEST(CallModelSelection, PrintfLiteralSelectsRuntimeSymbol) {
 }
 
 TEST(CallModelSelection, DynamicFormatValueSelectsRuntimeSymbol) {
-    AnalyzedHir analyzed("f(fmt:StrChar):StrChar := { return fmt(1); };\n");
+    AnalyzedHir analyzed("f(fmt:std::string):std::string := { return fmt(1); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
     const CallExpr& call = onlyCallWithCallee(calls, runtimeSymbolDeclId(RuntimeSymbolId::kFormatDynamic));
@@ -336,7 +336,7 @@ TEST(CallModelSelection, ImplicitMemberCallInTypeBodyIgnoresSupersedeExtension) 
 
 TEST(CallModelSelection, MemberNameNonViableFallsBackToTypeExtension) {
     AnalyzedHir analyzed("C ::= :Class { f(n: Int32): Int32 := { return n + 10; }; };\n"
-                         "C:: { f(v: C, s: StrChar): Int32 := { return 1; }; };\n"
+                         "C:: { f(v: C, s: std::string): Int32 := { return 1; }; };\n"
                          "main(): Int32 := { c := C(); return c.f(\"abc\"); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);
@@ -712,7 +712,7 @@ TEST(CallModelSelection, RecordConstructorNamedArgumentsUseRegisteredMetadata) {
 }
 
 TEST(CallModelAxes, CallSiteBuilderDerivesCharSitesFromCallArgs) {
-    AnalyzedHir analyzed("f(x: StrChar): Int32 := { return 0; };\n"
+    AnalyzedHir analyzed("f(x: std::string): Int32 := { return 0; };\n"
                          "g(): Int32 := { return f(\"c\"); };\n");
     ASSERT_EQ(analyzed.errorCount(), 0u) << analyzed.diagnostics();
     const std::vector<const CallExpr*> calls = collectNodes<CallExpr>(analyzed);

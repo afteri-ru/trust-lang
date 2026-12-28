@@ -6,10 +6,10 @@
 
 # Keyword-операторы (DSL-макросы к символьной `~`-форме):
 #   is(~), as(~>), as?(~>?), as_exact(~~>), as_exact?(~~>?), has(~~), has_only(~~~), implements(<~), implements_only(<~~).
-\std();
+\\std();
 IView ::= :Class{ draw(): Int32 := { return 1; }; };
 Base ::= :Class{ };
-Dog ::= :Base{ name: StrChar := "rex"; draw(): Int32 := { return 2; }; };
+Dog ::= :Base{ name: std::string := "rex"; draw(): Int32 := { return 2; }; };
 @main():Int32 := {
     d := Dog();
     print("is={}\n", d is :Base);
@@ -19,10 +19,10 @@ Dog ::= :Base{ name: StrChar := "rex"; draw(): Int32 := { return 2; }; };
     print("as={}\n", b is :Base);
     print("implements={}\n", d implements :IView);
     print("implements_only={}\n", d implements_only :IView);
-    o : Optional<Base> := d as? :Base;
+    o : std::optional<Base> := d as? :Base;
     ke := d as_exact :Dog;
     print("as_exact={}\n", ke is :Dog);
-    oe : Optional<Dog> := d as_exact? :Dog;
+    oe : std::optional<Dog> := d as_exact? :Dog;
     print("as_exact_safe={}\n", (oe ?? d) is :Dog);
     return 0;
 };

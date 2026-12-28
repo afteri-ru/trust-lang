@@ -18,7 +18,7 @@ builder-space `MapperFile` vs reader-space `ReaderFile`. Используетс�
 - **`ModuleIndex` — strong type, `kInvalid` ≠ 0:** `{0}` — валидный главный модуль, поэтому
   «модуля нет» выражается только `ModuleIndex::invalid()`/`isValid()`.
 - **⚠ Один encoder имени модуля:** `encodeModuleNameForIdent` (+`moduleEntryIdent`,
-  `moduleEncodedName`) — тип scope входит в имя (`m_` группа, `p_` пакет), `_`→`__`; повторять
+  `moduleEncodedName`) — тип scope входит в имя (`m_` модуль, `p_` пакет), `_`→`__`; повторять
   формулу в других компонентах запрещено. `moduleEncodedName` ПУСТ для неимпортируемого юнита
   (headerless root). Имя модуля — база имени entry-функции `<enc>_main_` и модуль-уникального суффикса
   внутренних C++-имён; в C++-СИМВОЛ оно НЕ входит (ABI прозрачен относительно C++; изоляция — области имён

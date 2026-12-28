@@ -2,7 +2,7 @@
 
 > scope: include/attrs
 > role: persistent-memory
-> last_reviewed: 2026-12-25
+> last_reviewed: 2026-12-28
 > review_period: 30
 
 ## Architecture
@@ -14,6 +14,9 @@
 
 ## Facts and invariants
 
+- **⚠ `@[dependent@]` на методе — view-accessor:** результат зависим от получателя; пара const/non-const
+  перегрузок (напр. `data^()`/`data()`) источник НЕ мутирует (не-const форма даёт изменяемый доступ),
+  мутация — только не-const метод БЕЗ аналогичного const-метода. См. `semantic/ref` (`dependent_flow`).
 - **⚠ `AttrId` — битовая маска, не индекс:** bits 0–23 — индекс в пуле, bits 24–31 — флаги обработки
   (builtin/analyzer/codegen/manual; 27–30 reserved). Атрибут без analyzer- и codegen-флага —
   «необработанный»: `-Wunhandled-attr` при любом использовании в AST; `-Wunknown-attributes` —
@@ -117,7 +120,7 @@
 - **⚠ `inbounds` — атрибут ОПЕРАТОРА, а не объявления (analyzer+codegen):** `obj @[inbounds@] [i]`
   (продукция `lval_obj`, `syntax/grammar`) — opt-out проверки границ индексного доступа (прямой
   `(obj)[i]` вместо `trust::seq_at`). Единственные обработчики — `semantic/typer/access_resolver`
-  (применимость: только Array/Str, не срез `a[i..j]`) + `semantic/typer/binary_typer` (запрет на
+  (применимость: только Array/строка, не срез `a[i..j]`) + `semantic/typer/binary_typer` (запрет на
   прочих операторах) и `transpiler/emit/expr_container_emit` (эмиссия).
   В матрице применимости объявлений записан с carriers=0 → использование на объявлении/типе — ошибка.
 

@@ -12,7 +12,7 @@ namespace {
 
 TEST_F(TypeSystemFixture, PodPredicateClassifiesFieldTypes) {
     const TypeId i32 = m_ctx.readTypes().getType("Int32");
-    const TypeId str = m_ctx.readTypes().getType("StrChar");
+    const TypeId str = m_ctx.readTypes().getType("std::string");
     const TypeId any = m_ctx.readTypes().getType("Any");
     ASSERT_NE(i32, INVALID_TYPE_ID);
     ASSERT_NE(str, INVALID_TYPE_ID);

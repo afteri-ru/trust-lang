@@ -108,9 +108,9 @@ TEST_F(ParserTest, Class) {
 }
 
 TEST_F(ParserTest, Module) {
-    ASSERT_TRUE(Parse("\\module(func)"));
+    ASSERT_TRUE(Parse("\\\\module(func)"));
     ASSERT_TRUE(Parse("\\\\dir\\mod_ule(func)"));
-    ASSERT_TRUE(Parse("\\dir\\dir\\mod__ule(func)"));
+    ASSERT_TRUE(Parse("\\\\dir\\dir\\mod__ule(func)"));
 
     //    ASSERT_TRUE(Parse("\\module (*)"));
     //    ASSERT_TRUE(Parse("\\dir\\module (*)"));
@@ -124,34 +124,34 @@ TEST_F(ParserTest, Module) {
     //    ASSERT_TRUE(Parse("\\dir\\module (ns::func, *)"));
     //    ASSERT_TRUE(Parse("\\dir\\dir\\module (::ns::func, _)"));
 
-    ASSERT_TRUE(Parse("\\module (name=func, name=func2, name=::func3)"));
+    ASSERT_TRUE(Parse("\\\\module (name=func, name=func2, name=::func3)"));
     ASSERT_TRUE(Parse("\\\\dir\\module (name=ns::func, name=\"\")"));
-    ASSERT_TRUE(Parse("\\dir\\dir\\module (name=::ns::func, name=_)"));
+    ASSERT_TRUE(Parse("\\\\dir\\dir\\module (name=::ns::func, name=_)"));
 
-    ASSERT_TRUE(Parse("\\module::var"));
-    ASSERT_TRUE(Parse("\\module::ns::var"));
+    ASSERT_TRUE(Parse("\\\\module::var"));
+    ASSERT_TRUE(Parse("\\\\module::ns::var"));
     ASSERT_TRUE(Parse("\\\\module::ns::func()"));
 
     ASSERT_TRUE(Parse("\\\\dir\\module::var"));
-    ASSERT_TRUE(Parse("\\dir\\dir\\module::ns::var"));
-    ASSERT_TRUE(Parse("\\dir\\dir\\dir\\module::ns::func()"));
+    ASSERT_TRUE(Parse("\\\\dir\\dir\\module::ns::var"));
+    ASSERT_TRUE(Parse("\\\\dir\\dir\\dir\\module::ns::func()"));
 
     //    ASSERT_TRUE(Parse("\\module (name=func, name=::name::*)"));
     //    ASSERT_TRUE(Parse("\\dir.module (name=ns::name::*, name=*)"));
 
     ASSERT_FALSE(isValidModuleLogicalName("\\_module"));
     ASSERT_FALSE(isValidModuleLogicalName("\\\\_module"));
-    ASSERT_FALSE(isValidModuleLogicalName("\\module_"));
+    ASSERT_FALSE(isValidModuleLogicalName("\\\\module_"));
     ASSERT_FALSE(isValidModuleLogicalName("\\\\module_"));
 
     m_ctx.diag().clear();
     EXPECT_NO_THROW(Parse("\\_module"));
-    EXPECT_GT(m_ctx.diag().errorCount(), 0);
+    EXPECT_EQ(m_ctx.diag().errorCount(), 0); // один ведущий бэкслеш — файл программы, не модуль
     m_ctx.diag().clear();
     EXPECT_NO_THROW(Parse("\\\\_module"));
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
     m_ctx.diag().clear();
-    EXPECT_NO_THROW(Parse("\\module_"));
+    EXPECT_NO_THROW(Parse("\\\\module_"));
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
     m_ctx.diag().clear();
     EXPECT_NO_THROW(Parse("\\\\module_"));

@@ -3,8 +3,9 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 #
 # Обратная связь (порт LibSass): проверка безопасности рантайма (истёкшая weak/пустой shared)
-# бросает trust::Error — ловится `catch(e:Error)` (а также `:std::runtime_error`/`:Exception`).
-\std();
+# бросает std::runtime_error — ловится `catch(e:std::runtime_error)`.
+\\std();
+\\stdcpp\stdexcept();
 Node ::= :Class { v: Int32 := 0; };
 @main(): Int32 := {
     &* n := :Node();
@@ -13,10 +14,10 @@ Node ::= :Class { v: Int32 := 0; };
     try {
         &* p := *w;
         @print("v={}\n", (*p).v);
-    } catch(e: Error) {
-        @print("trust_error\n");
+    } catch(e: std::runtime_error) {
+        @print("runtime_error\n");
     };
     return 0;
 };
-# CHECK: trust_error
-# GEN: trust_error
+# CHECK: runtime_error
+# GEN: runtime_error

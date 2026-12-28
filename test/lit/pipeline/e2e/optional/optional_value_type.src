@@ -2,10 +2,10 @@
 #
 # ЕДИНЫЙ владелец членов встроенного шаблона ([fact.owner]/[fact.single-derivation]): и методы, и член-типы инстансов находятся
 # через ОДИН путь (`memberOwnerBuiltinOf`): абстрактный builtin контейнера ЛИБО маркер generic
-# native-шаблона. Проверяем член-тип `value_type` у `Optional`/`Vector`/`Array`.
-\std();
+# native-шаблона. Проверяем член-тип `value_type` у `std::optional`/`std::vector`/`std::array`.
+\\std();
 
 @[export("ns::use")@]
-use(a: Optional<Int32>::value_type, b: Vector<Int32>::value_type, c: Array<Int32, 3>::value_type): Void := { }
+use(a: std::optional<Int32>::value_type, b: std::vector<Int32>::value_type, c: std::array<Int32, 3>::value_type): Void := { }
 
 # CHECK: void use(int32_t a, int32_t b, int32_t c)

@@ -7,21 +7,21 @@
 # Набор-значение (variant): `~` (и `match`) сравнивает ТИП значения (альтернативу по индексу), БЕЗ RTTI
 # (`std::holds_alternative<T>`); присваивание членского значения кладётся через `emplace<Альтернатива>`.
 # Сгенерированный C++ собирается, линкуется и исполняется ([target.executability]).
-\std();
+\\std();
 
 # GEN: std::holds_alternative<int8_t>
-# GEN: .emplace<trust::TString<char, std::allocator<char>>>(
+# GEN: .emplace<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>(
 
 @main() := {
-    x : (:Int8 + :StrChar) := :Int8(1);
+    x : (:Int8 + :std::string) := :Int8(1);
     match(x) ~ {
         case(:Int8) { print("int"); };
-        case(:StrChar) { print("str"); };
+        case(:std::string) { print("str"); };
     };
     x = "s";
     match(x) ~ {
         case(:Int8) { print("int"); };
-        case(:StrChar) { print("str"); };
+        case(:std::string) { print("str"); };
     };
     return 0;
 }

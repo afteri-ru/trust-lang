@@ -1,6 +1,6 @@
 \\builtin\rational_openssl;
 # builtin/rational_openssl.src - alternative implementation of built-in Rational/BigInteger
-# using OpenSSL BIGNUM (libcrypto). Not loaded by the umbrella `\std();`: selected explicitly by
+# using OpenSSL BIGNUM (libcrypto). Not loaded by the umbrella `\\std();`: selected explicitly by
 # loading this module instead of stdlib/builtin/rational.src (one implementation per type).
 #
 # Реализация НЕ дублируется: единый интерфейс — в `builtin/bignum.src`; здесь — C++-носитель

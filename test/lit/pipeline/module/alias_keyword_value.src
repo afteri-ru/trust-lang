@@ -6,12 +6,12 @@
 #
 # `alias <цель> as <имя>` для значения — тот же оператор `:-`.
 //--- main.src
-\lib(K);
+\\lib(K);
 alias K as kk;
 @main():Int32 := { return kk - 5; };
 
 //--- lib.src
-\lib;
+\\lib;
 K:Int32 := 5;
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

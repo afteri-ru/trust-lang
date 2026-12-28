@@ -4,7 +4,7 @@
 
 # A3: каст `shared<Base> ~> shared<Derived>` сохраняет ВИД ссылки (control block не срезается):
 # результат — `std::shared_ptr<Derived>` через `trust::shared_downcast`.
-\std();
+\\std();
 :Base ::= :Class{ @[virtual@] id():Int32 := { return 1; }; };
 :Derived ::= :Base{ @[override@] id():Int32 := { return 2; }; };
 @main():Int32 := {

@@ -2,7 +2,7 @@
 #
 # Frame над Void (`AsyncTask<Void>`): у promise есть только return_void, поэтому форма со значением
 # (`return v` -> co_return v) не имеет представления и диагностируется.
-\std();
+\\std();
 
 @[coroutine@]  bad():AsyncTask<Void> := {
     return 1;

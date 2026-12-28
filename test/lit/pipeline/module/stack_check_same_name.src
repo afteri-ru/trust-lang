@@ -9,20 +9,20 @@
 # квалифицированно — каждая получает СВОЮ проверку.
 
 //--- main.src
-\std();
-\sa();
-\sb();
+\\std();
+\\sa();
+\\sb();
 @main():Int32 := { @print("{} {}\n", a::guard(1), b::guard(2)); return 0; };
 
 //--- sa.src
-\sa;
+\\sa;
 a:: {
     @[stack_check(4096)@]
     guard(x:Int32):Int32 := { return x; };
 };
 
 //--- sb.src
-\sb;
+\\sb;
 b:: {
     @[stack_check(8192)@]
     guard(x:Int32):Int32 := { return x; };

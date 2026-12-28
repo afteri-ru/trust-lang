@@ -15,7 +15,7 @@ TEST(TranspileLspTest, StringVarDecl) {
 
     // Check C++ output contains the variable declaration
     std::string cpp(ctx.source().outputBody(cppIdx));
-    EXPECT_NE(cpp.find("trust::TString<char, std::allocator<char>> msg = \"hello world\";"), std::string::npos);
+    EXPECT_NE(cpp.find("std::basic_string<char, std::char_traits<char>, std::allocator<char>> msg = \"hello world\";"), std::string::npos);
 
     // Check source map exists
     auto* reader = ctx.source().toReader();
@@ -52,7 +52,7 @@ TEST(TranspileLspTest, EmbedWithPrintf) {
 
     // Check C++ output contains variable declaration and printf
     std::string cpp(ctx.source().outputBody(cppIdx));
-    EXPECT_NE(cpp.find("trust::TString<char, std::allocator<char>> msg = \"hello world\";"), std::string::npos);
+    EXPECT_NE(cpp.find("std::basic_string<char, std::char_traits<char>, std::allocator<char>> msg = \"hello world\";"), std::string::npos);
     EXPECT_NE(cpp.find("printf(\"msg: %s\\n\", msg);"), std::string::npos);
 
     // Генерация .cppt + .mapt в _build/test_data/EmbedWithPrintf/
@@ -122,8 +122,8 @@ TEST(TranspileLspTest, MultipleStatements) {
     transpileForTest(types, ctx, "a := \"hello\";\nb := \"world\";\n", &cppIdx);
 
     std::string cpp(ctx.source().outputBody(cppIdx));
-    EXPECT_NE(cpp.find("trust::TString<char, std::allocator<char>> a = \"hello\";"), std::string::npos);
-    EXPECT_NE(cpp.find("trust::TString<char, std::allocator<char>> b = \"world\";"), std::string::npos);
+    EXPECT_NE(cpp.find("std::basic_string<char, std::char_traits<char>, std::allocator<char>> a = \"hello\";"), std::string::npos);
+    EXPECT_NE(cpp.find("std::basic_string<char, std::char_traits<char>, std::allocator<char>> b = \"world\";"), std::string::npos);
 
     // Генерация .cppt + .mapt в _build/test_data/MultipleStatements/
     saveAndCheckDisk(ctx, cppIdx, "MultipleStatements");
@@ -216,7 +216,7 @@ TEST(TranspileLspTest, VarDeclTrustRangesAreOneBasedAndPointToName) {
     // а не с оператора (0-based раньше указывал на ` :`).
     auto mappings = reader->mappingsFrom(rTrust);
     ASSERT_GE(mappings.size(), 2u);
-    EXPECT_EQ(mappings[0].from.begin.offset(), 1u);                   // начало `msg := ...`
+    EXPECT_EQ(mappings[0].from.begin.offset(), 1u);                  // начало `msg := ...`
     EXPECT_EQ(reader->textOf(mappings[0].from).substr(0, 3), "msg"); // текст начинается с имени
 
     // name-маппинг для `msg`: диапазон ровно на имени (1-based [1,4) = "msg").

@@ -27,7 +27,7 @@ bool isUserOperatorType(const TypeReadModel& reg, TypeId type) {
     // Типовой параметр с границей-классом: операторы ищутся от имени границы (как члены в теле).
     const TypeId canonical = reg.store().desugaredTypeId(boundViewOf(reg, type));
     // Пользовательский операторный тип — record / нативный класс / нативный ШАБЛОН, объявленный
-    // пользователем. Встроенные ПРОИЗВОДНЫЕ типы (строки `Str<Elem>`, контейнеры) сюда НЕ входят:
+    // пользователем. Встроенные ПРОИЗВОДНЫЕ типы (строки `std::basic_string<Elem>`, контейнеры) сюда НЕ входят:
     // их операторы/рантайм-дескриптор — ЯЗЫКОВЫЕ (встроенный примитив), а не объявление пользователя.
     return canonical != INVALID_TYPE_ID && (reg.store().isRecordType(canonical) || reg.store().isNativeClassType(canonical) ||
                                             (reg.store().isNativeTemplateType(canonical) && !isBuiltinDerivedType(canonical, reg)));
@@ -53,7 +53,7 @@ std::optional<CallOutcome> resolveUserOperator(AnalysisContext& actx, std::strin
     }
     // Пользовательским может быть ЛЮБОЙ операнд: свободный оператор ищется по всем типам
     // аргументов (`5 == p` законен). Member-only формы (`[]`/`()`) достаточно наличия метода у
-    // получателя: builtin-контейнеры (Array/Str/Tensor) не являются user-operator-типами, но
+    // получателя: builtin-контейнеры (Array/строка/Tensor) не являются user-operator-типами, но
     // объявляют оператор через интерфейс ядра и идут ТЕМ ЖЕ путём.
     bool anyUserType = false;
     for (const CallArgSite& operand : operands) {
@@ -191,8 +191,8 @@ DotOperatorResolution resolveDotOperator(AnalysisContext& actx, TypeId receiverT
     if (!read.methods().findMethodInfo(recv, op::dotFunctionName()).has_value()) {
         return out;
     }
-    const TypeId strChar = read.getType(type::StrChar);
-    EXPECT(strChar != INVALID_TYPE_ID && "dot operator: builtin StrChar type is not available");
+    const TypeId strChar = read.getType(type::String);
+    EXPECT(strChar != INVALID_TYPE_ID && "dot operator: builtin std::string type is not available");
     const CallArgSite operandSites[] = {CallArgSite{recv, nullptr, INVALID_TYPE_ID}, CallArgSite{strChar, nullptr, INVALID_TYPE_ID}};
     const std::optional<CallOutcome> resolved = resolveUserOperator(actx, spell::kMember, op::Arity::kDot, operandSites, /*declaredRaw=*/nullptr,
                                                                     /*postfix=*/false, range);

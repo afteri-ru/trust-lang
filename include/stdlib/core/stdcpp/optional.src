@@ -1,0 +1,40 @@
+\\stdcpp\optional;
+
+# Модуль имени C++-заголовка `<optional>` — ЕДИНСТВЕННЫЙ владелец интерфейса `std::optional`.
+# `std::optional<T>` — встроенный нативный шаблон (полный C++ ABI: `%std::optional<T>`); варианты
+# имени — алиасы `:Optional`/`:TOptional`/`:optional` (тот же TypeId). Маркер объявления `?`
+# остаётся в ядре; модуль задаёт именованный параметр, дефолты и include (`<optional>`, C++17).
+\\stdcpp\exception();
+
+@[include("@stdlib/builtin/optional.hpp")@]
+std:: {
+    # `std::bad_optional_access` — стандартное исключение пустого `value()` (наследник std::exception).
+    # C++11/14-fallback: trust-реализация `trust::BadOptionalAccess` (тот же `what()`, база `std::exception`).
+    bad_optional_access ::- @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_,
+        "c++11", ``%trust::BadOptionalAccess``,
+        "c++14", ``%trust::BadOptionalAccess``,
+        _, ``%std::bad_optional_access``), :std::exception {
+    };
+    @[container@]
+    # По целевому стандарту: C++17+ — канонический `std::optional` (полный ABI); C++11/14 —
+    # trust-реализация `trust::Optional<T>` (тот же список методов/привязки), см. optional.hpp.
+    <T> optional = @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_,
+        "c++11", ``%trust::Optional<T>``,
+        "c++14", ``%trust::Optional<T>``,
+        _, ``%std::optional<T>``) {
+        :value_type ::- :T;
+        # Checked-доступ (TL-003): `has_value()` — проверка; `value()` — извлечение (пусто -> исключение,
+        # не UB); `value_or(def)` — значение или замена. Зеркало `std::optional`; привязки — нативные.
+        .has_value^(): Bool := %has_value ...;
+        .value^(): T := %value ...;
+        .value_or^(def: T): T := %value_or ...;
+        .reset(): Void := %reset ...;
+        .swap(other: @[reftype("ref")@] std::optional<:T>): Void := %swap ...;
+    };
+};
+
+# [naming.generic-vs-concrete]: `Optional`/`TOptional`/`optional` — ВТОРЫЕ ИМЕНА нативного шаблона
+# `std::optional` (тот же TypeId; TrustLang-имя и строчный C++-стилевой алиас).
+:Optional ::- :std::optional;
+:TOptional ::- :std::optional;
+:optional ::- :std::optional;

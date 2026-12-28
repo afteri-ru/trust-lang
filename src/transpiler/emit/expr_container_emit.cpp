@@ -44,7 +44,7 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
         emitTupleElementAccess(n);
         return;
     }
-    // Срез Array/Str `a[i..j]` → view `SeqView<Elem>`: `trust::seq_slice((obj), start, stop)`
+    // Срез Array/строка `a[i..j]` → view `std::span<Elem>`: `trust::seq_slice((obj), start, stop)`
     // (проверяемый, не владеет буфером; view-семантика Rust/Go).
     if (n.lhsType.getTypeId() != INVALID_TYPE_ID &&
         (m_ectx.m_services.readTypes().store().isArrayType(n.lhsType.getTypeId()) ||
@@ -155,7 +155,7 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
     TypeId owner = canonical;
     const std::string* delegate = delegates.findByOwner(owner, op::indexFunctionName());
     if (delegate == nullptr) {
-        // Структурный builtin (Array<Elem>/Str<Elem>/Tensor<...>) не несёт собственной привязки:
+        // Структурный builtin (Array<Elem>/std::basic_string<Elem>/Tensor<...>) не несёт собственной привязки:
         // реализация объявлена на абстрактном типе (`BuiltinRegistry::abstractBuiltinOf`).
         const TypeId abstractId = reg.builtins().abstractBuiltinOf(canonical);
         if (abstractId != INVALID_TYPE_ID) {
@@ -334,11 +334,11 @@ void ExprEmitter::emitDeclaredSetItem(const Binary& n) {
     m_ectx.append(")");
 }
 
-// Кортеж: `t.name` / `t.0` / `t[idx]` → `trust::get<index>(obj)`. Индекс резолвит семантика
-// (Binary::tupleIndex). trust::get возвращает ссылку на конкретный элемент trust::Tuple.
+// Кортеж: `t.name` / `t.0` / `t[idx]` → `std::get<index>(obj)`. Индекс резолвит семантика
+// (Binary::tupleIndex). std::get возвращает ссылку на конкретный элемент std::tuple.
 void ExprEmitter::emitTupleElementAccess(const Binary& n) {
-    m_driver.m_includes.recordRequiredInclude("@trust/tuple.hpp");
-    m_ectx.append("trust::get<");
+    m_driver.m_includes.recordRequiredInclude("#include <tuple>");
+    m_ectx.append("std::get<");
     m_ectx.append(std::to_string(n.tupleIndex));
     m_ectx.append(">(");
     if (n.m_left) {
@@ -484,7 +484,7 @@ void ExprEmitter::visit_DictLiteral(const DictLiteralNode& n) {
 }
 
 // Единый операнд-источник тензорной конверсии: ровно один ElementMember, чей тип классифицируется
-// tensorSourceKindOf (общий владелец решения с семантикой) как Str/Dict/Tensor. Список значений
+// tensorSourceKindOf (общий владелец решения с семантикой) как строка/Dict/Tensor. Список значений
 // (`:Tensor[2,2](1,2,3,4)`, `:Tensor(5)`) под условие не попадает.
 const AstNodeBase* ExprEmitter::tensorConversionOperand(const DictLiteralNode& n) const {
     if (n.m_body.size() != 1 || !n.m_body.front() || !n.m_body.front()->is<ElementMember>()) {
@@ -499,7 +499,7 @@ const AstNodeBase* ExprEmitter::tensorConversionOperand(const DictLiteralNode& n
     return tensorSourceKindOf(reg, source) != TensorSourceKind::Other ? arg.m_value.get() : nullptr;
 }
 
-// `:Tensor(expr)`: Str/Dict -> именованная фабрика провайдера (единый путь emitValueForTarget),
+// `:Tensor(expr)`: строка/Dict -> именованная фабрика провайдера (единый путь emitValueForTarget),
 // источник-тензор -> значение как есть + reshape под статическую форму цели (dtype не меняется).
 void ExprEmitter::emitTensorConversion(const DictLiteralNode& n, const AstNodeBase* operand) {
     const TypeId target = n.tensorType.getTypeId();
@@ -517,10 +517,10 @@ void ExprEmitter::emitTensorConversion(const DictLiteralNode& n, const AstNodeBa
 }
 
 // Кортеж `:Tuple(...)` / `(...):Tuple` (kind==Tuple, выставлен анализатором по типу из реестра)
-// → trust::Tuple (именованные элементы конвертируются в индексы по порядку; имена в C++ не попадают).
+// → std::tuple (именованные элементы конвертируются в индексы по порядку; имена в C++ не попадают).
 void ExprEmitter::visit_Tuple(const DictLiteralNode& n) {
-    m_driver.m_includes.recordRequiredInclude("@trust/tuple.hpp");
-    m_ectx.append("trust::makeTuple(");
+    m_driver.m_includes.recordRequiredInclude("#include <tuple>");
+    m_ectx.append("std::make_tuple(");
     std::vector<const AstNodeBase*> values;
     for (const auto& el : dictElements(n)) {
         if (el.value) {
@@ -544,7 +544,7 @@ void ExprEmitter::visit_RangeExpr(const RangeExpr& node) {
     m_driver.m_includes.recordRequiredInclude("@stdlib/builtin/dict.hpp");
     m_driver.m_includes.recordRequiredInclude("@stdlib/builtin/rational.hpp");
     // C++-имя `trust::Range<T>` — из ОБЪЯВЛЕННОГО cppTemplate маркера `:Range` (`range.src`) через
-    // единый `emitTypeName` (как `Vector`/`Array`/`Str`): хардкода имени C++-шаблона в кодогене нет.
+    // единый `emitTypeName` (как `Vector`/`Array`/строка): хардкода имени C++-шаблона в кодогене нет.
     // Тип ВСЕГО выражения `Range<Elem>` материализует семантика (`resultState`); невалиден — внутренняя
     // ошибка (семантика обязана была отклонить диапазон, fail-closed).
     const TypeId rangeTid = node.resultState.getTypeId();
@@ -644,7 +644,7 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
     // тип узла аннотации (имя типа в кодогене не резолвится).
     const auto* typeIdent = typeNode->as<IdentType>();
     const TypeId annotationId = typeIdent != nullptr ? typeIdent->resolvedTypeId : INVALID_TYPE_ID;
-    // Обратные объявленные конверсии из тензора (тензор — ИСТОЧНИК): Tensor→Str (rank-1, коды) и
+    // Обратные объявленные конверсии из тензора (тензор — ИСТОЧНИК): Tensor→строка (rank-1, коды) и
     // Tensor→Dict (форма задаёт вложенность). Распознавание — тензорный источник + группа цели.
     if (annotationId != INVALID_TYPE_ID) {
         const TypeReadModel& reg = m_ectx.m_services.readTypes();
@@ -799,9 +799,9 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
         //   - иначе → `trust::checked_cast<T>` (numeric range check / static_cast).
         const AstNodeBase* operand = values[0];
         const TypeReadModel& reg = m_ectx.m_services.readTypes();
-        // Char → StrChar: `checked_cast<Str<…>>(char)` несобираем (у string нет конструктора из
+        // Char → string: `checked_cast<std::basic_string<…>>(char)` несобираем (у string нет конструктора из
         // одиночного char). Материализуем one-element string через std::basic_string(count, ch):
-        // `StrChar(1, c)`. Семейство элемента источника и цели обязано совпадать (иначе — семант. ошибка).
+        // `std::basic_string<CharT>(1, c)`. Семейство элемента источника и цели обязано совпадать (иначе — семант. ошибка).
         if (annotationId != INVALID_TYPE_ID && operand != nullptr) {
             const TypeId targetId = reg.store().desugaredTypeId(annotationId);
             const TypeId opId = n.castSourceType.getTypeId();
@@ -828,6 +828,15 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
                 m_ectx.append(".value)");
                 return;
             }
+        }
+        // Конструктор view-типа (`std::span<Elem>(container)`, `std::string_view(s)`): view не владеет
+        // буфером; `checked_cast` принимает аргумент ПО ЗНАЧЕНИЮ (копия источника → висячий view),
+        // поэтому прямой `static_cast` над самим выражением-аргументом (ссылка на источник).
+        if (annotationId != INVALID_TYPE_ID && operand != nullptr && reg.store().isStaticViewType(reg.store().desugaredTypeId(annotationId))) {
+            m_ectx.append("static_cast<" + typeCpp + ">(");
+            m_driver.emitExpr(operand);
+            m_ectx.append(")");
+            return;
         }
         bool operandIsAny = false;
         if (n.castSourceType.getTypeId() != INVALID_TYPE_ID) {

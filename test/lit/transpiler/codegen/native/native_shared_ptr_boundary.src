@@ -5,10 +5,10 @@
 # ссылку `@[reftype("shared")@]`, соответствует C++-функции, возвращающей `std::shared_ptr<T>`.
 # Граница `shared` — `std::shared_ptr<T>` напрямую (refcount сохраняется, адаптер не нужен).
 #
-\std();
+\\std();
 @[include("<legacy.hpp>")@]
 SharedObj ::- %legacy::SharedObj {
-  kind(): StrChar := ...;
+  kind(): std::string := ...;
 };
 make_number(): @[reftype("shared")@] SharedObj := %legacy::make_number...;
 

@@ -8,7 +8,7 @@
 # статический член `PThread::spawn`. Параметр тела несёт синхронизирующую ПОЛИТИКУ доступа
 # (AccessMutex): синхронизация — факт типа ссылки, а не обещание.
 
-\std();
+\\std();
 @[thread@]
 body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
     *p = 42;

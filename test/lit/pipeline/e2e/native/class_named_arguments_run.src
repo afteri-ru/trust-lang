@@ -1,0 +1,35 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -I%S -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir2 && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -I%S -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out && %FileCheck %s <%t.out'
+#
+# Именованные аргументы (`.name = value`) у методов импортированного C++-класса: имена берутся из
+# интерфейсного `.src` (в C++-заголовке их может не быть), порядок аргументов произволен,
+# опущенный default подставляется из объявления; сгенерированный C++ получает позиционный вызов
+# в порядке объявления параметров. Покрыты: метод `std::string::substr` (stdlib-интерфейс),
+# экземплярный и статический методы `::- %...`-импорта.
+\\std();
+\\stdcpp\string();
+
+@[include("<named_box.hpp>")@]
+NamedBox ::- %NamedBox {
+    NamedBox(b: Int32) := ...;
+    .sum^(x: Int32, y: Int32 = 1): Int32 := ...;
+    @::make(x: Int32, y: Int32 = 2): Int32 := ...;
+};
+
+@main(): Int32 := {
+    s : std::string := :std::string("trust");
+    part : std::string := s.substr(.pos = 1, .len = 2);
+    box : NamedBox := NamedBox(100);
+    @print("{} {} {} {}\n", part, box.sum(.y = 20, .x = 2), box.sum(.x = 3), NamedBox::make(.y = 5, .x = 4));
+    return 0;
+};
+
+# GEN: inline int32_t trust_default_
+# GEN: (s).substr(static_cast<uint64_t>(1), static_cast<uint64_t>(2))
+# GEN: (box).sum(static_cast<int32_t>(2), static_cast<int32_t>(20))
+# GEN: (box).sum(static_cast<int32_t>(3), trust_default_
+# GEN: NamedBox::make(4, 5)
+# CHECK: ru 122 104 45

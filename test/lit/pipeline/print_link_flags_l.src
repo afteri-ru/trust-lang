@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --print-link-flags -lfoo %s | %FileCheck %s
 
 # CLI `-l<lib>` попадает в линковку так же, как `@[link(\"lib\")@]`.
-\std();
+\\std();
 @main(): Int32 := {
     return 0;
 };

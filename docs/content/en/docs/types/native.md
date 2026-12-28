@@ -39,10 +39,10 @@ sqr(x:Float64):Float64 := %std::sqrt(x:Float128, true):Float128;
 ```
 
 ```trust
-fopen(filename:StrChar, modes:StrChar):Int64 := %fopen...;
+fopen(filename:std::string, modes:std::string):Int64 := %fopen...;
 fclose(f:Int64):Int32 := %fclose...;
 fflush(f:Int64):Int32 := %fflush...;
-fprintf(f:Int64, format:StrChar, ...):Int32 := %fprintf...;
+fprintf(f:Int64, format:std::string, ...):Int32 := %fprintf...;
 ```
 
 Linking rule: a name **without** `::` (`%sqrt`, `%open`) is a C symbol (`extern "C"`), a name **with** `::`
@@ -72,18 +72,19 @@ abort(x:Int32):Void := %abort...;
 
 ## Native classes {#native-class}
 
-A native C++ class (not a template) is used in TrustLang through a **forward declaration**:
+Canonical C++ standard library classes are available under their C++ names through `\\stdcpp\<header>()` modules
+(`\\stdcpp\string()` → `std::string`, `\\stdcpp\vector()` → `std::vector<T>`, etc. — see "Ready-made STL aliases" below).
+A custom native C++ class (not a template) is used in TrustLang through a **forward declaration**:
 the trust name is bound to the native C++ name, and the interface (methods, fields, constructors, static
 members) is described in the `{ ... }` body. The body contains only forward declarations (`:= ...`): the class is
 defined in a C++ header, which is included on use via `@[include@]`.
 
 ```trust
-@include("string")
-String ::- %std::string {              # trust class String ↔ C++ std::string
-    size(): UInt64 := ...;             # object method → s.size()
-    empty(): Bool := ...;              # object method → s.empty()
-    c_str(): @[reftype(ptr)@] Char^ := ...;   # object method → s.c_str()
-    data: @[reftype(ptr)@] Char^ := ...;      # object field → s.data
+@include("parser.h")
+Parser ::- %Parser {                   # trust name Parser ↔ C++ class Parser
+    tokenize(s: std::string): Token := ...;  # object method → obj.tokenize(s)
+    parse(s: std::string): Expr := ...;      # object method → obj.parse(s)
+    position: UInt64 := ...;                 # object field → obj.position
 };
 ```
 
@@ -99,31 +100,32 @@ An imported class is reused as is: the compiler translates accesses into native
 methods of the C++ class, no separate wrapper is generated.
 
 ```trust
-@include("string")
-MyStr ::- %std::string {
-    size(): UInt64 := ...;
-    data: @[reftype(ptr)@] Char^ := ...;
-};
-
-s: MyStr := MyStr("hello");      # constructor → std::string("hello")
-n: UInt64 := s.size();           # method → (s).size()
+\\stdcpp\string();
+s : std::string := :std::string("hello");
+n : UInt64 := s.size();          # method → (s).size()
+data : @[reftype(ptr)@] Char^ := s.data();   # method → (s).data()
 ```
 
 ## Native templates {#native-class-template}
 
-A native C++ template class is declared with type parameters on the left and an explicit implementation on the right:
+Canonical C++ templates (`std::pair`, `std::vector`, ...) are provided by `\\stdcpp\...` modules:
 
 ```trust
-@include("utility")
-<T1,T2> Pair ::- %std::pair<T1,T2> {    # trust template Pair ↔ std::pair
-    .first: T1 := ...;                 # field Pair<A,B>.first
-    .second: T2 := ...;                # field Pair<A,B>.second
-};
-
-p: Pair<Int32, StrChar> := ...;
+\\stdcpp\utility();
+\\stdcpp\string();
+p : std::pair<:Int32, :std::string> := :std::pair<:Int32, :std::string>(1, "x");
 ```
 
-A template type without an interface (name only) is declared in the form `<T> vector ::- %std::vector { };`.
+A custom native C++ template class is declared with type parameters on the left and an explicit implementation on the right:
+
+```trust
+@include("my_box.h")
+<T> my_box ::- %my::Box<T> {
+    .value: T := ...;
+};
+```
+
+A template type without an interface (name only) is declared in the form `<T> wrapper ::- %my::Wrapper { };`.
 More — [Generic programming](generics/).
 
 ## Completing native class members {#native-class-member-impl}
@@ -136,8 +138,8 @@ existing C++ class (no wrapper is created):
 ```trust
 @include("parser.h")
 Sass::Parser ::- %Sass::Parser {
-    tokenize(s: StrChar): Token := ...;      # forward — the implementation stays in C++
-    parse(s: StrChar): Expr := {             # member with a body — we provide the implementation
+    tokenize(s: std::string): Token := ...;      # forward — the implementation stays in C++
+    parse(s: std::string): Expr := {             # member with a body — we provide the implementation
         t := $0.tokenize(s);
         return Expr(t);
     };
@@ -160,25 +162,27 @@ way as for user classes:
 # free comparisons are declared without a body in the type module:
 _eq_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
 
-a: std::string := std::string("x");
+a: std::string := :std::string("x");
 c := a[0];        # → (a)[static_cast<uint64_t>(0)]
 ```
 
 ## Ready STL aliases: `\\stdcpp\...` {#stdcpp}
 
 Modules `\\stdcpp\<header>;` provide interfaces of native STL classes under their own C++ names
-(`std::string`, `std::string_view`, `std::vector<T>`, `std::array<T,N>`, `std::map<K,V>`)
+(`std::string`, `std::string_view` (C++11 fallback `trust::StringView`), `std::vector<T>`, `std::array<T,N>`, `std::span<T>` (C++11 fallback `trust::Span`), `std::optional<T>` (C++11 fallback `trust::Optional`), `std::expected<T,E>` (C++11 fallback `trust::Expected`), `std::bitset<N>`, `std::valarray<T>`, `std::map<K,V>`, `std::format`/`std::format_error` (C++11 fallback `trust::format`/`trust::FormatError`), `std::filesystem::path` (C++11 fallback `trust::Path`), `std::ratio`, `std::chrono::duration`, `std::numeric_limits`, `std::exception_ptr`, `std::reference_wrapper`)
 with on-use header inclusion:
 
 ```trust
 \\stdcpp\string();
+\\stdcpp\string_view();
 \\stdcpp\vector();
-\\stdcpp\map();
+\\stdcpp\array();
+\\stdcpp\optional();
 
-s: std::string := std::string("hello");
+s: std::string := :std::string("hello");
 n: UInt64 := s.size();                 # → (s).size, ABI: std::string
 v: std::vector<Int32> := [1, 2, 3,];   # → std::vector<int32_t>
-a: std::array<Int8,3> := :Array(1, 2, 3);
+a: std::array<Int8,3> := [1, 2, 3,];
 ```
 
 ## Import and export: `@[export("…")@]` {#export}
@@ -229,13 +233,13 @@ C++ linkage. C linkage accepts only C-compatible types.
 |---|---|---|
 | Primitive (`Int32`/`Float64`/`Bool()`/…) | yes | yes |
 | Pointer `@[reftype(ptr)@] T^` | yes | yes |
-| `:StrChar` and string families | no | yes |
-| Template/namespace type (`:Array`, `Str`, a class) | no | yes |
-| `:Optional<T>` | no | yes |
+| `:std::string` and string families | no | yes |
+| Template/namespace type (`std::array`, `std::basic_string`, a class) | no | yes |
+| `:std::optional<T>` | no | yes |
 
-Strings at the C boundary are passed as "pointer + length"; `:StrChar` is `trust::StrChar`, not
-`std::string`, so the exact C++ ABI at the seam is achieved by an adapter or a C++-linkage form.
-
+Strings at the C boundary are passed as "pointer + length"; `:std::string` is C++ `std::string` (full C++
+ABI, ABI-equivalent to `std::string`), so at the seam an adapter `(data, size)`, a C-linkage form, or a direct
+export with `\\stdcpp\string()` (exact C++ mangling) suffices.
 ## See also {#see-also}
 
 - [Classes and structures](class/)

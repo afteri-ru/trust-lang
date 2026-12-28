@@ -3,7 +3,7 @@
 # issue 04: non-type template parameters (NTTP). Параметр `<N:Int32>` — КОНКРЕТНЫЙ встроенный
 # значимый тип => VALUE-параметр: в C++ эмитится `template <int32_t N>`, в теле `N` — compile-time
 # значение. Вызов с явным value-аргументом `:getn<5>()` => `getn<5>()`.
-\std();
+\\std();
 
 <N:Int32> getn(): Int32 := {
     return N;

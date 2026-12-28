@@ -8,11 +8,11 @@
 # префикс разрешения не используется).
 
 //--- main.src
-\lib(Point, make);
+\\lib(Point, make);
 @main():Int32 := { p: Point := make(); return p.x - 7; };
 
 //--- lib.src
-\lib;
+\\lib;
 :Point ::= :Struct{ x:Int32 := _; };
 make():Point := { return Point(7); };
 

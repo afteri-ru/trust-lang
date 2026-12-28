@@ -1,11 +1,11 @@
 # RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Runtime-проверка `~` обязана давать отключаемый warning (-Wdynamic-type-check).
-\std();
-\exceptions();
+\\std();
+\\stdcpp\stdexcept();
 
 @classify(o:std::exception):Bool := {
-  return o ~ :Error;
+  return o ~ :std::runtime_error;
 };
 
 @main():Int32 := {

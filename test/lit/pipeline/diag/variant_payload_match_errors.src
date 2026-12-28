@@ -2,7 +2,7 @@
 
 # `~`-match: an alternative pattern must belong to the scrutinee's variant type — otherwise the
 # index comparison would be meaningless (explicit error, not a silent mismatch).
-\std();
+\\std();
 A ::= (X:Float64,):Variant;
 B ::= (X:Float64,):Variant;
 main() := {

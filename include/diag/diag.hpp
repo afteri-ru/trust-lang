@@ -126,6 +126,9 @@ class DiagnosticEngine {
         return emitInternal(Severity::Fatal, range, std::format(fmt, std::forward<Args>(args)...));
     }
 
+    /// Внутренняя fatal-запись с fix-it: рендерит диагностику и подсказку замены, затем бросает FatalError.
+    void reportFatalFixit(MapperRange range, MapperRange fixitRange, std::string_view replacement, std::string_view message);
+
     /// Id + явная severity по точечной локации (пер-компонентный id обязателен).
     template <typename T, typename... Args>
         requires std::is_enum_v<T>

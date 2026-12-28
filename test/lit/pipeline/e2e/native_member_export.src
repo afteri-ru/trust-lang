@@ -5,18 +5,18 @@
 # не генерируется (чистый алиас — trust-имя совпадает с C++-именем). Член зарегистрирован как
 # обычный метод (вызов `bv.encode(...)` разрешается).
 
-\std();
+\\std();
 
 @[include("base64vlq.h")@]
 Base64VLQ ::- %Base64VLQ {
     helper(): Int32 := ...;               # forward — реализация остаётся в C++
-    encode(number: Int32): StrChar := {
+    encode(number: Int32): std::string := {
         n := $0.helper();                 # вызов ДРУГОГО члена ЭТОГО объекта (приёмник множится в (*this))
         return "x";
     };
 };
 
-probe(bv: @[reftype("ref")@] Base64VLQ^): StrChar := { return bv.encode(7); };
+probe(bv: @[reftype("ref")@] Base64VLQ^): std::string := { return bv.encode(7); };
 
 @main():Int32 := { return 0; };
 

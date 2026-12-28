@@ -7,12 +7,13 @@
 # Вложенный try через МАКРОСЫ (стек кадров @_PRAGMA_TRY_CLOSE_). Внутренний try
 # перехватывает Error; внешний try завершается нормально → срабатывает его else.
 
-\std();
+\\stdcpp\stdexcept();
+\\std();
 @[export("chk")@]
 chk():Void := {
     try {
         try {
-            %| :Error("e") |%;
+            %| std::runtime_error("e") |%;
         } catch(_) {
             print("inner=1");
         } else {

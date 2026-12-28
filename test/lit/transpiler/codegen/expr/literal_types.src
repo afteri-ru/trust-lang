@@ -1,15 +1,15 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Литералы 0/1 → минимальный знаковый Int (Int8); L"w" → StrWChar; "hi" (двойные) → StrChar.
-# Литерал '…' (выбираемое семейство StrTChar) проверяется в str_tchar-тестах (нужен provider).
-\std();
+# Литералы 0/1 → минимальный знаковый Int (Int8); L"w" → std::wstring; "hi" (двойные) → std::string.
+# Литерал '…' (выбираемое семейство std::basic_string<TChar>) проверяется в str_tchar-тестах (нужен provider).
+\\std();
 t := 1;
 f := 0;
 # CHECK: int8_t t = 1;
 # CHECK-NEXT: int8_t f = 0;
 
 c := L"w";
-# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> c = L"w";
+# CHECK-NEXT: std::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t>> c = L"w";
 
 s := "hi";
-# CHECK-NEXT: trust::TString<char, std::allocator<char>> s = "hi";
+# CHECK-NEXT: std::basic_string<char, std::char_traits<char>, std::allocator<char>> s = "hi";

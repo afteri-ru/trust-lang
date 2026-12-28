@@ -1,12 +1,12 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Голый `Optional` как УСЛОВИЕ (`if (opt)`) — ошибка: преобразование `Optional`→bool обязано быть
+# Голый `std::optional` как УСЛОВИЕ (`if (opt)`) — ошибка: преобразование `std::optional`→bool обязано быть
 # ЯВНЫМ (`!!opt` / `opt.has_value()` / `:Bool(opt)`). Числовые/строковые собственные bool сохранены.
 
-\std();
+\\std();
 
 @main(): Int32 := {
-    o : Optional<Int32> := 5;
+    o : std::optional<Int32> := 5;
     if (o) {
         return 1;
     };

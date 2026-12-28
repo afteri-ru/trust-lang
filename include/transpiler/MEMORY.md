@@ -2,7 +2,7 @@
 
 > scope: include/transpiler (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-27
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -78,7 +78,7 @@ host не зависит от наличия C++-плагина). Загрузк
   `static_cast<T>` (элизия); downcast — `~>` → C++ `dynamic_cast` (подтип), `~~>` → `typeid`-identity (ровно
   тип); иначе `:Any` — `~>` → `trust::anyTypeMatches<T>(v, tid)` (подтип), `~~>` →
   `trust::anyTypeMatchesExactly<T>(v, tid)` (точный тег), затем `v.getAs<T>()`, провал →
-  `trust::Error`; для `?`-форм (`CastSafe`/`CastExactSafe`) результат — `std::optional<T>` (провал →
+  `std::bad_cast`; для `?`-форм (`CastSafe`/`CastExactSafe`) результат — `std::optional<T>` (провал →
   пусто). Целевой C++-тип — `m_names.emitTypeNameForNode(n.m_right)`; `tid` — `runtimeTypeIdLiteral(...)`.
   Своего решения «static/dynamic/exact» кодоген НЕ принимает ([fact.owner]/[fact.single-derivation]).
 - **⚠ C++-класс контейнерного инстанса — ЕДИНЫЙ рендер по целевому факту, НЕ спец-ветка по виду:**

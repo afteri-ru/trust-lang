@@ -34,7 +34,7 @@ TEST(BigIntegerTest, StringCtor) {
     EXPECT_EQ(BigInteger("9223372036854775808").GetAsString(), "9223372036854775808");
     EXPECT_EQ(BigInteger("-9223372036854775808").GetAsString(), "-9223372036854775808");
     // Нечисловая строка - ошибка.
-    EXPECT_THROW(BigInteger("abc"), std::runtime_error);
+    EXPECT_THROW(BigInteger("abc"), std::invalid_argument);
 }
 
 TEST(BigIntegerTest, HugeArithmetic) {
@@ -88,13 +88,13 @@ TEST(BigIntegerTest, Conversions) {
     EXPECT_EQ(b.GetAsInteger(), 42);
     EXPECT_DOUBLE_EQ(BigInteger(7).GetAsNumber(), 7.0);
     // Переполнение при приведении к int64.
-    EXPECT_THROW(BigInteger("9223372036854775808").GetAsInteger(), std::runtime_error);
+    EXPECT_THROW(BigInteger("9223372036854775808").GetAsInteger(), std::overflow_error);
     EXPECT_EQ(std::string(BigInteger(42)), "42");
 }
 
 TEST(BigIntegerTest, ThrowsOnDivisionByZero) {
-    EXPECT_THROW(BigInteger(1) / BigInteger(0), std::runtime_error);
-    EXPECT_THROW(BigInteger(1).divmod(BigInteger(0)), std::runtime_error);
+    EXPECT_THROW(BigInteger(1) / BigInteger(0), std::domain_error);
+    EXPECT_THROW(BigInteger(1).divmod(BigInteger(0)), std::domain_error);
 }
 
 TEST(BigIntegerTest, CopyAndAssign) {
@@ -126,8 +126,8 @@ TEST(BigIntegerTest, DisplayKeepsShortNumbersWhole) {
 }
 
 TEST(BigIntegerTest, DisplayRejectsNonPositiveL) {
-    EXPECT_THROW(BigInteger(1).display(0), std::runtime_error);
-    EXPECT_THROW(BigInteger(1).display(-3), std::runtime_error);
+    EXPECT_THROW(BigInteger(1).display(0), std::invalid_argument);
+    EXPECT_THROW(BigInteger(1).display(-3), std::invalid_argument);
 }
 
 TEST(BigIntegerTest, InstanceAbsGcd) {

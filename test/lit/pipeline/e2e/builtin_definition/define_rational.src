@@ -2,19 +2,22 @@
 
 # `=` — ОПРЕДЕЛЕНИЕ ранее объявленного встроенного типа (не создание нового).
 # Реализация привязывается к предобъявлению Rational; кодогенерация использует её.
-# display возвращает StrChar, поэтому общая реализация строки обязательна (строгое покрытие).
+# display возвращает std::string, поэтому общая реализация строки обязательна (строгое покрытие).
+Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
 @[include("@trust/string_support.hpp")@]
-<Elem, Alloc> Str = %trust::TString<Elem, Alloc> {
-    @[dependent@]
-    c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
-    @[dependent@]
-    data^(): @[reftype(ptr)@] Elem^ := %data ...;
-    size^(): UInt64 := %size ...;
-    empty^(): Bool := %empty ...;
+std:: {
+    <Elem:Chars, Traits = :std::char_traits<:Elem>, Alloc = :std::allocator<:Elem>> basic_string = %std::basic_string<Elem, Traits, Alloc> {
+        @[dependent@]
+        c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
+        @[dependent@]
+        data^(): @[reftype(ptr)@] Elem^ := %data ...;
+        size^(): UInt64 := %size ...;
+        empty^(): Bool := %empty ...;
+    };
 };
 @[include("@stdlib/builtin/rational.hpp")@]
 Rational = %trust::Rational {
-    display^(len: Int64): StrChar := %display ...;
+    display^(len: Int64): std::string := %display ...;
 };
 
 r :Rational := 1\2;

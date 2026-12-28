@@ -1,0 +1,6 @@
+\\builtin\stdfloat;
+# builtin/stdfloat.src - implementation of the built-in Float16 type (float16_t, C++23 `<stdfloat>`).
+# Loaded explicitly by the umbrella `\\std();` (or `\\builtin\stdfloat();`).
+
+@[include("<stdfloat>", "c++23")@]
+Float16 = %float16_t { };

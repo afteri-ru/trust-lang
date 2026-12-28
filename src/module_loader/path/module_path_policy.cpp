@@ -25,21 +25,18 @@ void appendUniqueCanonical(std::vector<fs::path>& out, const fs::path& path) {
 namespace {
 
 bool validComponent(std::string_view component) {
-    const std::string name = "\\" + std::string(component);
-    return isValidModuleLogicalName(name);
+    return isValidModuleNameComponent(component);
 }
 
 struct ResolvedPath {
     fs::path path;
-    bool isDirectory = false;
     std::string error;
 };
 
-/// Кандидат резолва: путь, корень поиска и вид (файл/каталог).
+/// Кандидат резолва: путь и корень поиска.
 struct ResolvedCandidate {
     fs::path path;
     fs::path root;
-    bool isDirectory = false;
 };
 
 /// Результат единого резолвера: канонизированные кандидаты (без дублей) ЛИБО первая ошибка.
@@ -48,7 +45,7 @@ struct ResolveResult {
     std::string error;
 };
 
-/// Канонизирует пути и убирает дубликаты (один файл/каталог из нескольких корней).
+/// Канонизирует пути и убирает дубликаты (один файл из нескольких корней).
 std::vector<ResolvedCandidate> uniqueCandidates(std::vector<ResolvedCandidate> candidates) {
     std::vector<ResolvedCandidate> unique;
     unique.reserve(candidates.size());
@@ -68,17 +65,12 @@ std::vector<ResolvedCandidate> uniqueCandidates(std::vector<ResolvedCandidate> c
     return unique;
 }
 
-// ЕДИНСТВЕННЫЙ резолвер пути внутри корня: структурные проверки пути не зависят от режима,
-// допустимую форму задаёт вызывающий (`PathForm`).
-ResolvedPath resolveInPath(const fs::path& root, const ModulePath& target, PathForm form) {
+/// ЕДИНСТВЕННЫЙ резолвер пути модуля внутри корня: модуль — файл `<components>.src`.
+ResolvedPath resolveInPath(const fs::path& root, const ModulePath& target) {
     ResolvedPath result;
     const std::vector<std::string>& parts = target.components;
     if (parts.empty()) {
         result.error = "invalid path component";
-        return result;
-    }
-    if (target.kind == ModulePath::Kind::File && parts.size() != 1) {
-        result.error = "file path cannot have subpaths; use a module path (two leading backslashes)";
         return result;
     }
     for (const std::string& part : parts) {
@@ -96,68 +88,36 @@ ResolvedPath resolveInPath(const fs::path& root, const ModulePath& target, PathF
             return result;
         }
     }
-    const fs::path dir = current / parts.back();
     const fs::path file = current / (parts.back() + ".src");
     std::error_code ec;
-    const bool has_file = fs::is_regular_file(file, ec);
-    const bool has_dir = fs::is_directory(dir, ec);
-    if (has_file && has_dir) {
-        // Файл `<name>.src` и КАТАЛОГ `<name>/` могут СОСУЩЕСТВОВАТЬ: выбор однозначен по ФОРМЕ
-        // запроса — `\name()` (файл-форма) адресует файл, `\\name\...` (модульный путь/группа)
-        // адресует каталог. Неоднозначна только форма Either (без явной формы запроса).
-        if (form == PathForm::File) {
-            result.path = file;
-            return result;
-        }
-        if (form == PathForm::Directory) {
-            result.path = dir;
-            result.isDirectory = true;
-            return result;
-        }
-        result.error = "both '" + file.string() + "' and directory '" + dir.string() + "' exist; specify a file or a module import";
+    if (!fs::is_regular_file(file, ec)) {
+        result.error = "no source file '" + file.string() + "'";
         return result;
     }
-    if (has_file) {
-        if (form == PathForm::Directory) {
-            result.error = "module directory expected, found file '" + file.string() + "'";
-            return result;
-        }
-        result.path = file;
-        return result;
-    }
-    if (has_dir) {
-        if (form == PathForm::File) {
-            result.error = "directory import requires a module path (two leading backslashes)";
-            return result;
-        }
-        result.path = dir;
-        result.isDirectory = true;
-        return result;
-    }
-    result.error = "no source file or directory '" + dir.string() + "'";
+    result.path = file;
     return result;
 }
 
 /// ЕДИНСТВЕННАЯ точка резолва по корням поиска: перебор корней + канонизация/дедуп.
 /// Первая ошибка резолва сохраняется — вызывающий обязан её использовать (без silent fallback).
-ResolveResult resolveAcrossRoots(const ModulePath& path, const std::vector<fs::path>& roots, PathForm form) {
+ResolveResult resolveAcrossRoots(const ModulePath& path, const std::vector<fs::path>& roots) {
     ResolveResult result;
     std::vector<ResolvedCandidate> matches;
     for (const fs::path& root : roots) {
-        const ResolvedPath resolved = resolveInPath(root, path, form);
+        const ResolvedPath resolved = resolveInPath(root, path);
         if (!resolved.error.empty()) {
             if (result.error.empty()) {
                 result.error = resolved.error;
             }
             continue;
         }
-        matches.push_back(ResolvedCandidate{resolved.path, root, resolved.isDirectory});
+        matches.push_back(ResolvedCandidate{resolved.path, root});
     }
     result.candidates = uniqueCandidates(std::move(matches));
     return result;
 }
 
-bool addDirectGroupFiles(const fs::path& dir, std::vector<fs::path>& files, std::string& out_error) {
+bool addDirectModuleFiles(const fs::path& dir, std::vector<fs::path>& files, std::string& out_error) {
     std::error_code ec;
     for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
         const fs::directory_entry& entry = *it;
@@ -172,7 +132,7 @@ bool addDirectGroupFiles(const fs::path& dir, std::vector<fs::path>& files, std:
         }
     }
     if (ec) {
-        out_error = "cannot scan group '" + dir.string() + "': " + ec.message();
+        out_error = "cannot scan package directory '" + dir.string() + "': " + ec.message();
         return false;
     }
     return true;
@@ -180,15 +140,11 @@ bool addDirectGroupFiles(const fs::path& dir, std::vector<fs::path>& files, std:
 
 } // namespace
 
-std::vector<fs::path> collectGroupFiles(const fs::path& root, bool packageRoot, std::string& out_error) {
+std::vector<fs::path> collectPackageFiles(const fs::path& root, std::string& out_error) {
     out_error.clear();
     std::vector<fs::path> files;
-    if (!addDirectGroupFiles(root, files, out_error)) {
+    if (!addDirectModuleFiles(root, files, out_error)) {
         return {};
-    }
-    if (!packageRoot) {
-        std::sort(files.begin(), files.end());
-        return files;
     }
     std::error_code ec;
     for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
@@ -206,7 +162,7 @@ std::vector<fs::path> collectGroupFiles(const fs::path& root, bool packageRoot, 
         if (!name.empty() && name.front() == '.') {
             continue;
         }
-        if (!addDirectGroupFiles(entry.path(), files, out_error)) {
+        if (!addDirectModuleFiles(entry.path(), files, out_error)) {
             return {};
         }
     }
@@ -218,9 +174,9 @@ std::vector<fs::path> collectGroupFiles(const fs::path& root, bool packageRoot, 
     return files;
 }
 
-TargetFiles collectTargetFiles(const ModulePath& path, const std::vector<fs::path>& roots, PathForm form) {
+TargetFiles resolveModuleFile(const ModulePath& path, const std::vector<fs::path>& roots) {
     TargetFiles result;
-    const ResolveResult resolved = resolveAcrossRoots(path, roots, form);
+    const ResolveResult resolved = resolveAcrossRoots(path, roots);
     if (resolved.candidates.empty()) {
         std::string tried;
         for (const fs::path& root : roots) {
@@ -238,22 +194,8 @@ TargetFiles collectTargetFiles(const ModulePath& path, const std::vector<fs::pat
     }
     const ResolvedCandidate& candidate = resolved.candidates.front();
     result.scopeRoot = candidate.root;
-    if (!candidate.isDirectory) {
-        result.files.push_back(candidate.path);
-        return result;
-    }
-    result.files = collectGroupFiles(candidate.path, /*packageRoot=*/false, result.error);
+    result.files.push_back(candidate.path);
     return result;
-}
-
-std::string moduleGroupKey(const ModulePath& path) {
-    if (path.kind == ModulePath::Kind::Package) {
-        return "pkg:" + path.package;
-    }
-    if (path.kind == ModulePath::Kind::File || path.components.empty()) {
-        return {}; // корневая группа проекта
-    }
-    return path.components.front();
 }
 
 void appendEnvList(std::vector<fs::path>& out, const char* env_name) {

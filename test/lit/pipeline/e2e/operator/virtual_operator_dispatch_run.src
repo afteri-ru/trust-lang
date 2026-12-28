@@ -4,7 +4,7 @@
 # TL-002: атрибуты `@[virtual@]`/`@[override@]`/`@[const@]` применимы к operator-методам. Оператор
 # `==` виртуален в базе и переопределён в наследнике; вызов через `shared`-ссылку на базу
 # диспетчеризуется в реализацию наследника (dynamic dispatch), `@[const@]`-метод вызывается на const.
-\std();
+\\std();
 
 Base ::= :Class {
     @[virtual@] `==`(other: @[reftype("ref")@] Base^): Bool := { return false; };

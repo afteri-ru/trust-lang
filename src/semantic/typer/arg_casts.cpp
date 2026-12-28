@@ -2,6 +2,7 @@
 
 #include "types/type_read.hpp"
 #include "types/type/numeric_conversion.hpp"
+#include "types/type/ref_conversion.hpp"
 #include "semantic/typer/arg_casts.hpp"
 #include "semantic/typer/overload_call.hpp"
 
@@ -239,8 +240,8 @@ void checkArgumentFamilyMismatchForValue(Context& ctx, const AstNodeBase* value,
         return;
     }
     // Нативная ссылка `ref` в позиции аргумента читается как значение (единое правило
-    // `overloadConversionRank` и `nativeRefOperandValue`): иначе `ref<StrChar>` ложно
-    // считался бы чужим семейством относительно параметра `StrChar`.
+    // `overloadConversionRank` и `nativeRefOperandValue`): иначе `ref<std::string>` ложно
+    // считался бы чужим семейством относительно параметра `std::string`.
     TypeId argOperand = argCanon;
     const std::optional<RefType> argRefKind = typeRefOf(argCanon);
     if (argRefKind.has_value() && isLvalueNativeRefKind(*argRefKind)) {
@@ -254,7 +255,7 @@ void checkArgumentFamilyMismatchForValue(Context& ctx, const AstNodeBase* value,
     const std::optional<RefType> paramRefKind = typeRefOf(getTypeKind(paramCanon));
     const bool paramIsView = paramRefKind.has_value() && isViewRefKind(*paramRefKind);
     // Невладеющая view-ссылка на строку (`ref`/`ptr`/`rref`): семейство
-    // сравнивается с Pointee, иначе `const StrChar&`-параметр ложно отвергался бы как чужое
+    // сравнивается с Pointee, иначе `const std::string&`-параметр ложно отвергался бы как чужое
     // семейство. Разворачиваем только когда АРГУМЕНТ — значение (не сам view-указатель): передача
     // `ptr<Char>` в `ptr<Char>` должна идти обычным сравнением identity. Владеющие умные обёртки
     // (shared/weak/unique) НЕ разворачиваются.
@@ -307,7 +308,11 @@ void checkArgumentFamilyMismatchForValue(Context& ctx, const AstNodeBase* value,
         }
         return;
     }
-    if (!isCharStringFamilyGroup(argGroup) || argGroup != paramGroup || argOperand == paramCanon) {
+    // Легальная конверсия ссылочных видов (напр. добавление pointee-const `T*` → `const T*`,
+    // единая таблица `refConversionRule`) — не семейное несовпадение даже при совпадении групп.
+    const bool allowedRefConversion = typeRefOf(getTypeKind(argOperand)).has_value() && typeRefOf(getTypeKind(paramCanon)).has_value() &&
+                                      refConversionRule(reg, argOperand, paramCanon).allowed;
+    if (!isCharStringFamilyGroup(argGroup) || argGroup != paramGroup || argOperand == paramCanon || allowedRefConversion) {
         return;
     }
     ctx.diag().reportError(trust::semantic::ErrorId::SemanticCall, value->range(), argNumber, reg.printer().typeNameOf(argOperand),

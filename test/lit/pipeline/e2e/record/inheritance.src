@@ -11,7 +11,7 @@
 # Class-поля могут иметь default (эмитится C++ NSDMI).
 
 
-\std();
+\\std();
 :Point ::= :Struct{ x:Int32 := _; y:Int32 := _; };
 
 :Shape ::= :Class{

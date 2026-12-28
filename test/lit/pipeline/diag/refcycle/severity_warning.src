@@ -1,4 +1,4 @@
-\mem();
+\\mem();
 # RUN: %trust --emit-cpp -Wsigil=ignore -Wrecursive-shared=warning %s > %t.out 2>&1
 # RUN: %FileCheck %s <%t.out
 

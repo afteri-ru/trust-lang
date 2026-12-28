@@ -1,16 +1,55 @@
 \\stdcpp\queue;
-# Модуль имени C++-заголовка `<queue>`: интерфейс `std::queue<T, Container>` (адаптор, точный алиас).
-\\builtin\string();
+# Модуль имени C++-заголовка `<queue>`: интерфейс `std::queue<T, Container>` и
+# `std::priority_queue<T, Container, Compare>` (адаптеры, точный алиас) — оба класса
+# объявлены в одном C++-заголовке `<queue>`.
+\\stdcpp\string();
 \\stdcpp\deque();   # дефолт Container = std::deque<T>
+\\stdcpp\vector();  # дефолт Container = std::vector<T> (priority_queue)
+\\stdcpp\functional(); # дефолт Compare = std::less<T> (priority_queue)
 @[include("<queue>")@]
 std:: {
     # Зеркало C++: `std::queue<T, Container = std::deque<T>>`.
     <T, Container = :std::deque<:T>> queue ::- %std::queue<T, Container> {
-        .size(): UInt64 := ...;
-        .empty(): Bool := ...;
-        .front(): T := ...;
-        .back(): T := ...;
+        :container_type ::- :Container;
+        .size^(): UInt64 := ...;
+        .empty^(): Bool := ...;
+        .front^(): T := ...;
+        .back^(): T := ...;
         .push(v: T): Void := ...;
         .pop(): Void := ...;
+        .swap(other: @[reftype("ref")@] std::queue<T, Container>): Void := ...;
+    };
+    # Зеркало C++: `std::priority_queue<T, Container = std::vector<T>, Compare = std::less<T>>`.
+    <T, Container = :std::vector<:T>, Compare = :std::less<:T>> priority_queue ::- %std::priority_queue<T, Container, Compare> {
+        :container_type ::- :Container;
+        :value_type ::- :T;
+        .size^(): UInt64 := ...;
+        .empty^(): Bool := ...;
+        .top^(): T := ...;
+        .push(v: T): Void := ...;
+        .pop(): Void := ...;
+        .swap(other: @[reftype("ref")@] std::priority_queue<T, Container, Compare>): Void := ...;
     };
 };
+
+# [naming.generic-vs-concrete]: `Queue`/`TQueue`/`queue`, `PriorityQueue`/`TPriorityQueue`/`priority_queue` — вторые имена.
+:Queue ::- :std::queue;
+:TQueue ::- :std::queue;
+:queue ::- :std::queue;
+:PriorityQueue ::- :std::priority_queue;
+:TPriorityQueue ::- :std::priority_queue;
+:priority_queue ::- :std::priority_queue;
+
+# Сравнения адаптеров — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+<T, Container> _eq_(a: @[reftype("ref")@] std::queue<T, Container>, b: @[reftype("ref")@] std::queue<T, Container>): Bool := ...;
+<T, Container> _ne_(a: @[reftype("ref")@] std::queue<T, Container>, b: @[reftype("ref")@] std::queue<T, Container>): Bool := ...;
+<T, Container> _lt_(a: @[reftype("ref")@] std::queue<T, Container>, b: @[reftype("ref")@] std::queue<T, Container>): Bool := ...;
+<T, Container> _le_(a: @[reftype("ref")@] std::queue<T, Container>, b: @[reftype("ref")@] std::queue<T, Container>): Bool := ...;
+<T, Container> _gt_(a: @[reftype("ref")@] std::queue<T, Container>, b: @[reftype("ref")@] std::queue<T, Container>): Bool := ...;
+<T, Container> _ge_(a: @[reftype("ref")@] std::queue<T, Container>, b: @[reftype("ref")@] std::queue<T, Container>): Bool := ...;
+<T, Container, Compare> _eq_(a: @[reftype("ref")@] std::priority_queue<T, Container, Compare>, b: @[reftype("ref")@] std::priority_queue<T, Container, Compare>): Bool := ...;
+<T, Container, Compare> _ne_(a: @[reftype("ref")@] std::priority_queue<T, Container, Compare>, b: @[reftype("ref")@] std::priority_queue<T, Container, Compare>): Bool := ...;
+<T, Container, Compare> _lt_(a: @[reftype("ref")@] std::priority_queue<T, Container, Compare>, b: @[reftype("ref")@] std::priority_queue<T, Container, Compare>): Bool := ...;
+<T, Container, Compare> _le_(a: @[reftype("ref")@] std::priority_queue<T, Container, Compare>, b: @[reftype("ref")@] std::priority_queue<T, Container, Compare>): Bool := ...;
+<T, Container, Compare> _gt_(a: @[reftype("ref")@] std::priority_queue<T, Container, Compare>, b: @[reftype("ref")@] std::priority_queue<T, Container, Compare>): Bool := ...;
+<T, Container, Compare> _ge_(a: @[reftype("ref")@] std::priority_queue<T, Container, Compare>, b: @[reftype("ref")@] std::priority_queue<T, Container, Compare>): Bool := ...;

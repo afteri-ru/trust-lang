@@ -185,7 +185,7 @@ TEST_F(OverloadResolveFixture, BoundDefaultsAllowTailOmission) {
 TEST_F(OverloadResolveFixture, TypePackIsExpandedInEffectiveSignature) {
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
-    const TypeId str = reg.read().getType(type::StrChar);
+    const TypeId str = reg.read().getType(type::String);
     const TypeId t = reg.interner().getOrCreateTemplateParamType("T");
     const TypeId pack = reg.interner().getOrCreateFunctionType(i32, {}, INVALID_TYPE_ID, false, t, 1);
     const std::vector<OverloadCandidate> candidates{candidate(pack, {i32, str}, /*templateAware=*/true)};
@@ -239,7 +239,7 @@ TEST_F(OverloadResolveFixture, PackCandidateRequiresTemplateAware) {
 TEST_F(OverloadResolveFixture, PackInReturnPositionIsReturnPackFailure) {
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
-    const TypeId str = reg.read().getType(type::StrChar);
+    const TypeId str = reg.read().getType(type::String);
     const TypeId t = reg.interner().getOrCreateTemplateParamType("T");
     // f<T...>(...) -> T : a pack must not be expanded into a single-type return position.
     const TypeId sig = reg.interner().getOrCreateFunctionType(t, {i32}, INVALID_TYPE_ID, false, t, 1);

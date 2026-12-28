@@ -153,6 +153,16 @@ std::expected<std::string, std::string> printCppRefWrapper(const TypeReadModel& 
 }
 
 std::expected<std::string, std::string> printCppName(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId id, bool isConst) {
+    // Низкоуровневый const ЗНАЧЕНИЯ (`const T` в типовом аргументе `std::pair<const K,V>`,
+    // `std::span<const T>`) — лидирующий `const `; рендер внутреннего типа без const-бита:
+    // факты C++-имени адресуются исходной identity (бит 26 — часть identity аргумента, не типа-имени).
+    if (isLowConstValueType(id)) {
+        auto inner = printCppName(types, facts, withoutLowConst(id), isConst);
+        if (!inner) {
+            return inner;
+        }
+        return "const " + *inner;
+    }
     // Константность — ортогональный квалификатор: лидирующий `const `.
     const std::optional<RefType> rt = typeRefOf(id);
 
@@ -316,8 +326,8 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
         }
     }
 
-    // Низкоуровневый const pointee (bit 26 TypeKind) и top-level const — оба дают ОДИН лидирующий
-    // `const ` на базе pointee; pointee-флаг применяет владелец обёртки (`printCppRefWrapper`).
+    // top-level const — лидирующий `const ` (низкоуровневый const значения обработан в начале
+    // функции выше; pointee-константность ссылки применяет `printCppRefWrapper`).
     if (isConst && !hasPointeeConstFlag(getTypeKind(id))) {
         base = "const " + base;
     }

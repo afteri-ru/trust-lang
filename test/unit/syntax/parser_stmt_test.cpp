@@ -651,8 +651,8 @@ TEST_F(ParserTest, AssignSimpleNamedArg) {
 }
 
 TEST_F(ParserTest, AssignNamedArgs0) {
-    ASSERT_TRUE(Parse("\t term   :=   \\term2( arg, arg1 = arg2  )  ;  \n"));
-    ASSERT_EQ("term := \\term2(arg, arg1=arg2);", ast->toString());
+    ASSERT_TRUE(Parse("\t term   :=   \\\\term2( arg, arg1 = arg2  )  ;  \n"));
+    ASSERT_EQ("term := \\\\term2(arg, arg1=arg2);", ast->toString());
 }
 
 TEST_F(ParserTest, AssignNamedArgs1) {
@@ -666,13 +666,13 @@ TEST_F(ParserTest, AssignNamedArgs2) {
 }
 
 TEST_F(ParserTest, AssignNamedArgs3) {
-    ASSERT_TRUE(Parse("\t $term   :=   term2( \\arg, arg1 = 123  )  ;  \n"));
-    ASSERT_EQ("$term := term2(\\arg, arg1=123);", ast->toString());
+    ASSERT_TRUE(Parse("\t $term   :=   term2( \\\\arg, arg1 = 123  )  ;  \n"));
+    ASSERT_EQ("$term := term2(\\\\arg, arg1=123);", ast->toString());
 }
 
 TEST_F(ParserTest, AssignNamedArgs4) {
-    ASSERT_TRUE(Parse("\t term   :=   term2( arg, arg1 = \\arg2($arg3))  ;  \n"));
-    ASSERT_EQ("term := term2(arg, arg1=\\arg2($arg3));", ast->toString());
+    ASSERT_TRUE(Parse("\t term   :=   term2( arg, arg1 = \\\\arg2($arg3))  ;  \n"));
+    ASSERT_EQ("term := term2(arg, arg1=\\\\arg2($arg3));", ast->toString());
 }
 
 TEST_F(ParserTest, AssignNamedArgs5) {
@@ -955,9 +955,9 @@ TEST_F(ParserTest, ArrayAdd9) {
 }
 
 TEST_F(ParserTest, Ellipsis2) {
-    ASSERT_TRUE(Parse("\\name  :=  term2(   ...   arg);"));
+    ASSERT_TRUE(Parse("\\\\name  :=  term2(   ...   arg);"));
     ASSERT_EQ(TermID::CREATE_NAME, ast->getTermID()) << trust::toString(ast->getTermID());
-    ASSERT_EQ("\\name := term2(...arg);", ast->toString());
+    ASSERT_EQ("\\\\name := term2(...arg);", ast->toString());
 }
 
 TEST_F(ParserTest, Func1) {

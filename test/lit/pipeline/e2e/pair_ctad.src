@@ -6,7 +6,7 @@
 #
 # T4: ОБОБЩЁННЫЙ CTAD шаблона — многоаргументный вывод по объявленной арности (`pair(k,v)` →
 # `pair<typeof k, typeof v>`), единый вход `deduceNativeTemplateCtorInstance`.
-\std();
+\\std();
 \\stdcpp\utility();
 @main():Int32 := {
     p := pair(1, 2);

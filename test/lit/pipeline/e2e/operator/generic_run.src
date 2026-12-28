@@ -5,7 +5,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Вызовы generic-операторов: сравнение (free, граница), `()` и `[]` (member, собственный `<T>`).
-\std();
+\\std();
 :Point ::= :Class{ x: Int32 := _; };
 <T:Point> _eq_(a: T, b: T): Bool := { return a.x == b.x; };
 :Calc ::= :Class{

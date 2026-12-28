@@ -6,16 +6,16 @@
 # импортёр не может обратиться к нему как к экспорту файла.
 
 //--- main.src
-\lib(h);
+\\lib(h);
 @main():Int32 := { return h(1); };
 
 //--- dep.src
-\dep;
+\\dep;
 g(x:Int32):Int32 := { return x + 1; };
 
 //--- lib.src
-\lib;
-\dep(g);
+\\lib;
+\\dep(g);
 probe():Int32 := {
     h :- g;
     return h(1);

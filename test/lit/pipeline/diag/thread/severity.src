@@ -9,7 +9,7 @@
 # RUN: grep -q "warning: thread-safe function 'bodyCall' calls 'helper'" %t.warn
 #
 # Переопределение severity потоковых диагностик: оба default error; ignore/warning/error.
-\std();
+\\std();
 
 counter : Int32 := 0;
 

@@ -2,7 +2,7 @@
 # RUN: %FileCheck %s --input-file=%t.err
 
 # Отдельную категорию можно поднять до error: -Wnaming-class=error.
-\std();
+\\std();
 
 bad_class ::= :Struct{ value:Int32 := _; };
 

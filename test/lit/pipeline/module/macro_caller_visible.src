@@ -10,11 +10,11 @@
 
 //--- main.src
 @@ BASE @@ 41 @@@@;
-\lib(f);
+\\lib(f);
 @main():Int32 := { return f() - 42; };
 
 //--- lib.src
-\lib;
+\\lib;
 f():Int32 := { return BASE + 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

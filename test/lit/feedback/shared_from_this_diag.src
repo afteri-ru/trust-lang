@@ -2,7 +2,7 @@
 #
 # `@[enable_shared_from_this@]` применим только к полному определению `:Class`;
 # `shared_from_this()` доступен только в методе такого класса и не принимает аргументов.
-\std();
+\\std();
 
 @[enable_shared_from_this@]
 Bad ::= :Struct { x: Int32 := _; };

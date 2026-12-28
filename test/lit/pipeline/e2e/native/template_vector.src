@@ -7,7 +7,7 @@
 # Импорт нативного C++-шаблона `<vector>`: `vector`/`std::vector` — алиасы builtin `:Vector` ([naming.generic-vs-concrete]).
 # Использование `vector<Int32>` эмитит `std::vector<int32_t>` (единый путь нативного шаблона)
 # + on-use `#include <vector>`; реальная программа компилируется и линкуется с рантаймом.
-\std();
+\\std();
 \\stdcpp\vector();
 
 @main() := {

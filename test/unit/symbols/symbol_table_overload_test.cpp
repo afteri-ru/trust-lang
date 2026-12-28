@@ -40,7 +40,7 @@ class SymbolTableOverloadTest : public ::testing::Test {
         if (definition) {
             f->m_definition = Definition::fromBody({});
         }
-        const std::string module = "\\symbol_table_overload_" + std::to_string(m_nextModule++);
+        const std::string module = "\\\\symbol_table_overload_" + std::to_string(m_nextModule++);
         assignDeclarationIds({f}, module);
         return f;
     }
@@ -55,7 +55,7 @@ class SymbolTableOverloadTest : public ::testing::Test {
         }
         f->m_templateParams = std::move(params);
         f->m_definition = Definition::fromBody({});
-        const std::string module = "\\symbol_table_overload_binders_" + std::to_string(m_nextModule++);
+        const std::string module = "\\\\symbol_table_overload_binders_" + std::to_string(m_nextModule++);
         assignDeclarationIds({f}, module);
         return f;
     }

@@ -1,8 +1,47 @@
 \\stdcpp\array;
-# Модуль имени C++-заголовка `<array>`: `std::array<T, N>` — ВТОРОЕ ИМЯ builtin-маркера `:Array`
-# (тот же TypeId). Интерфейс/`:value_type` — единственный владелец `builtin/array.src`
-# (`<Elem, N> Array = %std::array<Elem, N>`); C++-имя и include задаёт `.src` ([target.facts-owner]).
-\\builtin\array();
+# Модуль имени C++-заголовка `<array>` — ЕДИНСТВЕННЫЙ владелец интерфейса `std::array`.
+# `std::array<Elem, N>` — ФИКСИРОВАННЫЙ массив (полный ABI): ОДИН нативный шаблон со списком методов;
+# варианты имени — алиасы `:Array`/`:TArray`/`:array` (тот же TypeId). Динамический контейнер —
+# `std::vector` (`stdcpp/vector.src`), РАЗНЫЕ абстрактные шаблоны. Рост/`push_back`/`resize` НЕ
+# объявляются: std::array не растёт.
 
-# [naming.generic-vs-concrete]: `std::array` — квалифицированный алиас builtin-маркера `:Array` (C++-имя; тот же TypeId).
-:std::array ::- :Array;
+@[include("<array>")@]
+std:: {
+    @[container@]
+    <Elem, N> array = %std::array<Elem, N> {
+        # Зеркало C++-интерфейса: элемент контейнера (std::array::value_type) — единый протокол источников.
+        :value_type ::- :Elem;
+        :size_type ::- :UInt64;
+        :difference_type ::- :Int64;
+        .count^(): UInt64 := %size ...;
+        # `length` — второе имя `count` (та же нативная привязка).
+        .length^(): UInt64 := %size ...;
+        .size^(): UInt64 := %size ...;
+        .empty^(): Bool := %empty ...;
+        .max_size^(): UInt64 := %max_size ...;
+        .at^(i: UInt64): Elem := %at ...;
+        # Единый оператор индексации `a[i]` → проверяемый доступ с отрицательным отсчётом от конца
+        # (`trust::seq_at`; форма задаётся native-привязкой, [target.facts-owner]).
+        _getitem_(i: Int64): Elem := %seq_at ...;
+        .first^(): Elem := %front ...;
+        # `front`/`back` — вторые имена `first`/`last` (та же нативная привязка).
+        .front^(): Elem := %front ...;
+        .last^(): Elem := %back ...;
+        .back^(): Elem := %back ...;
+        # view в буфер массива (std::array::data) — dependent; const/non-const пара (изменяемый доступ).
+        @[dependent@]
+        .data^(): @[reftype(ptr)@] Elem^ := %data ...;
+        @[dependent@]
+        .data(): @[reftype(ptr)@] Elem := %data ...;
+        # Заполнение всех элементов одним значением (std::array::fill).
+        .fill(v: Elem) := %fill ...;
+        .swap(other: @[reftype("ref")@] std::array<:Elem, :N>): Void := ...;
+    };
+};
+
+
+# [naming.generic-vs-concrete]: `Array`/`TArray`/`array` — ВТОРЫЕ ИМЕНА нативного шаблона `std::array`
+# (тот же TypeId; TrustLang-имя и строчный C++-стилевой алиас).
+:Array ::- :std::array;
+:TArray ::- :std::array;
+:array ::- :std::array;

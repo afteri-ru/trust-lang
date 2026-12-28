@@ -4,7 +4,7 @@
 #
 # Runtime type-check `is` на `shared<const Base>` сохраняет pointee-const в шаблоне даункаста
 # (`shared_downcast<const Der>`): сгенерированный C++ валиден, ответ корректен.
-\std();
+\\std();
 Base ::= :Class {
   v: Int32 := 0;
   @[virtual@] id(): Int32 := { return 0; };

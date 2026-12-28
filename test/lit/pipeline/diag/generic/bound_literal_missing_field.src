@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Литеральный образец-граница проверяет ПОЛЯ: у типа-аргумента нет требуемого поля — явная ошибка.
-\std();
+\\std();
 
 <T ~~ ( n: Int32, )> getN(x:T):Int32 := { return x.n; };
 :Cat ::= :Class{ m:Int32 := 5; };

@@ -1,17 +1,17 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Семейство строк: "…" → StrChar (байтовая, "…"); L"…" → StrWChar (широкая, L"…");
-# u8"…"/u"…"/U"…" → StrChar8/16/32. Несколько символов - строка (не одиночный char).
-\std();
+# Семейство строк: "…" → std::string (байтовая, "…"); L"…" → std::wstring (широкая, L"…");
+# u8"…"/u"…"/U"…" → std::u8string/16/32. Несколько символов - строка (не одиночный char).
+\\std();
 a := "abc";
-# CHECK: trust::TString<char, std::allocator<char>> a = "abc";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> a = "abc";
 
 b := L"abc";
-# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> b = L"abc";
+# CHECK-NEXT: std::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t>> b = L"abc";
 
 # Явные аннотации семейства.
-c:StrChar := "x";
-# CHECK-NEXT: trust::TString<char, std::allocator<char>> c = "x";
+c:std::string := "x";
+# CHECK-NEXT: std::basic_string<char, std::char_traits<char>, std::allocator<char>> c = "x";
 
-d:StrWChar := L"y";
-# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> d = L"y";
+d:std::wstring := L"y";
+# CHECK-NEXT: std::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t>> d = L"y";

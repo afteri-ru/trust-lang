@@ -602,7 +602,7 @@ class Binary : public AstNodeAttr {
     DeclId m_declId{};
 };
 
-/// ЕДИНЫЙ предикат «единственный индекс — диапазон» (`a[i..j]`): срез Array/Str (view) / тензора.
+/// ЕДИНЫЙ предикат «единственный индекс — диапазон» (`a[i..j]`): срез Array/строка (view) / тензора.
 /// Читают семантика и кодоген ([fact.owner]: одно решение — один предикат).
 [[nodiscard]] inline bool isRangeIndexAccess(const Binary& n) {
     if (n.m_indices.size() > 1u) {

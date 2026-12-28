@@ -3,7 +3,7 @@
 
 # `-fno-method-tables` отключает только `<~`/`<~~>`, но не номинальный runtime `~` на `Any`:
 # дескриптор типа (identity/bases) нужен и эмитится независимо от method-таблиц.
-\std();
+\\std();
 
 :Base ::= :Class{ b:Int32 := 1; };
 :Derived ::= :Base{ d:Int32 := 2; };

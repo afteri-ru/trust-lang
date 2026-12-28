@@ -4,9 +4,9 @@
 # RUN: %run-if-full '$TD/divzero > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Целочисленное деление на ноль (UB) -> trust::Error, ловится {| ... |}.
+# Целочисленное деление на ноль (UB) -> std::domain_error, ловится {| ... |}.
 
-\std();
+\\std();
 @[export("chk")@]
 chk():Void := {
     a:Int32 := 10;

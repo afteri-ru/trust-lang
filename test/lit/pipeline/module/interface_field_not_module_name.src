@@ -6,11 +6,11 @@
 # экспорт-поверхность, поэтому `x` не резолвится.
 
 //--- main.src
-\lib();
+\\lib();
 @main():Int32 := { return x - 1; };
 
 //--- lib.src
-\lib;
+\\lib;
 :Point ::= :Struct{ x:Int32 := _; };
 
 # CHECK: error: undefined name 'x'

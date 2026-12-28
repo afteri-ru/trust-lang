@@ -1,10 +1,9 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Complex32/64 - реализации встроенных типов из stdlib/builtin/complex.src:
-#   Complex32 = %std::complex<float> { };   Complex64 = %std::complex<double> { };
-# RHS-форма `%std::complex<float>` - ЯВНЫЙ C++-аргумент шаблона реализации (не trust-параметр):
-# C++-имя содержит аргумент, include <complex> подтягивается on-use.
-\std();
+# `std::complex<T>` — встроенный шаблон ядра (модуль stdcpp/complex.src, алиасы Complex32/Complex64 —
+# инстансы Float32/Float64, как `std::string` у строк). C++-имя `%std::complex<T>` задаёт .src;
+# include <complex> подтягивается on-use.
+\\std();
 f32(z : Complex32) : Complex32 := { return z; };
 f64(z : Complex64) : Complex64 := { return z; };
 # Методы std::complex (прямые члены real/imag/norm/conj) — из complex.src.
@@ -12,6 +11,8 @@ real32(z : Complex32) : Float32 := { return z.real(); };
 imag64(z : Complex64) : Float64 := { return z.imag(); };
 norm32(z : Complex32) : Float32 := { return z.norm(); };
 conj64(z : Complex64) : Complex64 := { return z.conj(); };
+# Каноническое имя шаблона: `std::complex<:Float32>` — тот же TypeId, что `Complex32`.
+canon(z : std::complex<:Float32>) : Float32 := { return z.real(); };
 # CHECK: #include <complex>
 # CHECK: std::complex<float>
 # CHECK: std::complex<double>
@@ -19,3 +20,4 @@ conj64(z : Complex64) : Complex64 := { return z.conj(); };
 # CHECK: (z).imag();
 # CHECK: (z).norm();
 # CHECK: (z).conj();
+# CHECK: canon(std::complex<float> z)

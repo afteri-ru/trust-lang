@@ -6,7 +6,7 @@
 
 # MEMBER-форма разыменования `*x` (`_deref_`): единый explicit-дисплейч — `*i` →
 # `((i).operator*())` (форма member).
-\std();
+\\std();
 :It ::= :Class{
     x: Int32 := _;
     _deref_(): Int32 := { return x; };

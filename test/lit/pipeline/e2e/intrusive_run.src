@@ -4,10 +4,10 @@
 # RUN: %run-if-full '$TD/intrusive_run > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Intrusive-ссылка `IntrusivePtr<T>` (заголовочная библиотека; `\intrusive();`): сильная ссылка
+# Intrusive-ссылка `IntrusivePtr<T>` (заголовочная библиотека; `\\intrusive();`): сильная ссылка
 # с атомарным счётчиком, проверяемое разыменование, создание через make_intrusive.
-\std();
-\intrusive();
+\\std();
+\\intrusive();
 :Node ::= :IntrusiveBase { v: Int32 := 7; };
 @main():Int32 := {
     p : IntrusivePtr<Node> := make_intrusive(:Node());

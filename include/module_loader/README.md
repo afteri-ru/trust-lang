@@ -8,8 +8,8 @@
 
 ## Особенности
 
-- **Чистая политика пути** (резолв `\file`/`\\group`/`\\\pkg`, форма файл/каталог, обход группы,
-  каноникализация, `TRUST_PACKAGE_PATH`) — `path/module_path_policy`; без `Context` и диагностик.
+- **Чистая политика пути** (резолв модуля `\\dir\module` и пакета `\\\pkg`, каноникализация,
+  `TRUST_PACKAGE_PATH`) — `path/module_path_policy`; без `Context` и диагностик.
 - **Пакеты** — `package/PackageStore` (кэш `<packageCacheDir>/<name>-<md5-12>/`).
 - **Установка интерфейса файла** (штамп модуля, блок интерфейса, реэкспорт, экспорт-набор) —
   `interface/interface_install` в фиксированном порядке шагов; `import_exports` связывает сайты импорта

@@ -2,7 +2,7 @@
 
 # Вложенный тип в классе-ШАБЛОНЕ поддержан: определение типа — ВНУТРИ тела владельца; вложенный
 # CPlain-enum — обычный C++ `enum` + статические helper-функции владельца.
-\std();
+\\std();
 <T> :Box ::= :Class{ :Type ::= (X=0, Y=1,):Enum; };
 # CHECK: template <typename T>
 # CHECK-NEXT: struct Box {

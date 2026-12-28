@@ -1,144 +1,102 @@
-\iterator;
+\\iterator;
 # Импорт ОБОБЩЁННЫХ контейнеров ДО своих деклараций: их `.src`-реализации задают целевые C++-факты
-# (`cppTemplate` `std::vector`/`std::array`), нужные рендеру `Vector<:T>` в сигнатурах алгоритмов ниже.
-# Обратный импорт `builtin/vector -> \iterator` не нужен и удалён (иначе цикл модулей запрещён).
-\\builtin\vector();
-\\builtin\array();
-# iterator.src - виды итераторов TrustLang: конечный каталог СВОИХ типов-интерфейсов над ОДНОЙ
-# C++-реализацией `trust::TIterator<T>` (type-erased курсор, см. include/iterator.hpp).
+# (`cppTemplate` `std::vector`/`std::array`), нужные рендеру `std::vector<:T>` в сигнатурах алгоритмов ниже.
+# Интерфейсный импорт `stdcpp/vector`/`stdcpp/array` нужен алгоритмам над `std::vector`; обратный импорт
+# `stdcpp/vector -> \iterator` не нужен и удалён (иначе цикл модулей запрещён).
+\\stdcpp\vector();
+\\stdcpp\array();
+# iterator.src - ЕДИНЫЙ шаблон итератора TrustLang `Iterator<T, Cap, Dir>` над ОДНОЙ
+# C++-реализацией `trust::IteratorCore<T, Cap, Dir>` (type-erased курсор, см. include/iterator.hpp).
 #
-# Зачем отдельные виды, а не один `Iterator<T>`:
-#   * направление (прямой/обратный) — РАЗНЫЕ типы: перепутать `IterForward` и `IterReverse*`
-#     нельзя (ошибка типа, не runtime);
-#   * способность (какие методы доступны) задаётся типом: `IterForward` не имеет `--`,
-#     `IterRandomAccess` дополнительно даёт `at`/`advance` (тип-гейт вместо runtime-веток).
-#   C++-методы std-итераторов НЕ импортируются: все виды печатаются как `trust::TIterator<T>`,
-#   внутренности std-итератора скрыты внутри курсора (никакой арифметики указателей наружу).
+# Базовый класс — ОДИН шаблон с полным списком методов; подвидов-обёрток с дублирующими
+# списками методов нет. Вид задаётся ПАРАМЕТРАМИ шаблона (входят в identity типа):
+#   * Cap — способность: 0 forward-only, 1 bidirectional, 2 random-access;
+#   * Dir — направление: 0 прямой, 1 обратный (`rbegin/rend` того же объекта).
+# Разные Cap/Dir — разные типы: перепутать прямой/обратный нельзя (ошибка типа, не runtime).
+# C++-методы std-итераторов НЕ импортируются: тип печатается как `trust::IteratorCore<T, Cap, Dir>`,
+# внутренности std-итератора скрыты внутри курсора (никакой арифметики указателей наружу).
 #
 # Пару всегда формирует ОДНА функция от ОДНОГО объекта (`begin(c)`/`rbegin(c)`), поэтому
 # «итератор из двух разных объектов» невыразим.
 #
-# @[dependent@] задаётся НА КАЖДОМ виде и наследуется инстансами: переменная такого типа зависима
+# @[dependent@] задаётся НА шаблоне и наследуется инстансами: переменная такого типа зависима
 # от источника, анализатор запрещает мутацию источника при живом курсоре (-Wdependent).
-# Загружается зонтичным `\std();` (реэкспорт интерфейса); --no-stdlib убирает корень поиска stdlib.
+# Загружается зонтичным `\\std();` (реэкспорт интерфейса); --no-stdlib убирает корень поиска stdlib.
 
-# --- Прямое направление -------------------------------------------------------------------------
+# --- Единый шаблон итератора: параметры Cap (способность) и Dir (направление) ---------------
+# Cap: :ForwardCap (forward-only), :BidirectionalCap, :RandomAccessCap (по умолчанию).
+# Dir: :ForwardDir (по умолчанию), :ReverseDir. Теги — типовые аргументы шаблона (C++-маркеры).
 
-# Только вперёд (`std::forward_list`, forward-only источники): `*`, `++`; условие `while(it)`.
+@[include("@stdlib/iterator.hpp")@]
+ForwardCap ::- %trust::ForwardCapTag { };
+BidirectionalCap ::- %trust::BidirectionalCapTag { };
+RandomAccessCap ::- %trust::RandomAccessCapTag { };
+ForwardDir ::- %trust::ForwardDirTag { };
+ReverseDir ::- %trust::ReverseDirTag { };
+
 @[include("@stdlib/iterator.hpp")@]
 @[dependent@]
-<T> IterForward ::- %trust::TIterator<T> {
+<T, Cap = :RandomAccessCap, Dir = :ForwardDir> Iterator ::- %trust::IteratorCore<T, Cap, Dir> {
     # Зеркало C++-интерфейса курсора: `using value_type = T`.
     :value_type ::- :T;
     _deref_(): T := ...;
-    _inc_(): IterForward<:T> := ...;
-    _inc_(dummy: Int32): IterForward<:T> := ...;
-};
-
-# Двунаправленный (`std::list`, `std::set`, ...): + `--`.
-@[include("@stdlib/iterator.hpp")@]
-@[dependent@]
-<T> IterBidirectional ::- %trust::TIterator<T> {
-    :value_type ::- :T;
-    _deref_(): T := ...;
-    _inc_(): IterBidirectional<:T> := ...;
-    _inc_(dummy: Int32): IterBidirectional<:T> := ...;
-    _dec_(): IterBidirectional<:T> := ...;
-    _dec_(dummy: Int32): IterBidirectional<:T> := ...;
-};
-
-# Произвольный доступ (`std::vector`, `std::deque`): + `at(offset)`/`advance(offset)`.
-@[include("@stdlib/iterator.hpp")@]
-@[dependent@]
-<T> IterRandomAccess ::- %trust::TIterator<T> {
-    :value_type ::- :T;
-    _deref_(): T := ...;
-    _inc_(): IterRandomAccess<:T> := ...;
-    _inc_(dummy: Int32): IterRandomAccess<:T> := ...;
-    _dec_(): IterRandomAccess<:T> := ...;
-    _dec_(dummy: Int32): IterRandomAccess<:T> := ...;
+    _inc_(): Iterator<:T, :Cap, :Dir> := ...;
+    _inc_(dummy: Int32): Iterator<:T, :Cap, :Dir> := ...;
+    _dec_(): Iterator<:T, :Cap, :Dir> := ...;
+    _dec_(dummy: Int32): Iterator<:T, :Cap, :Dir> := ...;
     # `at(offset)` — значение на шаге `offset` от текущей позиции (bounds-check, std::runtime_error).
     .at^(offset: Int64): T := ...;
     # `advance(offset)` — сдвинуть курсор на `offset` шагов (past-end/past-begin — std::runtime_error).
     .advance(offset: Int64): Void := ...;
 };
 
-# --- Обратное направление (направление задаётся конструкцией rbegin()/rend()) --------------------
-# Методы те же; `++` идёт НАЗАД (к rend); условие `while(it)` сравнивается с rend.
-
-# Обратный двунаправленный.
-@[include("@stdlib/iterator.hpp")@]
-@[dependent@]
-<T> IterReverseBidirectional ::- %trust::TReverseIterator<T> {
-    :value_type ::- :T;
-    _deref_(): T := ...;
-    _inc_(): IterReverseBidirectional<:T> := ...;
-    _inc_(dummy: Int32): IterReverseBidirectional<:T> := ...;
-    _dec_(): IterReverseBidirectional<:T> := ...;
-    _dec_(dummy: Int32): IterReverseBidirectional<:T> := ...;
-};
-
-# Обратный произвольного доступа.
-@[include("@stdlib/iterator.hpp")@]
-@[dependent@]
-<T> IterReverseRandomAccess ::- %trust::TReverseIterator<T> {
-    :value_type ::- :T;
-    _deref_(): T := ...;
-    _inc_(): IterReverseRandomAccess<:T> := ...;
-    _inc_(dummy: Int32): IterReverseRandomAccess<:T> := ...;
-    _dec_(): IterReverseRandomAccess<:T> := ...;
-    _dec_(dummy: Int32): IterReverseRandomAccess<:T> := ...;
-    .at^(offset: Int64): T := ...;
-    .advance(offset: Int64): Void := ...;
-};
-
-# --- Алгоритмы над доверенным `:Vector` (P-004) -------------------------------------------------
+# --- Алгоритмы над доверенным `std::vector` (P-004) -------------------------------------------------
 # Тот же модуль, что и итератор (без нового выходного файла): обход/индексация — проверяемые;
-# тела — EMBED на `std::stable_sort`/`std::reverse`/`std::unique` над владеющим `:Vector`.
-# Фиксированный `:Array` динамического API не имеет — обходится индексом `a[i]` (см. MEMORY).
+# тела — EMBED на `std::stable_sort`/`std::reverse`/`std::unique` над владеющим `std::vector`.
+# Фиксированный `std::array` динамического API не имеет — обходится индексом `a[i]` (см. MEMORY).
 @[include("<algorithm>")@]
 
 # Сортировка по возрастанию (operator< на элементе). Стабильная (`std::stable_sort`) — детерминизм ([determinism.reproducibility]).
-<T> sort(c: @[reftype("ref")@] Vector<:T>): Void := { {% std::stable_sort(c.begin(), c.end()); %} };
+<T> sort(c: @[reftype("ref")@] std::vector<:T>): Void := { {% std::stable_sort(c.begin(), c.end()); %} };
 
 # Сортировка по компаратору `cmp(a, b): Bool` (стабильная).
-<T, Cmp> sort_by(c: @[reftype("ref")@] Vector<:T>, cmp: Cmp): Void := { {% std::stable_sort(c.begin(), c.end(), cmp); %} };
+<T, Cmp> sort_by(c: @[reftype("ref")@] std::vector<:T>, cmp: Cmp): Void := { {% std::stable_sort(c.begin(), c.end(), cmp); %} };
 
 # Разворот последовательности на месте.
-<T> reverse(c: @[reftype("ref")@] Vector<:T>): Void := { {% std::reverse(c.begin(), c.end()); %} };
+<T> reverse(c: @[reftype("ref")@] std::vector<:T>): Void := { {% std::reverse(c.begin(), c.end()); %} };
 
 # Удаление СОСЕДНИХ дубликатов (контракт `std::unique`: применяется ПОСЛЕ сортировки).
-<T> unique(c: @[reftype("ref")@] Vector<:T>): Void := { {% c.erase(std::unique(c.begin(), c.end()), c.end()); %} };
+<T> unique(c: @[reftype("ref")@] std::vector<:T>): Void := { {% c.erase(std::unique(c.begin(), c.end()), c.end()); %} };
 
 # Индекс первого вхождения `value` или -1 (нет).
-<T> index_of(c: @[reftype("ref")@] Vector<:T>, value: T): Int64 := { {% for (std::size_t i = 0; i < c.size(); ++i) { if (c[i] == value) { return static_cast<std::int64_t>(i); } } return -1; %} };
+<T> index_of(c: @[reftype("ref")@] std::vector<:T>, value: T): Int64 := { {% for (std::size_t i = 0; i < c.size(); ++i) { if (c[i] == value) { return static_cast<std::int64_t>(i); } } return -1; %} };
 
 # Есть ли `value` в последовательности.
-<T> contains(c: @[reftype("ref")@] Vector<:T>, value: T): Bool := { {% for (std::size_t i = 0; i < c.size(); ++i) { if (c[i] == value) { return true; } } return false; %} };
+<T> contains(c: @[reftype("ref")@] std::vector<:T>, value: T): Bool := { {% for (std::size_t i = 0; i < c.size(); ++i) { if (c[i] == value) { return true; } } return false; %} };
 
 # Индекс первого вхождения `value` (тот же контракт «найти позицию»), -1 если нет.
-<T> find(c: @[reftype("ref")@] Vector<:T>, value: T): Int64 := { {% const auto it = std::find(c.begin(), c.end(), value); return (it == c.end()) ? static_cast<std::int64_t>(-1) : static_cast<std::int64_t>(it - c.begin()); %} };
+<T> find(c: @[reftype("ref")@] std::vector<:T>, value: T): Int64 := { {% const auto it = std::find(c.begin(), c.end(), value); return (it == c.end()) ? static_cast<std::int64_t>(-1) : static_cast<std::int64_t>(it - c.begin()); %} };
 
 # Удаление ВСЕХ вхождений `value` (std::remove + erase, без UB).
-<T> remove(c: @[reftype("ref")@] Vector<:T>, value: T): Void := { {% c.erase(std::remove(c.begin(), c.end(), value), c.end()); %} };
+<T> remove(c: @[reftype("ref")@] std::vector<:T>, value: T): Void := { {% c.erase(std::remove(c.begin(), c.end(), value), c.end()); %} };
 
 # Удаление по предикату `pred(x): Bool`.
-<T, P> remove_if(c: @[reftype("ref")@] Vector<:T>, pred: P): Void := { {% c.erase(std::remove_if(c.begin(), c.end(), pred), c.end()); %} };
+<T, P> remove_if(c: @[reftype("ref")@] std::vector<:T>, pred: P): Void := { {% c.erase(std::remove_if(c.begin(), c.end(), pred), c.end()); %} };
 
 # Индекс первого элемента, удовлетворяющего предикату, или -1.
-<T, P> find_if(c: @[reftype("ref")@] Vector<:T>, pred: P): Int64 := { {% const auto it = std::find_if(c.begin(), c.end(), pred); return (it == c.end()) ? static_cast<std::int64_t>(-1) : static_cast<std::int64_t>(it - c.begin()); %} };
+<T, P> find_if(c: @[reftype("ref")@] std::vector<:T>, pred: P): Int64 := { {% const auto it = std::find_if(c.begin(), c.end(), pred); return (it == c.end()) ? static_cast<std::int64_t>(-1) : static_cast<std::int64_t>(it - c.begin()); %} };
 
 # Число вхождений значения.
-<T> count(c: @[reftype("ref")@] Vector<:T>, value: T): Int64 := { {% return static_cast<std::int64_t>(std::count(c.begin(), c.end(), value)); %} };
+<T> count(c: @[reftype("ref")@] std::vector<:T>, value: T): Int64 := { {% return static_cast<std::int64_t>(std::count(c.begin(), c.end(), value)); %} };
 
 # Число элементов, удовлетворяющих предикату.
-<T, P> count_if(c: @[reftype("ref")@] Vector<:T>, pred: P): Int64 := { {% return static_cast<std::int64_t>(std::count_if(c.begin(), c.end(), pred)); %} };
+<T, P> count_if(c: @[reftype("ref")@] std::vector<:T>, pred: P): Int64 := { {% return static_cast<std::int64_t>(std::count_if(c.begin(), c.end(), pred)); %} };
 
 # Все/хотя бы один/ни один элемент удовлетворяет предикату.
-<T, P> all_of(c: @[reftype("ref")@] Vector<:T>, pred: P): Bool := { {% return std::all_of(c.begin(), c.end(), pred); %} };
-<T, P> any_of(c: @[reftype("ref")@] Vector<:T>, pred: P): Bool := { {% return std::any_of(c.begin(), c.end(), pred); %} };
-<T, P> none_of(c: @[reftype("ref")@] Vector<:T>, pred: P): Bool := { {% return std::none_of(c.begin(), c.end(), pred); %} };
+<T, P> all_of(c: @[reftype("ref")@] std::vector<:T>, pred: P): Bool := { {% return std::all_of(c.begin(), c.end(), pred); %} };
+<T, P> any_of(c: @[reftype("ref")@] std::vector<:T>, pred: P): Bool := { {% return std::any_of(c.begin(), c.end(), pred); %} };
+<T, P> none_of(c: @[reftype("ref")@] std::vector<:T>, pred: P): Bool := { {% return std::none_of(c.begin(), c.end(), pred); %} };
 
 # Индекс минимального/максимального элемента (std::min_element/std::max_element; пустой — -1).
-<T> min_element(c: @[reftype("ref")@] Vector<:T>): Int64 := { {% if (c.empty()) return static_cast<std::int64_t>(-1); const auto it = std::min_element(c.begin(), c.end()); return static_cast<std::int64_t>(it - c.begin()); %} };
-<T> max_element(c: @[reftype("ref")@] Vector<:T>): Int64 := { {% if (c.empty()) return static_cast<std::int64_t>(-1); const auto it = std::max_element(c.begin(), c.end()); return static_cast<std::int64_t>(it - c.begin()); %} };
+<T> min_element(c: @[reftype("ref")@] std::vector<:T>): Int64 := { {% if (c.empty()) return static_cast<std::int64_t>(-1); const auto it = std::min_element(c.begin(), c.end()); return static_cast<std::int64_t>(it - c.begin()); %} };
+<T> max_element(c: @[reftype("ref")@] std::vector<:T>): Int64 := { {% if (c.empty()) return static_cast<std::int64_t>(-1); const auto it = std::max_element(c.begin(), c.end()); return static_cast<std::int64_t>(it - c.begin()); %} };

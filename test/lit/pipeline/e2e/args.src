@@ -13,7 +13,7 @@
 # эмитится `const trust::Dict` (мутация невозможна). Разделитель _dec_: всё после него -
 # позиционные аргументы.
 
-\std();
+\\std();
 @main(argv^: Dict, args^: Dict) := {
     @print("argv.size()={}\n", :Int32( {% $argv.size() %} ));
     @print("argv[0]={}\n", argv[0]);
@@ -21,11 +21,11 @@
     @print("flag={}\n", args["flag"]);
 a0: Any := argv[0];
     n0: Any := args["name"];
-    if( a0 ~ :StrChar ) {
-        @print("argv-tag=StrChar\n");
+    if( a0 ~ :std::string ) {
+        @print("argv-tag=std::string\n");
     };
-    if( n0 ~ :StrChar ) {
-        @print("args-tag=StrChar\n");
+    if( n0 ~ :std::string ) {
+        @print("args-tag=std::string\n");
     };
     return 0;
 }
@@ -38,5 +38,5 @@ a0: Any := argv[0];
 # CHECK: argv[0]=one
 # CHECK: name=World
 # CHECK: flag=true
-# CHECK: argv-tag=StrChar
-# CHECK: args-tag=StrChar
+# CHECK: argv-tag=std::string
+# CHECK: args-tag=std::string

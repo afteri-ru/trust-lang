@@ -95,7 +95,7 @@ bool TypeStore::isForwardDecl(TypeId id) const noexcept {
 TypeId TypeStore::semanticTypeId(TypeId id) const noexcept {
     const TypeId s = getUnqualifiedType(id);
     // Встроенные типы и встроенные алиасы — representation: идентичность == реализация
-    // (Integer -> Int64, String -> StrChar, ...). Пользовательские алиасы номинальны.
+    // (Integer -> Int64, String -> std::string, ...). Пользовательские алиасы номинальны.
     return isBuiltinType(s) ? desugaredTypeId(s) : s;
 }
 
@@ -107,7 +107,9 @@ TypeId TypeStore::desugaredTypeId(TypeId id) const noexcept {
     if (desc != nullptr && desc->baseType != INVALID_TYPE_ID) {
         // Инвариант registerType: алиас всегда имеет заполненный canonicalType (корень baseType-цепочки).
         INVARIANT_TERMINATE("type.alias.canonical_missing", desc->canonicalType != INVALID_TYPE_ID);
-        return desc->canonicalType;
+        // Низкоуровневый const (`const Alias`) переносится на КАНОНИЧЕСКИЙ тип: иначе десугаринг
+        // алиаса терял бы identity `const T` (аргумент шаблона `std::pair<const T, U>`).
+        return isLowConstValueType(id) ? withLowConst(desc->canonicalType) : desc->canonicalType;
     }
     return id; // non-alias: preserve the exact kind (fast-path RefType bits included)
 }

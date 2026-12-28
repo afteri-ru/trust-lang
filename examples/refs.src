@@ -13,7 +13,7 @@
 # `with(l1 = *r1, l2 = *r2) { ... }` - simultaneous acquisition (locking) of multiple
 # references for the duration of the block.
 
-\std();
+\\std();
 
 
 
@@ -89,15 +89,15 @@
     @print("da[0]={}\n", da[0]);
 
     # 3) Итератор — зависимое представление: сброс `= _;` снимает заём
-    ia := [10, 20, 30,];
-    it := IterRandomAccess(ia);   # курсор — зависимое представление
+    ia : std::vector<Int32> := [10, 20, 30,];
+    it := Iterator(ia);   # курсор — зависимое представление
     it = _;                        # освободили курсор
     ia = [7, 8, 9,];               # мутация источника разрешена
     @print("ia[0]={}\n", ia[0]);
 
-    # 4) StrSpan строки: @[releases@]-метод clear() снимает зависимость
-    sv : StrChar := "abcdef";
-    xs : Vector<StrSpan> := [strSpanOf(sv),];
+    # 4) std::string_view строки: @[releases@]-метод clear() снимает зависимость
+    sv : std::string := "abcdef";
+    xs : std::vector<std::string_view> := [:std::string_view(sv),];
     xs.clear();                    # @[releases@]: контейнер отпустил view
     sv = "changed";                # после clear() мутация строки разрешена
     @print("sv={}\n", sv);

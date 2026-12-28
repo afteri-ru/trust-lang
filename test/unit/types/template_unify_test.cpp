@@ -174,7 +174,7 @@ TEST_F(TemplateUnifyFixture, TargetBoundBareParamIsCheckedByConversion) {
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
     const TypeId i64 = reg.read().getType(type::Int64);
-    const TypeId str = reg.read().getType(type::StrChar);
+    const TypeId str = reg.read().getType(type::String);
     const TypeId t = reg.interner().getOrCreateTemplateParamType("T");
     const TypeId sig = reg.interner().getOrCreateFunctionType(t, {t});
 
@@ -186,7 +186,7 @@ TEST_F(TemplateUnifyFixture, TargetBoundBareParamIsCheckedByConversion) {
         EXPECT_EQ(ded.boundType(t), i64);
         EXPECT_TRUE(ded.isTargetBound(t));
     }
-    // Нежизнеспособная конверсия StrChar → Int64 — кандидат не подходит (NotMatch).
+    // Нежизнеспособная конверсия std::string → Int64 — кандидат не подходит (NotMatch).
     {
         TemplateDeduction ded;
         const std::vector<TypeId> args{str};

@@ -17,11 +17,11 @@
 
 namespace trust::reflect_internal {
 
-/// `:StrChar` — строковый литерал результата.
+/// `std::string` — строковый литерал результата.
 [[nodiscard]] AstNodePtr makeStringLiteral(std::string value);
 
-/// `:Array<StrChar>` — литерал массива строк (элементы-ElementMember без имени).
-/// Элементный тип задаётся аннотацией `]:StrChar`: пустой список не должен вырождаться в
+/// `std::array<std::string, N>` — литерал массива строк (элементы-ElementMember без имени).
+/// Элементный тип задаётся аннотацией `]:std::string`: пустой список не должен вырождаться в
 /// `Array<Any>` (иначе рефлектор без аргументов терял бы тип элемента).
 [[nodiscard]] AstNodePtr makeStringArray(std::vector<std::string> values);
 
@@ -29,7 +29,7 @@ namespace trust::reflect_internal {
 /// кодоген эмитит `trust::MetaInfo{ TypeId, "Name" }` (`visit_TypeInfoRef`) — без рантайм-дескриптора.
 [[nodiscard]] AstNodePtr makeTypeInfoRef(TypeId type, std::string name);
 
-/// `:Dict<StrChar, MetaInfo>` — карта «имя → типовая идентичность типа» (значения — `:MetaInfo`, не строки).
+/// `:Dict<std::string, MetaInfo>` — карта «имя → типовая идентичность типа» (значения — `:MetaInfo`, не строки).
 [[nodiscard]] AstNodePtr makeMetaInfoMap(std::vector<std::tuple<std::string, TypeId, std::string>> entries);
 
 /// `:Array<MetaInfo>` — массив типовых идентичностей (identity + каноническое имя).

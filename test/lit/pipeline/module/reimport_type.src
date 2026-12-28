@@ -8,12 +8,12 @@
 # (тот же узел AST) не является дублем; анализ тела модуля выполняется ОДИН раз.
 
 //--- main.src
-\lib(Point);
-\lib();
+\\lib(Point);
+\\lib();
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib;
+\\lib;
 :Point ::= :Struct{ x:Int32 := _; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

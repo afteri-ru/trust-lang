@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp -Wdependent-escape=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-\std();
+\\std();
 # Передача ref-лямбды-значения именованным аргументом — тоже побег по значению.
 use(fn :Function<:Int32>) : Int32 := { return fn(); };
 @main() := {

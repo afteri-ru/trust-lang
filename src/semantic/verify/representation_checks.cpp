@@ -769,15 +769,14 @@ class RepresentationChecker {
                 }
             }
         }
-        // Формат-вызов — обычный вызов выбранного callee ([call.single-entity-and-axes]): C++20 требуется для `std::format`
-        // (синтетическое объявление) и runtime-функции `trust::formatDynamic` (std::vformat);
-        // printf-рантайм C++17-совместим. Категория callee — из записи `Callable` по `DeclId`
-        // (не из синтаксиса callee-литерала).
+        // Формат-вызов — обычный вызов выбранного callee ([call.single-entity-and-axes]): runtime-функция
+        // `trust::formatDynamic` (std::vformat) требует C++20; printf-рантайм C++17-совместим.
+        // Синтетическое объявление `std::format` (литеральная format-строка) под C++11..17 связывается
+        // с trust-реализацией `trust::format` (выбор C++-имени/include — в pipeline по стандарту),
+        // поэтому отдельного требования C++20 здесь нет. Категория callee — из записи `Callable` по `DeclId`.
         if (const BuiltinOp* builtin = m_ctx.readTypes().callables().builtinOpOf(ast::callSiteOf(call).callee());
             builtin != nullptr && builtin->runtime() == RuntimeSymbolId::kFormatDynamic) {
             requireFeature(call.range(), CppFeature::StdFormat, "trust::formatDynamic");
-        } else if (ast::callSiteOf(call).callee().isValid() && ast::callSiteOf(call).callee() == builtinStdFormatDeclId()) {
-            requireFeature(call.range(), CppFeature::StdFormat, "std::format");
         }
         visitNode(call.m_callee);
         if (call.m_args) {

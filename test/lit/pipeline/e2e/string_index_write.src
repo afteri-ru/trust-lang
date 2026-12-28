@@ -6,12 +6,12 @@
 
 # Индексная позиция элемента НЕКОНСТАНТНОЙ строки модифицируема: `s[i] = <Char>` пишет в буфер
 # (C++ `trust::seq_at((s), i)` возвращает `Elem&` для не-const строки).
-\std();
+\\std();
 
 @[export("chk")@]
 chk():Void := {
-    s: StrChar := "abc";
-    z: StrChar := "z";
+    s: std::string := "abc";
+    z: std::string := "z";
     s[0] = z[0];
     print("s={}\n", s);
 };

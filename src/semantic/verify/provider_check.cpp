@@ -139,7 +139,10 @@ class ProviderChecker {
         if (id == INVALID_TYPE_ID) {
             return;
         }
-        const TypeId canonical = m_types.store().desugaredTypeId(id);
+        // Низкоуровневый const типового аргумента (`const T`) — identity-бит АРГУМЕНТА: реализация
+        // builtin-типа и его C++-факты принадлежат внутреннему типу `T` (провайдер от const не зависит).
+        const TypeId desugared = m_types.store().desugaredTypeId(id);
+        const TypeId canonical = isLowConstValueType(desugared) ? withoutLowConst(desugared) : desugared;
         if (canonical == INVALID_TYPE_ID || !m_visitedTypes.insert(canonical).second) {
             return; // циклы ссылочных типов (self-referencing Node) не обходим повторно
         }
@@ -171,7 +174,8 @@ class ProviderChecker {
         if (id == INVALID_TYPE_ID) {
             return;
         }
-        const TypeId canonical = m_types.store().desugaredTypeId(id);
+        const TypeId desugaredId = m_types.store().desugaredTypeId(id);
+        const TypeId canonical = isLowConstValueType(desugaredId) ? withoutLowConst(desugaredId) : desugaredId;
         // Ссылочные обёртки (ptr/ref/unique/shared/…) реализацию не несут: для unique/shared
         // обёртку проверяет ветка RefType в checkType, а pointee-значение не материализуется.
         if (typeRefOf(canonical).has_value()) {
@@ -192,7 +196,7 @@ class ProviderChecker {
         if (!m_ctx.target().typeCppFacts().cppNameOf(factsKey).empty()) {
             return;
         }
-        // Нативный шаблон (`Str<Elem,Alloc>`, `allocator<Elem>`, `Optional<T>`): целевое C++-имя —
+        // Нативный шаблон (`std::basic_string<Elem, Traits, Alloc>`, `allocator<Elem>`, `Optional<T>`): целевое C++-имя —
         // `cppTemplate` владельца-маркера (факты консолидированы на нём через `cppFactsKeyOf`).
         if (const CppTypeFacts* facts = m_ctx.target().typeCppFacts().factsOf(factsKey); facts != nullptr && !facts->cppTemplate.empty()) {
             return;

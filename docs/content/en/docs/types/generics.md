@@ -31,13 +31,12 @@ fields, methods, `[]` and declared operators are looked up from the instantiated
 
 ## Native templates {#native-template}
 
-A native C++ template type is declared with a prefix of type parameters and used with a native C++ name.
+A canonical C++ template type is available through its header module and used with its C++ name:
 
 ```trust
-@include("vector")
-<T> vector ::- %std::vector { };    # imports the template vector<T> with the C++ name std::vector
+\\stdcpp\vector();
 
-v := :vector<Int32>(1, 2, 3);
+v := :std::vector<Int32>(1, 2, 3);
 # → #include <vector>
 # → std::vector<int32_t> v = std::vector<int32_t>(1, 2, 3);
 ```
@@ -49,25 +48,33 @@ The C++ header is included on template use, only when the type is actually used.
 The `::=` operator creates a NEW type (a typed template):
 
 ```trust
-copy ::= :vector<Int32>;
+copy ::= :std::vector<Int32>;
 x:copy := [1, 2, 3,];
 # → using copy = trust::Nominal<struct copy_tag, std::vector<int32_t>>;
 ```
 
 ## Native template classes (forward declaration) {#native-template-class}
 
-Import of a native C++ template with a member interface is declared as an alias via `::-` with an **explicit implementation**:
+Interfaces of native C++ templates with members are declared as an alias via `::-` with an **explicit implementation**;
+for standard templates they are already provided by `\\stdcpp\...` modules:
 
 ```trust
-@include("utility")
-<T1,T2> Pair ::- %std::pair<T1,T2> {   # trust template Pair ↔ std::pair
-    .first: T1 := ...;                 # field Pair<A,B>.first
-    .second: T2 := ...;                # field Pair<A,B>.second
-};
+\\stdcpp\utility();
+\\stdcpp\string();
 
-p: Pair<Int32, StrChar> := ...;
+p : std::pair<:Int32, :std::string> := :std::pair<:Int32, :std::string>(1, "x");
 # → #include <utility>
-# → std::pair<int32_t, std::string>  p = ...
+# → std::pair<int32_t, std::string>  p = ...;
+# p.first / p.second — fields
+```
+
+A custom native template is declared in the same form:
+
+```trust
+@include("my_box.h")
+<T> my_box ::- %my::Box<T> {
+    .value: T := ...;
+};
 ```
 
 More — [Native types](../types/native/).
@@ -79,11 +86,11 @@ Ready-made interfaces of native STL templates are available as modules `\\stdcpp
 A standard library name is used as an ordinary native template name:
 
 ```trust
-\std();
+\\std();
 \\stdcpp\vector();
 \\stdcpp\utility();
 
-v : std::vector<Int32> := [1, 2, 3,];            # → std::vector<int32_t, std::allocator<int32_t>>
+v : :std::vector<Int32> := [1, 2, 3,];            # → std::vector<int32_t, std::allocator<int32_t>>
 p : std::pair<:Int32,:Int32> := pair(3:Int32, 4:Int32);  # → std::pair<int32_t, int32_t>
 # p.first / p.second — fields
 ```
@@ -132,18 +139,18 @@ static_assert(std::is_trivial_v<Point<int32_t>> && std::is_standard_layout_v<Poi
 
 A constructor is written with the short form `Box(args)` — the C++ name of the instantiation is taken from the target
 type of the context (variable annotation/the LHS type of an assignment), so an empty list works too. Or with the explicit
-form `:Box<Int32>(args)` (similarly to `:vector<Int32>(...)` for native templates):
+form `:Box<Int32>(args)` (similarly to `:std::vector<Int32>(...)` for native templates):
 
 ```trust
 b : Box<Int32> := Box();          # → Box<int32_t> b = Box<int32_t>();
 b  = Box(7);                      # → b = Box<int32_t>(7);
 c : Box<Int32> := :Box<Int32>(5); # → Box<int32_t> c = Box<int32_t>(5);
 
-v := :vector<Int32>(1, 2, 3);     # → std::vector<int32_t> v = std::vector<int32_t>(1, 2, 3);
+v := :std::vector<Int32>(1, 2, 3);     # → std::vector<int32_t> v = std::vector<int32_t>(1, 2, 3);
 ```
 
 The type is always given with the `:` sigil, including a multi-parameter native template and its
-constructor: `std::map<:StrChar,:Int32>` in an annotation, `:std::map<:StrChar,:Int32>` in a value position.
+constructor: `std::map<:std::string,:Int32>` in an annotation, `:std::map<:std::string,:Int32>` in a value position.
 The constructor form without a leading `:` is unsupported by design (indistinguishable from a `<` comparison).
 Type arguments are written with the sigil (`:Int32`).
 

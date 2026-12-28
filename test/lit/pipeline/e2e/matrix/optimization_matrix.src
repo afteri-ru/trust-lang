@@ -16,7 +16,7 @@
 # ODR двух модулей — `matrix/odr_two_modules.src`.
 # OUT: matrix-ok
 
-\std();
+\\std();
 @[export("run")@]
 run():Void := {
     print("matrix-ok");

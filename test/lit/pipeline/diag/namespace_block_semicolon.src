@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 # Пропущенная `;` после блока области имён: одна адресная диагностика + fix-it вставки `;`.
-\std();
+\\std();
 ns:: {
     one(): Int32 := { return 1; };
 }

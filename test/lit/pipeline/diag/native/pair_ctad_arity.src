@@ -2,7 +2,7 @@
 #
 # T4: CTAD-конструктор шаблона с НЕСОВПАДАЮЩЕЙ арностью (`pair(1)` при `<T1,T2>`) — явная диагностика
 # (fail-closed [diag.fail-closed]/[diag.layer-matches-check]): нужен тип-цель, без молчаливого вывода и без «element type/value_type».
-\std();
+\\std();
 \\stdcpp\utility();
 @main():Int32 := {
     p := pair(1);

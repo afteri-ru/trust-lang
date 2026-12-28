@@ -4,7 +4,7 @@
 # члене (`@[virtual@]`), поэтому `@[override@]` в trust-наследнике принимается и эмитит `override`.
 # C++ `std::exception::what()` возвращает `const char*`; модель Trust — `@[reftype("ptr")@] Char^`
 # (C-строка); тест проверяет override и compile-only фазу.
-\std();
+\\std();
 \\stdcpp\stdexcept();
 MyErr ::= :std::runtime_error {
     @[override@] @[noexcept@] what^(): @[reftype("ptr")@] Char^ := { return "MyErr"; };

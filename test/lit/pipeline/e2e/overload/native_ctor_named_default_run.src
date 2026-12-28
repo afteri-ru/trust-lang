@@ -5,7 +5,7 @@
 # RUN: %run-if-full '$TD/prog > %t.out && %FileCheck %s <%t.out'
 #
 # Native-конструктор: именованные аргументы (`C(...)` и `:C(...)`), default и зависимый default.
-\std();
+\\std();
 @[include("<nbox.hpp>")@]
 NBox ::- %NBox {
     .get^(): Int32 := ...;

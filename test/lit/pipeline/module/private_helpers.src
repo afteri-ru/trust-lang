@@ -8,11 +8,11 @@
 # своего модуля (module-context), но не участвует в интерфейсе импорта.
 
 //--- main.src
-\lib(api);
+\\lib(api);
 @main():Int32 := { return api(1) - 2; };
 
 //--- lib.src
-\lib;
+\\lib;
 __:: {
     helper(x:Int32):Int32 := { return x + 1; };
 };

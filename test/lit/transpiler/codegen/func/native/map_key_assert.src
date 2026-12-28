@@ -13,7 +13,7 @@ c(m: std::unordered_map<:Int32,:Int32>): Void := { };
 
 # CHECK: #include "trust/type_capabilities.hpp"
 # CHECK-DAG: static_assert(trust::is_less_invocable<std::less<int32_t>, int32_t>::value
-# CHECK-DAG: static_assert(trust::is_less_invocable<std::less<std::string>, std::string>::value
+# CHECK-DAG: static_assert(trust::is_less_invocable<std::less<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>, std::basic_string<char, std::char_traits<char>, std::allocator<char>>>::value
 # CHECK-DAG: static_assert(trust::is_eq_invocable<std::equal_to<int32_t>, int32_t>::value
 
 @main(): Int32 := { return 0; };

@@ -281,7 +281,7 @@ bool verifyResourceArchiveProvenance(const fs::path& archive, std::string& out_e
 } // namespace
 
 std::optional<std::string> readResourcePackageEntry(std::string_view packageName, std::string_view relPath) {
-    // stdlib-исходники (dsl/src, iterator/src, async, builtin/string) читаются на
+    // stdlib-исходники (dsl/src, iterator/src, async, stdcpp/string) читаются на
     // КАЖДОЙ компиляции: пофайловое чтение из архива (tar+gzip подпроцесс на файл) дорого;
     // из распакованного кэша — обычное чтение файла. Прочие пакеты и отсутствующие в кэше
     // записи — через архив.

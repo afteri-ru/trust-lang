@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Non-const data() — @[dependent@]-view: мутирующий вызов (без const-двойника) при живом view запрещён.
+\\std();
+@main() := {
+    s: std::string := "abc";
+    d := s.data();
+    s.push_back("x");          # push_back не имеет const-двойника -> мутация при живом d
+}
+# CHECK: cannot change the owner 's' while dependent variable(s) 'd' are alive

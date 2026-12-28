@@ -5,7 +5,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Generic-оператор-МЕТОД (собственный `<T>`, объект-получатель вне сигнатуры).
-\std();
+\\std();
 :Box ::= :Class{
     x: Int32 := _;
     <T> `==`(o: T): Bool := { return true; };

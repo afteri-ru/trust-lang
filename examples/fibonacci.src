@@ -6,8 +6,8 @@
 # Before a stack overflow occurs, a software outcome is raised instead of a segfault;
 # this outcome is caught using the try ... catch.
 
-\std();
-func parse_bigint(s:StrChar):BigInteger {
+\\std();
+func parse_bigint(s:std::string):BigInteger {
     try {
         {% return trust::BigInteger($s); %};
     } catch(:std::exception) {
@@ -39,7 +39,7 @@ calc(n:BigInteger):Void := {
         @print("  <n> - compute the n-th Fibonacci number (> 0)\n");
         return 1;
     };
-    $n := parse_bigint(:StrChar(argv[0]));
+    $n := parse_bigint(:std::string(argv[0]));
     if ($n < 1) {
         @print("Error: invalid <n>: \"{}\" (expected integer > 0)\n", argv[0]);
         return 1;

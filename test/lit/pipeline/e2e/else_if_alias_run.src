@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 # `else if` — C++-алиас `elif` (единое раскрытие в else-if-цепочку; C++-код содержит `else if`).
-\std();
+\\std();
 classify(x: Int32): Int32 := {
     if (x > 0) {
         return 1;

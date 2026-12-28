@@ -602,7 +602,7 @@ TrustTensorHandle slice_fn(TrustTensorHandle handle, int64_t start, int64_t stop
         const int64_t n = t.size(0);
         int64_t s = start < 0 ? start + n : start;
         int64_t e = stop < 0 ? stop + n : stop;
-        // Полуоткрытый срез `[s, e)` (как срез Range/Array/Str): stop НЕ включается.
+        // Полуоткрытый срез `[s, e)` (как срез Range/Array/строка): stop НЕ включается.
         if (s < 0 || e < 0 || s > n || e > n || s > e) {
             fail("slice bounds out of range");
         }

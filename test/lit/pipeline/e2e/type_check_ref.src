@@ -5,7 +5,7 @@
 # `~` на ССЫЛКЕ проверяет тип ЗНАЧЕНИЯ (pointee), а не самого ref-обёртки:
 # `const Derived&` является и `:Derived`, и `:Base`. (Регрессия: без разыменования
 # `b ~ :Derived` давало false, т.к. базовым классом считался pointee, а не сам pointee.)
-\std();
+\\std();
 :Base ::= :Class{ f():Int32 := { return 1; }; };
 :Derived ::= :Base{ };
 @main():Int32 := {

@@ -192,7 +192,7 @@ class DeclEmitter {
     /// Проход по типам (`kTypes`), forward-декларациям (`kForwardDecls`) либо прочим объявлениям.
     void emitImportScope(const std::vector<AstNodePtr>& body, const std::set<DeclId>& terms, MapperFile out, HeaderPass pass);
     /// Forward-декларация класса для типа, чьё определение печатается в этом заголовке: сигнатуры
-    /// членов могут ссылаться на тип, определённый НИЖЕ (`StrChar::toWide` → `StrWChar`).
+    /// членов могут ссылаться на тип, определённый НИЖЕ (`std::string::toWide` → `std::wstring`).
     void emitClassForwardDecl(const AstNodeBase& node, MapperFile out);
     void visit_VarDecl(const VarDecl& n);
     void visit_FuncDecl(const FuncDecl& n);

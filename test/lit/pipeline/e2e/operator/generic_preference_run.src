@@ -6,7 +6,7 @@
 
 # C++-правило «не-шаблон предпочтительнее шаблона»: member `_eq_(Bar)` побеждает free
 # generic-оператор `<T:Bar> _eq_(a:T,b:T)` при равных конверсиях.
-\std();
+\\std();
 :Bar ::= :Class{ x: Int32 := _; _eq_(o: Bar): Bool := { return false; }; };
 <T:Bar> _eq_(a: T, b: T): Bool := { return true; };
 @main() := {

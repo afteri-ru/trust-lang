@@ -4,7 +4,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/r11 %s && $TD/r11 > %t.out && %FileCheck %s <%t.out'
 #
 # Обратная связь (R11): возврат ссылки `return &? n` из функции с weak-результатом.
-\std();
+\\std();
 Node ::= :Class { v: Int32 := 1; };
 make_weak(): @[reftype("weak")@] Node := {
     &* n := :Node();

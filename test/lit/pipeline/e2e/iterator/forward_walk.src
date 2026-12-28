@@ -4,14 +4,14 @@
 # RUN: %run-if-full '$TD/p > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Forward-only вид `IterForward` (std::forward_list): только `*`/`++`; условие — `while(it)` (bool).
-\std();
+# Forward-only курсор `Iterator<:Int32, :ForwardCap>` (std::forward_list): `*`/`++`; условие — `while(it)` (bool).
+\\std();
 \\stdcpp\forward_list();
 @main():Int32 := {
     c : std::forward_list<:Int32> := :std::forward_list<:Int32>();
     c.push_front(1);
     c.push_front(2);
-    it : IterForward<Int32> := IterForward(c);
+    it : Iterator<:Int32, :ForwardCap> := Iterator(c);
     n := 0;
     while( it ) {
         n += *it;
@@ -21,7 +21,7 @@
     return 0;
 }
 # GEN: #include "stdlib/iterator.hpp"
-# GEN: trust::TIterator<int32_t> it = trust::TIterator<int32_t>(c);
+# GEN: trust::IteratorCore<int32_t, trust::ForwardCapTag, trust::ForwardDirTag> it = trust::IteratorCore<int32_t, trust::ForwardCapTag, trust::ForwardDirTag>(c);
 # CHECK: n=3
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая фаза.

@@ -42,8 +42,8 @@
 | `==` / `===` / `~` / `~~` / `~~~` / `<~` / `<~~` | `OP_COMPARE` / `TILDE` / `OPERATOR_DUCK` | `match` (AST-узел `MATCHING`) |
 | `~>` / `~>?` | `OP_CAST` / `OP_CAST_SAFE` | `operator` → `logical` (номинал-каст; Kind `CastOp`, опкод `CastDynamic`/`CastSafe`) |
 | `~~>` / `~~>?` | `OP_CAST_EXACT` / `OP_CAST_EXACT_SAFE` | `operator` → `logical` (точный номинал-каст; Kind `CastOp`, опкод `CastExact`/`CastExactSafe`) |
-| `??` | `OP_COALESCE` | `operator` → `logical` (coalescing `Optional<T>`; Kind `CoalesceOp`, опкод `Coalesce`) |
-| `?.name` | `SAFE_DOTNAME` → `SAFE_FIELD` | `field` (`SafeField`; безопасный доступ к полю `Optional`-объекта) |
+| `??` | `OP_COALESCE` | `operator` → `logical` (coalescing `std::optional<T>`; Kind `CoalesceOp`, опкод `Coalesce`) |
+| `?.name` | `SAFE_DOTNAME` → `SAFE_FIELD` | `field` (`SafeField`; безопасный доступ к полю `std::optional`-объекта) |
 | `\|%\|` / `\|>\|` / `\|<\|` | `TRANSFER`(имен.=return/безым.=throw) / `TRANSFER_RETHROW` / `TRANSFER_BREAK` / `TRANSFER_CONTINUE` | `exit_part`/`exit` |
 | `\|^\|` | `YIELD` | корутинные передачи |
 | `\|*\|` / `\|**\|` / `\|***\|` | `AWAIT` / `WHEN_ALL` / `WHEN_ANY` | await-формы |

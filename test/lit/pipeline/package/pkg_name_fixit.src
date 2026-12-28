@@ -1,0 +1,47 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: cd $TD && %trust -q --emit-cpp ok_short.src -o ok_short.cppt
+# RUN: cd $TD && %trust -q --emit-cpp ok_pkg.src -o ok_pkg.cppt
+# RUN: cd $TD && %not %trust -q --emit-cpp bad_pkg.src > %t.badpkg 2>&1 && %FileCheck %s --check-prefix=BADPKG < %t.badpkg
+# RUN: cd $TD && %not %trust -q --emit-cpp typo_pkg.src > %t.typo 2>&1 && %FileCheck %s --check-prefix=TYPO < %t.typo
+# RUN: cd $TD && %not %trust -q --emit-cpp bad_file.src > %t.badfile 2>&1 && %FileCheck %s --check-prefix=BADFILE < %t.badfile
+# RUN: cd $TD && %not %trust -q --emit-cpp bad_file_pkg.src > %t.badfp 2>&1 && %FileCheck %s --check-prefix=BADFP < %t.badfp
+# RUN: cd $TD && %not %trust -q --emit-cpp bad_dir.src > %t.baddir 2>&1 && %FileCheck %s --check-prefix=BADSDIR < %t.baddir
+#
+# Сокращённая адресация модулей stdlib (`\\std();`) и явная загрузка пакета (`\\\stdlib\std();`)
+# работают; неверное имя пакета и одиночный ведущий `\` (файл программы) диагностируются с fix-it.
+
+//--- ok_short.src
+\\std();
+@main():Int32 := { return 0; };
+//--- ok_pkg.src
+\\\stdlib\std();
+@main():Int32 := { return 0; };
+//--- bad_pkg.src
+\\\std();
+@main():Int32 := { return 0; };
+//--- typo_pkg.src
+\\\stdlb();
+@main():Int32 := { return 0; };
+//--- bad_file.src
+\std();
+@main():Int32 := { return 0; };
+//--- bad_file_pkg.src
+\stdlib();
+@main():Int32 := { return 0; };
+//--- bad_dir.src
+\\grp();
+@main():Int32 := { return 0; };
+//--- grp/a.src
+\\grp\a;
+fa():Int32 := { return 1; };
+
+# BADPKG: package 'std' not found
+# BADPKG: note: fix-it: replace with '\\\stdlib'
+# TYPO: package 'stdlb' not found
+# TYPO: note: fix-it: replace with '\\\stdlib'
+# BADFILE: a single-backslash name denotes a program file
+# BADFILE: note: fix-it: replace with '\\std'
+# BADFP: a single-backslash name denotes a program file
+# BADFP: note: fix-it: replace with '\\\stdlib'
+# BADSDIR: a directory is not an import target

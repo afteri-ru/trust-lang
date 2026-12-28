@@ -9,11 +9,11 @@
 # Нового C++-типа синоним не создаёт: в C++ везде используется имя цели (`int32_t`).
 
 //--- main.src
-\lib(ApiInt, make);
+\\lib(ApiInt, make);
 @main():Int32 := { $v: ApiInt := make(); return v - 7; };
 
 //--- lib.src
-\lib {
+\\lib {
     :ApiInt ::- :Int32;
     make():ApiInt := ...;
 };

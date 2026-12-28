@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Non-const data() с const-двойником (data^()) — НЕ мутация источника: c_str()-view остаётся жив.
+\\std();
+@main() := {
+    s: std::string := "abc";
+    p := s.c_str();
+    d := s.data();                  # const/non-const пара — не мутация s
+    p = _;
+    d = _;
+    s = "xyz";                      # после освобождения view — разрешено
+    @print("{}\\n", s.size());
+}
+# CHECK-NOT: while dependent variable(s)
+# CHECK: This file was generated automatically

@@ -3,7 +3,7 @@
 
 # Downcast по ЗНАЧЕНИЮ (`Base ~> :Derived`) из НЕ-`ptr`/`:Any` источника: compile-only проверка —
 # эмитится `dynamic_cast<Derived&>` (результат — значение `T`). Провал — рантайм (`std::bad_cast`).
-\std();
+\\std();
 :Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
 :Derived ::= :Base{ @[override@] f():Int32 := { return 2; }; };
 mk():Base := { return Derived(); };

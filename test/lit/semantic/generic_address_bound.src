@@ -4,6 +4,6 @@
 <T:Integer> id(x: T): T := { return x; };
 
 @main() := {
-    f : Function<:StrChar, :StrChar> := &id;
+    f : Function<:std::string, :std::string> := &id;
 }
 # CHECK: error: template argument for the address of generic function 'id' does not satisfy the bound:

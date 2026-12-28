@@ -9,17 +9,17 @@
 # выдаётся предупреждение.
 
 //--- main.src
-\facade();
+\\facade();
 @main():Int32 := { return 0; };
 
 //--- facade.src
-\facade {
-    \lib();
+\\facade {
+    \\lib();
     a :- ns::;
 };
 
 //--- lib.src
-\lib;
+\\lib;
 ns:: {
     g():Int32 := { return 1; };
 };

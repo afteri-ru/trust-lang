@@ -2,7 +2,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 
 # Импорт нативного класса через `::-` — проекция C++-класса (без обёртки): CppString ≡ std::string.
-\std();
+\\std();
 @include("<string>")
 CppString ::- %std::string { size(): UInt64 := ...; };
 @main() := {

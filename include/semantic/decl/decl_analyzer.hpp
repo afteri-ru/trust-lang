@@ -7,6 +7,7 @@
 #include "semantic/core/pass.hpp"
 #include "symbols/symbol_table.hpp"
 #include "ast/ast_nodes.hpp"
+#include "types/inheritance.hpp"
 #include "types/type_id.hpp"
 #include <memory>
 #include <optional>
@@ -46,11 +47,12 @@ class DeclAnalyzer {
     /// `ownerModule` — модуль-владелец объявления: для ГЕНЕРИРУЕМОГО класса (`::=`-обёртка) он
     /// публикует интерфейс, поэтому on-use include типа — заголовок этого модуля.
     void analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, bool importAlias);
-    /// Проверка БАЗИСОВ генерируемого класса (`Name = %cpp, %std::string {...}` / `... , :Base {...}`):
-    /// нативное имя — готовый C++-базис, обычное — тип-класс (резолвится). ЕДИНАЯ точка для
-    /// `=`-реализаций builtin и `::=`-объявлений; ошибки НЕ прерывают анализ (материализация членов
-    /// нужна HIR verify).
-    void validateClassBases(ClassDecl& ncd, std::string_view typeName);
+    /// Проверка БАЗИСОВ генерируемого/нативного класса (`Name = %cpp, %std::string {...}` / `... , :Base {...}`):
+    /// нативное имя — готовый C++-базис, обычное — тип-база (резолвится). Допустимы record-класс,
+    /// нативный класс/шаблон ИЛИ класс-исключение (`Group::kExceptions`) — C++-иерархия исключений
+    /// объявляется в `.src`. ЕДИНАЯ точка для `=`-реализаций builtin, `::=` и `::-`; ошибки НЕ прерывают
+    /// анализ. Возвращает разрешённые базы (для регистрации `setBaseClasses`).
+    std::vector<BaseClass> validateClassBases(ClassDecl& ncd, std::string_view typeName);
     void declareFuncParams(FuncDecl& func_node);
     void analyzeLambdaCaptures(FuncDecl& func_node);
     void analyzeDestructure(DestructureDecl& node);

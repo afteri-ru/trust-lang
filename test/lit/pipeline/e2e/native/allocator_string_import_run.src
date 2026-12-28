@@ -4,11 +4,11 @@
 # Импорт нативного класса с кастомным аллокатором в template-параметрах — через C++-АЛИАС
 # пользователя (`legacy_sass.hpp`: `using SassString = std::basic_string<char, ..., SassAllocator>;`).
 # Импорт `::-` сохраняет C++-ABI: TrustLang-тип `SassString` проецируется на `legacy::SassString`
-# без обёртки/копии; канонический `StrChar` не меняется (identity строки — [representation.versioned-with-compiler]). Тест
+# без обёртки/копии; канонический `std::string` не меняется (identity строки — [representation.versioned-with-compiler]). Тест
 # компилируется и исполняется, доказывая интероп значений.
 #
 
-\std();
+\\std();
 @[include("<legacy_sass.hpp>")@]
 SassString ::- %legacy::SassString {
     size(): UInt64 := ...;

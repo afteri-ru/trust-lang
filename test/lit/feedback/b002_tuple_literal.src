@@ -1,9 +1,9 @@
 # RUN: %trust -q --emit-cpp %s 2>&1 | %FileCheck %s
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # TL-B002: позиционный литерал `(1, 2,)` в позиции объявленного `Tuple(:Int32,:Int32)` типизируется
-# как кортеж (генерируется `trust::makeTuple(...)`), а не как `trust::Dict`.
-\std();
+# как кортеж (генерируется `std::make_tuple(...)`), а не как `trust::Dict`.
+\\std();
 @[export("legacy::pair")@]
 pair(): Tuple(:Int32, :Int32) := { return (1, 2,); };
 @main(): Int32 := { return 0; };
-# CHECK: makeTuple(1, 2)
+# CHECK: make_tuple(1, 2)

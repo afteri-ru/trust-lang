@@ -5,7 +5,7 @@
 # Адрес static-метода (non-generic/generic) и выбор перегрузки по целевому типу:
 # `&C::st` → `&C::st` (не extension-namespace `C$::st`), `&id` при наличии перегрузок
 # выбирает перегрузку по `expectedType` и эмитит `static_cast` (C++-однозначность).
-\std();
+\\std();
 
 C ::= :Class {
     @::st(x: Int32): Int32 := { return x + 1; };

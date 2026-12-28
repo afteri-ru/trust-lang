@@ -148,7 +148,7 @@ TEST(NamingTest, RejectsReservedNames) {
 TEST(NamingTest, BuildsModulePathFromHeader) {
     EXPECT_EQ(modulePathForHeader("mylib.hpp"), "trust_mylib");
     EXPECT_EQ(modulePathForHeader("path/to/my-lib.hpp"), "trust_my_lib");
-    EXPECT_EQ(moduleHeaderLine("trust_mylib"), "\\trust_mylib;");
+    EXPECT_EQ(moduleHeaderLine("trust_mylib"), "\\\\trust_mylib;");
 }
 
 TEST(TypesTest, MapsConstReferenceAndRvalueReference) {
@@ -179,7 +179,9 @@ TEST(TypesTest, MapsScalarTypes) {
     EXPECT_EQ(trustTypeOf("std::size_t").value(), "UInt64");
     EXPECT_EQ(trustTypeOf("float").value(), "Float32");
     EXPECT_EQ(trustTypeOf("double").value(), "Float64");
-    EXPECT_EQ(trustTypeOf("std::string").value(), "StrChar");
+    EXPECT_EQ(trustTypeOf("std::string").value(), "std::string");
+    EXPECT_EQ(trustTypeOf("std::basic_string<char>").value(), "std::string");
+    EXPECT_EQ(trustTypeOf("std::basic_string<wchar_t>").value(), "std::wstring");
 }
 
 TEST(TypesTest, MapsConstPointeeToConstSigil) {
@@ -190,7 +192,7 @@ TEST(TypesTest, MapsConstPointeeToConstSigil) {
 }
 
 TEST(TypesTest, MapsReferencesToRefKind) {
-    EXPECT_EQ(trustParamTypeOf("const std::string&").value(), "@[reftype(\"ref\")@] StrChar^");
+    EXPECT_EQ(trustParamTypeOf("const std::string&").value(), "@[reftype(\"ref\")@] std::string^");
     EXPECT_EQ(trustParamTypeOf("int&").value(), "@[reftype(\"ref\")@] Int32");
 }
 
@@ -306,7 +308,7 @@ TEST(EmitTest, EmitsNativeClassBindingForm) {
     module.m_entities.push_back(entity);
 
     const std::string text = emitModule(module, EmitOptions{});
-    EXPECT_NE(text.find("\\trust_mylib;"), std::string::npos);
+    EXPECT_NE(text.find("\\\\trust_mylib;"), std::string::npos);
     EXPECT_NE(text.find("@[include(\"mylib.hpp\")@]"), std::string::npos);
     EXPECT_NE(text.find("mylib::Widget ::- %mylib::Widget {"), std::string::npos);
     EXPECT_NE(text.find(".size^(): Int32 := ...;"), std::string::npos);
@@ -340,7 +342,7 @@ TEST(EmitTest, EmitsCppStdOnlyForPartialCoverage) {
     EXPECT_NE(textAll.find("@[cpp_std(\"c++11\")@]"), std::string::npos);
 }
 
-TEST(EmitTest, EmitsStdlibLoadForStringFamily) {
+TEST(EmitTest, DoesNotAutoLoadStringImplementation) {
     ImportModule module;
     module.m_header_paths = {"mylib.hpp"};
     module.m_module_path = "trust_mylib";
@@ -355,28 +357,15 @@ TEST(EmitTest, EmitsStdlibLoadForStringFamily) {
     entity.m_range.first = standard(11);
     ParamDecl param;
     param.m_name = "title";
-    param.m_trust_type = "StrChar";
+    param.m_trust_type = "std::string";
     entity.m_params.push_back(param);
     requireMainHeader(entity);
     module.m_entities.push_back(entity);
 
     const std::string text = emitModule(module, EmitOptions{});
-    EXPECT_NE(text.find("\\std();"), std::string::npos);
-
-    // Без строковых типов загрузка стандартной библиотеки не нужна.
-    ImportModule plain;
-    plain.m_header_paths = {"mylib.hpp"};
-    plain.m_module_path = "trust_mylib";
-    plain.m_requested_standards = allStandards();
-    Entity scalar;
-    scalar.m_kind = EntityKind::Function;
-    scalar.m_cpp_qualified_name = "mylib::count";
-    scalar.m_trust_name = "mylib::count";
-    scalar.m_signature = "mylib::count()";
-    scalar.m_trust_return_type = "Int32";
-    scalar.m_range.first = standard(11);
-    plain.m_entities.push_back(scalar);
-    EXPECT_EQ(emitModule(plain, EmitOptions{}).find("\\std();"), std::string::npos);
+    EXPECT_EQ(text.find("\\\\std();"), std::string::npos);
+    EXPECT_EQ(text.find("\\\\stdcpp\\\\string();"), std::string::npos);
+    EXPECT_NE(text.find("title: std::string"), std::string::npos);
 }
 
 TEST(EmitTest, EmitsDeterministicOutput) {

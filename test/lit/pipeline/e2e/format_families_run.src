@@ -1,20 +1,20 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 #
-# Формат-вывод: форматная строка — только StrChar/StrWChar (char/wchar_t контекст std::format).
+# Формат-вывод: форматная строка — только std::string/std::wstring (char/wchar_t контекст std::format).
 # ЗНАЧЕНИЕ любого строкового семейства печатается: текст перекодируется в кодировку контекста
 # (char → UTF-8, wchar_t → wide) единым кодеком. @print принимает и широкую формат-строку.
 
-\std();
+\\std();
 \\builtin\str_tchar_wchar();
 
 @main():Int32 := {
-    s: StrChar := "abc";
-    w: StrWChar := L"abc";
-    a: StrChar8 := u8"abc";
-    b: StrChar16 := u"abc";
-    c: StrChar32 := U"abc";
-    t: StrTChar := 'abc';
+    s: std::string := "abc";
+    w: std::wstring := L"abc";
+    a: std::u8string := u8"abc";
+    b: std::u16string := u"abc";
+    c: std::u32string := U"abc";
+    t: std::basic_string<TChar> := 'abc';
     @print("{} {} {} {} {} {}\n", s, w, a, b, c, t);
     wide := L"{} {}"(w, s);
     ww := wide.toNarrow();

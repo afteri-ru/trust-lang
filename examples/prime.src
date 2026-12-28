@@ -10,12 +10,12 @@
 # a standard software exception is thrown and caught via a try { ... } catch(_){ ... } block.
 
 # Native function for measuring execution speed
-\std();
+\\std();
 @[include("<time.h>")@]
 clock():Int64 := %clock ...;
 
 # Helper functions
-func parse_i64(s:StrChar):Int64 {
+func parse_i64(s:std::string):Int64 {
     try {
         {% return (int64_t)std::stoll($s); %};
     } catch(:std::exception) {
@@ -24,7 +24,7 @@ func parse_i64(s:StrChar):Int64 {
     return -1;
 };
 
-func parse_bigint(s:StrChar):BigInteger {
+func parse_bigint(s:std::string):BigInteger {
     try {
         {% return trust::BigInteger($s); %};
     } catch(:std::exception) {
@@ -79,8 +79,8 @@ func @$fname(n:BigInteger, divisor:BigInteger):Bool {
         @print("  <count>        - how many primes to find (> 0)\n");
         return 1;
     };
-    $start := parse_bigint(:StrChar(argv[0]));
-    $count := parse_i64(:StrChar(argv[1]));
+    $start := parse_bigint(:std::string(argv[0]));
+    $count := parse_i64(:std::string(argv[1]));
     if ($start < 2) {
         @print("Error: invalid <start_number>: \"{}\" (expected integer >= 2)\n", argv[0]);
         return 1;

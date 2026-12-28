@@ -109,8 +109,8 @@ TEST_F(TrustLspTest, HandleHover_CppReverseLinkForCompoundAssignment) {
 // ═══════════════════════════════════════════════════════════════
 TEST_F(TrustLspTest, HandleHover_CppReverseLinkForRationalExample) {
     // Представительный вариант examples/rational.src (без гигантского @assert-литерала,
-    // но с самим макросом @assert) - структура маппинга: @main, рац. литерал, @while, @assert, :StrChar.
-    std::ofstream(testSrcFile) << "\\std(); @main():={\n"
+    // но с самим макросом @assert) - структура маппинга: @main, рац. литерал, @while, @assert, :std::string.
+    std::ofstream(testSrcFile) << "\\\\std(); @main():={\n"
                                   "    fact :Rational := 1\\1;\n"
                                   "    mult := 1;\n"
                                   "    @while( mult <= 1000 ) {\n"
@@ -118,7 +118,7 @@ TEST_F(TrustLspTest, HandleHover_CppReverseLinkForRationalExample) {
                                   "        mult += 1;\n"
                                   "    };\n"
                                   "    @assert( fact == 3\\4 );\n"
-                                  "    print(\"{}\", :StrChar(fact));\n"
+                                  "    print(\"{}\", :std::string(fact));\n"
                                   "}\n";
     openTrustFile();
 
@@ -355,9 +355,9 @@ TEST_F(TrustLspTest, HandleHover_ShowsDocumentation) {
 // S2: документация РЕЭКСПОРТИРОВАННОГО фасадом имени. Символ принадлежит владельцу (`\lib`),
 // но видим на сайте импорта фасада — hover обязан показать его док.
 TEST_F(TrustLspTest, HandleHover_FacadeReExportShowsDocumentation) {
-    std::ofstream(tmpDir + "/lib.src") << "\\lib;\n## док владельца\nreexported():Int32 := { @return 1; };\n";
-    std::ofstream(tmpDir + "/facade.src") << "\\facade {\n    \\lib(reexported);\n};\n";
-    std::ofstream(testSrcFile) << "\\facade(reexported);\nx := reexported();\n";
+    std::ofstream(tmpDir + "/lib.src") << "\\\\lib;\n## док владельца\nreexported():Int32 := { @return 1; };\n";
+    std::ofstream(tmpDir + "/facade.src") << "\\\\facade {\n    \\\\lib(reexported);\n};\n";
+    std::ofstream(testSrcFile) << "\\\\facade(reexported);\nx := reexported();\n";
     openTrustFile();
 
     std::string fileUri = "file://" + testSrcFile;
@@ -429,8 +429,8 @@ TEST_F(TrustLspTest, HandleHover_ShowsPragmaMacroDoc) {
 // S6: hover по ССЫЛКЕ показывает документ РАЗРЕШЁННОГО объявления (проекция семантики),
 // включая чужой модуль.
 TEST_F(TrustLspTest, HandleHover_ReferenceShowsResolvedDocumentation) {
-    std::ofstream(tmpDir + "/lib.src") << "\\lib;\n## doc imported\nlf():Int32 := { @return 1; };\n";
-    std::ofstream(testSrcFile) << "\\lib(lf);\ny := \\lib::lf();\n";
+    std::ofstream(tmpDir + "/lib.src") << "\\\\lib;\n## doc imported\nlf():Int32 := { @return 1; };\n";
+    std::ofstream(testSrcFile) << "\\\\lib(lf);\ny := \\\\lib::lf();\n";
     openTrustFile();
 
     std::string fileUri = "file://" + testSrcFile;

@@ -6,11 +6,11 @@
 # как `:Class` (группа типа фиксируется объявлением).
 
 //--- main.src
-\lib();
+\\lib();
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib {
+\\lib {
     :Pt ::= :Struct ...;
 };
 :Pt ::= :Class{ x:Int32 := _; };

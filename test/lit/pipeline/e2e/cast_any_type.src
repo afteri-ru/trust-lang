@@ -4,7 +4,7 @@
 
 # `~>` из ЛЮБОГО типа (не только `:Any`/`ptr`): значение (upcast) и ссылка (identity/upcast).
 # Результат сохраняет вид ссылки только у `ptr` (`T*`), у прочих источников — ЗНАЧЕНИЕ `T`.
-\std();
+\\std();
 :Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
 :Derived ::= :Base{ @[override@] f():Int32 := { return 2; }; };
 @main():Int32 := {

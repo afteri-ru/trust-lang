@@ -2,7 +2,7 @@
 
 > scope: include/semantic/verify
 > role: persistent-memory
-> last_reviewed: 2026-12-22
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -18,8 +18,7 @@
   `ptr<const Char>`/`ptr<const WChar>` считается скаляром (статический указатель) в `bodyIsScalarOnly`
   (`function_attrs`), иначе ручной `@[noexcept@]` отвергался бы у нативных override (`what()`).
 - **⚠ Модель исключений: `what()` = `@[reftype("ptr")@] Char^` (C++ `const char* what() const noexcept`):**
-  объявления в `exceptions.src`/`stdcpp/stdexcept.src`/`stdcpp/system_error.src` — `@[noexcept@] .what^()`;
-  `Error::message()` остаётся `StrChar`.
+  объявления в `stdcpp/exception.src`/`stdcpp/stdexcept.src`/`stdcpp/system_error.src` — `@[noexcept@] .what^()`;
 
 - **⚠ `NamingHook` — opt-in анализатор рекомендаций именования, НЕ включён по умолчанию:** гейт —
   feature-флаг `semantic::FlagKind::Naming` (`-Wnaming`); при выключенном флаге хук не входит в активный
@@ -132,7 +131,7 @@
 - **`@[format("printf", strIdx, firstToCheck)@]`** — индексы 1-based (GCC); `strIdx` по умолчанию 1,
   `firstToCheck` — `strIdx + 1` (формат-строка — ЛЮБОЙ аргумент объявления; по умолчанию следующий
   за ней). Разбор — единый `format_check::parse_format_decl_args` (используется `checkFormatArgs`);
-  `%s` ожидает `const char*`, StrChar-значение требует `.c_str()` (литерал допустим).
+  `%s` ожидает `const char*`, std::string-значение требует `.c_str()` (литерал допустим).
 - **⚠ trust-контракты:** `collectChildren()` их не отдают — ядро обрабатывает явно; severity `-Wsolver`
   действует только когда `--solver-mode` НЕ задан. В Pre имя самой функции — ошибка; в Post имя функции
   = возврат. **Защита от авто-вывода:** тип с trust-условиями не выводится автоматически — ошибка с

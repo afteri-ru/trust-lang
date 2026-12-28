@@ -3,7 +3,7 @@
 # Если метод не найден, а `_dot_` возвращает невызываемый тип — явная диагностика до кодогена.
 
 Obj ::= :Class{
-    _dot_(name:StrChar): Int32 := { return 7; };
+    _dot_(name:std::string): Int32 := { return 7; };
 };
 
 f(o:Obj):Int32 := {

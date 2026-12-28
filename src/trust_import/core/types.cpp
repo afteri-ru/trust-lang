@@ -1,6 +1,15 @@
 #include "trust_import/types.hpp"
 
+#include "types/names/storage_key.hpp"
+#include "types/names/type_names.hpp"
+#include "types/registry/builtin_core_builder.hpp"
+#include "types/registry/builtin_type_core.hpp"
+#include "types/type_id.hpp"
+#include "utils/string_interner.hpp"
+
+#include <cstdint>
 #include <string_view>
+#include <vector>
 
 namespace trust_import {
 namespace {
@@ -13,6 +22,31 @@ std::string_view trim(std::string_view text) {
         text.remove_suffix(1);
     }
     return text;
+}
+
+const trust::BuiltinTypeCore& builtinTypeCore() {
+    // trust-import работает вне компиляции: ядро интернирует имена в процессный пул явно.
+    static const trust::BuiltinTypeCore core = [] {
+        const trust::ManualInternerScope scope;
+        return trust::BuiltinCoreBuilder::build();
+    }();
+    return core;
+}
+
+/// Каноническое имя встроенного типа по ключу реестра: имя берётся из проекции владельца
+/// (`BuiltinTypeCore::typeNames`, порядок = registry_index; TypeId — identity-view реестра).
+std::optional<std::string> registryTypeName(std::string_view canonical_key) {
+    const trust::BuiltinTypeCore& core = builtinTypeCore();
+    const auto it = core.name_to_id.find(trust::exportedKeyOf(canonical_key));
+    if (it == core.name_to_id.end()) {
+        return std::nullopt;
+    }
+    const std::uint32_t index = trust::getRegistryIndex(it->second);
+    const std::vector<std::string_view> names = core.typeNames();
+    if (index == 0 || index > names.size()) {
+        return std::nullopt;
+    }
+    return std::string(names[index - 1]);
 }
 
 /// Канонические имена встроенных типов TrustLang — источник: include/types/names/type_names.hpp.
@@ -45,58 +79,19 @@ bool isNamedTrustType(std::string_view text) {
 }
 
 std::optional<std::string> scalarTrustType(std::string_view cpp_type) {
-    if (cpp_type == "void") {
-        return "Void";
-    }
-    if (cpp_type == "bool" || cpp_type == "_Bool") {
-        return "Bool";
-    }
-    if (cpp_type == "char") {
-        return "Char";
-    }
-    if (cpp_type == "signed char") {
-        return "Int8";
-    }
-    if (cpp_type == "unsigned char") {
-        return "UInt8";
-    }
-    if (cpp_type == "short" || cpp_type == "short int" || cpp_type == "signed short" || cpp_type == "signed short int") {
-        return "Int16";
-    }
-    if (cpp_type == "unsigned short" || cpp_type == "unsigned short int") {
-        return "UInt16";
-    }
-    if (cpp_type == "int" || cpp_type == "signed" || cpp_type == "signed int") {
-        return "Int32";
-    }
-    if (cpp_type == "unsigned" || cpp_type == "unsigned int") {
-        return "UInt32";
-    }
-    if (cpp_type == "long" || cpp_type == "long int" || cpp_type == "signed long" || cpp_type == "signed long int" || cpp_type == "long long" ||
-        cpp_type == "long long int" || cpp_type == "signed long long" || cpp_type == "signed long long int" || cpp_type == "__int128" ||
-        cpp_type == "__int128_t") {
-        return "Int64";
-    }
-    if (cpp_type == "unsigned long" || cpp_type == "unsigned long int" || cpp_type == "unsigned long long" || cpp_type == "unsigned long long int" ||
-        cpp_type == "std::size_t" || cpp_type == "size_t" || cpp_type == "unsigned __int128" || cpp_type == "__uint128_t") {
-        return "UInt64";
-    }
-    if (cpp_type == "float") {
-        return "Float32";
-    }
-    if (cpp_type == "double" || cpp_type == "long double") {
-        return "Float64";
-    }
-    if (cpp_type == "std::string" || cpp_type == "std::basic_string<char>") {
-        return "StrChar";
-    }
-    if (cpp_type == "std::wstring" || cpp_type == "std::basic_string<wchar_t>") {
-        return "StrWChar";
-    }
     std::string_view trimmed = trim(cpp_type);
-    for (const std::string_view keyword : {std::string_view("typename "), std::string_view("struct "), std::string_view("class "), std::string_view("enum ")}) {
-        if (trimmed.starts_with(keyword)) {
-            trimmed = trim(trimmed.substr(keyword.size()));
+    for (;;) {
+        bool stripped = false;
+        for (const std::string_view keyword :
+             {std::string_view("typename "), std::string_view("struct "), std::string_view("class "), std::string_view("enum ")}) {
+            if (trimmed.starts_with(keyword)) {
+                trimmed = trim(trimmed.substr(keyword.size()));
+                stripped = true;
+                break;
+            }
+        }
+        if (!stripped) {
+            break;
         }
     }
     if (trimmed.starts_with("volatile ") || trimmed.ends_with(" volatile")) {
@@ -104,6 +99,62 @@ std::optional<std::string> scalarTrustType(std::string_view cpp_type) {
     }
     while (trimmed.starts_with("::")) {
         trimmed.remove_prefix(2);
+    }
+    if (trimmed == "void") {
+        return registryTypeName(trust::type::Void);
+    }
+    if (trimmed == "bool" || trimmed == "_Bool") {
+        return registryTypeName(trust::type::Bool);
+    }
+    if (trimmed == "char") {
+        return registryTypeName(trust::type::Char);
+    }
+    if (trimmed == "signed char") {
+        return registryTypeName(trust::type::Int8);
+    }
+    if (trimmed == "unsigned char") {
+        return registryTypeName(trust::type::UInt8);
+    }
+    if (trimmed == "short" || trimmed == "short int" || trimmed == "signed short" || trimmed == "signed short int") {
+        return registryTypeName(trust::type::Int16);
+    }
+    if (trimmed == "unsigned short" || trimmed == "unsigned short int") {
+        return registryTypeName(trust::type::UInt16);
+    }
+    if (trimmed == "int" || trimmed == "signed" || trimmed == "signed int") {
+        return registryTypeName(trust::type::Int32);
+    }
+    if (trimmed == "unsigned" || trimmed == "unsigned int") {
+        return registryTypeName(trust::type::UInt32);
+    }
+    if (trimmed == "long" || trimmed == "long int" || trimmed == "signed long" || trimmed == "signed long int" || trimmed == "long long" ||
+        trimmed == "long long int" || trimmed == "signed long long" || trimmed == "signed long long int" || trimmed == "__int128" || trimmed == "__int128_t") {
+        return registryTypeName(trust::type::Int64);
+    }
+    if (trimmed == "unsigned long" || trimmed == "unsigned long int" || trimmed == "unsigned long long" || trimmed == "unsigned long long int" ||
+        trimmed == "std::size_t" || trimmed == "size_t" || trimmed == "unsigned __int128" || trimmed == "__uint128_t") {
+        return registryTypeName(trust::type::UInt64);
+    }
+    if (trimmed == "float") {
+        return registryTypeName(trust::type::Float32);
+    }
+    if (trimmed == "double" || trimmed == "long double") {
+        return registryTypeName(trust::type::Float64);
+    }
+    if (trimmed == "std::string" || trimmed == "std::basic_string<char>") {
+        return registryTypeName(trust::type::String);
+    }
+    if (trimmed == "std::wstring" || trimmed == "std::basic_string<wchar_t>") {
+        return registryTypeName(trust::type::WString);
+    }
+    if (trimmed == "std::u8string" || trimmed == "std::basic_string<char8_t>") {
+        return registryTypeName(trust::type::U8String);
+    }
+    if (trimmed == "std::u16string" || trimmed == "std::basic_string<char16_t>") {
+        return registryTypeName(trust::type::U16String);
+    }
+    if (trimmed == "std::u32string" || trimmed == "std::basic_string<char32_t>") {
+        return registryTypeName(trust::type::U32String);
     }
     if (isNamedTrustType(trimmed)) {
         return std::string(trimmed);

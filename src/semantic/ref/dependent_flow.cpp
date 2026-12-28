@@ -18,6 +18,7 @@
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_pool.hpp"
 #include "semantic/diag.hpp"
+#include "semantic/core/type_predicates.hpp"
 #include "session/context.hpp"
 #include "types/registry/dependent_type.hpp"
 #include "types/registry/reference_contract_of.hpp"
@@ -51,6 +52,32 @@ using flow::FlowBlock;
     }
     const std::optional<ReferenceContract> contract = resolveReferenceContract(id, ctx.readTypes(), ctx.types().annotations());
     return contract.has_value() && (contract->isManaged() || contract->guard != RefGuardKind::kNone);
+}
+
+/// Одинаковая сигнатура ПАРАМЕТРОВ двух методов (return-тип игнорируется: const/non-const
+/// перегрузки пары различаются именно возвращаемым cv-квалифицированным типом).
+[[nodiscard]] bool sameParamSignature(const TypeReadModel& reg, TypeId a, TypeId b) {
+    const auto* fa = reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(a));
+    const auto* fb = reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(b));
+    if (fa == nullptr || fb == nullptr) {
+        return false;
+    }
+    const auto sameType = [&](TypeId x, TypeId y) {
+        if (x == y) {
+            return true;
+        }
+        return x != INVALID_TYPE_ID && y != INVALID_TYPE_ID && reg.store().desugaredTypeId(x) == reg.store().desugaredTypeId(y);
+    };
+    if (fa->paramTypes.size() != fb->paramTypes.size() || fa->paramPackPosition != fb->paramPackPosition || !sameType(fa->variadicType, fb->variadicType) ||
+        !sameType(fa->paramPackType, fb->paramPackType)) {
+        return false;
+    }
+    for (std::size_t i = 0; i < fa->paramTypes.size(); ++i) {
+        if (!sameType(fa->paramTypes[i], fb->paramTypes[i])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /// Регион времени жизни (порядок: scope < thread < program).
@@ -234,9 +261,11 @@ class Analyzer {
     /// Регион источника: локальная переменная (Scope) vs module-level (Program).
     [[nodiscard]] bool sourceIsLocalPlace(const AstNodeBase* source) const;
     [[nodiscard]] bool sourceIsMutableGlobal(const AstNodeBase* source) const;
-    /// true — вызов метода `obj.m(...)` является const-вызовом (не мутирует получателя).
-    /// Константность берётся из таблицы методов получателя (имя может не нести `^` в вызове).
-    [[nodiscard]] bool callIsConst(const Binary& memberAccess) const;
+    /// true — вызов метода `obj.m(...)` мутирует получателя: не-const вызов БЕЗ аналогичного
+    /// const-метода (то же имя и сигнатура параметров). Пара const/non-const (напр. `data^()`/
+    /// `data()`) источник НЕ мутирует — не-const форма лишь даёт изменяемый доступ.
+    [[nodiscard]] bool callMutatesReceiver(const Binary& memberAccess, const CallExpr& call) const;
+    [[nodiscard]] bool hasAnalogousConstMethod(const Binary& memberAccess, std::string_view name) const;
     [[nodiscard]] bool isViewPlace(const FnScan& fs, const AstNodeBase* decl) const;
     [[nodiscard]] static std::string normalizeMethodName(std::string_view name);
     [[nodiscard]] Region regionOfVar(const VarDecl& var) const;
@@ -300,7 +329,7 @@ class Analyzer {
                          bareLocalName(requiredText(*view)), source);
         }
     }
-    /// Возврат ВЫРАЖЕНИЯ-представления (без промежуточного места), напр. `return strSpanOf(local)`.
+    /// Возврат ВЫРАЖЕНИЯ-представления (без промежуточного места), напр. `return :std::string_view(local)`.
     void reportEscapeReturnedExpr(const AstNodeBase* site, const std::string& source) const {
         if (markReported(site, DiagId::DependentEscape, nullptr)) {
             m_ctx.report(site->range(), DiagId::DependentEscape, "derived view escapes its scope (returned); source '{}'", source);
@@ -502,7 +531,7 @@ bool Analyzer::isViewExpr(const AstNodeBase* expr, const FnScan& fs) const {
         return true;
     }
     if (expr->kind() == ParserToken::Kind::ArrayAccess) {
-        // Срез Array/Str `a[i..j]` → невладеющий SeqView (если тип результата не материализован).
+        // Срез Array/строка `a[i..j]` → невладеющий std::span (если тип результата не материализован).
         const auto& binary = *expr->as<Binary>();
         const AstNodeBase* index = !binary.m_indices.empty() ? binary.m_indices.front().get() : binary.m_right.get();
         if (index != nullptr && index->kind() == ParserToken::Kind::RangeExpr) {
@@ -514,30 +543,56 @@ bool Analyzer::isViewExpr(const AstNodeBase* expr, const FnScan& fs) const {
     return false;
 }
 
-bool Analyzer::callIsConst(const Binary& memberAccess) const {
-    // Явный признак const-вызова на самом узле (`obj.method^()`) — attr::Const.
-    if (memberAccess.m_right && memberAccess.m_right->kind() == ParserToken::Kind::CallExpr) {
-        const auto& call = *memberAccess.m_right->as<CallExpr>();
-        if (call.has_attr(m_attrs, attr::Const)) {
-            return true;
+bool Analyzer::hasAnalogousConstMethod(const Binary& memberAccess, std::string_view name) const {
+    const TypeId receiver = receiverTypeOf(memberAccess);
+    if (receiver == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeReadModel reg = m_ctx.readTypes();
+    const auto nonConst = reg.methods().findMethodInfo(receiver, trustMethodKey(std::string(name), /*isConst=*/false));
+    const auto constRef = reg.methods().findMethodInfo(receiver, trustMethodKey(std::string(name), /*isConst=*/true));
+    if (!nonConst.has_value() || nonConst->key.isConst || !constRef.has_value() || !constRef->key.isConst) {
+        return false;
+    }
+    for (const CallableOverload& nc : nonConst->entries) {
+        for (const CallableOverload& c : constRef->entries) {
+            if (sameParamSignature(reg, nc.signature, c.signature)) {
+                return true;
+            }
         }
-        if (!call.m_callee) {
-            return false;
-        }
-        const std::string name(requiredText(*call.m_callee));
-        if (name.find('^') != std::string::npos) {
-            return true;
-        }
-        // Объявленный const-метод вызывается обычным именем (без `^`): константность берём из
-        // таблицы методов ПОЛУЧАТЕЛЯ (тип получателя материализован семантикой).
-        const TypeId receiver = receiverTypeOf(memberAccess);
-        if (receiver == INVALID_TYPE_ID) {
-            return false; // тип получателя неизвестен — консервативно считаем вызов мутацией
-        }
-        const auto ref = m_ctx.readTypes().methods().findMethodInfo(receiver, name);
-        return ref.has_value() && ref->key.isConst;
     }
     return false;
+}
+
+bool Analyzer::callMutatesReceiver(const Binary& memberAccess, const CallExpr& call) const {
+    // Явный признак const-вызова на самом узле (`obj.method^()`).
+    if (call.has_attr(m_attrs, attr::Const)) {
+        return false;
+    }
+    if (!call.m_callee) {
+        return false;
+    }
+    const std::string rawName(requiredText(*call.m_callee));
+    if (rawName.find('^') != std::string::npos) {
+        return false;
+    }
+    // Объявленный const-метод вызывается обычным именем (без `^`): константность берём из
+    // таблицы методов ПОЛУЧАТЕЛЯ (тип получателя материализован семантикой).
+    if (memberAccess.m_left != nullptr && isConstReceiver(ast::materializedValueType(*memberAccess.m_left))) {
+        return false; // const-получатель не мутируется (выбор const-перегрузки — см. method_call_typer)
+    }
+    const TypeId receiver = receiverTypeOf(memberAccess);
+    if (receiver == INVALID_TYPE_ID) {
+        return true; // тип получателя неизвестен — консервативно считаем вызов мутацией
+    }
+    const std::string name(rawName.front() == '.' ? rawName.substr(1) : rawName);
+    const auto ref = m_ctx.readTypes().methods().findMethodInfo(receiver, name);
+    if (ref.has_value() && ref->key.isConst) {
+        return false;
+    }
+    // Не-const метод с аналогичным const-методом (const/non-const пара, напр. `data() const` и
+    // `data()`) — не мутация источника: изменяемый доступ контролируется @[dependent@]-view.
+    return !hasAnalogousConstMethod(memberAccess, name);
 }
 
 bool Analyzer::isViewPlace(const FnScan& fs, const AstNodeBase* decl) const {
@@ -991,8 +1046,7 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
         const auto& b = *node->as<Binary>();
         if (b.m_right && b.m_right->kind() == ParserToken::Kind::CallExpr) {
             const auto& call = *b.m_right->as<CallExpr>();
-            const bool isConst = callIsConst(b);
-            if (!isConst) {
+            if (callMutatesReceiver(b, call)) {
                 if (const AstNodeBase* receiver = flow::placeRoot(b.m_left.get())) {
                     fs.callReceiver[b.m_right.get()] = FnScan::CallReceiver{receiver, methodCallIsRelease(b, call)};
                     const TypeReadModel reg = m_ctx.readTypes();
@@ -1056,7 +1110,7 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
             if (view != nullptr && fs.byPlace.count(view) != 0) {
                 fs.returnView[&jump] = view;
             } else if (isViewExpr(jump.m_value.get(), fs)) {
-                // Возврат ВЫРАЖЕНИЯ-представления (`return strSpanOf(s)`, `return s.chars()`):
+                // Возврат ВЫРАЖЕНИЯ-представления (`return :std::string_view(s)`, `return s.chars()`):
                 // побег — только от локального источника; глобальный источник допустим, пока он
                 // неизменяем (const-binding/`@[comptime@]`), иначе — явная диагностика.
                 auto& localSources = fs.returnDependent[jump.m_value.get()];
@@ -1369,7 +1423,7 @@ void Analyzer::analyzeFunction(const FuncDecl& fn, const ControlFlowGraph& cfg) 
             }
         }
     }
-    // Возврат ВЫРАЖЕНИЯ-представления (`return strSpanOf(local)`) не создаёт инстанс-место,
+    // Возврат ВЫРАЖЕНИЯ-представления (`return :std::string_view(local)`) не создаёт инстанс-место,
     // поэтому обрабатывается ДО dataflow (как побег лямбды). Порядок — по диапазонам ([determinism.reproducibility]).
     const auto reportReturnSites = [&](const std::map<const AstNodeBase*, std::vector<const AstNodeBase*>>& sites, bool mutableGlobal) {
         if (sites.empty()) {

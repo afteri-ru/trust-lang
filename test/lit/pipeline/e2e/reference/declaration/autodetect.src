@@ -9,7 +9,7 @@
 #   `&! u := 10` → std::unique_ptr<T>;
 #   `&? w := &? x` → std::weak_ptr<...> (weak из shared через оператор `&?`).
 
-\std();
+\\std();
 @main():Int32 := {
     &* x := 5;
     &! u := 10;

@@ -4,12 +4,12 @@
 # RUN: %run-if-full '$TD/p > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# I-014: ЕДИНЫЙ безопасный перебор built-in `:Vector` через `trust::TIterator` (`begin(v)`), тот же
+# I-014: ЕДИНЫЙ безопасный перебор built-in `:std::vector` через `Iterator<Int32,2,0>` (`begin(v)`), тот же
 # механизм, что у native-контейнеров (без второго способа обхода, [fact.owner]/§4). break/continue/пустая последовательность.
-\std();
+\\std();
 @main():Int32 := {
-    v := [1, 2, 3, 4,];
-    it := IterRandomAccess(v);
+    v : std::vector<Int32> := [1, 2, 3, 4,];
+    it := Iterator(v);
     s := 0;
     while (it) {
         x := *it;
@@ -18,14 +18,14 @@
         if (x > 3) { break; };
         s += x;
     };
-    empty : Vector<Int32> := :Vector<Int32>();
-    eit := IterRandomAccess(empty);
+    empty : std::vector<Int32> := :std::vector<Int32>();
+    eit := Iterator(empty);
     n := 0;
     while (eit) { n += 1; ++eit; };
     @print("s={} empty={}\n", s, n);
     return 0;
 };
-# GEN: trust::TIterator<
+# GEN: trust::IteratorCore<
 # CHECK: s=5 empty=0
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -6,7 +6,7 @@
 
 # РЕАЛЬНОЕ использование СВОБОДНЫХ операторов в TrustLang-выражениях: все сравнения
 # резолвятся анализатором в dunder-наборы и эмитятся как top-level operator<sym>.
-\std();
+\\std();
 :Val ::= :Class{ v: Int32 := _; };
 _eq_(a: Val, b: Val): Bool := { return true; };
 _ne_(a: Val, b: Val): Bool := { return false; };

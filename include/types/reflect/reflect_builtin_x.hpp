@@ -35,11 +35,11 @@
        "otherwise the type name"))                                                                                                                          \
     X(Annotations, "annotations_of", ReflectArgKind::kEntity, ("Attribute names attached to a reflected entity, in attachment order"))                      \
     X(Annotation, "annotation_of", ReflectArgKind::kEntityAndString,                                                                                        \
-      ("Arguments of one attribute of a reflected entity: annotation_of(entity, \"name\") -> Array<StrChar> (absent attribute is an error)"))               \
+      ("Arguments of one attribute of a reflected entity: annotation_of(entity, \"name\") -> Array<std::string> (absent attribute is an error)"))           \
     X(HasAnnotation, "has_annotation", ReflectArgKind::kEntityAndString,                                                                                    \
       ("Whether a reflected entity has the named attribute: has_annotation(entity, \"name\") -> Bool"))                                                     \
     X(AccessOf, "access_of", ReflectArgKind::kEntity,                                                                                                       \
-      ("Visibility of a record field: access_of(member_of(:T, \"field\")) -> StrChar (\"public\"/\"protected\"/\"private\")"))                              \
+      ("Visibility of a record field: access_of(member_of(:T, \"field\")) -> std::string (\"public\"/\"protected\"/\"private\")"))                          \
     X(IsAlternative, "is_alternative", ReflectArgKind::kEntity,                                                                                             \
       ("Whether a member is a value alternative of a variant (payload/bare), rather than a constant member"))                                               \
     X(ValueOf, "value_of", ReflectArgKind::kEntity, ("Value (Int64) of an enumerator member"))                                                              \

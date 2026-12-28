@@ -5,7 +5,7 @@
 
 # verify(cond) при -Wassert: провал печатает `file:line: <выражение>` и завершает процесс.
 
-\std();
+\\std();
 @[export("chk")@]
 chk():Void := {
     verify( 1 == 0 );

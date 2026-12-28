@@ -8,5 +8,5 @@
 # ERR: undefined name 'g' in alias target
 
 //--- alias_target_not_imported.src
-\alias_target_not_imported;
+\\alias_target_not_imported;
 f :- g;

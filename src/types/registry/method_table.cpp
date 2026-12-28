@@ -165,13 +165,13 @@ std::vector<CallableOverload> MethodTable::projectOverloadsFor(TypeId objectType
     return entries;
 }
 
-void MethodTable::addBuiltinMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params, DeclId decl) {
+void MethodTable::addBuiltinMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params, DeclId decl, bool isVirtual) {
     // Дескрипторы встроенных типов живут в иммутабельном ядре (BuiltinTypeCore): метод,
     // объявленный `.src`-реализацией (`=`-тело), складывается в per-instance overlay.
     const TypeId canonical = m_store.desugaredTypeId(type);
     EXPECT(m_store.isBuiltinType(canonical) && "addBuiltinMethod: methods are only allowed on built-in types");
     TypeDescriptor& desc = m_builtinMethods[canonical];
-    CallableOverload record{funcType, std::move(params), decl, Visibility::Public, /*isVirtual=*/false, /*isFinal=*/false};
+    CallableOverload record{funcType, std::move(params), decl, Visibility::Public, isVirtual, /*isFinal=*/false};
     registerMethodIntoDescriptor(desc, std::move(key), /*isNative=*/false, std::move(record), /*aliases=*/{}, m_identity, m_store, m_callables);
 }
 
@@ -437,7 +437,7 @@ std::optional<MethodRef> MethodTable::findStaticMethodInfo(TypeId type, std::str
         }
     }
     // Статические члены инстанса встроенного шаблона/контейнера объявлены у абстрактного владельца
-    // (`:Str`, `:Vector`, …): собственный дескриптор + builtin-overlay владельца.
+    // (`:std::basic_string`, `:Vector`, …): собственный дескриптор + builtin-overlay владельца.
     const TypeId owner = memberOwnerBuiltinOf(m_store, canonical);
     if (owner != INVALID_TYPE_ID && owner != canonical) {
         if (const TypeDescriptor* desc = m_store.descriptorOf(owner); desc != nullptr) {

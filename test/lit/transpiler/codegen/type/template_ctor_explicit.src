@@ -5,7 +5,7 @@
 # `:vector<Int32>(...)` (нативный шаблон; `:vector` — алиас builtin `:Vector`, `.src`, [naming.generic-vs-concrete]).
 # Новое правило `tmpl_ctor` в позиции значения (RHS `:=`); обычные сравнения не затронуты.
 
-\std();
+\\std();
 \\stdcpp\vector();
 
 <T> :Box ::= :Class{

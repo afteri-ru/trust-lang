@@ -1,16 +1,16 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Проверка объявления переменных с явными строковыми типами
-# StrChar/String (узкая) ← "…"; StrWChar (широкая) ← L"…" (собственный литерал семейства).
-\std();
-a:StrChar := "hello";
-# CHECK: trust::TString<char, std::allocator<char>> a = "hello";
+# std::string/std::string (узкая) ← "…"; std::wstring (широкая) ← L"…" (собственный литерал семейства).
+\\std();
+a:std::string := "hello";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> a = "hello";
 
-b:String := "world";
-# CHECK-NEXT: trust::TString<char, std::allocator<char>> b = "world";
+b:std::string := "world";
+# CHECK-NEXT: std::basic_string<char, std::char_traits<char>, std::allocator<char>> b = "world";
 
-c:StrWChar := L"wide";
-# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> c = L"wide";
+c:std::wstring := L"wide";
+# CHECK-NEXT: std::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t>> c = L"wide";
 
 # Дополнительно: Any (обобщённый тип); значение конструируется носителем с ТОЧНЫМ trust-тегом
 # (литерал 42 → Int8, тег включает inferred-квалификатор).

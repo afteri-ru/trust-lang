@@ -3,7 +3,7 @@
 # Проверка codegen оператора `[]=` (APPEND): правило `X []= v` = `X.push_back(v)`.
 # Словарь (безымянный append → push_back("", Any{...})) и строки (append).
 
-\std();
+\\std();
 @main() := {
     d := (1, two=2,);
     # CHECK: trust::Dict d = trust::Dict
@@ -11,13 +11,13 @@
     # CHECK: d.push_back
     # CHECK: int16_t(999)
     d []= "x";
-    # CHECK: trust::TString<char, std::allocator<char>>("x")
+    # CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>>("x")
     s := "abc";
-    # CHECK: trust::TString<char, std::allocator<char>> s = "abc";
+    # CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> s = "abc";
     s []= "d";
     # CHECK: (s).append("d");
     w := L"def";
-    # CHECK: trust::TString<wchar_t, std::allocator<wchar_t>> w = L"def";
+    # CHECK: std::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t>> w = L"def";
     w []= L"g";
     # CHECK: (w).append(L"g");
     return 0;

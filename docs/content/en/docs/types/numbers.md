@@ -15,8 +15,8 @@ During type inference an integer literal gets the smallest signed type that fits
 The literal type can be set by an explicit annotation `literal :Type` (for example `1 :Bool`, `255 :Int16`) —
 an out-of-range value is a compilation error.
 
-For interoperability with native C++ code the integer types have unsigned synonyms
-(`:Byte`, `:Word`, `:DWord`, `:UInt16`/`:UInt32`/`:UInt64`, ...), used when calling
+For interoperability with native C++ code the integer types have unsigned types
+(`:UInt8`, `:UInt16`, `:UInt32`, `:UInt64`; second names `:Byte`, `:Word`, `:DWord`, `:DDWord`), used when calling
 [native functions](native/). In arithmetic, signed types are preferable — this avoids
 the classic problems of unsigned arithmetic (for example subtraction producing a huge "negative"
 value).
@@ -43,13 +43,20 @@ Floating-point types match their bit width: `:Float16`, `:Float32`, `:Float64` (
 Exponential notation allows both a fractional and an integer mantissa: `1.5e-3`, `1e-12`, `2E+3`
 (`:Float64`).
 
+## Complex numbers {#complex}
+
+Complex numbers are the built-in template `std::complex<T>` (canonical C++ name, full C++ ABI:
+`std::complex<float>`/`std::complex<double>`): `std::complex<Float32>`/`std::complex<Float64>` (second names
+`:Complex32`/`:Complex64`); loaded by `\\stdcpp\complex();` (part of `\\std();`).
+Methods: `real()`, `imag()`, `norm()`, `conj()`.
+
 ## Long and rational numbers with arbitrary precision {#rational}
 
 For arbitrary-precision computation, long integers `:BigInteger` and **rational** `:Rational` numbers are used.
-Rational numbers are fractions \( \frac{m}{n} \), where the numerator *m* is an integer and the denominator *n* is a natural number (greater than zero).
+Rational numbers are fractions \( \\frac{m}{n} \), where the numerator *m* is an integer and the denominator *n* is a natural number (greater than zero).
 
 The fraction separator is the backslash: `1\1` — one, `-55\3` — the fraction
-\( \frac{-55}{3} \). Rational arithmetic is built on `:BigInteger` (GMP) and does not lose precision;
+\( \\frac{-55}{3} \). Rational arithmetic is built on `:BigInteger` (GMP) and does not lose precision;
 mixing with floating-point numbers requires explicit conversion.
 
 ### Displaying long numbers {#bigint-display}

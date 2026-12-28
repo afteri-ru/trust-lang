@@ -8,9 +8,9 @@
 
 # P-08/I-06: --emit-public-header собирает публичный каталог заголовков; C++-потребитель
 # компилируется одним -I<dir> (без приватного .trust layout).
-\std();
+\\std();
 @[export("demo::hello")@]
-hello():StrChar := { return "hello"; };
+hello():std::string := { return "hello"; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

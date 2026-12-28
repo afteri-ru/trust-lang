@@ -2,7 +2,7 @@
 #
 # Целевой const (bit 26 identity, `@[reftype(kind)@] T^`): квалификатор кладётся НА ЦЕЛЬ (базу pointee),
 # единообразно для всех видов ссылок: `const T&`/`const T*`/`Shared<const T>` (const ВНУТРИ обёртки).
-\std();
+\\std();
 
 rf(x: @[reftype("ref")@] Int32^): UInt64 := { return 0; };
 pt(x: @[reftype("ptr")@] Int32^): UInt64 := { return 0; };

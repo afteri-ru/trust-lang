@@ -27,7 +27,7 @@ namespace trust {
 
 /// Абстрактный builtin `Optional` (арность 1). INVALID — тип не зарегистрирован (ошибка загрузки ядра).
 [[nodiscard]] inline TypeId optionalBaseType(const TypeReadModel& reg) noexcept {
-    const std::optional<TypeId> id = reg.findType(type_category::Optional);
+    const std::optional<TypeId> id = reg.findType(type::Optional);
     return id.value_or(INVALID_TYPE_ID);
 }
 
@@ -66,7 +66,7 @@ namespace trust {
 // вмещающий значение (Int8/16/32/64); 0 и 1 → Int8 (цифры НЕ выводятся как Bool; Bool —
 // только явная аннотация `0 :Bool`); сверхразрядный (модуль > INT64_MAX) → BigInteger.
 // FloatLiteral → Float64 (наибольший поддерживаемый).
-// StrChar ("…", узкая строка) → StrChar; StrWChar ('…', широкая строка) → StrWChar.
+// В строковом литерале "…" (узкая строка) → std::string; L"…" (широкая строка) → std::wstring.
 // Прочие/неизвестные → INVALID_TYPE_ID.
 inline TypeId literalType(const Literal& lit, const TypeReadModel& reg) {
     // Частичный предикат: только литеральные kinds; прочие - INVALID_TYPE_ID (осознанно).
@@ -78,23 +78,23 @@ inline TypeId literalType(const Literal& lit, const TypeReadModel& reg) {
     case ParserToken::Kind::FloatLiteral:
         return reg.getType(type::Float64);
     case ParserToken::Kind::StrChar:
-        // Строка в двойных кавычках "…" (STRCHAR) - узкая → StrChar.
-        return reg.getType(type::StrChar);
+        // Строка в двойных кавычках "…" (STRCHAR) - узкая → std::string.
+        return reg.getType(type::String);
     case ParserToken::Kind::StrChar8:
-        // u8"…" (STRCHAR8) → StrChar8.
-        return reg.getType(type::StrChar8);
+        // u8"…" (STRCHAR8) → std::u8string.
+        return reg.getType(type::U8String);
     case ParserToken::Kind::StrChar16:
-        // u"…" (STRCHAR16) → StrChar16.
-        return reg.getType(type::StrChar16);
+        // u"…" (STRCHAR16) → std::u16string.
+        return reg.getType(type::U16String);
     case ParserToken::Kind::StrChar32:
-        // U"…" (STRCHAR32) → StrChar32.
-        return reg.getType(type::StrChar32);
+        // U"…" (STRCHAR32) → std::u32string.
+        return reg.getType(type::U32String);
     case ParserToken::Kind::StrWChar:
-        // Широкая строка L"…" (STRWCHAR) → StrWChar.
-        return reg.getType(type::StrWChar);
+        // Широкая строка L"…" (STRWCHAR) → std::wstring.
+        return reg.getType(type::WString);
     case ParserToken::Kind::StrTChar:
-        // Строка в одинарных кавычках '…' (STRTCHAR) → выбираемое семейство StrTChar.
-        return reg.getType(type::StrTChar);
+        // Строка в одинарных кавычках '…' (STRTCHAR) → канонический инстанс `std::basic_string<TChar>`.
+        return reg.store().tcharStringType();
     case ParserToken::Kind::RationalLiteral:
         // Рациональный литерал `num\den` (отдельная лексема RATIONAL) → Rational.
         return reg.getType(type::Rational);

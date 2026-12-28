@@ -6,11 +6,11 @@
 
 # Утилита `allocate_shared(a, value)` (C++-паритет `std::allocate_shared`): пользовательский
 # аллокатор при создании shared; аллокатор не входит в тип ссылки.
-\std();
-\mem_alloc();
+\\std();
+\\mem_alloc();
 @main():Int32 := {
-    a : allocator<Int32> := :allocator<Int32>();
-    s := :allocate_shared<:Int32,:allocator<Int32>>(a, 7);
+    a : std::allocator<Int32> := :std::allocator<Int32>();
+    s := :allocate_shared<:Int32,:std::allocator<Int32>>(a, 7);
     @print("v={}\n", *s);
     return 0;
 }

@@ -5,7 +5,7 @@
 # [call.single-entity-and-axes]: синтетический sum-метод (`count`) имеет синтетическую идентичность DeclId (без AST-узла)
 # и проецируется кодогеном по `CallSelection`/`DeclCppFacts` — включая явную instance-форму
 # `Color::count(c)` (без разбора строки callee и без поиска в MethodTable).
-\std();
+\\std();
 
 Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 

@@ -3,7 +3,7 @@
 #
 # Полнота type-match (положительные формы): закрытая trust-иерархия покрыта без default;
 # `:Any`-образец — catch-all для номинальной проверки (в т.ч. для не-`:Any` scrutinee).
-\std();
+\\std();
 
 :Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
 :Derived ::= :Base{ };

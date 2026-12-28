@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Optional-параметр: тип параметра — std::optional<T>; значение T конвертируется при вызове.
-\std();
+# std::optional-параметр: тип параметра — std::optional<T>; значение T конвертируется при вызове.
+\\std();
 
 f(a? : Int32): Int32 := { return 0; };
 
@@ -9,7 +9,7 @@ f(a? : Int32): Int32 := { return 0; };
 g(@[optional@] b : Int32): Int32 := { return 0; };
 
 @main():Int32 := {
-    o : Optional<Int32> := 5;
+    o : std::optional<Int32> := 5;
     x : Int32 := f(5);
     y : Int32 := f(o);
     z : Int32 := g(5);

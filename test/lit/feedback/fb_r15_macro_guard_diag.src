@@ -5,7 +5,7 @@
 #
 # Обратная связь (R15): диагностика потенциального пересечения макросов `@[include]` с
 # trust-идентификаторами — Warning по умолчанию, `=error` (fail-closed) и `=ignore` (подавление).
-\std();
+\\std();
 
 @[include("macro_guard_fb.hpp")@]
 LegacyThing ::- %legacy::Thing { };

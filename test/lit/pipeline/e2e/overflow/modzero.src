@@ -4,10 +4,10 @@
 # RUN: %run-if-full '$TD/modzero > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Целочисленный остаток на ноль (UB) -> trust::Error, ловится {| ... |}.
+# Целочисленный остаток на ноль (UB) -> std::domain_error, ловится {| ... |}.
 # Проверка % обязательна так же, как для //: это не wrap-арифметика.
 
-\std();
+\\std();
 @[export("chk")@]
 chk():Void := {
     a:Int32 := 10;

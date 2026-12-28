@@ -2,9 +2,9 @@
 #
 # `[]=` строки: значение другого семейства — ошибка (неявных конверсий нет).
 
-\std();
+\\std();
 @main() := {
-    s8 : StrChar8 := u8"abc";
+    s8 : std::u8string := u8"abc";
     s8 []= u"def";
 }
 # CHECK: error: append '[]=' to a string container requires a value of the same string family

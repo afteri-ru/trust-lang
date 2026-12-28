@@ -1,11 +1,11 @@
 \\builtin\range;
 # builtin/range.src - implementation module of the built-in Range<Elem>.
-# `Range<Elem>` — абстрактный native-ШАБЛОН (как `Vector`/`Array`): C++-имя шаблона (`trust::Range`)
+# `Range<Elem>` — абстрактный native-ШАБЛОН (как `std::vector`/`std::array`): C++-имя шаблона (`trust::Range`)
 # и include задаёт `.src`; элемент `Elem` — именованный параметр с ГРАНИЦЕЙ «только арифметические
 # типы» (`Elem:Arithmetics`), проверяемой общим путём резолвера.
 
-# `:Vector` (C++ std::vector) нужен для типизированных возвратов `toVector/toArray/toList`.
-\\builtin\vector();
+# `std::vector` нужен для типизированных возвратов `toVector/toArray/toList`.
+\\stdcpp\vector();
 @[container@]
 @[include("@stdlib/builtin/range.hpp")@]
 <Elem:Arithmetics> Range = %trust::Range<Elem> {
@@ -22,9 +22,9 @@
     .at^(i: UInt64): Elem := %at ...;
     .contains^(v: Elem): Bool := %contains ...;
     # Материализация: C++ `std::vector<Elem>` (единый тип для toVector/toArray/toList).
-    .toVector^(): Vector<:Elem> := %toVector ...;
-    .toArray^(): Vector<:Elem> := %toArray ...;
-    .toList^(): Vector<:Elem> := %toList ...;
+    .toVector^(): std::vector<:Elem> := %toVector ...;
+    .toArray^(): std::vector<:Elem> := %toArray ...;
+    .toList^(): std::vector<:Elem> := %toList ...;
     .toDict^(): Dict := %toDict ...;
     # Обратный диапазон — тот же элементный тип.
     .reversed^(): Range<:Elem> := %reversed ...;

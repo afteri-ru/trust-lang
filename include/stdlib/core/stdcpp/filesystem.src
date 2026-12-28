@@ -1,11 +1,22 @@
 \\stdcpp\filesystem;
-# Модуль имени C++-заголовка `<filesystem>` (C++17): тип `std::filesystem::path` и операции над путями/ФС.
+# Модуль имени C++-заголовка `<filesystem>` (C++17): тип `std::filesystem::path`, `std::filesystem::filesystem_error`
+# и операции над путями/ФС.
 # `string()`/`generic_string()` возвращают `std::string` — модуль грузит `\\stdcpp\string();`.
 \\stdcpp\string();
+\\stdcpp\system_error();
 
-@[include("<filesystem>", "c++17")@]
+@[include("@stdlib/builtin/filesystem.hpp")@]
 std:: {
-    filesystem::path ::- %std::filesystem::path {
+    # `std::filesystem::filesystem_error` — стандартное исключение файловых операций (наследник std::system_error).
+    filesystem::filesystem_error ::- @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_,
+        "c++11", ``%trust::FilesystemError``,
+        "c++14", ``%trust::FilesystemError``,
+        _, ``%std::filesystem::filesystem_error``), :std::system_error {
+    };
+    filesystem::path ::- @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_,
+        "c++11", ``%trust::Path``,
+        "c++14", ``%trust::Path``,
+        _, ``%std::filesystem::path``) {
         # Разбор пути (возвращают `path`).
         .filename(): filesystem::path := ...;
         .stem(): filesystem::path := ...;
@@ -36,25 +47,25 @@ std:: {
 };
 
 # Свободные операции `<filesystem>` — в namespace-блоке `std::filesystem` (trust-имя = C++-имя).
-@[include("<filesystem>", "c++17")@]
+@[include("@stdlib/builtin/filesystem.hpp")@]
 std::filesystem:: {
-    exists(p: @[reftype("ref")@] path^): Bool := %std::filesystem::exists ...;
-    is_directory(p: @[reftype("ref")@] path^): Bool := %std::filesystem::is_directory ...;
-    is_regular_file(p: @[reftype("ref")@] path^): Bool := %std::filesystem::is_regular_file ...;
-    is_symlink(p: @[reftype("ref")@] path^): Bool := %std::filesystem::is_symlink ...;
-    equivalent(a: @[reftype("ref")@] path^, b: @[reftype("ref")@] path^): Bool := %std::filesystem::equivalent ...;
-    create_directory(p: @[reftype("ref")@] path^): Bool := %std::filesystem::create_directory ...;
-    create_directories(p: @[reftype("ref")@] path^): Bool := %std::filesystem::create_directories ...;
-    remove(p: @[reftype("ref")@] path^): Bool := %std::filesystem::remove ...;
-    remove_all(p: @[reftype("ref")@] path^): UInt64 := %std::filesystem::remove_all ...;
-    rename(from: @[reftype("ref")@] path^, to: @[reftype("ref")@] path^): Void := %std::filesystem::rename ...;
-    copy(from: @[reftype("ref")@] path^, to: @[reftype("ref")@] path^): Void := %std::filesystem::copy ...;
-    copy_file(from: @[reftype("ref")@] path^, to: @[reftype("ref")@] path^): Bool := %std::filesystem::copy_file ...;
-    file_size(p: @[reftype("ref")@] path^): UInt64 := %std::filesystem::file_size ...;
-    resize_file(p: @[reftype("ref")@] path^, size: UInt64): Void := %std::filesystem::resize_file ...;
-    current_path(): path := %std::filesystem::current_path ...;
-    temp_directory_path(): path := %std::filesystem::temp_directory_path ...;
-    absolute(p: @[reftype("ref")@] path^): path := %std::filesystem::absolute ...;
-    canonical(p: @[reftype("ref")@] path^): path := %std::filesystem::canonical ...;
-    weakly_canonical(p: @[reftype("ref")@] path^): path := %std::filesystem::weakly_canonical ...;
+    exists(p: @[reftype("ref")@] path^): Bool := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsExists``, "c++14", ``%trust::fsExists``, _, ``%std::filesystem::exists``) ...;
+    is_directory(p: @[reftype("ref")@] path^): Bool := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsIsDirectory``, "c++14", ``%trust::fsIsDirectory``, _, ``%std::filesystem::is_directory``) ...;
+    is_regular_file(p: @[reftype("ref")@] path^): Bool := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsIsRegularFile``, "c++14", ``%trust::fsIsRegularFile``, _, ``%std::filesystem::is_regular_file``) ...;
+    is_symlink(p: @[reftype("ref")@] path^): Bool := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsIsSymlink``, "c++14", ``%trust::fsIsSymlink``, _, ``%std::filesystem::is_symlink``) ...;
+    equivalent(a: @[reftype("ref")@] path^, b: @[reftype("ref")@] path^): Bool := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsEquivalent``, "c++14", ``%trust::fsEquivalent``, _, ``%std::filesystem::equivalent``) ...;
+    create_directory(p: @[reftype("ref")@] path^): Bool := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsCreateDirectory``, "c++14", ``%trust::fsCreateDirectory``, _, ``%std::filesystem::create_directory``) ...;
+    create_directories(p: @[reftype("ref")@] path^): Bool := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsCreateDirectories``, "c++14", ``%trust::fsCreateDirectories``, _, ``%std::filesystem::create_directories``) ...;
+    remove(p: @[reftype("ref")@] path^): Bool := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsRemove``, "c++14", ``%trust::fsRemove``, _, ``%std::filesystem::remove``) ...;
+    remove_all(p: @[reftype("ref")@] path^): UInt64 := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsRemoveAll``, "c++14", ``%trust::fsRemoveAll``, _, ``%std::filesystem::remove_all``) ...;
+    rename(from: @[reftype("ref")@] path^, to: @[reftype("ref")@] path^): Void := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsRename``, "c++14", ``%trust::fsRename``, _, ``%std::filesystem::rename``) ...;
+    copy(from: @[reftype("ref")@] path^, to: @[reftype("ref")@] path^): Void := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsCopy``, "c++14", ``%trust::fsCopy``, _, ``%std::filesystem::copy``) ...;
+    copy_file(from: @[reftype("ref")@] path^, to: @[reftype("ref")@] path^): Bool := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsCopyFile``, "c++14", ``%trust::fsCopyFile``, _, ``%std::filesystem::copy_file``) ...;
+    file_size(p: @[reftype("ref")@] path^): UInt64 := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsFileSize``, "c++14", ``%trust::fsFileSize``, _, ``%std::filesystem::file_size``) ...;
+    resize_file(p: @[reftype("ref")@] path^, size: UInt64): Void := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsResizeFile``, "c++14", ``%trust::fsResizeFile``, _, ``%std::filesystem::resize_file``) ...;
+    current_path(): path := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsCurrentPath``, "c++14", ``%trust::fsCurrentPath``, _, ``%std::filesystem::current_path``) ...;
+    temp_directory_path(): path := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsTempDirectoryPath``, "c++14", ``%trust::fsTempDirectoryPath``, _, ``%std::filesystem::temp_directory_path``) ...;
+    absolute(p: @[reftype("ref")@] path^): path := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsAbsolute``, "c++14", ``%trust::fsAbsolute``, _, ``%std::filesystem::absolute``) ...;
+    canonical(p: @[reftype("ref")@] path^): path := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsCanonical``, "c++14", ``%trust::fsCanonical``, _, ``%std::filesystem::canonical``) ...;
+    weakly_canonical(p: @[reftype("ref")@] path^): path := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_, "c++11", ``%trust::fsWeaklyCanonical``, "c++14", ``%trust::fsWeaklyCanonical``, _, ``%std::filesystem::weakly_canonical``) ...;
 };

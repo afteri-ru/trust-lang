@@ -100,10 +100,10 @@ struct ValCatOf {
                              : (std::is_integral<T>::value && std::is_signed<T>::value)                                      ? 2
                              : (std::is_integral<T>::value && std::is_unsigned<T>::value)                                    ? 3
                              : std::is_floating_point<T>::value                                                              ? 4
-                             : (std::is_same<T, std::string>::value || std::is_base_of<std::string, T>::value)               ? 5
-                             : (std::is_same<T, std::wstring>::value || std::is_base_of<std::wstring, T>::value)             ? 6
-                             : (std::is_same<T, std::u16string>::value || std::is_base_of<std::u16string, T>::value)         ? 7
-                             : (std::is_same<T, std::u32string>::value || std::is_base_of<std::u32string, T>::value)         ? 8
+                             : (std::is_same<T, std::string>::value)                                                         ? 5
+                             : (std::is_same<T, std::wstring>::value)                                                        ? 6
+                             : (std::is_same<T, std::u16string>::value)                                                      ? 7
+                             : (std::is_same<T, std::u32string>::value)                                                      ? 8
                              : (std::is_same<T, std::complex<double>>::value || std::is_same<T, std::complex<float>>::value) ? 9
                                                                                                                              : 0;
 };
@@ -197,19 +197,19 @@ struct Any {
     [[nodiscard]] bool isFloat() const noexcept { return group() == Group::kNumbers; }
     [[nodiscard]] bool isNumeric() const noexcept { return isInteger() || isUnsigned() || isFloat(); }
     /// Код семейства в `Data` группы kStrings (элемент байтовой / широкой / UTF-8/16/32 / выбираемой строки).
-    static constexpr uint8_t kStrCharFamily = kStringFamilyChar;
-    static constexpr uint8_t kStrChar8Family = kStringFamilyChar8;
-    static constexpr uint8_t kStrChar16Family = kStringFamilyChar16;
-    static constexpr uint8_t kStrChar32Family = kStringFamilyChar32;
-    static constexpr uint8_t kStrWCharFamily = kStringFamilyWChar;
-    /// `TChar`/`StrTChar`: C++-проекция выбирается программой (wchar_t/char16_t/char32_t) — одна
+    static constexpr uint8_t kStringCharFamily = kStringFamilyChar;
+    static constexpr uint8_t kStringChar8Family = kStringFamilyChar8;
+    static constexpr uint8_t kStringChar16Family = kStringFamilyChar16;
+    static constexpr uint8_t kStringChar32Family = kStringFamilyChar32;
+    static constexpr uint8_t kStringWCharFamily = kStringFamilyWChar;
+    /// `TChar`/`std::basic_string<TChar>`: C++-проекция выбирается программой (wchar_t/char16_t/char32_t) — одна
     /// trust-идентичность, поэтому быстрая ветка принимает ЛЮБУЮ из трёх базовых строк.
-    static constexpr uint8_t kStrTCharFamily = kStringFamilyTChar;
+    static constexpr uint8_t kStringTCharFamily = kStringFamilyTChar;
     [[nodiscard]] bool isString() const noexcept { return group() == Group::kStrings; }
     /// Строка конкретного семейства: группа kStrings + код семейства в Data (идентичность семейства).
     [[nodiscard]] bool isStringFamily(uint8_t family) const noexcept { return isString() && data() == family; }
-    [[nodiscard]] bool isStrChar() const noexcept { return isStringFamily(kStrCharFamily); }
-    [[nodiscard]] bool isStrWChar() const noexcept { return isStringFamily(kStrWCharFamily); }
+    [[nodiscard]] bool isNarrowString() const noexcept { return isStringFamily(kStringCharFamily); }
+    [[nodiscard]] bool isWideString() const noexcept { return isStringFamily(kStringWCharFamily); }
     [[nodiscard]] bool isDict() const noexcept { return group() == Group::kDicts; }
     [[nodiscard]] bool isComplex() const noexcept { return group() == Group::kComplex; }
     // Произвольная точность - две взаимно ИСКЛЮЧАЮЩИЕ ветки по data(): Rational (Data=1), BigInteger (Data=2).
@@ -293,32 +293,32 @@ struct Any {
                 storage = static_cast<double>(std::forward<T>(v));
                 return;
             }
-        } else if constexpr (std::is_same_v<DT, std::string> || std::is_base_of_v<std::string, DT>) {
-            if (g == Group::kStrings && data() == kStrCharFamily) {
+        } else if constexpr (std::is_same_v<DT, std::string>) {
+            if (g == Group::kStrings && data() == kStringCharFamily) {
                 storage = std::string(std::forward<T>(v));
                 return;
             }
-        } else if constexpr (std::is_same_v<DT, std::wstring> || std::is_base_of_v<std::wstring, DT>) {
-            if (g == Group::kStrings && (data() == kStrWCharFamily || data() == kStrTCharFamily)) {
+        } else if constexpr (std::is_same_v<DT, std::wstring>) {
+            if (g == Group::kStrings && (data() == kStringWCharFamily || data() == kStringTCharFamily)) {
                 storage = std::wstring(std::forward<T>(v));
                 return;
             }
         }
 #if defined(__cpp_char8_t)
-        else if constexpr (std::is_same_v<DT, std::u8string> || std::is_base_of_v<std::u8string, DT>) {
-            if (g == Group::kStrings && data() == kStrChar8Family) {
+        else if constexpr (std::is_same_v<DT, std::u8string>) {
+            if (g == Group::kStrings && data() == kStringChar8Family) {
                 storage = std::u8string(std::forward<T>(v));
                 return;
             }
         }
 #endif
-        else if constexpr (std::is_same_v<DT, std::u16string> || std::is_base_of_v<std::u16string, DT>) {
-            if (g == Group::kStrings && (data() == kStrChar16Family || data() == kStrTCharFamily)) {
+        else if constexpr (std::is_same_v<DT, std::u16string>) {
+            if (g == Group::kStrings && (data() == kStringChar16Family || data() == kStringTCharFamily)) {
                 storage = std::u16string(std::forward<T>(v));
                 return;
             }
-        } else if constexpr (std::is_same_v<DT, std::u32string> || std::is_base_of_v<std::u32string, DT>) {
-            if (g == Group::kStrings && (data() == kStrChar32Family || data() == kStrTCharFamily)) {
+        } else if constexpr (std::is_same_v<DT, std::u32string>) {
+            if (g == Group::kStrings && (data() == kStringChar32Family || data() == kStringTCharFamily)) {
                 storage = std::u32string(std::forward<T>(v));
                 return;
             }
@@ -396,7 +396,7 @@ struct Any {
     /// 5..8 — строковые семейства (байтовое/широкое/UTF-16/UTF-32).
     template <class T>
     void storeByCat(T&& v, std::integral_constant<int, 5>) {
-        if (group() == Group::kStrings && data() == kStrCharFamily) {
+        if (group() == Group::kStrings && data() == kStringCharFamily) {
             setStorage(std::string(std::forward<T>(v)));
             return;
         }
@@ -404,7 +404,7 @@ struct Any {
     }
     template <class T>
     void storeByCat(T&& v, std::integral_constant<int, 6>) {
-        if (group() == Group::kStrings && (data() == kStrWCharFamily || data() == kStrTCharFamily)) {
+        if (group() == Group::kStrings && (data() == kStringWCharFamily || data() == kStringTCharFamily)) {
             setStorage(std::wstring(std::forward<T>(v)));
             return;
         }
@@ -412,7 +412,7 @@ struct Any {
     }
     template <class T>
     void storeByCat(T&& v, std::integral_constant<int, 7>) {
-        if (group() == Group::kStrings && (data() == kStrChar16Family || data() == kStrTCharFamily)) {
+        if (group() == Group::kStrings && (data() == kStringChar16Family || data() == kStringTCharFamily)) {
             setStorage(std::u16string(std::forward<T>(v)));
             return;
         }
@@ -420,7 +420,7 @@ struct Any {
     }
     template <class T>
     void storeByCat(T&& v, std::integral_constant<int, 8>) {
-        if (group() == Group::kStrings && (data() == kStrChar32Family || data() == kStrTCharFamily)) {
+        if (group() == Group::kStrings && (data() == kStringChar32Family || data() == kStringTCharFamily)) {
             setStorage(std::u32string(std::forward<T>(v)));
             return;
         }
@@ -440,7 +440,7 @@ struct Any {
 
 namespace detail {
 
-/// Текст строкового значения `Any` в UTF-8: StrChar — байты как есть; прочие семейства — через
+/// Текст строкового значения `Any` в UTF-8: std::string — байты как есть; прочие семейства — через
 /// единый кодек. Несогласованное хранилище (тег семейства не совпал с вариантом) — ошибка контракта.
 [[nodiscard]] inline std::string anyUtf8Text(const Any& tv) {
     if (const auto* p = tv.getIf<std::string>()) {
@@ -762,29 +762,29 @@ template <typename T>
             return static_cast<T>(*p);
         }
         throw bad_any_cast();
-    } else if constexpr (std::is_same_v<DT, std::string> || std::is_base_of_v<std::string, DT>) {
+    } else if constexpr (std::is_same_v<DT, std::string>) {
         if (const std::string* p = tv.getIf<std::string>()) {
             return T(*p);
         }
         throw bad_any_cast();
-    } else if constexpr (std::is_same_v<DT, std::wstring> || std::is_base_of_v<std::wstring, DT>) {
+    } else if constexpr (std::is_same_v<DT, std::wstring>) {
         if (const std::wstring* p = tv.getIf<std::wstring>()) {
             return T(*p);
         }
         throw bad_any_cast();
 #if defined(__cpp_char8_t)
-    } else if constexpr (std::is_same_v<DT, std::u8string> || std::is_base_of_v<std::u8string, DT>) {
+    } else if constexpr (std::is_same_v<DT, std::u8string>) {
         if (const std::u8string* p = tv.getIf<std::u8string>()) {
             return T(*p);
         }
         throw bad_any_cast();
 #endif
-    } else if constexpr (std::is_same_v<DT, std::u16string> || std::is_base_of_v<std::u16string, DT>) {
+    } else if constexpr (std::is_same_v<DT, std::u16string>) {
         if (const std::u16string* p = tv.getIf<std::u16string>()) {
             return T(*p);
         }
         throw bad_any_cast();
-    } else if constexpr (std::is_same_v<DT, std::u32string> || std::is_base_of_v<std::u32string, DT>) {
+    } else if constexpr (std::is_same_v<DT, std::u32string>) {
         if (const std::u32string* p = tv.getIf<std::u32string>()) {
             return T(*p);
         }

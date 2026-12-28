@@ -7,7 +7,7 @@
 #  - обратная ссылка — `weak` (без сильного цикла);
 #  - `detach()` не эмулируется сырым указателем: возврат ковариантного `shared<Base>`;
 #  - `shared_from_this()` — через `@[enable_shared_from_this@]` (либо `weak`-поле).
-\std();
+\\std();
 
 @[enable_shared_from_this@]
 Node ::= :Class {

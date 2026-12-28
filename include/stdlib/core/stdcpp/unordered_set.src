@@ -1,24 +1,43 @@
 \\stdcpp\unordered_set;
-\iterator();
+\\iterator();
 # Модуль имени C++-заголовка `<unordered_set>`: интерфейс `std::unordered_set<K>` (точный алиас).
-\\builtin\string();
+\\stdcpp\string();
 \\stdcpp\functional();   # функторы-дефолты Hash/KeyEqual (`std::hash`/`std::equal_to`)
-\\stdcpp\key_constraints(); # интерфейс-ограничение ключа `:IHashable`
 @[include("<unordered_set>")@]
 std:: {
     @[container@]
-    <K <~ (:IEquatable, :IHashable), Hash = :std::hash<:K>, KeyEq = :std::equal_to<:K>, Alloc = :allocator<:K>> unordered_set ::- %std::unordered_set<K, Hash, KeyEq, Alloc> {
+    <K <~ (:IEquatable, :IHashable), Hash = :std::hash<:K>, KeyEq = :std::equal_to<:K>, Alloc = :std::allocator<:K>> unordered_set ::- %std::unordered_set<K, Hash, KeyEq, Alloc> {
         :value_type ::- :K;
-        .size(): UInt64 := ...;
-        .empty(): Bool := ...;
+        :key_type ::- :K;
+        :size_type ::- :UInt64;
+        :allocator_type ::- :Alloc;
+        .size^(): UInt64 := ...;
+        .empty^(): Bool := ...;
+        .max_size^(): UInt64 := ...;
+        .get_allocator^(): Alloc := ...;
         @[releases@]
         .clear(): Void := ...;
-        .count(k: K): UInt64 := ...;
-        .contains(k: K): Bool := ...;
+        .count^(k: K): UInt64 := ...;
+        .contains^(k: K): Bool := ...;
         .insert(k: K): Void := ...;
+        .emplace(k: K): Void := ...;
         .erase(k: K): UInt64 := ...;
         # Нагрузка хеш-таблицы (число бакетов и коэффициент заполнения).
-        .bucket_count(): UInt64 := ...;
-        .load_factor(): Float64 := ...;
+        .bucket_count^(): UInt64 := ...;
+        .load_factor^(): Float64 := ...;
+        .max_load_factor^(): Float64 := ...;
+        .max_load_factor(f: Float64): Void := ...;
+        .rehash(n: UInt64): Void := ...;
+        .reserve(n: UInt64): Void := ...;
+        .swap(other: @[reftype("ref")@] std::unordered_set<:K, :Hash, :KeyEq, :Alloc>): Void := ...;
     };
 };
+
+# Сравнения `std::unordered_set` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+<K> _eq_(a: @[reftype("ref")@] std::unordered_set<:K>, b: @[reftype("ref")@] std::unordered_set<:K>): Bool := ...;
+<K> _ne_(a: @[reftype("ref")@] std::unordered_set<:K>, b: @[reftype("ref")@] std::unordered_set<:K>): Bool := ...;
+
+# [naming.generic-vs-concrete]: `UnorderedSet`/`TUnorderedSet`/`unordered_set` — вторые имена.
+:UnorderedSet ::- :std::unordered_set;
+:TUnorderedSet ::- :std::unordered_set;
+:unordered_set ::- :std::unordered_set;

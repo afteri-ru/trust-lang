@@ -17,7 +17,7 @@ dependencies = ['other']
 patterns = ['*.src']
 
 //--- pkgs/dep/dep.src
-\dep;
+\\dep;
 val:Int32 := 1;
 
 //--- pkgs/other/trust.toml
@@ -27,7 +27,7 @@ name = 'other'
 patterns = ['*.src']
 
 //--- pkgs/other/other.src
-\other;
+\\other;
 other_val:Int32 := 1;
 
 //--- main.src

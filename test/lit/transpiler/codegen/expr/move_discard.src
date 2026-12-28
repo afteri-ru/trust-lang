@@ -1,4 +1,4 @@
-\mem();
+\\mem();
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # `x :=: _` - перемещение значения в discard: МАТЕРИАЛИЗУЕТСЯ временное (move-ctor вызывается

@@ -17,6 +17,26 @@
 
 namespace trust::utils {
 
+/// Расстояние Левенштейна (вставка/удаление/замена) — ЕДИНАЯ утилита для подсказок «did you mean».
+[[nodiscard]] inline std::size_t editDistance(std::string_view a, std::string_view b) {
+    const std::size_t n = a.size();
+    const std::size_t m = b.size();
+    std::vector<std::size_t> prev(m + 1);
+    std::vector<std::size_t> cur(m + 1);
+    for (std::size_t j = 0; j <= m; ++j) {
+        prev[j] = j;
+    }
+    for (std::size_t i = 1; i <= n; ++i) {
+        cur[0] = i;
+        for (std::size_t j = 1; j <= m; ++j) {
+            const std::size_t cost = a[i - 1] == b[j - 1] ? 0 : 1;
+            cur[j] = std::min({prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost});
+        }
+        prev.swap(cur);
+    }
+    return prev[m];
+}
+
 /// Байты -> строчная hex-строка (`2 * bytes.size()` символов). Единственный кодировщик.
 [[nodiscard]] inline std::string hexEncode(std::span<const std::uint8_t> bytes) {
     static constexpr char kHex[] = "0123456789abcdef";

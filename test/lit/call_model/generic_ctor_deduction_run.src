@@ -7,7 +7,7 @@
 # Конструктор с СОБСТВЕННЫМИ типовыми параметрами (`<U> Box(...)`) — class-аргументы
 # подставляются из типа-цели, собственные параметры конструктора выводятся из аргументов
 # тем же механизмом, что у свободной generic-функции.
-\std();
+\\std();
 <T> :Box ::= :Class{
     v: T := _;
     <U> Box(a: T, extra: U) := { self.v = a; };
@@ -19,5 +19,5 @@
     return 0;
 };
 
-# GEN: Box<int32_t>(static_cast<int32_t>(7), static_cast<trust::TString<char, std::allocator<char>>>("x"))
+# GEN: Box<int32_t>(static_cast<int32_t>(7), static_cast<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>("x"))
 # CHECK: 7

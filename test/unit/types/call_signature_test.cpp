@@ -60,7 +60,7 @@ TEST_F(CallSignatureFixture, GenericSubstitutesParamsAndReturn) {
 TEST_F(CallSignatureFixture, PackIsExpandedToFlatParams) {
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
-    const TypeId str = reg.read().getType(type::StrChar);
+    const TypeId str = reg.read().getType(type::String);
     const TypeId t = reg.interner().getOrCreateTemplateParamType("T");
     // `f(a:Int64, xs:T...) -> Int32`: pack-слот отдельный (paramPackPosition = 1).
     const TypeId sig = reg.interner().getOrCreateFunctionType(i32, {i32}, INVALID_TYPE_ID, false, t, 1);

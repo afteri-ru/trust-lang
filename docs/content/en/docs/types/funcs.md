@@ -16,9 +16,9 @@ A function, like any named object, is created with the [object creation operator
 ## Minimal example {#example}
 
 ```trust
-\std();
+\\std();
 
-hello(str:StrChar) := { 
+hello(str:std::string) := { 
   @print("call: {}\n", str); 
 };
 add(a:Int32, b:Int32):Int32 := { 
@@ -41,6 +41,12 @@ Such attributes are translated directly into the function definition in C++ code
 
 ## Interaction with C++ {#cpp-interop}
 
+- **Function value type** `:Function<:Ret, :P1, …, :T...>` (return-first; trailing `:Any...` —
+  variadic) is a builtin type constructor (not a separate wrapper class in `std::`) and maps to C++
+  `std::function<Ret(Args...)>` (full C++ ABI). A generic lambda has its own
+  nominal closure type (emitted as a named closure class with a templated `operator()`) and is not
+  convertible to `:Function`. A C function pointer on the boundary — `@[reftype("ptr")@] :Function<...>`
+  ↔ `Ret(*)(Args...)`.
 - **Overloading** of functions — several functions with the same name and different signatures can be defined.
 The call variant is chosen statically by argument types.
 - **Naming:** the C++ name of a function is the TrustLang name as is (C++ ABI).

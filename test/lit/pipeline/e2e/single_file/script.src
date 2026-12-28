@@ -12,7 +12,7 @@
 # pipeline дописывает `int main(){ return <модуль>_main_(); }`. Отдельный `_main.cppt` не создаётся.
 
 
-\std();
+\\std();
 func triple(x:Int32):Int32 {
     return x * 3;
 };

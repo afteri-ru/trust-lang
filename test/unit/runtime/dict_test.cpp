@@ -41,7 +41,7 @@ TEST(DictTest, AnyKindDecode) {
     EXPECT_FALSE(tvBool.isNumeric()); // Bool - логическая группа, не арифметическая
 
     const Any tvStr{kStrCharTag, std::string("x")};
-    EXPECT_TRUE(tvStr.isStrChar());
+    EXPECT_TRUE(tvStr.isNarrowString());
     EXPECT_TRUE(tvStr.isString());
 
     const Any tvF{kFloat64, 1.0};
@@ -86,13 +86,13 @@ TEST(DictTest, AccessByIndexAndNegativeIndex) {
 
 TEST(DictTest, ThrowsOnBadIndex) {
     Dict d{{"", Any{kInt32, 1}}};
-    EXPECT_THROW(d.at(1), std::runtime_error);
-    EXPECT_THROW(d.at(-2), std::runtime_error);
+    EXPECT_THROW(d.at(1), std::out_of_range);
+    EXPECT_THROW(d.at(-2), std::out_of_range);
 }
 
 TEST(DictTest, ThrowsOnMissingName) {
     Dict d{{"two", Any{kInt32, 2}}};
-    EXPECT_THROW(d.at("nope"), std::runtime_error);
+    EXPECT_THROW(d.at("nope"), std::out_of_range);
 }
 
 TEST(DictTest, PushBackAndClear) {
@@ -209,7 +209,7 @@ TEST(DictTest, PopFront) {
     d.pop_front();
     d.pop_front();
     EXPECT_TRUE(d.empty());
-    EXPECT_THROW(d.pop_front(), std::runtime_error);
+    EXPECT_THROW(d.pop_front(), std::out_of_range);
 }
 
 TEST(DictTest, RuntimeStateLayoutMatchesCompilerLayout) {

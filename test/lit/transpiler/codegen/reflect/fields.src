@@ -1,9 +1,9 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
 # Встроенные рефлекторы R0: имя типа, имена полей record и словарь «поле → имя типа».
-# Результат материализован на компиляции обычными языковыми значениями (StrChar/Array/Dict);
+# Результат материализован на компиляции обычными языковыми значениями (std::string/std::array/Dict);
 # сами имена `__...__` в кодогенерацию не попадают.
-\std();
+\\std();
 :Point ::= :Struct{
   x:Int32 := _;
   y:Int32 := _;
@@ -13,9 +13,9 @@ tnType := `name_of`(:Point);
 tnValue := _name_of_(p);
 fn := `data_member_names_of`(:Point);
 fs := _data_members_of_(:Point);
-# CHECK: trust::TString<char, std::allocator<char>> tnType = "Point";
-# CHECK: trust::TString<char, std::allocator<char>> tnValue = "Point";
-# CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> fn = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{"x", "y"};
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> tnType = "Point";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> tnValue = "Point";
+# CHECK: std::vector<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>> fn = std::vector<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>>{"x", "y"};
 # CHECK: trust::Dict fs = trust::Dict
 # CHECK: "x",
 # CHECK: trust::MetaInfo{trust::TypeId::fromRaw(

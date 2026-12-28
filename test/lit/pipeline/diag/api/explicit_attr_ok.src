@@ -1,4 +1,4 @@
-\mem();
+\\mem();
 # RUN: %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Граница API: явный @[reftype(...)@] на уровне модуля ДОПУСТИМ (в отличие от короткого маркера).

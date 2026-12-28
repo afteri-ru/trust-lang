@@ -1,6 +1,7 @@
-// ЕДИНСТВЕННЫЙ парсер/сборщик написания пути модуля (`\file`, `\\group\file`,
-// `\\\pkg\group\file`). Домены: spelling пути (этот тип) ≠ логическое имя (заголовок) ≠
-// путь ФС (`ModuleRegistry::modulePath`) ≠ `ModuleIndex`.
+// ЕДИНСТВЕННЫЙ парсер/сборщик написания пути модуля: `\file` — файл программы,
+// `\\module` / `\\dir\module` — модуль, `\\\pkg[\path]` — пакет/модуль пакета.
+// Домены: spelling пути (этот тип) ≠ логическое имя (заголовок) ≠ путь ФС
+// (`ModuleRegistry::modulePath`) ≠ `ModuleIndex`.
 // Header-only: слой `location` — интерфейсная библиотека (см. CMakeLists.txt).
 
 #pragma once
@@ -15,8 +16,8 @@
 namespace trust {
 
 struct ModulePath {
-    /// Тип ПЕРВОГО компонента: 1 — файл, 2 — группа, 3 — пакет.
-    enum class Kind : uint8_t { File = 1, Group = 2, Package = 3 };
+    /// Тип ПЕРВОГО компонента: 1 — файл программы, 2 — модуль, 3 — пакет.
+    enum class Kind : uint8_t { File = 1, Module = 2, Package = 3 };
     /// Относительный якорь пути: `\$$` — self-файл, `\\$$` — текущий каталог,
     /// `\\\$$` — корень текущего пакета (для проектного файла — корень проекта).
     enum class Anchor : uint8_t { None, SelfFile, CurrentDir, PackageRoot };
@@ -32,17 +33,13 @@ struct ModulePath {
     [[nodiscard]] bool isAnchored() const noexcept { return anchor != Anchor::None; }
 
     /// Путь из компонентов: тип определяется ФОРМОЙ пути (непустой package — пакетный,
-    /// один компонент — файл, несколько — группа). ЕДИНСТВЕННАЯ точка вывода типа из формы:
-    /// загрузчик не пересчитывает `kind` вручную при построении пути.
+    /// иначе — модуль). ЕДИНСТВЕННАЯ точка вывода типа из формы: загрузчик не пересчитывает
+    /// `kind` вручную при построении пути.
     [[nodiscard]] static ModulePath fromComponents(std::string pathPackage, std::vector<std::string> pathComponents) {
         ModulePath path;
         path.package = std::move(pathPackage);
         path.components = std::move(pathComponents);
-        if (!path.package.empty()) {
-            path.kind = Kind::Package;
-        } else {
-            path.kind = path.components.size() == 1 ? Kind::File : Kind::Group;
-        }
+        path.kind = path.package.empty() ? Kind::Module : Kind::Package;
         return path;
     }
 

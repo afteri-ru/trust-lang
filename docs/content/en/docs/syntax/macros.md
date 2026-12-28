@@ -140,13 +140,13 @@ For conditional compilation you can check feature flags that are switched on/off
 `-W<flag>`/`-Wno-<flag>`.
 
 ```trust
-platformName(): StrChar :=
+platformName(): std::string :=
     @_OPTION_SWITCH_(@_TARGET_OS_,
         "windows", ``{ return "win"; }``,
         "linux",   ``{ return "lin"; }``,
         _,         ``{ return "other"; }``);
 
 # Selection by the FEATURE flag `assert`, switched on by `-Wassert`.
-buildKind(): StrChar :=
+buildKind(): std::string :=
     @_OPTION_IIF_("assert", ``{ return "checked"; }``, ``{ return "fast"; }``);
 ```

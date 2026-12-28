@@ -43,8 +43,8 @@ trustc -I . -o program <файл>.src && ./program
 | Обратная связь: имя метода совпадает с DSL-макросом — dot-сигил `.has(...)` | `has_member_dot_ok.src` |
 | Обратная связь: перенос C++ namespace в `Ns:: { ... }` (без перекрытия C-символа) | `cpp_namespace_round_migration_run.src` |
 | Обратная связь: квалифицированный вызов `Ns::f` изнутри того же `Ns::` | `ns_qualified_call_run.src` |
-| Семантика `StrSpan.sub(n)` (суффикс) и `slice(start, stop)` | `strspan_sub_semantics_run.src` |
-| `StrChar → std::string → std::filesystem::path` (нетранзитивный импорт, явная конверсия) | `strchar_to_std_string_recipe_run.src` |
+| Семантика `std::span` (`subspan(first[,count])`/`first`/`last`) | `strspan_sub_semantics_run.src` |
+| `std::string → std::string → std::filesystem::path` (нетранзитивный импорт, явная конверсия) | `strchar_to_std_string_recipe_run.src` |
 | `ref<T>` в параметре-значении/касте `:T(x)` (копия значения) | `ref_param_value_run.src` |
 | Ковариантность `shared<Derived>→shared<Base>` в аргументе конструктора | `shared_covariance_ctor_run.src` |
 | In-place создание `shared` (`&* x := :T(args)`, без временного объекта/копии) | `shared_inplace_ctor_run.src` |
@@ -58,6 +58,6 @@ trustc -I . -o program <файл>.src && ./program
 | Обратная связь: `*p` для `ref<shared<T>>` (снятие одного уровня ссылки через `lock`, без копии хендла) | `ref_shared_deref_run.src` |
 | Обратная связь: многострочный `##` doc-комментарий в теле класса | `doc_comment_multiline_class.src` |
 | Обратная связь: метод на `const T&`-получателе помечен `@[const@]` | `const_ref_method_fixed.src` |
-| Контейнер как `ref`-параметр: generic-алиас (`:Ints ::- :Vector<Int32>`) и мутации из вызывающего | `ref_container_alias_run.src` |
+| Контейнер как `ref`-параметр: generic-алиас (`:Ints ::- :std::vector<Int32>`) и мутации из вызывающего | `ref_container_alias_run.src` |
 
 Безопасная альтернатива `union` в самом языке — tagged union `:Variant` (см. раздел «Словари и наборы»).

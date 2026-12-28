@@ -66,7 +66,7 @@ bool isStringLiteralNode(const AstNodeBase* n) {
 // `-foverflow-check`) — единый `arithmeticGuardFormOf` (analysis/runtime_checks.hpp). Диапазон
 // проверки - тип ПРИЁМНИКА: для value-позиции это commonType, для составного присваивания - тип
 // ячейки (``&lhs``), поэтому узкие Int8/Int16 и inferred-цели проверяются единообразно. На
-// переполнение - runtime std::runtime_error (ловится try/{|...|}). Реализация проверяемой формы —
+// переполнение - runtime std::overflow_error (ловится try/{|...|}). Реализация проверяемой формы —
 // целевой примитив `TargetContract::cppOverflowBuiltin` (GCC/Clang builtin), не хардкод кодогена.
 
 bool ExprEmitter::overflowCheckArith(const Binary& b) {
@@ -78,8 +78,8 @@ bool ExprEmitter::overflowCheckArith(const Binary& b) {
 }
 
 void ExprEmitter::emitCheckedArith(const Binary& b) {
-    // trust::Error бросается при переполнении - тип из доверенного @stdlib/error.hpp.
-    m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+    // Переполнение знаковой машинной арифметики -> std::overflow_error (<stdexcept>).
+    m_driver.m_includes.recordRequiredInclude("#include <stdexcept>");
     m_driver.m_includes.recordRequiredInclude("@trust/assert.hpp");
     const std::string op = std::string(binaryOpSpelling(b.m_op));
     const std::string builtin(overflowBuiltinOf(b.m_op));
@@ -91,7 +91,7 @@ void ExprEmitter::emitCheckedArith(const Binary& b) {
     }
     const std::string T = std::move(*cppT);
 
-    // Унарный минус: 0 - x в типе T; на переполнении (-INT_MIN) - std::runtime_error.
+    // Унарный минус: 0 - x в типе T; на переполнении (-INT_MIN) - std::overflow_error.
     if (!b.m_left && b.m_right) {
         m_ectx.append("([&]{ " + T + " __a = ");
         emitBinaryOperand(b.m_right.get(), b.rhsType.getTypeId(), b.commonType.getTypeId());
@@ -100,7 +100,8 @@ void ExprEmitter::emitCheckedArith(const Binary& b) {
                                           ? "trust::formatMessage(\"" + utils::escapeCppString(loc.file) + "\", " + std::to_string(loc.line) + ", "
                                           : std::string("std::string(");
         const std::string unaryMsg = msgPrefix + "\"integer overflow in unary '-'\")";
-        m_ectx.append("; " + T + " __r; if (" + builtin + "(static_cast<" + T + ">(0), __a, &__r)) throw trust::Error(" + unaryMsg + "); return __r; }())");
+        m_ectx.append("; " + T + " __r; if (" + builtin + "(static_cast<" + T + ">(0), __a, &__r)) throw std::overflow_error(" + unaryMsg +
+                      "); return __r; }())");
         return;
     }
 
@@ -119,7 +120,7 @@ void ExprEmitter::emitCheckedArith(const Binary& b) {
                                           ? "trust::formatMessage(\"" + utils::escapeCppString(loc.file) + "\", " + std::to_string(loc.line) + ", "
                                           : std::string("std::string(");
         const std::string valueMsg = msgPrefix + "\"integer overflow in '" + op + "'\")";
-        m_ectx.append("; " + T + " __r; if (" + builtin + "(__a, __b, &__r)) throw trust::Error(" + valueMsg + "); return __r; }())");
+        m_ectx.append("; " + T + " __r; if (" + builtin + "(__a, __b, &__r)) throw std::overflow_error(" + valueMsg + "); return __r; }())");
         return;
     }
 
@@ -140,7 +141,7 @@ void ExprEmitter::emitCheckedArith(const Binary& b) {
                                       ? "trust::formatMessage(\"" + utils::escapeCppString(loc.file) + "\", " + std::to_string(loc.line) + ", "
                                       : std::string("std::string(");
     const std::string compoundMsg = msgPrefix + "\"integer overflow in '" + op + "'\")";
-    m_ectx.append(") ? throw trust::Error(" + compoundMsg + ") : ");
+    m_ectx.append(") ? throw std::overflow_error(" + compoundMsg + ") : ");
     m_driver.emitExpr(b.m_left.get());
     m_ectx.append(")");
 }
@@ -150,7 +151,7 @@ void ExprEmitter::emitCheckedArith(const Binary& b) {
 // C++-лямбда (как интринсик `x :=: _`; это НЕ языковая временная - семантических временных
 // транспилятор не создаёт). Цель - lvalue: постфикс хранит её в m_left, префикс - в m_right.
 // Контроль переполнения (знаковая машинная арифметика, Binary::m_overflowCheck ±1) - как у
-// `+=`/`-=`: __builtin_*_overflow, на переполнении throw std::runtime_error.
+// `+=`/`-=`: __builtin_*_overflow, на переполнении throw std::overflow_error.
 void ExprEmitter::emitIncDec(const Binary& b) {
     const AstNodeBase* target = b.m_left ? b.m_left.get() : b.m_right.get();
     const bool postfix = isPostfixIncDecOp(b.m_op);
@@ -228,7 +229,7 @@ void ExprEmitter::emitIncDec(const Binary& b) {
         return;
     }
 
-    m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+    m_driver.m_includes.recordRequiredInclude("#include <stdexcept>");
     m_driver.m_includes.recordRequiredInclude("@trust/assert.hpp");
     const SourceLocation loc = sourceLocation(m_ectx.m_services.source(), b.range());
     const std::string msgPrefix = (loc.line > 0 && !loc.file.empty())
@@ -240,7 +241,7 @@ void ExprEmitter::emitIncDec(const Binary& b) {
         m_driver.emitExpr(target);
         m_ectx.append(", 1, &");
         m_driver.emitExpr(target);
-        m_ectx.append(") ? throw trust::Error(" + msg + ") : ");
+        m_ectx.append(") ? throw std::overflow_error(" + msg + ") : ");
         m_driver.emitExpr(target);
         m_ectx.append(")");
     } else {
@@ -250,7 +251,7 @@ void ExprEmitter::emitIncDec(const Binary& b) {
         m_driver.emitExpr(target);
         m_ectx.append(", 1, &");
         m_driver.emitExpr(target);
-        m_ectx.append(")) throw trust::Error(" + msg + "); return __t; }())");
+        m_ectx.append(")) throw std::overflow_error(" + msg + "); return __t; }())");
     }
 }
 
@@ -270,7 +271,7 @@ void ExprEmitter::emitStringBinary(const Binary& b) {
         m_driver.emitExpr(node);
     };
     if (b.m_op == BinaryOp::Add) {
-        // `a + b` — конкатенация (C++ operator+ класса Str).
+        // `a + b` — конкатенация (C++ operator+ строки).
         m_ectx.append("(");
         emitStr(b.m_left.get(), b.lhsType.getTypeId());
         m_ectx.append(" + ");
@@ -307,7 +308,7 @@ void ExprEmitter::visit_AssignOp(const Binary& n) {
 // AppendStmt (`X []= v`) - append к контейнеру: `X.push_back(v)`. X - простой контейнер
 // (Ident; вложенный LHS отклонён семантикой как «не реализовано»). Ветка кодогенерации
 // выбирается по каноническому TypeId контейнера (не по C++-имени): алиасы резолвятся явно
-// (String → StrChar, Dictionary → Dict). trust::Dict → push_back(Any), строка →
+// (std::string, Dictionary → Dict). trust::Dict → push_back(Any), строка →
 // push_back/append. Значение RHS - точно таким типом, как хранит контейнер.
 void ExprEmitter::visit_AppendStmt(const Binary& n) {
     if (!n.m_left || !n.m_right) {
@@ -349,7 +350,7 @@ void ExprEmitter::visit_AppendStmt(const Binary& n) {
         m_ectx.append(")");
         return;
     }
-    // Прочие контейнеры (Vector/Str/…): объявленный оператор наращивания `_appenditem_` (`[]=`),
+    // Прочие контейнеры (Vector/строка/…): объявленный оператор наращивания `_appenditem_` (`[]=`),
     // выбранный семантикой. Кодоген читает selection и эмитит member-вызов по привязке
     // объявления ([target.facts-owner]) — выбора «какой контейнер» по виду типа здесь НЕТ (единый владелец, [fact.owner]).
     if (isOperatorCall(ast::callSiteOf(n).axes())) {

@@ -2,7 +2,7 @@
 # RUN: %compile-only '%trust -q -c %s -o %t.o > %t.c.log 2>&1'
 #
 # Обратная связь (issue 03): рабочий рецепт — метод на const `ref`-получателе помечен `@[const@]`.
-\std();
+\\std();
 
 Box ::= :Class {
   @[const@]

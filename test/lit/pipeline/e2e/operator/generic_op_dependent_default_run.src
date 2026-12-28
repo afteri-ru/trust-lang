@@ -5,7 +5,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
 # Generic-операторы `()`/`[]`: dependent default (со ссылкой на параметр) и named-аргументы.
-\std();
+\\std();
 :G ::= :Class {
     <T> _call_(a: T, b: T = a): T := { return b; };
     <T> _getitem_(a: T, b: T = a): T := { return b; };

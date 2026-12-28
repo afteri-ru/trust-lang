@@ -2,7 +2,7 @@
 #
 # static_data_members_of: СТАТИЧЕСКИЕ данные-члены record-объявления (единый view состава,
 # признак «статический» — utils::isStaticName). Поля данных в состав НЕ входят.
-\std();
+\\std();
 Point ::= :Class{
     @::ORIGIN : Int32 := 0;
     @::SCALE : Float64 := 1.0;

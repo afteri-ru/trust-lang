@@ -5,8 +5,9 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Идеология безопасности: разыменование истёкшей `weak` — `weak_upgrade` даёт пустой владелец,
-# захват `shared` через `trust::lock` бросает `trust::Error` (не UB).
-\std();
+# захват `shared` через `trust::lock` бросает `std::runtime_error` (не UB).
+\\std();
+\\stdcpp\stdexcept();
 @main():Int32 := {
     &* s := 7;
     &? w := &? s;
@@ -15,7 +16,7 @@
     try {
         v := **w;
         @print("unexpected {}\n", v);
-    } catch(e:Error) {
+    } catch(:std::runtime_error) {
         caught = 1;
     };
     @print("caught={}\n", caught);

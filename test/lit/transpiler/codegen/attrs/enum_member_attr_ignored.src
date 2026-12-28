@@ -2,7 +2,7 @@
 #
 # Отключаемая диагностика (`-Wenum-member-attr=ignore`): variable-only атрибуты (`used`/`section`)
 # на перечислителе CPlain-enum не печатаются (валидный C++), применимые атрибуты остаются.
-\std();
+\\std();
 E ::= (@[used@] A = 1, @[section(".sec")@] B = 2, @[deprecated@] C = 3,):Enum;
 @main(): Int32 := { return 0; };
 # GEN: enum E : int8_t {A = 1, B = 2, C {{\[\[}}deprecated{{\]\]}} = 3};

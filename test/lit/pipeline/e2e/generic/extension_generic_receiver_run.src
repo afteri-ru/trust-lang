@@ -4,19 +4,19 @@
 # [call.single-resolver]: generic-свободная функция `<T> ident(v: T)` вызывается явно (`ident(x)`); получатель-
 # расширение через точку доступно только членам типа (type-scope расширения). Вывод T — из
 # аргумента (унификация).
-\std();
+\\std();
 
 <T> ident(v: T): T := { return v; };
 
 @main(): Int32 := {
     x : Int32 := 5;
-    y : StrChar := "hi";
+    y : std::string := "hi";
     @print("{} {}\n", ident(x), ident(y));
     return 0;
 }
 
 # GEN: ident<int32_t>(
-# GEN: ident<trust::TString<char, std::allocator<char>>>(
-# GEN: static_cast<trust::TString<char, std::allocator<char>>>(y))
+# GEN: ident<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>(
+# GEN: static_cast<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>(y))
 
 # CHECK: 5 hi

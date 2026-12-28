@@ -40,9 +40,10 @@ weight: 50
 
 
 ```trust
-\std();
+\\std();
+\\stdcpp\stdexcept();
 
-MyErr ::= :Error {
+MyErr ::= :std::exception {
     errCode: Int32 := 0;
     MyErr(c: Int32) := { errCode = c; };
 };
@@ -74,14 +75,15 @@ fail(): Int32 := {
 типа к базовому, а `catch(_)`/`catch(...)` ставится последним:
 
 ```trust
-\std();
+\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     try {
-        throw :Error("boom", 7);
-    } catch(e:Error) {
-        @print("{} ({})\n", e.message(), e.code());
-    } catch(e:Exception) {
+        throw std::runtime_error("boom");
+    } catch(e:std::runtime_error) {
+        @print("{}\n", e.what());
+    } catch(e:std::exception) {
         @print("{}\n", e.what());
     } catch(_) {
         @print("other\n");
@@ -92,7 +94,7 @@ fail(): Int32 := {
 };
 ```
 
-В DSL-форме это выглядит привычно: `try { ... } catch(e:Error) { ... } catch(_) { ... } else { ... };`.
+В DSL-форме это выглядит привычно: `try { ... } catch(e:std::runtime_error) { ... } catch(_) { ... } else { ... };`.
 
 
 ### Бросок нативного исключения из TrustLang {#native-throw}
@@ -101,7 +103,7 @@ fail(): Int32 := {
 
 ```trust
 
-\std();
+\\std();
 \\stdcpp\stdexcept();
 
 fail(n: Int32): Int32 := {
@@ -120,7 +122,7 @@ try-конструкции — нормальном, по `return`, по `throw`
 маркер — `-->` **после** блока; DSL-форма — `finally { ... }`:
 
 ```trust
-try { A } catch(e:Error) { B } finally { C };
+try { A } catch(e:std::runtime_error) { B } finally { C };
 try { A } finally { C };
 ```
 
@@ -129,20 +131,29 @@ try { A } finally { C };
 
 ## Ошибки рантайма, `@assert`/`@verify` и `throw` {#safety}
 
-Проверки безопасности рантайма (переполнение знаковых целых, деление на ноль, границы
-контейнеров, `nullptr`, истёкшая `weak`/пустой `shared`) бросают `trust::Error` и **ловятся**
-`catch(e:Error)` (а также `catch(:std::runtime_error)` / `catch(:Exception)` / `catch(_)`):
+Проверки безопасности рантайма бросают стандартные исключения C++:
+- переполнение знаковых целых — `std::overflow_error`; деление/остаток на ноль — `std::domain_error`;
+- неуспешный динамический/точный каст — `std::bad_cast`;
+- границы контейнеров (`v[i]`/`insert`/`erase`, `at`) — `std::out_of_range`;
+- `nullptr`, истёкшая `weak`/пустой `shared`, `to_unique` при нескольких владельцах — `std::runtime_error`;
+- сужение вне диапазона (`:Char(v)`) — `std::range_error`;
+- `std::optional::value()` на пустом — `std::bad_optional_access`, `std::expected::value()` на ошибочном —
+  `std::bad_expected_access<E>` (под C++11-fallback — `trust::BadOptionalAccess`/`trust::BadExpectedAccess<E>`).
+- ошибки форматирования `std::format` и динамической format-строки — `std::format_error`
+  (printf-стиль — `std::runtime_error`).
+Все они ловятся `catch(:std::exception)` / `catch(_)` (и своей ветвью по типу).
 
 ```trust
-\std();
+\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     v: Int32 := 200;
     try {
-        c: Char := :Char(v);       # сужение вне диапазона -> trust::Error
+        c: Char := :Char(v);       # сужение вне диапазона -> std::range_error
         @print("unexpected {}\n", :Int32(c));
-    } catch(e: Error) {
-        @print("caught: {}\n", e.message());
+    } catch(e: std::range_error) {
+        @print("caught: {}\n", e.what());
     };
     return 0;
 };

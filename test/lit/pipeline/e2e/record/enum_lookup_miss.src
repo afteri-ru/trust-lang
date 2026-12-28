@@ -3,11 +3,11 @@
 # RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# fromName/fromValue на промахе бросают trust::Error (перехватывается {| ... |});
+# fromName/fromValue на промахе бросают std::runtime_error (перехватывается {| ... |});
 # найденный член по значению — сравнение по значению.
 
 
-\std();
+\\std();
 Color ::= (RED=1, GREEN=2,):Enum;
 
 @main():Int32 := {

@@ -2,12 +2,12 @@
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s < %t.out'
 # @[static_view@] на пользовательском native view-типе проверяется по структуре и делает его целью литерала.
-\std();
-@[include("@trust/span.hpp")@]
-@[cpp_std("c++11")@]
+\\std();
+@[include("<string_view>", "c++17")@]
+@[cpp_std("c++17")@]
 @[dependent@]
 @[static_view@]
-MySpan ::- %trust::StrSpan {
+MySpan ::- %std::string_view {
     .size^(): UInt64 := ...;
     .data^(): @[reftype("ptr")@] Char^ := ...;
 };
@@ -16,5 +16,5 @@ MySpan ::- %trust::StrSpan {
     @print("{}\n", v.size());
     return 0;
 };
-# GEN: StrSpan("abc", sizeof("abc") - 1)
+# GEN: std::string_view("abc", sizeof("abc") - 1)
 # CHECK: 3

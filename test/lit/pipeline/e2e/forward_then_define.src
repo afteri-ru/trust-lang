@@ -7,7 +7,7 @@
 # тип допустим во владеющей ссылке), затем `Node` доопределяется членами и используется.
 # Пустое тело `:Class{}` — это ПОЛНОЕ определение пустого класса (не forward): доопределение дало бы
 # `previous definition`/`duplicate type name` (негативный тест — diag/forward_empty_body_redefine.src).
-\std();
+\\std();
 
 :Node ::= :Class ...;
 :List ::= :Class{ head: @[reftype("shared")@] Node := _; };

@@ -7,7 +7,7 @@
 # [call.single-resolver]: type-scope расширение из области имени типа (`C:: { ... }`) — член типа. Явная замена
 # существующего члена помечается `@[supersede@]`; расширение побеждает заменяемый член.
 # Диагностика `MemberSuperseded` — Warning по умолчанию, повышаемо до Error.
-\std();
+\\std();
 C ::= :Class { f(n: Int32): Int32 := { return n + 10; }; };
 C:: {
     @[supersede@] f(v: C, n: Int32): Int32 := { return n + 1; };

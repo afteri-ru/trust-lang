@@ -27,8 +27,9 @@ An identifier name may contain one or more special characters — qualifiers
         and marks a *static* object whose value survives leaving the current scope.
         If a name starts with '**::**', its scope is global and it is available from other files of the program.
 - '**.**' — the *dot* sigil: the name `.name` denotes a field/method name or a named argument/element label (`.arg=value`, `.arg:Type`).
-- '**\\**' — the *backslash* at the beginning of a name denotes a file (package or module) path:
-        `\file` — a file in the project root, `\\group\...` — a group directory, `\\\pkg\...` — a package;
+- '**\\**' — the *backslash* at the beginning of a name denotes a path (program file, module, package):
+        `\name` — a program file, `\\module` — a module, `\\dir\module` — a module in a subdirectory,
+        `\\\pkg\...` — a package/package module;
         The separator between several names/directories is a single `\`. See [packages and modules](/en/docs/syntax/hierarchy/).
 - '**:**' — the colon at the beginning of a term denotes a [type](/en/docs/types/) name or a [class](/en/docs/types/class/) constructor,
     which is always *static*.

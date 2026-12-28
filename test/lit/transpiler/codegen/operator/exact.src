@@ -2,7 +2,7 @@
 
 # `===`/`!==` не имеют C++-аналога: `operator===`/`operator!==` НЕ генерируются; целевое написание —
 # именованная реализация (`_eqexact_`/`_neexact_`), точка вызова вызывает её напрямую.
-\std();
+\\std();
 :P ::= :Class{ x: Int32 := _;
     _eqexact_(o: P): Bool := { return x === o.x; };
     _neexact_(o: P): Bool := { return x !== o.x; };

@@ -10,7 +10,7 @@
 # @_DEBUG_SCOPE_ - префикс `<.src>:строка: ` (локация самого макроса).
 # Проверяемый вывод размещён НЕПОСРЕДСТВЕННО после оператора, который его генерирует.
 #
-\std();
+\\std();
 @_DEBUG_("dependent");
 # CHECK: .../debug.src:{{[0-9]+}}: @_DEBUG_: debug messages ENABLED, filter='dependent'
 @main():Int32 := {

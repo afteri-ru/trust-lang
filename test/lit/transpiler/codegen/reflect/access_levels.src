@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
 # access_of: все три уровня видимости поля record (public/protected/private).
-\std();
+\\std();
 :Widget ::= :Class{
   id:Int32 := _;
   _::;
@@ -12,6 +12,6 @@
 a1 := _access_of_(_member_of_(:Widget, "id"));
 a2 := _access_of_(_member_of_(:Widget, "prot"));
 a3 := _access_of_(_member_of_(:Widget, "priv"));
-# CHECK: trust::TString<char, std::allocator<char>> a1 = "public";
-# CHECK: trust::TString<char, std::allocator<char>> a2 = "protected";
-# CHECK: trust::TString<char, std::allocator<char>> a3 = "private";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> a1 = "public";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> a2 = "protected";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> a3 = "private";

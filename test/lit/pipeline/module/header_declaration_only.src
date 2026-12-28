@@ -15,11 +15,11 @@
 # HDR: answer
 
 //--- main.src
-\decl();
+\\decl();
 @main():Int32 := { return 0; };
 
 //--- decl.src
-\decl;
+\\decl;
 answer():Int32 := ...;
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

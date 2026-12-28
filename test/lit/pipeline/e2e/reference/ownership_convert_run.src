@@ -6,7 +6,7 @@
 
 # Явная смена вида владения: `to_unique(s)` (demote shared→unique, use_count==1) и
 # `to_shared(u)` (promote unique→shared). Обе операции потребляют источник (move-out).
-\std();
+\\std();
 @main():Int32 := {
     s : @[reftype("shared")@] Int32 := 5;
     u : @[reftype("unique")@] Int32 := to_unique(s);

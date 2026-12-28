@@ -2,12 +2,12 @@
 #
 # Пользовательский макрос (не DSL-keyword) с именем, совпадающим с объявляемым
 # идентификатором: диагностика обязана работать для ЛЮБОГО макроса.
-\std();
+\\std();
 
 @@ userMacro @@ ~~ @@@@;
 
 C ::= :Class {
-    userMacro(k: StrChar): Bool := { return k == "a"; };
+    userMacro(k: std::string): Bool := { return k == "a"; };
 };
 
 @main(): Int32 := {

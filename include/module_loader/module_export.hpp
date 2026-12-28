@@ -74,7 +74,7 @@ using FunctionOverloadEq = std::function<bool(const FuncDecl&, const FuncDecl&)>
 /// заголовком и графом зависимостей.
 struct ModuleInterfaceFacts {
     std::vector<ExportEntry> entries;          ///< Публичный экспорт-набор (для интерфейса — блок + реэкспорт).
-    std::vector<ExportEntry> protectedEntries; ///< `_::`: видимо файлам той же группы/пакета.
+    std::vector<ExportEntry> protectedEntries; ///< `_::`: видимо файлам той же области (пакета/проекта).
     /// qualified-имя → определения функций. Перегрузки различаются языковой identity при запросе.
     std::unordered_map<std::string, std::vector<AstNodePtr>> functionDefinitions;
     bool hasOutOfLineDefinitions = false; ///< Нужен ли модулю собственный `.cppt`.

@@ -158,7 +158,7 @@ struct Expected {
     /// Отмечен ли тип как использованный (m_usedTypes).
     bool resolverUsed = false;
     /// Пакетные заголовки (`@`-инклюды): recordRequiredInclude срезает ведущий '@' и пишет bare-путь
-    /// в packageHeaders (напр. `trust/tuple.hpp`). Проверяются отдельно от requiredIncludes.
+    /// в packageHeaders (напр. `<tuple>`). Проверяются отдельно от requiredIncludes.
     std::vector<std::string> packageIncludes{};
 };
 
@@ -185,7 +185,7 @@ const std::array<Row, std::variant_size_v<TypeData>> kRows{{
     {TypeDataKind::kMemberPointer, "kMemberPointer", makeMemberPointer, {"int32_t RenderPoint::*", "int32_t RenderPoint::*", "", {}, true}},
     {TypeDataKind::kRefType, "kRefType", makeRefType, {"int32_t*", "int32_t*", "", {}, true}},
     {TypeDataKind::kPackExpansion, "kPackExpansion", makePackExpansion, {std::nullopt, std::nullopt, "", {}, false}},
-    {TypeDataKind::kTuple, "kTuple", makeTuple, {std::nullopt, "trust::Tuple<int32_t, double>", "", {}, true, {"trust/tuple.hpp"}}},
+    {TypeDataKind::kTuple, "kTuple", makeTuple, {std::nullopt, "std::tuple<int32_t, double>", "", {"#include <tuple>"}, true}},
     {TypeDataKind::kEnum, "kEnum", makeEnum, {"RenderColor", "RenderColor", "", {}, true}},
     {TypeDataKind::kVariant, "kVariant", makeVariant, {"RenderValue", "RenderValue", "", {}, true}},
     // Инстанс нативного шаблона: с унификацией шаблонного пути C++-имя строит ОБЩИЙ рендерер
@@ -319,7 +319,7 @@ TEST_F(TypeNameRenderTest, AbstractContainersHaveNoCppName) {
     for (const TypeId id : {tuple, tensor}) {
         EXPECT_THROW((void)resolve(*m_types, m_ctx, id), ice::InternalCompilerError);
     }
-    // `:Array`/`:Range` — абстрактные native-ШАБЛОН-маркеры (как `:Optional`/`:Str`): кодоген-слой
+    // `:Array`/`:Range` — абстрактные native-ШАБЛОН-маркеры (как `:Optional`/`:std::basic_string`): кодоген-слой
     // рендерит их имя без аргументов; для конкретного типа маркер не эмитится (нужна инстанциация).
     EXPECT_TRUE(resolve(*m_types, m_ctx, array).cpp.has_value());
     EXPECT_TRUE(resolve(*m_types, m_ctx, range).cpp.has_value());
@@ -335,7 +335,7 @@ TEST_F(TypeNameRenderTest, TrustPolicyNames) {
     ASSERT_TRUE(trust(m_types->interner().applyRefType(int32, RefType::kShared)).has_value());
     EXPECT_EQ(*trust(m_types->interner().applyRefType(int32, RefType::kShared)), "shared<Int32>");
     ASSERT_TRUE(trust(m_types->interner().getOrCreateArrayType(int32, {3})).has_value());
-    EXPECT_EQ(*trust(m_types->interner().getOrCreateArrayType(int32, {3})), "Array<Int32, 3>");
+    EXPECT_EQ(*trust(m_types->interner().getOrCreateArrayType(int32, {3})), "array<Int32, 3>");
     ASSERT_TRUE(trust(m_types->interner().getOrCreateRangeType(int32)).has_value());
     EXPECT_EQ(*trust(m_types->interner().getOrCreateRangeType(int32)), "Range<Int32>");
 }
@@ -379,8 +379,8 @@ TEST_F(TypeNameRenderTest, RefWrapperOverTupleUsesSingleOwner) {
 
     // Ссылочная обёртка над кортежем строится единым владельцем (базовое имя кортежа даёт
     // кодоген-политика TypeNameResolver: renderTuple + wrapRefKind).
-    const char* expectedName = "std::shared_ptr<trust::Tuple<int32_t, double>>";
-    const auto viaOwner = renderCppRefWrapper(m_types->read(), test::cppFactsViewOf(m_ctx), sharedTuple, "trust::Tuple<int32_t, double>");
+    const char* expectedName = "std::shared_ptr<std::tuple<int32_t, double>>";
+    const auto viaOwner = renderCppRefWrapper(m_types->read(), test::cppFactsViewOf(m_ctx), sharedTuple, "std::tuple<int32_t, double>");
     ASSERT_TRUE(viaOwner.has_value()) << viaOwner.error();
     EXPECT_EQ(*viaOwner, expectedName);
     const ResolveOutcome out = resolve(*m_types, m_ctx, sharedTuple);

@@ -24,7 +24,7 @@ else {
 For all operators **termination with `;`** is mandatory, including after the last block `};`.
 
 **A condition must be a logical value** or have an explicit notation with a DECLARED conversion to `Bool()`.
-**`Optional` is not an implicit logical value:** a bare `if (opt)` is a compilation error, and the presence check must be done EXPLICITLY — `if (!!opt)`, `if (opt.has_value())` or `if (:Bool(opt))`.
+**`std::optional<T>` is not an implicit logical value:** a bare `if (opt)` is a compilation error, and the presence check must be done EXPLICITLY — `if (!!opt)`, `if (opt.has_value())` or `if (:Bool(opt))`.
 
 Loops use the `<->` operator (in the base notation) or the macros `while`/`dowhile`
 (in DSL). The condition is likewise written in square brackets, and depending on the relative placement of the condition and
@@ -204,7 +204,7 @@ is computed once into a temporary variable. With a matcher, branches are always 
 
 ```trust
 
-func matches_regex(value():StrChar, pattern:StrChar):Bool { ... };
+func matches_regex(value():std::string, pattern:std::string):Bool { ... };
 
 $s := "foobar";
 match( $s ) @[matcher("matches_regex")@] == {

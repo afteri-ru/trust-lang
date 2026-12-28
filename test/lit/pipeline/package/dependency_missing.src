@@ -16,7 +16,7 @@ dependencies = ['missing_dep']
 patterns = ['*.src']
 
 //--- pkg/dep_demo.src
-\dep_demo;
+\\dep_demo;
 val:Int32 := 1;
 
 //--- main.src

@@ -4,7 +4,7 @@
 #
 # Обратная связь (порт LibSass): `(*b).parent = _` сбрасывает weak-поле (`reset()`),
 # а не помечает владельца `b` неинициализированным.
-\std();
+\\std();
 Node ::= :Class {
     parent: @[reftype("weak")@] Node := _;
     has_parent: Bool := false;

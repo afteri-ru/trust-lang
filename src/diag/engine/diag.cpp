@@ -167,6 +167,14 @@ DiagnosticEntry* DiagnosticEngine::emitInternal(Severity sev, MapperRange range,
     return entry;
 }
 
+void DiagnosticEngine::reportFatalFixit(MapperRange range, MapperRange fixitRange, std::string_view replacement, std::string_view message) {
+    m_diagnostics.push_back({range, Severity::Fatal, std::nullopt, {}, std::string(message), {}});
+    DiagnosticEntry* entry = &m_diagnostics.back();
+    m_formatter->write(*entry, m_source);
+    fixit(entry, fixitRange, replacement);
+    throw FatalError(entry->message);
+}
+
 DiagnosticEntry* DiagnosticEngine::reportErrorMessage(std::uint32_t code, MapperRange range, std::string_view fmt, std::format_args args) {
     // Владелец текста — таблица ошибок; рассинхронизация `{}`/аргументов — дефект каталога,
     // поэтому управляемый ICE (FAULT) вместо необработанного std::format_error.

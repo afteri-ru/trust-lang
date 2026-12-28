@@ -1,19 +1,25 @@
 \\stdcpp\forward_list;
-\iterator();
+\\iterator();
 # Модуль имени C++-заголовка `<forward_list>`: интерфейс `std::forward_list<T>` (точный алиас).
-\\builtin\string();
+\\stdcpp\string();
 @[include("<forward_list>")@]
 std:: {
     @[container@]
-    <T, Alloc = :allocator<:T>> forward_list ::- %std::forward_list<T, Alloc> {
+    <T, Alloc = :std::allocator<:T>> forward_list ::- %std::forward_list<T, Alloc> {
         :value_type ::- :T;
-        .empty(): Bool := ...;
+        :size_type ::- :UInt64;
+        :difference_type ::- :Int64;
+        :allocator_type ::- :Alloc;
+        .empty^(): Bool := ...;
+        .max_size^(): UInt64 := ...;
+        .get_allocator^(): Alloc := ...;
         @[releases@]
         .clear(): Void := ...;
-        .front(): T := ...;
+        .front^(): T := ...;
         .push_front(v: T): Void := ...;
         .pop_front(): Void := ...;
         .resize(n: UInt64): Void := ...;
+        .resize(n: UInt64, v: T): Void := ...;
         .reverse(): Void := ...;
         .sort(): Void := ...;
         .unique(): Void := ...;
@@ -21,5 +27,19 @@ std:: {
         .emplace_front(v: T): Void := ...;
         .assign(n: UInt64, v: T): Void := ...;
         .remove(v: T): Void := ...;
+        .swap(other: @[reftype("ref")@] std::forward_list<:T, :Alloc>): Void := ...;
     };
 };
+
+# Сравнения `std::forward_list` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+<T, Alloc> _eq_(a: @[reftype("ref")@] std::forward_list<:T, :Alloc>, b: @[reftype("ref")@] std::forward_list<:T, :Alloc>): Bool := ...;
+<T, Alloc> _ne_(a: @[reftype("ref")@] std::forward_list<:T, :Alloc>, b: @[reftype("ref")@] std::forward_list<:T, :Alloc>): Bool := ...;
+<T, Alloc> _lt_(a: @[reftype("ref")@] std::forward_list<:T, :Alloc>, b: @[reftype("ref")@] std::forward_list<:T, :Alloc>): Bool := ...;
+<T, Alloc> _le_(a: @[reftype("ref")@] std::forward_list<:T, :Alloc>, b: @[reftype("ref")@] std::forward_list<:T, :Alloc>): Bool := ...;
+<T, Alloc> _gt_(a: @[reftype("ref")@] std::forward_list<:T, :Alloc>, b: @[reftype("ref")@] std::forward_list<:T, :Alloc>): Bool := ...;
+<T, Alloc> _ge_(a: @[reftype("ref")@] std::forward_list<:T, :Alloc>, b: @[reftype("ref")@] std::forward_list<:T, :Alloc>): Bool := ...;
+
+# [naming.generic-vs-concrete]: `ForwardList`/`TForwardList`/`forward_list` — вторые имена.
+:ForwardList ::- :std::forward_list;
+:TForwardList ::- :std::forward_list;
+:forward_list ::- :std::forward_list;

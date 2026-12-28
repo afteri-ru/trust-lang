@@ -1,6 +1,6 @@
 // test/unit/types/type_method_test.cpp
 // Юнит-тесты нативных методов на встроенных типах (MethodTable::addMethod/findMethodInfo):
-// C-строка = указатель на Char/WChar, метод StrChar.c_str() и односторонний поиск.
+// C-строка = указатель на Char/WChar, метод std::string.c_str() и односторонний поиск.
 
 #include "support/builtin_src_methods_test_util.hpp"
 #include "support/test_decl_ids.hpp"
@@ -45,7 +45,7 @@ static TypeId findMethodSig(TypeSystem& reg, TypeId type, std::string_view name)
     if (!m) {
         return INVALID_TYPE_ID;
     }
-    // Строковые семейства: методы объявлены на абстрактном `:Str` с типовым параметром Elem —
+    // Строковые семейства: методы объявлены на абстрактном `:std::basic_string` с типовым параметром Elem —
     // сигнатура для конкретного семейства получается подстановкой (effectiveMethodSignatures).
     return reg.read().store().isStringType(type) ? effectiveFirstSig(reg, type, *m) : m->entries.front().signature;
 }
@@ -75,7 +75,7 @@ TEST_F(TypeMethodFixture, CharAndWCharAreRealBuiltins) {
 
 TEST_F(TypeMethodFixture, StrCharHasCStrMethod) {
     TypeSystem& reg = *m_types;
-    const TypeId strChar = reg.read().getType("StrChar");
+    const TypeId strChar = reg.read().getType("std::string");
     const TypeId cstr = cStringOf(reg, "Char");
     ASSERT_NE(strChar, INVALID_TYPE_ID);
 
@@ -98,7 +98,7 @@ TEST_F(TypeMethodFixture, StrCharHasCStrMethod) {
 
 TEST_F(TypeMethodFixture, StrWCharHasCStrAndDataMethods) {
     TypeSystem& reg = *m_types;
-    const TypeId strWide = reg.read().getType("StrWChar");
+    const TypeId strWide = reg.read().getType("std::wstring");
     const TypeId wcstr = cStringOf(reg, "WChar");
     ASSERT_NE(strWide, INVALID_TYPE_ID);
 
@@ -116,7 +116,7 @@ TEST_F(TypeMethodFixture, StrWCharHasCStrAndDataMethods) {
 
 TEST_F(TypeMethodFixture, StrCharStringMethods) {
     TypeSystem& reg = *m_types;
-    const TypeId strChar = reg.read().getType("StrChar");
+    const TypeId strChar = reg.read().getType("std::string");
     const TypeId u64 = reg.read().getType("UInt64");
     const TypeId bo = reg.read().getType("Bool");
     const TypeId cstr = cStringOf(reg, "Char");
@@ -148,7 +148,7 @@ TEST_F(TypeMethodFixture, StrCharStringMethods) {
 TEST_F(TypeMethodFixture, AllStringFamiliesLengthIsSecondNameOfSize) {
     TypeSystem& reg = *m_types;
     // `length` — второе имя `size` у ВСЕХ строковых семейств (одна сигнатура, разные ключи).
-    for (const std::string_view name : {"StrChar", "StrChar8", "StrChar16", "StrChar32", "StrWChar", "StrTChar"}) {
+    for (const std::string_view name : {"std::string", "std::u8string", "std::u16string", "std::u32string", "std::wstring"}) {
         const TypeId str = reg.read().getType(name);
         ASSERT_NE(str, INVALID_TYPE_ID) << name;
         const auto size = reg.read().methods().findMethodInfo(str, "size");
@@ -159,14 +159,19 @@ TEST_F(TypeMethodFixture, AllStringFamiliesLengthIsSecondNameOfSize) {
         EXPECT_EQ(size->key.name, "size") << name;
         EXPECT_EQ(effectiveFirstSig(reg, str, *length), effectiveFirstSig(reg, str, *size)) << name;
     }
+    // TChar-строка — безымянный канонический инстанс; те же методы шаблона.
+    const TypeId tcharStr = reg.read().store().tcharStringType();
+    ASSERT_NE(tcharStr, INVALID_TYPE_ID);
+    EXPECT_TRUE(reg.read().methods().findMethodInfo(tcharStr, "size").has_value());
+    EXPECT_TRUE(reg.read().methods().findMethodInfo(tcharStr, "length").has_value());
 }
 
-// Каждое строковое семейство — структурный инстанс `Str<Elem>` с элементом своей группы kChars:
+// Каждое строковое семейство — структурный инстанс `std::basic_string<Elem>` с элементом своей группы kChars:
 // `isStringType` + `stringElementType` (владельцы факта). Это опора встроенной индексации `s[i]`.
 TEST_F(TypeMethodFixture, StringFamiliesHaveElementType) {
     TypeSystem& reg = *m_types;
     const std::pair<std::string_view, std::string_view> families[] = {
-        {"StrChar", "Char"}, {"StrChar8", "Char8"}, {"StrChar16", "Char16"}, {"StrChar32", "Char32"}, {"StrWChar", "WChar"}, {"StrTChar", "TChar"},
+        {"std::string", "Char"}, {"std::u8string", "Char8"}, {"std::u16string", "Char16"}, {"std::u32string", "Char32"}, {"std::wstring", "WChar"},
     };
     for (const auto& [strName, elemName] : families) {
         const TypeId str = reg.read().getType(strName);
@@ -174,6 +179,11 @@ TEST_F(TypeMethodFixture, StringFamiliesHaveElementType) {
         EXPECT_TRUE(reg.read().store().isStringType(str)) << strName;
         EXPECT_EQ(reg.read().store().stringElementType(str), reg.read().getType(elemName)) << strName;
     }
+    // TChar-строка — канонический безымянный инстанс (без имени-обёртки).
+    const TypeId tcharStr = reg.read().store().tcharStringType();
+    ASSERT_NE(tcharStr, INVALID_TYPE_ID);
+    EXPECT_TRUE(reg.read().store().isStringType(tcharStr));
+    EXPECT_EQ(reg.read().store().stringElementType(tcharStr), reg.read().getType("TChar"));
     // Не-строка: не является string-типом, элемента нет.
     const TypeId notString = reg.read().getType("Int32");
     ASSERT_NE(notString, INVALID_TYPE_ID);
@@ -186,9 +196,9 @@ TEST_F(TypeMethodFixture, StringFamiliesHaveElementType) {
 // типы, поэтому вызов для builtin обязан упасть.
 TEST_F(TypeMethodFixture, AddMethodRejectsBuiltinRegistration) {
     TypeSystem& reg = *m_types;
-    const TypeId strChar = reg.read().getType("StrChar");
+    const TypeId strChar = reg.read().getType("std::string");
     const TypeId cstr = cStringOf(reg, "Char");
-    // "c_str^" объявлен `string.src` (overlay встроенного `:Str`) → повторная регистрация
+    // "c_str^" объявлен `string.src` (overlay встроенного `:std::basic_string`) → повторная регистрация
     // через `addMethod` (пользовательский путь) обязана упасть.
     EXPECT_THROW(reg.methods().addMethod(strChar, "c_str^", reg.interner().getOrCreateFunctionType(cstr, {}), test::nextTestCallableId(), {}, {}, {},
                                          Visibility::Public),
@@ -197,7 +207,7 @@ TEST_F(TypeMethodFixture, AddMethodRejectsBuiltinRegistration) {
 
 TEST_F(TypeMethodFixture, AddMethodRejectsExactDuplicate) {
     TypeSystem& reg = *m_types;
-    const TypeId strChar = reg.read().getType("StrChar");
+    const TypeId strChar = reg.read().getType("std::string");
     const TypeId cstr = cStringOf(reg, "Char");
     // Повторная регистрация того же "c_str^" - ошибка.
     EXPECT_THROW(reg.methods().addMethod(strChar, "c_str^", reg.interner().getOrCreateFunctionType(cstr, {}), test::nextTestCallableId(), {}, {}, {},
@@ -208,12 +218,12 @@ TEST_F(TypeMethodFixture, AddMethodRejectsExactDuplicate) {
 // Универсальный диапазон `:Range` получает методы из `range.src` (trust::Range<Elem>):
 // count()/size() → UInt64 (C++ std::size_t), empty() → Bool; `length` — второе имя `count`.
 // Единый путь перечисления членов (`MethodTable::methodKeysOf`/`memberKeysOf`) зеркалит
-// `findMethodInfo`: для строкового ИНСТАНСА видны методы абстрактного `:Str` (fallback), overlay
+// `findMethodInfo`: для строкового ИНСТАНСА видны методы абстрактного `:std::basic_string` (fallback), overlay
 // `.src` участвует наравне с ядровым контрактом.
 TEST_F(TypeMethodFixture, MemberKeysOfStringsIncludeImplementationOverlay) {
     TypeSystem& reg = *m_types;
-    const TypeId strChar = reg.read().getType("StrChar");
-    const TypeId strId = reg.read().getType(type::Str);
+    const TypeId strChar = reg.read().getType("std::string");
+    const TypeId strId = reg.read().getType(type::BasicString);
     const TypeId u64 = reg.read().getType("UInt64");
     ASSERT_NE(strChar, INVALID_TYPE_ID);
     ASSERT_NE(strId, INVALID_TYPE_ID);
@@ -341,11 +351,11 @@ TEST_F(TypeMethodFixture, RangeParametricSubstitution) {
 TEST_F(TypeMethodFixture, BigIntegerHasDisplayMethod) {
     TypeSystem& reg = *m_types;
     const TypeId bigInt = reg.read().getType(type::BigInteger);
-    const TypeId strChar = reg.read().getType(type::StrChar);
+    const TypeId strChar = reg.read().getType(type::String);
     const TypeId i64 = reg.read().getType(type::Int64);
     ASSERT_NE(bigInt, INVALID_TYPE_ID);
 
-    // display(L) → StrChar, const-МЕТОД ИНТЕРФЕЙСА (ключ "display^"); реализация (%) приходит
+    // display(L) → std::string, const-МЕТОД ИНТЕРФЕЙСА (ключ "display^"); реализация (%) приходит
     // из stdlib/builtin/rational.src.
     const auto info = reg.read().methods().findMethodInfo(bigInt, "display");
     ASSERT_TRUE(info.has_value());
@@ -366,11 +376,11 @@ TEST_F(TypeMethodFixture, BigIntegerHasDisplayMethod) {
 TEST_F(TypeMethodFixture, RationalHasDisplayMethod) {
     TypeSystem& reg = *m_types;
     const TypeId rational = reg.read().getType(type::Rational);
-    const TypeId strChar = reg.read().getType(type::StrChar);
+    const TypeId strChar = reg.read().getType(type::String);
     const TypeId i64 = reg.read().getType(type::Int64);
     ASSERT_NE(rational, INVALID_TYPE_ID);
 
-    // display(L) → StrChar, const-МЕТОД ИНТЕРФЕЙСА (ключ "display^"); реализация (%) приходит
+    // display(L) → std::string, const-МЕТОД ИНТЕРФЕЙСА (ключ "display^"); реализация (%) приходит
     // из stdlib/builtin/rational.src.
     const auto info = reg.read().methods().findMethodInfo(rational, "display");
     ASSERT_TRUE(info.has_value());

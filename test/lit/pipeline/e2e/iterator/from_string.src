@@ -5,10 +5,10 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Итератор строки из модуля `iterator` (borrowed, type-erased): полный обход байтов.
-\std();
+\\std();
 @main():Int32 := {
-    s: StrChar := "abc";
-    it : IterRandomAccess<Char> := s.chars();
+    s: std::string := "abc";
+    it : Iterator<:Char> := s.chars();
     n := 0;
     while( it ) {
         ch := *it;

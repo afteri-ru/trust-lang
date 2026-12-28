@@ -1,6 +1,6 @@
 #!../_build/trustc --run -Wsigil=ignore -Wembed=ignore
 
-\std();
+\\std();
 $fact := 1\1;	# Autotyping 
 $mult:Int32 := 1; # Fixed type
 

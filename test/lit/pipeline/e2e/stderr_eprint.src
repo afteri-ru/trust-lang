@@ -6,7 +6,7 @@
 #
 # stderr: макрос `@eprint(fmt, args...)` выводит в `trust::errs()` (симметрично `@print`).
 
-\std();
+\\std();
 
 @main(): Int32 := {
     @eprint("err={}\n", 7);

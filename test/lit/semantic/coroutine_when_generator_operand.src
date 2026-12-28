@@ -2,7 +2,7 @@
 #
 # Операнд `when_all`/`when_any` обязан быть ОЖИДАЕМЫМ frame-типом: генератор — frame, но не
 # awaitable (в C++ `when_all` принимает `Task<T>`), поэтому комбинатор диагностируется семантикой.
-\std();
+\\std();
 
 @[coroutine@]  gen():AsyncGenerator<Int32> := {
     |^| 1 |^|;

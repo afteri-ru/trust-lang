@@ -1,8 +1,8 @@
 #pragma once
 // Unicode-кодеки — РАНТАЙМ-ПРИМИТИВ (не реализации trust-типов).
 //
-// Классы строк (`Str<Elem, Alloc>`) ГЕНЕРИРУЮТСЯ из stdlib/builtin/string.src;
-// stdlib/builtin/string.src; их методы toWide()/toNarrow() и форматтеры зовут эти функции.
+// Строки — встроенный шаблон `std::basic_string` (модуль stdlib/core/stdcpp/string.src);
+// их методы toWide()/toNarrow() и печать зовут эти функции.
 // Алгоритм живёт здесь как примитив по той же причине, что assert/format: он не выражается
 // типами TrustLang (поразрядный разбор кодовых точек), а держать его EMBED-текстом в каждом
 // .src значило бы дублировать.

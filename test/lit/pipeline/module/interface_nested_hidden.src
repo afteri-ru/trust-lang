@@ -6,11 +6,11 @@
 # namespace-области), а не только прямым ребёнком блока.
 
 //--- main.src
-\facade(f);
+\\facade(f);
 @main():Int32 := { return f(); };
 
 //--- facade.src
-\facade {
+\\facade {
     ns:: {
         __:: {
             helper():Int32 := { return 1; };

@@ -1,0 +1,43 @@
+# RUN: %trust -q --cpp-standard=c++11 --emit-cpp %s > %t.11.cpp 2>&1 && %FileCheck %s --check-prefix=GEN11 <%t.11.cpp
+# RUN: %trust -q --emit-cpp %s > %t.def.cpp 2>&1 && %FileCheck %s --check-prefix=GEN23 <%t.def.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -c %s -o $TD/out11.o > $TD/c11.log 2>&1'
+# RUN: %compile-only 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out20.o > $TD/c20.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -o $TD/fmt11.exe %s && $TD/fmt11.exe'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/fmt20.exe %s && $TD/fmt20.exe'
+#
+# `std::format` / `std::format_error` (C++20) + C++11-fallback: под C++11..17 те же объявления
+# связываются с trust-реализацией `trust::format` / `trust::FormatError`
+# (companion `@stdlib/builtin/format.hpp`; поля `{}`/`{N}`, спецификатор формата — fail-closed).
+\\std();
+\\stdcpp\format();
+\\stdcpp\stdexcept();
+
+check(): Int32 := {
+    s : std::string := std::format("v={}", 42);
+    if (s != "v=42") { return 1; };
+    t : std::string := "w={},{}"(7, 9);
+    if (t != "w=7,9") { return 2; };
+    c : Int32 := 0;
+    {|
+        throw std::format_error("boom");
+    |} catch(e:std::format_error) {
+        c = 1;
+    };
+    if (c != 1) { return 3; };
+    return 0;
+};
+@main(): Int32 := { return check(); };
+
+# c++11: trust-реализация (без std::format/std::format_error)
+# GEN11: #include "stdlib/builtin/format.hpp"
+# GEN11: trust::format(
+# GEN11: catch (trust::FormatError
+# GEN11-NOT: std::format(
+# GEN11-NOT: std::format_error
+
+# default (C++20+): канонические std-сущности (полный C++ ABI)
+# GEN23: #include <format>
+# GEN23: std::format(
+# GEN23: catch (std::format_error
+# GEN23-NOT: trust::format(
+# GEN23-NOT: trust::FormatError

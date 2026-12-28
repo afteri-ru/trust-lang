@@ -3,7 +3,7 @@
 # [naming.generic-vs-concrete]: конкретный нативный шаблон с ведущей `T` — ОТДЕЛЬНАЯ identity, НЕ сливается с builtin `:Vector`
 # (унификация возможна только через алиас `:std::vector ::- :Vector;` в `.src`, не по C++-имени).
 # Присваивание между разными нативными шаблонами — ошибка (не «одна identity»).
-\std();
+\\std();
 @include("<vector>")
 <T> TVector ::- %std::vector<T> { };
 

@@ -1,7 +1,7 @@
-\mem;
+\\mem;
 # mem.src - implementations of the built-in memory/reference wrapper types
 # (access policies, synchronized shared reference, shared/weak handle API, resource deleters).
-# Loaded explicitly via `\mem();` (or the umbrella `\std();`).
+# Loaded explicitly via `\\mem();` (or the umbrella `\\std();`).
 
 @[include("@stdlib/trusted-cpp-sync.hpp")@]
 AccessMutex = %trust::AccessMutex { };

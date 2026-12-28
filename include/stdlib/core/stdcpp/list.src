@@ -1,21 +1,28 @@
 \\stdcpp\list;
-\iterator();
+\\iterator();
 # Модуль имени C++-заголовка `<list>`: интерфейс `std::list<T>` (точный алиас).
-\\builtin\string();
+\\stdcpp\string();
 @[include("<list>")@]
 std:: {
-    <T, Alloc = :allocator<:T>> list ::- %std::list<T, Alloc> {
+    <T, Alloc = :std::allocator<:T>> list ::- %std::list<T, Alloc> {
         :value_type ::- :T;
-        .size(): UInt64 := ...;
-        .empty(): Bool := ...;
+        :size_type ::- :UInt64;
+        :difference_type ::- :Int64;
+        :allocator_type ::- :Alloc;
+        .size^(): UInt64 := ...;
+        .empty^(): Bool := ...;
+        .max_size^(): UInt64 := ...;
+        .get_allocator^(): Alloc := ...;
+        @[releases@]
         .clear(): Void := ...;
-        .front(): T := ...;
-        .back(): T := ...;
+        .front^(): T := ...;
+        .back^(): T := ...;
         .push_back(v: T): Void := ...;
         .pop_back(): Void := ...;
         .push_front(v: T): Void := ...;
         .pop_front(): Void := ...;
         .resize(n: UInt64): Void := ...;
+        .resize(n: UInt64, v: T): Void := ...;
         .reverse(): Void := ...;
         .sort(): Void := ...;
         .unique(): Void := ...;
@@ -25,11 +32,19 @@ std:: {
         .assign(n: UInt64, v: T): Void := ...;
         .remove(v: T): Void := ...;
         @[dependent@]
-        .swap(other: @[reftype("ref")@] std::list<T, Alloc>^): Void := ...;
+        .swap(other: @[reftype("ref")@] std::list<T, Alloc>): Void := ...;
     };
 };
 
+# Сравнения `std::list` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+<T, Alloc> _eq_(a: @[reftype("ref")@] std::list<:T, :Alloc>, b: @[reftype("ref")@] std::list<:T, :Alloc>): Bool := ...;
+<T, Alloc> _ne_(a: @[reftype("ref")@] std::list<:T, :Alloc>, b: @[reftype("ref")@] std::list<:T, :Alloc>): Bool := ...;
+<T, Alloc> _lt_(a: @[reftype("ref")@] std::list<:T, :Alloc>, b: @[reftype("ref")@] std::list<:T, :Alloc>): Bool := ...;
+<T, Alloc> _le_(a: @[reftype("ref")@] std::list<:T, :Alloc>, b: @[reftype("ref")@] std::list<:T, :Alloc>): Bool := ...;
+<T, Alloc> _gt_(a: @[reftype("ref")@] std::list<:T, :Alloc>, b: @[reftype("ref")@] std::list<:T, :Alloc>): Bool := ...;
+<T, Alloc> _ge_(a: @[reftype("ref")@] std::list<:T, :Alloc>, b: @[reftype("ref")@] std::list<:T, :Alloc>): Bool := ...;
 
-# [naming.generic-vs-concrete]: `TList` (конкретный) и `list` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::list`.
+# [naming.generic-vs-concrete]: `List`/`TList`/`list` — ВТОРЫЕ ИМЕНА нативного шаблона `std::list`.
+:List ::- :std::list;
 :TList ::- :std::list;
 :list ::- :std::list;

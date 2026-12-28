@@ -13,11 +13,11 @@
 # HDR-NOT: template <typename T> T id(T x);
 
 //--- main.src
-\gen(id);
+\\gen(id);
 @main():Int32 := { return id(1) - 1; };
 
 //--- gen.src
-\gen;
+\\gen;
 <T> id(x:T):T := ...;
 <T> id(x:T):T := { return x; };
 

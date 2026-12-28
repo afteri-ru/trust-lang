@@ -31,6 +31,16 @@ class PackageStore {
     [[nodiscard]] bool resolveRoot(const ModulePath& path, const std::vector<std::filesystem::path>& roots, std::filesystem::path& outRoot,
                                    std::string& outError);
 
+    /// Имена пакетов, доступных на корнях поиска (архивы `<name>.trust` и каталоги с `trust.toml`).
+    [[nodiscard]] std::vector<std::string> availablePackageNames(const std::vector<std::filesystem::path>& roots) const;
+
+    /// Ближайшее по написанию имя пакета среди доступных (подсказка «did you mean»); пусто — нет близкого.
+    [[nodiscard]] std::string closestPackageName(std::string_view name, const std::vector<std::filesystem::path>& roots) const;
+
+    /// Есть ли модуль `components` в пакете `packageName` (подсказка «модуль пакета адресуется с именем пакета»).
+    [[nodiscard]] bool packageHasModule(std::string_view packageName, const std::vector<std::string>& components,
+                                        const std::vector<std::filesystem::path>& roots);
+
   private:
     std::filesystem::path m_cacheDir;
     std::vector<std::filesystem::path> m_usedArchives;

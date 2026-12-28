@@ -2,7 +2,7 @@
 
 # Унарный плюс `+x`: для встроенного числа — C++ `+x` (промоушен); для пользовательского типа —
 # объявленный `_pos_` (member → `operator+()`, free → `operator+`), единый explicit-dispatch.
-\std();
+\\std();
 :P ::= :Class{
     x: Int32 := _;
     _pos_(): Int32 := { return x; };

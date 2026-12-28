@@ -1,9 +1,9 @@
 # RUN: %trust -q --emit-cpp %s > %t.out 2>&1
-# RUN: grep -qF 'trust::StrSpan A("abc", sizeof("abc") - 1)' %t.out
+# RUN: grep -qF 'std::basic_string_view<char, std::char_traits<char>> A("abc", sizeof("abc") - 1)' %t.out
 #
-# `@[comptime@]`-строка как НЕВЛАДЕЮЩИЙ view: `constexpr`/`constinit trust::StrSpan` над литералом.
-# Это заменяет невыразимую constexpr owning-строку (`StrChar` не constexpr-конструируем) и даёт
+# `@[comptime@]`-строка как НЕВЛАДЕЮЩИЙ view: `constexpr`/`constinit std::string_view` над литералом.
+# Это заменяет невыразимую constexpr owning-строку (`std::string` не constexpr-конструируем) и даёт
 # comptime-таблицу строк без владения буфером (длина — `sizeof(literal)-1`).
-\std();
-@[comptime@] A : StrSpan := "abc";
+\\std();
+@[comptime@] A : std::string_view := "abc";
 @main(): Int32 := { return :Int32(A.size()); };

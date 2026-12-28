@@ -125,7 +125,7 @@ TEST_F(TranspilerTest, NameMapping_TypeDeclAliasChain) {
 /// типа маппится через mapDeclaredName. `#include <string>` приходит on-use (recordUsedType).
 TEST_F(TranspilerTest, NameMapping_NativeClassWrapper) {
     const std::string name = "wrapper_map.src";
-    const std::string src = "\\std();\nMyStr ::= %std::string { };\n";
+    const std::string src = "\\\\std();\nMyStr ::= %std::string { };\n";
     const std::size_t namePos = src.find("MyStr ::=");
     ASSERT_NE(namePos, std::string::npos);
 
@@ -155,7 +155,7 @@ TEST_F(TranspilerTest, NameMapping_NativeClassWrapper) {
 /// членов: тип → <Тип>, член → <Член>. Маппинг добавлен в emitEnumDecl/emitVariantStruct
 /// (раньше у Enum/Variant его не было вовсе - только у алиасов/переменных/функций).
 TEST_F(TranspilerTest, NameMapping_EnumVariantTypeAndMembers) {
-    const std::string src = "Level ::= (LOW=\"low\", HIGH=\"high\",):Enum;\nData ::= (i=42, s=\"text\",):Variant;\n\\std();\n";
+    const std::string src = "Level ::= (LOW=\"low\", HIGH=\"high\",):Enum;\nData ::= (i=42, s=\"text\",):Variant;\n\\\\std();\n";
     MapperFile input = m_ctx.source().addSource("evmap.src", src, true);
     MapperFile out = m_ctx.source().addOutput("evmap.cpp", true);
     ASSERT_FALSE(out.isInvalid());
@@ -186,7 +186,8 @@ TEST_F(TranspilerTest, NameMapping_EnumVariantTypeAndMembers) {
 /// в `<Tag>$` + ADL `printData`) и `Wrapped` (нецелый тип значений: `struct : trust::Enum` + `kMembers`);
 /// Variant — единый каркас `cppClassFrame`.
 TEST_F(TranspilerTest, GenerateEnumVariantStruct_Codegen) {
-    const std::string src = "Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;\nWrap ::= (A:StrChar=\"a\",):Enum;\nData ::= (i=42, s=\"text\",):Variant;\n\\std();\n";
+    const std::string src =
+        "Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;\nWrap ::= (A:std::string=\"a\",):Enum;\nData ::= (i=42, s=\"text\",):Variant;\n\\\\std();\n";
     MapperFile input = m_ctx.source().addSource("evstruct.src", src, true);
     MapperFile out = m_ctx.source().addOutput("evstruct.cpp", true);
     ASSERT_FALSE(out.isInvalid());
@@ -204,13 +205,17 @@ TEST_F(TranspilerTest, GenerateEnumVariantStruct_Codegen) {
         << cpp;
     EXPECT_NE(cpp.find("inline int64_t count() { return trust::enumCount(kMembers); }"), std::string::npos) << cpp;
     EXPECT_NE(cpp.find("inline std::string printData(Color v) { return trust::enumNameOf<Color>(Color$::kMembers, v, \"Color\"); }"), std::string::npos) << cpp;
-    EXPECT_NE(cpp.find("struct Wrap : trust::Enum<trust::TString<char, std::allocator<char>>, 1, Wrap> {"), std::string::npos) << cpp;
-    EXPECT_NE(cpp.find("    static inline const trust::EnumMember<trust::TString<char, std::allocator<char>>> kMembers[1] = {{\"a\", \"A\"}};"),
-              std::string::npos)
+    EXPECT_NE(cpp.find("struct Wrap : trust::Enum<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, 1, Wrap> {"), std::string::npos)
+        << cpp;
+    EXPECT_NE(
+        cpp.find(
+            "    static inline const trust::EnumMember<std::basic_string<char, std::char_traits<char>, std::allocator<char>>> kMembers[1] = {{\"a\", \"A\"}};"),
+        std::string::npos)
         << cpp;
     EXPECT_NE(cpp.find("const Wrap Wrap::A{\"a\", 0};"), std::string::npos) << cpp;
-    EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, trust::TString<char, std::allocator<char>>> {\n    using Base = trust::Variant<Data, "
-                       "int8_t, trust::TString<char, std::allocator<char>>>;\n    "
+    EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, std::basic_string<char, std::char_traits<char>, std::allocator<char>>> {\n    using Base = "
+                       "trust::Variant<Data, "
+                       "int8_t, std::basic_string<char, std::char_traits<char>, std::allocator<char>>>;\n    "
                        "using Variant = Base::Storage;"),
               std::string::npos)
         << cpp;
@@ -220,7 +225,7 @@ TEST_F(TranspilerTest, GenerateEnumVariantStruct_Codegen) {
 /// Test: name-маппинг (hover) для переменных структурных типов Tuple/Dict/Array: имя переменной
 /// маппится на C++-имя (t/d/a) через generateVarDeclToFile (стандартный var-маппинг).
 TEST_F(TranspilerTest, NameMapping_TupleDictArrayVars) {
-    const std::string src = "t := (1, 2,):Tuple;\nd := (1, two=2, name=\"3\",);\na := [1,2,3,];\n\\std();\n";
+    const std::string src = "t := (1, 2,):Tuple;\nd := (1, two=2, name=\"3\",);\na := [1,2,3,];\n\\\\std();\n";
     MapperFile input = m_ctx.source().addSource("tdamap.src", src, true);
     MapperFile out = m_ctx.source().addOutput("tdamap.cpp", true);
     ASSERT_FALSE(out.isInvalid());
@@ -496,8 +501,8 @@ TEST_F(TranspilerTest, GenerateMatchEnum_Codegen) {
 /// остаётся if/else-if цепочка со сравнением ==.
 TEST_F(TranspilerTest, GenerateMatchString_Codegen) {
     const std::string name = "match_string.src";
-    const std::string src = "s:StrChar := \"hello\";\n"
-                            "[s] == { [\"hello\"] --> { y := 1; }; [\"world\"] --> { y := 2; }; [...] --> { y := 0; }; };\n\\std();\n";
+    const std::string src = "s:std::string := \"hello\";\n"
+                            "[s] == { [\"hello\"] --> { y := 1; }; [\"world\"] --> { y := 2; }; [...] --> { y := 0; }; };\n\\\\std();\n";
 
     MapperFile input = m_ctx.source().addSource(name, src, true);
     MapperFile out = m_ctx.source().addOutput(name + ".cpp", true);
@@ -511,7 +516,8 @@ TEST_F(TranspilerTest, GenerateMatchString_Codegen) {
     ASSERT_EQ(m_ctx.diag().errorCount(), 0);
 
     const std::string cpp = m_ctx.source().outputResult(out);
-    EXPECT_NE(cpp.find("const trust::TString<char, std::allocator<char>> _match1 = s;\nif (_match1 == \"hello\") {\n    int8_t y = 1;\n} else if (_match1 == "
+    EXPECT_NE(cpp.find("const std::basic_string<char, std::char_traits<char>, std::allocator<char>> _match1 = s;\nif (_match1 == \"hello\") {\n    int8_t y = "
+                       "1;\n} else if (_match1 == "
                        "\"world\") {\n    int8_t "
                        "y = 2;\n} else "
                        "{\n    int8_t y = 0;\n}"),

@@ -6,7 +6,7 @@
 #
 # [fact.single-derivation]: позиция аргумента в явном template-вызове `:f<:T>(x)` собирается тем же
 # проектором (`makeCallArgSite`), что и обычный вызов: нативная ссылка `ref<T>` разворачивается к pointee.
-\std();
+\\std();
 <T> first(x: @[reftype("ref")@] T): T := { return x; };
 @main(): Int32 := {
     v : Int32 := 41;

@@ -6,12 +6,12 @@
 # (конфигурируемая диагностика duplicate-import).
 
 //--- main.src
-\lib();
-\lib();
+\\lib();
+\\lib();
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib;
+\\lib;
 f():Int32 := { return 1; };
 
-# CHECK: error: duplicate import of module '\lib' with the same masks in this scope
+# CHECK: error: duplicate import of module '\\lib' with the same masks in this scope

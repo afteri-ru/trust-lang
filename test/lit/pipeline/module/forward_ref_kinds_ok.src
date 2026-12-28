@@ -16,8 +16,8 @@
 # HDR-NOT: Handle {
 
 //--- main.src
-\std();
-\lib(Handle);
+\\std();
+\\lib(Handle);
 :Holder ::= :Class{ s: @[reftype("shared")@] Handle := _; };
 take_s(h: @[reftype("shared")@] Handle):Int32 := { return 0; };
 take_w(h: @[reftype("weak")@] Handle):Int32 := { return 0; };
@@ -25,7 +25,7 @@ take_r(h: @[reftype("ref")@] Handle):Int32 := { return 0; };
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib {
+\\lib {
     Handle ::= :Struct ...;
 };
 :Handle ::= :Struct{ id:Int32 := _; };

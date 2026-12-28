@@ -1,0 +1,16 @@
+# RUN: %trust -q --cpp-standard=c++14 --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++14 --temp-dir $TD -c %s -o $TD/out.o > $TD/c.log 2>&1'
+#
+# C++14: канонического `std::basic_string_view` нет (C++17) — модель связывает trust-реализацию
+# `trust::StringView<CharT, Traits>` (companion `@stdlib/builtin/string_view.hpp`).
+\\stdcpp\string_view();
+
+useSV(s: std::string_view): UInt64 := {
+    return s.size();
+};
+
+mainFn(): Int32 := {
+    return 0;
+};
+# CHECK: trust::StringView<char, std::char_traits<char>>
+# CHECK-NOT: std::basic_string_view<

@@ -6,12 +6,12 @@
 #
 # duplicate-import — severity-опция: при warning повторный импорт не останавливает компиляцию.
 //--- main.src
-\lib();
-\lib();
+\\lib();
+\\lib();
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib;
+\\lib;
 f():Int32 := { return 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

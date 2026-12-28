@@ -4,20 +4,20 @@
 #
 # Голое имя ТИПА после импорта двух модулей с одноимённым типом неоднозначно: экспорты
 # разводят областями имён (`ns:: { ... }`) или уникальными именами; диагностика — на сайте
-# использования (модуль — НЕ префикс разрешения: `\module::name` запрещён).
+# использования (модуль — НЕ префикс разрешения: `\\module::name` запрещён).
 
 //--- main.src
-\lib_a(Point);
-\lib_b(Point);
+\\lib_a(Point);
+\\lib_b(Point);
 take(p:Point):Int32 := { return 0; };
 @main():Int32 := { return 0; };
 
 //--- lib_a.src
-\lib_a;
+\\lib_a;
 :Point ::= :Struct{ x:Int32 := _; };
 
 //--- lib_b.src
-\lib_b;
+\\lib_b;
 :Point ::= :Struct{ x:Int32 := _; };
 
 # CHECK: error: ambiguous type name 'Point'

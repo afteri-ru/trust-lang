@@ -227,6 +227,14 @@ ns_part:  NAME
                 TERM($$)->AppendLeft(TERM($1));
                 TERM($$)->m_id = TermID::STATIC;
             }
+        | MACRO_CONTEXT   DOTNAME
+            {
+                // `@::.name` — статический член с dot-сигилом (защита имени от DSL-макроса,
+                // напр. `std::char_traits<Char>::move` в .src-модели): `@::` + `.name`.
+                $$ = driver.dotNameAsName(TERM($2));
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->m_id = TermID::STATIC;
+            }
         | ns_part  NAMESPACE  NAME   
             {
                 $$ = driver.joinQualified(TERM($1), TERM($2), TERM($3));
@@ -912,7 +920,7 @@ template_param:  NAME
             }
         |  NAME  OPERATOR_DUCK  types
             {
-                // Структурная граница `<T ~~ :View>`: образец — набор требований (поля/методы).
+                // Структурная граница `<T ~~ :IView>`: образец — набор требований (поля/методы).
                 // Тот же оператор, что в выражениях (`x ~~ (:v=_,)`); граница = набор с одной веткой.
                 $$ = $1;
                 TERM($$)->m_type = driver.createTypeSet(TERM($2), TERM($3));
@@ -1908,12 +1916,33 @@ native_class_fwd:  name  class_body
             {
                 $$ = driver.makeClassBody(TERM($1), TERM($2));
             }
+        |  name  COMMA  class_type_bases  class_body
+            {
+                // Импорт/реализация НАТИВНОГО класса С ОБЪЯВЛЕННЫМИ trust-базами:
+                //   `logic_error ::- %std::logic_error, :std::exception { ... };`
+                // (C++-иерархия исключений: `std::out_of_range <: std::logic_error <: std::exception`).
+                // Базы кладём в m_right-цепочку имени — ClassDecl читает их тем же путём, что у `::=`
+                // (`class_type_def`): первая база в голове цепочки, остальные — по m_right.
+                $$ = driver.makeClassBody(TERM($1), TERM($4));
+                TERM($$)->AppendRight(TERM($3));
+            }
         |  name  LT  template_params  GT  class_body
             {
                 // ЯВНАЯ реализация `%std::pair<T1,T2>`: параметры реализации - в m_template.
                 $$ = driver.makeClassBody(TERM($1), TERM($5));
                 TERM($$)->m_template = TERM($3)->m_template;
                 TERM($$)->m_mapperRange.end = TERM($4)->m_mapperRange.end;
+            }
+        |  name  LT  template_params  GT  COMMA  class_type_bases  class_body
+            {
+                // ЯВНАЯ реализация нативного шаблона С ОБЪЯВЛЕННЫМИ trust-базами
+                // (форма с inline-прагмой, напр. `<E> bad_expected_access ::-
+                // %std::bad_expected_access<E>, :std::exception { ... }`). Базы кладём
+                // в m_right-цепочку имени — ClassDecl читает их тем же путём, что у `::=`.
+                $$ = driver.makeClassBody(TERM($1), TERM($7));
+                TERM($$)->m_template = TERM($3)->m_template;
+                TERM($$)->m_mapperRange.end = TERM($4)->m_mapperRange.end;
+                TERM($$)->AppendRight(TERM($6));
             }
         |  LT  template_params  GT  name  class_body
             {

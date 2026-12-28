@@ -2,7 +2,7 @@
 
 # Срезающая копия — by-value копия полиморфного производного в базу теряет
 # динамический тип; диагностируется `-Wslicing`.
-\std();
+\\std();
 :Base ::= :Class{ @[virtual@] kind():Int32 := { return 1; }; };
 :Derived ::= :Base{ @[override@] kind():Int32 := { return 2; }; };
 @main():Int32 := {

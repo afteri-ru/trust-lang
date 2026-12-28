@@ -1,12 +1,12 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # TChar в u16-проекции: %ls требует wchar_t* — явная диагностика семейства (литерал и .c_str()).
-\std();
+\\std();
 \\builtin\str_tchar_u16();
 @[format("printf", 1, 2)@] printf(fmt: @[reftype(ptr)@] Char^, ...):Int32 := %printf...;
 
 @main() := {
-    s: StrTChar := 'key';
+    s: std::basic_string<TChar> := 'key';
     printf("t=%ls\n", 'key');
     printf("p=%ls\n", s.c_str());
 }

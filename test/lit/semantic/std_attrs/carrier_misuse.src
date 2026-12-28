@@ -2,7 +2,7 @@
 
 # Применимость C++-атрибутов: единая матрица отвергает носители без C++-декларации,
 # локальные переменные с non-local-атрибутами и выравнивание сверх предела цели.
-\std();
+\\std();
 
 @[aligned(1099511627776)@] big:Int32 := 1;
 # CHECK-DAG: error: attribute '@[aligned@]' alignment 1099511627776 exceeds the target maximum 268435456 bytes

@@ -8,7 +8,7 @@
 # (аналог `operator()`); `visit` вызывает `fallback` через `this` — динамически, без
 # `static_cast<D*>(this)`. Наследник переопределяет `fallback` через `@[override@]`.
 
-\std();
+\\std();
 
 Node ::= :Class { kind: Int32 := 0; };
 

@@ -5,22 +5,21 @@
 # RUN: cd $TD && %not %trust -c bad.src > %t.bad 2>&1
 # RUN: %FileCheck %s --input-file %t.bad --check-prefix=BAD
 #
-# Вложенный файл (в подкаталоге) адресуется ПУТЁМ МОДУЛЯ с двумя ведущими '\' — и в заголовке
-# файла (\\lib\a;), и в импорте (\\lib\a()). Сгенерированный заголовок модуля имеет расширение .hppt.
-# Форма с одиночным ведущим '\' по подпути (\lib\a()) отвергается.
+# Вложенный модуль (в подкаталоге) адресуется путём модуля: заголовок (\\lib\a;) и импорт (\\lib\a()).
+# Сгенерированный заголовок модуля имеет расширение .hppt.
+# Форма с одним ведущим \' — файл программы, не импортируемый модуль.
 #
-# BAD: file path cannot have subpaths
+# BAD: a single-backslash name denotes a program file
 
 //--- lib/a.src
 \\lib\a;
-\std();
+\\std();
 pub(x:Int32):Int32 := { return x + 1; };
 //--- main.src
-\std();
+\\std();
 \\lib\a();
 @main(): Int32 := { @print("{}\n", pub(41)); return 0; };
 //--- bad.src
-\std();
+\\std();
 \lib\a();
 @main(): Int32 := { @print("{}\n", pub(41)); return 0; };
-

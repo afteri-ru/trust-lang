@@ -1,13 +1,13 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Снятие pointee-const проверяется и для вложенного Optional: `Optional<shared<const T>>` не
-# передаётся в параметр `Optional<shared<T>>` (диагностика печатает оба квалифицированных типа).
-\std();
+# Снятие pointee-const проверяется и для вложенного std::optional: `std::optional<shared<const T>>` не
+# передаётся в параметр `std::optional<shared<T>>` (диагностика печатает оба квалифицированных типа).
+\\std();
 Node ::= :Class { v: Int32 := 0; };
-f(x: Optional<:@[reftype("shared")@] Node>): Int32 := { return 0; };
+f(x: std::optional<:@[reftype("shared")@] Node>): Int32 := { return 0; };
 @main(): Int32 := {
   &* s := :Node();
-  o : Optional<:@[reftype("shared")@] Node^> := s;
+  o : std::optional<:@[reftype("shared")@] Node^> := s;
   return f(o);
 };
 # CHECK: error: reference pointee mismatch

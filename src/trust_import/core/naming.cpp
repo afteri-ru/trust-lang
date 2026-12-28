@@ -63,7 +63,7 @@ std::string modulePathForHeader(std::string_view header_path) {
 }
 
 std::string moduleHeaderLine(std::string_view module_path) {
-    return "\\" + std::string(module_path) + ";";
+    return "\\\\" + std::string(module_path) + ";";
 }
 
 } // namespace trust_import

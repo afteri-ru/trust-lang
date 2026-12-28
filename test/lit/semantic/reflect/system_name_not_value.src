@@ -1,5 +1,5 @@
 # RUN: %trust -q %s > %t.out 2>&1; %FileCheck %s <%t.out
-\std();
+\\std();
 x := `data_members_of`;
 
 # CHECK: error: system name literal is not a value

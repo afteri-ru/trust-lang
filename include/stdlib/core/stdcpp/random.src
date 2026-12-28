@@ -16,10 +16,10 @@ std:: {
         .seed(value: UInt64): Void := ...;
         _call_(): UInt64 := ...;
     };
-    uniform_int_distribution ::- %std::uniform_int_distribution<Int32> {
-        _call_(g: @[reftype("ref")@] mt19937^): Int32 := ...;
+    <T> uniform_int_distribution ::- %std::uniform_int_distribution<T> {
+        _call_(g: @[reftype("ref")@] mt19937): T := ...;
     };
-    uniform_real_distribution ::- %std::uniform_real_distribution<Float64> {
-        _call_(g: @[reftype("ref")@] mt19937^): Float64 := ...;
+    <T> uniform_real_distribution ::- %std::uniform_real_distribution<T> {
+        _call_(g: @[reftype("ref")@] mt19937): T := ...;
     };
 };

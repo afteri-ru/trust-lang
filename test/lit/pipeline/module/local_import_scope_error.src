@@ -7,13 +7,13 @@
 //--- main.src
 @main():Int32 := {
     {
-        \lib(f);
+        \\lib(f);
     };
     return f();
 };
 
 //--- lib.src
-\lib;
+\\lib;
 f():Int32 := { return 1; };
 
 # CHECK: error:

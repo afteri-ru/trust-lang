@@ -1,0 +1,59 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/c.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/extra.exe %s && $TD/extra.exe'
+#
+# Недостающие прямые std-классы: `std::ratio`, `std::chrono::duration`+типовые длительности,
+# `std::numeric_limits`, `std::exception_ptr`/`current_exception`/`rethrow_exception`,
+# `std::reference_wrapper`/`std::ref` (полный C++ ABI, канонические std-имена).
+\\std();
+\\stdcpp\exception();
+\\stdcpp\ratio();
+\\stdcpp\limits();
+\\stdcpp\chrono();
+\\stdcpp\functional();
+\\stdcpp\stdexcept();
+
+useRef(x: @[reftype("ref")@] Int32): Int32 := {
+    rw := std::ref(x);
+    return 0;
+};
+
+check(): Int32 := {
+    d : std::chrono::milliseconds := std::chrono::milliseconds(1500);
+    if (d.count() != 1500) { return 2; };
+    sec : std::chrono::seconds := std::chrono::seconds(3);
+    if (sec.count() != 3) { return 3; };
+    if (:std::numeric_limits<Int32>::max() != 2147483647) { return 4; };
+    if (:std::numeric_limits<Int32>::min() >= 0) { return 5; };
+    if (:std::numeric_limits<Float64>::epsilon() <= 0.0) { return 6; };
+    if (:std::numeric_limits<Int32>::lowest() >= 0) { return 7; };
+    ep : std::exception_ptr := std::exception_ptr();
+    {|
+        throw std::runtime_error("x");
+    |} catch(:std::runtime_error) {
+        ep = std::current_exception();
+    };
+    c : Int32 := 0;
+    {|
+        std::rethrow_exception(ep);
+        c = 0;
+    |} catch(:std::runtime_error) {
+        c = 1;
+    };
+    if (c != 1) { return 8; };
+    v : Int32 := 9;
+    if (useRef(v) != 0) { return 9; };
+    return 0;
+};
+@main(): Int32 := { return check(); };
+
+# GEN: #include <chrono>
+# GEN: #include <functional>
+# GEN: #include <limits>
+# GEN: #include <ratio>
+# GEN: std::ref(
+# GEN: std::ratio<1, 1000>
+# GEN: std::chrono::duration<int64_t, std::ratio<1, 1000>>(
+# GEN: std::numeric_limits<int32_t>::max()
+# GEN: std::current_exception()
+# GEN: std::rethrow_exception(

@@ -29,7 +29,7 @@ inline void installBuiltinSrcMethods(TypeSystem& reg, Context* ctx = nullptr) {
     const TypeId tp = reg.read().getType(type_category::TemplateParam);
     const TypeId autoId = reg.read().getType(type_generic::Auto);
     const TypeId dict = reg.read().getType(type::Dict);
-    const TypeId strChar = reg.read().getType(type::StrChar);
+    const TypeId strChar = reg.read().getType(type::String);
     // Тестовое зеркало: каждый метод получает синтетическую идентичность ([call.single-entity-and-axes]) и целевой
     // C++-факт имени (кодоген проецирует имя по DeclId, без повторного поиска в MethodTable).
     const auto add = [&](TypeId owner, std::string_view spelling, TypeId sig) {
@@ -42,15 +42,18 @@ inline void installBuiltinSrcMethods(TypeSystem& reg, Context* ctx = nullptr) {
         reg.methods().addBuiltinMethod(owner, key, sig, {}, id);
     };
 
-    // :Str — string.src: публичный API (для тестов достаточно ядровых членов).
-    const TypeId strId = reg.read().getType(type::Str);
+    // :std::basic_string — <string>: публичный API (для тестов достаточно ядровых членов).
+    const TypeId strId = reg.read().getType(type::BasicString);
     const TypeId strElem = interner.getOrCreateTemplateParamType("Elem", strId, /*depth=*/0, /*index=*/0);
-    // Зеркало ОБЪЯВЛЕНИЯ `string.src`: `<Elem, Alloc = allocator<Elem>>` — арность и дефолт
-    // аллокатора (заполняет единая точка в `getOrCreateNativeTemplateType`, не хардкод).
-    const TypeId strAlloc = interner.getOrCreateTemplateParamType("Alloc", strId, /*depth=*/0, /*index=*/1);
+    // Зеркало ОБЪЯВЛЕНИЯ `string.src`: `<CharT:Chars, Traits = char_traits<CharT>, Alloc = allocator<CharT>>` —
+    // арность и дефолты Traits/Alloc (заполняет единая точка `getOrCreateNativeTemplateType`, не хардкод).
+    const TypeId strTraits = interner.getOrCreateTemplateParamType("Traits", strId, /*depth=*/0, /*index=*/1);
+    const TypeId strAlloc = interner.getOrCreateTemplateParamType("Alloc", strId, /*depth=*/0, /*index=*/2);
+    const TypeId traitsTpl = reg.read().getType(type_category::CharTraits);
     const TypeId allocTpl = reg.read().getType(type_category::Allocator);
+    const TypeId traitsElem = interner.getOrCreateNativeTemplateType(traitsTpl, {strElem});
     const TypeId allocElem = interner.getOrCreateNativeTemplateType(allocTpl, {strElem});
-    reg.registrar().setNativeTemplateParams(strId, {strElem, strAlloc}, {INVALID_TYPE_ID, allocElem});
+    reg.registrar().setNativeTemplateParams(strId, {strElem, strTraits, strAlloc}, {INVALID_TYPE_ID, traitsElem, allocElem});
     const TypeId strPtr = interner.applyRefType(strElem, RefType::kPtr, /*pointeeConst=*/true);
     add(strId, "c_str^", ft(strPtr));
     add(strId, "data^", ft(strPtr));

@@ -258,11 +258,11 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
         return;
     }
 
-    // Enum-специфичные методы: fromName(name: StrChar) -> Enum; fromValue(value: Value) -> Enum.
+    // Enum-специфичные методы: fromName(name: std::string) -> Enum; fromValue(value: Value) -> Enum.
     // (count() -> Int64 регистрирует общий хвост `finalizeSumTypeName`.) Методы регистрируются для
     // ОБОИХ представлений; кодоген CPlain проецирует их на свободные функции в области имени enum.
     {
-        const TypeId strCharId = reg.read().getType(type::StrChar);
+        const TypeId strCharId = reg.read().getType(type::String);
         auto ftype = [&](TypeId ret, std::vector<TypeId> args) { return reg.interner().getOrCreateFunctionType(ret, std::move(args)); };
         // [call.single-entity-and-axes]: синтетические методы получают синтетическое объявление с валидным DeclId;
         // идентичность синтетики — единый владелец (`location::syntheticDeclId`).

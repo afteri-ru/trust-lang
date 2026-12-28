@@ -21,9 +21,9 @@ my:: {
 };
 
 @[export("ns::use")@]
-use(s: @[reftype("ref")@] MyStr, n: MyStr::size_type, m: @[reftype("ref")@] my::map<:Int32,:StrChar>, v: my::map<:Int32,:StrChar>::value_type): Void := { };
+use(s: @[reftype("ref")@] MyStr, n: MyStr::size_type, m: @[reftype("ref")@] my::map<:Int32,:std::string>, v: my::map<:Int32,:std::string>::value_type): Void := { };
 
 # CHECK-DAG: #include <string>
 # CHECK-DAG: #include <map>
 # CHECK-DAG: #include <utility>
-# CHECK: void use(std::string& s, uint64_t n, std::map<int32_t, trust::TString<char, std::allocator<char>>>& m, std::pair<int32_t, trust::TString<char, std::allocator<char>>> v)
+# CHECK: void use(std::string& s, uint64_t n, std::map<int32_t, std::basic_string<char, std::char_traits<char>, std::allocator<char>>>& m, std::pair<int32_t, std::basic_string<char, std::char_traits<char>, std::allocator<char>>> v)

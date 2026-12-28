@@ -3,7 +3,7 @@
 
 # Вложенные ссылки с unique/ptr (в т.ч. `T**` = `ptr<ptr<T>>`): конструкции типов и легальные операторы
 # (`&?` только от top-level shared, `&` от shared/ptr, но не от unique) дают валидный C++.
-\mem();
+\\mem();
 :S ::- :@[reftype("shared")@] Int32;
 :U ::- :@[reftype("unique")@] Int32;
 :W ::- :@[reftype("weak")@] Int32;

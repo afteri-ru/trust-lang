@@ -8,9 +8,15 @@
 
 use(n: Int32): std::string := {
     t := std::make_tuple(1, 2, 3);
+    u : std::tuple<:Int32, :Int32> := :std::tuple<:Int32, :Int32>();
     now := std::chrono::steady_clock::now();
+    tp : std::chrono::steady_clock::time_point := now;
+    stp : std::chrono::system_clock::time_point := std::chrono::system_clock::now();
     return std::format("n={}", n);
 };
-# CHECK: std::make_tuple(1, 2, 3)
+# CHECK: std::tuple<int8_t, int8_t, int8_t> t = std::make_tuple(1, 2, 3)
+# CHECK: std::tuple<int32_t, int32_t> u
 # CHECK: std::chrono::steady_clock::now()
+# CHECK: std::chrono::steady_clock::time_point tp = now
+# CHECK: std::chrono::system_clock::time_point stp = std::chrono::system_clock::now()
 # CHECK: std::format(

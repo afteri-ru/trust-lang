@@ -3,6 +3,6 @@
 # Аргумент вне границы типового параметра record-шаблона → ошибка АНАЛИЗАТОРА в точке
 # инстанциации (не тихий пропуск до целевого C++).
 <T:Integer> Box ::= :Class{ x: Int32 := 0; };
-b : Box<:StrChar> := _;
+b : Box<:std::string> := _;
 
-# CHECK: error: argument does not satisfy the bound of template 'Box': type 'StrChar' is not a member of the type set bound
+# CHECK: error: argument does not satisfy the bound of template 'Box': type 'std::string' is not a member of the type set bound

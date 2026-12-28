@@ -6,7 +6,7 @@
 #
 # [call.single-resolver]/[call.single-entity-and-axes]: матрица форм вызова — free, dot-method, dot-extension, explicit-instance,
 # qualified-static, explicit-template. Каждая форма несёт свои ортогональные оси `CallAxes`.
-\std();
+\\std();
 :Point ::= :Class{
     x: Int32 := _;
     y: Int32 := _;

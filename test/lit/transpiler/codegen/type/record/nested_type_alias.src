@@ -2,7 +2,7 @@
 
 # Вложенный АЛИАС (`:Type ::= <T>;`): истинное вложение C++ — `using` внутри тела владельца
 # (адрес `Owner::Type` совпадает). Номинал (`::=`) — `trust::Nominal`.
-\std();
+\\std();
 :A ::= :Class{ :K ::= :Int32; };
 @main():Int32 := { return 0; }
 # CHECK: struct A {

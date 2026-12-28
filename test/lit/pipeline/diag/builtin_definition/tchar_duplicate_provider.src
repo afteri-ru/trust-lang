@@ -2,8 +2,8 @@
 
 # Одна реализация на builtin-TypeId: два provider-модуля TChar → существующая диагностика
 # `-Wbuiltin-override` (первая реализация сохраняется, повтор игнорируется).
-\std();
+\\std();
 \\builtin\str_tchar_wchar();
 \\builtin\str_tchar_u16();
-@main() := { s: StrTChar := 'x'; }
+@main() := { s: std::basic_string<TChar> := 'x'; }
 # CHECK: built-in type 'TChar' already has an implementation

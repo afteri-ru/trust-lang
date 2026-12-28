@@ -25,7 +25,7 @@ TEST(AliasKindTest, SetAliasKeepsKindAndTargetConsistent) {
 
 TEST(AliasKindTest, SetAliasRejectsInconsistentKindAndTarget) {
     FuncDecl fn(std::string("ns::"));
-    auto target = std::make_shared<IdentName>(std::string("\\lib::ns"));
+    auto target = std::make_shared<IdentName>(std::string("\\\\lib::ns"));
 
     EXPECT_THROW(fn.setAlias(AliasKind::None, target, {}), std::runtime_error);
     EXPECT_THROW(fn.setAlias(AliasKind::Namespace, nullptr, {}), std::runtime_error);

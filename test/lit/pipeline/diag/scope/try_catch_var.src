@@ -3,9 +3,10 @@
 # Переменная catch (e) регистрируется только в скоупе своей ветки; снаружи она недоступна
 # («undefined name»). Внутри ветки e резолвится (см. try_catch_var.src).
 
+\\stdcpp\stdexcept();
 try {
     a := 1;
-} catch(e:Error) {
+} catch(e:std::runtime_error) {
     b := 2;
 };
 print("{}", e);   # e вне catch → undefined name 'e'

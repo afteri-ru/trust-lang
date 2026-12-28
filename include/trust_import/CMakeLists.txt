@@ -59,7 +59,7 @@ if(TRUST_BUILD_IMPORT_TOOL)
             core/extract.cpp
             core/merge.cpp
             core/emit.cpp
-        LINK_PRIVATE attrs_lib
+        LINK_PRIVATE attrs_lib types_lib
         SYSTEM_INCLUDE_PRIVATE "${_trust_import_llvm_include_dir}"
         COMPILE_OPTIONS -Wall -Wextra -Wpedantic -Werror -Wold-style-cast -Wreorder -Wnon-virtual-dtor -Woverloaded-virtual
 )

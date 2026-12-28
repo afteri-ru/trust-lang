@@ -2,14 +2,14 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Vector<Elem, Alloc>: ЯВНЫЙ аллокатор во втором типовом аргументе -> целевой
+# std::vector<Elem, Alloc>: ЯВНЫЙ аллокатор во втором типовом аргументе -> целевой
 # std::vector<Elem, Alloc>; опущенный аргумент заполняется ОБЪЯВЛЕННЫМ дефолтом
-# (`Alloc = :allocator<:Elem>` в builtin/vector.src). Программа компилируется, линкуется и
+# (`Alloc = :std::allocator<:Elem>` в `stdcpp/vector.src`). Программа компилируется, линкуется и
 # исполняется — единый template-путь с нативным std::vector.
-\std();
+\\std();
 
 @main(): Int32 := {
-    v : Vector<Int32, :allocator<Int32>> := [10, 20, 30,];
+    v : std::vector<Int32, :std::allocator<Int32>> := [10, 20, 30,];
     @print("{} {}\n", v[0], v.last());
     return 0;
 }

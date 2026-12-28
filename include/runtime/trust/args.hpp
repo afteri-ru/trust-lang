@@ -42,10 +42,10 @@ struct ParsedArgs {
 };
 
 /// Отделяет аргументы среды по env_prefix и строит словари argv/args из остальных.
-/// argv[0] (имя программы) пропускается. Значения всех элементов - строки (StrChar).
+/// argv[0] (имя программы) пропускается. Значения всех элементов - строки (std::string).
 inline ParsedArgs parseArgs(int argc, char* argv[], const std::string_view env_prefix) {
     ParsedArgs out;
-    constexpr uint32_t kStrCharTag = trust::kStrCharTypeKind;
+    constexpr uint32_t kStringTag = trust::kStringTypeKind;
     bool after_ddash = false; // всё после `--` - позиционные аргументы
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -62,14 +62,14 @@ inline ParsedArgs parseArgs(int argc, char* argv[], const std::string_view env_p
             const std::string body = arg.substr(2);
             const std::size_t eq = body.find('=');
             if (eq != std::string::npos) {
-                out.args.push_back(body.substr(0, eq), trust::Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStrCharTag)), body.substr(eq + 1)));
+                out.args.push_back(body.substr(0, eq), trust::Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStringTag)), body.substr(eq + 1)));
             } else {
-                out.args.push_back(body, trust::Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStrCharTag)), std::string("true")));
+                out.args.push_back(body, trust::Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStringTag)), std::string("true")));
             }
             continue;
         }
         // Позиционный аргумент -> элемент Dict с пустым именем.
-        out.argv.push_back(std::string(), trust::Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStrCharTag)), arg));
+        out.argv.push_back(std::string(), trust::Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStringTag)), arg));
     }
     return out;
 }

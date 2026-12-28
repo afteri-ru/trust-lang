@@ -23,7 +23,7 @@ namespace trust {
 namespace {
 
 /// ЕДИНЫЙ синтез имени инстанса шаблона: `Owner<arg0, arg1, …>` из владельца и типовых
-/// аргументов. Используется и для строк (`Str<Elem[, Alloc]>`), и для нативных шаблонов
+/// аргументов. Используется и для строк (`std::basic_string<Elem, Traits, Alloc>`), и для нативных шаблонов
 /// (`std::map<…>`): второго механизма построения имени инстанса нет ([fact.owner]/[fact.single-derivation]).
 std::expected<std::string, std::string> printTemplateInstanceName(const TypePrinter& reg, TypeId ownerId, const std::vector<TypeId>& args,
                                                                   TypePrintScope scope) {
@@ -109,6 +109,15 @@ std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, T
     if (!reg.store().hasDescriptor(id)) {
         return std::unexpected(std::format("printType: no descriptor for type id {}", id.raw()));
     }
+    // Низкоуровневый const значения (`const T` как типовой аргумент): identity несёт бит 26;
+    // без префикса `const` диагностика `std::span<const T>` выглядела бы как `std::span<T>`.
+    if (isLowConstValueType(id)) {
+        auto inner = printTrustName(reg, withoutLowConst(id), scope);
+        if (!inner) {
+            return inner;
+        }
+        return "const " + *inner;
+    }
     // Параметризованные контейнеры: имя строится из TYPEID-владельца (абстрактного
     // native-шаблона в реестре), а не из строковых литералов `Vector`/`Array`/`Range`.
     if (reg.store().isRangeType(id)) {
@@ -123,7 +132,7 @@ std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, T
     }
     const std::string_view name = reg.store().nameOf(id);
     if (name.empty()) {
-        // Инстанс нативного шаблона (`std::map<StrChar, Int32>`): номинального имени у инстанса нет
+        // Инстанс нативного шаблона (`std::map<std::string, Int32>`): номинального имени у инстанса нет
         // (оно на абстрактном шаблоне-владельце), поэтому имя строится из владельца и типовых аргументов
         // — вместо метки `<unnamed type #…>`. Абстрактный шаблон (пустые args) — ниже, по имени владельца.
         if (reg.store().isNativeTemplateType(id)) {

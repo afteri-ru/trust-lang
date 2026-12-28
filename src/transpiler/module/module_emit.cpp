@@ -193,11 +193,11 @@ void DeclEmitter::emitClassForwardDecl(const AstNodeBase& node, MapperFile out) 
             return; // C++-тип приходит из внешнего заголовка — forward не нужен
         }
         // Сгенерированная реализация builtin-ШАБЛОНА (строки): его forward-декларацию с типовыми
-        // параметрами даёт `@trust/string_support.hpp`; `class Str;` здесь конфликтовал бы с шаблоном.
+        // параметрами не эмитим — шаблон объявлен в целевом заголовке (`<string>`).
         if (cls.m_templateParams.has_value()) {
             return;
         }
-        // native C++-имя (`trust::TString`) задаёт namespace forward-декларации.
+        // native C++-имя (`std::basic_string`) задаёт namespace forward-декларации.
         const CppQualifiedParts parts = splitCppName(native);
         if (parts.name.empty()) {
             return;

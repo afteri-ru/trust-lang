@@ -1,0 +1,11 @@
+# RUN: %trust -q --cpp-standard=c++17 --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++17 --temp-dir $TD -c %s -o $TD/out.o > $TD/c.log 2>&1'
+#
+# C++17: std::format отсутствует — литеральный формат-вызов связывается с trust-реализацией
+# `trust::format` (companion `@stdlib/builtin/format.hpp`).
+\\std();
+p(x:Int32):std::string := {
+    return "v={}"(x);
+};
+# CHECK: trust::format(
+# CHECK-NOT: std::format(

@@ -5,7 +5,7 @@
 #
 # R32: макросы из `@[include]` изолируются от ВСЕХ trust-идентификаторов: поле, метод,
 # enum-член, локальная переменная и параметр (а не только top-level имена R23/R15).
-\std();
+\\std();
 @[include("legacy_member_macros_fb.hpp")@]
 dummy(): Int32 := { return 1; };
 E ::= (A:Int32=0, B:Int32=1,):Enum;

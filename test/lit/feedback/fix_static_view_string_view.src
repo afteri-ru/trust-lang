@@ -7,4 +7,4 @@
     v : std::string_view := "abc";
     if (v.size() == 3) { return 0; } else { return 1; };
 };
-# GEN: std::string_view v = std::string_view("abc", sizeof("abc") - 1)
+# GEN: std::basic_string_view<char, std::char_traits<char>> v = std::basic_string_view<char, std::char_traits<char>>("abc", sizeof("abc") - 1)

@@ -3,9 +3,9 @@
 # TL-0107: `m[k]` и `m[k] = v` для ассоциативного контейнера — объявленные операторы индексации:
 #   чтение `_getitem_(k: K): V := %at ...;`  → `(m).at(k)`
 #   запись `_setitem_(k: K, v: V) := %put ...;` → `(m).put(k, v)` (insert-on-write, БЕЗ ссылки).
-\std();
+\\std();
 @main():Int32 := {
-  m : OrderedMap<StrChar, Int32> := :OrderedMap<StrChar, Int32>();
+  m : OrderedMap<std::string, Int32> := :OrderedMap<std::string, Int32>();
   m.put("px", 1);
   m["py"] = 2;
   x : Int32 := m["px"];

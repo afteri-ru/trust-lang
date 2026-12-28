@@ -2,7 +2,7 @@
 #
 # [ice.only-unreachable] (краш-регресс call-model): повтор именованного аргумента метода — семантическая
 # диагностика binding, а не ICE.
-\std();
+\\std();
 C ::= :Class{ add(a: Int32, b: Int32): Int32 := { return a + b; }; };
 @main(): Int32 := {
     c := C();

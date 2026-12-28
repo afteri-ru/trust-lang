@@ -2,7 +2,7 @@
 #
 # [fact.single-derivation]: имена членов enum и типовые параметры шаблона (абстрактный шаблон достижим через `:Box`:
 # резолв идёт через символ объявления, без инстанцирования). Не-шаблон/встроенный — пустой массив.
-\std();
+\\std();
 Status ::= (OK=0, ERROR=1, BUSY=2,):Enum;
 en := _enumerators_of_(:Status);
 <T> :Box ::= :Class{
@@ -10,6 +10,6 @@ en := _enumerators_of_(:Status);
 };
 tp := _template_parameters_of_(:Box);
 np := _template_parameters_of_(:Int32);
-# CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> en = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{"OK", "ERROR", "BUSY"};
-# CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> tp = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{"T"};
-# CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> np = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{};
+# CHECK: std::vector<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>> en = std::vector<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>>{"OK", "ERROR", "BUSY"};
+# CHECK: std::vector<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>> tp = std::vector<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>>{"T"};
+# CHECK: std::vector<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>> np = std::vector<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>>{};

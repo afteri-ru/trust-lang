@@ -107,7 +107,7 @@ class Dict {
     /// удаляет его из словаря. Пустой словарь → std::runtime_error.
     Any pop_front() {
         if (m_items.empty()) {
-            throw std::runtime_error("trust::Dict::pop_front: dict is empty");
+            throw std::out_of_range("trust::Dict::pop_front: dict is empty");
         }
         Any first = std::move(m_items.front().second);
         m_items.erase(m_items.begin());
@@ -153,7 +153,7 @@ class Dict {
             index += n;
         }
         if (index < 0 || index >= n) {
-            throw std::runtime_error("trust::Dict: index out of range");
+            throw std::out_of_range("trust::Dict: index out of range");
         }
         return static_cast<size_t>(index);
     }
@@ -175,7 +175,7 @@ inline Any& Dict::at(NameRef name) {
             return e.second;
         }
     }
-    throw std::runtime_error("trust::Dict: key not found: '" + std::string(name) + "'");
+    throw std::out_of_range("trust::Dict: key not found: '" + std::string(name) + "'");
 }
 
 inline const Any& Dict::at(NameRef name) const {
@@ -184,7 +184,7 @@ inline const Any& Dict::at(NameRef name) const {
             return e.second;
         }
     }
-    throw std::runtime_error("trust::Dict: key not found: '" + std::string(name) + "'");
+    throw std::out_of_range("trust::Dict: key not found: '" + std::string(name) + "'");
 }
 
 inline int64_t Dict::index(NameRef name) const noexcept {

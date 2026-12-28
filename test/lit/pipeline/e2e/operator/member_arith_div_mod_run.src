@@ -6,7 +6,7 @@
 
 # MEMBER-формы `_div_`/`_mod_` (ранее member-путь этих операторов не был покрыт):
 # `a / b` → `(a).operator/(b)`, `a % b` → `(a).operator%(b)` (единый explicit-дисплейч).
-\std();
+\\std();
 :V ::= :Class{
     x: Int32 := _;
     _div_(o: V): Int32 := { return x / o.x; };

@@ -2,10 +2,10 @@
 # RUN: %trust --cpp-standard c++17 --emit-cpp %s > %t.17 2>&1 && %FileCheck %s --check-prefix=OK <%t.17
 #
 # TL-005: цель `--cpp-standard c++11` для программы, использующей тип, чьи C++-носители требуют
-# c++17 (`Rational`/`BigInteger` → `trust/tuple.hpp`/big_integer.h), завершается ОДНОЙ fail-closed
+# c++17 (`Rational`/`BigInteger` → `<tuple>`/big_integer.h), завершается ОДНОЙ fail-closed
 # диагностикой ДО вызова C++-компилятора, а не сырым `make ... exit code`. Floor объявлен в `.src`
 # (`builtin/rational.src`/`bignum.src`, `@[cpp_std("c++17")@]`), проверяется ON-USE ([target.facts-owner]).
-\std();
+\\std();
 
 @main(): Int32 := {
     r : Rational := 1;

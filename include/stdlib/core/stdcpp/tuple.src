@@ -7,6 +7,8 @@ std:: {
 };
 
 
-# [naming.generic-vs-concrete]: `TTuple` (конкретный) и `tuple` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::tuple`.
+# [naming.generic-vs-concrete]: `TTuple` (конкретный) и `tuple` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА
+# нативного шаблона `std::tuple`. `:Tuple` НЕ алиас: это языковой именованный кортеж (Group kStructured,
+# trust-идентичность, в C++ генерируется `std::tuple<...>`); алиас конфликтовал бы с ним по имени.
 :TTuple ::- :std::tuple;
 :tuple ::- :std::tuple;

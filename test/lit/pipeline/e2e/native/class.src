@@ -8,7 +8,7 @@
 # std::string (инклуд из @include, on-use); конструирование через имя класса `MyStr('hello')` →
 # std::string("hello"); методы size/empty → (s).size()/(s).empty(). Реальная программа
 # компилируется и линкуется с рантаймом.
-\std();
+\\std();
 @include("<string>")
 MyStr ::- %std::string {
     size(): UInt64  := ...;

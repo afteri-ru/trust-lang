@@ -319,7 +319,7 @@ ModuleLoader::ModuleTarget ModuleLoader::resolveModuleTarget(ModuleIndex callerI
     fs::path callerScope = registry().scopeRoot(callerIdx);
     EXPECT(!callerScope.empty() && "ModuleLoader::resolveModuleTarget: caller scope root is not set");
 
-    // ЕДИНСТВЕННЫЙ разбор spelling пути (`ModulePath`): префикс (файл/группа/пакет), компоненты,
+    // ЕДИНСТВЕННЫЙ разбор spelling пути (`ModulePath`): префикс (файл программы/модуль/пакет), компоненты,
     // имя пакета. Никакого повторного подсчёта `\`/`/`-сплита в других местах нет.
     std::optional<ModulePath> parsed = ModulePath::parse(moduleId);
     if (!parsed.has_value()) {
@@ -334,40 +334,98 @@ ModuleLoader::ModuleTarget ModuleLoader::resolveModuleTarget(ModuleIndex callerI
     }
 
     if (parsed->kind == ModulePath::Kind::Package) {
-        std::vector<fs::path> packageRoots;
-        packageRoots.push_back(callerScope);
-        for (const fs::path& path : m_packagePaths) {
-            packageRoots.push_back(path);
-        }
-        module_path::appendEnvList(packageRoots, "TRUST_PACKAGE_PATH");
-        if (const std::optional<fs::path> res = resourceDirectory()) {
-            packageRoots.push_back(*res);
-        }
-        std::error_code cwd_ec;
-        packageRoots.push_back(fs::current_path(cwd_ec));
-        return {std::move(packageRoots), std::move(*parsed)};
+        return {packageSearchRoots(callerScope), std::move(*parsed)};
     }
 
     std::vector<fs::path> moduleRoots;
     moduleRoots.push_back(callerScope);
-    for (const fs::path& path : m_modulePaths) {
-        moduleRoots.push_back(path);
+    // Модуль пакета резолвит собственные модули только в scope-root пакета: глобальные корни
+    // (`-I`, корень stdlib) дали бы второго кандидата того же модуля и ложную неоднозначность.
+    if (packageNameOf(registry().logicalName(callerIdx)).empty()) {
+        for (const fs::path& path : m_modulePaths) {
+            moduleRoots.push_back(path);
+        }
     }
     return {std::move(moduleRoots), std::move(*parsed)};
+}
+
+std::vector<fs::path> ModuleLoader::packageSearchRoots(const fs::path& callerScope) const {
+    std::vector<fs::path> packageRoots;
+    packageRoots.push_back(callerScope);
+    for (const fs::path& path : m_packagePaths) {
+        packageRoots.push_back(path);
+    }
+    module_path::appendEnvList(packageRoots, "TRUST_PACKAGE_PATH");
+    if (const std::optional<fs::path> res = resourceDirectory()) {
+        packageRoots.push_back(*res);
+    }
+    std::error_code cwd_ec;
+    packageRoots.push_back(fs::current_path(cwd_ec));
+    return packageRoots;
 }
 
 std::vector<fs::path> ModuleLoader::resolveTargetFiles(const ModuleTarget& target, std::string_view moduleId, MapperRange range,
                                                        std::filesystem::path& outScopeRoot, std::string& outPackageName) {
     outScopeRoot.clear();
     outPackageName.clear();
+    const fs::path callerScope = target.roots.empty() ? fs::path{} : target.roots.front();
+    const std::vector<fs::path> package_roots = packageSearchRoots(callerScope);
 
-    if (target.path.kind == ModulePath::Kind::File || target.path.kind == ModulePath::Kind::Group) {
-        const module_path::PathForm form = target.path.kind == ModulePath::Kind::File
-                                               ? module_path::PathForm::File
-                                               : (target.path.components.size() == 1 ? module_path::PathForm::Directory : module_path::PathForm::Either);
-        module_path::TargetFiles resolved = module_path::collectTargetFiles(target.path, target.roots, form);
+    if (target.path.kind == ModulePath::Kind::File) {
+        // Один ведущий '\' — файл программы, не импортируемый модуль/пакет. Подсказка — по
+        // однозначному совпадению: модуль проекта/stdlib-корня, пакет с тем же именем или модуль пакета.
+        std::vector<std::string> candidates;
+        if (!target.path.components.empty()) {
+            const ModulePath module_path = ModulePath::fromComponents({}, target.path.components);
+            if (module_path::resolveModuleFile(module_path, target.roots).error.empty()) {
+                candidates.push_back(module_path.toString());
+            } else {
+                std::vector<std::string> rest(target.path.components.begin() + 1, target.path.components.end());
+                const ModulePath package_path = ModulePath::fromComponents(target.path.components.front(), rest);
+                fs::path package_root;
+                std::string package_error;
+                if (m_packages.resolveRoot(package_path, package_roots, package_root, package_error)) {
+                    candidates.push_back(package_path.toString());
+                }
+                for (const std::string& package_name : m_packages.availablePackageNames(package_roots)) {
+                    if (m_packages.packageHasModule(package_name, target.path.components, package_roots)) {
+                        candidates.push_back(ModulePath::fromComponents(package_name, target.path.components).toString());
+                    }
+                }
+            }
+        }
+        const std::string message = "a single-backslash name denotes a program file, not an importable module or package: "
+                                    "modules are imported as '\\\\module' and packages as '\\\\\\package'";
+        if (candidates.size() == 1) {
+            reportModuleNotFoundFixit(moduleId, range, message + " (did you mean '" + candidates.front() + "'?)", candidates.front());
+        }
+        reportModuleNotFound(moduleId, range, message);
+    }
+
+    if (target.path.kind == ModulePath::Kind::Module) {
+        module_path::TargetFiles resolved = module_path::resolveModuleFile(target.path, target.roots);
         if (!resolved.error.empty()) {
-            reportModuleNotFound(moduleId, range, resolved.error);
+            std::string error = resolved.error;
+            if (error.find("ambiguous") == std::string::npos) {
+                // Каталог — не единица импорта: подсказываем форму (модуль-файл или пакет).
+                std::error_code ec;
+                for (const fs::path& root : target.roots) {
+                    if (fs::is_directory(root / target.path.relative(), ec)) {
+                        error += "; a directory is not an import target: import a module ('\\\\dir\\\\module') or a package ('\\\\\\package')";
+                        break;
+                    }
+                }
+                std::vector<std::string> candidates;
+                for (const std::string& package_name : m_packages.availablePackageNames(package_roots)) {
+                    if (m_packages.packageHasModule(package_name, target.path.components, package_roots)) {
+                        candidates.push_back(ModulePath::fromComponents(package_name, target.path.components).toString());
+                    }
+                }
+                if (candidates.size() == 1) {
+                    reportModuleNotFoundFixit(moduleId, range, error + " (did you mean '" + candidates.front() + "'?)", candidates.front());
+                }
+            }
+            reportModuleNotFound(moduleId, range, error);
         }
         outScopeRoot = std::move(resolved.scopeRoot);
         return std::move(resolved.files);
@@ -376,20 +434,25 @@ std::vector<fs::path> ModuleLoader::resolveTargetFiles(const ModuleTarget& targe
     fs::path package_root;
     std::string package_error;
     if (!m_packages.resolveRoot(target.path, target.roots, package_root, package_error)) {
+        const std::string suggestion = m_packages.closestPackageName(target.path.package, target.roots);
+        if (!suggestion.empty() && suggestion != target.path.package) {
+            const ModulePath fixed = ModulePath::fromComponents(suggestion, target.path.components);
+            reportModuleNotFoundFixit(moduleId, range, package_error + " (did you mean '" + suggestion + "'?)", fixed.toString());
+        }
         reportModuleNotFound(moduleId, range, package_error);
     }
     outScopeRoot = package_root;
     outPackageName = target.path.package;
     if (target.path.components.empty()) {
-        // `\\\pkg` — весь пакет: не резолв пути, а обход групп первого уровня + корневых .src.
-        std::string group_error;
-        std::vector<fs::path> files = module_path::collectGroupFiles(package_root, /*packageRoot=*/true, group_error);
-        if (!group_error.empty()) {
-            reportModuleNotFound(moduleId, range, group_error);
+        // `\\\pkg` — весь пакет: корневые .src и .src каталогов первого уровня.
+        std::string package_files_error;
+        std::vector<fs::path> files = module_path::collectPackageFiles(package_root, package_files_error);
+        if (!package_files_error.empty()) {
+            reportModuleNotFound(moduleId, range, package_files_error);
         }
         return files;
     }
-    module_path::TargetFiles resolved = module_path::collectTargetFiles(target.path, {package_root}, module_path::PathForm::Either);
+    module_path::TargetFiles resolved = module_path::resolveModuleFile(target.path, {package_root});
     if (!resolved.error.empty()) {
         reportModuleNotFound(moduleId, range, resolved.error);
     }
@@ -410,16 +473,13 @@ std::vector<ModuleIndex> ModuleLoader::resolveModules(std::string_view moduleId,
     if (lookup.kind == SpellingLookup::Kind::Import && allImportsLoaded(lookup.indices)) {
         return lookup.indices;
     }
-    return ensureLoadedGroup(moduleId, range);
+    return ensureLoadedTarget(moduleId, range);
 }
 
-std::vector<ModuleIndex> ModuleLoader::ensureLoadedGroup(std::string_view moduleId, MapperRange range) {
+std::vector<ModuleIndex> ModuleLoader::ensureLoadedTarget(std::string_view moduleId, MapperRange range) {
     checkImportCycle(moduleId, range);
     const std::optional<ModulePath> spelling = ModulePath::parse(moduleId);
     if (!spelling.has_value()) {
-        reportFatal(range, "Invalid module identifier '" + std::string(moduleId) + "'");
-    }
-    if (!spelling->isAnchored() && !isValidModuleLogicalName(moduleId)) {
         reportFatal(range, "Invalid module identifier '" + std::string(moduleId) + "'");
     }
 
@@ -432,7 +492,7 @@ std::vector<ModuleIndex> ModuleLoader::ensureLoadedGroup(std::string_view module
     inheritPackageNameOfCaller(caller, scope_root, package_name);
 
     if (files.empty()) {
-        reportModuleNotFound(moduleId, range, "group contains no .src files");
+        reportModuleNotFound(moduleId, range, "no source files to load");
     }
 
     std::vector<ModuleIndex> indices;
@@ -451,7 +511,7 @@ std::vector<ModuleIndex> ModuleLoader::ensureLoadedGroup(std::string_view module
         MapperFile src = m_ctx.source().loadFile(canonical.string());
         indices.push_back(parseSourceModule(canonical.string(), src, range, scope_root, package_name, /*allowNoHeader=*/false));
     }
-    // Групповой/пакетный импорт загружает файлы, но spelling каждого файла тоже принадлежит
+    // Пакетный импорт (`\\\pkg`) загружает файлы, но spelling каждого файла тоже принадлежит
     // владельцу: `\\grp\file::name` и `\m :- \\grp\file` должны резолвиться без отдельного импорта.
     auto& spellings = m_importSpellings[caller];
     for (const ModuleIndex idx : indices) {
@@ -559,7 +619,7 @@ std::optional<ModuleIndex> ModuleLoader::findLoaded(std::string_view moduleId) c
     if (lookup.kind != SpellingLookup::Kind::Import) {
         return std::nullopt;
     }
-    // Ссылка адресует ОДИН файл: групповой spelling (`\\group`) не квалифицируем.
+    // Ссылка адресует ОДИН файл: импорт всего пакета (`\\\pkg`) не квалифицируем.
     if (lookup.indices.size() != 1) {
         return std::nullopt;
     }
@@ -617,7 +677,7 @@ bool ModuleLoader::allImportsLoaded(const std::vector<ModuleIndex>& indices) con
 
 std::string ModuleLoader::packageNameOf(std::string_view logicalName) {
     // Логическое имя — тот же spelling-домен (`ModulePath`): пакетный компонент есть только у
-    // пакетного пути (`\\\pkg\...`); остальные (файл/группа/голый stem) пакета не имеют.
+    // пакетного пути (`\\\pkg\...`); остальные (файл программы/модуль/голый stem) пакета не имеют.
     const std::optional<ModulePath> parsed = ModulePath::parse(logicalName);
     return parsed.has_value() && parsed->kind == ModulePath::Kind::Package ? parsed->package : std::string{};
 }
@@ -647,6 +707,11 @@ MapperRange ModuleLoader::moduleHeaderRange(MapperFile src, const ModuleHeaderSc
 
 void ModuleLoader::reportModuleNotFound(std::string_view moduleId, MapperRange range, const std::string& message) const {
     reportFatal(range, "Module '" + std::string(moduleId) + "' not found: " + message);
+}
+
+void ModuleLoader::reportModuleNotFoundFixit(std::string_view moduleId, MapperRange range, const std::string& message, std::string replacement) const {
+    m_ctx.diag().reportFatalFixit(range, range, replacement, "Module '" + std::string(moduleId) + "' not found: " + message);
+    std::unreachable();
 }
 
 void ModuleLoader::reportFatal(MapperRange range, std::string message) const {
@@ -703,11 +768,9 @@ bool ModuleLoader::canAccessProtected(ModuleIndex importer, ModuleIndex owner) c
     }
     const std::string ownerScope = module_path::canonicalPath(registry().scopeRoot(owner)).string();
     const std::string importerScope = module_path::canonicalPath(registry().scopeRoot(importer)).string();
-    if (ownerPath->kind == ModulePath::Kind::Package || importerPath->kind == ModulePath::Kind::Package) {
-        return ownerPath->kind == ModulePath::Kind::Package && importerPath->kind == ModulePath::Kind::Package && ownerPath->package == importerPath->package &&
-               ownerScope == importerScope;
-    }
-    return module_path::moduleGroupKey(*ownerPath) == module_path::moduleGroupKey(*importerPath) && ownerScope == importerScope;
+    // protected (`_::`) виден только внутри той же области (scope-root проекта или пакета):
+    // каталог не образует отдельную область видимости.
+    return ownerScope == importerScope;
 }
 
 std::string_view ModuleLoader::moduleLogicalName(ModuleIndex index) const {
@@ -729,10 +792,15 @@ void ModuleLoader::setStdlibRoot(std::filesystem::path root) {
 }
 
 bool ModuleLoader::isStdlibModule(ModuleIndex index) const {
-    if (m_stdlibRoot.empty() || !index.isValid() || index.value >= registry().count()) {
+    if (!index.isValid() || index.value >= registry().count()) {
         return false;
     }
-    // scope-root модуля канонизирован загрузчиком (collectTargetFiles); корень stdlib — тоже.
+    if (packageNameOf(registry().logicalName(index)) == kStdlibPackageName) {
+        return true;
+    }
+    if (m_stdlibRoot.empty()) {
+        return false;
+    }
     return registry().scopeRoot(index) == m_stdlibRoot;
 }
 

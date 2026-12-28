@@ -34,10 +34,10 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     auto float32Id = registerBuiltinType(z, type::Float32, Group::kNumbers, 32, "float");
     auto float64Id = registerBuiltinType(z, type::Float64, Group::kNumbers, 64, "double");
     registerBuiltinType(z, type::BFloat16, Group::kBFloat, 16);
-    // Complex32/64: ПРЕДОБЪЯВЛЕНИЕ (интерфейс) БЕЗ реализации и БЕЗ C++-имени. C++-имя и include
-    // приходят из stdlib/builtin/complex.src (`Complex32 = %std::complex<float> { };`).
-    registerBuiltinType(z, type::Complex32, Group::kComplex, 32);
-    registerBuiltinType(z, type::Complex64, Group::kComplex, 64);
+    // Комплексные числа — встроенный шаблон `std::complex<T>` (C++ `std::complex`, canonical-имя,
+    // как `std::basic_string` у строк): абстрактный builtin-МАРКЕР; интерфейс и реализацию-алиас C++
+    // задаёт `stdcpp/complex.src`, алиасы `:Complex32`/`:Complex64` — инстансы Float32/Float64.
+    registerBuiltinType(z, type::Complex, Group::kComplex, 0, {}, false, TypeClass::kNonTrivial, /*templateMarker=*/true);
     // Символьные семейства: ПРЕДОБЪЯВЛЕНИЕ (интерфейс) БЕЗ реализации и БЕЗ C++-имени.
     // Одна группа kChars; Data = код семейства (1=Char, 2=Char8, 3=Char16, 4=Char32, 5=WChar,
     // 6=TChar), а НЕ ширина; ширина — `TargetContract::charWidthOf`.
@@ -52,28 +52,34 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // Типовой параметр-якорь (`Group::kTemplateParam`) — структурная сигнатура `TemplateParam`.
     registerBuiltinType(z, type_category::TemplateParam, Group::kTemplateParam);
 
-    // Строки — ЕДИНЫЙ TrustLang-шаблон `Str<Elem>`: абстрактный builtin-маркер + структурные
-    // инстансы (Group::kStrings, Data = код семейства элемента). Плоские `StrChar…` — имена
-    // инстансов семейств; реализации `=` живут на абстрактном `:Str` и подставляются по элементу.
-    // Абстрактный аллокатор `std::allocator<Elem>` — целевой нативный шаблон (дефолтный аллокатор строк).
-    // Регистрируется ДО строковых инстансов (они ссылаются на `std::allocator<Elem>`).
+    // Строки — ЕДИНЫЙ встроенный TrustLang-шаблон `std::basic_string<Elem, Traits, Alloc>`:
+    // абстрактный builtin-маркер + структурные инстансы (Group::kStrings, Data = код семейства
+    // элемента). Канонические имена инстансов — `std::string`/`std::wstring`/… (namespace `std`),
+    // реализация (методы, cppTemplate, include) приходит из явного модуля `<string>`. Traits/Alloc —
+    // целевые нативные шаблоны (дефолты `std::char_traits<Elem>`/`std::allocator<Elem>`),
+    // регистрируются ДО строковых инстансов (они ссылаются на них).
     const TypeId allocatorTplId = z.registrar.registerNativeTemplate(type_category::Allocator, {}, std::nullopt, /*process_pool=*/true);
-    const TypeId strTplId = registerBuiltinType(z, type::Str, Group::kStrings, 0, {}, false, TypeClass::kNonTrivial, /*templateMarker=*/true);
-    // API строк (c_str/data/size/length/empty и методы класса) объявляет builtin/string.src
+    const TypeId charTraitsTplId = z.registrar.registerNativeTemplate(type_category::CharTraits, {}, std::nullopt, /*process_pool=*/true);
+    const TypeId strTplId = registerBuiltinType(z, type::BasicString, Group::kStrings, 0, {}, false, TypeClass::kNonTrivial, /*templateMarker=*/true);
+    // API строк (c_str/data/size/length/empty и методы класса) объявляет stdcpp/string.src
     // (`=`-тело): .src — ЕДИНСТВЕННЫЙ источник API встроенных типов.
     // Инстансы семейств: имена принадлежат общему ядру (process pool), поэтому переживают Context.
-    // Аллокатор передаётся ЯВНО (2-й аргумент) — во время seed `builtinIdByName` ещё недоступен
+    // Traits/Alloc передаются ЯВНО (2-й/3-й аргументы) — во время seed `builtinIdByName` ещё недоступен
     // (ядро строится), а дефолтная ветка инстанциатора опирается на него.
-    const auto strArgs = [&](TypeId elem) { return std::vector<TypeId>{elem, z.interner.getOrCreateNativeTemplateType(allocatorTplId, {elem})}; };
-    const TypeId strCharId = z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(charId), type::StrChar, /*processPool=*/true);
-    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(char8Id), type::StrChar8, /*processPool=*/true);
-    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(char16Id), type::StrChar16, /*processPool=*/true);
-    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(char32Id), type::StrChar32, /*processPool=*/true);
-    const TypeId strWCharId = z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(wcharId), type::StrWChar, /*processPool=*/true);
-    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(tcharId), type::StrTChar, /*processPool=*/true);
-    // Системные типы — алиасы широких (wchar_t/std::wstring), всегда фиксированы.
+    const auto strArgs = [&](TypeId elem) {
+        return std::vector<TypeId>{elem, z.interner.getOrCreateNativeTemplateType(charTraitsTplId, {elem}),
+                                   z.interner.getOrCreateNativeTemplateType(allocatorTplId, {elem})};
+    };
+    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(charId), type::String, /*processPool=*/true);
+    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(char8Id), type::U8String, /*processPool=*/true);
+    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(char16Id), type::U16String, /*processPool=*/true);
+    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(char32Id), type::U32String, /*processPool=*/true);
+    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(wcharId), type::WString, /*processPool=*/true);
+    // TChar-строка — канонический инстанс без пользовательского имени: в C++ отдельного
+    // класса для выбираемого семейства нет; адресуется как `std::basic_string<TChar>`.
+    z.tcharStringId = z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(tcharId), {}, /*processPool=*/true);
+    // Системный символ — алиас широкого (wchar_t), всегда фиксирован.
     z.registrar.registerBuiltinAlias(type::SysChar, wcharId);
-    z.registrar.registerBuiltinAlias(type::StrSysChar, strWCharId);
     // Rational/BigInteger: предобъявление БЕЗ реализации и C++-имени; C++-имя, include и методы
     // приходят из stdlib/builtin/rational.src.
     registerBuiltinType(z, type::Rational, Group::kArbitraryPrecision, 1, {}, false, TypeClass::kNonTrivial);
@@ -122,9 +128,6 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     z.registrar.registerBuiltinAlias(type::Single, float32Id);
     z.registrar.registerBuiltinAlias(type::Double, float64Id);
 
-    // String alias for StrChar
-    z.registrar.registerBuiltinAlias(type::String, strCharId);
-
     // Integer alias for Int64 (generic integer → largest supported)
     auto int64Id = z.read.getType(type::Int64);
     z.registrar.registerBuiltinAlias(type::Integer, int64Id);
@@ -142,8 +145,7 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // `Optional<T>` — встроенный нативный шаблон (арность 1): языковой ключ хранится в
     // NativeTemplateTypeData, C++-имя `std::optional` — целевой факт seed-таблицы `target`.
     // Builtin-ness определяется позицией в ядре (`TypeStore::isBuiltinType`), отдельный флаг не нужен.
-    z.registrar.registerNativeTemplate(type_category::Optional, {}, std::nullopt, /*process_pool=*/true);
-    registerBuiltinType(z, type_category::Expected, Group::kStructured);
+    z.registrar.registerNativeTemplate(type::Optional, {}, std::nullopt, /*process_pool=*/true);
     registerBuiltinType(z, type_category::Function, Group::kCallable);
     registerBuiltinType(z, type_category::Closure, Group::kCallable);
     registerBuiltinType(z, type_category::Coroutine, Group::kCallable);
@@ -155,24 +157,18 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // Range: `Range<Elem>` — абстрактный native-ШАБЛОН (как `:Vector`/`:Array`). Интерфейс + именованный
     // параметр объявляет builtin/range.src; инстансы — ЕДИНЫЙ `getOrCreateNativeTemplateType`.
     registerBuiltinType(z, type_category::Range, Group::kRanges, 0, {}, false, TypeClass::kNonTrivial, /*templateMarker=*/true);
-    registerBuiltinType(z, type_category::Slice, Group::kRanges);
-    registerBuiltinType(z, type_category::View, Group::kRanges);
     registerBuiltinType(z, type_category::Forward, Group::kIterators);
     registerBuiltinType(z, type_category::Bidirectional, Group::kIterators);
     registerBuiltinType(z, type_category::RandomAccess, Group::kIterators);
-    registerBuiltinType(z, type_category::Duration, Group::kDateTime);
-    registerBuiltinType(z, type_category::TimePoint, Group::kDateTime);
     registerBuiltinType(z, type_category::Future, Group::kAsync);
     registerBuiltinType(z, type_category::Awaitable, Group::kAsync);
     registerBuiltinType(z, type_category::Thread, Group::kSync);
     registerBuiltinType(z, type_category::Mutex, Group::kSync);
     registerBuiltinType(z, type_category::Condition, Group::kSync);
-    // Базовый C++-класс исключений (Group kExceptions): trust-имя `Exception` — БЕЗ namespace
-    // (область имён не кодируется в имени); C++-имя и квалифицированный алиас `std::exception`
-    // задаёт `stdlib/core/exceptions.src` (`:Exception = %std::exception`, `:std::exception ::- :Exception`).
-    // Ловит ЛЮБОЕ std::exception-производное (в т.ч. ошибки конверсии std::stoll/BigInteger).
+    // Базовый C++-класс исключений (Group kExceptions): каноническое имя — C++ `std::exception`
+    // (как `std::basic_string` у строк); интерфейс и реализацию-алиас C++ задаёт stdlib-модуль
+    // `<exception>` (`stdlib/core/stdcpp/exception.src`); `Exception`/`exception` — его алиасы.
     registerBuiltinType(z, type_category::Exception, Group::kExceptions);
-    registerBuiltinType(z, type_category::Error, Group::kExceptions);
     // Отмена асинхронной операции: реализация (`trust::OperationCancelled`) — в async-модуле stdlib.
     registerBuiltinType(z, type::OperationCancelled, Group::kExceptions, 0);
     // TypeInfo: значение рантайм-дескриптора типа (тип значения `:$0` = `typeid(*this)`).
@@ -182,19 +178,19 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // абстрактная категория `kNative` (Data=0) занята маркером `type_category::Native`.
     registerBuiltinType(z, type::TypeInfo, Group::kNativeClass, 0);
     // MetaInfo: единое значение статической рефлексии (аналог `std::meta::info`). ПРЕДОБЪЯВЛЕНИЕ
-    // БЕЗ реализации: cppName/include приходят из stdlib/core/builtin/metainfo.src
+    // БЕЗ реализации: cppName/include приходят из stdlib/core/builtin/meta.src
     // (`MetaInfo = %trust::MetaInfo { };`, заголовок `@trust/meta_info.hpp`).
     registerBuiltinType(z, type::MetaInfo, Group::kNativeClass, 0);
     registerBuiltinType(z, type_category::Arithmetics, Group::kArithmetics);
     registerBuiltinType(z, type_category::Native, Group::kNative);
 
     // Array: ФИКСИРОВАННЫЙ массив (C++ std::array<Elem,N>). Абстрактный builtin-МАРКЕР нативного
-    // шаблона (как `:Str`/`:Optional`): интерфейс объявляет builtin/array.src; инстансы `Array<Elem,[N]>`
-    // создаёт ЕДИНЫЙ `getOrCreateNativeTemplateType` (аргументы: элемент + value-узел размерности).
+    // шаблона (как `std::basic_string`/`std::optional`): интерфейс объявляет `stdcpp/array.src`; инстансы
+    // `std::array<Elem,[N]>` создаёт ЕДИНЫЙ `getOrCreateNativeTemplateType` (аргументы: элемент + value-узел размерности).
     registerBuiltinType(z, type::Array, Group::kContainers, 0, {}, false, TypeClass::kNonTrivial, /*templateMarker=*/true);
     // Vector: ДИНАМИЧЕСКИЙ массив (C++ std::vector<Elem>) — абстрактный builtin-МАРКЕР нативного
-    // шаблона. Инстансы `Vector<Elem>` — getOrCreateNativeTemplateType(:Vector, {Elem}). API (включая рост)
-    // объявляет builtin/vector.src; `:Array` роста не имеет (разные абстрактные шаблоны).
+    // шаблона. Инстансы `std::vector<Elem>` — getOrCreateNativeTemplateType(:std::vector, {Elem}). API (включая рост)
+    // объявляет `stdcpp/vector.src`; `:Array` роста не имеет (разные абстрактные шаблоны).
     const TypeId vectorId = registerBuiltinType(z, type::Vector, Group::kContainers, 0, {}, false, TypeClass::kNonTrivial, /*templateMarker=*/true);
 
     // Типовой параметр-якорь зарегистрирован заранее (структурные сигнатуры `TemplateParam`).
@@ -251,6 +247,11 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // Регистрируются ПОСЛЕДНИМИ, чтобы не сдвигать registry_index ранее зарегистрированных builtin.
     registerBuiltinType(z, type_category::IComparable, Group::kClasses);
     registerBuiltinType(z, type_category::IEquatable, Group::kClasses);
+
+    // `std::span<Elem>` — встроенный нативный шаблон-view (Slice-результат `Array`/строка, C++20).
+    // Интерфейс (методы, cppTemplate, include) объявляет `stdcpp/span.src`.
+    // Регистрируется ПОСЛЕДНИМ (не сдвигает registry_index ранее зарегистрированных builtin).
+    registerBuiltinType(z, type::Span, Group::kContainers, 0, {}, false, TypeClass::kNonTrivial, /*templateMarker=*/true);
 }
 
 } // namespace trust

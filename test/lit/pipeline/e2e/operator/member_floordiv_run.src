@@ -6,7 +6,7 @@
 
 # MEMBER-формы `//`/`//=` — поведение. У `//` нет C++-аналога: реализация — именованный метод
 # `trust::_floordiv_`/`trust::_ifloordiv_`, вызываемый напрямую; выбранная форма — member.
-\std();
+\\std();
 :V ::= :Class{
     x: Int32 := _;
     _floordiv_(o: V): Int32 := { return x / o.x; };

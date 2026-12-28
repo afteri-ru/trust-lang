@@ -2,7 +2,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 
 # Ковариантность умных ссылок: shared<Derived> передаётся в параметр shared<Base>.
-\std();
+\\std();
 Base ::= :Class{ id: Int32 := 1; };
 Derived ::= :Base{ extra: Int32 := 2; };
 ident(p : @[reftype("shared")@] Base): Int32 := { return 1; };

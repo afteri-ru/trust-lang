@@ -1,17 +1,17 @@
 #!../_build/trustc --run
 #
-# Единый шаблон строк `Str<Elem>`: разные семейства, итератор по элементам (`chars()`) и вывод
+# Единый шаблон строк `std::basic_string<Elem>`: разные семейства, итератор по элементам (`chars()`) и вывод
 # в консоль. Для байтового семейства печатаются СИМВОЛЫ; для char8/16/32/wide итератор отдаёт
-# кодовые единицы — печатаем их числом, а сам текст — после конверсии в StrChar.
-\std();
+# кодовые единицы — печатаем их числом, а сам текст — после конверсии в std::string.
+\\std();
 \\builtin\str_tchar_wchar();
 
 @main(): Int32 := {
-    # 1) StrChar: посимвольный обход и печать символов.
-    s0: StrChar := "Hi!";
-    it0 : IterRandomAccess<Char> := s0.chars();
+    # 1) std::string: посимвольный обход и печать символов.
+    s0: std::string := "Hi!";
+    it0 : Iterator<:Char> := s0.chars();
     n0 := 0;
-    @print("StrChar chars: ");
+    @print("std::string chars: ");
     while (it0) {
         ch := *it0;
         @print("{}", ch);
@@ -20,11 +20,11 @@
     };
     @print(" n={}\n", n0);
 
-    # 2) StrChar8: кодовые единицы char8_t.
-    s8: StrChar8 := u8"Hi!";
-    it8 : IterRandomAccess<Char8> := s8.chars();
+    # 2) std::u8string: кодовые единицы char8_t.
+    s8: std::u8string := u8"Hi!";
+    it8 : Iterator<:Char8> := s8.chars();
     n8 := 0;
-    @print("StrChar8 units:");
+    @print("std::u8string units:");
     while (it8) {
         u := *it8;
         @print(" {}", :Int32(u));
@@ -33,11 +33,11 @@
     };
     @print(" n={} text={}\n", n8, s8.toNarrow());
 
-    # 3) StrChar16.
-    s16: StrChar16 := u"Hi!";
-    it16 : IterRandomAccess<Char16> := s16.chars();
+    # 3) std::u16string.
+    s16: std::u16string := u"Hi!";
+    it16 : Iterator<:Char16> := s16.chars();
     n16 := 0;
-    @print("StrChar16 units:");
+    @print("std::u16string units:");
     while (it16) {
         u := *it16;
         @print(" {}", :Int32(u));
@@ -46,11 +46,11 @@
     };
     @print(" n={} text={}\n", n16, s16.toNarrow());
 
-    # 4) StrChar32.
-    s32: StrChar32 := U"Hi!";
-    it32 : IterRandomAccess<Char32> := s32.chars();
+    # 4) std::u32string.
+    s32: std::u32string := U"Hi!";
+    it32 : Iterator<:Char32> := s32.chars();
     n32 := 0;
-    @print("StrChar32 units:");
+    @print("std::u32string units:");
     while (it32) {
         u := *it32;
         @print(" {}", :Int32(u));
@@ -59,11 +59,11 @@
     };
     @print(" n={} text={}\n", n32, s32.toNarrow());
 
-    # 5) StrWChar — широкие символы.
-    sw: StrWChar := L"Hi!";
-    itw : IterRandomAccess<WChar> := sw.chars();
+    # 5) std::wstring — широкие символы.
+    sw: std::wstring := L"Hi!";
+    itw : Iterator<:WChar> := sw.chars();
     nw := 0;
-    @print("StrWChar units:");
+    @print("std::wstring units:");
     while (itw) {
         u := *itw;
         @print(" {}", :Int32(u));
@@ -72,11 +72,11 @@
     };
     @print(" n={} text={}\n", nw, sw.toNarrow());
 
-    # 6) StrTChar — проекция выбирается провайдером (здесь wchar_t).
-    st: StrTChar := 'Hi!';
-    itt : IterRandomAccess<TChar> := st.chars();
+    # 6) std::basic_string<TChar> — проекция выбирается провайдером (здесь wchar_t).
+    st: std::basic_string<TChar> := 'Hi!';
+    itt : Iterator<:TChar> := st.chars();
     nt := 0;
-    @print("StrTChar units:");
+    @print("std::basic_string<TChar> units:");
     while (itt) {
         u := *itt;
         @print(" {}", :Int32(u));
@@ -85,9 +85,9 @@
     };
     @print(" n={} text={}\n", nt, st.toNarrow());
 
-    # 7) Конверсия + итератор по StrChar; явный вид шаблона Str<Elem> == seed-имя.
-    narrow: StrChar := s16.toNarrow();
-    itn : IterRandomAccess<Char> := narrow.chars();
+    # 7) Конверсия + итератор по std::string; явный вид шаблона std::basic_string<Elem> == seed-имя.
+    narrow: std::string := s16.toNarrow();
+    itn : Iterator<:Char> := narrow.chars();
     @print("narrow chars: ");
     while (itn) {
         ch := *itn;
@@ -96,7 +96,7 @@
     };
     @print("\n");
 
-    explicit: Str<Char> := "template";
+    explicit: std::basic_string<Char> := "template";
     @print("explicit template text: {}\n", explicit);
 
     # 8) Посимвольный доступ `s[i]` (bounds-checked, как at()).
@@ -104,15 +104,15 @@
 
     # 9) Встроенные строковые операторы: `+`/`+=` — конкатенация, `*`/`*=` — повторение.
     #    Конкатенация — строго одного семейства; повторение — строка × целое (порядок любой).
-    hello : StrChar := "Hello, ";
-    world : StrChar := "world!";
+    hello : std::string := "Hello, ";
+    world : std::string := "world!";
     greeting := hello + world;
     @print("concat: {}\n", greeting);
     dashes := "-" * 10;
     @print("repeat: {}\n", dashes);
     twice := 2 * "ab";
     @print("repeat2: {}\n", twice);
-    line : StrChar := "ab";
+    line : std::string := "ab";
     line += "cd";
     line *= 2;
     @print("compound: {}\n", line);
@@ -120,10 +120,10 @@
     # 10) Односимвольный строковый литерал в позиции элемента-:Char конвертируется в символ своей
     #     семьи (аналог 'c' в C/C++): вместо :Char(0x20) пишем " ". Семья обязана совпадать, элемент
     #     ровно один; иначе — ошибка компиляции. Символ — не число (арифметики нет).
-    space : Char := " ";            # StrChar " "  → :Char
-    ua    : Char16 := u"A";         # StrChar16 u"A" → :Char16
+    space : Char := " ";            # std::string " "  → :Char
+    ua    : Char16 := u"A";         # std::u16string u"A" → :Char16
     via   : Char := :Char("Z");     # явная конструкция
-    sc    : StrChar := "";
+    sc    : std::string := "";
     sc.push_back("z");              # односимвольный литерал как элемент (аргумент)
     charOk := (:Int32(space) == 32) && (ua == u"A") && (:Int32(via) == 90) &&
               (sc.size() == 1) && (sc[0] == "z");

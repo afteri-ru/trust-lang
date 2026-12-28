@@ -1,0 +1,11 @@
+\\stdcpp\any;
+# Модуль имени C++-заголовка `<any>`: `std::bad_any_cast` — стандартное исключение неверного
+# извлечения из `std::any` (C++17; наследник `std::bad_cast`).
+\\stdcpp\typeinfo();
+
+@[include("<any>", "c++17")@]
+std:: {
+    @[cpp_std("c++17")@]
+    bad_any_cast ::- %std::bad_any_cast, :std::bad_cast {
+    };
+};

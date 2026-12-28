@@ -5,8 +5,8 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # `atomic<shared<T>>` -> std::atomic<std::shared_ptr<T>> (C++20).
-\std();
-\atomic();
+\\std();
+\\atomic();
 :S ::- :@[reftype("shared")@] Int32;
 @main():Int32 := {
     s : S := 4;

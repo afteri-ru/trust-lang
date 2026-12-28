@@ -2,7 +2,7 @@
 
 # `@[export@]` публикует символ: при глобальном `-fvisibility=hidden` компилятор обязан сам
 # добавить default-видимость (TL-BUG-004/TL-SUG-001). Явный `@[visibility@]` не дублируется.
-\export_visibility;
+\\export_visibility;
 
 @[export("trust_add")@]
 trust_add(a:Int32, b:Int32):Int32 := { return a + b; };

@@ -1,7 +1,7 @@
-\tensor;
+\\tensor;
 # tensor.src - реализация (implementation provider) Core-типа `Tensor` — модуль стандартной библиотеки.
 #
-# Загружается зонтичным `\std();` (или явно `\tensor();`).
+# Загружается зонтичным `\\std();` (или явно `\\tensor();`).
 #
 # `Tensor = ...` attaches the implementation (C++ type, header, link requirement) to the
 # pre-declared built-in type; `::=` is not used. The public header is self-contained (no libtorch
@@ -16,7 +16,7 @@
     shape^() := %shape ...;
     at^(i: Int64): Elem := %at ...;
     # Единый оператор индексации тензора: `t[i]` и мульти-индекс `t[i,j,…]` — вариадическая форма
-    # (`i:Int64, ...`); форма C++-доступа — member-method `(t).at(i, …)`, bounds-check (как Array/Str).
+    # (`i:Int64, ...`); форма C++-доступа — member-method `(t).at(i, …)`, bounds-check (как std::array/std::string).
     # Ранг и постоянные границы проверяет тензорная зона семантики. Срез `t[a..b..step]` —
     # полуоткрытый `[a, b)` (единый `[]`-вход, `AccessResolver::resolveSubscriptOperatorAccess`).
     _getitem_(i: Int64, ...): Elem := %at ...;

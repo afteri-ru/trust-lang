@@ -46,9 +46,9 @@ TEST(TypeKindLayout, BuiltinKindCanonicalEncoding) {
     EXPECT_TRUE((int8 & kTypeKindBuiltinFlagMask) != 0);
 
     // Строки: Data — код семейства, TypeClass — NonTrivial (не Trivial).
-    EXPECT_EQ(typeDataOf(kStrCharTypeKind), kStringFamilyChar);
-    EXPECT_EQ(typeClassOf(kStrCharTypeKind), TypeClass::kNonTrivial);
-    EXPECT_TRUE((kStrCharTypeKind & kTypeKindBuiltinFlagMask) != 0);
+    EXPECT_EQ(typeDataOf(kStringTypeKind), kStringFamilyChar);
+    EXPECT_EQ(typeClassOf(kStringTypeKind), TypeClass::kNonTrivial);
+    EXPECT_TRUE((kStringTypeKind & kTypeKindBuiltinFlagMask) != 0);
 }
 
 } // namespace

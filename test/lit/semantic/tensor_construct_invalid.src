@@ -2,7 +2,7 @@
 #
 # `:Tensor(expr)`-конструкция: несовпадение длины строки-литерала с произведением размерностей —
 # ошибка размерности; словарь-ПЕРЕМЕННАЯ без явного тип элемента — невыводим (нужна аннотация).
-\std();
+\\std();
 
 m := :Tensor[2,2]("abc");
 # CHECK: error: tensor string initializer has 3 element(s), but the declared shape requires 4

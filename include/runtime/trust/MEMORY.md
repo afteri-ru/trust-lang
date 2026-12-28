@@ -2,7 +2,7 @@
 
 > scope: include/runtime/trust
 > role: persistent-memory
-> last_reviewed: 2026-12-25
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -19,8 +19,8 @@
 
 - **⚠ `kTemplateFlag` (TypeKind, бит 27) — часть контракта представления:** ортогональный `Group` признак
   «тип является объявлением/инстансом шаблона» (`templateOf`/`templateArguments`). Строковый `TypeKind`
-  (`kStrCharTypeKind`) и нативные шаблоны несут этот бит; компилятор и рантайм обязаны видеть один бит,
-  иначе `~ :StrChar` на `:Any` не сходится (эмитируемый тег ≠ runtime-константа).
+  (`kStringTypeKind`) и нативные шаблоны несут этот бит; компилятор и рантайм обязаны видеть один бит,
+  иначе `~ :std::string` на `:Any` не сходится (эмитируемый тег ≠ runtime-константа).
 
 - **⚠ Поле RefType (биты 16–19) — только виды ссылки (коды 1–7: shared/weak/unique/ptr/mptr/ref/rref);**
   `0` — вида ссылки нет (тип-значение), коды 8–15 недопустимы (компилятор: `typeRefOf` → `FAULT`).
@@ -33,23 +33,20 @@
 - **⚠ `enum.hpp`: целочисленный `Value` даёт неявное `constexpr operator Value()`** (SFINAE по
   `std::is_integral`) — иначе член enum не годен как константная метка `case Enum::MEMBER:`; для
   нелитеральных `Value` (строки/Rational) оператора нет.
-- **⚠ `enum.hpp`: носитель `Wrapped`-`:Enum` (НЕЦЕЛЫЙ тип значений: Bool/строки/Rational/Any):** целочисленные `:Enum` (CPlain) эмитятся обычным C++ `enum`; их helpers — однострочные обёртки, делегирующие в общие примитивы этого заголовка (`enumCount`/`enumFromName`/`enumFromValue`/`enumNameOf` по таблице `trust::EnumMember`; поиск/сравнение — ЕДИН расчёт `enumMemberIndexByName/ByValue`, общий с `trust::Enum`). Для `Wrapped` множество значений ЗАМКНУТО на члены: `fromName`/`fromValue` при промахе бросают `trust::Error` (перехват `{| ... |}`), тихого default нет; `ordinal` — позиция члена (граница `N` из типа), имя при печати адресуется ПО ПОЗИЦИИ (`kMembers[ordinal].name`): при равных значениях алиасов имя — по идентичности члена, а не по первому совпадению значения.
+- **⚠ `enum.hpp`: носитель `Wrapped`-`:Enum` (НЕЦЕЛЫЙ тип значений: Bool/строки/Rational/Any):** целочисленные `:Enum` (CPlain) эмитятся обычным C++ `enum`; их helpers — однострочные обёртки, делегирующие в общие примитивы этого заголовка (`enumCount`/`enumFromName`/`enumFromValue`/`enumNameOf` по таблице `trust::EnumMember`; поиск/сравнение — ЕДИН расчёт `enumMemberIndexByName/ByValue`, общий с `trust::Enum`). Для `Wrapped` множество значений ЗАМКНУТО на члены: `fromName`/`fromValue` при промахе бросают `std::runtime_error` (перехват `{| ... |}`), тихого default нет; `ordinal` — позиция члена (граница `N` из типа), имя при печати адресуется ПО ПОЗИЦИИ (`kMembers[ordinal].name`): при равных значениях алиасов имя — по идентичности члена, а не по первому совпадению значения.
 
-- **⚠ `string_support.hpp` — КЛАСС-ШАБЛОН `String<Elem, Alloc>` + primitives/aliases:** класс
-  определён ЗДЕСЬ (как у прочих встроенных типов — реализация ИМПОРТИРУЕТСЯ `string.src` формой
-  `= %trust::TString`, НЕ генерируется); заголовок задаёт полное определение (дефолт `Alloc` — единожды),
-  using-алиасы фиксированных семейств (`String<char>`/…), `<string>`, кодеки и форматтер. `chars()` —
-  метод заголовка (forward-объявленный `IteratorCore`, инстанс — при вызове). Алиасы и C++-spelling кодогена строятся из ЕДИНОГО
-  X-macro перечня `TRUST_STRING_FAMILY_TABLE` (`type_state.hpp`); второй таблицы «семейство → имя» нет.
-  **⚠ `string_support.hpp` даёт `std::hash<trust::TString<Elem, Alloc>>`** (FNV-подобный, только чтение) —
-  именно это делает `std::unordered_map`/`std::unordered_set` со строчным ключом (`StrChar` и прочие
-  семейства) компилируемыми; `std::equal_to` работает через унаследованный `operator==` `basic_string`.
+- **⚠ `string_support.hpp` — СВОБОДНЫЕ рантайм-примитивы строк (класс строки = `std::basic_string`):**
+  C++-класса-обёртки нет; заголовок включает `<string>` и даёт свободные хелперы `str_repeat`/`str_trim`/`str_chars`/
+  `str_toNarrow`/`str_toUtf8`/`str_toUtf16`/`str_toUtf32`/`str_toWide` (методы `<string>`-шаблона привязаны к ним
+  через `%trust::…`). `std::hash`/`std::formatter` для строк не специализируются — std даёт их для `std::basic_string`.
+  `chars()` — свободный хелпер (forward-объявленный `IteratorCore`, инстанс — при вызове). C++-спеллинги
+  семейств — `TRUST_STRING_FAMILY_TABLE` (`type_state.hpp`; коды семейств — контракт представления).
 - **⚠ Целевой C++ floor рантайм-заголовков — C++11 там, где это возможно ([target.executability]):** `compat.hpp` даёт
   C++11-совместимые метапрограммные алиасы (`trust::enable_if_t`/`conditional_t`/`decay_t`/`remove_*_t`/
   `void_t` через `typename ...::type`); пользоваться ими вместо `std::*_t` (C++14). Двойной путь
   `#if __cplusplus` — для мест, где старшая форма даёт более простой код (concepts/SFINAE); старшие
   возможности — ОТДЕЛЬНЫМИ перегрузками под гейтом, не в базовом пути. Понижены до c++11 (двойной путь):
-  `type_state.hpp`, `unicode.hpp`, `assert.hpp`, `enum.hpp`, `stack_check.hpp`, `tuple.hpp`,
+  `type_state.hpp`, `unicode.hpp`, `assert.hpp`, `enum.hpp`, `stack_check.hpp`,
   `string_support.hpp`, `runtime_help.hpp`, а также **`any.hpp`/`dict.hpp`** (базовый словарь `Dict` и
   носитель `:Any` компилируются под c++11 без std::variant/std::any/string_view). Под c++11 доступны
   только встроенные типы, стандартные для этой версии (числа/bool/строки/Complex/вложенный Dict);
@@ -104,14 +101,14 @@
   **⚠ `runtime_type_detail::dataOf` — маска ДО сдвига** (как `typeDataOf`): при обратном порядке байт Data
   теряется и любая пара одной числовой группы считалась бы подтипом.
 - **⚠ Строковые предикаты `Any` — группа + код семейства:** `isString()` = `Group::kStrings`;
-  `isStringFamily(code)` сверяет `data()` с кодом семейства: `StrChar`=1, `StrChar8`=2, `StrChar16`=3,
-  `StrChar32`=4, `StrWChar`=5, `StrTChar`=6 (коды — контракт представления; ОДИН источник —
+  `isStringFamily(code)` сверяет `data()` с кодом семейства: `std::string`=1, `std::u8string`=2, `std::u16string`=3,
+  `std::u32string`=4, `std::wstring`=5, `std::basic_string<TChar>`=6 (коды — контракт представления; ОДИН источник —
   `type_state.hpp` `kStringFamily*` + `TRUST_STRING_FAMILY_TABLE`, из которого строится и C++-spelling
   кодогена).
   Быстрая ветка `store()` — по паре (группа, код): `std::string`/`std::u8string`/`std::u16string`/
   `std::u32string`/`std::wstring`; код 6 принимают три широких базовые строки (проекция `TChar` выбирается
   программой), производные генерируемые классы обобщаются до базовой строки. Текст любого семейства для
-  display/parse даёт ЕДИНЫЙ `detail::anyUtf8Text` (StrChar — байты как есть, прочие — через кодек); диспетчер
+  display/parse даёт ЕДИНЫЙ `detail::anyUtf8Text` (std::string — байты как есть, прочие — через кодек); диспетчер
   строковых значений внутри `std::any` — ЕДИНЫЙ `detail::anyTextOf`. Непредставимое/пустое значение в
   `typedToInt64`/`typedToDouble`/`typedToStr`/`typedValueToString` — `std::runtime_error` (не 0/0.0/"").
 - **⚠ Unicode-кодеки — ЕДИНСТВЕННЫЙ рантайм-примитив (`unicode.hpp`):** любая конверсия строк идёт через
@@ -137,17 +134,18 @@
   которую у `:$0` ставит `type_check_metadata.hpp`). `RuntimeTypeInfo::operator==`/`!=` — по identity
   (`.type`), не по адресу.
 
-- **⚠ `span.hpp` — невладеющие view/курсор над `(ptr,size)`: единый шаблон `Span<Elem>`** с алиасами
-  `StrSpan`(`char`)/`ByteSpan`(`uint8_t`) и `StrCursor`. Проверка индекса — общий `trust::checkedIndex`
-  (тот же, что `seq_at`), срез — `trust::seq_slice` (логика границ не дублируется); `_getitem_` типа
-  привязан к проверяемому `%seq_at` (`span.src`) — доступ `sp[i]` эмитится как `trust::seq_at(sp, i)`
-  (отрицательный индекс от конца, выход — `std::out_of_range`), без ложного «index-unchecked».
-  (`ptr+n` → `sub(n)`/`advance(n)`). Конверсии — свободные функции, объявляются в `span.src` привязками
-  `%trust::<name>` (без EMBED); байт→строка — с явной валидацией UTF-8 (`trust::unicode`).
+- **⚠ `span.hpp` — trust-хелперы `std::span` (C++20; без класса-обёртки):** `byteSpanOfPtr`/`byteSpanOfLiteral`
+  (`const char*`+len → `std::span<const std::uint8_t>`), `stringFromBytes` (байтовый span → `std::string` с ЯВНОЙ
+  валидацией UTF-8, `trust::unicode`), `spanFind` (поиск подпоследовательности, индекс или -1; C++ `<span>` не имеет find), `spanToVector` (view → владеющий `std::vector`).
+  Класс `std::span<Elem>` — C++ stdlib (ABI; мутабельный; read-only-срез — `std::span<Elem^>` = `std::span<const Elem>`);
+  проверка индекса — общий `trust::checkedIndex` (тот же, что `seq_at`), срез — `trust::seq_slice` (`std::span<const Elem>`; логика границ не дублируется); `_getitem_` типа привязан к
+  проверяемому `%seq_at` (`stdcpp/span.src`) — `sp[i]` эмитится как `trust::seq_at(sp, i)` (отрицательный индекс от конца,
+  выход — `std::out_of_range`), без ложного «index-unchecked».
 
 - **⚠ `format_runtime.hpp`:** `formatPrintf` (printf с проверкой типов, C++17) и `formatDynamic`
-  (runtime format-строка `std::format`, C++20) — см. `include/runtime/MEMORY.md`; `string_support.hpp`
-  даёт `TString`, форматтеры которых использует `std::vformat` динамического пути.
+  (runtime format-строка `std::format`, C++20) — см. `include/runtime/MEMORY.md`. Печать строкового значения
+  любого семейства идёт через `trust::printArg` → обёртку `StringPrint` (`format_support.hpp`), форматтер которой
+  перекодирует текст в кодировку контекста (char → UTF-8, wchar_t → wide).
 
 ## Relations
 

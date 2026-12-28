@@ -8,26 +8,26 @@
 # от порядка импортов (глобального кэша spelling нет).
 
 //--- main_lib_first.src
-\lib();
-\dep(g);
+\\lib();
+\\dep(g);
 @main():Int32 := { return lib_f() + g() - 3; };
 
 //--- main_dep_first.src
-\dep(g);
-\lib();
+\\dep(g);
+\\lib();
 @main():Int32 := { return lib_f() + g() - 3; };
 
 //--- dep.src
-\dep;
+\\dep;
 g():Int32 := { return 1; };
 
 //--- ext/lib.src
-\lib;
-\dep(g);
+\\lib;
+\\dep(g);
 lib_f():Int32 := { return g(); };
 
 //--- ext/dep.src
-\dep;
+\\dep;
 g():Int32 := { return 2; };
 
-# CHECK: fatal: Module '\dep' not found: module is ambiguous
+# CHECK: fatal: Module '\\dep' not found: module is ambiguous

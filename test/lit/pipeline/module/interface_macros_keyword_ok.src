@@ -8,11 +8,11 @@
 # модулей, поэтому интерфейс не зависит от импортёра.
 
 //--- main.src
-\lib(flag);
+\\lib(flag);
 @main():Int32 := { if(flag) { return 0; }; return 1; };
 
 //--- lib.src
-\lib {
+\\lib {
     flag:Bool := true;
 };
 

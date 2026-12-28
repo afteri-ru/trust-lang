@@ -19,7 +19,7 @@
 # CHK: divzero-caught
 # CHK: modzero-caught
 
-\std();
+\\std();
 @[export("check")@]
 check():Void := {
     a:Int32 := 2000000000;

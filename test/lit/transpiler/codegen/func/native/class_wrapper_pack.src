@@ -5,7 +5,7 @@
 # `template <typename... T> class Tpl : public std::tuple<T...>` + `using Base::Base` +
 # конвертирующий ctor. Проверяется и текст, и КОМПИЛЯЦИЯ (инстанциация через тип параметра).
 
-\std();
+\\std();
 @include("<tuple>")
 <T...> Tpl ::= %std::tuple { };
 

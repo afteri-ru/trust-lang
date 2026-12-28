@@ -6,7 +6,7 @@
 #
 # [call.single-entity-and-axes]: объявленный `_setitem_` на trust-классе — member-вызов по выбранной идентичности
 # (`CallSelection.callee` → `projectMethodTarget`), без поиска C++-привязки по владельцу.
-\std();
+\\std();
 Box ::= :Class{
     v: Int32 := 0;
     _getitem_(i: Int32): Int32 := { return v; };

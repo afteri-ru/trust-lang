@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
 # `:$0` — значение рантайм-дескриптора текущего объекта (аналог typeid(*this)); тип — :TypeInfo.
-\std();
+\\std();
 
 :Base ::= :Class{
     kind():TypeInfo := {

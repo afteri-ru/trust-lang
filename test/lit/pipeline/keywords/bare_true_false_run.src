@@ -2,7 +2,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 
 # `true`/`false` — keywords: допустимы без `@` (макрос не требуется, -Wsigil не срабатывает).
-\std();
+\\std();
 @main() := {
     @print("{} {}\n", true, false);
     return 0;

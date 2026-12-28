@@ -2,7 +2,7 @@
 #
 # [ice.only-unreachable] (краш-регресс call-model): вызов на статически неопределённом типовом параметре —
 # явная диагностика [call.runtime-dispatch] (используйте match/каст), а не ICE.
-\std();
+\\std();
 f(x: Int32): Int32 := { return x; };
 <T> g(x: T): Int32 := {
     return x.f();

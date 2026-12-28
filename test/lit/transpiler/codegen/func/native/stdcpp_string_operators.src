@@ -8,15 +8,15 @@
 \\stdcpp\string();
 
 @main() := {
-    a: std::string := std::string("x");
-    b: std::string := std::string("y");
+    a: std::string := :std::string("x");
+    b: std::string := :std::string("y");
     c := a[0];
     eq := a == b;
     ne := a != b;
     lt := a < b;
     return 0;
 }
-# CHECK: char c = (a)[static_cast<uint64_t>(0)];
-# CHECK: bool eq = ((static_cast<const std::string&>(a) == static_cast<const std::string&>(b)));
-# CHECK: bool ne = ((static_cast<const std::string&>(a) != static_cast<const std::string&>(b)));
-# CHECK: bool lt = ((static_cast<const std::string&>(a) < static_cast<const std::string&>(b)));
+# CHECK: char c = trust::seq_at(a, static_cast<int64_t>(0));
+# CHECK: bool eq = (a == b);
+# CHECK: bool ne = (a != b);
+# CHECK: bool lt = (a < b);

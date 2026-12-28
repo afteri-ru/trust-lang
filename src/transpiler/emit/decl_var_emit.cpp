@@ -258,7 +258,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     }
     if (declaredTypeId != INVALID_TYPE_ID) {
         const auto* opt = m_ectx.m_services.readTypes().store().getTypeDataAs<NativeTemplateTypeData>(declaredTypeId);
-        const TypeId optionalBase = m_ectx.m_services.readTypes().findType(type_category::Optional).value_or(INVALID_TYPE_ID);
+        const TypeId optionalBase = m_ectx.m_services.readTypes().findType(type::Optional).value_or(INVALID_TYPE_ID);
         if (opt != nullptr && opt->templateOf != INVALID_TYPE_ID && opt->args.size() == 1 && optionalBase != INVALID_TYPE_ID &&
             m_ectx.m_services.readTypes().store().desugaredTypeId(opt->templateOf) == m_ectx.m_services.readTypes().store().desugaredTypeId(optionalBase) &&
             typeRefOf(m_ectx.m_services.readTypes().store().desugaredTypeId(opt->args[0])).has_value()) {
@@ -326,7 +326,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     // (redefinition) — пропуск в `DeclEmitter::visit_VarDecl`.
     bool comptimeConstHeaderDef = false;
     if (var_node.has_attr(m_ectx.m_services.attrs(), attr::Comptime)) {
-        // Строка НЕ constexpr-конструируема (`trust::TString` — обёртка над std::basic_string):
+        // Строка НЕ constexpr-конструируема (`std::basic_string` — не литеральный тип):
         // `@[comptime@]`-строка невыразима ни как constexpr, ни как constinit. Fail-closed:
         // явная диагностика вместо невалидного C++ (обратная связь: comptime string table).
         // Тип берётся из материализованного inferredType, а для типизированной переменной —
@@ -340,7 +340,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
         const auto& comptimeStore = m_ectx.m_services.readTypes().store();
         if (comptimeType != INVALID_TYPE_ID && comptimeStore.isStringType(comptimeType)) {
             FAULT("'@[comptime@]' is not applicable to string constant '{}': the owning string type is not constexpr-constructible; "
-                  "use a non-owning view `@[comptime@] {} : StrSpan := \"...\"` (or expose it via an exported function)",
+                  "use a non-owning view `@[comptime@] {} : std::string_view := \"...\"` (or expose it via an exported function)",
                   var_node.text(), var_node.text());
             return;
         }
@@ -349,7 +349,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
         // только к переменной со static-хранением (уровень модуля/namespace); C++20.
         // Исключение: динамический `Vector` (std::vector) не может быть constexpr-переменной
         // (heap-allocation в constant expression запрещена); для литеральной таблицы вида
-        // `Vector<StrSpan>` эмитим `const` с инициализацией (значения — статические view).
+        // `Vector<std::string_view>` эмитим `const` с инициализацией (значения — статические view).
         const bool comptimeDynamicVector = comptimeType != INVALID_TYPE_ID && comptimeStore.isVectorType(comptimeStore.desugaredTypeId(comptimeType));
         if (constVar) {
             comptimeConstHeaderDef = m_ectx.m_mode.forwardDeclOnly && var_node.m_initializer && !noneInit;
@@ -421,7 +421,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             if (initType != INVALID_TYPE_ID) {
                 const auto& rt = m_ectx.m_services.readTypes();
                 const auto* initOpt = rt.store().getTypeDataAs<NativeTemplateTypeData>(rt.store().desugaredTypeId(initType));
-                const TypeId optionalBase = rt.findType(type_category::Optional).value_or(INVALID_TYPE_ID);
+                const TypeId optionalBase = rt.findType(type::Optional).value_or(INVALID_TYPE_ID);
                 initIsOptional = initOpt != nullptr && initOpt->templateOf != INVALID_TYPE_ID && optionalBase != INVALID_TYPE_ID &&
                                  rt.store().desugaredTypeId(initOpt->templateOf) == rt.store().desugaredTypeId(optionalBase) && initOpt->args.size() == 1 &&
                                  rt.store().desugaredTypeId(initOpt->args[0]) == rt.store().desugaredTypeId(optionalInnerRef);
@@ -528,8 +528,8 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
                        var_node.inferredType.getTypeId() != INVALID_TYPE_ID
                            ? var_node.inferredType.getTypeId()
                            : (var_node.m_type && var_node.m_type->as<IdentName>() ? var_node.m_type->as<IdentName>()->resolvedTypeId : INVALID_TYPE_ID))) {
-            // `@[comptime@]`-строка как НЕВЛАДЕЮЩИЙ view (`StrSpan`): константный view над литералом,
-            // пригодный в constant expressions (comptime-таблицы). `trust::Span` constexpr-конструируем;
+            // `@[comptime@]`-строка как НЕВЛАДЕЮЩИЙ view (`std::string_view`): константный view над литералом,
+            // пригодный в constant expressions (comptime-таблицы). `std::string_view` constexpr-конструируем;
             // длина — `sizeof(literal) - 1` (корректно учитывает экранирование/встроенные NUL).
             // Литерал рендерится ОДИН раз в строку (подавленный source-map) и вставляется дважды текстом.
             const std::string lit = m_driver.renderExprToString(var_node.m_initializer.get());

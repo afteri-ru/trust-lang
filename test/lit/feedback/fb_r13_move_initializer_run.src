@@ -4,7 +4,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/r13 %s && $TD/r13 > %t.out && %FileCheck %s <%t.out'
 #
 # Обратная связь (R13): `@move(x)` (`x :=: _`) допустим в инициализаторе move-only значения.
-\std();
+\\std();
 @main(): Int32 := {
     &! x := 5:Int32;
     &! y := @move(x);

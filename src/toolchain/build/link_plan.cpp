@@ -49,6 +49,8 @@ bool resolveLinkPlan(const std::filesystem::path& root, const std::filesystem::p
     out_error.clear();
 
     // -- Сбор манифестов: stdlib (линковочный контракт тулчейна) и provider-пакеты. --
+    // Один пакет может быть представлен двумя каталогами (материализованный stdlib-контракт и
+    // распакованный пакет в `packages/`): дедупликация по имени пакета (первый — приоритетнее).
     std::vector<fs::path> packageDirs;
     if (!stdlib_root.empty() && fs::is_regular_file(stdlib_root / std::string(PackageManifest::kFileName))) {
         packageDirs.push_back(stdlib_root);
@@ -68,12 +70,16 @@ bool resolveLinkPlan(const std::filesystem::path& root, const std::filesystem::p
 
     std::map<std::string, Provider> providers;
     std::map<std::string, HeaderRule> headerRules;
+    std::set<std::string> seenPackages;
     for (const fs::path& dir : packageDirs) {
         PackageManifest manifest;
         std::string manifestError;
         if (!parseManifestFile(dir / std::string(PackageManifest::kFileName), manifest, manifestError, ManifestVersion::Optional)) {
             out_error = "cannot read package manifest '" + dir.string() + "': " + manifestError;
             return false;
+        }
+        if (!seenPackages.insert(std::string(manifest.name())).second) {
+            continue; // тот же пакет уже учтён в каталоге с приоритетом
         }
         for (const PackageArtifact& artifact : manifest.artifacts()) {
             for (const std::string& logical : artifact.provides) {

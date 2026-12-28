@@ -6,7 +6,7 @@
 #
 # Параметры создания потока: ThreadAttributes (stack size, имя) передаются в PThread::spawn.
 
-\std();
+\\std();
 @[thread@]
 body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
     *p = 5;

@@ -6,7 +6,7 @@
 
 # Chained comparison: средний операнд вычисляется ОДИН раз, порядок left-to-right,
 # short-circuit сохраняется (правый операнд не вычисляется, если первое сравнение ложно).
-\std();
+\\std();
 counter : Int32 := 0;
 inc():Int32 := {
     counter = counter + 1;

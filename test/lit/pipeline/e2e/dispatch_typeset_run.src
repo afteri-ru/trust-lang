@@ -3,17 +3,17 @@
 #
 # [call.runtime-dispatch]: закрытый рантайм-диспетчер для набора-значения (`:A + :B`): реализации — type-scope
 # расширения в областях имени типов-альтернатив; выбор по индексу ветки.
-\std();
+\\std();
 
 Int32:: {
     m(x: Int32): Int32 := { return x + 1; };
 };
-Str:: {
-    m(x: StrChar): Int32 := { return 10; };
+std::basic_string:: {
+    m(x: std::string): Int32 := { return 10; };
 };
 
 @main(): Int32 := {
-    v : (:Int32 + :StrChar) := :Int32(5);
+    v : (:Int32 + :std::string) := :Int32(5);
     @print("{} ", v.m());
     v = "s";
     @print("{}\n", v.m());

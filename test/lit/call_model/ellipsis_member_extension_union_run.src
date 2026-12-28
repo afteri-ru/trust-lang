@@ -6,7 +6,7 @@
 #
 # [call.single-resolver]: многоточие не выводит форму из объединённого набора `member ∪ type-scope extension`:
 # единственный кандидат (метод либо расширение) разворачивается одним путём.
-\std();
+\\std();
 C ::= :Class{
     add3(a: Int32, b: Int32, c: Int32): Int32 := { return a * 100 + b * 10 + c; };
 };

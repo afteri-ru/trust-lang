@@ -4,7 +4,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/r10 %s && $TD/r10 > %t.out && %FileCheck %s <%t.out'
 #
 # Обратная связь (R10): with(s = *w) удерживает владеющий shared из weak-upgrade на время блока.
-\std();
+\\std();
 Node ::= :Class { v: Int32 := 4; };
 @main(): Int32 := {
     &* n := :Node();

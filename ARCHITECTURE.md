@@ -353,14 +353,23 @@ extension points); lowering — материализованная анализ�
   перечисления конкретных имён.
 - Конкретные `T`-имена и строчные C++-стилевые алиасы ОБЪЯВЛЯЮТСЯ В `.src` (не в компиляторе): как ВТОРЫЕ
   ИМЕНА того же `TypeId` (`aliasTypeName` возвращает сам target) формой `:T ::- :Marker;` — например
-  `:TVector ::- :Vector;`, `:TString ::- :Str;`, `:TOptional ::- :Optional;`, `:map ::- :std::map;`. Компилятор
+  `:TVector ::- :Vector;`, `:TOptional ::- :Optional;`, `:map ::- :std::map;` (строки — встроенные типы ядра `std::basic_string`/`std::string`/…, без отдельного T-алиаса). Компилятор
   конкретных имён не знает: цель алиаса (абстрактный маркер нативного шаблона) резолвится ОБЩИМ предикатом
   `isNativeTemplateType` + пустые аргументы (`resolveAliasTargetType`). Строчные C++-стилевые имена — только
   для контейнерных/std-носителей (`vector`/`array`/`pair`/`optional`/`map`/…); строки/итераторы — без строчного
   алиаса.
-- C++-носители, объявленные в `.src` как `trust::…`, ТОЖЕ носят ведущую `T`: `trust::TString<Elem,Alloc>`
-  (строки), `trust::TSeqView<Elem>` (срез), `trust::TIterator<T>`/`trust::TReverseIterator<T>` (курсоры).
-  C++-имена стандартных шаблонов (`std::vector`/`std::array`/`std::optional`/`std::pair`) НЕ меняются.
+- C++-носители, объявленные в `.src` как `trust::…`, ТОЖЕ носят ведущую `T`: `trust::TSeqView<Elem>` (срез),
+  `trust::TIterator<T>`/`trust::TReverseIterator<T>` (курсоры); строки — стандартные C++-классы (`std::basic_string`/`std::string`/…).
+  C++-имена стандартных шаблонов (`std::vector`/`std::array`/`std::optional`/`std::pair`/`std::complex`) НЕ меняются;
+  встроенный базовый тип исключения — `std::exception` (алиасы `Exception`/`exception`), а не собственный класс.
+- **Прямой std-аналог → canonical C++-имя и полный ABI; иначе — trust-идентичность.** Если у типа есть
+  прямой аналог в C++ stdlib, тип несёт каноническое C++-имя и полный C++ ABI (базовый класс/шаблон со
+  списком методов без обёрток; обработка ошибок — стандартные исключения `std::*`). TrustLang-имена —
+  только вторые имена того же `TypeId`, объявляемые в `.src`. Trust-идентичность сохраняют лишь более
+  функциональные/не имеющие прямого аналога типы (`Dict`, `OrderedMap`, `Range`, `BigInteger`, `Rational`,
+  `Tensor`, `Any`, `MetaInfo`, `TypeInfo`, `Iterator`, `IntrusivePtr`, `AccessShared`, потоки) — с
+  C++-генерацией, где возможно; целочисленный `:Enum` генерирует C++ `enum`. Проверка — таблица
+  `docs/content/ru/docs/types/concept.md` и поведенческие тесты кодогена (точное `std::...` без обёрток).
 
 - Типовые параметры встроенных нативных шаблонов (арность, ГРАНИЦЫ и **дефолты**, напр.
   `<Elem, Alloc = allocator<Elem>>`) и C++-носитель объявляются в `.src`; хвостовые ОПУЩЕННЫЕ аргументы

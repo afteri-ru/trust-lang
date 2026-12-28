@@ -4,8 +4,8 @@
 #
 # Обратная связь (порт LibSass): цепочка доступа после разыменования — `(*r).field.method()`,
 # `(*r).field[i]` (ранее парсилось только одно звено).
-\std();
-Node ::= :Class { xs: Vector<Int32> := [,]; };
+\\std();
+Node ::= :Class { xs: std::vector<Int32> := [,]; };
 @main(): Int32 := {
     &* n := :Node();
     (*n).xs.push_back(1);

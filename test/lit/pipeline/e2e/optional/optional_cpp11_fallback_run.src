@@ -1,0 +1,71 @@
+# RUN: %trust -q --cpp-standard=c++11 --temp-dir %t.dir --emit-cpp %s > %t.11.cpp 2>&1 && %FileCheck %s --check-prefix=GEN11 <%t.11.cpp
+# RUN: %trust -q --emit-cpp %s > %t.def.cpp 2>&1 && %FileCheck %s --check-prefix=GEN23 <%t.def.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -c %s -o $TD/out11.o > $TD/c11.log 2>&1'
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out23.o > $TD/c23.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -o $TD/opt11.exe %s && $TD/opt11.exe'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/opt23.exe %s && $TD/opt23.exe'
+#
+# C++11-fallback `std::optional`: под C++11/14 `std::optional` не существует — тот же TypeId
+# связывается с trust-реализацией `trust::Optional<T>` (companion-заголовок optional.hpp),
+# пустое значение — `trust::nullopt`, ошибка — `trust::BadOptionalAccess`. Под C++17+ — строго
+# канонический `std::optional`/`std::nullopt`/`std::bad_optional_access` (полный C++ ABI).
+# Поведенческая проверка — кодом возврата (std::format/`@print` требуют C++20).
+
+\\std();
+\\stdcpp\stdexcept();
+\\stdcpp\optional();
+
+check(): Int32 := {
+    o : std::optional<Int32> := 42;
+    if (!o.has_value()) { return 1; };
+    if (o.value() != 42) { return 2; };
+    if (o.value_or(9) != 42) { return 3; };
+    p : std::optional<Int32> := _;
+    if (p.has_value()) { return 4; };
+    if (p.value_or(7) != 7) { return 5; };
+    c : Int32 := 0;
+    {|
+        v := *p;
+        c = 1;
+    |} catch(e:std::bad_optional_access) {
+        c = 2;
+    };
+    if (c != 2) { return 6; };
+    o = _;
+    if (o.has_value()) { return 7; };
+    o = 15;
+    if (o.value() != 15) { return 8; };
+    o.reset();
+    if (o.has_value()) { return 9; };
+    a : std::optional<Int32> := 1;
+    b : std::optional<Int32> := 2;
+    a.swap(b);
+    if (a.value() != 2) { return 10; };
+    q : std::optional<Int32> := 3;
+    m := q ?? 99;
+    if (m != 3) { return 11; };
+    e2 : std::optional<Int32> := _;
+    m2 := e2 ?? 99;
+    if (m2 != 99) { return 12; };
+    return 0;
+};
+
+@main(): Int32 := { return check(); };
+
+# c++11: trust-реализация (без std::optional/std::nullopt/std::bad_optional_access)
+# GEN11: #include "stdlib/builtin/optional.hpp"
+# GEN11: trust::Optional<int32_t> o = 42;
+# GEN11: catch (trust::BadOptionalAccess& e)
+# GEN11: o = trust::nullopt;
+# GEN11-NOT: std::optional<
+# GEN11-NOT: std::nullopt
+# GEN11-NOT: std::bad_optional_access
+
+# default (c++17+): канонический std::optional (полный C++ ABI)
+# GEN23: #include "stdlib/builtin/optional.hpp"
+# GEN23: std::optional<int32_t> o = 42;
+# GEN23: catch (std::bad_optional_access& e)
+# GEN23: o = std::nullopt;
+# GEN23-NOT: trust::Optional<
+# GEN23-NOT: trust::nullopt
+# GEN23-NOT: trust::BadOptionalAccess

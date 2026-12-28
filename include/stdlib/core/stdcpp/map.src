@@ -1,6 +1,7 @@
 \\stdcpp\map;
 # Модуль имени C++-заголовка `<map>`: полный интерфейс `std::map<K,V,Compare,Alloc>`.
-\\builtin\string();
+\\stdcpp\string();
+\\stdcpp\optional();  # тип возврата find (`std::optional<V>`): методы/`<optional>`
 \\builtin\dict();
 \\stdcpp\utility();   # определение `std::pair` (элемент-член `value_type`)
 \\stdcpp\functional(); # функторы-дефолты Compare (`std::less`) для типового параметра
@@ -8,18 +9,25 @@
 std:: {
     # Параметры зеркалят C++: `std::map<Key, T, Compare = std::less<Key>, Allocator =
     # std::allocator<std::pair<const Key, T>>>` ([naming.generic-vs-concrete]; опускаются только ХВОСТОВЫЕ — как в C++).
-    # `std::MapValue`/`std::less` — из модуля `\stdcpp\functional()` (единый владелец).
+    # `std::less` — из модуля `\\stdcpp\functional()` (единый владелец); элемент карты —
+        # `std::pair<const K, V>` (константный ключ — конст-аргумент шаблона `:K^`).
     @[container@]
-    <K <~ :IComparable, V, Compare = :std::less<:K>, Alloc = :allocator<:std::MapValue<:K, :V>>> map ::- %std::map<K, V, Compare, Alloc> {
+    <K <~ :IComparable, V, Compare = :std::less<:K>, Alloc = :std::allocator<:std::pair<:K^, :V>>> map ::- %std::map<K, V, Compare, Alloc> {
         # Элемент итерации/`value_type` C++-класса — из определения импортированного шаблона.
-        :value_type ::- :std::pair<:K,:V>;
-        .size(): UInt64 := ...;
-        .empty(): Bool := ...;
+        :value_type ::- :std::pair<:K^, :V>;
+        :key_type ::- :K;
+        :mapped_type ::- :V;
+        :size_type ::- :UInt64;
+        :allocator_type ::- :Alloc;
+        .size^(): UInt64 := ...;
+        .empty^(): Bool := ...;
+        .max_size^(): UInt64 := ...;
+        .get_allocator^(): Alloc := ...;
         @[releases@]
         .clear(): Void := ...;
-        .at(k: K): V := ...;
-        .count(k: K): UInt64 := ...;
-        .contains(k: K): Bool := ...;
+        .at^(k: K): V := ...;
+        .count^(k: K): UInt64 := ...;
+        .contains^(k: K): Bool := ...;
         .erase(k: K): UInt64 := ...;
         # Вставка пары (k, v): `std::map::insert` берёт `value_type`, адаптер `trust::mapInsert`.
         .insert(k: K, v: V): Void := %trust::mapInsert ...;
@@ -30,10 +38,11 @@ std:: {
         .insert_or_assign(k: K, v: V): Void := ...;
         @[cpp_std("c++17")@]
         .try_emplace(k: K, v: V): Void := ...;
-        # Поиск: `Optional<:V>` (пусто, если ключа нет) — без iterator-типов.
-        .find(k: K): Optional<:V> := %trust::mapFind ...;
+        # Поиск: `std::optional<:V>` (пусто, если ключа нет) — без iterator-типов.
+        .find^(k: K): std::optional<:V> := %trust::mapFind ...;
         # Оператор индексации `m[k]` (C++ член `operator[]`; insert-on-write).
         `[]`(k: K): V := ...;
+        .swap(other: @[reftype("ref")@] std::map<:K, :V, :Compare, :Alloc>): Void := ...;
     };
 };
 
@@ -42,8 +51,11 @@ std:: {
 <K,V> _ne_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
 <K,V> _lt_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
 <K,V> _le_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
+<K,V> _gt_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
+<K,V> _ge_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
 
 
-# [naming.generic-vs-concrete]: `TMap` (конкретный) и `map` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::map`.
+# [naming.generic-vs-concrete]: `Map`/`TMap`/`map` — ВТОРЫЕ ИМЕНА нативного шаблона `std::map`.
+:Map ::- :std::map;
 :TMap ::- :std::map;
 :map ::- :std::map;

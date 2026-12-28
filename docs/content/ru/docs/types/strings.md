@@ -8,18 +8,18 @@ tags: [types]
 
 | Элемент | Строка | C++ | Литерал |
 |---|---|---|---|
-| `:Char` | `:StrChar` | `char` / `trust::StrChar` | `"…"` |
-| `:Char8` | `:StrChar8` | `char8_t` / `trust::StrChar8` | `u8"…"` |
-| `:Char16` | `:StrChar16` | `char16_t` / `trust::StrChar16` | `u"…"` |
-| `:Char32` | `:StrChar32` | `char32_t` / `trust::StrChar32` | `U"…"` |
-| `:WChar` | `:StrWChar` | `wchar_t` / `trust::StrWChar` | `L"…"` |
-| `:TChar` | `:StrTChar` | выбирается программой | `'…'` |
-| `:SysChar` (алиас `:WChar`) | `:StrSysChar` (алиас `:StrWChar`) | системные `wchar_t` / `trust::StrWChar` | `L"…"` |
+| `:Char` | `:std::string` | `char` / `std::string` | `"…"` |
+| `:Char8` | `:std::u8string` | `char8_t` / `std::u8string` | `u8"…"` |
+| `:Char16` | `:std::u16string` | `char16_t` / `std::u16string` | `u"…"` |
+| `:Char32` | `:std::u32string` | `char32_t` / `std::u32string` | `U"…"` |
+| `:WChar` | `:std::wstring` | `wchar_t` / `std::wstring` | `L"…"` |
+| `:TChar` | `:std::basic_string<TChar>` | выбирается программой | `'…'` |
+| `:SysChar` (алиас `:WChar`) | `:std::wstring` | системный `wchar_t` / `std::wstring` | `L"…"` |
 
 **Одиночный литерал в позиции символа.** Строковый литерал, содержащий ровно **один** элемент
  своей семьи, в месте использования, где ожидается элемент-символ (`:Char`, `:Char8`, `:Char16`,
 `:Char32`, `:WChar`, `:TChar`), неявно конвертируется в этот символ (аналог `'c'` в C/C++).
-В остальных позициях литерал остаётся строкой (`"x"` — `:StrChar`, `'x'` — `:StrTChar`).
+В остальных позициях литерал остаётся строкой (`"x"` — `:std::string`, `'x'` — `:std::basic_string<TChar>`).
 Многобайтовый узкий литерал (`"ё"` — два байта UTF-8) НЕ является одним `:Char`.
 Для широких семейств `u"ё"`/`U"ё"`/`L"ё"` — один элемент.
 
@@ -28,53 +28,58 @@ tags: [types]
 арифметика, но у неё есть **встроенные операторы**: `+` / `+=` — конкатенация (операнды одного семейства),
 `*` / `*=` — повторение строки заданное количество раз.
 
-## Байтовые строки `:StrChar` {#strchar}
+## Байтовые строки `:std::string` {#strchar}
 
 Единичный элемент байтовой строки — `:Char` (C++ `char`, восьмибитный **знаковый** символ,
 `-128..127`). Размер строки возвращается в байтах, а доступ по индексу обращается к элементу
 последовательности. Так как данные интерпретируются как последовательность UTF-8 символов, при
 изменении отдельных байт нужно соблюдать осторожность.
 
-- **Конверсия в нативный `std::string`/`std::filesystem::path`.** Импорт типов не транзитивен:
+- **Тип `std::string` — это C++ `std::string` (полный C++ ABI).** Единый шаблон
+  `std::basic_string<CharT, Traits, Alloc>` и его специализации `std::string`/`std::wstring`/…; конверсия в
+  C++-класс не требуется. Реализация (методы, include `<string>`) даётся явной загрузкой модуля
+  `\\std();` (или `\\stdcpp\string()`); импорт не транзитивен:
   ```trust
-  \\stdcpp\filesystem(); \\stdcpp\string();
-  s : StrChar := "some/path";
-  ss : std::string := :std::string(s);
-  p := std::filesystem::path(ss);
+  \\std();                       # или \\stdcpp\string();
+  s : std::string := "some/path";
+  p := std::filesystem::path(s);
   ```
 
-- **Сравнения и дополнение `std::string` литералом.** Для импортированного `std::string`
-  (`\\stdcpp\string();`) операции `==`/`!=`/`<`/`>`/`<=`/`>=` и `+=` со строковым литералом/`StrChar`
-  поддержаны явными перегрузками (`s == ""`, `s != ""`, `s += "x"`); конкатенация `+` — с `std::string`
-  (`s + :std::string("x")`) или методом `s.append("x")`; глобальной неявной конверсии семейств строк нет —
-  преобразование `StrChar` ↔ `std::string` по-прежнему явное (`:std::string(s)`).
+- **Операции `std::string`.** Сравнения `==`/`!=`/`<`/`>`/`<=`/`>=`, конкатенация `+`/`+=` и повторение
+  `*`/`*=` — встроенные операторы семейства; `+` с литералом того же семейства работает напрямую.
+  Кросс-семейная конверсия (например, `std::string` ↔ `std::u16string`) неявной не является — нужен явный
+  метод семейства (`toNarrow()`/`toWide()`/`toUtf16()` и т.п.).
+- **Указатель на буфер: `data^()` и `data()`.** Const-форма `data^()` возвращает `const CharT*`, non-const
+  `data()` (C++17) — `CharT*`; обе — `@[dependent@]`-view (пока указатель жив, изменять строку нельзя).
+  Пара `data^()`/`data()` источник не мутирует; мутирующий вызов без const-двойника (`push_back`, `append`)
+  — мутация источника. `std::char_traits`/`std::allocator` зеркалят C++-интерфейс (статические методы
+  `char_traits`, `allocate`/`deallocate`).
+## Строки UTF-8/16/32 `:std::u8string`, `:std::u16string`, `:std::u32string` {#strchar8}
 
-## Строки UTF-8/16/32 `:StrChar8`, `:StrChar16`, `:StrChar32` {#strchar8}
-
-`:StrChar8` — строка элементов `:Char8` (`char8_t`, `std::u8string`), `:StrChar16` — `:Char16`
-(`char16_t`, `std::u16string`), `:StrChar32` — `:Char32` (`char32_t`, `std::u32string`). Литералы —
+`:std::u8string` — строка элементов `:Char8` (`char8_t`, `std::u8string`), `:std::u16string` — `:Char16`
+(`char16_t`, `std::u16string`), `:std::u32string` — `:Char32` (`char32_t`, `std::u32string`). Литералы —
 `u8"…"`, `u"…"`, `U"…"` (raw-варианты — тем же префиксом: `u8R"…"`, `uR"…"`, `UR"…"`). Это отдельные
-семейства: смешение `:StrChar` и `:StrChar16` без явного преобразования — ошибка типов. Правило действует
+семейства: смешение `:std::string` и `:std::u16string` без явного преобразования — ошибка типов. Правило действует
 в любой позиции значения, включая аргументы вызова (в т.ч. нативных функций и методов) и элементы литерала
 коллекции: кросс-семейный аргумент/элемент — явная диагностика компилятора, а не ошибка C++ или неявный
 variant. Гетерогенность разных ГРУПП (число + строка) — замкнутый variant (T2).
 
-## Системные строки `:StrWChar` {#strwchar}
+## Системные строки `:std::wstring` {#strwchar}
 
 Единичный элемент системной строки — `:WChar` (C++ `wchar_t`), а размер возвращается в широких символах.
-Размер `wchar_t` зависит от операционной системы: в Windows один символ `:StrWChar` занимает 2 байта,
+Размер `wchar_t` зависит от операционной системы: в Windows один символ `:std::wstring` занимает 2 байта,
 в Linux — 4. Основное назначение системных строк — упрощение работы в текстовом терминале: один символ
 всегда соответствует одному знакоместу без конвертации кодовых точек UTF-8. Литерал — `L"…"` (raw —
-`LR"…"`); `:SysChar`/`:StrSysChar` — системные алиасы `:WChar`/`:StrWChar`.
+`LR"…"`); `:SysChar` — системный алиас `:WChar` (строка — `std::wstring`).
 
-## Выбираемое семейство `:TChar` / `:StrTChar` {#tchar}
+## Выбираемое семейство `:TChar` / `:std::basic_string<TChar>` {#tchar}
 
-`:TChar`/`:StrTChar` — предобъявленные встроенные типы **без встроенной реализации**: C++-проекцию
+`:TChar`/`:std::basic_string<TChar>` — предобъявленные встроенные типы **без встроенной реализации**: C++-проекцию
 (`wchar_t`/`char16_t`/`char32_t` и `std::wstring`/`std::u16string`/`std::u32string`) выбирает **код
-программы** одним provider-модулем (`\builtin\str_tchar_wchar()`, `\builtin\str_tchar_u16()`,
-`\builtin\str_tchar_u32()`), который НЕ автозагружается `\std()`. Литерал `'…'` имеет тип `:StrTChar`,
+программы** одним provider-модулем (`\\builtin\str_tchar_wchar()`, `\\builtin\str_tchar_u16()`,
+`\\builtin\str_tchar_u32()`), который НЕ автозагружается `\\std()`. Литерал `'…'` имеет тип `:std::basic_string<TChar>`,
 а префикс его C++-литерала определяется выбранным `:TChar`: `wchar_t→L`, `char16_t→u`, `char32_t→U`.
-Без реализации `:TChar`/`:StrTChar`/`'…'` — штатная ошибка «implementation of built-in type … is not
+Без реализации `:TChar`/`:std::basic_string<TChar>`/`'…'` — штатная ошибка «implementation of built-in type … is not
 defined»; вторая реализация — `-Wbuiltin-override`. Внешних опций сборки нет: выбор задаётся только кодом.
 
 ## Escape-последовательности {#escapes}
@@ -83,26 +88,36 @@ defined»; вторая реализация — `-Wbuiltin-override`. Внеш�
 `\a \b \f \n \r \t \v \\ \' \" \?`, восьмеричные `\0`…`\377` (до 3 цифр), шестнадцатеричные `\xHH…`
 (жадные — поглощают максимальное число hex-цифр), `\uHHHH`/`\UHHHHHHHH` (Unicode code point) и перенос
 строки `\` + newline. Некорректный/неизвестный escape — ошибка компиляции с локацией. `\xNN` задаёт
-сырой байт без UTF-8-валидации; NUL (`\0`/`\x00`) **сохраняется** в `:StrChar` (строка хранит длину):
+сырой байт без UTF-8-валидации; NUL (`\0`/`\x00`) **сохраняется** в `:std::string` (строка хранит длину):
 `"\x00".size == 1`, `"x\x00y".size == 3`.
 
 ## Перебор строки и конверсия {#iterate}
 
-Курсор по строке — вид-итератор стандартной библиотеки `IterRandomAccess<Elem>`, помеченный `@[dependent@]`
+Курсор по строке — единый шаблон итератора `Iterator<:Elem>` (random-access, прямое направление),
+помеченный `@[dependent@]`
 (см. [Перебор коллекций](containers/)). Метод `chars()` — read-only (const): возвращает курсор по
 **элементам семейства** (кодовым единицам), построенный из `begin/end` строки; пока курсор жив, строку
-менять нельзя. Для `:StrChar` элемент — байт, для `:StrChar16` — кодовая единица UTF-16 (не Unicode-скаляр);
+менять нельзя. Для `:std::string` элемент — байт, для `:std::u16string` — кодовая единица UTF-16 (не Unicode-скаляр);
 перебор Unicode-символов выполняется после конверсии (`toNarrow()`/`toUtf32()` и т.п.).
 
 ```trust
-s : StrChar := "hello";
-it : IterRandomAccess<Char> := s.chars();
+s : std::string := "hello";
+it : Iterator<:Char> := s.chars();
 while( it ) { ch := *it; ++it; };
-w : StrWChar := s.toWide();
-back : StrChar := w.toNarrow();
-u : StrChar16 := u"hello";
-narrow : StrChar := u.toNarrow();
+w : std::wstring := s.toWide();
+back : std::string := w.toNarrow();
+u : std::u16string := u"hello";
+narrow : std::string := u.toNarrow();
 ```
+
+## Невладеющий view `std::string_view` {#string-view}
+
+Невладеющее представление строки — стандартный C++ класс `std::string_view` (шаблон `std::basic_string_view<CharT, Traits>`
+и алиасы `string_view`/`wstring_view`/`u16string_view`/`u32string_view`/`u8string_view`; модуль
+`\\stdcpp\string_view()`, загружается зонтичным `\\std()`; требует C++17). Собственных обёрток строкового view нет.
+Класс помечен `@[dependent@]` и автоматически получает capability `static_view`: литерал в `std::string_view`
+не копируется, а `std::string_view` из `std::string` строится явным `:std::string_view(s)` без копии буфера.
+`std::span<const UInt8>` (TrustLang-запись `std::span<:UInt8^>`, второе имя элемента `:Byte`; C++20, C++-ABI `std::span<const uint8_t>`): `size/size_bytes/empty/data/[]/front/back/first/last/subspan`; хелперы `byteSpanOf`/`stringFromBytes`/`spanFind`. Конверсия `Byte → string` — явная (`stringFromBytes`, строгий UTF-8 кодек).
 
 ## Форматирование строк {#format}
 

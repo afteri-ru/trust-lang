@@ -2,7 +2,7 @@
 #
 # Ожидаемость — отдельный факт: генераторы являются frame-типами, но НЕ awaitable
 # (`operator co_await` у них нет) — `|*| gen |*|` диагностируется семантикой.
-\std();
+\\std();
 
 @[coroutine@]  produce():AsyncGenerator<Int32> := {
     |^| 1 |^|;

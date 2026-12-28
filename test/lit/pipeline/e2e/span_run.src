@@ -1,50 +1,54 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 
-# Невладеющие view/курсор (StrSpan/StrCursor/ByteSpan): построение из StrChar
-# без копии, checked-доступ, sub/slice/trim/find/starts_with, обход курсором без арифметики
-# указателей, конверсия байтов в строку через строгий UTF-8 кодек.
-\std();
+# Невладеющие view (std::string_view/std::span): построение из std::string без копии,
+# checked-доступ, substr/find/starts_with, строковые операции над view, конверсия байтов
+# в строку через строгий UTF-8 кодек.
+\\std();
 
 @main(): Int32 := {
-    s: StrChar := "  hello world  ";
-    w: StrChar := "world";
-    h: StrChar := "hello";
-    lead: StrChar := "  ";
-    sp := strSpanOf(s);
+    s: std::string := "  hello world  ";
+    w: std::string := "world";
+    h: std::string := "hello";
+    lead: std::string := "  ";
+    sp : std::string_view := :std::string_view(s);
 
-    # len, find по view (без копии строки); не найдено — StrSpan::npos.
-    missing : StrChar := "zzz";
-    @print("{} {}\n", sp.size(), sp.find(strSpanOf(w)));
-    @print("find-npos={}\n", sp.find(strSpanOf(missing)) == StrSpan::npos);
+    # len, find по view (без копии строки); не найдено — std::string_view::npos.
+    missing : std::string := "zzz";
+    @print("{} {}\n", sp.size(), sp.find(:std::string_view(w)));
+    @print("find-npos={}\n", sp.find(:std::string_view(missing)) == std::string_view::npos);
 
-    # trim + checked-доступ + префикс.
-    t := sp.trim();
-    @print("{} {} {}\n", t.size(), :Int32(t[0]), t.starts_with(strSpanOf(h)));
+    # trim через find_first_not_of/find_last_not_of + substr + checked-доступ + префикс.
+    ws : std::string_view := " \t\n\r\f\v";
+    tb := sp.find_first_not_of(ws);
+    te := sp.find_last_not_of(ws);
+    t := sp.substr(tb, te - tb + 1);
+    @print("{} {} {}\n", t.size(), :Int32(t[0]), t.starts_with(:std::string_view(h)));
 
-    # sub (замена ptr+n) и полуоткрытый slice.
-    @print("{}\n", sp.sub(2).size());
-    @print("{}\n", sp.slice(2, 7).size());
+    # substr (замена ptr+n) и полуоткрытый диапазон.
+    @print("{}\n", sp.substr(2).size());
+    @print("{}\n", sp.substr(2, 5).size());
 
-    # Курсор: peek/at_end/eat.
-    cur := cursorOf(sp);
-    @print("{} {}\n", cur.peek(), cur.at_end());
-    if (cur.eat(strSpanOf(lead))) {
+    # Операции над view: remove_prefix/starts_with/индекс.
+    cur : std::string_view := sp;
+    @print("{} {}\n", :Int32(cur[0]), cur.empty());
+    if (cur.starts_with(:std::string_view(lead))) {
+        cur.remove_prefix(lead.size());
         @print("ate {}\n", cur.size());
     } else {
         @print("no-eat\n");
     };
 
-    # C-ABI: (const char*, len) -> StrSpan (pointer+длина, без копии).
-    p2 := strSpanOfPtr(sp.data(), 3);
+    # C-ABI: (const char*, len) -> std::string_view (pointer+длина, без копии).
+    p2 : std::string_view := :std::string_view(sp.data(), 3);
     @print("ptr {}\n", p2.size());
 
     # Байтовый view над char-буфером, конверсия обратно в строку с валидацией UTF-8.
     b := byteSpanOf(sp.data(), 5);
-    b2 := toStrCharFrom(b);
+    b2 := stringFromBytes(b);
     bMiss := byteSpanOf(missing.data(), 3);
     bHit := byteSpanOf(sp.data(), 2);
-    @print("bytes {} {} {}\n", b.size(), b2.size(), b.find(bHit) == 0 && b.find(bMiss) == ByteSpan::npos);
+    @print("bytes {} {} {}\n", b.size(), b2.size(), spanFind(b, bHit) == 0 && spanFind(b, bMiss) < 0);
     return 0;
 };
 

@@ -3,11 +3,11 @@
 # RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/p %s'
 # RUN: %run-if-full '$TD/p > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
-\std();
+\\std();
 \\stdcpp\string();
 \\stdcpp\fstream();
 @main():Int32 := {
-    p : std::string := std::string("p04_out.txt");
+    p : std::string := :std::string("p04_out.txt");
     w : std::ofstream := std::ofstream();
     w.open(p);
     write(w, :std::string("hello\nworld\n"));

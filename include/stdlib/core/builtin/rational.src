@@ -1,6 +1,6 @@
 \\builtin\rational;
 # builtin/rational.src - default implementation of arbitrary-precision built-in types
-# (Rational and BigInteger). Loaded explicitly by the umbrella `\std();` (or `\\builtin\rational();`).
+# (Rational and BigInteger). Loaded explicitly by the umbrella `\\std();` (or `\\builtin\rational();`).
 #
 # Реализация НЕ дублируется: единый интерфейс — в `builtin/bignum.src` (шаблоны `TBigInteger`/
 # `TRational`); здесь — только C++-носитель (алиас нативного класса) и adoption конкретных

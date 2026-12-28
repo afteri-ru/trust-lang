@@ -8,7 +8,7 @@
 # fromName()/fromValue().
 
 
-\std();
+\\std();
 Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 
 c:Color := Color.GREEN;

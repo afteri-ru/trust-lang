@@ -4,16 +4,16 @@
 # RUN: %FileCheck %s <%t.out
 #
 # Модуль без экспортов: импорт приносит пустой набор имён — отдельная диагностика
-# (причина иная, чем у несовпавшей маски: путь/группа выбраны неверно).
+# (причина иная, чем у несовпавшей маски: путь/пакет выбраны неверно).
 
 //--- main.src
-\lib();
+\\lib();
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib;
+\\lib;
 __:: {
     helper():Int32 := { return 1; };
 };
 
-# CHECK: warning: import of module '\lib' brings no declarations into scope
+# CHECK: warning: import of module '\\lib' brings no declarations into scope

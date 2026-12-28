@@ -4,7 +4,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/r07 %s && $TD/r07 > %t.out && %FileCheck %s <%t.out'
 #
 # Обратная связь (R07): ковариантность weak<Derived> -> weak<Base> (как у shared/ptr и std::weak_ptr).
-\std();
+\\std();
 Base ::= :Class { v: Int32 := 1; };
 Der ::= :Base { w: Int32 := 2; };
 @main(): Int32 := {

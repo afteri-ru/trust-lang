@@ -14,8 +14,8 @@
 # HDR: operator==
 
 //--- main.src
-\std();
-\ma();
+\\std();
+\\ma();
 @main() := {
     a : P := mk(5);
     b : P := mk(5);
@@ -24,7 +24,7 @@
 };
 
 //--- ma.src
-\ma;
+\\ma;
 :P ::= :Class{ x:Int32 := _; };
 mk(v:Int32):P := { return :P(v); };
 _eq_(a: P, b: P): Bool := { return a.x == b.x; };

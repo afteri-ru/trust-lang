@@ -4,7 +4,7 @@
 # printf-стиль callable-литерала (`@[format("printf")@] "%d %s"(...)`) и необязательные
 # параметры атрибута на функции (`@[format("printf")@]` = индексы 1 и 2 по умолчанию).
 
-\std();
+\\std();
 
 @[format("printf")@] myp(fmt: @[reftype(ptr)@] Char^, ...):Int32 := %printf...;
 @[format("printf", 1, 2)@] myp2(fmt: @[reftype(ptr)@] Char^, ...):Int32 := %printf...;

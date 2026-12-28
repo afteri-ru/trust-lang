@@ -22,7 +22,7 @@
   запускается; то же в auto-transpile на cache miss.
 - **⚠ Ошибка handler'а — LSP-ошибка, не пустой успех:** `completion`/`codeAction` при исключении отвечают
 - **⚠ Навигация по namespace/module/keyword — семантическая проекция (`ReferenceIndex`):** extension-namespace
-  (`Str::`) ведёт к определению класса в области его определения; импорт модуля — к файлу модуля; keyword-макросы
+  (`std::string::`) ведёт к определению класса в области его определения; импорт модуля — к файлу модуля; keyword-макросы
   (`return`/`if`/`while`) получают mapping на соответствующую строку `.cppt` (range keyword-вызова сохраняется в AST).
 - **⚠ LSP работает с in-memory картой:** embedded `__debug_trust_source_map` в генерируемый `.cppt` не встраивается
   (`embed_source_map=false`); embedded-карта нужна только внешним потребителям (например trust-dap).

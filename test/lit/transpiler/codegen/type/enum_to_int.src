@@ -3,7 +3,7 @@
 #
 # TL-1015: `:Int32(k)` для члена `:Enum` (CPlain — обычный C++ enum с целым типом значений)
 # идёт через generic-путь конверсии `trust::checked_cast<int32_t>(k)`.
-\std();
+\\std();
 
 Kind ::= (A=0, B=1,):Enum;
 

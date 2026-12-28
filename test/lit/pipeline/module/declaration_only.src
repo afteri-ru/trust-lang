@@ -11,11 +11,11 @@
 # HDR: int32_t dm_f(int32_t x);
 
 //--- main.src
-\dm(dm_f);
+\\dm(dm_f);
 @main():Int32 := { return dm_f(1); };
 
 //--- dm.src
-\dm;
+\\dm;
 dm_f(x:Int32):Int32 := ...;
 
 # CHECK: #include "main.hppt"

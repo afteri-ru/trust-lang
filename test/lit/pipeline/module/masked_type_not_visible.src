@@ -6,12 +6,12 @@
 # импортёром (visibility относится к имени, а не только к функциям/переменным).
 
 //--- main.src
-\lib(api);
+\\lib(api);
 take(p:Point):Int32 := { return 0; };
 @main():Int32 := { return api(); };
 
 //--- lib.src
-\lib;
+\\lib;
 :Point ::= :Struct{ x:Int32 := _; };
 api():Int32 := { return 0; };
 

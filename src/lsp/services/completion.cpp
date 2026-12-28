@@ -489,6 +489,8 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::SymbolIndex* 
         if (reg) {
             if (auto tid = reg->read().findType(typeName)) {
                 typeId = *tid;
+            } else if (*literalType == type::TCharString) {
+                typeId = reg->read().store().tcharStringType();
             }
         }
     }
@@ -557,7 +559,10 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::SymbolIndex* 
     if (reg && typeId != trust::INVALID_TYPE_ID) {
         const trust::TypeId abstractBuiltin = reg->read().builtins().abstractBuiltinOf(typeId);
         if (abstractBuiltin != trust::INVALID_TYPE_ID) {
-            catalogTypeName = reg->read().printer().typeNameOf(abstractBuiltin);
+            // Каталог хранит builtin-типы по КВАЛИФИЦИРОВАННОМУ имени (`std::basic_string`, `std::string`).
+            catalogTypeName = reg->read().printer().typeNameOfQualified(abstractBuiltin);
+        } else {
+            catalogTypeName = reg->read().printer().typeNameOfQualified(typeId);
         }
     }
 

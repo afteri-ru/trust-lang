@@ -4,7 +4,7 @@
 # Не-полиморфный статический тип СВОРАЧИВАЕТСЯ тем же предикатом, что выражения (`if (true/false)`);
 # полиморфный тип проверяется В РАНТАЙМЕ: trust::typeMatches<T>(tmp) (dynamic_cast, подтипы) и
 # требует #include "stdlib/type_match.hpp".
-\std();
+\\std();
 :Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
 :Derived ::= :Base{ f():Int32 := { return 2; }; };
 

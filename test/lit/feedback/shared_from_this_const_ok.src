@@ -4,7 +4,7 @@
 #
 # Обратная связь (issue 11): в `@[const@]`-методе `shared_from_this()`/`weak_from_this()` дают
 # `shared<const Self>`/`weak<const Self>` (pointee `^`), что согласуется с C++-типом возврата.
-\std();
+\\std();
 @[enable_shared_from_this@]
 Node ::= :Class {
   v: Int32 := 0;

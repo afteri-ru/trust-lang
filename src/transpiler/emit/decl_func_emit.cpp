@@ -189,7 +189,7 @@ bool DeclEmitter::resolveParamCppType(const FuncDecl& decl, const Parameter& par
         EXPECT(false && "untyped parameter: Any type must be registered");
     }
     if (param.has_attr(m_ectx.m_services.attrs(), attr::Optional) && type != "void") {
-        const auto optId = m_ectx.m_services.readTypes().findType(type_category::Optional);
+        const auto optId = m_ectx.m_services.readTypes().findType(type::Optional);
         EXPECT(optId.has_value() && "optional parameter: builtin Optional type must be registered");
         const std::string_view tpl = m_ectx.cppFactsView().nativeTemplateCppName(*optId);
         EXPECT(!tpl.empty() && "optional parameter: C++ template name must be seeded");

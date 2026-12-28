@@ -13,11 +13,11 @@
 @main():Int32 := { return x() + y() - 3; };
 
 //--- other.src
-\other;
+\\other;
 x():Int32 := { return 1; };
 
 //--- other2.src
-\other2;
+\\other2;
 y():Int32 := { return 2; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -8,7 +8,7 @@ Bad0 ::= :Class{
 # CHECK: error: operator '.' in this form expects 1 parameter(s), got 0
 
 Bad2 ::= :Class{
-    _dot_(name:StrChar, extra:Int32): Int32 := { return 1; };
+    _dot_(name:std::string, extra:Int32): Int32 := { return 1; };
 };
 # CHECK: error: operator '.' in this form expects 1 parameter(s), got 2
 

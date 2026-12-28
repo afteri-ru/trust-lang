@@ -3,11 +3,11 @@
 #
 # [call.single-resolver]: array-литерал в аргументе объявленного оператора — target-directed:
 # ранжируется по типу параметра и материализуется тем же правилом, что у вызова функции.
-\std();
+\\std();
 
 C ::= :Class{
     v: Int32 := 0;
-    _add_(a: Array<Int32, 2>): Int32 := { return a[0] + a[1]; };
+    _add_(a: std::array<Int32, 2>): Int32 := { return a[0] + a[1]; };
 };
 
 @main(): Int32 := {

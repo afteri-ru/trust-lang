@@ -2,7 +2,7 @@
 
 # Пользовательские *, ++, -- (prefix/postfix): C++ operator*, operator++(), operator++(int),
 # operator--(), operator--(int). Postfix dummy эмитится как int.
-\std();
+\\std();
 :Counter ::= :Class{
     x: Int32 := 0;
     _deref_(): Int32 := { return x; };

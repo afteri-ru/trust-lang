@@ -41,7 +41,7 @@ class ExprEmitter {
     void emitBinaryStmtOrExpr(const Binary& binary_node);
     /// Оператор сравнения типов (<~ / ~~ / ~~~): статическая свёртка → true/false.
     void emitTypeCheckOp(const Binary& n);
-    /// Динамический номинальный каст `~>`: static (элизия) или runtime `:Any` (провал → std::runtime_error).
+    /// Динамический номинальный каст `~>`: static (элизия) или runtime `:Any` (провал → std::bad_cast).
     void emitCastOp(const Binary& n);
     /// `a ?? b` — coalescing `Optional<T>`: вычисление левого один раз, значение либо правый операнд.
     void emitCoalesce(const Binary& n);
@@ -106,7 +106,7 @@ class ExprEmitter {
     void visit_StrChar8(const Literal& n);
     void visit_StrChar16(const Literal& n);
     void visit_StrChar32(const Literal& n);
-    /// C++-литерал строки семейства с префиксом (пустой — StrChar) и экранированием тела.
+    /// C++-литерал строки семейства с префиксом (пустой — std::string) и экранированием тела.
     void emitStringLiteral(std::string_view prefix, const Literal& n);
     void visit_FloatLiteral(const Literal& n);
     void visit_ContextMacro(const ContextMacro&);
@@ -141,10 +141,10 @@ class ExprEmitter {
     void visit_ArrayInit(const DictLiteralNode& n);
     void emitArrayLiteral(const DictLiteralNode& n, QualType arrayType);
     void emitTensorLiteral(const DictLiteralNode& n, QualType tensorType);
-    /// Одиночный операнд-источник объявленной конверсии в тензор (Str/Dict/Tensor) в
+    /// Одиночный операнд-источник объявленной конверсии в тензор (строка/Dict/Tensor) в
     /// `:Tensor(expr)`-конструкции; nullptr — не конструкция-конверсия (список значений).
     [[nodiscard]] const AstNodeBase* tensorConversionOperand(const DictLiteralNode& n) const;
-    /// Эмиссия `:Tensor(expr)`-конверсии: Str/Dict -> фабрика провайдера, Tensor -> as-is + reshape.
+    /// Эмиссия `:Tensor(expr)`-конверсии: строка/Dict -> фабрика провайдера, Tensor -> as-is + reshape.
     void emitTensorConversion(const DictLiteralNode& n, const AstNodeBase* operand);
     void visit_DictLiteral(const DictLiteralNode& n);
     void visit_Tuple(const DictLiteralNode& n);
@@ -231,7 +231,7 @@ class ExprEmitter {
     /// Эмитит проверяемую арифметику (+,-,*,+=,-=,*=) с детекцией переполнения через
     /// встроенный __builtin_*_overflow: value-позиция (+,-,*) - лямбда-IIFE с локальной
     /// T __r; составное присваивание (приёмник-адрес = lhs) - __builtin_*_overflow(lhs,rhs,&lhs)
-    /// ? throw : lhs (без лямбды/временных). На переполнение - throw std::runtime_error.
+    /// ? throw : lhs (без лямбды/временных). На переполнение - throw std::overflow_error.
     void emitCheckedArith(const Binary& binary_node);
 
     /// Защищённое целочисленное деление (`//` / `//=`): проверки деления на ноль и INT64_MIN/-1.

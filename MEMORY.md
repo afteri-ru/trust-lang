@@ -2,7 +2,7 @@
 
 > scope: . (root, project-level)
 > role: persistent-memory
-> last_reviewed: 2026-12-25
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -65,7 +65,7 @@ host `trustc` не имеет их в DT_NEEDED); `major` = версия ком�
   семейства (присваивание/аргумент/литерал коллекции). C++-spelling семейств и runtime-aliases строятся из
   ОДНОГО X-macro перечня `runtime/trust/type_state.hpp::TRUST_STRING_FAMILY_TABLE`. Любая перекодировка — рантайм-примитив
   `@trust/unicode.hpp` (через кодовые точки; строгий контракт: невалидная последовательность — ошибка, без
-  U+FFFD). `:Any` хранит все семейства (обобщение по семейству в быстрой ветке `variant`; код 6 (`StrTChar`) — любая из трёх широких форм).
+  U+FFFD). `:Any` хранит все семейства (обобщение по семейству в быстрой ветке `variant`; код 6 (`std::basic_string<TChar>`) — любая из трёх широких форм).
 - **⚠ Строковые операторы `+`/`*`/`+=`/`*=` — встроенный примитив строкового ТИПА** (не пользовательский
   `_add_`/`_mul_): `+`/`+=` — конкатенация одного семейства, `*`/`*=` — повторение (строка × целое, порядок
   любой); владелец семантики/кодогена — `stdlib/core/builtin/MEMORY.md` (`BinaryTyper::typeStringBinary` / `emitStringBinary`).
@@ -127,6 +127,28 @@ host `trustc` не имеет их в DT_NEEDED); `major` = версия ком�
   аксессор владельца; второе хранилище/ordinal coupling запрещены (`ARCHITECTURE.md` §3).
 - **Архитектура ≠ семантика; сборка ≠ проверки:** архитектурные требования проверяются тестами, не
   системой сборки (AGENTS.md §15/§16).
+- **⚠ Классы C++ stdlib — canonical std-идентичность:** при наличии прямого std-аналога тип имеет
+  каноническое C++-имя и полный C++ ABI (базовый класс/шаблон со списком методов без обёрток; ошибки —
+  стандартные исключения). TrustLang-алиасы (`Vector`, `Array`, `Optional`, `Complex32`, `Exception`,
+  `Byte`, `Word`, `DWord`, `Single`, `Double`, `Dictionary`, …) — вторые имена того же `TypeId`, объявляемые
+  в `.src`/ядре; в примерах и документации — канонические std-имена. Встроенные шаблоны (`std::basic_string`,
+  `std::vector`, `std::array`, `std::optional`, `std::span`, `std::complex`, `std::atomic`, `std::pair`,
+  `std::tuple`) — builtin/`.src`-маркер/seed в `types` + интерфейс и C++-имя из `.src`. **⚠ Низкоуровневый
+  const типового аргумента (`:T^` → identity `const T`, бит 26 TypeKind) — единственный способ выразить
+  `std::pair<const K,V>` и `std::span<const Elem>`; в позициях значения const затухает (decay).**
+  `std::span<Elem>` — мутабельный (полный ABI), read-only-срез — `std::span<Elem^>`; `std::map`/`unordered_*`
+  `value_type` = `std::pair<const K,V>` (helper `MapValue` удалён); `std::atomic<T>` — в `std:: {}`
+  (`Atomic`/`atomic` — вторые имена); `std::chrono::<clock>::time_point` — член-тип часов; распределения
+  `<random>` (`uniform_int_distribution<T>`/`uniform_real_distribution<T>`) — шаблоны. `:Tuple` — языковой
+  именованный кортеж (trust-идентичность, C++-генерация `std::tuple<...>`), НЕ алиас `std::tuple<T...>`
+  (позиционный C++-шаблон — отдельный тип). Trust-идентичность остаётся только у типов без прямого
+  std-аналога (`Dict`, `OrderedMap`, `Range`, `BigInteger`, `Rational`, `Tensor`, `Iterator`, `IntrusivePtr`,
+  `AccessShared`, потоки/async-слой — только TrustLang, без C++-интеропа) или функционально более широких
+  (`Any`/`Variant`/`MetaInfo`/`TypeInfo` — шире прямых аналогов `std::any`/`std::variant`/`std::meta::info`/`std::type_info`);
+  `:Enum` с целочисленными значениями генерирует C++ `enum`).
+  Форматирование: `std::format`/динамическая format-строка → `std::format_error`, printf-стиль →
+  `std::runtime_error`. Таблица — `docs/content/ru/docs/types/concept.md`. **C++11-fallback `std::optional`/`std::expected`:** под C++11/14 (optional) и C++11..20 (expected) std-типов нет — тот же `TypeId` связывается с trust-реализацией (`trust::Optional`/`trust::Expected`, companion `@stdlib/builtin/{optional,expected}.hpp`) через `@_OPTION_SWITCH_` по `@_TARGET_CPP_STANDARD_` в `.src`; под C++17+/C++23+ — строго `std::optional`/`std::expected` (полный ABI). Кодоген не хардкодит `std::optional`/`std::nullopt` — единые аксессоры `optionalTemplateCpp`/`optionalTypeCpp`/`optionalNulloptCpp` (`emit_common.hpp`). `std::expected`/`std::bitset<N>`/`std::valarray<T>` — модули `stdcpp/{expected,bitset,valarray}.src`; `trust/checked_cast.hpp` C++11-совместим.
+  **C++11-fallback прочих std-сущностей (тот же `TypeId`, companion-заголовок + `@_OPTION_SWITCH_`):** `std::string_view`→`trust::StringView`, `std::span`→`trust::Span`, `std::format`/`std::format_error`→`trust::format`/`trust::FormatError` (поля `{}`/`{N}`, спецификатор формата — fail-closed; литеральный формат-вызов идёт через `trust::format` под <c++20; `formatDynamic`/`@print` остаются C++20), `std::filesystem`→`trust::Path`/`trust::FilesystemError`/`trust::fs*` (POSIX). Прямые std-классы добавлены: `std::ratio` (`ratio.src`), `std::chrono::duration`+типовые длительности (`chrono.src`), `std::numeric_limits<T>` (`limits.src`), `std::exception_ptr`/`current_exception`/`rethrow_exception` (`exception.src`), `std::reference_wrapper`/`ref`/`cref` (`functional.src`). Потоки/async/синхронизация — trust-идентичность by design (уровень языка); streams и `std::initializer_list` не вводятся; исторический блог не переводится.
 - **Безопасность — обязательное целевое требование (не «zero-cost»-опция):** принцип C++ «нет
   накладных расходов за неиспользуемое» НЕ применяется к надёжности/отсутствию ошибок; гарантии и
   safety-проверки (наблюдаемые, [target.executability]/[safety.observability]) не отключаются/не ослабляются ради удобства или

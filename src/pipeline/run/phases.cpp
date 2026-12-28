@@ -90,9 +90,9 @@ StageOutcome Pipeline::runReadParsePhase(SemanticPassRunner&, MapperFile inputFi
     for (const std::string& path : m_opts.module_paths) {
         modulePaths.emplace_back(path);
     }
-    // `--stdlib` (use_stdlib) добавляет корень распакованного stdlib к путям ПОИСКА модулей: модули
-    // адресуются без пакетного префикса (`\std();`, `\\builtin\string();`); `--no-stdlib` корень
-    // убирает. Источник — верифицированный кэш; при его недоступности — распаковка в build-каталог.
+    // `--stdlib` (use_stdlib) добавляет корень распакованного stdlib к путям ПОИСКА модулей:
+    // модули адресуются коротко (`\\std();`, `\\stdcpp\\string();`); `--no-stdlib` корень убирает.
+    // Пакетная форма (`\\\stdlib\...`) остаётся явным способом загрузки пакета.
     if (m_opts.use_stdlib) {
         const StdlibCacheResult cache = ensureStdlibCacheEntry();
         if (cache.status == StdlibCacheStatus::kHit) {

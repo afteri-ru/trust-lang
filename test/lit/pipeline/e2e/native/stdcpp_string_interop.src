@@ -4,18 +4,18 @@
 # RUN: %run-if-full '$TD/strinterop > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# I-04/P-01 (feedback trustlang-feedback): нативный `std::string` принимает литерал/`StrChar`
+# I-04/P-01 (feedback trustlang-feedback): нативный `std::string` принимает литерал/`std::string`
 # (derived-to-base в C++), строковые методы и конкатенацию `+`. Ранее `s.append("abc")` и `a + b`
-# давали «no matching overload/operator». Теперь перегрузки StrChar и `_add_` в stdcpp\string.
+# давали «no matching overload/operator». Теперь перегрузки std::string и `_add_` в stdcpp\string.
 \\stdcpp\string();
 
 @main():Int32 := {
-    s : std::string := std::string();
+    s : std::string := :std::string();
     s.append("abc");
     n : UInt64 := s.find("bc");
     @print("sz={} find={}\n", s.size(), n);
-    a : std::string := std::string("ab");
-    b : std::string := std::string("cd");
+    a : std::string := :std::string("ab");
+    b : std::string := :std::string("cd");
     c : std::string := a + b;
     @print("cat={}\n", c);
     return 0;

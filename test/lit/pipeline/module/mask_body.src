@@ -8,11 +8,11 @@
 # однако тело экспортируемой `f` (module-context) обязано его видеть.
 
 //--- main.src
-\lib(f);
+\\lib(f);
 @main():Int32 := { return f() - 2; };
 
 //--- lib.src
-\lib;
+\\lib;
 g():Int32 := { return 1; };
 f():Int32 := { return g() + 1; };
 

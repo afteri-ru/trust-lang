@@ -1,27 +1,41 @@
 \\stdcpp\set;
-\iterator();
+\\iterator();
 # Модуль имени C++-заголовка `<set>`: интерфейс `std::set<K>` (точный алиас, обёртки нет).
-\\builtin\string();
+\\stdcpp\string();
 \\stdcpp\functional();   # функтор-дефолт Compare (`std::less`)
 @[include("<set>")@]
 std:: {
     @[container@]
-    <K <~ :IComparable, Compare = :std::less<:K>, Alloc = :allocator<:K>> set ::- %std::set<K, Compare, Alloc> {
+    <K <~ :IComparable, Compare = :std::less<:K>, Alloc = :std::allocator<:K>> set ::- %std::set<K, Compare, Alloc> {
         # Элемент итерации: ключ (протокол `value_type`, как C++ `std::set::value_type`).
         :value_type ::- :K;
-        .size(): UInt64 := ...;
-        .empty(): Bool := ...;
+        :key_type ::- :K;
+        :size_type ::- :UInt64;
+        :allocator_type ::- :Alloc;
+        .size^(): UInt64 := ...;
+        .empty^(): Bool := ...;
+        .max_size^(): UInt64 := ...;
+        .get_allocator^(): Alloc := ...;
         @[releases@]
         .clear(): Void := ...;
-        .count(k: K): UInt64 := ...;
-        .contains(k: K): Bool := ...;
+        .count^(k: K): UInt64 := ...;
+        .contains^(k: K): Bool := ...;
         .insert(k: K): Void := ...;
         .emplace(k: K): Void := ...;
         .erase(k: K): UInt64 := ...;
+        .swap(other: @[reftype("ref")@] std::set<:K, :Compare, :Alloc>): Void := ...;
     };
 };
 
+# Сравнения `std::set` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+<K> _eq_(a: @[reftype("ref")@] std::set<:K>, b: @[reftype("ref")@] std::set<:K>): Bool := ...;
+<K> _ne_(a: @[reftype("ref")@] std::set<:K>, b: @[reftype("ref")@] std::set<:K>): Bool := ...;
+<K> _lt_(a: @[reftype("ref")@] std::set<:K>, b: @[reftype("ref")@] std::set<:K>): Bool := ...;
+<K> _le_(a: @[reftype("ref")@] std::set<:K>, b: @[reftype("ref")@] std::set<:K>): Bool := ...;
+<K> _gt_(a: @[reftype("ref")@] std::set<:K>, b: @[reftype("ref")@] std::set<:K>): Bool := ...;
+<K> _ge_(a: @[reftype("ref")@] std::set<:K>, b: @[reftype("ref")@] std::set<:K>): Bool := ...;
 
-# [naming.generic-vs-concrete]: `TSet` (конкретный) и `set` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::set`.
+# [naming.generic-vs-concrete]: `Set`/`TSet`/`set` — ВТОРЫЕ ИМЕНА нативного шаблона `std::set`.
+:Set ::- :std::set;
 :TSet ::- :std::set;
 :set ::- :std::set;

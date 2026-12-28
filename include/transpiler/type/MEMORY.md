@@ -57,15 +57,14 @@ C++-представление из публичных аксессоров `Typ
   номинальных пользовательских типов `registry_index` сохраняется. Невалидный тип элемента — `EXPECT`.
 - **⚠ Абстрактные builtin-маркеры без конкретики** (параметр/поле/возврат без инициализатора): пользовательские
   позиции диагностирует семантика (`representation_checks`); кодоген-слой рендерит маркеры нативных шаблонов
-  (`:Vector`/`:Array`/`:Range`/`:Str`/`:Optional` → `renderNativeTemplate`), `:Tensor`/`:SparseTensor` — отдельная
+  (`:Vector`/`:Array`/`:Range`/`:std::basic_string`/`:Optional` → `renderNativeTemplate`), `:Tensor`/`:SparseTensor` — отдельная
   ветка (LibTorch), прочие — ICE при нарушении контракта ([codegen.not-validator]). С инициализатором тип конкретизируется семантикой.
 - **Нативные шаблоны-типы:** `TemplateFlag` (TypeKind бит 27) + группа значения → `cppTemplate<argsCpp>` + инклуд on-use; тип-конструктор НЕ
   эмитится как C++-функцию. `nativeTemplateCppName` требует альтернативу `NativeTemplateTypeData`
   (`EXPECT`): иной `TypeData` — нарушение дискриминатора, пустое имя молча попало бы в артефакт.
-- **⚠ Строки — обычный шаблон `Str<Elem, Alloc>`:** C++-имя строки синтезируется ОБЩИМ шаблонным
-  механизмом (`CppTypeRenderer`: C++-имя шаблона `trust::TString` из целевого факта + типовые аргументы
-  `Str<Elem, Alloc>` → `trust::TString<char, std::allocator<char>>`); отдельного строкового кодека
-  (`string_cpp_name`) НЕТ. Сгенерированный класс — `template <class Elem, class Alloc = std::allocator<Elem>> class String`.
+- **⚠ Строки — обычный шаблон `std::basic_string<Elem, Traits, Alloc>`:** C++-имя синтезируется ОБЩИМ шаблонным
+  механизмом (`CppTypeRenderer`: cppTemplate `std::basic_string` из целевого факта + аргументы `Elem`,
+  `std::char_traits<Elem>`, `std::allocator<Elem>`); отдельного строкового кодека нет, сгенерированного класса нет.
 - **⚠ `Optional<T>`:** native-template с seed `std::optional`/`<optional>`; рендерится как
   `std::optional<...>`. Для `Optional<std::shared_ptr<...>>`/`Optional<std::unique_ptr<...>>` значение оборачивается явным C++-типом
   внутренней ссылки (optional не конвертирует `T` в ссылочную обёртку неявно).
@@ -92,7 +91,7 @@ C++-представление из публичных аксессоров `Typ
   разных владельца. `CppTypeRenderer::render` — ЧИСТАЯ функция `(TypeData + целевые факты) → C++-имя`
   без побочных эффектов и без `CppEmitContext`; её вызывают и там, где нужен только имя (`member_emit`,
   `emit_common`, POD-проверки, unit-тесты). `resolveCppTypeId` — понижение КОНСТРУКЦИЙ языка
-  (`Vector`→`std::vector`, `Array`→`std::array`, `Tuple`→`trust::Tuple`, `TypeSet`→`std::variant`,
+  (`Vector`→`std::vector`, `Array`→`std::array`, `Tuple`→`std::tuple`, `TypeSet`→`std::variant`,
   `Tensor`→`trust::Tensor`, `Range`→`trust::Range`, native-template) + include-on-use + ICE при нарушении
   контракта + контекст `activeTemplateParams` — требует `CppEmitContext`. Слияние навесило бы сайд-эффекты и
   кодоген-политику на чистую функцию. **Граница держится правилом:** резолвер ОБЯЗАН делегировать имя

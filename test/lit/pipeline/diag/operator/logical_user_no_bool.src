@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Пользовательский тип без логической конверсии: `!x` — явная ошибка (не тихий false).
-\std();
+\\std();
 :T ::= :Class{ v: Int32 := _; };
 @main():Int32 := {
     t : T := :T(0);

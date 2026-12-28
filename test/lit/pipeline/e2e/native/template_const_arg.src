@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+#
+# Низкоуровневый const как типовой аргумент (`std::pair<const K, V>`): `:T^` в аргументе
+# шаблона — identity `const T` (отдельная от `T`), рендерится как C++ `const T`.
+\\std();
+\\stdcpp\utility();
+
+@main(): Int32 := {
+    p : std::pair<:Int32^, :Int32> := :std::pair<:Int32^, :Int32>(1, 2);
+    v : Int32 := p.first;
+    q : std::pair<:Int32, :Int32> := :std::pair<:Int32, :Int32>(1, 2);
+    w : Int32 := q.first;
+    @print("{} {}\\n", v, w);
+    return 0;
+};
+
+# GEN: std::pair<const int32_t, int32_t>
+# GEN: std::pair<int32_t, int32_t>

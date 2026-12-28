@@ -743,7 +743,7 @@ void tensorDictLevel(const Tensor<Elem>& t, const std::vector<int64_t>& shape, s
 
 } // namespace detail
 
-/// Объявленная конверсия Tensor → Str: rank-1 тензор кодов символов в строку семейства `CharT`.
+/// Объявленная конверсия Tensor → строка: rank-1 тензор кодов символов в строку семейства `CharT`.
 /// Каждый элемент трактуется как код одной кодовой единицы строки-цели; не rank-1 — ошибка.
 template <typename CharT, typename Elem>
 std::basic_string<CharT> tensorToBasicString(const Tensor<Elem>& t) {

@@ -3,7 +3,7 @@
 # [call.scope-aware-bounds]/[type-param.bound-single-clause]: декларативное условие тела record-шаблона (`T <~ :IView`) проверяется definition-site
 # провайдером: требование-метод `v` обеспечено type-scope расширением `Impl::v` в области
 # объявления шаблона.
-\std();
+\\std();
 
 :IView ::= :Class{ v(): Int32 := { return 0; }; };
 :Impl ::= :Class{ };

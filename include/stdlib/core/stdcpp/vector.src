@@ -1,12 +1,72 @@
 \\stdcpp\vector;
-# Модуль имени C++-заголовка `<vector>`: `std::vector<T>` — ВТОРОЕ ИМЯ builtin-маркера `:Vector`
-# (тот же TypeId). Интерфейс/рост/`:value_type` — ЕДИНСТВЕННЫЙ владелец `builtin/vector.src`
-# (`<Elem> Vector = %std::vector<Elem>`); C++-имя (`std::vector`) и include задаёт `.src` ([target.facts-owner]).
-# Унификация `std::vector<T>` ≡ `:Vector<T>` идёт по идентичности алиаса, БЕЗ спец-ветки резолвера.
-\\builtin\string();
-\\builtin\vector();
+# Модуль имени C++-заголовка `<vector>` — ЕДИНСТВЕННЫЙ владелец интерфейса `std::vector`.
+# `std::vector<Elem, Alloc>` — динамический контейнер (C++, полный ABI: `std::vector<Elem,
+# std::allocator<Elem>>`); ОДИН нативный шаблон со списком методов. Варианты имени — алиасы
+# `:Vector`/`:TVector`/`:vector` (тот же TypeId). DISTINCT built-in тип от фиксированного
+# `std::array` (`stdcpp/array.src`): различаются владелец шаблона (`templateOf`), не спец-поле.
 
-# [naming.generic-vs-concrete]: `std::vector` — квалифицированный алиас builtin-маркера `:Vector` (C++-имя; тот же TypeId).
-:std::vector ::- :Vector;
-# [naming.generic-vs-concrete]: строчный C++-стилевой алиас `vector` — также второе имя `:Vector`.
-:vector ::- :Vector;
+@[include("@trust/vector_support.hpp")@]
+@[include("<vector>")@]
+std:: {
+    @[container@]
+    <Elem, Alloc = :std::allocator<:Elem>> vector = %std::vector<Elem, Alloc> {
+        # Зеркало C++-интерфейса: элемент контейнера (std::vector::value_type) — единый протокол.
+        :value_type ::- :Elem;
+        :size_type ::- :UInt64;
+        :difference_type ::- :Int64;
+        :allocator_type ::- :Alloc;
+        .count^(): UInt64 := %size ...;
+        # `length` — второе имя `count` (та же нативная привязка).
+        .length^(): UInt64 := %size ...;
+        .size^(): UInt64 := %size ...;
+        .empty^(): Bool := %empty ...;
+        .at^(i: UInt64): Elem := %at ...;
+        # Единый оператор индексации `v[i]` → проверяемый доступ с отрицательным отсчётом от конца
+        # (`trust::seq_at`; форма задаётся native-привязкой, [target.facts-owner]).
+        _getitem_(i: Int64): Elem := %seq_at ...;
+        # `[]=` — НАРАЩИВАНИЕ (append, §10): объявляемый оператор `_appenditem_` → `push_back`.
+        _appenditem_(v: Elem) := %push_back ...;
+        .first^(): Elem := %front ...;
+        # `front`/`back` — вторые имена `first`/`last` (та же нативная привязка).
+        .front^(): Elem := %front ...;
+        .last^(): Elem := %back ...;
+        .back^(): Elem := %back ...;
+        # Рост/изменение размера — свойство ДИНАМИЧЕСКОГО контейнера.
+        .push_back(v: Elem) := %push_back ...;
+        .pop_back() := %pop_back ...;
+        @[releases@]
+        .clear() := %clear ...;
+        .resize(n: UInt64) := %resize ...;
+        .resize(n: UInt64, v: Elem) := %resize ...;
+        .max_size^(): UInt64 := %max_size ...;
+        .get_allocator^(): Alloc := %get_allocator ...;
+        # Зеркало C++ `std::vector` (не-итераторные формы): emplace-хвост, присваивание и обмен содержимым.
+        # Позиционные `insert`/`erase` в C++ принимают ИТЕРАТОР (у нас — type-erased `IteratorCore`), поэтому
+        # в индексном API модели не выражаются (спроецированное исключение).
+        .emplace_back(v: Elem) := %emplace_back ...;
+        # Позиционные insert/erase по индексу (проверка границ в trust::vecInsert/vecErase,
+        # нарушение — std::out_of_range, не UB). `pos` — с начала (0-based): insert допускает size,
+        # erase требует pos < size. Индексные формы повторных вставок/диапазонного стирания.
+        .insert(pos: UInt64, v: Elem): Void := %trust::vecInsert ...;
+        .insert(pos: UInt64, count: UInt64, v: Elem): Void := %trust::vecInsert ...;
+        .erase(pos: UInt64): Void := %trust::vecErase ...;
+        .erase(pos: UInt64, len: UInt64): Void := %trust::vecErase ...;
+        .assign(n: UInt64, v: Elem) := %assign ...;
+        .swap(other: @[reftype("ref")@] std::vector<:Elem, :Alloc>) := %swap ...;
+        # view в буфер (std::vector::data) — dependent; const/non-const пара (изменяемый доступ).
+        @[dependent@]
+        .data^(): @[reftype(ptr)@] Elem^ := %data ...;
+        @[dependent@]
+        .data(): @[reftype(ptr)@] Elem := %data ...;
+        .capacity^(): UInt64 := %capacity ...;
+        .reserve(n: UInt64) := %reserve ...;
+        .shrink_to_fit() := %shrink_to_fit ...;
+    };
+};
+
+
+# [naming.generic-vs-concrete]: `Vector`/`TVector`/`vector` — ВТОРЫЕ ИМЕНА нативного шаблона `std::vector`
+# (тот же TypeId; TrustLang-имя и строчный C++-стилевой алиас).
+:Vector ::- :std::vector;
+:TVector ::- :std::vector;
+:vector ::- :std::vector;

@@ -4,23 +4,23 @@
 # RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/app $TD/main.src'
 # RUN: %run-if-full '$TD/app && echo "PASS"'
 #
-# Объявления вне интерфейса файла (`\path { ... };`) файл-приватны: одноимённые helper'ы в двух
+# Объявления вне интерфейса файла (`\\path { ... };`) файл-приватны: одноимённые helper'ы в двух
 # файлах не конфликтуют (C++ anonymous namespace), а каждый виден только внутри своего файла.
 
 //--- main.src
-\a(api_a);
-\b(api_b);
+\\a(api_a);
+\\b(api_b);
 @main():Int32 := { return api_a() + api_b() - 3; };
 
 //--- a.src
-\a {
+\\a {
     api_a():Int32 := ...;
 };
 helper():Int32 := { return 1; };
 api_a():Int32 := { return helper(); };
 
 //--- b.src
-\b {
+\\b {
     api_b():Int32 := ...;
 };
 helper():Int32 := { return 1; };

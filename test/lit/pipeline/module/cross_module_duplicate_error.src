@@ -8,16 +8,16 @@
 # Компилятор диагностирует коллизию раньше линкера (C++-имена модуль-независимы).
 
 //--- main.src
-\lib_a(f);
-\lib_b(f);
+\\lib_a(f);
+\\lib_b(f);
 @main():Int32 := { return 0; };
 
 //--- lib_a.src
-\lib_a;
+\\lib_a;
 f(a:Int32):Int32 := { return a; };
 
 //--- lib_b.src
-\lib_b;
+\\lib_b;
 f(a:Int32):Int32 := { return a; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -1,0 +1,29 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: cd $TD && %trust -q -Wunmatched-mask=error --temp-dir $TD/build main.src --emit-cpp > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust -q -Wunmatched-mask=error --temp-dir $TD/build -o $TD/app main.src'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
+#
+# Маски импорта пакета применяются к ОБЪЕДИНЁННОМУ экспорт-набору сайта: маска, совпавшая
+# в ЛЮБОМ модуле пакета, не является несовпавшей. Иначе на каждый «чужой» модуль пакета выдавался
+# бы лишний -Wunmatched-mask (здесь он был бы ошибкой компиляции).
+# Программа возвращает a_c() + h() - 3 = 0.
+
+//--- main.src
+\\\grp(a_c, h);
+@main():Int32 := { return a_c() + h() - 3; };
+
+//--- grp/trust.toml
+name = 'grp'
+//--- grp/a.src
+\\a;
+a_c():Int32 := { return 1; };
+
+//--- grp/b.src
+\\b;
+h():Int32 := { return 2; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

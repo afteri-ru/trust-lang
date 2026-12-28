@@ -5,7 +5,7 @@
 # issue 13: downcast базового указателя в производный (`p: ptr A; p ~> :B`, B ⊆ A) —
 # runtime-проверка (C++ `dynamic_cast`), результат — указатель на цель (`B*`).
 
-\std();
+\\std();
 :A ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
 :B ::= :A{ @[override@] f():Int32 := { return 2; }; };
 @main():Int32 := {

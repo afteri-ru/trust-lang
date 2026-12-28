@@ -6,17 +6,17 @@
 # 1. Возврат view от ПАРАМЕТРА допустим (источник живёт у вызывающего).
 # 2. Возврат владеющей `shared`-ссылки (refcount) вместо `dependent` — безопасная альтернатива.
 # 3. Повторная привязка view (`v = view_of_param(...)`) освобождает прежнюю зависимость.
-\std();
+\\std();
 
 Node ::= :Class { v: Int32 := 7; };
 
-view_of_param(s: StrChar): StrSpan := { return strSpanOf(s); };
+view_of_param(s: std::string): std::string_view := { return :std::string_view(s); };
 owner_of(): @[reftype("shared")@] Node := {
     &* n := :Node();
     return n;
 };
 @main(): Int32 := {
-    s : StrChar := "abcdef";
+    s : std::string := "abcdef";
     $v := view_of_param(s);
     $n := owner_of();
     @print("len={} has={}\n", v.size(), n.has_value());
@@ -25,6 +25,6 @@ owner_of(): @[reftype("shared")@] Node := {
     return 0;
 };
 
-# GEN: StrSpan v = view_of_param(
+# GEN: std::basic_string_view<char, std::char_traits<char>> v = view_of_param(
 # CHECK: len=6 has=true
 # CHECK: len2=3

@@ -1,0 +1,83 @@
+# RUN: %trust -q --cpp-standard=c++11 --temp-dir %t.dir --emit-cpp %s > %t.11.cpp 2>&1 && %FileCheck %s --check-prefix=GEN11 <%t.11.cpp
+# RUN: %trust -q --emit-cpp %s > %t.def.cpp 2>&1 && %FileCheck %s --check-prefix=GEN23 <%t.def.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -c %s -o $TD/out11.o > $TD/c11.log 2>&1'
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out23.o > $TD/c23.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -o $TD/exp11.exe %s && $TD/exp11.exe'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/exp23.exe %s && $TD/exp23.exe'
+#
+# `std::expected` (C++23) + C++11-fallback: под C++11..C++20 типов `std::expected`/`std::unexpected`/
+# `std::bad_expected_access` нет — тот же TypeId связывается с trust-реализацией
+# `trust::Expected<T,E>`/`trust::Unexpected<E>`/`trust::BadExpectedAccess<E>` (expected.hpp).
+# Под C++23+ — строго канонические std-классы (полный ABI). Поведение проверяется кодом возврата
+# (`@print`/std::format требуют C++20).
+
+\\std();
+\\stdcpp\expected();
+\\stdcpp\stdexcept();
+
+check(): Int32 := {
+    ok : std::expected<Int32, std::string> := :std::expected<Int32, std::string>(5);
+    if (!ok.has_value()) { return 1; };
+    if (ok.value() != 5) { return 2; };
+    if (*ok != 5) { return 3; };
+    if (ok.value_or(9) != 5) { return 4; };
+    bad : std::expected<Int32, std::string> := :std::expected<Int32, std::string>(:std::unexpected<std::string>("err"));
+    if (bad.has_value()) { return 5; };
+    if (bad.value_or(9) != 9) { return 6; };
+    if (bad.error() != "err") { return 7; };
+    c : Int32 := 0;
+    {|
+        v := bad.value();
+        c = 1;
+    |} catch(e:std::bad_expected_access<std::string>) {
+        c = 2;
+        if (e.error() != "err") { return 8; };
+    };
+    if (c != 2) { return 9; };
+    ok.swap(bad);
+    if (!bad.has_value()) { return 10; };
+    if (bad.value() != 5) { return 11; };
+    if (ok.has_value()) { return 12; };
+    if (ok.error() != "err") { return 13; };
+    ve : std::expected<:Void, std::string> := :std::expected<:Void, std::string>();
+    if (!ve.has_value()) { return 14; };
+    vb : std::expected<:Void, std::string> := :std::expected<:Void, std::string>(:std::unexpected<std::string>("boom"));
+    if (vb.has_value()) { return 15; };
+    if (vb.error() != "boom") { return 16; };
+    c = 0;
+    {|
+        vb.value();
+        c = 3;
+    |} catch(e:std::bad_expected_access<std::string>) {
+        c = 4;
+    };
+    if (c != 4) { return 17; };
+    c = 0;
+    {|
+        vb.value();
+        c = 3;
+    |} catch(e:std::exception) {
+        c = 5;
+    };
+    if (c != 5) { return 18; };
+    return 0;
+};
+@main(): Int32 := { return check(); };
+
+# c++11: trust-реализация (без std::expected/std::unexpected/std::bad_expected_access)
+# GEN11: #include "stdlib/builtin/expected.hpp"
+# GEN11: trust::Expected<int32_t, std::basic_string<
+# GEN11: trust::Expected<void, std::basic_string<
+# GEN11: catch (trust::BadExpectedAccess<std::basic_string<
+# GEN11-NOT: std::expected<
+# GEN11-NOT: std::unexpected<
+# GEN11-NOT: std::bad_expected_access<
+
+# default (C++23+): канонические std-классы (полный C++ ABI)
+# GEN23: #include "stdlib/builtin/expected.hpp"
+# GEN23: std::expected<int32_t, std::basic_string<
+# GEN23: std::expected<void, std::basic_string<
+# GEN23: catch (std::bad_expected_access<std::basic_string<
+# GEN23-NOT: trust::Expected<
+# GEN23-NOT: trust::Unexpected<
+# GEN23-NOT: trust::BadExpectedAccess<

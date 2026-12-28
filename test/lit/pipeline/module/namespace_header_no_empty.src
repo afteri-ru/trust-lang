@@ -10,11 +10,11 @@
 # отступ обёртки нулевой; out-of-line методы разделены переводом строки.
 
 //--- main.src
-\lib(Ns::Box, Ns::make);
+\\lib(Ns::Box, Ns::make);
 @main():Int32 := { $b: Ns::Box := Ns::make(); return b.get(); };
 
 //--- lib.src
-\lib {
+\\lib {
     Ns:: {
         :Box ::= :Class {
             x: Int32 := 0;

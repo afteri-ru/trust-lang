@@ -373,7 +373,7 @@ class ClassDecl : public Decl {
 /// TypeKind (kStructs/kClassDefs); сам узел одинаков (не несёт struct/class-флага).
 /// Пример:
 ///   :Point  ::= :Struct{ x:Int32 := 0; y:Int32 := 0; };
-///   :Animal ::= :Class { name:StrChar := "x"; speak() := {...}; };
+///   :Animal ::= :Class { name:std::string := "x"; speak() := {...}; };
 ///   :Dog    ::= :Animal{ _age:Int32 := 0; };
 /// trust-имя - в text() (слева от `::=`); базы - в m_baseTypes (IdentType);
 /// члены - в m_body (VarDecl-поля, FuncDecl-методы); C++-struct генерирует транспилятор.

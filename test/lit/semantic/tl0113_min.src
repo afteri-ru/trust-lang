@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s < %t.out
-\std();
+\\std();
 C ::= :Class{
-  @::T: StrChar := "abc";
+  @::T: std::string := "abc";
   dotForm(): UInt64 := {
     return C.T.size();
   };

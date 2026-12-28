@@ -1,6 +1,6 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
-# Свободные функции `<filesystem>` из модуля `\stdcpp\filesystem()`: эмитятся C++-вызовы
+# Свободные функции `<filesystem>` из модуля `\\stdcpp\filesystem()`: эмитятся C++-вызовы
 # `std::filesystem::<name>(…)` (namespace-блок `std::filesystem`), символ задаёт сам C++.
 
 \\stdcpp\filesystem();

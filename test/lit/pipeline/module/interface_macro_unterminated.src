@@ -8,11 +8,11 @@
 
 //--- main.src
 @@ twice($x) @@ @$x + @$x @@@@;
-\lib();
+\\lib();
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib {
+\\lib {
     f():Int32 := 1;
 f2():Int32 := twice(2);
 

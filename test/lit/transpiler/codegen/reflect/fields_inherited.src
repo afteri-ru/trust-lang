@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
 # [fact.owner]: поля с учётом баз, прямые базы и ключи методов record-типа.
-\std();
+\\std();
 :Animal ::= :Class{
   age:Int32 := _;
 };
@@ -19,4 +19,4 @@ ms := _methods_of_(:Dog);
 # CHECK: "age",
 # CHECK: trust::MetaInfo{trust::TypeId::fromRaw(
 # CHECK: std::vector<trust::MetaInfo, std::allocator<trust::MetaInfo>> bs = std::vector<trust::MetaInfo, std::allocator<trust::MetaInfo>>{trust::MetaInfo{trust::TypeId::fromRaw(
-# CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> ms = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{"bark"};
+# CHECK: std::vector<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>> ms = std::vector<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>>{"bark"};

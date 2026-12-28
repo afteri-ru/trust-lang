@@ -1,4 +1,4 @@
-\dsl;
+\\dsl;
 @_OPTION_PUSH_;
 @_OPTION_("macro-redefined", "ignore");
 
@@ -26,7 +26,7 @@
 ## (instantiation/cast without ':': Int32(x)). ':=' DECLARES a new object, '=' assigns an existing one.
 ## Bitwise operators are dotted (.&. .|. .^. .~. .<. .>>.). Access a reference value as '*r', then '.';
 ## navigate an Optional as 'x?.field'. Branch by value with an 'if/else' expression. Import modules with
-## '\path()' and C++ headers with '@[include("h")@]'. Overflow, indices and stack are checked; pointers are
+## '\\path()' and C++ headers with '@[include("h")@]'. Overflow, indices and stack are checked; pointers are
 ## '@[reftype("ptr")@]' with no pointer arithmetic.
 @@ portingGuide @@ @@@@;
 
@@ -125,7 +125,7 @@
 @@ func_thread $... { @@ @attr(thread) @$... := { @@@@;
 
 ## Forward declaration:
-##   forward open(path:StrChar, flags:Int32):Int32  →  open(path:StrChar, flags:Int32):Int32 := ...
+##   forward open(path:std::string, flags:Int32):Int32  →  open(path:std::string, flags:Int32):Int32 := ...
 ##   forward x :Int32                               →  x :Int32 := ...
 ## The name comes FIRST, the type/signature after it; the body is an ellipsis.
 @macro forward $name $... @macro_body @$name @$... := ... @macro_end;
@@ -240,7 +240,7 @@
 
 ## Exception catching (native C++ exceptions). `try {` opens `{|` and the pragma
 ## @_PRAGMA_TRY_CLOSE_ turns the final '}' of the body into the closer `|}`.
-##   try { A } catch(:Error){ B } catch(_){ C } else { D };
+##   try { A } catch(:std::exception){ B } catch(_){ C } else { D };
 ## catch(ARG) → [ ARG ] --> (match-item); ARG = :Type | name:Type | _ | none (catch-any).
 @@ try { @@ {| @_PRAGMA_TRY_CLOSE_("|}") @@@@;
 ## try handler branch: `catch(ARG) { ... }`; ARG = :Type | name:Type | _ | none (catch-any).

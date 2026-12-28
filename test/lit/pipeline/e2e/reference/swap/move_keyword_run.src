@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 #
 # Word-форма `move(x)` (keyword-макрос `@move`) — та же семантика, что `x :=: _`.
-\std();
+\\std();
 @main(): Int32 := {
     p : Int32 := 1;
     move(p);

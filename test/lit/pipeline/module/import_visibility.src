@@ -8,11 +8,11 @@
 # main возвращает 0, если f(1) == 2.
 
 //--- main.src
-\lib(f);
+\\lib(f);
 @main():Int32 := { return f(1) - 2; };
 
 //--- lib.src
-\lib;
+\\lib;
 f(a:Int32):Int32 := { return a + 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

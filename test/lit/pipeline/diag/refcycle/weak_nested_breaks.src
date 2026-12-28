@@ -3,7 +3,7 @@
 
 # Вложенные weak-комбинации разрывают цикл владения (нет owning-ребра к Node):
 #   weak<shared<Node>>, shared<weak<Node>>, weak<weak<Node>>.
-\mem();
+\\mem();
 :Node ::= :Class ...;
 :NW ::- :@[reftype("weak")@] Node;
 :NS ::- :@[reftype("shared")@] Node;

@@ -5,7 +5,7 @@
 # private/protected члены доступны внутри класса. Отказ (private извне / private из наследника) —
 # в diag/member_access_denied.src.
 
-\std();
+\\std();
 :Base ::= :Class{
     _::;
     prot():Int32 := { return 1; };

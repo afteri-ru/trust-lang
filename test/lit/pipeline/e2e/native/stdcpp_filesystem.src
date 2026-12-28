@@ -7,7 +7,7 @@
 # RUN: %run-if-full '%FileCheck %s --check-prefix=FAST <%t.out'
 # RUN: %trust -q --emit-cpp --target=x86_64-pc-windows-msvc --cpp-standard=c++20 %s | %FileCheck %s --check-prefix=WIN
 #
-# Условная компиляция без препроцессора на модуле `\stdcpp\filesystem()`:
+# Условная компиляция без препроцессора на модуле `\\stdcpp\filesystem()`:
 #  - value-макросы `@_TARGET_OS_`/`@_TARGET_CPP_STANDARD_` (проекции `--target`/`--cpp-standard`);
 #  - N-арный выбор ветви `@_OPTION_SWITCH_(@_TARGET_OS_, …)` — невыбранная ветвь в AST не попадает;
 #  - двухветочный выбор `@_OPTION_IIF_("<flag>", …)` по feature-флагу (`assert`: -Wassert / -Wno-assert).
@@ -19,18 +19,18 @@
 # WIN-NOT: "lin"
 # WIN: c++20
 
-\std();
+\\std();
 \\stdcpp\filesystem();
 
 # Выбор реализации по ЦЕЛЕВОЙ ОС: ветви — сырые последовательности ``...``; строки компилируются под цель.
-platformName(): StrChar :=
+platformName(): std::string :=
     @_OPTION_SWITCH_(@_TARGET_OS_,
         "windows", ``{ return "win"; }``,
         "linux",   ``{ return "lin"; }``,
         _,         ``{ return "other"; }``);
 
 # Выбор по FEATURE-флагу (не по платформе): флаг `assert` включается `-Wassert`.
-buildKind(): StrChar :=
+buildKind(): std::string :=
     @_OPTION_IIF_("assert", ``{ return "checked"; }``, ``{ return "fast"; }``);
 
 @main(): Int32 := {

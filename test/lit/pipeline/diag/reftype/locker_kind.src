@@ -2,7 +2,7 @@
 
 # `locker` — библиотечный охранник (`trust::Locker<T>`), а не вид ссылки: `@[reftype("locker")]`
 # fail-closed (неизвестный вид ссылки).
-\std();
+\\std();
 @main():Int32 := {
     x : @[reftype("locker")@] Int32 := 5;
     return 0;

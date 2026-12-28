@@ -2,7 +2,7 @@
 #
 # Форма co_return сверяется с протоколом: генератор (yieldable) поддерживает только пустую форму
 # (`return;` -> co_return;), `return v` -> co_return v требует return_value у promise.
-\std();
+\\std();
 
 @[coroutine@]  bad():SyncGenerator<Int32> := {
     return 1;

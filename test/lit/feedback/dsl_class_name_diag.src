@@ -2,9 +2,9 @@
 #
 # Обратная связь: имя базового DSL-макроса (`class_name` из @stdlib/dsl) не может быть
 # идентификатором; диагностика сообщает причину и путь решения (переименование/dot-сигил).
-\std();
+\\std();
 
-class_name(s: StrChar): StrChar := {
+class_name(s: std::string): std::string := {
     return s;
 };
 

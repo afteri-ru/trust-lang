@@ -2,12 +2,12 @@
 
 # Нативное C++-имя (`%lib::f`) перегружается естественно: имя НЕ манглируется (символ фиксирован
 # внешней библиотекой, C++ linkage), анализатор выбирает сигнатуру только для типа результата.
-\std();
+\\std();
 parse(x:Int32):Int32 := %mylib::parse...;
-parse(x:StrChar):Int32 := %mylib::parse...;
+parse(x:std::string):Int32 := %mylib::parse...;
 @main() := {
     r : Int32 := parse("a");
     return 0;
 }
-# CHECK: mylib::parse(static_cast<trust::TString<char, std::allocator<char>>>("a"))
+# CHECK: mylib::parse(static_cast<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>("a"))
 # CHECK-NOT: extern "C"

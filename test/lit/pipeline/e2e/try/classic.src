@@ -8,11 +8,12 @@
 # открывает {| @_PRAGMA_TRY_CLOSE_ ... , catch(_) → [ _ ] --> (Error), else → если исходов
 # не было. При исполнении это покрывает путь прагмы @_PRAGMA_TRY_CLOSE_ end-to-end.
 
-\std();
+\\stdcpp\stdexcept();
+\\std();
 @[export("chk")@]
 chk():Void := {
     try {
-        %| :Error("e") |%;
+        %| std::runtime_error("e") |%;
     } catch(_) {
         print("caught=1");
     } else {

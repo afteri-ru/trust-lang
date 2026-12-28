@@ -3,7 +3,7 @@
 # Печать значения enum — единый механизм печати языковых типов (trust/print_arg.hpp): ADL-точка
 # `printData(value)`, генерируемая рядом с CPlain-enum (per-type std::formatter НЕ генерируется;
 # C++-имя типа в печати не участвует — поэтому работает и для вложенного типа шаблон-владельца).
-\std();
+\\std();
 Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 # CHECK-NOT: formatter
 # CHECK-NOT: trustEnumNameOf

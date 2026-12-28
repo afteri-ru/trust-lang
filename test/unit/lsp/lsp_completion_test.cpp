@@ -124,7 +124,7 @@ TEST_F(TrustLspTest, HandleCompletion_Macros_ShowDocForFunc) {
     EXPECT_TRUE(sawFunc) << "no @func in completion items:\n" << resp.dump();
 }
 
-TEST_F(TrustLspTest, HandleCompletion_MemberAccess_StrCharMethods) {
+TEST_F(TrustLspTest, HandleCompletion_MemberAccess_StringMethods) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     h.open("x := \"str\";\n# x.\n");
 
@@ -135,11 +135,11 @@ TEST_F(TrustLspTest, HandleCompletion_MemberAccess_StrCharMethods) {
     EXPECT_TRUE(h.hasLabel(resp, "empty()")) << resp.dump();
 }
 
-TEST_F(TrustLspTest, HandleCompletion_StrCharMethodsIncludeImplementationOverlay) {
+TEST_F(TrustLspTest, HandleCompletion_StringMethodsIncludeImplementationOverlay) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     // \std() загружает string.src: методы API (`at`, `substr`, `toWide`, …)
     // обязаны быть видны через ЕДИНЫЙ путь перечисления членов (memberKeysOf).
-    h.open("\\std();\n\nx := \"abc\";\n# x.\n");
+    h.open("\\\\std();\n\nx := \"abc\";\n# x.\n");
 
     json resp = h.at(3, 4, 150);
     ASSERT_FALSE(resp.is_discarded());
@@ -161,10 +161,10 @@ TEST_F(TrustLspTest, HandleCompletion_MemberAccess_PrefixFilter) {
 
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_TypeName) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    // Члены есть и у самих типов: `StrChar.` → методы StrChar.
-    h.open("# StrChar.\n");
+    // Члены есть и у самих типов: `std::string.` → методы std::string.
+    h.open("# std::string.\n");
 
-    json resp = h.at(0, 10, 108);
+    json resp = h.at(0, 14, 108);
     ASSERT_FALSE(resp.is_discarded());
     EXPECT_TRUE(h.hasLabel(resp, "size()")) << resp.dump();
     EXPECT_TRUE(h.hasLabel(resp, "c_str()")) << resp.dump();
@@ -172,7 +172,7 @@ TEST_F(TrustLspTest, HandleCompletion_MemberAccess_TypeName) {
 
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_StringLiteral) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    // Члены у строкового литерала: `"abc".` → методы StrChar.
+    // Члены у строкового литерала: `"abc".` → методы std::string.
     h.open("# \"abc\".\n");
 
     json resp = h.at(0, 8, 109);
@@ -217,8 +217,8 @@ TEST_F(TrustLspTest, HandleCompletion_Macro_HasTextEdit) {
 
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_TypedVariable) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    // Переменная с явным типом: `x : StrChar := ...` → методы StrChar.
-    h.open("x : StrChar := \"a\";\n# x.\n");
+    // Переменная с явным типом: `x : std::string := ...` → методы std::string.
+    h.open("x : std::string := \"a\";\n# x.\n");
 
     json resp = h.at(1, 4, 112);
     ASSERT_FALSE(resp.is_discarded());
@@ -274,7 +274,7 @@ TEST_F(TrustLspTest, HandleCompletion_Cyrillic) {
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_AnalyzerType) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     // Тип объекта из анализатора (VarDecl::inferredType): b := a, где a - строка.
-    // Regex-вывод не справляется (литерал "a"), анализатор даёт StrChar.
+    // Regex-вывод не справляется (литерал "a"), анализатор даёт std::string.
     h.open("a := \"str\";\nb := a;\n# b.\n");
 
     json resp = h.at(2, 4, 118);
@@ -371,7 +371,7 @@ TEST_F(TrustLspTest, HandleCompletion_ImportedModuleSymbols_NotFilteredByLine) {
     std::ofstream(tmpDir + "/lib.src") << "libval := 7;\n\nlibfunc(a:Int32):Int32 := a + 1;\n";
 
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    h.open("\\lib(libfunc, libval);\n# li\n");
+    h.open("\\\\lib(libfunc, libval);\n# li\n");
 
     json resp = h.at(1, 4, 146);
     ASSERT_FALSE(resp.is_discarded());
@@ -391,7 +391,7 @@ TEST_F(TrustLspTest, HandleCompletion_FilePrivateAndMaskedVisibility) {
                                           ":PubType ::= :Int32;\n";
 
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    h.open("\\lib(pub, PubType);\n#\n");
+    h.open("\\\\lib(pub, PubType);\n#\n");
 
     json resp = h.at(1, 1, 147);
     ASSERT_FALSE(resp.is_discarded());
@@ -423,7 +423,7 @@ TEST_F(TrustLspTest, HandleCompletion_MacrosPerModuleVisibility) {
     std::ofstream(tmpDir + "/lib.src") << "@@libmacro@@ 1 @@@@;\n";
 
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    h.open("@@ownmacro@@ 2 @@@@;\n\\lib(libmacro);\n# @\n");
+    h.open("@@ownmacro@@ 2 @@@@;\n\\\\lib(libmacro);\n# @\n");
 
     json resp = h.at(2, 3, 149);
     ASSERT_FALSE(resp.is_discarded());
@@ -436,11 +436,11 @@ TEST_F(TrustLspTest, HandleCompletion_MacrosPerModuleVisibility) {
 // применяются к имени владельца). Без проекции реэкспорта имя скрывалось бы как «модуль не
 // импортирован».
 TEST_F(TrustLspTest, HandleCompletion_FacadeReExportVisible) {
-    std::ofstream(tmpDir + "/lib.src") << "\\lib;\nreexported():Int32 := { @return 1; };\n";
-    std::ofstream(tmpDir + "/facade.src") << "\\facade {\n    \\lib(reexported);\n};\n";
+    std::ofstream(tmpDir + "/lib.src") << "\\\\lib;\nreexported():Int32 := { @return 1; };\n";
+    std::ofstream(tmpDir + "/facade.src") << "\\\\facade {\n    \\\\lib(reexported);\n};\n";
 
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    h.open("\\facade(reexported);\n# re\n");
+    h.open("\\\\facade(reexported);\n# re\n");
 
     json resp = h.at(1, 4, 150);
     ASSERT_FALSE(resp.is_discarded());
@@ -450,11 +450,11 @@ TEST_F(TrustLspTest, HandleCompletion_FacadeReExportVisible) {
 // S3: имя-алиас (`f :- g;`) — объявление: оно входит в export-набор фасада и должно
 // присутствовать в SymbolIndex, хотя C++-функция для него не эмитится (decl остаётся у цели).
 TEST_F(TrustLspTest, HandleCompletion_FunctionAliasVisible) {
-    std::ofstream(tmpDir + "/lib.src") << "\\lib;\ng(x:Int32):Int32 := { @return x; };\n";
-    std::ofstream(tmpDir + "/facade.src") << "\\facade {\n    \\lib(g);\n    f :- g;\n};\n";
+    std::ofstream(tmpDir + "/lib.src") << "\\\\lib;\ng(x:Int32):Int32 := { @return x; };\n";
+    std::ofstream(tmpDir + "/facade.src") << "\\\\facade {\n    \\\\lib(g);\n    f :- g;\n};\n";
 
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    h.open("\\facade(f);\n# f\n");
+    h.open("\\\\facade(f);\n# f\n");
 
     json resp = h.at(1, 3, 151);
     ASSERT_FALSE(resp.is_discarded());

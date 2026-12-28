@@ -8,11 +8,11 @@
 # экспортируется только `f`, а `ns::g` в интерфейс не входит.
 
 //--- main.src
-\lib(ns::f);
+\\lib(ns::f);
 @main():Int32 := { return ns::f() - 1; };
 
 //--- lib.src
-\lib;
+\\lib;
 ns:: {
     f():Int32 := { return 1; };
     g():Int32 := { return 2; };

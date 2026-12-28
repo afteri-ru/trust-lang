@@ -87,7 +87,7 @@ TEST_F(TrustLspTest, HandleDidChange_UsesBufferContent) {
     std::ofstream(testSrcFile) << "msg := \"old\";\n";
 
     std::string fileUri = "file://" + testSrcFile;
-    std::string openContent = "\\std(); msg := \"hello\";\n{% printf(\"%s\", $msg); %}\n";
+    std::string openContent = "\\\\std(); msg := \"hello\";\n{% printf(\"%s\", $msg); %}\n";
     json openReq = {{"jsonrpc", "2.0"},
                     {"method", "textDocument/didOpen"},
                     {"params", {{"textDocument", {{"uri", fileUri}, {"languageId", "trust"}, {"version", 1}, {"text", openContent}}}}}};
@@ -95,7 +95,7 @@ TEST_F(TrustLspTest, HandleDidChange_UsesBufferContent) {
     transport.capturedOutput.clear();
 
     // didChange: добавляем новую строку в буфер (на диск НЕ пишем).
-    std::string changedContent = "\\std(); msg := \"hello\";\nmsg []= \" world\";\n{% printf(\"%s\", $msg); %}\n";
+    std::string changedContent = "\\\\std(); msg := \"hello\";\nmsg []= \" world\";\n{% printf(\"%s\", $msg); %}\n";
     json changeReq = {{"jsonrpc", "2.0"},
                       {"method", "textDocument/didChange"},
                       {"params", {{"textDocument", {{"uri", fileUri}, {"version", 2}}}, {"contentChanges", {{{"text", changedContent}}}}}}};
@@ -130,7 +130,7 @@ TEST_F(TrustLspTest, HandleDidChange_IncrementalEdit) {
     std::ofstream(testSrcFile) << "msg := \"old\";\n";
 
     std::string fileUri = "file://" + testSrcFile;
-    std::string openContent = "\\std(); msg := \"hello\";\n{% printf(\"%s\", $msg); %}\n";
+    std::string openContent = "\\\\std(); msg := \"hello\";\n{% printf(\"%s\", $msg); %}\n";
     json openReq = {{"jsonrpc", "2.0"},
                     {"method", "textDocument/didOpen"},
                     {"params", {{"textDocument", {{"uri", fileUri}, {"languageId", "trust"}, {"version", 1}, {"text", openContent}}}}}};
@@ -220,7 +220,7 @@ TEST_F(TrustLspTest, HandleShutdown_ClearsCache) {
 //   (регрессия: маппинг всей функции перекрывал точечный и уводил к началу).
 // ═══════════════════════════════════════════════════════════════
 TEST_F(TrustLspTest, HandleDocumentLink_ForwardReverseTargets) {
-    std::ofstream(testSrcFile) << "\\std(); @main():={\n"
+    std::ofstream(testSrcFile) << "\\\\std(); @main():={\n"
                                   "    fact :Rational := 1\\1;\n"
                                   "    mult := 1;\n"
                                   "    @while( mult <= 1000 ) {\n"
@@ -228,7 +228,7 @@ TEST_F(TrustLspTest, HandleDocumentLink_ForwardReverseTargets) {
                                   "        mult += 1;\n"
                                   "    };\n"
                                   "    @assert( fact == 3\\4 );\n"
-                                  "    print(\"{}\", :StrChar(fact));\n"
+                                  "    print(\"{}\", :std::string(fact));\n"
                                   "}\n";
     openTrustFile();
     std::string cppPath = fs::absolute(fs::path(testCppDir) / "test.cppt").string();
@@ -311,7 +311,7 @@ TEST_F(TrustLspTest, HandleDocumentLink_ForwardReverseTargets) {
 // с имени макроса, а не с тела).
 // ═══════════════════════════════════════════════════════════════
 TEST_F(TrustLspTest, HandleHover_MacroDefLinkFirst_WholeRange) {
-    std::ofstream(testSrcFile) << "\\std(); @main():={\n"
+    std::ofstream(testSrcFile) << "\\\\std(); @main():={\n"
                                   "    fact :Rational := 1\\1;\n"
                                   "    mult := 1;\n"
                                   "    @while( mult <= 1000 ) {\n"
@@ -319,7 +319,7 @@ TEST_F(TrustLspTest, HandleHover_MacroDefLinkFirst_WholeRange) {
                                   "        mult += 1;\n"
                                   "    };\n"
                                   "    @assert( fact == 3\\4 );\n"
-                                  "    print(\"{}\", :StrChar(fact));\n"
+                                  "    print(\"{}\", :std::string(fact));\n"
                                   "}\n";
     openTrustFile();
     std::string cppPath = fs::absolute(fs::path(testCppDir) / "test.cppt").string();
@@ -586,8 +586,8 @@ TEST_F(TrustLspTest, HandleDefinition_ReferenceToLocalVariable) {
 
 // S6: переход по ссылке в ЧУЖОЙ модуль — цель в другом входном файле компиляции.
 TEST_F(TrustLspTest, HandleDefinition_ReferenceToImportedFunction) {
-    std::ofstream(tmpDir + "/lib.src") << "\\lib;\n## doc lib\nlf():Int32 := { @return 1; };\n";
-    std::ofstream(testSrcFile) << "\\lib(lf);\ny := lf();\n";
+    std::ofstream(tmpDir + "/lib.src") << "\\\\lib;\n## doc lib\nlf():Int32 := { @return 1; };\n";
+    std::ofstream(testSrcFile) << "\\\\lib(lf);\ny := lf();\n";
     openTrustFile();
 
     std::string fileUri = "file://" + testSrcFile;
@@ -606,11 +606,11 @@ TEST_F(TrustLspTest, HandleDefinition_ReferenceToImportedFunction) {
 // [diag.expansion-provenance]/LSP: публикация — единый механизм по URI файла записи. Диагностика, выданная в ДРУГОМ
 // файле прогона (модуль), уходит в URI своего файла, а не отбрасывается фильтром «текущий файл».
 TEST_F(TrustLspTest, HandleDidOpen_PublishesDiagnosticsForOtherFiles) {
-    std::ofstream(tmpDir + "/lib.src") << "\\lib;\nbad : UnknownType := _;\n";
+    std::ofstream(tmpDir + "/lib.src") << "\\\\lib;\nbad : UnknownType := _;\n";
     std::string uri = "file://" + testSrcFile;
     json req = {{"jsonrpc", "2.0"},
                 {"method", "textDocument/didOpen"},
-                {"params", {{"textDocument", {{"uri", uri}, {"languageId", "trust"}, {"version", 1}, {"text", "\\lib(bad);\nx := 1;\n"}}}}}};
+                {"params", {{"textDocument", {{"uri", uri}, {"languageId", "trust"}, {"version", 1}, {"text", "\\\\lib(bad);\nx := 1;\n"}}}}}};
     lsp->handleNotification(req);
 
     const std::string libUri = "file://" + tmpDir + "/lib.src";
@@ -622,9 +622,9 @@ TEST_F(TrustLspTest, HandleDidOpen_PublishesDiagnosticsForOtherFiles) {
 // Повторный анализ гасит устаревшие кросс-файловые диагностики (файл больше не имеет ошибок).
 TEST_F(TrustLspTest, HandleDidOpen_ClearsStaleDiagnosticsOfOtherFiles) {
     const std::string libPath = tmpDir + "/lib.src";
-    std::ofstream(libPath) << "\\lib;\nbad : UnknownType := _;\n";
+    std::ofstream(libPath) << "\\\\lib;\nbad : UnknownType := _;\n";
     const std::string uri = "file://" + testSrcFile;
-    const std::string mainText = "\\lib(bad);\nx := 1;\n";
+    const std::string mainText = "\\\\lib(bad);\nx := 1;\n";
     json first = {{"jsonrpc", "2.0"},
                   {"method", "textDocument/didOpen"},
                   {"params", {{"textDocument", {{"uri", uri}, {"languageId", "trust"}, {"version", 1}, {"text", mainText}}}}}};
@@ -632,7 +632,7 @@ TEST_F(TrustLspTest, HandleDidOpen_ClearsStaleDiagnosticsOfOtherFiles) {
     ASSERT_NE(transport.capturedOutput.find(tmpDir + "/lib.src"), std::string::npos) << transport.capturedOutput;
 
     transport.capturedOutput.clear();
-    std::ofstream(libPath) << "\\lib;\n";
+    std::ofstream(libPath) << "\\\\lib;\n";
     json second = {{"jsonrpc", "2.0"},
                    {"method", "textDocument/didOpen"},
                    {"params", {{"textDocument", {{"uri", uri}, {"languageId", "trust"}, {"version", 2}, {"text", mainText}}}}}};
@@ -646,11 +646,11 @@ TEST_F(TrustLspTest, HandleDidOpen_ClearsStaleDiagnosticsOfOtherFiles) {
 TEST_F(TrustLspTest, HandleDidOpen_DoesNotClearDiagnosticsOwnedByAnotherDocument) {
     const std::string libPath = tmpDir + "/lib.src";
     const std::string secondPath = tmpDir + "/second.src";
-    std::ofstream(libPath) << "\\lib;\nbad : UnknownType := _;\n";
-    std::ofstream(secondPath) << "\\lib(bad);\ny := 2;\n";
+    std::ofstream(libPath) << "\\\\lib;\nbad : UnknownType := _;\n";
+    std::ofstream(secondPath) << "\\\\lib(bad);\ny := 2;\n";
     const std::string docA = "file://" + testSrcFile;
     const std::string docB = "file://" + secondPath;
-    const std::string importLib = "\\lib(bad);\nx := 1;\n";
+    const std::string importLib = "\\\\lib(bad);\nx := 1;\n";
 
     json openA = {{"jsonrpc", "2.0"},
                   {"method", "textDocument/didOpen"},
@@ -664,7 +664,7 @@ TEST_F(TrustLspTest, HandleDidOpen_DoesNotClearDiagnosticsOwnedByAnotherDocument
     lsp->handleNotification(openB);
     ASSERT_NE(transport.capturedOutput.find("file://" + libPath), std::string::npos) << transport.capturedOutput;
 
-    std::ofstream(libPath) << "\\lib;\n";
+    std::ofstream(libPath) << "\\\\lib;\n";
     transport.capturedOutput.clear();
     json reopenA = {{"jsonrpc", "2.0"},
                     {"method", "textDocument/didOpen"},
@@ -711,26 +711,27 @@ TEST_F(TrustLspTest, HandleDefinition_ModuleNameOpensModuleFile) {
     EXPECT_NE(resp["result"]["uri"].get<std::string>().find("string.src"), std::string::npos) << resp.dump();
 }
 
-// Navigation: клик по extension-namespace `Str::` ведёт к определению класса `Str`
+// Navigation: клик по extension-namespace `std::basic_string::` ведёт к определению шаблона строк
 // в области его определения (stdlib string.src).
 TEST_F(TrustLspTest, HandleDefinition_ExtensionNamespaceOpensClassDefinition) {
-    std::ofstream(testSrcFile) << "\\std();\nStr:: {\n    quoted(s: StrChar): StrChar := { return s; };\n};\n";
+    std::ofstream(testSrcFile)
+        << "\\\\std();\n\\\\stdcpp\\string_view();\nstd::string_view:: {\n    quoted(s: std::string): std::string := { return s; };\n};\n";
     openTrustFile();
     const std::string fileUri = "file://" + testSrcFile;
     json req = {{"jsonrpc", "2.0"},
                 {"id", 302},
                 {"method", "textDocument/definition"},
-                {"params", {{"textDocument", {{"uri", fileUri}}}, {"position", {{"line", 1}, {"character", 1}}}}}};
+                {"params", {{"textDocument", {{"uri", fileUri}}}, {"position", {{"line", 2}, {"character", 5}}}}}};
     lsp->handleRequest(req);
     json resp = transport.lastResponse();
     ASSERT_FALSE(resp.is_discarded());
     ASSERT_TRUE(resp.contains("result") && resp["result"].contains("uri")) << resp.dump();
-    EXPECT_NE(resp["result"]["uri"].get<std::string>().find("builtin/string.src"), std::string::npos) << resp.dump();
+    EXPECT_NE(resp["result"]["uri"].get<std::string>().find("string_view.src"), std::string::npos) << resp.dump();
 }
 
 // Navigation: клик по ключевым словам `return`/`if` ведёт на соответствующую строку .cppt.
 TEST_F(TrustLspTest, HandleDefinition_KeywordGoesToCppLine) {
-    std::ofstream(testSrcFile) << "\\std();\n@main(): Int32 := {\n    x := 1;\n    if (x > 0) {\n        return 0;\n    };\n    return 1;\n};\n";
+    std::ofstream(testSrcFile) << "\\\\std();\n@main(): Int32 := {\n    x := 1;\n    if (x > 0) {\n        return 0;\n    };\n    return 1;\n};\n";
     openTrustFile();
     const std::string fileUri = "file://" + testSrcFile;
     const std::string cppPath = testCppDir + "/test.cppt";

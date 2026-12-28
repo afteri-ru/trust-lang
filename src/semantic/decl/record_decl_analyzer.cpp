@@ -424,11 +424,11 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         semantic::checkAttrApplicability(m_actx.ctx(), {b.type.get()}, semantic::AttrCarrier::BaseClass);
         // База — пользовательский целочисленный record-класс ИЛИ нативный класс/шаблон-класс
         // (последнее позволяет расширять нативный базовый класс, напр. абстрактную задачу потока),
-        // ЛИБО явно объявленный класс-исключение (`:Error`/`:std::exception`, Group kExceptions).
+        // ЛИБО явно объявленный класс-исключение (`:std::exception`, Group kExceptions).
         // Последнее — ЯВНОЕ объявление иерархии из статической типизации: класс-ошибка
         // указывает своего родителя, компилятор не выводит родство сам (зеркало C++-базы
-        // `struct MyErr : trust::Error`). Тогда `throw MyErr` бросается КАК ЕСТЬ и типизированный
-        // `catch(e:MyErr)`/`catch(e:Error)` срабатывает.
+        // `struct MyErr : std::runtime_error`). Тогда `throw MyErr` бросается КАК ЕСТЬ и типизированный
+        // `catch(e:MyErr)`/`catch(e:std::exception)` срабатывает.
         const bool recordBase = reg.read().store().isRecordType(tid);
         const bool nativeBase = reg.read().store().isNativeClassType(tid) || reg.read().store().isNativeTemplateType(tid);
         const bool exceptionBase = reg.read().groupOf(tid) == Group::kExceptions;

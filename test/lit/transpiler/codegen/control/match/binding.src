@@ -2,7 +2,7 @@
 #
 # Биндинг-сужение `case(x:T)` в `~`-match: одна проверка на ветку и объявление биндинга из
 # её результата (без второго dynamic_cast и без throw-пути); const/не-const — по источнику.
-\std();
+\\std();
 
 :Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
 :Derived ::= :Base{ f():Int32 := { return 2; }; d():Int32 := { return 7; }; };
@@ -52,4 +52,4 @@ shared_case(s: @[reftype("shared")@] Base): Int32 := {
 # CHECK: std::shared_ptr<Derived> __trust_match0 = trust::shared_downcast<Derived>(_match3)
 # CHECK-NEXT: std::shared_ptr<Derived> d = __trust_match0;
 
-# CHECK-NOT: trust::Error("dynamic cast failed")
+# CHECK-NOT: std::bad_cast()

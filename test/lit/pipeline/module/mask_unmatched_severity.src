@@ -6,11 +6,11 @@
 # при -Wunmatched-mask=error сайт импорта становится ошибкой компиляции.
 
 //--- main.src
-\lib(zzz);
+\\lib(zzz);
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib;
+\\lib;
 f():Int32 := { return 1; };
 
-# CHECK: error: import mask 'zzz' does not match any exported declaration of module '\lib'
+# CHECK: error: import mask 'zzz' does not match any exported declaration of module '\\lib'

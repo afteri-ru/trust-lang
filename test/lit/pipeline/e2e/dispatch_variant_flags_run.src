@@ -7,7 +7,7 @@
 # [call.runtime-dispatch]: индексный рантайм-выбор `:Variant` не требует метаданных динамической идентичности —
 # работает и при отключённых `-fno-runtime-type-info`/`-fno-method-tables` (детерминированный
 # switch по индексу альтернативы, без хранимой таблицы).
-\std();
+\\std();
 
 :IA ::= :Class{ v(): Int32 := { return 1; }; };
 :IB ::= :Class{ v(): Int32 := { return 2; }; };

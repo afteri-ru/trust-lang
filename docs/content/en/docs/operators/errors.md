@@ -39,9 +39,10 @@ so its dynamic type and hierarchy are the C++ hierarchy. Three properties follow
 - **no wrappers**: a rethrow (`throw;`) does not wrap the exception and the original C++ type goes out.
 
 ```trust
-\std();
+\\std();
+\\stdcpp\stdexcept();
 
-MyErr ::= :Error {
+MyErr ::= :std::exception {
     errCode: Int32 := 0;
     MyErr(c: Int32) := { errCode = c; };
 };
@@ -73,14 +74,15 @@ A catch by a base type catches subtypes (C++ inheritance), so branches go from t
 type to the base type, and `catch(_)`/`catch(...)` is placed last:
 
 ```trust
-\std();
+\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     try {
-        throw :Error("boom", 7);
-    } catch(e:Error) {
-        @print("{} ({})\n", e.message(), e.code());
-    } catch(e:Exception) {
+        throw std::runtime_error("boom");
+    } catch(e:std::runtime_error) {
+        @print("{}\n", e.what());
+    } catch(e:std::exception) {
         @print("{}\n", e.what());
     } catch(_) {
         @print("other\n");
@@ -91,7 +93,7 @@ type to the base type, and `catch(_)`/`catch(...)` is placed last:
 };
 ```
 
-In DSL form this looks familiar: `try { ... } catch(e:Error) { ... } catch(_) { ... } else { ... };`.
+In DSL form this looks familiar: `try { ... } catch(e:std::runtime_error) { ... } catch(_) { ... } else { ... };`.
 
 ### Throwing a native exception from TrustLang {#native-throw}
 
@@ -99,7 +101,7 @@ In DSL form this looks familiar: `try { ... } catch(e:Error) { ... } catch(_) { 
 
 ```trust
 
-\std();
+\\std();
 \\stdcpp\stdexcept();
 
 fail(n: Int32): Int32 := {
@@ -118,7 +120,7 @@ try construct — normal, by `return`, by `throw` or by a named jump. In the bas
 marker is `-->` **after** the block; the DSL form is `finally { ... }`:
 
 ```trust
-try { A } catch(e:Error) { B } finally { C };
+try { A } catch(e:std::runtime_error) { B } finally { C };
 try { A } finally { C };
 ```
 
@@ -127,20 +129,28 @@ an outer jump, and an exception from a destructor during an active exception lea
 
 ## Runtime errors, `@assert`/`@verify` and `throw` {#safety}
 
-Runtime safety checks (signed integer overflow, division by zero, container
-bounds, `nullptr`, an expired `weak`/an empty `shared`) throw `trust::Error` and **are caught** by
-`catch(e:Error)` (and also `catch(:std::runtime_error)` / `catch(:Exception)` / `catch(_)`):
+Runtime safety checks throw standard C++ exceptions:
+- signed integer overflow — `std::overflow_error`; division/remainder by zero — `std::domain_error`;
+- failed dynamic/exact cast — `std::bad_cast`;
+- container bounds (`v[i]`/`insert`/`erase`, `at`) — `std::out_of_range`;
+- `nullptr`, an expired `weak`/an empty `shared`, `to_unique` with several owners — `std::runtime_error`;
+- narrowing out of range (`:Char(v)`) — `std::range_error`;
+- `std::optional::value()` on an empty value — `std::bad_optional_access`, `std::expected::value()` on an error —
+  `std::bad_expected_access<E>` (under the C++11 fallback — `trust::BadOptionalAccess`/`trust::BadExpectedAccess<E>`).
+- `std::format` and dynamic format string errors — `std::format_error` (printf style — `std::runtime_error`).
+All of them are caught by `catch(:std::exception)` / `catch(_)` (and a matching branch by type).
 
 ```trust
-\std();
+\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     v: Int32 := 200;
     try {
-        c: Char := :Char(v);       # narrowing out of range -> trust::Error
+        c: Char := :Char(v);       # narrowing out of range -> std::range_error
         @print("unexpected {}\n", :Int32(c));
-    } catch(e: Error) {
-        @print("caught: {}\n", e.message());
+    } catch(e: std::range_error) {
+        @print("caught: {}\n", e.what());
     };
     return 0;
 };

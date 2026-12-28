@@ -2,12 +2,12 @@
 #
 # Issue 15: не-const `ref`-параметр контейнера не принимает временный контейнер — семантическая
 # ошибка (не ошибка C++); для чтения нужна const-форма `@[reftype("ref")@] Ints^`.
-\std();
-:Ints ::- :Vector<Int32>;
+\\std();
+:Ints ::- :std::vector<Int32>;
 appendOne(out: @[reftype("ref")@] Ints, v: Int32) := { out.push_back(v); };
 @main(): Int32 := {
   appendOne([1,], 2);
   return 0;
 };
-# CHECK: error: non-const reference parameter 'Vector<Int32>' cannot bind to a temporary or const value
+# CHECK: error: non-const reference parameter 'vector<Int32>' cannot bind to a temporary or const value
 # CHECK-NOT: internal compiler error

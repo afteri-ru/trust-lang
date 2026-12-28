@@ -48,7 +48,7 @@ void bindFormatArguments(CallExpr& call, const AstNodeBase* formatArg);
 /// ([call.single-entity-and-axes]: категория/сигнатура не задаются в точках вызова ad-hoc).
 void applyRuntimeBuiltinSelection(AnalysisContext& actx, CallExpr& call, RuntimeSymbolId id, TypeId fmtType);
 
-/// `@print` (runtime-символ): форматная строка std::format — только StrChar/StrWChar; аргументы проверяются статически.
+/// `@print` (runtime-символ): форматная строка std::format — только std::string/std::wstring; аргументы проверяются статически.
 void checkPrintFormatFamily(AnalysisContext& actx, const CallExpr& call);
 
 /// Проверка формат-вызова по `@[format("<archetype>", [strIdx], [firstToCheck])@]`: архетип printf/format,

@@ -7,4 +7,4 @@ func f(a:Int32, b:Int32):Void { @print("{}\n", a); };
     return 0;
 }
 
-# CHECK: error: call arguments: operand type 'StrWChar' is incompatible with position type 'Int32'
+# CHECK: error: call arguments: operand type 'std::wstring' is incompatible with position type 'Int32'

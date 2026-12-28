@@ -169,7 +169,7 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
     // (`f(a? : Int32)` ← `5`), как assignment `Optional<T> ← T`.
     const auto* toOpt = reg.store().getTypeDataAs<NativeTemplateTypeData>(reg.store().desugaredTypeId(to));
     if (toOpt != nullptr && toOpt->templateOf != INVALID_TYPE_ID && toOpt->args.size() == 1) {
-        const auto optionalBase = reg.findType(type_category::Optional);
+        const auto optionalBase = reg.findType(type::Optional);
         if (optionalBase.has_value() && reg.store().desugaredTypeId(toOpt->templateOf) == reg.store().desugaredTypeId(*optionalBase)) {
             return overloadConversionRank(reg, from, toOpt->args[0]);
         }
@@ -234,8 +234,10 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
     if (fg == Group::kNumbers && tInt) {
         return conversion_rank::rank(conversion_rank::Tier::kNarrowing, fw); // float -> int (C++-совместимо)
     }
-    // Производный Record-класс → базовый (C++-совместимое неявное преобразование).
-    if (reg.store().isRecordType(fc)) {
+    // Производный класс → базовый (C++-совместимое неявное преобразование): record- И НАТИВНЫЕ
+    // классы (объявленные C++-базы: `std::out_of_range <: std::logic_error`, пользовательский
+    // наследник нативного базового). Равенство/отсутствие баз обрабатываются как прежде.
+    if (reg.store().isRecordType(fc) || reg.store().isNativeClassType(fc)) {
         std::vector<TypeId> pending;
         for (const BaseClass& base : reg.store().basesOf(fc)) {
             pending.push_back(base.type);
@@ -265,7 +267,7 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
             }
         }
     }
-    // Встроенный производный тип → его абстрактный builtin (`StrChar` → `:Str`, `Array` → `:Array`,
+    // Встроенный производный тип → его абстрактный builtin (`std::string` → `:std::basic_string`, `Array` → `:Array`,
     // `Tensor` → `:Tensor`): derived→base той же C++-модели, что и Record выше (неявный объект
     // метода/расширения, объявленного на абстрактном контейнере). Единственный владелец отношения —
     // `BuiltinRegistry::abstractBuiltinOf`.
@@ -277,8 +279,8 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
     // конверсия представления (record/прочие нечисловые алиасы); хуже любой числовой.
     // Строковый литерал → элемент-`Char` СВОЕЙ семьи: конверсия реализуется в месте использования
     // (только односимвольный литерал — её проверяет постконтроль `checkArgumentFamilyMismatch`).
-    // Тир ниже exact, поэтому строковая перегрузка (`Str<Elem>`) всегда предпочтительнее; несемейные
-    // группы и неустановленное семейство (Data=0 у `Str<T>`) — нежизнеспособны.
+    // Тир ниже exact, поэтому строковая перегрузка (`std::basic_string<Elem>`) всегда предпочтительнее; несемейные
+    // группы и неустановленное семейство (Data=0 у `std::basic_string<T>`) — нежизнеспособны.
     if (fg == Group::kStrings && tg == Group::kChars) {
         const std::uint8_t fromFam = reg.store().stringFamilyOf(fc);
         const std::uint8_t toFam = reg.store().stringFamilyCodeOf(tc);
@@ -303,22 +305,36 @@ struct OverloadArgument {
     TypeId target{INVALID_TYPE_ID};
     bool ranked = true;
     /// Элемент-тип ОДНОСИМВОЛЬНОГО строкового литерала в этой позиции (INVALID — не такой литерал).
-    /// Факт о позиции, а не о типе: используется tie-break'ом `overloadArgumentRank` (Char/StrChar).
+    /// Факт о позиции, а не о типе: используется tie-break'ом `overloadArgumentRank` (Char/std::string).
     TypeId charLiteralElement{INVALID_TYPE_ID};
 };
 
-/// Ранг конверсии аргумента с учётом односимвольного строкового литерала (Char/StrChar).
+/// Ранг конверсии аргумента с учётом односимвольного строкового литерала (Char/std::string).
 /// Литерал длины 1 (`arg.charLiteralElement` — его элемент-тип СВОЕЙ семьи) неявно конвертируется и в
-/// `Char` СВОЕЙ семьи (эта цель становится ТОЧНОЙ), и в свою строку (`StrChar`, тоже exact) — если
+/// `Char` СВОЕЙ семьи (эта цель становится ТОЧНОЙ), и в свою строку (`std::string`, тоже exact) — если
 /// присутствуют ОБЕ перегрузки, выбор НЕОДНОЗНАЧЕН (ошибка), а не «тихий» каст: ранги Char- и
-/// string-цели в этом случае равны. Длина >1 флага не ставит → идёт общим путём (побеждает `StrChar`).
+/// string-цели в этом случае равны. Длина >1 флага не ставит → идёт общим путём (побеждает `std::string`).
 inline int overloadArgumentRank(const TypeReadModel& reg, const OverloadArgument& arg, TypeId target) {
     if (arg.charLiteralElement != INVALID_TYPE_ID) {
         const TypeId tc = reg.store().desugaredTypeId(target);
         const Group tg = typeGroupOf(tc);
         const std::uint8_t family = reg.store().stringFamilyCodeOf(arg.charLiteralElement);
-        if (family != 0 && tg == Group::kChars && reg.store().stringFamilyCodeOf(tc) == family) {
+        // `ptr<const Char>` — НЕ `Char`-цель: ссылочный узел наследует группу pointee, поэтому
+        // одиночный символ не должен давать ему точный ранг (иначе C-строковая перегрузка
+        // неразличима со строковой; литерал связывается со строкой).
+        const std::optional<RefType> targetRef = typeRefOf(tc);
+        const bool targetIsPointer = targetRef.has_value() && *targetRef == RefType::kPtr;
+        if (!targetIsPointer && family != 0 && tg == Group::kChars && reg.store().stringFamilyCodeOf(tc) == family) {
             return conversion_rank::rank(conversion_rank::Tier::kExact);
+        }
+        // Строковая цель своей семьи для односимвольного литерала — ТОЧНОЕ совпадение (литерал
+        // принадлежит `std::string` семьи); pointer/ref-цель (`ptr<const Char>`) ранжируется ниже
+        // (kRepresentation) — иначе строковая и C-строковая перегрузки неразличимы.
+        if (family != 0 && tg == Group::kStrings) {
+            const std::uint8_t targetFamily = reg.store().stringFamilyOf(tc);
+            if (targetFamily == 0 || targetFamily == family) {
+                return conversion_rank::rank(conversion_rank::Tier::kExact);
+            }
         }
     }
     return overloadConversionRank(reg, arg.type, target);

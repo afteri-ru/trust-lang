@@ -7,11 +7,11 @@
 # Контроль: полный экспортный тип из вызова — вывод типа допустим (нет ложной диагностики).
 
 //--- main.src
-\lib(Point, make);
+\\lib(Point, make);
 @main():Int32 := { p := make(); return p.x - 5; };
 
 //--- lib.src
-\lib {
+\\lib {
     :Point ::= :Struct{ x:Int32 := _; };
     make():Point := ...;
 };

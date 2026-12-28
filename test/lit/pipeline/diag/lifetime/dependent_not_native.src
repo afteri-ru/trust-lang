@@ -3,7 +3,7 @@
 # `dependent` — свойство (`@[dependent@]`), а не вид ссылки: `@[reftype("dependent")]` — неизвестный
 # вид. Зависимая ссылка — обычный `ref` (`T&`) + атрибут `@[dependent@]`; `@[lifetime@]` применим
 # к нативной невладеющей ссылке `ref`.
-\std();
+\\std();
 @main():Int32 := {
     v : Int32 := 0;
     x : @[dependent@] @[reftype("ref")@] @[lifetime("scope")@] Int32 := & v;

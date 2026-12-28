@@ -5,7 +5,7 @@
 # Class-поля с default → C++ NSDMI (`{value}`); Struct-поля - без инициализатора (POD).
 # Наследование - C++ `: public Base`; методы - члены struct; доступ - `(obj).member`.
 
-\std();
+\\std();
 :Point ::= :Struct{ x:Int32 := _; y:Int32 := _; };
 # CHECK: struct Point {
 # CHECK-NEXT:     int32_t x;

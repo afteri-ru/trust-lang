@@ -5,9 +5,9 @@
 
 @main():Int32 := {
     a : Int32 := 1;
-    b : StrChar := "x";
+    b : std::string := "x";
     a :=: b;
     return 0;
 };
-# CHECK: error: swap ':=:' requires operands of compatible types, got 'Int32' and 'StrChar' (values can be swapped via '*lhs :=: *rhs')
+# CHECK: error: swap ':=:' requires operands of compatible types, got 'Int32' and 'std::string' (values can be swapped via '*lhs :=: *rhs')
 

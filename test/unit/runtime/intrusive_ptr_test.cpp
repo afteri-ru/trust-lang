@@ -3,7 +3,9 @@
 #include <gtest/gtest.h>
 
 #include <functional>
+#include <stdexcept>
 #include <type_traits>
+#include <typeinfo>
 #include <utility>
 
 using namespace trust;
@@ -82,8 +84,8 @@ TEST(IntrusivePtrTest, SelfResetGuardAndAssignment) {
 
 TEST(IntrusivePtrTest, NullSafeDereference) {
     IntrusivePtr<Node> empty;
-    EXPECT_THROW((void)*empty, trust::Error);
-    EXPECT_THROW((void)empty->value, trust::Error);
+    EXPECT_THROW((void)*empty, std::runtime_error);
+    EXPECT_THROW((void)empty->value, std::runtime_error);
     EXPECT_FALSE(empty.Bool());
     EXPECT_EQ(empty.use_count(), 0u);
 }
@@ -108,7 +110,7 @@ TEST(IntrusivePtrTest, DowncastUpcastAndFailure) {
     EXPECT_EQ(b.use_count(), 3u);
 
     IntrusivePtr<Base> other = make_intrusive<OtherDerived>();
-    EXPECT_THROW((void)other.downcast<Derived>(), trust::Error);
+    EXPECT_THROW((void)other.downcast<Derived>(), std::bad_cast);
 }
 
 TEST(IntrusivePtrTest, CustomAdlHooksAndHash) {

@@ -4,7 +4,7 @@
 # End-to-end: Core-тип Tensor + always-built коннектор tensor (libtorch) — кодогенерация, линковка,
 # выполнение. m = [[1,2],[3,4]], n = m * 2 → n[1,1] == 8.
 
-\std();
+\\std();
 
 m :Float32[2,2] := [1,2,3,4,];
 n := m * 2;

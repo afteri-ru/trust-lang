@@ -133,7 +133,8 @@ void reportIndexTypeWarnings(Context& ctx, const std::vector<AstNodePtr>& roots)
                     if (refOpAllowed(refKind, RefOperation::kSubscript)) {
                         services.report(
                             node->range(), semantic::DiagId::UncheckedPtrIndex,
-                            "indexing a raw pointer ('{}') is not bounds-checked; use a span (StrSpan/ByteSpan::sub) or mark the access '@[inbounds@]'",
+                            "indexing a raw pointer ('{}') is not bounds-checked; use a span (std::string_view/std::span::subspan) or mark the access "
+                            "'@[inbounds@]'",
                             reg.printer().typeNameOf(lt));
                     }
                 }
@@ -175,11 +176,10 @@ void reportThrowNotException(Context& ctx, const std::vector<AstNodePtr>& roots)
                 if (notExceptionOn) {
                     const TypeId type = ast::materializedValueType(*jump.m_value).getTypeId();
                     if (type != INVALID_TYPE_ID && !throwPreservesDynamicType(reg, type)) {
-                        services.report(
-                            jump.m_value->range(), semantic::DiagId::ThrowNotException,
-                            "thrown value of type '{}' is not an exception (a subtype of ':Error'/':std::exception'); the operator '%| x |%' does not wrap "
-                            "values automatically — make the thrown type inherit ':Error'",
-                            reg.printer().typeNameOf(type));
+                        services.report(jump.m_value->range(), semantic::DiagId::ThrowNotException,
+                                        "thrown value of type '{}' is not an exception (a subtype of ':std::exception'); the operator '%| x |%' does not wrap "
+                                        "values automatically — make the thrown type inherit ':std::exception'",
+                                        reg.printer().typeNameOf(type));
                     }
                 }
             } else if (emptyThrowOn) {

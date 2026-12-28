@@ -125,9 +125,9 @@ TEST(SrcMapCliReadback, ModuleHeaderOwnsDeclarationMapping) {
     ASSERT_TRUE(fs::create_directories(dir));
     {
         std::ofstream lib(dir / "lib.src");
-        lib << "\\lib;\nanswer:Int32 := 42;\n";
+        lib << "\\\\lib;\nanswer:Int32 := 42;\n";
         std::ofstream mainSrc(dir / "main.src");
-        mainSrc << "\\lib(answer);\n{% int main_main_() { return answer == 42 ? 0 : 1; } %}\n";
+        mainSrc << "\\\\lib(answer);\n{% int main_main_() { return answer == 42 ? 0 : 1; } %}\n";
     }
 
     std::string cmd = std::string(TRUST_BINARY_PATH) + " --quiet --temp-dir \"" + dir.string() + "\" -o \"" + (dir / "app").string() + "\" \"" +

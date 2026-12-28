@@ -2,7 +2,7 @@
 #
 # R37: сырой ptr/ref в поле trust-класса запрещён (может пережить владельца); рецепт —
 # UInt64-хендл/индексы либо нативный `::-`-импорт (см. docs/types/native.md).
-\std();
+\\std();
 H ::= :Class {
     env: @[reftype("ptr")@] Char^ := _;
     cookie: @[reftype("ptr")@] Void^ := _;

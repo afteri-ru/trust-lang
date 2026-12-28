@@ -2,13 +2,13 @@
 #
 # Прямой и обратный итераторы — РАЗНЫЕ типы: смешение при присваивании отклоняется анализатором
 # (нативные шаблоны копируются только при точной идентичности), а не ловится в C++.
-\std();
+\\std();
 \\stdcpp\list();
 @main():Int32 := {
     c : std::list<:Int32> := :std::list<:Int32>();
-    a : IterBidirectional<Int32> := IterBidirectional(c);
-    r : IterReverseBidirectional<Int32> := IterReverseBidirectional(c);
+    a : Iterator<:Int32, :BidirectionalCap> := Iterator(c);
+    r : Iterator<:Int32, :BidirectionalCap, :ReverseDir> := Iterator(c);
     a = r;
     return 0;
 }
-# CHECK: cannot assign 'IterReverseBidirectional<Int32>' to 'IterBidirectional<Int32>'
+# CHECK: cannot assign 'Iterator<Int32, BidirectionalCap, ReverseDir>' to 'Iterator<Int32, BidirectionalCap, ForwardDir>'

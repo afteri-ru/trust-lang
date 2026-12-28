@@ -14,23 +14,23 @@
 # `%run-if-full` — тяжёлая фаза (compile+link+run).
 
 //--- main.src
-\std();
-\m();
+\\std();
+\\m();
 @main():Int32 := {
     @print("[{}][{}]\n", f(), g("x"));
     return 0;
 };
 
 //--- m.src
-\m;
-\std();
-f(): StrChar := {
-    result : StrChar := "";
+\\m;
+\\std();
+f(): std::string := {
+    result : std::string := "";
     result.push_back("\n");
     return result;
 };
-g(s: StrChar): StrChar := {
-    out : StrChar := s;
+g(s: std::string): std::string := {
+    out : std::string := s;
     out[0] = "-";
     return out;
 };

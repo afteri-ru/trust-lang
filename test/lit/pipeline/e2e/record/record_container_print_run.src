@@ -5,15 +5,15 @@
 
 # Печать КОНТЕЙНЕРОВ, чей элемент — record: кодоген рендерит элементы тем же ИНЛАЙН-входом, что и
 # прямой аргумент-запись (статическая рефлексия, публичные поля), НЕ полагаясь на нативный
-# range-форматтер (он требует std::formatter<запись>, которого нет). Покрыты Array/Vector/Optional.
+# range-форматтер (он требует std::formatter<запись>, которого нет). Покрыты std::array/std::vector/std::optional.
 
 
-\std();
+\\std();
 :Point ::= :Class{ x:Int32 := _; y:Int32 := _; };
 
 @main():Int32 := {
-  arr := :Array(Point(1,2), Point(3,4));
-  vec := :Vector(Point(5,6));
+  arr := :std::array(Point(1,2), Point(3,4));
+  vec := :std::vector(Point(5,6));
   one? : Point := Point(9,10);
   empty? : Point := _;
   @print("arr={}\n", arr);

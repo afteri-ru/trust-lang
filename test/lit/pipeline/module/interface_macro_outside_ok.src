@@ -8,11 +8,11 @@
 # в теле файла те же макросы раскрываются как обычно.
 
 //--- main.src
-\lib(flag);
+\\lib(flag);
 @main():Int32 := { if(flag) { return 0; }; return 1; };
 
 //--- lib.src
-\lib {
+\\lib {
     flag:Bool := ...;
 };
 flag:Bool := true;

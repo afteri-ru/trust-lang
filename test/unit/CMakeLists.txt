@@ -144,6 +144,7 @@ set(TEST_SOURCES
     types/type_helpers_test.cpp
     types/function_type_match_test.cpp
     types/group_test.cpp
+    types/exception_hierarchy_test.cpp
     types/type_invariant_test.cpp
     types/type_identity_test.cpp
     types/builtin_callables_test.cpp

@@ -6,11 +6,11 @@
 # определения где-либо в компиляции - ошибка компиляции Trust (а не отложенная ошибка C++).
 
 //--- main.src
-\gen(id);
+\\gen(id);
 @main():Int32 := { return id(1); };
 
 //--- gen.src
-\gen;
+\\gen;
 <T> id(x:T):T := ...;
 
 # CHECK: error: module declares generic function 'id' without a body

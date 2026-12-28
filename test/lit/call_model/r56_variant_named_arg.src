@@ -2,7 +2,7 @@
 #
 # [ice.only-unreachable]/[call.single-entity-and-axes]: именованные аргументы у синтетического конструктора альтернативы `:Variant`
 # fail-closed: диагностика, а не молчаливый positional-вызов и не ICE.
-\std();
+\\std();
 V ::= (A:Int32, B,):Variant;
 @main(): Int32 := {
     v : V := V.A(.x = 1);

@@ -9,19 +9,19 @@
 # `b::Point`): C++-имя типа выводится из namespace-пути программиста, модуль в него не входит.
 
 //--- main.src
-\lib_a();
-\lib_b();
+\\lib_a();
+\\lib_b();
 take(a: a::Point, b: b::Point):Int32 := { return 0; };
 @main():Int32 := { return 0; };
 
 //--- lib_a.src
-\lib_a;
+\\lib_a;
 a:: {
     :Point ::= :Struct{ x:Int32 := _; };
 };
 
 //--- lib_b.src
-\lib_b;
+\\lib_b;
 b:: {
     :Point ::= :Struct{ y:Int32 := _; };
 };

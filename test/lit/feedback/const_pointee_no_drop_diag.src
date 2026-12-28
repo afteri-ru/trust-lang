@@ -2,7 +2,7 @@
 #
 # Снятие const с pointee ссылки запрещено (C++-правило, единый `refConversionRule`):
 # `shared<const T>` (`@[reftype("shared")@] T^`) не приводится к `shared<T>`.
-\std();
+\\std();
 Node ::= :Class { v: Int32 := 0; };
 toMutable(x: @[reftype("shared")@] Node^): @[reftype("shared")@] Node := {
   return x;

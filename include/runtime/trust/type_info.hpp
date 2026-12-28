@@ -344,34 +344,10 @@ template <class V>
 }
 
 /// Точное `typeid`-совпадение для `std::any`-значения (builtin/nominal без подтипового дескриптора).
-/// Строковые классы хранят ОБОБЩЁННУЮ форму (std::string/std::u8string/std::u16string/std::u32string/
-/// std::wstring), поэтому производный сгенерируемый тип (`Str<Elem, Alloc>` и его aliases) сопоставляется
-/// со своей базовой строкой — иначе `~` на стёртом теге ложно не срабатывал бы.
+/// Строки — точные C++-классы `std::basic_string<...>` (без классов-обёрток/наследников).
 template <class T>
 [[nodiscard]] inline bool anyTypeMatches(const std::any& value) {
-    if (!value.has_value()) {
-        return false;
-    }
-    if (value.type() == typeid(T)) {
-        return true;
-    }
-    using DT = std::decay_t<T>;
-    if constexpr (std::is_base_of_v<std::string, DT>) {
-        return value.type() == typeid(std::string);
-    } else if constexpr (std::is_base_of_v<std::wstring, DT>) {
-        return value.type() == typeid(std::wstring);
-    }
-#if defined(__cpp_char8_t)
-    else if constexpr (std::is_base_of_v<std::u8string, DT>) {
-        return value.type() == typeid(std::u8string);
-    }
-#endif
-    else if constexpr (std::is_base_of_v<std::u16string, DT>) {
-        return value.type() == typeid(std::u16string);
-    } else if constexpr (std::is_base_of_v<std::u32string, DT>) {
-        return value.type() == typeid(std::u32string);
-    }
-    return false;
+    return value.has_value() && value.type() == typeid(T);
 }
 
 /// `~` по TypeId для `std::any`: рантайм-подтип через дескрипторы номинальных типов.

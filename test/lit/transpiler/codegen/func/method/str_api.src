@@ -1,19 +1,19 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # API std::string, объявленный в string.src (`.src` — источник API), и итератор/конверсии строк.
-\std();
+\\std();
 @main():Int32 := {
-    s: StrChar := "hello";
+    s: std::string := "hello";
     sub := s.substr(0, 2);
     f := s.find("ll");
     s.chars();
-    w: StrWChar := s.toWide();
+    w: std::wstring := s.toWide();
     w.toNarrow();
     return 0;
 }
 # CHECK: #include "stdlib.hppt"
-# CHECK: trust::TString<char, std::allocator<char>> sub = (s).substr(static_cast<uint64_t>(0), static_cast<uint64_t>(2));
-# CHECK: uint64_t f = (s).find(static_cast<trust::TString<char, std::allocator<char>>>("ll"));
-# CHECK: (s).chars();
-# CHECK: trust::TString<wchar_t, std::allocator<wchar_t>> w = (s).toWide();
-# CHECK: (w).toNarrow();
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> sub = (s).substr(static_cast<uint64_t>(0), static_cast<uint64_t>(2));
+# CHECK: uint64_t f = (s).find(static_cast<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>("ll"));
+# CHECK: trust::str_chars(
+# CHECK: std::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t>> w = (trust::str_toWide(
+# CHECK: trust::str_toNarrow(

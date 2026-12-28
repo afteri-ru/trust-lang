@@ -20,7 +20,7 @@ fail() { echo "FAILED: $1" >&2; exit 1; }
 "$TRUST_IMPORT" multistd.hpp -o trust_multistd.src --module trust_multistd -q || fail "generation from multistd.hpp"
 test -f trust_multistd.src || fail "module file not created"
 
-grep -q '^\\trust_multistd;' trust_multistd.src || fail "module header line"
+grep -q '^\\\\trust_multistd;' trust_multistd.src || fail "module header line"
 grep -q '@\[include("multistd.hpp")@\]' trust_multistd.src || fail "include attribute"
 
 # Член, видимый только с C++17/C++20, обязан нести cpp_std; общий член — без атрибута.
@@ -68,8 +68,8 @@ grep -qE '^(struct|class) demo::Widget' module.cppt && fail "native class must n
 
 # Семантика доступна импортёру: клиентский модуль использует тип и метод из сгенерированного модуля.
 cat > client.src <<'CLIENT'
-\client;
-\trust_multistd();
+\\client;
+\\trust_multistd();
 @main():Int32 := { $w: demo::Widget := 0; $n: Int32 := $w.always(); return $n; }
 CLIENT
 "$TRUSTC" -q --cpp-standard c++20 --emit-cpp -I. client.src -o client.cppt || fail "importing module is unusable by a client"
@@ -79,8 +79,8 @@ grep -q 'demo::Widget w' client.cppt || fail "client must use the native C++ typ
 #    Проверка выполняется клиентом: объявление члена само по себе не диагностируется, а обращение
 #    к нему под меньшим --cpp-standard отвергается.
 cat > client20.src <<'CLIENT20'
-\client20;
-\trust_multistd();
+\\client20;
+\\trust_multistd();
 @main():Int32 := { $w: demo::Widget := 0; $n: Int32 := $w.since20(); return $n; }
 CLIENT20
 set +e
@@ -121,8 +121,8 @@ done
 test "$(grep -c "attribute 'nodiscard' not imported" attributes.err)" -eq 1 || fail "unsupported attribute diagnostics must be deduplicated across standards"
 "$TRUSTC" -q --cpp-standard c++20 --emit-cpp -I. trust_attrs.src -o attrs_module.cppt || fail "module with converted virtual attribute"
 cat > attrs_client.src <<'CLIENT'
-\attrs_client;
-\trust_attrs();
+\\attrs_client;
+\\trust_attrs();
 :Derived ::= :attrs::Service {
     @[override@] run(value:Int32):Int32 := { return value + 1; };
 };
@@ -147,8 +147,8 @@ cp "$DATA/std_window.hpp" .
 grep -q '@\[include("std_window.hpp", "c++17")@\]' trust_windowed.src || fail "header standard window missing"
 "$TRUSTC" -q --cpp-standard c++20 --emit-cpp -I. trust_windowed.src -o window20.cppt || fail "header window must accept c++20"
 cat > window_client.src <<'CLIENT'
-\window_client;
-\trust_windowed();
+\\window_client;
+\\trust_windowed();
 @main():Int32 := { $v: windowed::Value := 0; $n: Int32 := $v.get(); return $n; }
 CLIENT
 set +e
@@ -177,8 +177,8 @@ grep -q '\.set(value: @\[reftype("ref")@\] T): Void := \.\.\.;' trust_tpl.src ||
 grep -q '\.peek(): @\[reftype("ptr")@\] T := \.\.\.;' trust_tpl.src || fail "template pointer return"
 "$TRUSTC" -q --cpp-standard c++20 --emit-cpp -I. trust_tpl.src -o template_module.cppt || fail "template module"
 cat > template_client.src <<'CLIENT'
-\template_client;
-\trust_tpl();
+\\template_client;
+\\trust_tpl();
 @main():Int32 := { $b: tmpl::Box<Int32> := 0; $v: Int32 := $b.get(); return $v; }
 CLIENT
 "$TRUSTC" -q --cpp-standard c++20 --emit-cpp -I. template_client.src -o template_client.cppt || fail "template client"

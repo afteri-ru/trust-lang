@@ -6,11 +6,11 @@
 # обращении из другого файла.
 
 //--- main.src
-\lib();
+\\lib();
 @main():Int32 := { return g(); };
 
 //--- lib.src
-\lib;
+\\lib;
 __:: {
     g():Int32 := { return 1; };
 };

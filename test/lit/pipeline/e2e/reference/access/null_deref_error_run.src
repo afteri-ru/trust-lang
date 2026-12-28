@@ -5,15 +5,16 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Идеология безопасности: разыменование пустого `ptr` — проверяемый `trust::checked_deref`
-# (бросает `trust::Error`, не UB); ошибка ловится `catch(e:Error)`.
-\std();
+# (бросает `std::runtime_error`, не UB); ошибка ловится `catch(:std::runtime_error)`.
+\\std();
+\\stdcpp\stdexcept();
 @main():Int32 := {
     p : @[reftype("ptr")@] Int32 := {% nullptr %};
     caught := 0;
     try {
         v := *p;
         @print("unexpected {}\n", v);
-    } catch(e:Error) {
+    } catch(:std::runtime_error) {
         caught = 1;
     };
     @print("caught={}\n", caught);

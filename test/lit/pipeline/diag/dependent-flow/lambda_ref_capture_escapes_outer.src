@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp -Wdependent-escape=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-\std();
+\\std();
 # Сохранение ref-лямбды в переменную ВНЕШНЕГО блока: цель живёт дольше источника.
 @main() := {
     G :Function<:Int32> := []( ) : Int32 { return 0; };

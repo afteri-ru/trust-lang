@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s --check-prefix=OUT <%t.out'
 #
 # Обратная связь: научная запись с ЦЕЛОЙ мантиссой (`1e-12`, `2E+3`) принимается как Float64.
-\std();
+\\std();
 
 @main(): Int32 := {
     a : Float64 := 1e-12;

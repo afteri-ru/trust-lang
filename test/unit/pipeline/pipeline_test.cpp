@@ -41,7 +41,7 @@ TEST(PipelineTest, EmitBuildDirArchiveCleansTempFiles) {
     const fs::path emit_dir = trust::test::makeTestDataDir("pipeline_emit_archive");
 
     std::string err;
-    const fs::path archive = trust::emitBuildDirArchive("\\std(); print(\"hello\");\n", emit_dir, err);
+    const fs::path archive = trust::emitBuildDirArchive("\\\\std(); print(\"hello\");\n", emit_dir, err);
     EXPECT_TRUE(!archive.empty()) << "err: " << err;
     if (!archive.empty()) {
         EXPECT_TRUE(fs::is_regular_file(archive));

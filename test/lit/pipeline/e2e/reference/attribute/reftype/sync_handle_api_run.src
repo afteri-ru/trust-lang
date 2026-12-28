@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 
 # Handle-API guarded-ссылок: has_value/reset едины для plain и guarded (кодоген — trust::has_value).
-\std();
+\\std();
 @main(): Int32 := {
     s : @[reftype("shared", "AccessMutex")@] Int32 := 5;
     w : @[reftype("weak", "AccessMutex")@] Int32 := &? s;

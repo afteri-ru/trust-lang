@@ -30,7 +30,7 @@ class NameResolverTest : public ::testing::Test {
         auto func = std::make_shared<FuncDecl>(std::move(term));
         func->m_definition = Definition::fromBody({});
         func->module = module;
-        const std::string moduleName = "\\name_resolver_test_" + std::to_string(m_nextModule++);
+        const std::string moduleName = "\\\\name_resolver_test_" + std::to_string(m_nextModule++);
         assignDeclarationIds({func}, moduleName);
         return func;
     }

@@ -1,13 +1,16 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Широкая строка: c_str()/data() — const wchar_t* (ptr<const WChar>), at() — WChar.
-\std();
+# Широкая строка: c_str()/data^() — const wchar_t* (ptr<const WChar>), non-const data() (C++17) —
+# wchar_t* (ptr<WChar>), at() — WChar.
+\\std();
 @main() := {
-    w: StrWChar := L"abc";
+    w: std::wstring := L"abc";
     p := w.c_str();
     d := w.data();
+    dc := w.data^();
     ch := w.at(0);
 }
 # CHECK: const wchar_t* p = (w).c_str();
-# CHECK: const wchar_t* d = (w).data();
+# CHECK: wchar_t* d = (w).data();
+# CHECK: const wchar_t* dc = const_cast<const std::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t>>&>(w).data();
 # CHECK: wchar_t ch = (w).at(static_cast<uint64_t>(0));

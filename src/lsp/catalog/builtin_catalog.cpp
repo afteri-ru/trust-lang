@@ -26,7 +26,7 @@ BuiltinCatalog::BuiltinCatalog() {
     opts.input_file = "catalog.src";
     // Синтетический главный модуль грузит зонтичный `\std();`: реализация каждого builtin-типа
     // (`stdlib/builtin/*.src`) объявляет его API (`=`-тело) — единый источник членов для LSP.
-    const MapperFile idx = m_ctx->source().addSource(opts.input_file, "\\std();\n");
+    const MapperFile idx = m_ctx->source().addSource(opts.input_file, "\\\\std();\n");
     m_ctx->diag().clear();
     Pipeline pipeline(*m_ctx, opts);
     // Программный режим (не kAnalysis): резолвит экспорт импортов и даёт полную модель,

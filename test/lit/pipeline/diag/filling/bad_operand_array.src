@@ -7,4 +7,4 @@
     return 0;
 }
 
-# CHECK: error: array elements: operand type 'StrWChar' is incompatible with position type 'Int32'
+# CHECK: error: array elements: operand type 'std::wstring' is incompatible with position type 'Int32'

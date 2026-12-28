@@ -3,7 +3,7 @@
 # issue 04: value-аргумент НАТИВНОГО шаблона-типа (`array<Int32, 4>`): аргумент — compile-time ЗНАЧЕНИЕ,
 # а не тип. Инстанс получает целевое C++-имя (`std::array<int32_t, 4>`); значение входит в identity
 # (`Arr<Int32,4> != Arr<Int32,5>`).
-\std();
+\\std();
 
 @[include("<array>")@]
 <T, N:Int32> Arr ::- %std::array<T, N> {

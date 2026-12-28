@@ -1,7 +1,7 @@
 # RUN: %not %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 # DEF-2: база без default-конструктора диагностируется в семантике (до C++); присваивание
 # `Base.field = v` в конструкторе — Warning с fix-it `self.field`.
-\std();
+\\std();
 A ::= :Class {
     a: Int32 := 0;
     A(v: Int32) := { self.a = v; };

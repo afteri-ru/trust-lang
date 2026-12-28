@@ -2,20 +2,20 @@
 #
 # `[]=` для строковых контейнеров: правило по группе kStrings, `.append(rhs)`, все семейства.
 
-\std();
+\\std();
 \\builtin\str_tchar_wchar();
 
 @main() := {
-    s8 : StrChar8 := u8"a";
+    s8 : std::u8string := u8"a";
     s8 []= u8"b";
     # CHECK: (s8).append(u8"b")
-    s16: StrChar16 := u"a";
+    s16: std::u16string := u"a";
     s16 []= u"b";
     # CHECK: (s16).append(u"b")
-    s32: StrChar32 := U"a";
+    s32: std::u32string := U"a";
     s32 []= U"b";
     # CHECK: (s32).append(U"b")
-    t  : StrTChar := 'a';
+    t  : std::basic_string<TChar> := 'a';
     t []= 'b';
     # CHECK: (t).append(L"b")
     return 0;

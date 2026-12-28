@@ -4,7 +4,7 @@
 # destructure `a, b, c := ... d` (temp + pop_front'ы) и spread-merge `d []= ... e` (.extend).
 # Генерируется .mapt рядом с .cppt; тексты проверяют сам кодген.
 
-\std();
+\\std();
 @main() := {
     d := (1, 2, 3,);
     a, b, c := ... d;

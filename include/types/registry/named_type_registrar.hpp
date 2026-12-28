@@ -64,6 +64,10 @@ class NamedTypeRegistrar {
     /// регистрируется — номинал специализации выражается шаблоном+аргументами.
     TypeId defineRecordInstance(TypeId id, std::vector<TupleElementData> fields, std::vector<BaseClass> baseClasses = {});
 
+    /// Записывает базовые классы уже зарегистрированного нативного класса (`::-`/`::=`). Единственный писатель
+    /// поля `TypeDescriptor::baseClasses` для нативных классов; читатель — единый аксессор `basesOf`.
+    void setBaseClasses(TypeId id, std::vector<BaseClass> baseClasses);
+
     /// `process_pool=true` — builtin-ядро: ключ имени интернируется в ПРОЦЕССНЫЙ пул (ключ обязан
     /// пережить компиляцию, иначе имя встроенного типа становится висячим после первого Context).
     TypeId registerNativeTemplate(std::string_view name, MapperRange sourceRange, std::optional<StorageKey> storageKey = std::nullopt,

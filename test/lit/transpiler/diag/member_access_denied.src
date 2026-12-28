@@ -3,7 +3,7 @@
 # Нарушение C++-доступа: private/protected член недоступен извне владельца; private — и из
 # наследника (protected из наследника допустим, см. codegen/type/record/member_access_derived.src).
 
-\std();
+\\std();
 :T ::= :Class{ __::;
     v:Int32 := 1;
 };

@@ -4,9 +4,9 @@
 #   - identity (S==T) → static_cast;
 #   - ref-источник downcast → runtime `typeid(__cv)` + значение `T` (копия);
 #   - ptr-источник downcast → runtime `typeid(*__cv)` + `T*`;
-#   - `:Any` → runtime exact-tag `anyTypeMatchesExactly`, провал → trust::Error;
+#   - `:Any` → runtime exact-tag `anyTypeMatchesExactly`, провал → std::bad_cast;
 #   - `?`-формы (`CastExactSafe`) → std::optional<T>.
-\std();
+\\std();
 :Animal ::= :Class{ age:Int32 := _; };
 :Dog ::= :Animal{ breed:Int32 := _; };
 
@@ -32,7 +32,7 @@ downref(b: @[reftype("ref")@] Animal): Dog := {
     return n;
 }
 # CHECK: trust::anyTypeMatchesExactly<int32_t>
-# CHECK: trust::Error("exact cast failed")
+# CHECK: std::bad_cast()
 # CHECK: .getAs<int32_t>()
 # CHECK: std::optional<int32_t>
 # CHECK: return std::optional<int32_t>()

@@ -5,15 +5,15 @@
 TEST_F(TrustLspTest, StaleHeaderMappingIsDroppedAfterReanalysis) {
     const std::string libPath = tmpDir + "/lib.src";
     const std::string mainPath = tmpDir + "/main.src";
-    std::ofstream(libPath) << "\\lib {\n    :Point ::= :Struct{ x:Int32 := _; };\n};\n";
-    std::ofstream(mainPath) << "\\lib(Point);\n@main():Int32 := { @return 0; };\n";
+    std::ofstream(libPath) << "\\\\lib {\n    :Point ::= :Struct{ x:Int32 := _; };\n};\n";
+    std::ofstream(mainPath) << "\\\\lib(Point);\n@main():Int32 := { @return 0; };\n";
 
     json openReq = {
         {"jsonrpc", "2.0"},
         {"method", "textDocument/didOpen"},
         {"params",
          {{"textDocument",
-           {{"uri", "file://" + mainPath}, {"languageId", "trust"}, {"version", 1}, {"text", "\\lib(Point);\n@main():Int32 := { @return 0; };\n"}}}}}};
+           {{"uri", "file://" + mainPath}, {"languageId", "trust"}, {"version", 1}, {"text", "\\\\lib(Point);\n@main():Int32 := { @return 0; };\n"}}}}}};
     lsp->handleNotification(openReq);
     transport.capturedOutput.clear();
 
@@ -44,10 +44,10 @@ TEST_F(TrustLspTest, StaleHeaderMappingIsDroppedAfterReanalysis) {
 TEST_F(TrustLspTest, DefinitionFromModuleHeaderResolvesInModuleSource) {
     const std::string libPath = tmpDir + "/lib.src";
     const std::string mainPath = tmpDir + "/main.src";
-    std::ofstream(libPath) << "\\lib {\n    :Point ::= :Struct{ x:Int32 := _; };\n};\n";
-    std::ofstream(mainPath) << "\\lib(Point);\n@main():Int32 := { @return 0; };\n";
+    std::ofstream(libPath) << "\\\\lib {\n    :Point ::= :Struct{ x:Int32 := _; };\n};\n";
+    std::ofstream(mainPath) << "\\\\lib(Point);\n@main():Int32 := { @return 0; };\n";
 
-    const std::string mainText = "\\lib(Point);\n@main():Int32 := { @return 0; };\n";
+    const std::string mainText = "\\\\lib(Point);\n@main():Int32 := { @return 0; };\n";
     json openReq = {{"jsonrpc", "2.0"},
                     {"method", "textDocument/didOpen"},
                     {"params", {{"textDocument", {{"uri", "file://" + mainPath}, {"languageId", "trust"}, {"version", 1}, {"text", mainText}}}}}};

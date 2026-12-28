@@ -1,13 +1,13 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # Проверка компиляции объявлений со строковыми типами
-# Узкие строки - в двойных кавычках "…" (StrChar → trust::TString<char, std::allocator<char>>).
-\std();
+# Узкие строки - в двойных кавычках "…" (std::string → std::basic_string<char, std::char_traits<char>, std::allocator<char>>).
+\\std();
 s := "hello";
-# CHECK: trust::TString<char, std::allocator<char>> s = "hello";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> s = "hello";
 
-t:StrChar := "world";
-# CHECK-NEXT: trust::TString<char, std::allocator<char>> t = "world";
+t:std::string := "world";
+# CHECK-NEXT: std::basic_string<char, std::char_traits<char>, std::allocator<char>> t = "world";
 
-u:String := "test";
-# CHECK-NEXT: trust::TString<char, std::allocator<char>> u = "test";
+u:std::string := "test";
+# CHECK-NEXT: std::basic_string<char, std::char_traits<char>, std::allocator<char>> u = "test";

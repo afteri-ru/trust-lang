@@ -1,0 +1,33 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/p %s'
+# RUN: %run-if-full '$TD/p > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# Границы `std::vector::insert`/`erase` (индексные формы): нарушение бросает стандартное
+# C++-исключение `std::out_of_range` (не trust-обёртка), ловится `catch(:std::out_of_range)`.
+\\std();
+\\stdcpp\stdexcept();
+
+@main(): Int32 := {
+    v : std::vector<Int32> := [1, 2, 3,];
+    caught : Int32 := 0;
+    try {
+        v.insert(9, 1);
+    } catch(:std::out_of_range) {
+        caught += 1;
+    };
+    try {
+        v.erase(9);
+    } catch(:std::out_of_range) {
+        caught += 10;
+    };
+    @print("caught={}\n", caught);
+    return 0;
+};
+# GEN: catch (std::out_of_range&
+# GEN: catch (std::out_of_range&
+# CHECK: caught=11
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

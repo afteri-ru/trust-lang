@@ -2,7 +2,7 @@
 
 # Элементный тип диапазона выводится правилом арифметического продвижения:
 # малые целые -> Int32, аннотация float -> float; trust::Range<T> - шаблон на этот тип.
-\std();
+\\std();
 
 a := 0..1:Float32;
 # CHECK: trust::Range<float> a = trust::Range<float>(

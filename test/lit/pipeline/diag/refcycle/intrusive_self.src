@@ -3,8 +3,8 @@
 
 # Единый контракт ссылки: импортируемый `IntrusivePtr` (`.src`-атрибут `@[ref_contract(intrusive)@]`)
 # участвует в том же анализе циклов, что и встроенный `shared` — сильное владение в цикле = утечка.
-\std();
-\intrusive();
+\\std();
+\\intrusive();
 :Node ::= :Class{ next : IntrusivePtr<Node> := :IntrusivePtr<Node>(); };
 @main():Int32 := { return 0; };
 # CHECK: error: recursive strong (intrusive) reference cycle in class fields

@@ -750,7 +750,7 @@ DeclEmitter::StructEmitParts DeclEmitter::buildVariantStruct(const CppDefName& n
             cppType = "trust::None";
         } else {
             // Тип альтернативы (в т.ч. Tuple-кортеж) рендерит emitTypeName: он же записывает
-            // рантайм-заголовок (`@trust/tuple.hpp`/`@trust/variant.hpp` и т.п.).
+            // рантайм-заголовок (`#include <tuple>`/`@trust/variant.hpp` и т.п.).
             auto cpp = m_driver.m_names.emitTypeName(member.type);
             if (!cpp) {
                 FAULT("unable to generate C++ type for variant '{}' member '{}'", name.display, member.name);
@@ -1309,7 +1309,7 @@ void DeclEmitter::emitCppClass(const CppClassSpec& spec, MapperFile output_idx) 
             continue; // forward-объявление завершено определением: эмитится только определение
         }
         // Член, объявленный `@[cpp_std("c++NN")@]` выше ЦЕЛЕВОГО стандарта, НЕ эмитится: его
-        // C++-представление под этим стандартом неприменимо (напр. `Str::toUtf8()` → `StrChar8`
+        // C++-представление под этим стандартом неприменимо (напр. `std::basic_string::toUtf8()` → `std::u8string`
         // (`char8_t`, C++20) при `--cpp-standard=c++17`). Использование такого члена под низким
         // стандартом проверяется семантикой на использовании (`representation_checks`).
         if (const auto required = m_ectx.declaredCppStdOf(method); required.has_value() && !m_ectx.m_services.target().supportsCppStandard(required->min)) {
@@ -1601,7 +1601,7 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
     CppQualifiedParts classCpp;
     std::vector<CppBase> baseCppList;
     if (generatedBuiltin) {
-        // C++-имя реализации (`trust::TString`) задаёт namespace и локальное имя класса; базисы —
+        // C++-имя реализации (`std::basic_string`) задаёт namespace и локальное имя класса; базисы —
         // синтаксис объявления (`Name = %cpp, %std::string {...}`): нативный (`%name`) или обычный
         // тип-класс (резолвится семантикой).
         classCpp = splitCppName(base);
@@ -1660,7 +1660,7 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
     const CppTemplateParams tpl = cppTemplateParams(cls.m_templateParams);
     const std::vector<std::string>& paramNames = tpl.names;
     const bool recordIsTemplate = !paramNames.empty();
-    // База-обёртка с типовыми аргументами (`trust::TIterator<T>`): только у обёртки нативного типа —
+    // База-обёртка с типовыми аргументами (`trust::IteratorCore<T, ...>`): только у обёртки нативного типа —
     // у генерируемого класса базисы заданы синтаксисом (нативным C++-именем или типом).
     if (!generatedBuiltin && !paramNames.empty() && !baseCppList.empty()) {
         std::string withArgs = baseCppList.front().name + "<";
@@ -1854,7 +1854,7 @@ void DeclEmitter::emitPublishedRecordMembers(const Binary& typeDecl) {
     }
     // Статические данные record/class: определение (инициализатор) — здесь (`.cppt`). Для шаблона
     // определение — само шаблон (template-заголовок + владелец с аргументами). Только ПОЛЬЗОВАТЕЛЬСКИЙ
-    // record: у generated-builtin (`Str`) статические данные — члены нативного базиса (не эмитим здесь;
+    // record: у generated-builtin (строка) статические данные — члены нативного базиса (не эмитим здесь;
     // их `emitTypeName` на этой фазе недоступен).
     if (record && recId != INVALID_TYPE_ID && templateParams != nullptr) {
         emitNativeStaticDataMembers(*members, recId, *templateParams, m_ectx.m_output.out);

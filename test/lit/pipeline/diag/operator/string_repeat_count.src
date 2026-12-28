@@ -1,9 +1,9 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Повторение `*` — строка × ЦЕЛОЕ: не-целый счётчик (число с плавающей точкой) — ошибка.
-\std();
+\\std();
 @main():Int32 := {
-    a :StrChar := "a";
+    a :std::string := "a";
     c := a * 1.5;
     return 0;
 };

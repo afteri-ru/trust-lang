@@ -26,8 +26,8 @@ as operator functions, but cannot be called as reflectors; the equivalent notati
 - A **type argument** is written **only** with the `:` sigil — `:T` (in `_member_of_(:T, "field")` and
   type reflectors). A bare name in a value position is a value (its type).
 - Handle expressions (`_decl_of_`/`_member_of_`) are valid **only** as a query argument.
-- The result is an ordinary language value (`:StrChar`, `:Bool`, `:Int64`, `:Array<StrChar>`, `:MetaInfo`,
-  `:Dict<StrChar, MetaInfo>`), fully computed at compile time.
+- The result is an ordinary language value (`:std::string`, `:Bool`, `:Int64`, `:std::vector<std::string>`, `:MetaInfo`,
+  `:Dict` — heterogeneous, values `:MetaInfo`), fully computed at compile time.
 - An error situation (wrong kind of entity, unknown name, wrong arity) is **always an error**;
 - There is no dynamic reflection: all queries are folded at compile time. `-freflection` allows
   **only** a type name from a string variable for the check operators (`~`/`<~`/`<~~`). See [Operators](../operators/operators/).
@@ -36,9 +36,9 @@ as operator functions, but cannot be called as reflectors; the equivalent notati
 
 ```trust
 
-\std();
+\\std();
 :Animal ::= :Class{ age:Int32 := 0; };
-:Dog ::= :Animal{ @[maybe_unused@] breed:StrChar := ""; };
+:Dog ::= :Animal{ @[maybe_unused@] breed:std::string := ""; };
 
 @main():Int32 := {
     tn  := _name_of_(:Dog);                              # "Dog"

@@ -6,7 +6,7 @@
 # VALUE-параметр на объявлении record-типа: `<N:Int32>` — compile-time значение своего типа;
 # инстанциация `Box<5>` эмитится как `template <int32_t N> struct Box` и несёт N=5 в рантайм.
 
-\std();
+\\std();
 
 <N:Int32> :Box ::= :Class{
     get(): Int32 := { return N; };

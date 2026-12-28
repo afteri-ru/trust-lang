@@ -368,7 +368,7 @@ std::optional<std::string_view> tcharCppElementOf(const TypeReadModel& reg, cons
     const TypeId tchar = reg.store().desugaredTypeId(reg.getType(type::TChar));
     if (!typeRefOf(k).has_value()) {
         // StrTChar по значению (литерал '…' либо переменная выбираемого семейства).
-        if (c != reg.store().desugaredTypeId(reg.getType(type::StrTChar))) {
+        if (c != reg.store().desugaredTypeId(reg.store().tcharStringType())) {
             return std::nullopt;
         }
     } else if (typeRefOf(k) == RefType::kPtr) {

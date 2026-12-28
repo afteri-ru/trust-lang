@@ -6,7 +6,7 @@
 # записываются как standalone-элементы списка баз (или макросами public/protected/private).
 # Маркер действует на ВСЕ последующие базы до нового маркера; дефолт record-типа (C++ struct) — public.
 
-\std();
+\\std();
 :A ::= :Class{ a:Int32 := _; };
 :B ::= :Class{ b:Int32 := _; };
 :C ::= :Class{ c:Int32 := _; };

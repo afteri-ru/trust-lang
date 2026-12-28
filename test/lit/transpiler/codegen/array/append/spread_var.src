@@ -2,7 +2,7 @@
 
 # Spread-merge `d []= ... d2` (словарь-переменная) → `d.extend(d2)`.
 
-\std();
+\\std();
 @main() := {
     d := (1, two=2,);
     d2 := (three=3, 4,);

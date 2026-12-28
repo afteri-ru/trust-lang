@@ -1,6 +1,6 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
 # structure на типе, не являющемся record/enum/variant, — просто каноническое имя типа.
-\std();
+\\std();
 s := _structure_(:Int32);
-# CHECK: trust::TString<char, std::allocator<char>> s = "Int32";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> s = "Int32";

@@ -669,7 +669,7 @@ std::string validateWorkerSettings(const PlaygroundConfig& cfg) {
 // trust-runtime и т.п.), воркер не регистрируется, а выдаёт диагностику и завершается.
 // Возвращает пустую строку при успехе или описание первой проблемы.
 static std::string runStartupSelfCheck(const PlaygroundConfig& cfg) {
-    const std::string code = "\\std(); print(\"trust-playground worker self-check\");\n";
+    const std::string code = "\\\\std(); print(\"trust-playground worker self-check\");\n";
 
     // 1) Транспиляция (build_archive=false) - сценарий POST /run.
     {

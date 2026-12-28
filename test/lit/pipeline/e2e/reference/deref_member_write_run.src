@@ -2,8 +2,8 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 
 # Запись через разыменование ссылки и постфиксный член: `(*ref).field = v`.
-\mem();
-\std();
+\\mem();
+\\std();
 A ::= :Class{ id: Int32 := 1; };
 @main() := {
     $a : A := A();

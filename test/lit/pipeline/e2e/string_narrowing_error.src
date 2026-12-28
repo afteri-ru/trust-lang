@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Семейство строки — часть идентичности: разные семейства не смешиваются неявно (StrWChar → StrChar
+# Семейство строки — часть идентичности: разные семейства не смешиваются неявно (std::wstring → std::string
 # и т.п.). Явная конверсия — методы семейства (toWide/toNarrow).
-x: StrChar := L"wide";
-# CHECK: error: cannot assign 'StrWChar' to 'StrChar': native template types are not identical
+x: std::string := L"wide";
+# CHECK: error: cannot assign 'std::wstring' to 'std::string': native template types are not identical

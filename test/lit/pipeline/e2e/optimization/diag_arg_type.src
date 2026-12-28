@@ -10,7 +10,7 @@
 # Политика `arg-type-limit` (default: variant) + динамический default-severity:
 #   неявный default → Warning; явный -farg-type-limit → Error; явный -W... побеждает.
 # Audit `arg-type-widen` — отдельный (default Ignore); причина `arg-wide-arg` — в точке аргумента.
-\std();
+\\std();
 
 observed(x):Int32 := { y : Any := x; return 1; };
 

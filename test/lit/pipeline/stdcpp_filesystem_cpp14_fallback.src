@@ -1,0 +1,17 @@
+# RUN: %trust -q --cpp-standard=c++14 --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++14 --temp-dir $TD -c %s -o $TD/out.o > $TD/c.log 2>&1'
+#
+# C++14: `std::filesystem` (C++17) отсутствует — модель связывает trust-реализацию `trust::Path`
+# (companion `@stdlib/builtin/filesystem.hpp`).
+
+\\stdcpp\filesystem();
+
+usePath(p: std::filesystem::path): Bool := {
+    return p.empty();
+};
+
+mainFn(): Int32 := {
+    return 0;
+};
+# CHECK: trust::Path
+# CHECK-NOT: std::filesystem::path

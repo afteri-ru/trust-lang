@@ -138,8 +138,8 @@ class FormatCheckTypeFixture : public ::testing::Test {
 TEST_F(FormatCheckTypeFixture, ArgMatchesExpect) {
     TypeSystem& reg = *m_types;
     const TypeId int32 = reg.read().getType("Int32");
-    const TypeId str = reg.read().getType("StrChar");
-    const TypeId wstr = reg.read().getType("StrWChar");
+    const TypeId str = reg.read().getType("std::string");
+    const TypeId wstr = reg.read().getType("std::wstring");
     const TypeId chr = reg.read().getType("Char");
     const TypeId wchr = reg.read().getType("WChar");
     const TypeId cstr = reg.interner().applyRefType(chr, RefType::kPtr, /*pointeeConst=*/true);
@@ -158,7 +158,7 @@ TEST_F(FormatCheckTypeFixture, ArgMatchesExpect) {
     EXPECT_FALSE(format_check::arg_matches_expect(reg, m_typeFacts, int32, format_check::Expect::StrChar));
     EXPECT_FALSE(format_check::arg_matches_expect(reg, m_typeFacts, int32, format_check::Expect::Float));
 
-    // %s ожидает C-строку (ptr<const Char>); StrChar (std::string) - только литерал.
+    // %s ожидает C-строку (ptr<const Char>); std::string - только литерал.
     EXPECT_TRUE(format_check::arg_matches_expect(reg, m_typeFacts, cstr, format_check::Expect::StrChar));
     EXPECT_FALSE(format_check::arg_matches_expect(reg, m_typeFacts, str, format_check::Expect::StrChar));
     EXPECT_FALSE(format_check::arg_matches_expect(reg, m_typeFacts, str, format_check::Expect::Integer));
@@ -178,7 +178,7 @@ TEST_F(FormatCheckTypeFixture, ArgMatchesExpect) {
 TEST_F(FormatCheckTypeFixture, TCharWideStringRequiresWcharProjection) {
     TypeSystem& reg = *m_types;
     const TypeId tchar = reg.read().getType("TChar");
-    const TypeId strTchar = reg.read().getType("StrTChar");
+    const TypeId strTchar = reg.read().store().tcharStringType();
     const TypeId wchr = reg.read().getType("WChar");
     ASSERT_NE(tchar, INVALID_TYPE_ID);
     ASSERT_NE(strTchar, INVALID_TYPE_ID);
@@ -248,7 +248,7 @@ TEST_F(FormatCheckTypeFixture, ArgMatchesFormatType) {
     TypeSystem& reg = *m_types;
     const TypeId int32 = reg.read().getType("Int32");
     const TypeId flt = reg.read().getType("Float64");
-    const TypeId str = reg.read().getType("StrChar");
+    const TypeId str = reg.read().getType("std::string");
     const TypeId chr = reg.read().getType("Char");
     using format_check::FormatArgType;
     EXPECT_TRUE(format_check::arg_matches_format_type(reg, int32, FormatArgType::Any));

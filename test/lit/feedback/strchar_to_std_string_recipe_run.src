@@ -2,14 +2,14 @@
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s --check-prefix=OUT <%t.out'
 #
-# Документация/пример: рецепт `StrChar → std::string → std::filesystem::path`
+# Документация/пример: рецепт `std::string → std::string → std::filesystem::path`
 # (импорт `\\stdcpp\string()` нетранзитивен, конверсия явная).
-\std();
+\\std();
 \\stdcpp\filesystem();
 \\stdcpp\string();
 
 @main(): Int32 := {
-    $p : StrChar := "some/path";
+    $p : std::string := "some/path";
     $ss : std::string := :std::string($p);
     $q := std::filesystem::path($ss);
     @print("{}\n", $q.string());

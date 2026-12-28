@@ -13,6 +13,7 @@ namespace {
 
 constexpr std::string_view kCstdintInclude = "#include <cstdint>";
 constexpr std::string_view kMemoryInclude = "#include <memory>";
+constexpr std::string_view kStringInclude = "#include <string>";
 
 /// Seed встроенных интринсиков: единственный источник целевых C++-фактов этих типов ([fact.owner]/[target.facts-owner]).
 /// Пользовательские факты приходят из реализации/объявления (см. `BuiltinRegistry`/semantic).
@@ -33,7 +34,8 @@ const std::vector<BuiltinCppSeedEntry> kBuiltinCppSeed = {
     {.name = "Char16", .cppName = "char16_t", .includes = {}},
     {.name = "Char32", .cppName = "char32_t", .includes = {}},
     {.name = "WChar", .cppName = "wchar_t", .includes = {}},
-    {.name = "allocator", .cppName = {}, .includes = {kMemoryInclude}, .cppTemplate = "std::allocator"},
+    {.name = "std::allocator", .cppName = {}, .includes = {kMemoryInclude}, .cppTemplate = "std::allocator"},
+    {.name = "std::char_traits", .cppName = {}, .includes = {kStringInclude}, .cppTemplate = "std::char_traits"},
 };
 
 } // namespace

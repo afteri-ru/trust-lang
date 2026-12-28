@@ -315,7 +315,7 @@ Examples:
 
 
 ### String data types:
-Two types of strings are supported: StrWide — character (wide) and StrChar — byte. The difference between them lies in the type of the single element.
+Two types of strings are supported: StrWide — character (wide) and std::string — byte. The difference between them lies in the type of the single element.
 For character strings the single element is the wide character wchar_t, and for a byte string the single element is one byte (more precisely char, i.e. a signed byte).
 Character string literals in the source text are written in single quotes `'…'`, and byte strings in double quotes `"…"`.
 

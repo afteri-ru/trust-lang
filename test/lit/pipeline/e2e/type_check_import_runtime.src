@@ -7,8 +7,8 @@
 # Inter-module runtime-проверка: модуль-владелец НЕ содержит runtime-проверок, но его публичные
 # типы обязаны нести дескрипторы в заголовке; иначе клиент не может проверить `<~` в рантайме.
 //--- main.src
-\std();
-\lib(IView, Widget);
+\\std();
+\\lib(IView, Widget);
 
 @main():Int32 := {
   a:Any := Widget();
@@ -21,7 +21,7 @@
 }
 
 //--- lib.src
-\lib {
+\\lib {
     :IView ::= :Class{ v():Int32 := { return 1; }; };
     :Widget ::= :Class{ v():Int32 := { return 2; }; };
 };

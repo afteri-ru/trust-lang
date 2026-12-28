@@ -4,7 +4,7 @@
 # RUN: %run-if-full '$TD/prog > %t.out && %FileCheck %s <%t.out'
 #
 # Цепочка default: каждый следующий default ссылается на предыдущий параметр.
-\std();
+\\std();
 f(a: Int32, b: Int32 = a + 1, c: Int32 = b + 2): Int32 := { return c; };
 @main(): Int32 := {
     @print("{} {} {}\n", f(1), f(.a = 5, .b = 7), f(.c = 9, .a = 5));

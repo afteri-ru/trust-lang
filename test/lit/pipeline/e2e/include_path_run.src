@@ -5,7 +5,7 @@
 
 # `-I<dir>` обязан попасть в C++-сборку: локальный легаси-заголовок находится через `#include <...>`,
 # иначе интеграция с существующим C++-проектом невозможна (TL-BUG-006/TL-SUG-005).
-\\builtin\string();
+\\stdcpp\string();
 
 @[include("<legacy.hpp>")@]
 legacy_add(a:Int32, b:Int32):Int32 := %legacy_add ...;

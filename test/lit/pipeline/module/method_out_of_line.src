@@ -15,11 +15,11 @@
 # IMPL: Shape::describe()
 
 //--- main.src
-\lib(Shape, mk);
+\\lib(Shape, mk);
 @main():Int32 := { s:Shape := mk(); return s.describe() - 107; };
 
 //--- lib.src
-\lib;
+\\lib;
 :Shape ::= :Class{
     kind:Int32 := 7;
     describe():Int32 := { return kind + 100; };

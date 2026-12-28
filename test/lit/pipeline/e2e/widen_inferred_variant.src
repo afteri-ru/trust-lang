@@ -9,15 +9,15 @@
 # каждая запись - `emplace<Альтернатива>`. Сгенерированный C++ собирается, линкуется и
 # исполняется ([target.executability]). Второй блок проверяет выбор АЛЬТЕРНАТИВЫ по арифметическому расширению:
 # значение Int8 входит в числовую ветку double.
-\std();
+\\std();
 
-# GEN: std::variant<trust::TString<char, std::allocator<char>>, int8_t> x = int8_t(1);
+# GEN: std::variant<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, int8_t> x = int8_t(1);
 # GEN: x.emplace<int8_t>(2);
-# GEN: x.emplace<trust::TString<char, std::allocator<char>>>("s");
-# GEN: std::variant<trust::TString<char, std::allocator<char>>, double> y = double(1);
+# GEN: x.emplace<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>("s");
+# GEN: std::variant<std::basic_string<char, std::char_traits<char>, std::allocator<char>>, double> y = double(1);
 # GEN: y.emplace<double>(2.5);
-# GEN: y.emplace<trust::TString<char, std::allocator<char>>>("s");
-# GEN: std::holds_alternative<trust::TString<char, std::allocator<char>>>(
+# GEN: y.emplace<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>("s");
+# GEN: std::holds_alternative<std::basic_string<char, std::char_traits<char>, std::allocator<char>>>(
 
 @main() := {
     x := 1;
@@ -25,14 +25,14 @@
     x = "s";
     match(x) ~ {
         case(:Int8) { print("x-i"); };
-        case(:StrChar) { print("x-s"); };
+        case(:std::string) { print("x-s"); };
     };
     y := 1;
     y = 2.5;
     y = "s";
     match(y) ~ {
         case(:Float64) { print("y-f"); };
-        case(:StrChar) { print("y-s"); };
+        case(:std::string) { print("y-s"); };
     };
     return 0;
 }

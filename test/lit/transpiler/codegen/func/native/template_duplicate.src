@@ -3,7 +3,7 @@
 # Унификация C++-имени `<vector>` и builtin — ТОЛЬКО через алиас `.src` ([naming.generic-vs-concrete]): `vector<Int32>`,
 # `std::vector<:Int32>` и `:Vector<Int32>` — ОДИН TypeId (присваивание между ними корректно),
 # БЕЗ спец-ветки резолвера по целевому C++-имени.
-\std();
+\\std();
 \\stdcpp\vector();
 
 v: vector<Int32> := :Vector<Int32>();

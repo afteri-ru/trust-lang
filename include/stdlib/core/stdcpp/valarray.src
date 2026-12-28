@@ -1,0 +1,30 @@
+\\stdcpp\valarray;
+# Модуль имени C++-заголовка `<valarray>`: канонический `std::valarray<T>` (C++98, доступен с C++11,
+# полный C++ ABI). Элементный доступ — нативный `operator[]` (подписочная форма).
+
+@[include("<valarray>")@]
+std:: {
+    <T> valarray ::- %std::valarray<T> {
+        :value_type ::- :T;
+        .size^(): UInt64 := ...;
+        .sum^(): T := ...;
+        .min^(): T := ...;
+        .max^(): T := ...;
+        .resize(n: UInt64): Void := ...;
+        .resize(n: UInt64, v: T): Void := ...;
+        .shift(n: Int64): std::valarray<:T> := ...;
+        .cshift(n: Int64): std::valarray<:T> := ...;
+        _getitem_(i: UInt64): T := ...;
+    };
+};
+
+# Поэлементная арифметика `std::valarray` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+# Сравнения НЕ объявляются: в C++ `operator==`/`<` у `std::valarray` поэлементные (возвращают `valarray<bool>`).
+<T> _add_(a: @[reftype("ref")@] std::valarray<:T>, b: @[reftype("ref")@] std::valarray<:T>): std::valarray<:T> := ...;
+<T> _sub_(a: @[reftype("ref")@] std::valarray<:T>, b: @[reftype("ref")@] std::valarray<:T>): std::valarray<:T> := ...;
+<T> _mul_(a: @[reftype("ref")@] std::valarray<:T>, b: @[reftype("ref")@] std::valarray<:T>): std::valarray<:T> := ...;
+<T> _div_(a: @[reftype("ref")@] std::valarray<:T>, b: @[reftype("ref")@] std::valarray<:T>): std::valarray<:T> := ...;
+<T> _neg_(a: @[reftype("ref")@] std::valarray<:T>): std::valarray<:T> := ...;
+
+# [naming.generic-vs-concrete]: строчное C++-стилевое имя — второе имя шаблона `std::valarray`.
+:valarray ::- :std::valarray;

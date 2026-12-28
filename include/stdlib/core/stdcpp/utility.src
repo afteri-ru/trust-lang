@@ -1,7 +1,7 @@
 \\stdcpp\utility;
 # Модуль имени C++-заголовка `<utility>`: `std::pair`, `std::swap`, `std::make_pair`.
 # `std::swap` объявлен здесь (реальный заголовок `<utility>`), а не в `algorithm`.
-\\builtin\string();
+\\stdcpp\string();
 @[include("<utility>")@]
 std:: {
     <T1,T2> pair ::- %std::pair<T1,T2> {
@@ -25,4 +25,5 @@ std:: {
 <T1,T2> _ge_(a: @[reftype("ref")@] std::pair<:T1,:T2>, b: @[reftype("ref")@] std::pair<:T1,:T2>): Bool := ...;
 
 # [naming.generic-vs-concrete]: строчный C++-стилевой алиас `pair` — ВТОРОЕ ИМЯ нативного шаблона `std::pair` (тот же TypeId).
+:Pair ::- :std::pair;
 :pair ::- :std::pair;

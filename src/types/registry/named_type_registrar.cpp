@@ -286,6 +286,15 @@ TypeId NamedTypeRegistrar::defineRecordInstance(TypeId id, std::vector<TupleElem
     return id;
 }
 
+void NamedTypeRegistrar::setBaseClasses(TypeId id, std::vector<BaseClass> baseClasses) {
+    // Дескриптор builtin иммутабелен: базисы `.src` объявляются только у нативных классов (`::-`/`::=`),
+    // не у `=`-реализации builtin (её базис — генерируемый C++-класс, не trust-база).
+    const TypeId canonical = m_store.desugaredTypeId(id);
+    if (TypeDescriptor* desc = m_store.writableDescriptor(canonical)) {
+        desc->baseClasses = std::move(baseClasses);
+    }
+}
+
 TypeId NamedTypeRegistrar::registerNativeTemplate(std::string_view name, MapperRange sourceRange, std::optional<StorageKey> storageKey, bool process_pool) {
     const StorageKey key = m_names.registrationKey(storageKey, name);
     if (!m_names.reserve(key, name, sourceRange)) {

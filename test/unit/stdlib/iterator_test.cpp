@@ -1,4 +1,4 @@
-// Test file: trust::TIterator/trust::TReverseIterator - type-erased cursors (range-ctor only).
+// Test file: trust::IteratorCore<T, Cap, Dir> - single type-erased cursor template (range-ctor only).
 #include "stdlib/core/iterator.hpp"
 
 #include <concepts>
@@ -13,14 +13,16 @@
 
 #include <gtest/gtest.h>
 
-using trust::TIterator;
-using trust::TReverseIterator;
-
 namespace {
+
+using ForwardIter = trust::IteratorCore<int, trust::ForwardCapTag, trust::ForwardDirTag>;
+using BidirectionalIter = trust::IteratorCore<int, trust::BidirectionalCapTag, trust::ForwardDirTag>;
+using RandomAccessIter = trust::IteratorCore<int, trust::RandomAccessCapTag, trust::ForwardDirTag>;
+using ReverseRandomAccessIter = trust::IteratorCore<int, trust::RandomAccessCapTag, trust::ReverseDirTag>;
 
 TEST(IteratorTest, FromContainer) {
     std::vector<int> values{1, 2, 3};
-    TIterator<int> it{values};
+    RandomAccessIter it{values};
     EXPECT_EQ(*it, 1);
     EXPECT_EQ(*it++, 1);
     EXPECT_EQ(*it, 2);
@@ -32,8 +34,8 @@ TEST(IteratorTest, FromContainer) {
 
 TEST(IteratorTest, CopyIsIndependent) {
     std::vector<int> values{1, 2, 3};
-    TIterator<int> it{values};
-    TIterator<int> copy = it;
+    RandomAccessIter it{values};
+    RandomAccessIter copy = it;
     ++copy;
     EXPECT_EQ(*it, 1);
     EXPECT_EQ(*copy, 2);
@@ -41,7 +43,7 @@ TEST(IteratorTest, CopyIsIndependent) {
 
 TEST(IteratorTest, ReverseFromSameObject) {
     std::vector<int> values{1, 2, 3};
-    TReverseIterator<int> it{values};
+    ReverseRandomAccessIter it{values};
     int sum = 0;
     while (it) {
         sum += *it;
@@ -52,7 +54,7 @@ TEST(IteratorTest, ReverseFromSameObject) {
 
 TEST(IteratorTest, DecrementBidirectional) {
     std::list<int> values{1, 2, 3};
-    TIterator<int> it{values};
+    BidirectionalIter it{values};
     ++it;
     ++it;
     EXPECT_EQ(*it, 3);
@@ -63,13 +65,13 @@ TEST(IteratorTest, DecrementBidirectional) {
 
 TEST(IteratorTest, DecrementForwardOnlyThrows) {
     std::forward_list<int> values{1, 2};
-    TIterator<int> it{values};
+    ForwardIter it{values};
     EXPECT_THROW(--it, std::runtime_error);
 }
 
 TEST(IteratorTest, OffsetAtAndAdvance) {
     std::vector<int> values{10, 20, 30};
-    TIterator<int> it{values};
+    RandomAccessIter it{values};
     EXPECT_EQ(it.at(2), 30);
     it.advance(1);
     EXPECT_EQ(*it, 20);
@@ -79,7 +81,7 @@ TEST(IteratorTest, OffsetAtAndAdvance) {
 }
 
 TEST(IteratorTest, EmptyIteratorThrows) {
-    TIterator<int> it;
+    RandomAccessIter it;
     EXPECT_FALSE(static_cast<bool>(it));
     EXPECT_THROW(*it, std::runtime_error);
     EXPECT_THROW(++it, std::runtime_error);
@@ -88,7 +90,7 @@ TEST(IteratorTest, EmptyIteratorThrows) {
 
 TEST(IteratorTest, ExhaustedThrows) {
     std::vector<int> values{1};
-    TIterator<int> it{values};
+    RandomAccessIter it{values};
     EXPECT_EQ(*it, 1);
     ++it;
     EXPECT_FALSE(static_cast<bool>(it));
@@ -98,7 +100,7 @@ TEST(IteratorTest, ExhaustedThrows) {
 
 TEST(IteratorTest, MapValuesRangeCtor) {
     std::map<std::string, int> values{{"a", 1}, {"b", 2}};
-    TIterator<std::pair<const std::string, int>> it{values};
+    trust::IteratorCore<std::pair<const std::string, int>, trust::BidirectionalCapTag, trust::ForwardDirTag> it{values};
     int sum = 0;
     while (it) {
         sum += (*it).second;
@@ -108,8 +110,8 @@ TEST(IteratorTest, MapValuesRangeCtor) {
 }
 
 TEST(IteratorTest, RejectsTemporaryContainer) {
-    static_assert(!std::constructible_from<TIterator<int>, std::vector<int>>);
-    static_assert(std::constructible_from<TIterator<int>, std::vector<int>&>);
+    static_assert(!std::constructible_from<RandomAccessIter, std::vector<int>>);
+    static_assert(std::constructible_from<RandomAccessIter, std::vector<int>&>);
 }
 
 } // namespace

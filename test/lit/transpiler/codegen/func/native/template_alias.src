@@ -2,7 +2,7 @@
 
 # Тип-алиас на типизированный шаблон `copy ::= :vector<Int32>;`: RHS `::=` — ЧИСТЫЙ ТИП;
 # `:vector` — квалифицированный алиас builtin `:Vector` (`.src`, [naming.generic-vs-concrete]) → `std::vector<int32_t>`.
-\std();
+\\std();
 \\stdcpp\vector();
 
 copy ::= :vector<Int32>;

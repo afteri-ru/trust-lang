@@ -14,10 +14,10 @@
     M(AstConstruct, 10006, "construct '{}' is not implemented")                                                                                               \
     M(AstControl, 10007, "control transfer (return/throw/break/continue) is not allowed in a finally block")                                                  \
     M(AstExpected, 10008, "expected attribute name")                                                                                                          \
-    M(AstFormat, 10009, "format call on a TChar string literal is not supported: std::format accepts only StrChar/StrWChar format strings")                   \
-    M(AstFormatCall, 10010, "format call on a UTF-16 string literal is not supported: std::format accepts only StrChar/StrWChar format strings")              \
-    M(AstFormatCallOn, 10011, "format call on a UTF-32 string literal is not supported: std::format accepts only StrChar/StrWChar format strings")            \
-    M(AstFormatCallOnUtf8, 10012, "format call on a UTF-8 string literal is not supported: std::format accepts only StrChar/StrWChar format strings")         \
+    M(AstFormat, 10009, "format call on a TChar string literal is not supported: std::format accepts only std::string/std::wstring format strings")           \
+    M(AstFormatCall, 10010, "format call on a UTF-16 string literal is not supported: std::format accepts only std::string/std::wstring format strings")      \
+    M(AstFormatCallOn, 10011, "format call on a UTF-32 string literal is not supported: std::format accepts only std::string/std::wstring format strings")    \
+    M(AstFormatCallOnUtf8, 10012, "format call on a UTF-8 string literal is not supported: std::format accepts only std::string/std::wstring format strings") \
     M(AstImmutable, 10013, "Immutable qualifier '^' is not applicable in block labels or namespaces")                                                         \
     M(AstInit, 10014, "init-capture '[name = expr]' is not supported; declare the variable first and capture it by value '[name]'")                           \
     M(AstInvalid, 10015, "invalid inheritance access marker '{}' (expected '::' (public), '_::' (protected), '__::' (private))")                              \

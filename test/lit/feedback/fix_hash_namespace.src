@@ -2,7 +2,7 @@
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s < %t.out'
 # TL-4005: специализация std::hash для trust-класса в namespace-блоке (postlude, глобальный namespace std).
-\std();
+\\std();
 \\stdcpp\unordered_map();
 Ns:: {
     K ::= :Class {

@@ -7,11 +7,11 @@
 # Квалифицированная ссылка в позиции значения: экспортируемая переменная модуля.
 
 //--- main.src
-\lib(counter);
+\\lib(counter);
 @main():Int32 := { return counter - 5; };
 
 //--- lib.src
-\lib;
+\\lib;
 counter:Int32 := 5;
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

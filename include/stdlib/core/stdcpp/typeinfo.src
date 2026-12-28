@@ -1,0 +1,10 @@
+\\stdcpp\typeinfo;
+# Модуль имени C++-заголовка `<typeinfo>`: `std::bad_cast` — стандартное исключение неуспешного
+# динамического/проверяемого каста (наследник `std::exception`).
+\\stdcpp\exception();
+
+@[include("<typeinfo>")@]
+std:: {
+    bad_cast ::- %std::bad_cast, :std::exception {
+    };
+};

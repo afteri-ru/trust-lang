@@ -1,0 +1,30 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+#
+# `std::span<Elem>` — полный C++ ABI (мутабельный `std::span<Elem>`); read-only-срез —
+# `std::span<Elem^>` (`std::span<const Elem>`). Конверсия `span<T>` → `span<const T>`, материализация
+# `span<const T>` → `std::vector<T>`.
+\\std();
+
+readOnly(s: @[reftype("ref")@] std::span<:Int32^>^): Int32 := { return s[1]; };
+readMut(s: @[reftype("ref")@] std::span<:Int32>^): Int32 := { return s[0]; };
+
+@main(): Int32 := {
+    v : std::vector<Int32> := [1, 2, 3,];
+    sp : std::span<Int32> := :std::span<Int32>(v);
+    cs : std::span<:Int32^> := sp;
+    r1 : Int32 := readMut(sp);
+    r2 : Int32 := readOnly(cs);
+    sl : std::span<:Int32^> := v[0..2];
+    v2 : std::vector<Int32> := sl;
+    @print("{} {} {} {}\\n", r1, r2, sl.size(), v2.size());
+    return 0;
+};
+
+# GEN: std::span<int32_t> sp = static_cast<std::span<int32_t>>(v);
+# GEN: std::span<const int32_t> cs = sp;
+# GEN: std::span<const int32_t> sl = trust::seq_slice(v, 0, 2);
+# GEN: std::vector<int32_t, std::allocator<int32_t>> v2 = trust::spanToVector<std::vector<int32_t, std::allocator<int32_t>>>(sl);
+
+# CHECK: 1 2 2 2

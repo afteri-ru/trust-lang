@@ -2,7 +2,7 @@
 #
 # parent_of: тип-владелец члена; is_field/is_method/is_enumerator/is_constant_member —
 # род члена; is_scoped_enum (:Enum vs C-ABI :Enum); is_complete_type.
-\std();
+\\std();
 :Widget ::= :Class{
   id:Int32 := _;
   tag():Int32 := { return 0; };

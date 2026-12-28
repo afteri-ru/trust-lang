@@ -6,7 +6,7 @@
 #
 # Тело потока — лямбда (без захватов): контракт параметров проверяется анализатором на цели-лямбде.
 
-\std();
+\\std();
 @main():Int32 := {
     d : @[reftype("shared", AccessMutex)@] Int32 := 0;
     t : PThread := PThread::spawn(ThreadJob::create([](p: @[reftype("shared", AccessMutex)@] Int32): Void {

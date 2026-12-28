@@ -75,7 +75,7 @@ inline bool isVariantType(TypeId id, const TypeReadModel& reg) noexcept {
 }
 
 // Встроенный ПРОИЗВОДНЫЙ тип: сам builtin (index <= builtinCount) ЛИБО структурный/нативный
-// ИНСТАНС встроенного шаблона (`Str<Elem, Alloc>`→`:Str`, `Vector/Array/Range/Tensor`). Операторы и
+// ИНСТАНС встроенного шаблона (`std::basic_string<Elem, Traits, Alloc>`→`:std::basic_string`, `Vector/Array/Range/Tensor`). Операторы и
 // рантайм-дескриптор таких типов — ЯЗЫКОВЫЕ (примитив / Group+Data), а НЕ пользовательские объявления.
 // Механизм-предикат (НЕ по конкретному семейству/строке). INVALID → false.
 inline bool isBuiltinDerivedType(TypeId id, const TypeReadModel& reg) noexcept {
@@ -100,7 +100,7 @@ inline bool isOptionalInstanceType(TypeId id, const TypeReadModel& reg) noexcept
     }
     const TypeId canon = reg.store().desugaredTypeId(id);
     const auto* nt = reg.store().getTypeDataAs<NativeTemplateTypeData>(canon);
-    const std::optional<TypeId> base = reg.findType(type_category::Optional);
+    const std::optional<TypeId> base = reg.findType(type::Optional);
     return nt != nullptr && nt->templateOf != INVALID_TYPE_ID && base.has_value() &&
            reg.store().desugaredTypeId(nt->templateOf) == reg.store().desugaredTypeId(*base);
 }

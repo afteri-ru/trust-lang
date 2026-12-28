@@ -7,7 +7,7 @@
 # Обработчик ошибки тела (`ThreadJob::createGuarded`): исключение из тела перенаправляется в `on_error()`
 # внутри потока; `join()` не завершает процесс.
 
-\std();
+\\std();
 done : @[reftype("shared", AccessMutex)@] Int32 := 0;
 
 @[thread@]

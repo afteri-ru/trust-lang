@@ -41,10 +41,10 @@ struct CountDeleter {
 TEST(TrustedCppHelpers, CheckedDerefValidatesNull) {
     int value = 5;
     EXPECT_EQ(&checked_deref(&value), &value);
-    EXPECT_THROW((void)checked_deref(static_cast<int*>(nullptr)), trust::Error);
+    EXPECT_THROW((void)checked_deref(static_cast<int*>(nullptr)), std::runtime_error);
     int* nullInner = nullptr;
     int** pptrNull = &nullInner;
-    EXPECT_THROW((void)checked_deref(pptrNull), trust::Error);
+    EXPECT_THROW((void)checked_deref(pptrNull), std::runtime_error);
 }
 
 TEST(TrustedCppHelpers, LockerGuardAndNullChecks) {
@@ -67,8 +67,8 @@ TEST(TrustedCppHelpers, LockerGuardAndNullChecks) {
         EXPECT_EQ(*g, 7);
     }
     std::shared_ptr<int> empty;
-    EXPECT_THROW((void)lock(empty), trust::Error);
-    EXPECT_THROW((void)lock_const(empty), trust::Error);
+    EXPECT_THROW((void)lock(empty), std::runtime_error);
+    EXPECT_THROW((void)lock_const(empty), std::runtime_error);
     EXPECT_FALSE(try_lock(empty).has_value());
     EXPECT_TRUE(try_lock(sp).has_value());
     EXPECT_TRUE(try_lock_const(csp).has_value());
@@ -164,11 +164,11 @@ TEST(TrustedCppHelpers, OwnershipConversions) {
     EXPECT_EQ(*unique, 13);
     EXPECT_TRUE(shared == nullptr);
 
-    EXPECT_THROW((void)to_unique(std::shared_ptr<int>()), trust::Error);
+    EXPECT_THROW((void)to_unique(std::shared_ptr<int>()), std::runtime_error);
     auto alias = shared;
     auto other = to_shared(std::make_unique<int>(1));
     alias = other;
-    EXPECT_THROW((void)to_unique(std::move(other)), trust::Error); // два владельца
+    EXPECT_THROW((void)to_unique(std::move(other)), std::runtime_error); // два владельца
 }
 
 TEST(TrustedCppHelpers, SyncTimeoutParsingAndFallback) {
@@ -207,8 +207,8 @@ TEST(TrustedCppHelpers, GuardedWeakTryLockAndAllocEmplace) {
 TEST(TrustedCppHelpers, GuardedLockOnEmptyThrows) {
     using V = AccessShared<int, AccessMutex>;
     V empty;
-    EXPECT_THROW((void)empty.lock(), trust::Error);
-    EXPECT_THROW((void)empty.lock_const(), trust::Error);
+    EXPECT_THROW((void)empty.lock(), std::runtime_error);
+    EXPECT_THROW((void)empty.lock_const(), std::runtime_error);
 }
 
 TEST(TrustedCppHelpers, GuardedWeakUpgradeAndLock) {
@@ -240,8 +240,8 @@ TEST(TrustedCppHelpers, GuardedWeakUpgradeAndLock) {
     EXPECT_FALSE(static_cast<bool>(weak.lock()));
     EXPECT_FALSE(weak_upgrade(weak).has_value());
     // Исключение формируется в точке захвата (внешняя проверка, как для shared).
-    EXPECT_THROW((void)lock(weak), trust::Error);
-    EXPECT_THROW((void)lock_const(weak), trust::Error);
+    EXPECT_THROW((void)lock(weak), std::runtime_error);
+    EXPECT_THROW((void)lock_const(weak), std::runtime_error);
 }
 
 TEST(TrustedCppHelpers, GuardedWeakCopyMoveAndAssignment) {
@@ -310,8 +310,8 @@ TEST(TrustedCppHelpers, AccessSharedDeadlockPathFailsClosed) {
     };
     using V = AccessShared<int, FailingLock>;
     V v = V::from_value(11);
-    EXPECT_THROW((void)v.lock(), trust::Error);
-    EXPECT_THROW((void)v.lock_const(), trust::Error);
+    EXPECT_THROW((void)v.lock(), std::runtime_error);
+    EXPECT_THROW((void)v.lock_const(), std::runtime_error);
     EXPECT_FALSE(v.try_lock().has_value());
     EXPECT_FALSE(v.try_lock_const().has_value());
 }
@@ -352,7 +352,7 @@ TEST(TrustedCppHelpers, AccessSingleThreadRejectsOtherThread) {
         try {
             auto guard = v.lock();
             (void)guard;
-        } catch (const trust::Error&) {
+        } catch (const std::runtime_error&) {
             threw = true;
         }
     });

@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Generic native-import: one alias deduces T from AsyncTask<T> (stdlib prelude type).
-\std();
+\\std();
 @[include("@stdlib/async/task.hpp")@]
 <T> run(t: AsyncTask<:T>): T := %trust::sync_wait...;
 

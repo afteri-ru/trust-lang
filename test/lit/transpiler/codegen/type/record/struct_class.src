@@ -6,7 +6,7 @@
 # обычный struct (поля могут иметь default → NSDMI). Члены публичные, имена манглятся ().
 # Предварительное объявление (все члены forward `:= ...`) → C++ incomplete `struct Name;`.
 
-\std();
+\\std();
 :Point ::= :Struct{ x:Int32 := _; y:Int32 := _; };
 # CHECK: struct Point {
 # CHECK-NEXT:     int32_t x;

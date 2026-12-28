@@ -4,7 +4,7 @@
 #
 # Синхронизированная ссылка (`AccessShared`): in-place создание через конструктор
 # (`ref_from_emplace`/`ref_from_emplace_as<Owner, Actual>`) сохраняет один control block/замок и динамический тип.
-\std();
+\\std();
 
 Base ::= :Class {
     v: Int32 := 0;

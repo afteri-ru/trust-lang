@@ -5,7 +5,7 @@
 #  - `$n` резолвится в параметр `n` → C++ `n`;
 #  - определение функции (с телом) НЕ получает `extern "C"` (C-линковка - только forward).
 
-\std();
+\\std();
 fib(n:Rational):Tuple(sum:Rational, fib:Rational) := {
     p := fib(n-1);
     return (p.0 + p.1, p.sum,):Tuple;
@@ -19,8 +19,8 @@ calc(n:Rational):Void := {
 @main() := {
     calc(100);
 };
-# CHECK: trust::Tuple<trust::Rational, trust::Rational> fib(trust::Rational n) {
+# CHECK: std::tuple<trust::Rational, trust::Rational> fib(trust::Rational n) {
 # CHECK: void calc(trust::Rational n) {
-# CHECK-NEXT:     trust::Tuple<trust::Rational, trust::Rational> result = fib(static_cast<trust::Rational>(n));
+# CHECK-NEXT:     std::tuple<trust::Rational, trust::Rational> result = fib(static_cast<trust::Rational>(n));
 # CHECK:     calc(static_cast<trust::Rational>(100));
 # CHECK-NOT: extern "C"

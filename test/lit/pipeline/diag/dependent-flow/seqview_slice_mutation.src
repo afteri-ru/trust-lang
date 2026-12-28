@@ -1,8 +1,8 @@
 # RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# I-002: срез последовательности `v[a..b]` — невладеющий view `SeqView`; мутация владельца
+# I-002: срез последовательности `v[a..b]` — невладеющий view `std::span`; мутация владельца
 # (`push_back`) при живом view запрещена ([layer.syntax-semantics-boundary]).
-\std();
+\\std();
 @main():Int32 := {
     v := [1, 2, 3, 4,];
     sp := v[0..2];

@@ -13,11 +13,11 @@
 # CHECK: PASS
 
 //--- main.src
-\lib();
+\\lib();
 @main():Int32 := { return pub_exp(1); };
 
 //--- lib.src
-\lib {
+\\lib {
     pub_exp(x:Int32):Int32 := ...;
 };
 @[export("pub_cpp")@]

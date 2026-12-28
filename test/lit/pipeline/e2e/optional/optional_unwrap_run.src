@@ -3,19 +3,19 @@
 # RUN: %run-if-full '%t.exe > %t.out'
 # RUN: %run-if-full '%FileCheck %s --check-prefix=CHECK <%t.out'
 #
-# TL-003: `*opt` — проверенное снятие значения встроенного `Optional<T>` (пусто → исключение, не UB);
+# TL-003: `*opt` — проверенное снятие значения встроенного `std::optional<T>` (пусто → исключение, не UB);
 # эквивалент `opt.value()`. Доступ к значению — только ЯВНЫЙ (flow-narrowing отсутствует).
 
-\std();
+\\std();
 
 @main(): Int32 := {
-    o : Optional<Int32> := 5;
+    o : std::optional<Int32> := 5;
     if (o.has_value()) {
         v := *o;              # проверенное снятие (пусто было бы исключением)
         v += 1;
         @print("v={}\n", v);
     };
-    e : Optional<Int32> := _;
+    e : std::optional<Int32> := _;
     @print("e={}\n", e.value_or(9));
     return 0;
 };

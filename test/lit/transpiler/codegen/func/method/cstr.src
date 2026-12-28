@@ -1,16 +1,16 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# Нативный метод StrChar.c_str(): результат — указатель на Char (C++ const char*).
+# Нативный метод std::string.c_str(): результат — указатель на Char (C++ const char*).
 # Кодогенерация: s.c_str() → (s).c_str(); результат типизируется как ptr<const Char>.
 # Оба синтаксиса вызова допустимы: обычный и нативный (с '%').
 
-\std();
+\\std();
 @main() := {
-    s: StrChar := "abc";
+    s: std::string := "abc";
     p := s.c_str();
     q := s.c_str();
 }
-# CHECK: trust::TString<char, std::allocator<char>> s = "abc";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> s = "abc";
 # CHECK: const char* p = (s).c_str();
 # CHECK: const char* q = (s).c_str();
 

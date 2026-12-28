@@ -6,11 +6,11 @@
 # (C++-имя private-типа недоступно в TU импортёра).
 
 //--- main.src
-\lib(f);
+\\lib(f);
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib;
+\\lib;
 __:: {
     :P ::= :Struct{ x:Int32 := _; };
 };

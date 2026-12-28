@@ -16,20 +16,28 @@ TypeId StructuralInterner::getOrCreateRefType(RefType kind, TypeId pointee, Type
     return getOrCreateRefType(kind, RefTypeData{pointee, deleter, accessPolicy, impl}, pointeeConst);
 }
 TypeId StructuralInterner::getOrCreateRefType(RefType kind, const RefTypeData& data, bool pointeeConst) {
+    // Низкоуровневый const значения pointee (`const T`) в ссылке нормализуется в pointee-const
+    // БИТ ссылки (`const T*`): узел ссылки не несёт identity-const на самом pointee.
+    RefTypeData pointeeData = data;
+    bool isPointeeConst = pointeeConst;
+    if (isLowConstValueType(pointeeData.pointeeType)) {
+        pointeeData.pointeeType = withoutLowConst(pointeeData.pointeeType);
+        isPointeeConst = true;
+    }
     // Составной ссылочный узел: отдельная группа kReftype (Data=1, RefType=вид), дети - pointee + оси-модификаторы
     // в каноническом порядке (`ref_modifiers.hpp`). Интернируется структурно по TypeKey{kind, children}.
-    EXPECT(isUnqualifiedType(data.pointeeType) && "getOrCreateRefType: pointee id must not carry type-state flags");
+    EXPECT(isUnqualifiedType(pointeeData.pointeeType) && "getOrCreateRefType: pointee id must not carry type-state flags");
     TypeKind refType = makeTypeKind(Group::kReftype, 1, TypeClass::kTrivial, kind);
-    if (pointeeConst) {
+    if (isPointeeConst) {
         // Низкоуровневый const pointee (`const T*`): часть identity (bit 26 TypeKind), не qualifier.
         refType = setPointeeConstFlag(refType);
     }
-    std::vector<TypeKeyChild> children{TypeKeyChild{data.pointeeType}};
-    forEachRefModifier(data, [&](RefModifierAxis, TypeId modifier) {
+    std::vector<TypeKeyChild> children{TypeKeyChild{pointeeData.pointeeType}};
+    forEachRefModifier(pointeeData, [&](RefModifierAxis, TypeId modifier) {
         EXPECT(isUnqualifiedType(modifier) && "getOrCreateRefType: modifier id must not carry type-state flags");
         children.push_back(TypeKeyChild{modifier});
     });
-    return getOrCreateStructuralType("", refType, std::move(children), TypeData{data});
+    return getOrCreateStructuralType("", refType, std::move(children), TypeData{pointeeData});
 }
 TypeId StructuralInterner::getOrCreateMemberPointerType(TypeId classType, TypeId memberType) {
     // Указатель на член (`T C::*`): данные — MemberPointerTypeData; вид — RefType::kMptr.
@@ -48,6 +56,12 @@ TypeId StructuralInterner::applyRefType(TypeId base, RefType kind, bool pointeeC
     // TypeId-перегрузка работает ТОЛЬКО с identity: state-квалификаторы переносит QualType-версия.
     EXPECT(isUnqualifiedType(base) && "applyRefType: base type id must not carry type-state flags");
     EXPECT(base.isValid() && "applyRefType: base type id is invalid");
+    // Низкоуровневый const pointee (`const T`) в ссылке — тот же факт, что pointee-бит ссылки
+    // (`const T*`): снимаем const-бит с pointee и ставим pointee-const на узле ссылки.
+    if (isLowConstValueType(base)) {
+        base = withoutLowConst(base);
+        pointeeConst = true;
+    }
     // Fast-path бит допустим ТОЛЬКО когда base - не алиас: иначе канонизация (getDesugaredTypeId)
     // разворачивает baseType и теряет вид ссылки, а C++-имя pointee обязано остаться «как написано»
     // (`shared<MyInt>` → std::shared_ptr<c_MyInt>, а не канонический int32_t). Алиас (baseType != INVALID)
@@ -81,6 +95,10 @@ TypeId StructuralInterner::applyRefType(TypeId base, RefType kind, TypeId delete
     }
     EXPECT(isUnqualifiedType(base) && "applyRefType: base type id must not carry type-state flags");
     EXPECT(base.isValid() && "applyRefType: base type id is invalid");
+    if (isLowConstValueType(base)) {
+        base = withoutLowConst(base);
+        pointeeConst = true;
+    }
     return getOrCreateRefType(kind, base, deleter, accessPolicy, impl, pointeeConst);
 }
 QualType StructuralInterner::applyRefType(QualType base, RefType kind, TypeId deleter, TypeId accessPolicy, TypeId impl, bool pointeeConst) {

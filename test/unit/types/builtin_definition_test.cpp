@@ -42,8 +42,8 @@ TEST_F(BuiltinImplementationFixture, BuiltinIsPredeclared) {
 TEST_F(BuiltinImplementationFixture, BuiltinLifecycleClasses) {
     TypeSystem& reg = *m_types;
     const auto cls = [&](std::string_view name) { return typeClassOf(reg.read().getType(name)); };
-    EXPECT_EQ(cls("StrChar"), TypeClass::kNonTrivial);
-    EXPECT_EQ(cls("StrWChar"), TypeClass::kNonTrivial);
+    EXPECT_EQ(cls("std::string"), TypeClass::kNonTrivial);
+    EXPECT_EQ(cls("std::wstring"), TypeClass::kNonTrivial);
     EXPECT_EQ(cls("Rational"), TypeClass::kNonTrivial);
     EXPECT_EQ(cls("BigInteger"), TypeClass::kNonTrivial);
     EXPECT_EQ(cls("Dict"), TypeClass::kNonTrivial);

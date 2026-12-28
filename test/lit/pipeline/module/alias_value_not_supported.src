@@ -6,12 +6,12 @@
 # тип через `:-` — явная ошибка.
 
 //--- main.src
-\lib(Pt);
+\\lib(Pt);
 kk :- Pt;
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib;
+\\lib;
 :Pt ::= :Struct{ x:Int32 := _; };
 
 # CHECK: error: name alias supports functions and values only

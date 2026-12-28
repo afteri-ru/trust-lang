@@ -4,7 +4,7 @@ weight: 4
 tags: [types, collections, oop]
 ---
 
-## Dictionary (:Dictionary) {#dictionary}
+## Dictionary (:Dict) {#dictionary}
 
 A dictionary is a set of data of arbitrary type with element access by an integer index or by the
 element name when it has one (this resembles both a tuple and a structure at once). A dictionary is always
@@ -20,7 +20,7 @@ negative (counting from the end).
 
 Adding a new element — `d []= value`, or an element with a name — `d []= ... (name=value,);`.
 
-A positional literal without a type (`(1, 2, 3,)`) always creates a dictionary (`:Dictionary`). A dictionary is
+A positional literal without a type (`(1, 2, 3,)`) always creates a dictionary (`:Dict`; second name `:Dictionary`). A dictionary is
 the only universal type: it can be converted to any other type by
 passing it as an argument to the target type constructor.
 
@@ -50,11 +50,13 @@ For the remaining enumeration value types (`Bool`, strings, `Rational`, etc.) th
 
 *Variant* is a heterogeneous value type: each member has a name and **may carry a payload** (an analogue of
 Rust/Swift enum with values). A value of a variant type holds EXACTLY one alternative (a wrapper over
-`std::variant<...>`). A member is given in the declaration literal:
+`std::variant<...>`; trust identity — named alternatives and reflection). A member is given in the declaration literal:
 
 - a member WITH a value (`name=value` or `name:Type=value`) — a **type-level constant**;
 - a member WITHOUT a value (`name` / `name:Type`) — sets the value type.
-- A type tuple is written as `:Tuple(...)`.
+- A language tuple with named fields is written as `:Tuple(...)` (trust identity, generated as
+  `std::tuple<...>` in C++); the positional C++ template `std::tuple<T...>` (`<tuple>`, module
+  `\\stdcpp\tuple()`) is a separate type with full C++ ABI; `:Tuple` is not its second name.
 
 ```trust
 Data  ::= (i=42, s="text",):Variant;                 # type-level constants: Data.i, Data.s, count()

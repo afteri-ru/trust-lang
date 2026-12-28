@@ -3,19 +3,19 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 #
 # Обратная связь (R18): ковариантность `shared<Derived>` → `shared<Base>` применяется к
-# элементам литералов `Vector`/`Array` (тот же единый владелец `isCovariantRefConversion`,
+# элементам литералов `std::vector`/`std::array` (тот же единый владелец `isCovariantRefConversion`,
 # что push_back/аргумент/присваивание/возврат); литерал в аргументе вызова тоже target-directed.
-\std();
+\\std();
 
 Base ::= :Class { v: Int32 := 1; };
 Der ::= :Base { w: Int32 := 2; };
 
-take(v: Vector<@[reftype("shared")@] Base>): Int32 := { return :Int32(v.size()); };
+take(v: std::vector<@[reftype("shared")@] Base>): Int32 := { return :Int32(v.size()); };
 
 @main(): Int32 := {
     &* d := :Der();
-    $v : Vector<@[reftype("shared")@] Base> := [d,];
-    $a : Array<@[reftype("shared")@] Base, 1> := [d,];
+    $v : std::vector<@[reftype("shared")@] Base> := [d,];
+    $a : std::array<@[reftype("shared")@] Base, 1> := [d,];
     @print("v={} a={} take={}\n", v.size(), a.size(), take([d,]));
     return 0;
 };

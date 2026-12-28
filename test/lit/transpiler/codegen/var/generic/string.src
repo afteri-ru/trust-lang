@@ -1,10 +1,10 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Проверка обобщённого типа String → trust::TString<char, std::allocator<char>> (несколько переменных)
-# String (узкая строка) ← "…".
-\std();
-a:String := "hello";
-# CHECK: trust::TString<char, std::allocator<char>> a = "hello";
+# Проверка обобщённого типа std::string → std::basic_string<char, std::char_traits<char>, std::allocator<char>> (несколько переменных)
+# std::string (узкая строка) ← "…".
+\\std();
+a:std::string := "hello";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> a = "hello";
 
-b:String := "world";
-# CHECK-NEXT: trust::TString<char, std::allocator<char>> b = "world";
+b:std::string := "world";
+# CHECK-NEXT: std::basic_string<char, std::char_traits<char>, std::allocator<char>> b = "world";

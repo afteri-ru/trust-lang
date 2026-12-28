@@ -101,7 +101,7 @@ TEST_F(TypeAliasFixture, IsUserDefinedDistinguishesBuiltinAndUser) {
     // Машинные типы и встроенные алиасы - НЕ пользовательские.
     EXPECT_FALSE(reg.read().store().isUserDefinedType(reg.read().getType("Int32")));
     EXPECT_FALSE(reg.read().store().isUserDefinedType(reg.read().getType("Integer")));
-    EXPECT_FALSE(reg.read().store().isUserDefinedType(reg.read().getType("String")));
+    EXPECT_FALSE(reg.read().store().isUserDefinedType(reg.read().getType("std::string")));
 
     // Пользовательский алиас - пользовательский.
     TypeId alias = reg.registrar().registerType("MyInt", int32Id());

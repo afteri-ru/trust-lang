@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Неизвестный член record — явная ошибка хэндла member_of_ (не пустой результат).
-\std();
+\\std();
 :Widget ::= :Struct{
   id:Int32 := _;
 };

@@ -6,11 +6,11 @@
 # namespace `.cppt` и в `.hpp` невыразим — явная Trust-диагностика, не отложенная ошибка C++.
 
 //--- main.src
-\gen(id);
+\\gen(id);
 @main():Int32 := { return id(1); };
 
 //--- gen.src
-\gen;
+\\gen;
 __:: {
     helper():Int32 := { return 1; };
 };

@@ -1,8 +1,8 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
 # funcname: литерал системного имени оператора -> каноническое dunder-имя.
-\std();
+\\std();
 fn := `operator_name_of`(`==`);
 fni := `operator_name_of`(`[]`);
-# CHECK: trust::TString<char, std::allocator<char>> fn = "_eq_";
-# CHECK: trust::TString<char, std::allocator<char>> fni = "_getitem_";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> fn = "_eq_";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> fni = "_getitem_";

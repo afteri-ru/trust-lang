@@ -8,7 +8,7 @@
 # resolveUserOperator): `_sub_`, `_div_`, `_mod_`, `_or_`, `_xor_`, `_shl_`,
 # `_shr_`, унарный `_invert_` (`.~.`). Свободные формы.
 # (`.>.`/`_lshr_` — отдельный тест: он тоже C++ `operator>>` и не может сосуществовать с `_shr_`.)
-\std();
+\\std();
 :V ::= :Class{ x: Int32 := _; };
 _sub_(a: V, b: V): Int32 := { return a.x - b.x; };
 _div_(a: V, b: V): Int32 := { return a.x / b.x; };

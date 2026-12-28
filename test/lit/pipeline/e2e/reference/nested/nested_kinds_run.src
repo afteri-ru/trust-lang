@@ -8,7 +8,7 @@
 #   shared<shared>, shared<weak>, weak<shared>, weak<weak> (+ глубина 3),
 #   value-wrap значения-элемента в обёртку (`shared<weak<T>> := w`, `shared<shared<T>> := s`),
 #   зависимые займы `&` и разыменование `*` через вложенные уровни.
-\std();
+\\std();
 :S ::- :@[reftype("shared")@] Int32;
 :W ::- :@[reftype("weak")@] Int32;
 :SS ::- :@[reftype("shared")@] S;

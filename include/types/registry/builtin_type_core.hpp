@@ -29,6 +29,10 @@ struct BuiltinTypeCore {
     std::unordered_map<StorageKey, TypeId, StorageKeyHash> name_to_id; ///< встроенные имена (+ cpp-имена)
     std::size_t builtinCount = 0;                                      ///< = descriptors.size()
     std::unordered_map<TypeKey, TypeId, TypeKeyHash> structural;
+    /// Канонический TypeId TChar-строки (`std::basic_string<TChar>`): у инстанса нет
+    /// пользовательского имени (в C++ такого класса-имени нет); идентичность — инстанс
+    /// шаблона с элементом `TChar` (единственный аксессор — `TypeStore::tcharStringType`).
+    TypeId tcharStringType = INVALID_TYPE_ID;
     /// Записи вызываемых сущностей ядра (seed для `TypeSystem::m_callables`; [call.single-entity-and-axes]/D-C2).
     CallableRegistry callables;
 

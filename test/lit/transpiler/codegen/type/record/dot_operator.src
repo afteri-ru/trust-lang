@@ -3,15 +3,15 @@
 # Перегружаемый `.` (`_dot_`): fallback при отсутствии поля/метода; кодоген печатает готовый вызов
 # именованной реализации (в C++ нет `operator.`), член-имя передаётся литералом.
 
-\std();
+\\std();
 
 :Props ::= :Class{
     real:Int32 := 5;
-    _dot_(name:StrChar): Int32 := { return 7; };
+    _dot_(name:std::string): Int32 := { return 7; };
 };
 
 :Callable ::= :Class{
-    _dot_(name:StrChar):Function<:Int32, :Int32> := {
+    _dot_(name:std::string):Function<:Int32, :Int32> := {
         val :Function<:Int32, :Int32> := [](x:Int32):Int32 { return x + 3; };
         return val;
     };
@@ -20,8 +20,8 @@
 f(p:Props):Int32 := { return p.real + p.missing; };
 g(c:Callable):Int32 := { return c.any(4); };
 
-# CHECK: int32_t _dot_(trust::TString<char, std::allocator<char>> name) {
-# CHECK: std::function<int32_t(int32_t)> _dot_(trust::TString<char, std::allocator<char>> name) {
+# CHECK: int32_t _dot_(std::basic_string<char, std::char_traits<char>, std::allocator<char>> name) {
+# CHECK: std::function<int32_t(int32_t)> _dot_(std::basic_string<char, std::char_traits<char>, std::allocator<char>> name) {
 # CHECK: (p).real
 # CHECK: ((p)._dot_("missing"))
 # CHECK: ((c)._dot_("any"))(4)

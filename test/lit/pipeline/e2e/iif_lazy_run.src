@@ -2,7 +2,7 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s < %t.out'
 #
 # Ленивость `iif`: побочный эффект невыбранной ветви не выполняется.
-\std();
+\\std();
 
 bump(): Int32 := { @print("BUMP\n"); return 1; };
 

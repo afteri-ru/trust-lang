@@ -1,13 +1,29 @@
 \\stdcpp\chrono;
-# Модуль имени C++-заголовка `<chrono>` (C++11): часы и их точки времени.
+# Модуль имени C++-заголовка `<chrono>` (C++11): часы, точки времени и длительности.
+# Канонические имена: вложенные член-типы часов (`std::chrono::<clock>::time_point`),
+# шаблон `std::chrono::duration<Rep, Period>` и типовые `std::chrono::milliseconds`/…
+\\stdcpp\ratio();
 @[include("<chrono>")@]
 std::chrono:: {
     steady_clock_time_point ::- %std::chrono::steady_clock::time_point { };
-    steady_clock ::- %std::chrono::steady_clock {
-        @::now(): std::chrono::steady_clock_time_point := ...;
-    };
     system_clock_time_point ::- %std::chrono::system_clock::time_point { };
-    system_clock ::- %std::chrono::system_clock {
-        @::now(): std::chrono::system_clock_time_point := ...;
+    steady_clock ::- %std::chrono::steady_clock {
+        :time_point ::- :std::chrono::steady_clock_time_point;
+        @::now(): std::chrono::steady_clock::time_point := ...;
     };
+    system_clock ::- %std::chrono::system_clock {
+        :time_point ::- :std::chrono::system_clock_time_point;
+        @::now(): std::chrono::system_clock::time_point := ...;
+    };
+    # Шаблон длительности: `Rep` — тип счётчика, `Period` — `std::ratio` (дефолт 1/1).
+    <Rep, Period = :std::ratio<1, 1>> duration ::- %std::chrono::duration<Rep, Period> {
+        .count^(): Rep := ...;
+    };
+    # Типовые длительности — ВТОРЫЕ ИМЕНА инстансов `duration` (тот же TypeId).
+    :nanoseconds ::- :std::chrono::duration<:Int64, :std::ratio<1, 1000000000>>;
+    :microseconds ::- :std::chrono::duration<:Int64, :std::ratio<1, 1000000>>;
+    :milliseconds ::- :std::chrono::duration<:Int64, :std::ratio<1, 1000>>;
+    :seconds ::- :std::chrono::duration<:Int64, :std::ratio<1, 1>>;
+    :minutes ::- :std::chrono::duration<:Int64, :std::ratio<60, 1>>;
+    :hours ::- :std::chrono::duration<:Int64, :std::ratio<3600, 1>>;
 };

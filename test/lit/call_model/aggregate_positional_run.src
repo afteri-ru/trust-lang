@@ -6,7 +6,7 @@
 #
 # [call.single-resolver]: позиционная агрегатная конструкция record без объявленного конструктора:
 # недобор допустим (C++ value-инициализирует опущенные поля), `T()` — value-initialization.
-\std();
+\\std();
 Point ::= :Struct{ x: Int32 := _; y: Int32 := _; };
 @main(): Int32 := {
     a := Point(1, 2);

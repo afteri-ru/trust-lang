@@ -37,13 +37,13 @@ class AccessResolver {
 
   private:
     bool resolveObjectAccess(Binary& n, TypeId leftT);
-    /// Fallback перегружаемого `.`: `_dot_(name: StrChar): T`, если обычное поле/метод не найдены.
+    /// Fallback перегружаемого `.`: `_dot_(name: std::string): T`, если обычное поле/метод не найдены.
     /// true — узел обработан (успех или диагностика); false — тип не объявляет `_dot_`.
     bool tryDotMemberAccess(Binary& n, TypeId objType, std::string_view memberName);
     /// `obj?.field` (SafeField): объект — `Optional<Record>`, результат — `Optional<тип поля>`.
     void resolveSafeFieldAccess(Binary& n, TypeId leftT);
     void resolveDictAccess(Binary& n);
-    /// Срез Array/Str `a[i..j]` → view `SeqView<Elem>` (native-шаблон `trust::TSeqView`,
+    /// Срез Array/строка `a[i..j]` → view `std::span<Elem>` (native-шаблон `std::span`,
     /// НЕ владеет буфером; результат — проверяемое представление диапазона).
     void resolveContainerSlice(Binary& n, TypeId containerType);
     /// Валидация элементного доступа к тензору (`t[i]`/`t[i,j]`): ранг и постоянные границы.

@@ -17,18 +17,24 @@ TEST(ModulePathTest, ParsesAllPrefixKinds) {
     EXPECT_TRUE(file->package.empty());
     EXPECT_EQ(file->prefixLength(), 1u);
 
-    const auto group = ModulePath::parse("\\\\grp\\a");
-    ASSERT_TRUE(group.has_value());
-    EXPECT_EQ(group->kind, ModulePath::Kind::Group);
-    EXPECT_EQ(group->components, (std::vector<std::string>{"grp", "a"}));
-    EXPECT_EQ(group->relative(), "grp/a");
+    const auto module = ModulePath::parse("\\\\module");
+    ASSERT_TRUE(module.has_value());
+    EXPECT_EQ(module->kind, ModulePath::Kind::Module);
+    EXPECT_EQ(module->components, (std::vector<std::string>{"module"}));
+    EXPECT_EQ(module->prefixLength(), 2u);
 
-    const auto package = ModulePath::parse("\\\\\\pkg\\grp\\a");
+    const auto nested = ModulePath::parse("\\\\dir\\a");
+    ASSERT_TRUE(nested.has_value());
+    EXPECT_EQ(nested->kind, ModulePath::Kind::Module);
+    EXPECT_EQ(nested->components, (std::vector<std::string>{"dir", "a"}));
+    EXPECT_EQ(nested->relative(), "dir/a");
+
+    const auto package = ModulePath::parse("\\\\\\pkg\\dir\\a");
     ASSERT_TRUE(package.has_value());
     EXPECT_EQ(package->kind, ModulePath::Kind::Package);
     EXPECT_EQ(package->package, "pkg");
-    EXPECT_EQ(package->components, (std::vector<std::string>{"grp", "a"}));
-    EXPECT_EQ(package->relative(), "grp/a");
+    EXPECT_EQ(package->components, (std::vector<std::string>{"dir", "a"}));
+    EXPECT_EQ(package->relative(), "dir/a");
 
     const auto whole_package = ModulePath::parse("\\\\\\pkg");
     ASSERT_TRUE(whole_package.has_value());
@@ -44,7 +50,7 @@ TEST(ModulePathTest, RejectsMalformedSpellings) {
 }
 
 TEST(ModulePathTest, ToStringRoundTripsParse) {
-    for (const std::string& spelling : {"\\a", "\\\\grp\\a", "\\\\\\pkg", "\\\\\\pkg\\grp\\a", "\\\\\\pkg\\a_b"}) {
+    for (const std::string& spelling : {"\\\\a", "\\\\module", "\\\\grp\\a", "\\\\\\pkg", "\\\\\\pkg\\grp\\a", "\\\\\\pkg\\a_b"}) {
         const auto parsed = ModulePath::parse(spelling);
         ASSERT_TRUE(parsed.has_value()) << spelling;
         EXPECT_EQ(parsed->toString(), spelling);

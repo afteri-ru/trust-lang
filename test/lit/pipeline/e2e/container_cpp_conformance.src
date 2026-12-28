@@ -1,0 +1,134 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+#
+# C++-конформность контейнеров: канонические std-имена/ABI (`std::vector`/`std::array`/`std::optional`/
+# `std::deque`/`std::list`/`std::map`/`std::set`/`std::unordered_map`/`std::stack`/`std::queue`/
+# `std::priority_queue`), member-типы и const-вызовы.
+\\std();
+\\stdcpp\deque();
+\\stdcpp\list();
+\\stdcpp\forward_list();
+\\stdcpp\map();
+\\stdcpp\set();
+\\stdcpp\unordered_map();
+\\stdcpp\stack();
+\\stdcpp\queue();
+
+@main(): Int32 := {
+    # vector: шаблон std::vector<Elem, Alloc>, member-типы, const-методы, алиас :Vector — тот же TypeId
+    v : std::vector<Int32> := [1, 2, 3,];
+    vs : std::vector<Int32>::size_type := v.size();
+    vd : std::vector<Int32>::difference_type := v.size();
+    vt : std::vector<Int32>::value_type := v[0];
+    va : std::vector<Int32>::allocator_type := :std::allocator<Int32>();
+    vconst : UInt64 := v.size^();
+    v2 : Vector<Int32> := v;
+
+    # array: фиксированный std::array<Elem, N>
+    a : std::array<Int32, 3> := :std::array<Int32, 3>();
+    a.fill(4);
+    aVal : std::array<Int32, 3>::size_type := a.size();
+    aPart : std::array<Int32, 3>::value_type := a[0];
+    a2 : Array<Int32, 3> := a;
+
+    # deque/list: member-типы + const-вызовы
+    d : std::deque<Int32> := :std::deque<Int32>();
+    d.push_back(5);
+    ds : std::deque<Int32>::size_type := d.size();
+    l : std::list<Int32> := :std::list<Int32>();
+    l.push_back(6);
+    ls : std::list<Int32>::size_type := l.size();
+
+    # map: key_type/mapped_type/size_type, const find/at
+    m : std::map<:Int32,:Int32> := :std::map<:Int32,:Int32>();
+    m.insert(1, 10);
+    mk : std::map<:Int32,:Int32>::key_type := 1;
+    mv : std::map<:Int32,:Int32>::mapped_type := m.at(1);
+    ms : std::map<:Int32,:Int32>::size_type := m.size();
+    after : std::optional<Int32> := m.find(1);
+
+    # set: key_type/size_type
+    st : std::set<Int32> := :std::set<Int32>();
+    st.insert(7);
+    sk : std::set<Int32>::key_type := 7;
+    ss : std::set<Int32>::size_type := st.size();
+
+    # unordered_map: ключевые типы и const-нагрузка
+    um : std::unordered_map<:Int32,:Int32> := :std::unordered_map<:Int32,:Int32>();
+    um.try_emplace(2, 20);
+    uk : std::unordered_map<:Int32,:Int32>::key_type := 2;
+    us : std::unordered_map<:Int32,:Int32>::size_type := um.size();
+    ub : Bool := (um.bucket_count^() > 0) && (um.load_factor^() >= 0.0);
+
+    # адаптеры: container_type
+    stk : std::stack<Int32> := :std::stack<Int32>();
+    stk.push(8);
+    stc : std::stack<Int32>::container_type := :std::deque<Int32>();
+    q : std::queue<Int32> := :std::queue<Int32>();
+    q.push(9);
+    qc : std::queue<Int32>::container_type := :std::deque<Int32>();
+    pq : std::priority_queue<Int32> := :std::priority_queue<Int32>();
+    pq.push(10);
+    pqc : std::priority_queue<Int32>::container_type := :std::vector<Int32>();
+
+    # optional: каноническое std::optional + reset/swap/member-type
+    o : std::optional<Int32> := 5;
+    o2 : std::optional<Int32> := _;
+    ov : std::optional<Int32>::value_type := o.value();
+    o.swap(o2);
+    o2.reset();
+    optOk := (!o.has_value()) && (!o2.has_value());
+
+    # Расширенные C++-члены/сравнения/алиасы (max_size/get_allocator/resize(n,v)/swap/reserve...).
+    vv1 : std::vector<Int32> := [1, 2, 3,];
+    vv2 : std::vector<Int32> := [1, 2, 3,];
+    vv1.resize(5, 9);
+    vvMax := vv1.max_size() > 0;
+    vvAlloc : std::vector<Int32>::allocator_type := vv1.get_allocator();
+    aa1 : std::array<Int32, 3> := :std::array<Int32, 3>();
+    aa2 : std::array<Int32, 3> := :std::array<Int32, 3>();
+    aaMax := aa1.max_size() == 3;
+    ddmax := d.max_size() > 0;
+    ddalloc : std::deque<Int32>::allocator_type := d.get_allocator();
+    d.resize(3, 1);
+    ddSlot := (:Int32(d[0]) == 5) && (:Int32(d[2]) == 1);
+    l.resize(3, 2);
+    lmax := l.max_size() > 0;
+    mmax := m.max_size() > 0;
+    mswap : std::map<:Int32,:Int32> := :std::map<:Int32,:Int32>();
+    m.swap(mswap);
+    um.reserve(8);
+    um.rehash(16);
+    ummax := um.max_size() > 0;
+    mlfGet := um.max_load_factor^();
+    um.max_load_factor(0.5);
+    mlfSet := um.max_load_factor^();
+    vv1.insert(0, 2, 7);
+    vv2.erase(0, 1);
+    vrangeOk := (vv1.size() == 7) && (vv2.size() == 2);
+    stkSwap : std::stack<Int32> := :std::stack<Int32>();
+    stkSwap.push(1);
+    stk2 : std::stack<Int32> := :std::stack<Int32>();
+    stk2.push(1);
+    stkEq := stk2 == stkSwap;
+
+    good := (vs == 3) && (vd == 3) && (vt == 1) && (vconst == 3) && (v2.size() == 3) &&
+            (aVal == 3) && (aPart == 4) && (a2.size() == 3) && (ds == 1) && (ls == 1) &&
+            (mv == 10) && (ms == 1) && (after.has_value()) && (after.value() == 10) &&
+            (ss == 1) && (um.size() == 1) && (uk == 2) && (us == 1) && ub &&
+            (stk.size() == 1) && (q.size() == 1) && (pq.size() == 1) &&
+            (ov == 5) && optOk &&
+            (vv1.size() == 7) && vvMax && aaMax && ddmax && ddSlot && lmax && mmax && ummax && stkEq &&
+            (mlfGet > 0.0) && (mlfSet > 0.0) && vrangeOk;
+    if (!good) {
+        return 1;
+    };
+    @print("PASS\n");
+    return 0;
+};
+
+# GEN: container_cpp_conformance_main_(
+# GEN: std::allocator<int32_t>
+# GEN: std::vector<int32_t, std::allocator<int32_t>>
+
+# CHECK: PASS

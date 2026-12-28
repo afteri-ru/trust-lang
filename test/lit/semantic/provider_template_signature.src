@@ -3,13 +3,13 @@
 # Provider-типы (record-шаблоны, зарегистрированные импортом) в СИГНАТУРЕ функции:
 # symbol-резолв сигнатуры до site-binding импорта не должен терять шаблон; резолв использует
 # зарегистрированный шаблон (реестр/экспортируемое имя), а не предобъявление.
-\std();
+\\std();
 
-take(it : IterBidirectional<Int32>) : Int32 := { return 1; };
+take(it : Iterator<:Int32, :BidirectionalCap>) : Int32 := { return 1; };
 
 @main() := {
-    x : IterBidirectional<Int32> := _;
+    x : Iterator<:Int32, :BidirectionalCap> := _;
     return 0;
 }
 
-# GEN: int32_t take(trust::TIterator<int32_t> it)
+# GEN: int32_t take(trust::IteratorCore<int32_t, trust::BidirectionalCapTag, trust::ForwardDirTag> it)

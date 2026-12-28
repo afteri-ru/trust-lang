@@ -14,7 +14,7 @@ trust_component(semantic
         core/reflect/reflect_value.cpp core/reflect/reflect_diag.cpp core/reflect/reflect_member.cpp
         decl/decl_analyzer.cpp decl/var_decl_analyzer.cpp decl/func_decl_analyzer.cpp
         decl/exported_signature_check.cpp decl/type_completeness.cpp decl/func_signature_check.cpp
-        decl/attr_applicability.cpp
+        decl/attr_applicability.cpp decl/static_view_check.cpp
         decl/destructure_analyzer.cpp decl/type_decl_analyzer.cpp decl/class_decl_analyzer.cpp
         decl/record_decl_analyzer.cpp decl/type_declaration.cpp decl/enum_decl_analyzer.cpp decl/variant_decl_analyzer.cpp
         ref/definite_assignment.cpp ref/stack_check_infer.cpp ref/nativeref.cpp

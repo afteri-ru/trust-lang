@@ -3,14 +3,15 @@
 # NO_WARN-NOT: index-unchecked
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 
-# Печать view-типов: StrSpan -> текст, ByteSpan -> hex, SeqView -> список элементов.
+# Печать view-типов: std::string_view -> текст, std::span<Byte> -> hex, std::span<Elem> -> список элементов.
 # Невладеющие view печатаются единым входом `trust::printArg` (не C++-ошибка formatter).
-\std();
+\\std();
 
 @main(): Int32 := {
-    s: StrChar := "hi";
-    sp := strSpanOf(s);
+    s: std::string := "hi";
+    sp : std::string_view := :std::string_view(s);
     @print("str={}\n", sp);
+    sp = _;
 
     bs := byteSpanOf(s.data(), s.size());
     @print("byte={}\n", bs);

@@ -1,8 +1,21 @@
 \\stdcpp\format;
-# Модуль имени C++-заголовка `<format>` (C++20): `std::format` (вариативная нативная функция).
-# Требование стандарта — C++20 (декларативно, проверяется на сайте вызова).
+# Модуль имени C++-заголовка `<format>` (C++20): `std::format` (вариативная нативная функция) и
+# `std::format_error` (исключение ошибки форматирования). Под C++11..17 этих std-сущностей нет —
+# тот же TypeId связывается с trust-реализацией `trust::format`/`trust::FormatError`
+# (companion `@stdlib/builtin/format.hpp`): поля `{}`/`{N}`; спецификатор формата — fail-closed.
 \\stdcpp\string();
-@[include("<format>", "c++20")@]
+\\stdcpp\stdexcept();
+@[include("@stdlib/builtin/format.hpp")@]
 std:: {
-    format(fmt: StrChar, ...): std::string := %std::format ...;
+    format(fmt: std::string, ...): std::string := @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_,
+        "c++11", ``%trust::format``,
+        "c++14", ``%trust::format``,
+        "c++17", ``%trust::format``,
+        _, ``%std::format``) ...;
+    format_error ::- @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_,
+        "c++11", ``%trust::FormatError``,
+        "c++14", ``%trust::FormatError``,
+        "c++17", ``%trust::FormatError``,
+        _, ``%std::format_error``), :std::runtime_error {
+    };
 };

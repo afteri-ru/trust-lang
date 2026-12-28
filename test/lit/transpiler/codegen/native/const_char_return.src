@@ -4,7 +4,7 @@
 # `@[reftype("ptr")@] Char^` в типе возврата нативной функции выражает `const char*`.
 #
 
-\std();
+\\std();
 @[include("<legacy.hpp>")@]
 legacy_name(): @[reftype("ptr")@] Char^ := %legacy_name...;
 @main(): Int32 := {

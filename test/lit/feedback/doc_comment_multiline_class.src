@@ -2,7 +2,7 @@
 # RUN: %compile-only '%trust -q -c %s -o %t.o > %t.c.log 2>&1'
 #
 # Обратная связь (issue 02): многострочный ведущий doc-комментарий `##` в теле класса.
-\std();
+\\std();
 
 Box ::= :Class {
   ## line one

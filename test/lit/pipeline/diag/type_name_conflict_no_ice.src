@@ -9,8 +9,8 @@
 # Сценарий: forward-тип в одном модуле, определение в другом, ссылка из третьего.
 
 //--- case.src
-\std();
-\d();
+\\std();
+\\d();
 @main():Int32 := {
     x : &*Holder := Holder();
     @print("{}\n", (*x).val);
@@ -18,24 +18,24 @@
 };
 
 //--- b.src
-\b;
-\std();
+\\b;
+\\std();
 
 Thing ::= :Class ...;
 Holder ::= :Class{ val: Int32 := 7; t : @[reftype("weak")@] Thing := _; };
 
 //--- c.src
-\c;
-\std();
-\b();
+\\c;
+\\std();
+\\b();
 
 :Thing ::= :Class{ val: Int32 := 42; };
 
 //--- d.src
-\d;
-\std();
-\b();
-\c();
+\\d;
+\\std();
+\\b();
+\\c();
 
 :Holder ::= :Class{ val: Int32 := 9; t : @[reftype("weak")@] Thing := _; };
 

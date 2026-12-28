@@ -5,7 +5,7 @@
 # (канон адресации — `Type::name`); с `=error` это ошибка компиляции.
 #
 
-\std();
+\\std();
 C ::= :Class{ @::count: Int32 := 1; };
 @main(): Int32 := {
     $v : Int32 := C.count;

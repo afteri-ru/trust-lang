@@ -94,6 +94,6 @@ TEST_F(TrustedCppTest, SyncWeakCovariantUpcastAndUpgrade) {
     EXPECT_FALSE(wb.has_value());
     EXPECT_FALSE(wb2.has_value());
     EXPECT_FALSE(weak_upgrade(wb).has_value());
-    EXPECT_THROW((void)lock(wb), trust::Error);
-    EXPECT_THROW((void)lock_const(wb), trust::Error);
+    EXPECT_THROW((void)lock(wb), std::runtime_error);
+    EXPECT_THROW((void)lock_const(wb), std::runtime_error);
 }

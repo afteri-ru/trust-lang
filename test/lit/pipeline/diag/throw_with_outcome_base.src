@@ -2,12 +2,13 @@
 # RUN: %not grep -q "is not an exception" %t.cpp
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 #
-# Типизированный путь: класс-ошибка ЯВНО объявляет родителя `:Error` (статическая
+# Типизированный путь: класс-ошибка ЯВНО объявляет родителя `:std::exception` (статическая
 # типизация по объявленной иерархии, без вывода) → `throw` бросает его КАК ЕСТЬ (dynamic type
 # сохраняется), `catch(e:MyErr)` ловит конкретный тип; диагностики -Wthrow-not-exception НЕТ.
-\std();
+\\stdcpp\stdexcept();
+\\std();
 
-MyErr ::= :Error {
+MyErr ::= :std::exception {
     code: Int32 := 0;
     MyErr(c: Int32) := { code = c; };
 };
@@ -26,7 +27,7 @@ f(): Int32 := {
     return 0;
 };
 
-# GEN: struct MyErr : public trust::Error
+# GEN: struct MyErr : public std::exception
 # GEN: throw MyErr(
 # CHECK: caught 42
 

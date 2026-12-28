@@ -7,12 +7,12 @@
 //     для record — сгенерированная кодогеном функция в namespace записи); C++-ИМЯ типа при этом
 //     не участвует, поэтому печать работает и для вложенного типа шаблон-владельца (`Box<T>::Type`),
 //     для которого `std::formatter`-специализация невыразима.
-//   - КОНТЕЙНЕР (std::array/std::vector/std::optional) и VIEW-тип (trust::Span/SeqView) рендерят
-//     элементы/буфер ТЕМ ЖЕ единым входом (рекурсивно) и отдают строку: StrSpan — как текст,
-//     ByteSpan — как hex-дамп, SeqView — как список `[…]`.
-//     (рекурсивно) и отдаёт строку — НЕ полагается на нативный range-форматтер, который требует
-//     `std::formatter<элемент>` (для языкового элемента его нет).
-//   - Прочие типы (скаляры, строки, нативные рантайм-типы: Str/Tensor/BigInteger/Rational/Range/
+//   - КОНТЕЙНЕР (std::array/std::vector/std::optional) и VIEW-тип (`std::span`) рендерят
+//     элементы/буфер ТЕМ ЖЕ единым входом (рекурсивно) и отдают строку — НЕ полагается на нативный
+//     range-форматтер, который требует `std::formatter<элемент>` (для языкового элемента его нет):
+//     `std::span<Byte>` — как hex-дамп, прочие `std::span<Elem>` — как список `[…]`;
+//     `std::string_view` печатается штатным `std::formatter`.
+//   - Прочие типы (скаляры, строки, нативные рантайм-типы: std::string/Tensor/BigInteger/Rational/Range/
 //     Dict/Any/Nominal) НЕ изменяются и форматируются своим существующим std::formatter.
 //
 // Один владелец факта «как печатать языковой тип» — ADL-точка `printData` ([fact.owner]); per-type
@@ -20,20 +20,23 @@
 
 #pragma once
 
+#if __cplusplus >= 202002L
 #include <array>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
+#include <type_traits>
 #include <vector>
 
+#include "trust/format_support.hpp"
 #include "trust/span.hpp"
 
 // Печать языковых типов использует `concepts`/`std::format` (C++20) — заголовок целиком
 // включается только при доступности стандарта.
-#if __cplusplus >= 202002L
 namespace trust {
 
 namespace detail {
@@ -42,7 +45,7 @@ namespace detail {
 /// (строка). Имя находится ТОЛЬКО по ADL: для enum/variant — hidden friend рантайм-базиса
 /// (trust::Enum/trust::Variant, trust/enum.hpp, trust/variant.hpp), для record — сгенерированная
 /// кодогеном функция в namespace записи. C++-имя типа в контракте НЕ участвует (работает и для
-/// вложенного типа шаблон-владельца). Нативные типы (Str/Tensor/... ) `printData` НЕ объявляют.
+/// вложенного типа шаблон-владельца). Нативные типы (строка/Tensor/... ) `printData` НЕ объявляют.
 template <class T>
 concept HasPrintData = requires(const T& value) {
     { printData(value) } -> std::convertible_to<std::string>;
@@ -71,6 +74,13 @@ template <class T>
 template <class T>
 [[nodiscard]] const T& printArg(const T& value) noexcept {
     return value;
+}
+
+/// Строковое значение любого семейства (`std::basic_string<Elem, Traits, Alloc>`): обёртка печати
+/// `StringPrint` — текст перекодируется в кодировку контекста `std::format` (char/wchar_t).
+template <class Elem, class Traits, class Alloc>
+[[nodiscard]] detail::StringPrint<std::basic_string<Elem, Traits, Alloc>> printArg(const std::basic_string<Elem, Traits, Alloc>& value) noexcept {
+    return detail::StringPrint<std::basic_string<Elem, Traits, Alloc>>{value};
 }
 
 // Контейнеры: элементы рендерятся тем же единым входом (рекурсия), результат — строка.
@@ -110,10 +120,22 @@ template <class Elem>
     return detail::stringify(*value);
 }
 
-// View-типы (Span/SeqView): невладеющий буфер печатается тем же единым входом.
+// View-тип `std::span<Elem>` (C++-ABI `std::span<const Elem>`): buf печатается единым входом;
+// байтовый `std::span<Byte>` — hex-дамп.
 
 template <class Elem>
-[[nodiscard]] std::string printArg(const TSeqView<Elem>& value) {
+[[nodiscard]] std::string printArg(const std::span<Elem>& value) {
+    if constexpr (std::is_same_v<std::remove_const_t<Elem>, std::uint8_t>) {
+        static constexpr char kHexDigits[] = "0123456789abcdef";
+        std::string out = "0x";
+        out.reserve(2 + value.size() * 2);
+        for (std::size_t i = 0; i < value.size(); ++i) {
+            const std::uint8_t byte = static_cast<std::uint8_t>(value[i]);
+            out.push_back(kHexDigits[(byte >> 4) & 0x0FU]);
+            out.push_back(kHexDigits[byte & 0x0FU]);
+        }
+        return out;
+    }
     std::string out = "[";
     for (std::size_t i = 0; i < value.size(); ++i) {
         if (i != 0) {
@@ -122,24 +144,6 @@ template <class Elem>
         out += detail::stringify(value[i]);
     }
     out += "]";
-    return out;
-}
-
-/// StrSpan (`Span<char>`) — невладеющий текст печатается как строка (копия в результат).
-[[nodiscard]] inline std::string printArg(const Span<char>& value) {
-    return std::string(value.data(), value.size());
-}
-
-/// ByteSpan (`Span<std::uint8_t>`) — hex-дамп байтов (репрезентация без интерпретации как текста).
-[[nodiscard]] inline std::string printArg(const Span<std::uint8_t>& value) {
-    static constexpr char kHexDigits[] = "0123456789abcdef";
-    std::string out = "0x";
-    out.reserve(2 + value.size() * 2);
-    for (std::size_t i = 0; i < value.size(); ++i) {
-        const std::uint8_t byte = value[i];
-        out.push_back(kHexDigits[(byte >> 4) & 0x0FU]);
-        out.push_back(kHexDigits[byte & 0x0FU]);
-    }
     return out;
 }
 
@@ -158,6 +162,26 @@ std::string stringify(const T& value) {
 }
 
 } // namespace detail
+
+} // namespace trust
+
+#else // C++11..17: минимальный fallback (печать «как есть»; текстовую форму даёт trust::format)
+
+#include <string>
+
+#include "stdlib/builtin/format.hpp"
+
+namespace trust {
+
+template <class T>
+const T& printArg(const T& value) noexcept {
+    return value;
+}
+
+template <class T>
+std::string printText(const T& value) {
+    return format_detail::toText(value);
+}
 
 } // namespace trust
 

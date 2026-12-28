@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/emit
 > role: persistent-memory
-> last_reviewed: 2026-12-27
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -20,13 +20,13 @@
 
 ## Facts and invariants
 
-- **⚠ Литерал строки — префикс из СЕМЕЙСТВА (Kind), а `'…'` — из C++-типа `TChar`:** `StrChar`→`"…"`,
-  `StrChar8`→`u8"…"`, `StrChar16`→`u"…"`, `StrChar32`→`U"…"`, `StrWChar`→`L"…"`; `StrTChar` (`'…'`)
+- **⚠ Литерал строки — префикс из СЕМЕЙСТВА (Kind), а `'…'` — из C++-типа `TChar`:** `std::string`→`"…"`,
+  `std::u8string`→`u8"…"`, `std::u16string`→`u"…"`, `std::u32string`→`U"…"`, `std::wstring`→`L"…"`; `std::basic_string<TChar>` (`'…'`)
   берёт префикс у ЦЕЛЕВОГО C++-типа `TChar` (`wchar_t→L`, `char16_t→u`, `char32_t→U`) через
   `TargetContract`; иной C++-тип `TChar` отвергает `semantic/verify/provider_check` (контракт провайдера).
-  Формат-вызов (`"…"(args)` → `std::format`) допустим ТОЛЬКО на `StrChar`/`StrWChar`.
+  Формат-вызов (`"…"(args)` → `std::format`) допустим ТОЛЬКО на `std::string`/`std::wstring`.
 - **⚠ Строковые операторы `+`/`*`/`*=` — `ExprEmitter::emitStringBinary`:** `+` → `(lhs + rhs)` (C++
-  `operator+` класса Str), `*`/`*=` → рантайм-примитив `trust::str_repeat`. Строковые ЛИТЕРАЛЫ
+  `operator+` строки), `*`/`*=` → рантайм-примитив `trust::str_repeat`. Строковые ЛИТЕРАЛЫ
   оборачиваются в свой C++-тип (`emitTypeName`), иначе `"-" + "-"` — арифметика указателей, а
   `str_repeat("-", n)` — вывод `char[N]` (шаблонный примитив не принимает литерал-массив).
 - **⚠ `if constexpr` — по атрибуту `@[comptime@]`:** `StmtEmitter::generateIfToFile` печатает
@@ -100,7 +100,7 @@
 - **⚠ Переполнение (`-foverflow-check`, default ON):** классификацию решает СЕМАНТИКА
   (`Binary::m_overflowCheck`), кодоген читает и комбинирует с флагом. `+ - *` → лямбда с
   `__builtin_*_overflow`; `+= -= *=` → ternary-присваивание (без временных). Диапазон — тип ПРИЁМНИКА.
-  Реакция — `throw trust::Error(std::string(...))` (шаблонный ctor теряет литеральное сообщение),
+  Реакция — `throw std::overflow_error(...)` (сообщение несёт `formatMessage`),
   сообщение несёт `basename:line:`.
 - **⚠ trap (диапазоны раскрытия макросов):** при МНОГОСТРОЧНОМ макросе call_range — ТОЛЬКО первому и
   последнему токенам, промежуточные invalid (НЕ в source-map), включая реальные аргументы (тело может
@@ -211,7 +211,7 @@
   `(Base).field` — невалидный C++). Вне метода — диагностика семантики (`SemanticBaseQualifiedFieldOutsideMember`);
   `member_emit::visit_MemberAccess`.
 - **⚠ `@[comptime@]` на НЕ-constexpr-конструируемом типе (строка/нативный класс) — fail-closed диагностика семантики:**
-  `trust::TString` (и нативные типы) не constexpr-конструируемы, поэтому `@[comptime@]`-строка невыразима ни
+  `std::basic_string` (и нативные типы) не constexpr-конструируемы, поэтому `@[comptime@]`-строка невыразима ни
   как `constexpr`, ни как `constinit`; диагностику выдаёт `representation_checks` (`SemanticComptimeStringConst`),
   кодоген не эмитит вторую проверку.
 - **Record-типы — единый `emitRecordDecl`:** Struct vs Class код НЕ различает; `static_assert` тривиальности —
@@ -285,7 +285,7 @@
   **⚠ `[]` — ЕДИНАЯ эмиссия `emitSubscriptAccess` по форме привязки ([target.facts-owner]):** форма берётся из
   `MethodDelegates::subscriptFormOf` (member-method → `(obj).at(args)`, subscript → `(obj)[args]`,
   call → `(obj)(args)`); веток по виду контейнера нет. Пользовательский `operator[]` (без привязки)
-  → подписочная форма по умолчанию. Встроенные Array/Str привязаны к `at` (bounds-check).
+  → подписочная форма по умолчанию. Встроенные Array/строка привязаны к `at` (bounds-check).
   ⚠ Нативный тип с сырым `operator[]` (kSubscript, без `@[inbounds@]`) — предупреждение `-Windex-unchecked` (default on).
   Свободные операторы ЭКСПОРТИРУЮТСЯ в интерфейс модуля.
 - **Пользовательские `*`, `++`, `--`:** при user-типе эмитятся как `++obj`/`obj++` без `+= 1` и overflow;
@@ -368,9 +368,9 @@
   `emitCallArgValues` по факту `Callable::argumentLowering = kPrintFormatArgs` — arg0 формат-строка как есть;
   `contract_emit`;
   форматная строка не оборачивается). `printArg` (constrained-перегрузка по концепту `HasPrintData` = ADL
-  `printData(value)`) отдаёт текстовую форму языкового типа и проходит скаляры/нативные типы (Str/Tensor/
+  `printData(value)`) отдаёт текстовую форму языкового типа и проходит скаляры/нативные типы (строка/Tensor/
   BigInteger/Rational/Range/Outcome*/Dict/Any/Nominal) НЕИЗМЕННЫМИ — их печатает существующий `std::formatter`.
-  View-типы (`trust::Span<char>` — текст, `Span<uint8_t>` — hex, `SeqView<Elem>` — список) имеют свои
+  View-типы (`std::span<Byte>` — hex, прочие `std::span<Elem>` — список) имеют свои
   перегрузки `printArg` в том же заголовке (без `std::formatter` для view).
   `printData` языкового типа — ADL hidden friend рантайм-базиса (`trust::Enum`/`trust::Variant`): имя по
   `kMembers[ordinal]`/`kMemberNames[index()]`. C++-ИМЯ типа в печати НЕ участвует (снята зависимость от

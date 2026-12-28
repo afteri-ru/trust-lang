@@ -24,41 +24,41 @@ TEST(ModuleHeaderScan, NoHeaderWhenFirstSignificantCharIsNotBackslash) {
 }
 
 TEST(ModuleHeaderScan, HeaderEndsWithSemicolon) {
-    const ModuleHeaderScan h = scanModuleHeader("\\lib;");
+    const ModuleHeaderScan h = scanModuleHeader("\\\\lib;");
     ASSERT_TRUE(h.found);
     EXPECT_TRUE(h.error.empty());
-    EXPECT_EQ(h.header, "\\lib");
+    EXPECT_EQ(h.header, "\\\\lib");
     EXPECT_FALSE(h.hasInterface);
-    EXPECT_EQ(h.end, 5u);
+    EXPECT_EQ(h.end, 6u);
 }
 
 TEST(ModuleHeaderScan, HeaderWithInterfaceBlock) {
-    const std::string text = "\\lib { f(); };";
+    const std::string text = "\\\\lib { f(); };";
     const ModuleHeaderScan h = scanModuleHeader(text);
     ASSERT_TRUE(h.found);
     EXPECT_TRUE(h.error.empty());
-    EXPECT_EQ(h.header, "\\lib");
+    EXPECT_EQ(h.header, "\\\\lib");
     EXPECT_TRUE(h.hasInterface);
     EXPECT_EQ(h.interfaceBegin, text.find('{'));
 }
 
 TEST(ModuleHeaderScan, SkipsBomHashAndBlockComments) {
-    const ModuleHeaderScan bom = scanModuleHeader("\xEF\xBB\xBF\\lib;");
+    const ModuleHeaderScan bom = scanModuleHeader("\xEF\xBB\xBF\\\\lib;");
     ASSERT_TRUE(bom.found);
-    EXPECT_EQ(bom.header, "\\lib");
+    EXPECT_EQ(bom.header, "\\\\lib");
     EXPECT_EQ(bom.begin, 3u);
 
-    const ModuleHeaderScan hash = scanModuleHeader("# a comment\n\\lib;");
+    const ModuleHeaderScan hash = scanModuleHeader("# a comment\n\\\\lib;");
     ASSERT_TRUE(hash.found);
-    EXPECT_EQ(hash.header, "\\lib");
+    EXPECT_EQ(hash.header, "\\\\lib");
 
-    const ModuleHeaderScan shebang = scanModuleHeader("#!/usr/bin/env trustc\n\\lib;");
+    const ModuleHeaderScan shebang = scanModuleHeader("#!/usr/bin/env trustc\n\\\\lib;");
     ASSERT_TRUE(shebang.found);
-    EXPECT_EQ(shebang.header, "\\lib");
+    EXPECT_EQ(shebang.header, "\\\\lib");
 
-    const ModuleHeaderScan block = scanModuleHeader("/* c */ \\lib;");
+    const ModuleHeaderScan block = scanModuleHeader("/* c */ \\\\lib;");
     ASSERT_TRUE(block.found);
-    EXPECT_EQ(block.header, "\\lib");
+    EXPECT_EQ(block.header, "\\\\lib");
 }
 
 TEST(ModuleHeaderScan, GroupAndPackagePaths) {
@@ -72,7 +72,7 @@ TEST(ModuleHeaderScan, GroupAndPackagePaths) {
 }
 
 TEST(ModuleHeaderScan, ParenMeansImportNotHeader) {
-    const ModuleHeaderScan h = scanModuleHeader("\\lib();");
+    const ModuleHeaderScan h = scanModuleHeader("\\\\lib();");
     EXPECT_FALSE(h.found);
     EXPECT_TRUE(h.error.empty());
 }
@@ -86,18 +86,18 @@ TEST(ModuleHeaderScan, MissingSemicolonIsDiagnosed) {
 }
 
 TEST(ModuleHeaderScan, UnterminatedHeaderIsDiagnosed) {
-    const ModuleHeaderScan h = scanModuleHeader("\\lib");
+    const ModuleHeaderScan h = scanModuleHeader("\\\\lib");
     ASSERT_TRUE(h.found);
-    EXPECT_EQ(h.header, "\\lib");
+    EXPECT_EQ(h.header, "\\\\lib");
     EXPECT_EQ(h.error, "unterminated module header");
 }
 
 TEST(ModuleHeaderMask, ReplacesPathKeepsNewlines) {
-    std::string source = "\\lib { \n f(); \n};";
+    std::string source = "\\\\lib { \n f(); \n};";
     const std::size_t newlines = static_cast<std::size_t>(std::count(source.begin(), source.end(), '\n'));
     maskModuleHeader(source);
     EXPECT_EQ(static_cast<std::size_t>(std::count(source.begin(), source.end(), '\n')), newlines);
-    EXPECT_EQ(source, "     { \n f(); \n};");
+    EXPECT_EQ(source, "      { \n f(); \n};");
 }
 
 } // namespace

@@ -1,0 +1,26 @@
+\\stdcpp\ratio;
+# Модуль имени C++-заголовка `<ratio>` (C++11): шаблон-класс `std::ratio<Num, Den>` (value-NTTP)
+# и SI-пределы `std::kilo`/`milli`/… Credo: полный C++ ABI, канонические std-имена.
+@[include("<ratio>")@]
+std:: {
+    <Num:Int64, Den:Int64> ratio ::- %std::ratio<Num, Den> {
+        @::num: Int64 := ...;
+        @::den: Int64 := ...;
+    };
+};
+
+# [naming.generic-vs-concrete]: SI-пределы — ВТОРЫЕ ИМЕНА инстансов `std::ratio` (тот же TypeId).
+:atto ::- :std::ratio<1, 1000000000000000000>;
+:femto ::- :std::ratio<1, 1000000000000000>;
+:pico ::- :std::ratio<1, 1000000000000>;
+:nano ::- :std::ratio<1, 1000000000>;
+:micro ::- :std::ratio<1, 1000000>;
+:milli ::- :std::ratio<1, 1000>;
+:centi ::- :std::ratio<1, 100>;
+:deci ::- :std::ratio<1, 10>;
+:deca ::- :std::ratio<10, 1>;
+:hecto ::- :std::ratio<100, 1>;
+:kilo ::- :std::ratio<1000, 1>;
+:mega ::- :std::ratio<1000000, 1>;
+:giga ::- :std::ratio<1000000000, 1>;
+:tera ::- :std::ratio<1000000000000, 1>;

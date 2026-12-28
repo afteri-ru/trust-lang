@@ -2,7 +2,7 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out && %FileCheck %s <%t.out'
 
 # L2 e2e: функциональный тип параметра + передача лямбды + вызов значения.
-\std();
+\\std();
 apply(f :Function<:Int32, :Int32>, x : Int32) : Int32 := {
     return f(x);
 };

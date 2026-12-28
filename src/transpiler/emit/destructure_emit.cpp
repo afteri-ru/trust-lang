@@ -39,7 +39,7 @@ std::string targetDeclAttrs(CppEmitContext& ectx, const DestructureDecl& node, c
 
 void StmtEmitter::visit_DestructureDecl(const DestructureDecl& n) {
     // `t1, ..., tN := [... ]source;` - деструктуризация. Spread (`... source`) - коллекция (Dict,
-    // pop_front + «остаток»); без `...` - кортеж (trust::get). `_` - skip (потребляется, не связывается).
+    // pop_front + «остаток»); без `...` - кортеж (std::get). `_` - skip (потребляется, не связывается).
     if (n.m_targets.empty() || !n.m_source) {
         // Семантика всегда заполняет цели и источник; пустой узел - инвариантное нарушение.
         // Вместо тихого no-op (AGENTS rule 5 «no silent fallback») - явная диагностика.
@@ -50,7 +50,7 @@ void StmtEmitter::visit_DestructureDecl(const DestructureDecl& n) {
     // mapStart/mapStop), поэтому собственный маппинг здесь обязателен: иначе оператор раскрытия
     // словаря/кортежа не имел бы записи в source map и не мапился бы на выходной .cppt. Весь
     // диапазон оператора `t1, ..., tN := [... ]source;` покрывает все эмитируемые строки
-    // (temp-источник + runtime-guard + pop_front'ы / trust::get + rest) - как у ControlFlowStmt.
+    // (temp-источник + runtime-guard + pop_front'ы / std::get + rest) - как у ControlFlowStmt.
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
     if (n.m_isSpread) {
         emitDestructureDict(n);
@@ -116,13 +116,13 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
                       std::to_string(nloc.line) + ", \"destructuring: not enough elements in source\");\n");
     }
     // Цели-элементы (НЕ rest): pop_front. Вне цикла - per-element тип элемента (any_cast<T>, где T -
-    // runtime-тип: Int8..Int64 → int64_t, Float → double, Bool, StrChar...). ВНУТРИ цикла тип расширен
+    // runtime-тип: Int8..Int64 → int64_t, Float → double, Bool, std::string...). ВНУТРИ цикла тип расширяется
     // до максимального (Integer/Double); гетерогенность (bool+int) обрабатывается runtime-конвертерами
     // (anyToInt64/anyToDouble/anyToString), а не строгим any_cast. Any → std::any.
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
     const TypeId i64C = reg.store().desugaredTypeId(reg.getType(type::Int64));
     const TypeId dblC = reg.store().desugaredTypeId(reg.getType(type::Double));
-    const TypeId scC = reg.store().desugaredTypeId(reg.getType(type::StrChar));
+    const TypeId scC = reg.store().desugaredTypeId(reg.getType(type::String));
     for (const DestructureDecl::Target& target : n.m_targets) {
         auto* t = target.name.get();
         if (target.isRest) {
@@ -153,7 +153,7 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
         const auto tname = m_driver.m_names.emitTypeName(declared);
         if (!tname || tname->empty()) {
             // Тип цели уже резолвлен семантикой (naturalRuntimeType возвращает только типы с
-            // C++-именем: Int64/Double/Bool/StrChar/StrWChar/Any); сбой emitTypeName - инвариантное
+            // C++-именем: Int64/Double/Bool/std::string/std::wstring/Any); сбой emitTypeName - инвариантное
             // нарушение. Не тихий fallback на std::any (AGENTS rule 5) - явная диагностика.
             FAULT("unable to emit C++ type for destructuring target '{}'", cppName);
             return;
@@ -189,7 +189,7 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
 }
 
 void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
-    m_driver.m_includes.recordRequiredInclude("@trust/tuple.hpp");
+    m_driver.m_includes.recordRequiredInclude("#include <tuple>");
     const std::string ind = m_ectx.m_output.indentPrefix();
     // Арность источника-кортежа (для rest): семантика сохранила её на узле (скоуп-стек
     // к моменту кодогенерации сброшен, локальные символы недоступны). Запасной путь - литерал.
@@ -202,7 +202,7 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
     }
     size_t idx = 0;
     bool first = true;
-    // Цели-элементы: trust::get<N> (bind или skip `_`).
+    // Цели-элементы: std::get<N> (bind или skip `_`).
     for (const DestructureDecl::Target& target : n.m_targets) {
         auto* t = target.name.get();
         if (!t || t->kind() != ParserToken::Kind::Ident) {
@@ -238,12 +238,12 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
             }
             prefix = declAttrs + *tname + " ";
         }
-        m_ectx.append(prefix + utils::cppDeclName(requiredText(*t)) + " = trust::get<" + std::to_string(idx) + ">(");
+        m_ectx.append(prefix + utils::cppDeclName(requiredText(*t)) + " = std::get<" + std::to_string(idx) + ">(");
         m_driver.emitExpr(n.m_source.get());
         m_ectx.append(");\n");
         ++idx;
     }
-    // Именованный rest (`rest...`): остаток как trust::makeTuple оставшихся элементов (trust::get<k>).
+    // Именованный rest (`rest...`): остаток как std::make_tuple оставшихся элементов (std::get<k>).
     // `_...` (отброс остатка) - ничего не генерируем.
     for (const DestructureDecl::Target& target : n.m_targets) {
         auto* t = target.name.get();
@@ -260,7 +260,7 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
         const std::string declAttrs = targetDeclAttrs(m_ectx, n, target);
         std::string restPrefix;
         if (!n.m_isAssign) {
-            // Конкретный тип rest-кортежа выведен семантикой (trust::Tuple<Elem...>); `auto` здесь
+            // Конкретный тип rest-кортежа выведен семантикой (std::tuple<Elem...>); `auto` здесь
             // был бы silent fallback.
             if (target.anyCastType == INVALID_TYPE_ID) {
                 FAULT("internal: rest target '{}' has no resolved tuple type", requiredText(*t));
@@ -273,12 +273,12 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
             }
             restPrefix = declAttrs + *tname + " ";
         }
-        m_ectx.append(restPrefix + utils::cppDeclName(requiredText(*t)) + " = trust::makeTuple(");
+        m_ectx.append(restPrefix + utils::cppDeclName(requiredText(*t)) + " = std::make_tuple(");
         for (size_t k = idx; k < elemCount; ++k) {
             if (k != idx) {
                 m_ectx.append(", ");
             }
-            m_ectx.append("trust::get<" + std::to_string(k) + ">(");
+            m_ectx.append("std::get<" + std::to_string(k) + ">(");
             m_driver.emitExpr(n.m_source.get());
             m_ectx.append(")");
         }

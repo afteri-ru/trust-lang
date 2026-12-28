@@ -76,6 +76,20 @@ constexpr RefAxis refAxisOf(QualType state) noexcept {
     return hasPointeeConstFlag(getTypeKind(id)) || (ref.has_value() && isViewRefKind(*ref) && state.isConst());
 }
 
+/// Низкоуровневый const ЗНАЧЕНИЯ (`const T` как identity, не qualifier): бит 26 на не-ссылочном
+/// типе. Единственный потребитель — типовой АРГУМЕНТ шаблона (`std::span<const T>`,
+/// `std::pair<const K, V>`): в C++ `const T` и `T` — разные инстансы шаблона. В позициях
+/// значения низкоуровневый const затухает (decay), как в C++.
+[[nodiscard]] constexpr bool isLowConstValueType(TypeId id) noexcept {
+    return id != INVALID_TYPE_ID && !typeRefOf(id).has_value() && hasPointeeConstFlag(getTypeKind(id));
+}
+[[nodiscard]] constexpr TypeId withLowConst(TypeId id) noexcept {
+    return TypeId::fromParts(setPointeeConstFlag(getTypeKind(id)), getRegistryIndex(id));
+}
+[[nodiscard]] constexpr TypeId withoutLowConst(TypeId id) noexcept {
+    return TypeId::fromParts(clearPointeeConstFlag(getTypeKind(id)), getRegistryIndex(id));
+}
+
 /// Единственный предикат «тип несёт ссылочный вид» (fast-path бит или составной RefTypeData):
 /// вид ссылки читается из TypeKind, поэтому покрывает оба представления. Алиас наследует RefType
 /// базы, канонизация не требуется. INVALID → false.

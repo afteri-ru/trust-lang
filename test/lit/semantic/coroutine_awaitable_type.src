@@ -2,7 +2,7 @@
 #
 # `@[awaitable@]`-класс допустим как операнд `co_await`; результат — Void, операнд НЕ перемещается
 # (std::move применяется только к frame-типам, которые awaitable лишь как rvalue).
-\std();
+\\std();
 
 @[awaitable@]
 Locker ::- %trust::Locker { };

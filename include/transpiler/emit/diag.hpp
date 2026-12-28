@@ -37,7 +37,7 @@ TRUST_DIAG_SET(trust::transpiler, DiagId, TRANSPILER_DIAG_LIST)
 #define TRANSPILER_FLAG_LIST(M)                                                                                                                   \
     M(Comments, diag::flag_id::kComments, "", DiagGroup::Codegen, "Emit documentation comments in the generated C++")                             \
     M(OverflowCheck, diag::flag_id::kOverflowCheck, "", DiagGroup::Codegen,                                                                       \
-      "Detect signed integer overflow in arithmetic (+,-,*,+=,-=,*=) and throw std::runtime_error")                                               \
+      "Detect signed integer overflow in arithmetic (+,-,*,+=,-=,*=) and throw std::overflow_error")                                              \
     M(MacroIsolation, diag::flag_id::kMacroIsolation, "", DiagGroup::Codegen,                                                                     \
       "Isolate generated C++ from C/C++ macros of @[include] headers (push_macro/#undef); disable to let include macros apply to generated code") \
     TRANSPILER_W_FLAG_LIST(M)

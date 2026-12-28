@@ -3,9 +3,9 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s --check-prefix=OUT <%t.out'
 #
 # Обратная связь (issue 14): нативный `std::string` из `stdcpp` сравнивается со строковым
-# литералом/`StrChar` и дополняется (`==`, `!=`, `<`, `+=`) через явные overload'ы в модуле
-# `\\stdcpp\\string()` (без глобальной неявной конверсии семейств строк).
-\std();
+# литералом/`std::string` и дополняется (`==`, `!=`, `<`, `+=`) через явные overload'ы в модуле
+# `\\stdcpp\string()` (без глобальной неявной конверсии семейств строк).
+\\std();
 \\stdcpp\string();
 empty(s: std::string): Bool := {
   return s == "";
@@ -19,5 +19,5 @@ empty(s: std::string): Bool := {
   @print("{} {}\n", ok, y);
   return 0;
 };
-# GEN: static_cast<const std::string&>(s) ==
+# GEN: return (s == "");
 # OUT: true abc!?

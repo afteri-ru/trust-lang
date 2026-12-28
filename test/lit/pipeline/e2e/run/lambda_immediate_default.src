@@ -2,7 +2,7 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out && %FileCheck %s <%t.out'
 
 # Немедленный inline-вызов использует default-значение лямбды.
-\std();
+\\std();
 @main() := {
     y := ( [](x : Int32 = 7) : Int32 { return x; } )();
     @print("{}\n", y);

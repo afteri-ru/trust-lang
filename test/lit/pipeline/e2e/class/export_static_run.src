@@ -6,7 +6,7 @@
 # Экспортированный статический `const` value-тип (`@[export("Owner::MEMBER")@]`, P2-3):
 # символ реально определён и слинкован; значение доступно как `Point.ORIGIN`.
 
-\std();
+\\std();
 
 Point ::= :Class {
     @[export("Point::ORIGIN")@]

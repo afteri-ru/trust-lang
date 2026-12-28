@@ -4,7 +4,7 @@
 # BUG-01: инициализация/возврат `shared<Base>` из ЗНАЧЕНИЯ наследника не срезает динамический тип.
 # Единая фабрика `trust::ref_from_value<Owner>` конструирует фактический (производный) тип; слайсинга
 # для подтипа нет.
-\std();
+\\std();
 ASTNode ::= :Class{
     @[virtual@] kind(): Int32 := { return 0; };
     @[virtual@] clone(): @[reftype("shared")@] ASTNode := { return ASTNode(); };

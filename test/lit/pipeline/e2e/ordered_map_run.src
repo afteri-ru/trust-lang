@@ -3,10 +3,10 @@
 
 # P-007/I-015: `OrderedMap<K,V>` — владеющий контейнер, СОХРАНЯЮЩИЙ порядок вставки; `sort_keys()`
 # даёт сортированный обход. Ключ — строка/целое (std::hash/operator==).
-\std();
+\\std();
 
 @main(): Int32 := {
-    m: OrderedMap<StrChar,Int32> := :OrderedMap<StrChar,Int32>();
+    m: OrderedMap<std::string,Int32> := :OrderedMap<std::string,Int32>();
     m.put("b", 2);
     m.put("a", 1);
     m.put("c", 3);

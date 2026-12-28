@@ -46,10 +46,15 @@ TEST(StdlibPackage, PreludeFilesAreReadableWithoutExtraction) {
     EXPECT_NE(iterator->find("Iterator"), std::string::npos);
     EXPECT_NE(iterator->find("@stdlib/iterator.hpp"), std::string::npos);
 
-    const auto strings = readResourcePackageEntry("stdlib", "builtin/string.src");
+    const auto strings = readResourcePackageEntry("stdlib", "stdcpp/string.src");
     ASSERT_TRUE(strings.has_value());
-    EXPECT_NE(strings->find("<Elem:Chars, Alloc = :allocator<:Elem>> Str = %trust::TString<Elem, Alloc>"), std::string::npos);
+    EXPECT_NE(strings->find(
+                  "<CharT:Chars, Traits = :std::char_traits<:CharT>, Alloc = :std::allocator<:CharT>> basic_string = %std::basic_string<CharT, Traits, Alloc>"),
+              std::string::npos);
     EXPECT_NE(strings->find("Chars ::= :Char + :Char8"), std::string::npos);
+    const auto memory = readResourcePackageEntry("stdlib", "stdcpp/memory.src");
+    ASSERT_TRUE(memory.has_value());
+    EXPECT_NE(memory->find("std::allocator"), std::string::npos);
 }
 
 TEST(StdlibPackage, MissingEntryIsAnError) {

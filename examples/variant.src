@@ -8,7 +8,7 @@
 #  - `select` uses static reflection: the enum member value by name (`_member_of_` + `_value_of_`),
 #    and in the default branch all enumerator names (`_enumerators_of_`).
 #
-\std();
+\\std();
 
 Level ::= (LOW=1, MID=2, HIGH=3,):Enum;
 @print("level={} count={}\n", Level.MID, Level.count());

@@ -1,8 +1,8 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# Core-тип Tensor: реализация — модуль tensor стандартной библиотеки (грузится \std()).
+# Core-тип Tensor: реализация — модуль tensor стандартной библиотеки (грузится \\std()).
 
-\std();
+\\std();
 
 m :Float32[2,2] := [1,2,3,4,];
 # CHECK: #include "stdlib/tensor.hpp"

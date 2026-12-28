@@ -17,10 +17,10 @@
   (ведущий документирующий, НЕ вложенный) и `/**< ... */` (хвостовой блочный, НЕ вложенный);
   несколько `/**<` допустимы в одной строке. `//` — целочисленное деление, не комментарий;
   отдельной хвостовой формы `/**<` без `*/` нет.
-- **Кавычки литералов:** `"…"` → StrChar, `u8"…"` → StrChar8, `u"…"` → StrChar16, `U"…"` → StrChar32,
-  `L"…"` → StrWChar (`TermID` STRWCHAR), `'…'` → StrTChar (`TermID` STRTCHAR, выбираемое семейство TChar);
-  raw-строки — тем же префиксом (`u8R"…"`, `uR"…"`, `UR"…"`, `LR"…"`), непрефиксные: `R"…"` — StrChar,
-  `R'…'` — StrTChar. **⚠ Тело raw-литерала нормализуется в escaped-spelling** (`rawBodyToEscapedSpelling`:
+- **Кавычки литералов:** `"…"` → std::string, `u8"…"` → std::u8string, `u"…"` → std::u16string, `U"…"` → std::u32string,
+  `L"…"` → std::wstring (`TermID` STRWCHAR), `'…'` → std::basic_string<TChar> (`TermID` STRTCHAR, выбираемое семейство TChar);
+  raw-строки — тем же префиксом (`u8R"…"`, `uR"…"`, `UR"…"`, `LR"…"`), непрефиксные: `R"…"` — std::string,
+  `R'…'` — std::basic_string<TChar>. **⚠ Тело raw-литерала нормализуется в escaped-spelling** (`rawBodyToEscapedSpelling`:
   backslash/quotes/переводы строк/управляющие → `\\`, `\"`, `\n`, `\r`, `\t`, octal): downstream-кодоген
   имеет ОДИН путь обычного C++-литерала, а raw-семантика (backslash — литеральный символ) сохраняется.
   **⚠ После closing delimiter raw-строки `m_current_pos` обязан учитывать `yyinput()`-потреблённые символы**

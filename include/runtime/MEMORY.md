@@ -2,7 +2,7 @@
 
 > scope: include/runtime
 > role: persistent-memory
-> last_reviewed: 2026-12-22
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -48,19 +48,19 @@
 
 - **⚠ `trust/sequence_access.hpp` — единый ПРОВЕРЯЕМЫЙ доступ по индексу:** правило границ — ОДИН
   `trust::checkedIndex(index, size)` (отрицательный — от конца, выход — `std::out_of_range`); его
-  используют `trust::seq_at(seq, i)` и view-типы `Span` (`StrSpan`/`ByteSpan`). `seq_at`-`constexpr`
-  (compile-time индексация из `@[comptime@]`); кодоген `[]` для built-in Array/Str эмитит его из привязки
+  используют `trust::seq_at(seq, i)` и view-типы (`std::span`; строковый — `std::string_view`). `seq_at`-`constexpr`
+  (compile-time индексация из `@[comptime@]`); кодоген `[]` для built-in Array/строка эмитит его из привязки
   `kFreeFunction` (рантайм-символ `kSeqAt`).
-- **⚠ `trust::TSeqView<Elem>` + `trust::seq_slice(seq, start, stop)` — view-срез Array/Str:**
+- **⚠ `trust::seq_slice(seq, start, stop)` + `std::span<const Elem>` — view-срез Array/строка:**
   представление (указатель+длина), НЕ владеет буфером (Rust `&v[a..b]`/Go `s[a:b]`). Срез `a[i..j]`
-  даёт тип `SeqView<Elem>` (TrustLang-обёртка над `trust::TSeqView`, генерируется кодогеном как
-  native-шаблон `builtin/sequence_view.src`), элемент — через `[]`/`seq_at`. Время жизни view НЕ
-  отслеживается `@[dependent@]` (документированное ограничение: как C++ `string_view`).
+  даёт тип `std::span<Elem^>` (C++-ABI `std::span<const Elem>`; C++20; `const Elem` — конст-аргумент шаблона),
+  элемент — через `[]`/`seq_at`; мутабельный `std::span<Elem>` строится явно и допускает запись.
+  Время жизни view НЕ отслеживается `@[dependent@]` (документированное ограничение: как C++ `string_view`).
 
 - **⚠ Печать языкового типа — ADL-точка `printData` (единый вход `trust::printArg`, `trust/print_arg.hpp`):**
   `printArg` (constrained-перегрузка по концепту `HasPrintData` = наличие ADL `printData(value)`) отдаёт
   текстовую форму языкового типа и проходит прочие типы НЕИЗМЕННО (их печатает существующий `std::formatter`).
-  Поэтому нативные типы (Str/Tensor/BigInteger/Rational/Range/Dict/Any/Nominal) НЕ должны объявлять
+  Поэтому нативные типы (строка/Tensor/BigInteger/Rational/Range/Dict/Any/Nominal) НЕ должны объявлять
   `printData` — иначе печать начнёт брать его вместо собственного форматтера. ЕДИНСТВЕННЫЕ ADL-поставщики —
   hidden friend базисов `trust::Enum`/`trust::Variant` (находится ТОЛЬКО по ADL через базовый класс, поэтому
   структура производного типа НЕ меняется; инстанцируется лениво): имя активного члена из состава типа
@@ -75,9 +75,9 @@
   `std::format` (единый владелец предиката печатаемости — система типов C++/формат; рукописного перечня нет).
 
 - **⚠ `trust/format_runtime.hpp` — рантайм-примитивы форматирования:** `formatPrintf(fmt, args...)` —
-  printf-семантика через `snprintf` с проверкой типов (несоответствие спецификатора/типа — `trust::Error`;
+  printf-семантика через `snprintf` с проверкой типов (несоответствие спецификатора/типа — `std::runtime_error`;
   избыток аргументов допустим; `%n` запрещён); `formatDynamic(fmt, args...)` (C++20) — динамическая
-  runtime-строка `std::format` (разбор индексов, `std::vformat`, несовместимый тип/индекс — `trust::Error`).
+  runtime-строка `std::format` (разбор индексов, `std::vformat`, несовместимый тип/индекс — `std::format_error`).
   Символы `kFormatPrintf`/`kFormatDynamic`: языковая идентичность (`RuntimeSymbolId`, `DeclId`) — в
   `analysis/builtin_catalog.hpp`, целевые C++-имя/заголовок — в `target/runtime_symbols.hpp`; заголовок
   подключается on-use. Целевая функция `std::format` — синтетическое объявление `CallableOverload`

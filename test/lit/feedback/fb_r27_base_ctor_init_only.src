@@ -9,12 +9,12 @@
 # Mem-initializer-list — часть ОПРЕДЕЛЕНИЯ: в `.hppt` объявление печатается без него, в `.cppt` —
 # у out-of-line определения. Невалидный `B(int32_t v) : A(v);` в заголовке недопустим.
 //--- root.src
-\std();
-\a();
+\\std();
+\\a();
 @main(): Int32 := { $b := B(3); @print("{}\n", getx($b)); return 0; };
 
 //--- a.src
-\a;
+\\a;
 A ::= :Class { x: Int32 := 0; A(v: Int32) := { self.x = v; }; };
 B ::= :A { B(v: Int32) := { :A(v); }; };
 getx(b: B): Int32 := { return b.x; };

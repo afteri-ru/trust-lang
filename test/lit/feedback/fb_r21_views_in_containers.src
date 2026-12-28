@@ -1,26 +1,26 @@
 # RUN: %not %trust -q --emit-cpp -Wdependent=error -Wdependent-escape=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R21: view-значения в литералах/контейнерах Vector/Array и через push_back отслеживаются
+# R21: view-значения в литералах/контейнерах std::vector/std::array и через push_back отслеживаются
 # (контроль на уровне типа элемента): побег от локального источника и мутация источника.
-\std();
-mkvec(): Vector<StrSpan> := {
-    s : StrChar := "abcdef";
-    xs : Vector<StrSpan> := [strSpanOf(s),];
+\\std();
+mkvec(): std::vector<std::string_view> := {
+    s : std::string := "abcdef";
+    xs : std::vector<std::string_view> := [:std::string_view(s),];
     return xs;
 };
-mkpush(): Vector<StrSpan> := {
-    s : StrChar := "abcdef";
-    xs : Vector<StrSpan> := [,];
-    xs.push_back(strSpanOf(s));
+mkpush(): std::vector<std::string_view> := {
+    s : std::string := "abcdef";
+    xs : std::vector<std::string_view> := [,];
+    xs.push_back(:std::string_view(s));
     return xs;
 };
-mka(): Array<StrSpan, 1> := {
-    s : StrChar := "abcdef";
-    v : Array<StrSpan, 1> := [strSpanOf(s),];
+mka(): std::array<std::string_view, 1> := {
+    s : std::string := "abcdef";
+    v : std::array<std::string_view, 1> := [:std::string_view(s),];
     return v;
 };
-mutate(s: StrChar): Int32 := {
-    xs : Vector<StrSpan> := [strSpanOf(s),];
+mutate(s: std::string): Int32 := {
+    xs : std::vector<std::string_view> := [:std::string_view(s),];
     s = "changed";
     return 0;
 };

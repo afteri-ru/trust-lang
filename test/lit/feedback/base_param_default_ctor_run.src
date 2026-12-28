@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 # DEF-2: база с конструктором, вызываемым с 0 аргументов (default-аргумент), конструируема —
 # наследник компилируется; предупреждения о base-qualified присваивании нет без такой формы.
-\std();
+\\std();
 A ::= :Class {
     a: Int32 := 0;
     A(v: Int32 = 5) := { self.a = v; };

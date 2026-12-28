@@ -1,0 +1,10 @@
+\\stdcpp\new;
+# Модуль имени C++-заголовка `<new>`: `std::bad_alloc` — стандартное исключение нехватки памяти
+# (наследник `std::exception`).
+\\stdcpp\exception();
+
+@[include("<new>")@]
+std:: {
+    bad_alloc ::- %std::bad_alloc, :std::exception {
+    };
+};

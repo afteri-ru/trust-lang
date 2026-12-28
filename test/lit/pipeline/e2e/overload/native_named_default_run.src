@@ -5,7 +5,7 @@
 # RUN: %run-if-full '$TD/prog > %t.out && %FileCheck %s <%t.out'
 #
 # Native-функция: именованные аргументы, default и default со ссылкой на предыдущий параметр.
-\std();
+\\std();
 @[include("<nadd.hpp>")@]
 nadd(a: Int32, b: Int32 = a + 1): Int32 := %nadd ...;
 

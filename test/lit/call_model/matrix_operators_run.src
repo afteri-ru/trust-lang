@@ -6,7 +6,7 @@
 #
 # [call.single-entity-and-axes]: матрица операторных форм — member arithmetic, free operator, прямой dunder-вызов
 # свободного оператора, `[]`, `()`, `*` (deref), объявленные конверсии `Int32()`/`Bool()`.
-\std();
+\\std();
 :V ::= :Class{
     x: Int32 := _;
     _add_(o: V): Int32 := { return x + o.x; };

@@ -5,7 +5,7 @@
 # [target.facts-owner]/[call.single-resolver]: инъективность кодекa — extension-namespace `I` (`I$`) и обычный namespace `I_ns`
 # не сталкиваются; extension-сегмент `X$` внутри namespace `outer` распознаётся scope-aware
 # предикатом (тип `X` в области `outer`), а не плоским поиском по имени.
-\std();
+\\std();
 
 I ::= :Class{ v: Int32 := 5; };
 

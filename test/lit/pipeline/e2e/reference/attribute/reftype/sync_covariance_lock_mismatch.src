@@ -4,7 +4,7 @@
 # разные политики (AccessMutex vs AccessRwMutex) дают разные механизмы доступа -> upcast запрещён
 # (fail-closed: два разных замка на один объект недопустимы). Единый владелец правила —
 # `isCovariantRefConversion`; эффективный Lock — `effectiveLockOf`.
-\std();
+\\std();
 Base ::= :Class{ };
 Der  ::= :Base{ };
 @main(): Int32 := {

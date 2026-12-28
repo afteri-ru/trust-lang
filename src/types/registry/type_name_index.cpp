@@ -20,9 +20,9 @@ std::optional<TypeId> TypeNameIndex::find(const StorageKey& key) const noexcept 
     if (auto it = m_name_to_id.find(key); it != m_name_to_id.end()) {
         return it->second;
     }
-    // Встроенные имена — отдельный домен (глобальные, без namespace): ищем по тексту ключа.
-    if (m_builtin != nullptr && !key.isModuleQualified() && key.namespacePath.empty()) {
-        if (auto it = m_builtin->name_to_id.find(exportedKeyOf(key.name)); it != m_builtin->name_to_id.end()) {
+    // Встроенные имена (глобальные и в namespace `std`) — отдельный домен: ищем по ключу.
+    if (m_builtin != nullptr && !key.isModuleQualified()) {
+        if (auto it = m_builtin->name_to_id.find(key); it != m_builtin->name_to_id.end()) {
             return it->second;
         }
     }
@@ -69,7 +69,13 @@ bool TypeNameIndex::hasCppTypeInScope(std::string_view scopePath, std::string_vi
         }
         return true;
     }
-    return m_builtin != nullptr && scopePath.empty() && m_builtin->containsType(name);
+    if (m_builtin != nullptr) {
+        // Builtin-домен хранит ключи с namespacePath (`std::basic_string` и т.п.): ищем по полному ключу.
+        if (m_builtin->name_to_id.find(exportedKey(scopePath, name)) != m_builtin->name_to_id.end()) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool TypeNameIndex::isBuiltinTypeName(std::string_view name) const noexcept {
@@ -98,7 +104,8 @@ void TypeNameIndex::reportDuplicate(const StorageKey& key, std::string_view name
 bool TypeNameIndex::reserve(const StorageKey& key, std::string_view name, MapperRange sourceRange) {
     // Встроенные имена — отдельный ГЛОБАЛЬНЫЙ домен: в namespace-области одноимённый
     // пользовательский тип допустим (`Sass::String` != глобальный builtin `String`).
-    if (m_name_to_id.find(key) != m_name_to_id.end() || (key.namespacePath.empty() && isBuiltinTypeName(key.name))) {
+    if (m_name_to_id.find(key) != m_name_to_id.end() ||
+        (m_builtin != nullptr && !key.isModuleQualified() && m_builtin->name_to_id.find(key) != m_builtin->name_to_id.end())) {
         reportDuplicate(key, name, sourceRange);
         return false;
     }

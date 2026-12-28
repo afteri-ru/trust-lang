@@ -62,7 +62,7 @@ TEST_F(FuncDeclTest, ForwardDeclMultipleParams) {
 
     auto paType = std::make_shared<IdentType>("Int8");
     func->m_params->push_back(std::make_shared<Parameter>("a", paType));
-    auto pbType = std::make_shared<IdentType>("String");
+    auto pbType = std::make_shared<IdentType>("std::string");
     func->m_params->push_back(std::make_shared<Parameter>("b", pbType));
 
     std::vector<AstNodePtr> seq;
@@ -118,7 +118,7 @@ TEST_F(FuncDeclTest, DuplicateFuncName) {
     seq.push_back(std::move(f1));
     seq.push_back(std::move(f2));
     // [call.single-entity-and-axes]: идентичность объявлений (`DeclId`) назначает владелец представления до семантики.
-    assignDeclarationIds(seq, "\\semantic_funcdecl_duplicate");
+    assignDeclarationIds(seq, "\\\\semantic_funcdecl_duplicate");
 
     SemanticPassRunner runner(m_ctx, *m_types);
     bool ok = test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl");
@@ -238,7 +238,7 @@ TEST_F(FuncDeclTest, ForwardFuncCompletedByDefinition) {
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(fwd));
     seq.push_back(std::move(def));
-    assignDeclarationIds(seq, "\\semantic_funcdecl_forward_complete");
+    assignDeclarationIds(seq, "\\\\semantic_funcdecl_forward_complete");
 
     SemanticPassRunner runner(m_ctx, *m_types);
     EXPECT_TRUE(test::runTestSemantic(runner, seq, "\\unit-semantic-funcdecl"));

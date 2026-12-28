@@ -198,7 +198,7 @@ void ExprEmitter::emitStringLiteral(std::string_view prefix, const Literal& n) {
         }
     }
     // C++-литерал семейства: тело копируется с экранированием `\` и `\"` (escape-последовательности
-    // trust валидны в C++ как есть). Префикс семейства — у вызывающего (StrChar — пустой).
+    // trust валидны в C++ как есть). Префикс семейства — у вызывающего (std::string — пустой).
     m_ectx.append(std::format("{}\"{}\"", prefix, escapeCppStringBody(n.text())));
 }
 
@@ -307,7 +307,7 @@ void ExprEmitter::visit_Ident(const IdentName& n) {
         m_driver.emitExprText(native);
         return;
     }
-    // Квалифицированный статический член `Type::member` (напр. `StrChar::npos`): семантика
+    // Квалифицированный статический член `Type::member` (напр. `std::string::npos`): семантика
     // материализовала тип-владелец (`resolvedStaticOwner`), C++-имя — проекция этого владельца.
     if (n.resolvedStaticOwner != INVALID_TYPE_ID) {
         emitNativeStaticMember(n.resolvedStaticOwner, n.text());

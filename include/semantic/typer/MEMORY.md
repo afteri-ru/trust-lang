@@ -2,7 +2,7 @@
 
 > scope: include/semantic/typer
 > role: persistent-memory
-> last_reviewed: 2026-12-24
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -96,7 +96,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
 - **⚠ Позиционная агрегатная конструкция record без объявленного конструктора валидируется семантикой (fail-closed):** `resolveConstructorCall` до `applyAggregateSelection` отвергает лишние аргументы и несовместимые с типом поля аргументы (недобор допустим — C++ value-инициализирует опущенные поля; `T()` — value-init; типы с базами не переопределяются). Именованный путь — `bindAggregateFields` (типизированная причина `AggregateFieldBindingError`, единый форматтер). Целевой C++ конструкцию не валидирует ([codegen.not-validator]).
 - **⚠ Выбор в `resolveInstanceMethodFacts` — однократный:** после успешного `resolveCallSite` арность уже гарантирована выбором; отдельной arity-проверки после финиша нет (только форменные pre-check `()`/native single, см. выше).
 - **⚠ [call.single-resolver]/[call.single-entity-and-axes] факт владельца метода для кодогена:** `MethodCallTyper` материализует `CallSelection::methodOwner` (`MethodRef::owner`) рядом с `CallSelection::callee`; `RuntimeDispatchAlternative::selection` (тот же `CallSelection`) несёт `methodOwner` для метода-альтернативы; `projectMethodTarget(objType, methodDeclId, methodOwner)` ищет делегат у владельца объявления (наследованный метод на базе).
-- **⚠ Перегружаемый `.` (`_dot_`) — fallback + разрешение только семантикой:** `_dot_(name: StrChar): T` (member-only, ровно 1 параметр `StrChar`) вызывается ТОЛЬКО если обычное поле/метод не найдены (`AccessResolver::tryDotMemberAccess`, `MethodCallTyper::typeMethodCall`); реальный член приоритетен. Имя члена — compile-time литерал, результат статически известен; для `obj.m(args)` результат `_dot_` обязан быть `:Function<...>` и вызов разрешается семантикой (`CallTyper::typeFunctionValueCall`). ЕДИНЫЙ резолвер — `resolveDotOperator` (`operator_resolve`, возвращает состояние `kNotDeclared/kFailed/kResolved` и сам выдаёт диагностики); все ошибки — до кодогена; выбранный факт пишется `finishUserOperator` на `MemberAccess` (единый финишер операторных форм) и кодоген печатает готовый `(obj)._dot_("name")[ (args) ]` (в C++ нет `operator.`).
+- **⚠ Перегружаемый `.` (`_dot_`) — fallback + разрешение только семантикой:** `_dot_(name: std::string): T` (member-only, ровно 1 параметр `std::string`) вызывается ТОЛЬКО если обычное поле/метод не найдены (`AccessResolver::tryDotMemberAccess`, `MethodCallTyper::typeMethodCall`); реальный член приоритетен. Имя члена — compile-time литерал, результат статически известен; для `obj.m(args)` результат `_dot_` обязан быть `:Function<...>` и вызов разрешается семантикой (`CallTyper::typeFunctionValueCall`). ЕДИНЫЙ резолвер — `resolveDotOperator` (`operator_resolve`, возвращает состояние `kNotDeclared/kFailed/kResolved` и сам выдаёт диагностики); все ошибки — до кодогена; выбранный факт пишется `finishUserOperator` на `MemberAccess` (единый финишер операторных форм) и кодоген печатает готовый `(obj)._dot_("name")[ (args) ]` (в C++ нет `operator.`).
 - **⚠ Ключ FunctionAttrsPass — канонический `DeclId` (без адресного fallback):** `keyOf` = `canonicalDeclOf(f.declId())`, отсутствие id — ICE; `SemanticModel::symbolOf` ищет символ по `DeclId`, а не по адресу узла.
 - **⚠ Неявный вызов метода своего типа из тела (`m(args)` внутри класса/record) — [call.single-resolver], C++-модель
   «член скрывает внешнее имя»:** неквалифицированный `m(args)` в теле типа, если у типа-тела есть
@@ -130,12 +130,6 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   строгим равенством (инвариантность). Привязка из цели (`OverloadResolution::targetDirected`)
   требует явных типовых аргументов в кодогене (`CallResolution::isExplicitTemplateArgsRequired()`) для
   native-import и generic-методов.
-- **⚠ Конверсия `StrChar` → нативный класс (`std::filesystem::path(s)`/`:T(s)`) — семантическая (F3):**
-  ЕДИНЫЙ помощник `semantic/typer/native_string_conversion.hpp::rejectStrCharNativeConstructor` закрывает
-  оба пути (`ContainerTyper::analyzeDictLiteral` для `:T(x)` и `CallTyper` для `T(x)`); признак «узкий
-  C++-класс строки» — целевой факт `target/cpp_string_class.hpp::isCppNarrowStringClass`.
-  `StrChar` (`trust::TString<char>`) не `std::string` — `SemanticStringConversion` + note-рецепт
-  `:std::string(s)`; цель `std::string` допускается, C++-stderr не пост-обрабатывается.
 - **⚠ `resolvedTypeId` аннотации материализуется ОДИН раз (D4/[fact.single-derivation]):** `TypeResolution::recordTypeName`
   EXPECT-ит неизменность (повтор с иной identity — ICE), кэш входа — `resolveTypeRef`.
 
@@ -144,7 +138,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
 - **⚠ Конструктор record-класса разрешается ЕДИНЫМ резолвером:** `CallExpr` (`T(args)`) и типизированная конструкция `DictLiteralNode` (`:T(args)`) с объявленным конструктором проходят `resolveRecordConstructorBound` (`semantic/typer/call_resolver.hpp`; native-конструктор — `resolveNativeConstructorBound`): выбирается сигнатура и `DeclId` выбранного конструктора (`ResolvedBoundConstructor::outcome`; аксессоры `decl()`/`signature()`/`boundArguments()`), `DictLiteralNode::selection` (`callee`/`effectiveSignature`)/`argumentCasts`/`boundArguments` (или `CallExpr::selection` → `materializeArgCasts`) задают приведения аргументов, включая ковариантный `shared<D>→shared<B>`. Кодоген эмитит `T(args)`/`ref_from_emplace` (не `checked_cast<T>(x)`); без объявленного конструктора именованные аргументы — агрегатная инициализация полей (`bindAggregateFields`: designated initializers C++20+, без смешивания позиционных/именованных).
 - **⚠ `:T(args)` с конструктором = in-place `shared`:** `emitValueForTarget` для цели оси shared и конструкции-конструктора эмитит `ref_from_emplace<Owner>`/`ref_from_emplace_as<Owner, Actual>` (без временного объекта/копии при пользовательском деструкторе); для готового значения — `ref_from_value<Owner>`.
 - **⚠ Литерал вне диапазона цели — ошибка компиляции:** `intFitsTarget` (`typer/literal_annotation.hpp`) учитывает машинные целые/беззнаковые И семейства `Char` (Char знаковый 8-бит, Char8/16/32 беззнаковые; WChar/TChar платформозависимы — не судятся); `:Char(0xC3)` → `SemanticIntegerLiteralRange`.
-- **⚠ `ref<T>` в аргументе/касте читается как ЗНАЧЕНИЕ:** `checkArgumentFamilyMismatch` и явный каст `analyzeDictLiteral` разворачивают `kRef` к pointee (единое правило с `overloadConversionRank`/`nativeRefOperandValue`), иначе `ref<StrChar>` ложно давал family mismatch; `dependent` не разворачивается.
+- **⚠ `ref<T>` в аргументе/касте читается как ЗНАЧЕНИЕ:** `checkArgumentFamilyMismatch` и явный каст `analyzeDictLiteral` разворачивают `kRef` к pointee (единое правило с `overloadConversionRank`/`nativeRefOperandValue`), иначе `ref<std::string>` ложно давал family mismatch; `dependent` не разворачивается.
 - **⚠ `shared_from_this`/`weak_from_this` — интринсики класса с `@[enable_shared_from_this@]`:** вызов допустим только в методе такого класса, результат — `shared<Self>`/`weak<Self>` (`applyRefType`), а в `@[const@]`-методе — `shared<const Self>`/`weak<const Self>` (`pointeeConst`, зеркало C++ const-перегрузок `std::enable_shared_from_this`); кодоген эмитит `this->shared_from_this()/weak_from_this()`, класс наследует `std::enable_shared_from_this<C>`.
 - **⚠ Handle-API ссылок (`shared`/`weak`):** `has_value^()`/`reset()` объявлены в `stdlib/core/mem.src` на builtin-маркерах `SharedHandle`/`WeakHandle` (единый предикат наличия/жизни; `expired` на уровне языка не предоставляется); владелец методов — `memberOwnerBuiltinOf` по `typeRefOf` (политика/impl не входят: контракт единый, REFType.md §10 L2). `AccessResolver` пропускает member-call только если метод найден у владельца; члены pointee на ссылке запрещены (нужно `*`). Кодоген `has_value` — свободный `trust::has_value(x)` (std/guarded overload); `= _` на `weak`/`shared`/`unique` эмитит `.reset()`, на `Optional` — `std::nullopt`.
 - **⚠ Объявленная конверсия по целевому типу `T(): T` у record/native-источника:** `:T(x)` и `!x`→`Bool()` — вызов члена-конверсии; выбор — `CallSelection` (`axes.calleeKind=kConversion`, `callee`=`DeclId` члена, `effectiveSignature`, `methodOwner`), без отдельного bool-поля и без повторного извлечения имени; кодоген: нативный источник → `static_cast<CppTarget>(x)`, record → `(x).<member>()` (`projectMethodTarget` по `DeclId`).
@@ -186,10 +180,10 @@ injected-class-name в теле собственного типа (`c := C(3)` �
 - **⚠ «Написание литерала → базовый тип» — один публичный предикат:** `semantic/literal_type_name.hpp`
   (`literalTypeNameOfText`); AST-типизация `literalType` решает по kind, потребители без узла (LSP)
   читают тот же предикат. Второй классификации текста нет; согласованность путей — тест. Предикат покрывает
-  raw-формы lexer'а (`R"`, `R'`, `u8R`/`U8R` → StrChar8, `uR`/`UR`, `LR`) и обычные префиксы.
-- **⚠ Семейство `Char`/`Str<Element>` — часть идентичности в проверке присваивания:**
+  raw-формы lexer'а (`R"`, `R'`, `u8R`/`U8R` → std::u8string, `uR`/`UR`, `LR`) и обычные префиксы.
+- **⚠ Семейство `Char`/`std::basic_string<Element>` — часть идентичности в проверке присваивания:**
   `checkAssignmentNarrowing` (`typer_base`) отвергает присваивание между разными семействами одной
-  группы (`Char`≠`Char16`, `StrChar`≠`StrChar16`, …) — неявных конверсий нет; явная — методы семейства
+  группы (`Char`≠`Char16`, `std::string`≠`std::u16string`, …) — неявных конверсий нет; явная — методы семейства
   (`toNarrow`/`toWide`/`toUtf8`/`toUtf16`/`toUtf32`, `c_str`). Арифметика над `kChars` в `binary_typer` — явная ошибка, а у строк есть
   встроенные операторы `+`/`*` (`+=`/`*=`) — `BinaryTyper::typeStringBinary` (конкатенация одного семейства;
   повторение строка×целое), прочие арифметические операторы над `kStrings` — ошибка
@@ -199,10 +193,10 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   `typeNativeCall` для единственной нативной сигнатуры (там нет `selection.effectiveSignature`). Односимвольный
   строковый литерал в char-параметре (позиционно, по имени или в default) получает `convertedCharType`.
   Предикат группы — `types/group.hpp::isCharStringFamilyGroup` (единственный для присваивания/аргумента).
-  Прямой каст `:Str<Element>(s)` между семействами отвергается в `analyzeDictLiteral` (конверсия — методы;
+  Прямой каст `:std::basic_string<Element>(s)` между семействами отвергается в `analyzeDictLiteral` (конверсия — методы;
   источник `:Any` разрешён — извлечение по тегу). **⚠ `[]=` (append) — ОБЪЯВЛЯЕМЫЙ оператор `_appenditem_`:**
   `typeAppendStmt` разрешает его ЕДИНЫМ `resolveUserOperator` (символ `[]=`/`spell::kAppend`, как `[]`→`_getitem_`);
-  для строк объявленный `_appenditem_(s: Str<:Elem>)` требует ТОГО ЖЕ семейства (кросс-семейный RHS — ошибка).
+  для строк объявленный `_appenditem_(s: std::basic_string<:Char, :Traits, :Alloc>)` требует ТОГО ЖЕ семейства (кросс-семейный RHS — ошибка).
 - **⚠ `resolveUserOperator` — ЕДИНЫЙ резолвер ВСЕХ операторных форм** (`types/call`-резолвер +
   `semantic/typer/operator_resolve`): вход — символ+арность, операнды как записи `CallArgSite`
   (получатель первым `operands[0]`, `type`+`node`), `declaredRaw` (сырые узлы объявленных аргументов
@@ -210,10 +204,10 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   не применяется), `postfix`, типизированная форма диагностики (`form`/`owner`/`ownerStyle`; `[]`/`()` —
   `kOperatorMember`), `MapperRange`. Возврат — `CallOutcome` конвейера `resolveCallSite`; финиш —
   `finishUserOperator` (не `CallSelection`). Member-only формы (`[]`/`()`, `allowFree=false`) разрешаются ПОЗИЦИОННО
-  (объект НЕ ранжируется; у abstract-builtin `member->owner` ≠ конкретный получатель — `StrChar` и
+  (объект НЕ ранжируется; у abstract-builtin `member->owner` ≠ конкретный получатель — `std::string` и
   т.п.), member+free (бинарные/унарные/deref) — модель `arguments[0]=получатель` (C++
   [over.match.oper]). Guard: `любой операнд user-op-типа ИЛИ получатель имеет объявленный оператор`
-  (builtin-контейнеры Array/Str/Tensor не user-op-типы, но идут тем же путём). Форменные неуспехи —
+  (builtin-контейнеры Array/строка/Tensor не user-op-типы, но идут тем же путём). Форменные неуспехи —
   единый `reportCallFailure` (`typer/call_resolver`, общий для всех форм).
   Точки входа: `resolveUserOperator` напрямую (`binary_typer` — бинарные/унарные/`[]=`/`++`/`--`,
   `ref_typer` — `*`, `access_resolver` — `[]` и `_dot_`, `call_typer::typeCallOperator` — `()`);
@@ -221,7 +215,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   разворачивается — `rejectOperatorEllipsis` (форменная диагностика `SemanticEllipsis`, элементы
   вычищаются); у `()` многоточие разворачивается как раньше (`acceptCallEllipsis` `kOperatorMember` +
   `expandCallEllipsis` после выбора).
-- **⚠ `s[i]`/`a[i]` — ЕДИНЫЙ оператор `_getitem_`, НЕ dict-путь:** `Str`/`Array`/`Tensor` объявляют
+- **⚠ `s[i]`/`a[i]` — ЕДИНЫЙ оператор `_getitem_`, НЕ dict-путь:** `строка`/`Array`/`Tensor` объявляют
   `_getitem_(i: Int64|UInt64): Elem := %seq_at|%at ...;` (проверяемый доступ: отрицательный индекс —
   от конца, границы проверяются; `trust::seq_at`); `AccessResolver::resolveObjectAccess`
   маршрутизирует `a[i]` через `resolveUserOperator` (арность `kIndex`, по реестру `_getitem_`),
@@ -253,10 +247,12 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   `semantic/typer/tensor_method_signature::resolveTensorMethodSignature` по `tensorMethodIdOfDecl(entry.decl)`
   в `resolveInstanceMethodFacts`. Форма результата выводится статически (неизвестная — пустая);
   `exp/log/sqrt/mean` — только float-тензоры. Кодоген эмитит `(obj).<name>(args)` (делегата нет).
- **⚠ Срез `a[i..j]` (Array/Str) — отдельная форма (view `SeqView<Elem>`), НЕ через
+ **⚠ Срез `a[i..j]` (Array/строка) — отдельная форма (view `std::span<Elem>`), НЕ через
   оператор `[]`:** `AccessResolver::resolveContainerSlice` (маршрут по предикату `isRangeIndexAccess` до
-  операторного пути) строит инстанциацию native-шаблона `SeqView<Elem>` (`findType(type::SeqView)`);
+  операторного пути) строит инстанциацию native-шаблона `std::span<Elem>` (`findType(type::Span)`);
   результат — не владеющий буфером view; кодоген — `trust::seq_slice((obj), start, stop)`.
+  Требование стандарта view-типа (`@[include("<span>", "c++20")]`) проверяется здесь же:
+  под c++17 срез — диагностика `SemanticCppStandardTooLow` до кодогена (fail-closed).
   **⚠ Границы диапазона анализируются по ИСХОДНЫМ слотам `RangeExpr::m_body` ОБОИХ индексных узлов**
   (`analyzeSliceBoundaries`): `Binary::m_right` и `Binary::m_indices` — РАЗНЫЕ узлы-дубли первого
   индекса, обход (HIR) посещает ОБА; анализ только одного оставлял второй неразрешённым → ICE в
@@ -407,13 +403,15 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   проверка делителя; C++-выбор `operator…`) был бы ошибочно применён к пользовательскому оператору.
   `overloadConversionRank` зеркалит неявные C++-конверсии; `INVALID` и параметр `:Any` = низший ранг;
   `Any→Any` exact, `Any→concrete` not viable.
-- **⚠ Ранжирование односимвольного литерала `Char`/`StrChar` (`overloadArgumentRank`):** для аргумента —
+- **⚠ Ранжирование односимвольного литерала `Char`/`std::string` (`overloadArgumentRank`):** для аргумента —
   строкового ЛИТЕРАЛА длины 1 (`OverloadArgument::charLiteralElement` = его элемент-тип, пишет
   `callArgCharLiterals`/`singleCharLiteralElementOfArg`) цель-`Char` СВОЕЙ семьи считается ТОЧНОЙ
-  (`kExact`); его же строковая цель уже `kExact` (литерал — `StrChar`). Итог: при ЕДИНСТВЕННОЙ перегрузке
-  неоднозначности нет (`f("Z")`→`Char`, `g("Z")`→`StrChar`); при наличии ОБЕИХ перегрузок выбор
+  (`kExact`); его же строковая цель (tg=kStrings, в т.ч. абстрактный шаблон с семейством 0) — тоже `kExact`.
+  Цель-`ptr<const Char>` (C-строковая перегрузка) `kExact` НЕ получает (ссылочный узел наследует группу pointee;
+  явно исключён) — ранг `kRepresentation`, поэтому литерал выбирает строковую перегрузку. Итог: при ЕДИНСТВЕННОЙ перегрузке
+  неоднозначности нет (`f("Z")`→`Char`, `g("Z")`→`std::string`); при наличии ОБЕИХ перегрузок `Char`/`string` выбор
   НЕОДНОЗНАЧЕН — **явная ошибка** (`call to overloaded … is ambiguous`), а НЕ «тихий» каст. Длина >1 флага
-  не ставит (`StrChar`). Тип аргумента НЕ меняется. То же правило применено к конструкторам
+  не ставит (`std::string`). Тип аргумента НЕ меняется. То же правило применено к конструкторам
   (`resolveConstructorCall` / `resolveRecordConstructorBound`): ctor-набор резолвится для всех
   вызовов record-класса (с сохранением диагностики неоднозначности и fix-it на односимвольном
   литерале); именованные аргументы без конструктора — `bindAggregateFields` (designated initializers).
@@ -480,8 +478,13 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   отменяет факт выбора. Статические перегрузки native-класса — набор сигнатур, C++-имя фиксировано.
 - **⚠ Унарный оператор: member/free разрешаются РАЗДЕЛЬНО** — обе жизнеспособные формы → явный ambiguous;
   ранги между формами не сравниваются (у member неявный `this` не входит в `arguments`).
-- **⚠ const-форма метода — отдельный ключ `^`:** нет const-формы → возвращается не-const вариант;
-  const-correctness вызовов не проверяется.
+- **⚠ const-форма метода — отдельный ключ `^`:** при вызове без явного `^` const-перегрузка выбирается по
+  const-квалификатору получателя (const-объект → const-метод, не-const → не-const; `isConstReceiver`), при
+  отсутствии нужной формы возвращается имеющаяся. Const-correctness вызовов не проверяется (native-методы).
+- **⚠ Статический вызов через тип-узел `:Type<args>::m(...)`:** левый операнд — TypeName без значения
+  (`AccessResolver` не ранний-выходит по невалидному `exprType` для такого вызова); тип-левый резолвится и
+  вызывается статический метод; типовые аргументы `Ident`-узла материализуются `recordTypeName` в
+  `resolveTemplateArgument` (иначе кодоген печатает неразрешённый тип → ICE).
 - **⚠ C++-вставка `{
     % ... %}`:** `RawText::embedNames` заполняет семантика; кодоген конвертирует маркер через
   trust-namespace имени. `$`-локальные не квалифицируются.
@@ -490,7 +493,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
 
 - **⚠ Статические члены (метод и данные) trust-класса — канон адресации `Type::name`, точечная `Type.name` диагностируется `-Wstatic-member-as-field`:** данные-`Type.CONST` резолвит единый `access_resolver` ДО поиска поля (`findStaticMethod` → тип из returnType, `lhsType` = владелец, `resolvedStaticOwner` = факт статического доступа для кодогена); вызов статического метода `Type.name(...)`/`Type::name(...)` — `method_call_typer`/`CallTyper::typeStaticMemberCall`, и выбор несёт `CallSelection::methodOwner` = тип-владелец. Адресация `Type::name` вне тела типа требует глобальной регистрации символа статического члена (`record_decl_analyzer` → `declareGlobal`, как у нативного класса). Кодоген эмитит `<Cpp>::<member>` по `selection.methodOwner`/`selection.axes.syntax` (kQualifiedStatic); статический метод в теле класса — `static` + баре-имя.
 
-- **⚠ Формат-вызов литерала/строкового значения (`CallTyper`):** callee-литерал `StrChar`/`StrWChar` —
+- **⚠ Формат-вызов литерала/строкового значения (`CallTyper`):** callee-литерал `std::string`/`std::wstring` —
   способ (printf/format) по содержимому или явному `@[format("printf")@]`/`@[format@]` на литерале;
   выбранный способ — обычный callee в `CallSelection.callee`: синтетическое объявление `std::format`
   (`builtinStdFormatDeclId`, целевые C++-факты `DeclCppFacts`) либо runtime-функция `trust::formatPrintf`,
@@ -501,7 +504,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   всех трёх путей: `std::format` — concrete `(fmt, args...)→fmt`, printf/dynamic — вариативная
   `(fmt)→fmt` с хвостом `Auto`; понижение аргументов (printArg) — факт записи `Callable`
   (`argumentLowering`, аксессор `CallableRegistry::argumentLoweringOf`), `argumentCasts` не материализуются.
-  Строковое ЗНАЧЕНИЕ-формат `fmt(args...)` (StrChar/StrWChar) → динамический format:
+  Строковое ЗНАЧЕНИЕ-формат `fmt(args...)` (std::string/std::wstring) → динамический format:
   callee-runtime-символ `trust::formatDynamic`; именованные аргументы для runtime-строки — ошибка.
   Атрибут `@[format("printf")@]`/`@[format(1,2)@]` на объявлении — явный контракт; формат-строка —
   ЛЮБОЙ аргумент объявления (`strIdx`; `firstToCheck` по умолчанию `strIdx + 1`) — позицию читает
@@ -519,7 +522,7 @@ injected-class-name в теле собственного типа (`c := C(3)` �
   фиксированные типом получателя (класс-шаблон/внешний generic-контекст); только оставшиеся требуют унификации.
   Используется в `method_call_typer` и `operator_resolve`; для free-операторов фильтр не применяется.
 - **⚠ Диагностика перегрузок:** список кандидатов — единый `reportOverloadCandidates` (notes) для всех форм;
-  DEF-4 fix-it односимвольного литерала — `attachCharLiteralAmbiguityFixits` (ambiguous `Char`/`StrChar`).
+  DEF-4 fix-it односимвольного литерала — `attachCharLiteralAmbiguityFixits` (ambiguous `Char`/`std::string`).
 
 - **⚠ Statement-only в позиции значения (`x := {
     ... }`):** единая точка `TyperBase::rejectStatementInValuePosition`

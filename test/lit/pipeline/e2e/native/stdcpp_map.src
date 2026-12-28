@@ -12,7 +12,7 @@
 \\stdcpp\string();
 
 @main(): Int32 := {
-    m: std::map<:StrChar,:Int32> := :std::map<:StrChar,:Int32>();
+    m: std::map<:std::string,:Int32> := :std::map<:std::string,:Int32>();
     m["a"] = 10;
     m["b"] = 20;
     @print("size={}\n", m.size());

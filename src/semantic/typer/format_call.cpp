@@ -69,11 +69,11 @@ void checkPrintfFormatArgs(AnalysisContext& actx, const std::string& fmt, const 
         }
         bool ok = format_check::arg_matches_expect(reg, typeFacts, arg.type, convs[j].expect);
         const std::optional<std::string_view> tcharProjection = format_check::tcharCppElementOf(reg, typeFacts, arg.type);
-        if (!ok && arg.value->kind() == ParserToken::Kind::StrChar && reg.store().desugaredTypeId(arg.type) == reg.getType(type::StrChar) &&
+        if (!ok && arg.value->kind() == ParserToken::Kind::StrChar && reg.store().desugaredTypeId(arg.type) == reg.getType(type::String) &&
             convs[j].expect == format_check::Expect::StrChar) {
             ok = true;
         }
-        if (!ok && arg.value->kind() == ParserToken::Kind::StrWChar && reg.store().desugaredTypeId(arg.type) == reg.getType(type::StrWChar) &&
+        if (!ok && arg.value->kind() == ParserToken::Kind::StrWChar && reg.store().desugaredTypeId(arg.type) == reg.getType(type::WString) &&
             convs[j].expect == format_check::Expect::StrWChar) {
             ok = true;
         }
@@ -245,8 +245,8 @@ TypeId builtinSignatureOf(AnalysisContext& actx, BuiltinSignatureKind kind, Type
         return actx.registry().interner().getOrCreateFunctionType(voidType, {autoType}, autoType);
     }
     case BuiltinSignatureKind::kFormatPrintf: {
-        const TypeId fmt = fmtType != INVALID_TYPE_ID ? fmtType : actx.ctx().readTypes().getType(type::StrChar);
-        EXPECT(fmt != INVALID_TYPE_ID && "format call: StrChar type is required for the format string");
+        const TypeId fmt = fmtType != INVALID_TYPE_ID ? fmtType : actx.ctx().readTypes().getType(type::String);
+        EXPECT(fmt != INVALID_TYPE_ID && "format call: std::string type is required for the format string");
         return actx.registry().interner().getOrCreateFunctionType(fmt, {fmt}, autoType);
     }
     case BuiltinSignatureKind::kFormatDynamic:
@@ -298,12 +298,12 @@ void checkPrintFormatFamily(AnalysisContext& actx, const CallExpr& call) {
     if (kind != ParserToken::Kind::StrChar8 && kind != ParserToken::Kind::StrChar16 && kind != ParserToken::Kind::StrChar32 &&
         kind != ParserToken::Kind::StrTChar) {
         actx.ctx().report(fmt->range(), semantic::DiagId::Format,
-                          "@print format string must be a StrChar or StrWChar literal: a runtime string cannot be a std::format format string "
+                          "@print format string must be a std::string or std::wstring literal: a runtime string cannot be a std::format format string "
                           "(to print a runtime value use @print(\"{{}}\", value))");
         return;
     }
     actx.ctx().report(fmt->range(), semantic::DiagId::Format,
-                      "@print format string literal of another string family is not supported: std::format accepts only StrChar/StrWChar "
+                      "@print format string literal of another string family is not supported: std::format accepts only std::string/std::wstring "
                       "format strings (convert the value explicitly with toNarrow/toWide/toUtf8/toUtf16/toUtf32)");
 }
 
@@ -372,7 +372,7 @@ void checkFormatArgs(AnalysisContext& actx, const CallExpr& call, const Symbol* 
     checkStdFormatArgs(actx, std::string(requiredText(*fmtArg)), fmtArg, args, firstToCheck - 1, /*allowNamed=*/false, nullptr);
 }
 
-// callee - строковый литерал (StrWChar/StrChar): вызов-формат. Способ форматирования определяется
+// callee - строковый литерал (std::wstring/std::string): вызов-формат. Способ форматирования определяется
 // явным префиксным атрибутом `@[format@]` (std::format) или `@[format("printf")@]` либо автоматически по содержимому
 // литерала (printf-конверсии vs `{...}`/`{$name}`); неоднозначность — диагностика с требованием
 // явного атрибута. Формат-вызов — обычный вызов выбранного callee ([call.single-entity-and-axes]): формат-строка
@@ -447,7 +447,7 @@ void checkFormatStringArgs(AnalysisContext& actx, CallExpr& call) {
         call.m_callee->as<Literal>()->setTextInterned(rewritten);
     }
     bindFormatArguments(call, fmtNode);
-    const TypeId fmtType = actx.ctx().readTypes().getType(fmtNode->kind() == ParserToken::Kind::StrWChar ? type::StrWChar : type::StrChar);
+    const TypeId fmtType = actx.ctx().readTypes().getType(fmtNode->kind() == ParserToken::Kind::StrWChar ? type::WString : type::String);
     std::vector<TypeId> paramTypes;
     paramTypes.reserve(1 + (call.m_args ? call.m_args->size() : 0));
     paramTypes.push_back(fmtType);

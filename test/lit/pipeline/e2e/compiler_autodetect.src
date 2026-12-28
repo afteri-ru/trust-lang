@@ -7,7 +7,7 @@
 # I-02/P-09 (feedback trustlang-feedback): компилятор C++ выбирается АВТОМАТИЧЕСКИ, когда
 # `--compiler` не задан (раньше был жёстко зашит один путь версии). Здесь `--compiler` НЕ передан:
 # сборка обязана пройти через автовыбор ($CXX/PATH/версии), слинковаться и исполниться.
-\std();
+\\std();
 @main():Int32 := { @print("autodetect-ok\n"); return 0; };
 
 # GEN: compiler_autodetect_main_(

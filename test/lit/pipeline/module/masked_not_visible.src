@@ -6,11 +6,11 @@
 # не ломается (см. mask_body.src).
 
 //--- main.src
-\lib(f);
+\\lib(f);
 @main():Int32 := { return g(); };
 
 //--- lib.src
-\lib;
+\\lib;
 g():Int32 := { return 1; };
 f():Int32 := { return g(); };
 

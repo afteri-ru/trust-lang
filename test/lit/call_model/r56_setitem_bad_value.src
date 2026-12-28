@@ -3,9 +3,9 @@
 # [ice.only-unreachable] (краш-регресс call-model): `_setitem_` имеет произвольное число операндов (получатель +
 # индексы + значение); несовпадение типа значения — семантическая диагностика, а не ICE на
 # ограничении диагностики двумя операндами.
-\std();
+\\std();
 @main(): Int32 := {
-    m : OrderedMap<StrChar, Int32> := :OrderedMap<StrChar, Int32>();
+    m : OrderedMap<std::string, Int32> := :OrderedMap<std::string, Int32>();
     m["a"] = "bad";
     return 0;
 };

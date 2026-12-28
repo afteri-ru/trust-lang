@@ -4,7 +4,7 @@
 
 # Protected (`_::`) module-level TYP: C++-имя получает ОДИН `$`-суффикс (private — два `$$`):
 # `enum E$<enc> : int8_t`; ссылки — `E$<enc>::A`. Проверяется объявление (GEN) и запуск (CHECK).
-\std();
+\\std();
 _:: {
   :E ::= (A=0, B=1,):Enum;
 };

@@ -19,16 +19,16 @@
 # ART-DAG: main.cppt
 
 //--- main.src
-\lib();
+\\lib();
 @main():Int32 := { return f(); };
 
 //--- lib.src
-\lib;
-\deep();
+\\lib;
+\\deep();
 f():Int32 := { return g(1); };
 
 //--- deep.src
-\deep;
+\\deep;
 g(x:Int32):Int32 := { return x; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -4,9 +4,9 @@
 # RUN: %run-if-full '$TD/cmathapp > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Модуль `\stdcpp\cmath()`: нативные свободные функции `<cmath>` без обёртки (вызов C++-символа).
+# Модуль `\\stdcpp\cmath()`: нативные свободные функции `<cmath>` без обёртки (вызов C++-символа).
 
-\std();
+\\std();
 \\stdcpp\cmath();
 
 @main(): Int32 := {

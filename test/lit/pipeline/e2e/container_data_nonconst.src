@@ -1,0 +1,23 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+#
+# Non-const data() у std::vector/std::array (C++: T*), const data^() — const T*; полная C++-компиляция.
+\\std();
+@main(): Int32 := {
+    v := [1, 2, 3,];
+    vd : @[reftype(ptr)@] Int8 := v.data();
+    vc : @[reftype(ptr)@] Int8^ := v.data^();
+    a := :std::array(1, 2, 3);
+    ad : @[reftype(ptr)@] Int8 := a.data();
+    ac : @[reftype(ptr)@] Int8^ := a.data^();
+    ok := (vd[0] == 1) && (vc[2] == 3) && (ad[1] == 2) && (ac[0] == 1);
+    if (!ok) {
+        return 1;
+    };
+    @print("PASS\n");
+    return 0;
+};
+
+# GEN: container_data_nonconst_main_(
+
+# CHECK: PASS

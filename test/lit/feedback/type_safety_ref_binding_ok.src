@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s < %t.out'
 # Типобезопасность (TL-3001): non-const ref-параметр принимает lvalue (в т.ч. именованный аргумент);
 # сгенерированный C++ валиден (тяжёлая фаза компилирует и исполняет).
-\std();
+\\std();
 C ::= :Class {
     x: Int32 := 0;
     C(v: Int32) := { x = v; };

@@ -34,10 +34,9 @@ v  : Any := id(v0);       # T := Any   -> id<trust::Any>(v0)  (:Any — конк
 Нативный C++-шаблон-тип объявляется с префиксом типовых параметров и используется с нативным C++-именем.
 
 ```trust
-@include("vector")
-<T> vector ::- %std::vector { };    # импортирует шаблон vector<T> с C++-именем std::vector
+\\stdcpp\vector();
 
-v := :vector<Int32>(1, 2, 3);
+v := :std::vector<Int32>(1, 2, 3);
 # → #include <vector>
 # → std::vector<int32_t> v = std::vector<int32_t>(1, 2, 3);
 ```
@@ -49,25 +48,33 @@ C++-заголовок подключается по факту использо
 Оператор `::=` создаёт НОВЫЙ тип (типизированный шаблон):
 
 ```trust
-copy ::= :vector<Int32>;
+copy ::= :std::vector<Int32>;
 x:copy := [1, 2, 3,];
 # → using copy = trust::Nominal<struct copy_tag, std::vector<int32_t>>;
 ```
 
 ## Нативные шаблон-классы (forward-объявление) {#native-template-class}
 
-Импорт нативного C++-шаблона с интерфейсом членов объявляется как алиас через `::-` и **явной реализацией**:
+Интерфейсы нативных C++-шаблонов с членами объявляются как алиас через `::-` и **явной реализацией**;
+для стандартных шаблонов их уже содержат модули `\\stdcpp\...`:
 
 ```trust
-@include("utility")
-<T1,T2> Pair ::- %std::pair<T1,T2> {   # trust-шаблон Pair ↔ std::pair
-    .first: T1 := ...;                 # поле Pair<A,B>.first
-    .second: T2 := ...;                # поле Pair<A,B>.second
-};
+\\stdcpp\utility();
+\\stdcpp\string();
 
-p: Pair<Int32, StrChar> := ...;
+p : std::pair<:Int32, :std::string> := :std::pair<:Int32, :std::string>(1, "x");
 # → #include <utility>
-# → std::pair<int32_t, std::string>  p = ...
+# → std::pair<int32_t, std::string>  p = ...;
+# p.first / p.second — поля
+```
+
+Собственный нативный шаблон объявляется той же формой:
+
+```trust
+@include("my_box.h")
+<T> my_box ::- %my::Box<T> {
+    .value: T := ...;
+};
 ```
 
 Подробнее — [Нативные типы](../types/native/).
@@ -79,11 +86,11 @@ p: Pair<Int32, StrChar> := ...;
 Имя из стандартной библиотеки используется как обычное имя нативного шаблона:
 
 ```trust
-\std();
+\\std();
 \\stdcpp\vector();
 \\stdcpp\utility();
 
-v : std::vector<Int32> := [1, 2, 3,];            # → std::vector<int32_t, std::allocator<int32_t>>
+v : :std::vector<Int32> := [1, 2, 3,];            # → std::vector<int32_t, std::allocator<int32_t>>
 p : std::pair<:Int32,:Int32> := pair(3:Int32, 4:Int32);  # → std::pair<int32_t, int32_t>
 # p.first / p.second — поля
 ```
@@ -132,18 +139,18 @@ static_assert(std::is_trivial_v<Point<int32_t>> && std::is_standard_layout_v<Poi
 
 Конструктор записывается короткой формой `Box(args)` — C++-имя инстанциации берётся из типа-цели
 контекста (аннотация переменной/тип LHS присваивания), поэтому работает и пустой список. Либо явной
-формой `:Box<Int32>(args)` (аналогично `:vector<Int32>(...)` для нативных шаблонов):
+формой `:Box<Int32>(args)` (аналогично `:std::vector<Int32>(...)` для нативных шаблонов):
 
 ```trust
 b : Box<Int32> := Box();          # → Box<int32_t> b = Box<int32_t>();
 b  = Box(7);                      # → b = Box<int32_t>(7);
 c : Box<Int32> := :Box<Int32>(5); # → Box<int32_t> c = Box<int32_t>(5);
 
-v := :vector<Int32>(1, 2, 3);     # → std::vector<int32_t> v = std::vector<int32_t>(1, 2, 3);
+v := :std::vector<Int32>(1, 2, 3);     # → std::vector<int32_t> v = std::vector<int32_t>(1, 2, 3);
 ```
 
 Тип всегда указывается с сигилом `:`, в том числе много-параметрический нативный шаблон и его
-конструктор: `std::map<:StrChar,:Int32>` в аннотации, `:std::map<:StrChar,:Int32>` в позиции значения.
+конструктор: `std::map<:std::string,:Int32>` в аннотации, `:std::map<:std::string,:Int32>` в позиции значения.
 Форма конструктора без ведущего `:` не поддерживается by design (неотличима от сравнения `<`).
 Типовые аргументы записываются с сигилом (`:Int32`).
 

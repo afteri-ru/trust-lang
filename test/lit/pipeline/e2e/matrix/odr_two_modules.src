@@ -11,7 +11,7 @@
 # Возвращает: a.get()+b.get()-6 = 5+1-6 = 0.
 
 //--- main.src
-\lib(Box, mk);
+\\lib(Box, mk);
 @main():Int32 := {
     a : Box<Int32> := Box();
     a.set(5);
@@ -19,7 +19,7 @@
     return a.get() + b.get() - 6;
 };
 //--- lib.src
-\lib;
+\\lib;
 <T> :Box ::= :Class{
     value: T := _;
     set(v: T) := { value = v; };

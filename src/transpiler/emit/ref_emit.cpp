@@ -168,12 +168,12 @@ void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
     case TL::OptionalUnwrap: {
         // `*opt` — ПРОВЕРЕННОЕ снятие значения из `Optional<T>` (пусто → fail-closed исключение,
         // не UB); зеркало `std::optional::value()`. Read-only `*^opt`/const-цель → `const T&`
-        // (`std::as_const(op).value()`); иначе `(op).value()` даёт `T&`.
-        m_driver.m_includes.recordRequiredInclude("#include <optional>");
+        // (`trust::as_const(op).value()`); иначе `(op).value()` даёт `T&`.
+        m_driver.m_includes.recordUsedType(optionalBuiltinType(m_ectx.m_services.readTypes()));
         const bool immutable = n.has_attr(m_ectx.m_services.attrs(), attr::Const) || n.m_resultType.isConst();
         if (immutable) {
             m_driver.m_includes.recordRequiredInclude("#include <utility>");
-            m_ectx.append("std::as_const(");
+            m_ectx.append("trust::as_const(");
             m_driver.emitExpr(n.m_body[0].get());
             m_ectx.append(").value()");
         } else {

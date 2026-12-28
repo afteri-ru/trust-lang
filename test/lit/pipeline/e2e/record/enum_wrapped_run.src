@@ -3,10 +3,10 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 #
 # Единый `:Enum`: Wrapped-представление (`struct : trust::Enum`) — только для НЕЦЕЛЫХ типов
-# значений (StrChar/Bool); хелперы count/fromName/fromValue и печать работают через trust::Enum.
-\std();
+# значений (std::string/Bool); хелперы count/fromName/fromValue и печать работают через trust::Enum.
+\\std();
 
-Labels ::= (A:StrChar="a", B:StrChar="b",):Enum;
+Labels ::= (A:std::string="a", B:std::string="b",):Enum;
 Flags ::= (ON:Bool=true, OFF:Bool=false,):Enum;
 
 @main(): Int32 := {

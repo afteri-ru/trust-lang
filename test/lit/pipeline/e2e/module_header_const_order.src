@@ -13,12 +13,12 @@
 # HDR: struct C {
 
 //--- main.src
-\std();
-\mod();
+\\std();
+\\mod();
 @main():Int32 := { c := C(); @print("{}\n", c.x); return :Int32(c.x) - 7; };
 
 //--- mod.src
-\mod;
+\\mod;
 LIMIT : UInt64 := 7;
 C ::= :Class { x: UInt64 := LIMIT; };
 

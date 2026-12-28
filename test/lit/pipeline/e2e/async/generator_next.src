@@ -2,10 +2,10 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out && %FileCheck %s <%t.out'
 #
 # AsyncGenerator<T> потребляется из TrustLang через объявленный в async.src `next()`:
-# `|*| g.next() |*|` даёт Optional<T> (результат frame-типа). Здесь значения не распаковываются —
+# `|*| g.next() |*|` даёт std::optional<T> (результат frame-типа). Здесь значения не распаковываются —
 # проверяется, что pull-протокол доступен языку и программа доходит до завершения;
 # значения проверяются unit-тестами trust::AsyncGenerator.
-\std();
+\\std();
 
 @[coroutine@] gen():AsyncGenerator<Int32> := {
     |^| 7 |^|;
@@ -16,7 +16,7 @@
     g : AsyncGenerator<Int32> := gen();
     |*| g.next() |*|;
     |*| g.next() |*|;
-    |*| g.next() |*|;   # поток завершён -> Optional пуст
+    |*| g.next() |*|;   # поток завершён -> std::optional пуст
     return 7;
 };
 

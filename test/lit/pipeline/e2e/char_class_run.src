@@ -4,7 +4,7 @@
 
 # R-04: locale-independent классификация `:Char` (`isAlpha`/`isDigit`/`toUpper`/`codePoint`),
 # ASCII; нет C ctype и нет UB на отрицательном `char`.
-\std();
+\\std();
 @main(): Int32 := {
     s := "A7x";
     @print("{} {} {} {} {}\n", isAlpha(s[0]), isDigit(s[1]), isAlpha(s[2]), toUpper(s[2]), codePoint(s[0]));

@@ -139,13 +139,13 @@ while( true ) {
 `-W<flag>`/`-Wno-<flag>`.
 
 ```trust
-platformName(): StrChar :=
+platformName(): std::string :=
     @_OPTION_SWITCH_(@_TARGET_OS_,
         "windows", ``{ return "win"; }``,
         "linux",   ``{ return "lin"; }``,
         _,         ``{ return "other"; }``);
 
 # Выбор по FEATURE-флагу `assert` включается `-Wassert`.
-buildKind(): StrChar :=
+buildKind(): std::string :=
     @_OPTION_IIF_("assert", ``{ return "checked"; }``, ``{ return "fast"; }``);
 ```

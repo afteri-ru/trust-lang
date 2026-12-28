@@ -7,7 +7,7 @@
 # ~-match by active alternative (index, no RTTI), print of the active alternative name.
 
 
-\std();
+\\std();
 Shape ::= (Circle:Float64, Rect:Tuple(:Float64, :Float64), Empty,):Variant;
 
 @print("count={}\n", Shape.count());

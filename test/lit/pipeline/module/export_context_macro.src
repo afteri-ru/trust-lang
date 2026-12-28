@@ -10,11 +10,11 @@
 # видит функцию через импорт. Фиксирует текущее поведение (baseline для C5).
 
 //--- main.src
-\lib(answer);
+\\lib(answer);
 @main():Int32 := { return answer() - 1; };
 
 //--- lib.src
-\lib;
+\\lib;
 answer():Int32 := {
     @_CHECK_AREA_(function, error);
     return 1;

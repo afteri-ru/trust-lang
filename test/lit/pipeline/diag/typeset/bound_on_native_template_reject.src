@@ -2,8 +2,8 @@
 
 # ГРАНИЦА типового параметра native-шаблона `:Range` (`<Elem:Arithmetics>`, builtin/range.src):
 # нечисловой элемент — ошибка АНАЛИЗАТОРА в точке инстанциации (не тихий пропуск до целевого C++).
-\std();
-f(r: Range<:StrChar>): Void := { };
+\\std();
+f(r: Range<:std::string>): Void := { };
 
 @main(): Int32 := {
     return 0;

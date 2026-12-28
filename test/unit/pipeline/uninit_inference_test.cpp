@@ -167,7 +167,7 @@ TEST_F(UninitInferTest, TryCatchPreTryInit_Ok) {
                             "    x := 5;\n"
                             "    try {\n"
                             "        a := 1;\n"
-                            "    } catch(e:Error) {\n"
+                            "    } catch(e:std::exception) {\n"
                             "        if (x) { return; };\n"
                             "    };\n"
                             "};\n";
@@ -180,7 +180,7 @@ TEST_F(UninitInferTest, TryCatchReadBeforeInit_Error) {
                             "    x := _;\n"
                             "    try {\n"
                             "        a := 1;\n"
-                            "    } catch(e:Error) {\n"
+                            "    } catch(e:std::exception) {\n"
                             "        if (x) { return; };\n"
                             "    };\n"
                             "};\n";

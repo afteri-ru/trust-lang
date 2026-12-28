@@ -10,15 +10,15 @@
 # импортированную функцию вместо выбранной анализатором. Identity-суффикс делает имена разными.
 
 //--- shadow_main.src
-\std();
-\shadow_lib(f);
+\\std();
+\\shadow_lib(f);
 f(a:Int64):Int32 := { return 100; };
 @main():Int32 := {
     @print("{}\n", f(7:Int64));
     return 0;
 };
 //--- shadow_lib.src
-\shadow_lib;
+\\shadow_lib;
 f(a:Int32):Int32 := { return a + 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

@@ -6,11 +6,11 @@
 # получить неполный тип по значению через вывод типа (`h := make();`).
 
 //--- main.src
-\lib(Handle, make);
+\\lib(Handle, make);
 @main():Int32 := { h := make(); return 0; };
 
 //--- lib.src
-\lib {
+\\lib {
     Handle ::= :Struct ...;
     make():Handle := ...;
 };

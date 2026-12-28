@@ -3,9 +3,9 @@
 
 # I-007: постфиксная цепочка после доступа к полю — `t.s[0]` (индекс от поля, не только от имени).
 # Объект индексации — любой lvalue-доступ (`lval_obj ... [i]`), адресация — проверяемый `trust::seq_at`.
-\std();
+\\std();
 
-Tok ::= :Class { s : StrChar := ""; Tok(v: StrChar) := { s = v; }; };
+Tok ::= :Class { s : std::string := ""; Tok(v: std::string) := { s = v; }; };
 
 @main(): Int32 := {
     t : Tok := Tok("hello");

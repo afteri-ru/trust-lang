@@ -7,22 +7,22 @@
 # (диагностика на сайте использования, не на объявлении).
 
 //--- main.src
-\std();
-\a();
-\b();
+\\std();
+\\a();
+\\b();
 take(s: MyString): Int32 := { return 0; };
 @main(): Int32 := { return 0; };
 
 //--- a.src
-\a;
-\std();
+\\a;
+\\std();
 \\stdcpp\string();
 MyString ::- %std::string { size(): UInt64 := ...; };
 
 //--- b.src
-\b;
-\std();
+\\b;
+\\std();
 \\stdcpp\string();
 MyString ::- %std::string { size(): UInt64 := ...; };
 
-# CHECK: error: ambiguous type name 'MyString': exported by \a, \b
+# CHECK: error: ambiguous type name 'MyString': exported by \\a, \\b

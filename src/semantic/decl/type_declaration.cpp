@@ -165,13 +165,13 @@ std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owne
     }
     const bool isFinal = f.has_attr(actx.ctx().attrs(), attr::Final);
     TypeSystem& registry = actx.registry();
-    // Перегружаемый `.` (`_dot_`): единственная допустимая форма — `_dot_(name: StrChar): T`
+    // Перегружаемый `.` (`_dot_`): единственная допустимая форма — `_dot_(name: std::string): T`
     // (имя члена передаётся строковым литералом). Арность (1 параметр) уже проверена
     // `validateOperatorDecl`; здесь — только тип параметра (семантика, до регистрации).
     if (f.m_isOperator && f.text() == op::dotFunctionName()) {
         const auto* opFd = registry.read().store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(signature));
-        const TypeId strChar = registry.read().getType(type::StrChar);
-        EXPECT(strChar != INVALID_TYPE_ID && "dot operator: builtin StrChar type is not available");
+        const TypeId strChar = registry.read().getType(type::String);
+        EXPECT(strChar != INVALID_TYPE_ID && "dot operator: builtin std::string type is not available");
         const bool validForm = opFd != nullptr && !opFd->paramTypes.empty() &&
                                registry.read().store().desugaredTypeId(opFd->paramTypes.front()) == registry.read().store().desugaredTypeId(strChar);
         if (!validForm) {

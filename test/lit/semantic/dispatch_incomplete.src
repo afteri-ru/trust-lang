@@ -2,7 +2,7 @@
 #
 # [call.runtime-dispatch]: незакрытое множество альтернатив — нет реализации для альтернативы `B`; неявного
 # `default`/fallback нет — явная диагностика (используйте `match`).
-\std();
+\\std();
 
 :IA ::= :Class{ v(): Int32 := { return 1; }; };
 :IB ::= :Class{ real(): Int32 := { return 2; }; };

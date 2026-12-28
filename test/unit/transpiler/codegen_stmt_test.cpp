@@ -560,7 +560,7 @@ TEST_F(TranspilerTest, GenerateTryCatchStmt) {
     block->m_body.push_back(std::move(throwStmt));
     // синтетическая ветка catch по базовому типу исключения `Exception`
     auto cb = std::make_shared<CatchBlock>(ParserToken::Kind::CatchBlock);
-    cb->m_binding = std::make_shared<IdentType>(std::string("Exception"));
+    cb->m_binding = std::make_shared<IdentType>(std::string("std::exception"));
     block->m_catches.push_back(std::move(cb));
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(block));
@@ -580,7 +580,7 @@ TEST_F(TranspilerTest, GenerateTryCatchStmt) {
     EXPECT_TRUE(result.find("try {") != std::string::npos) << "result: " << result;
     EXPECT_TRUE(result.find("catch (std::exception&)") != std::string::npos) << "result: " << result;
     EXPECT_TRUE(result.find("throw err;") != std::string::npos) << "result: " << result;
-    EXPECT_TRUE(result.find("#include <stdexcept>") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("#include <exception>") != std::string::npos) << "result: " << result;
 }
 
 /// Test: standalone literal in sequence (42 → 42;)
@@ -706,7 +706,8 @@ TEST_F(TranspilerTest, GenerateStringWithEscapedQuote) {
     gen.generateToFile(hirOf(seq), out_idx);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    EXPECT_TRUE(result.find("trust::TString<char, std::allocator<char>> s = \"a\\\"b\";") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("std::basic_string<char, std::char_traits<char>, std::allocator<char>> s = \"a\\\"b\";") != std::string::npos)
+        << "result: " << result;
 }
 
 /// Test: атрибут иммутабельности (attr::Const) не меняет генерируемый код (current behaviour).

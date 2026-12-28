@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Лямбда внутри метода не наследует неявный приёмник (`$0` в лямбду не захватывается).
-\std();
+\\std();
 C ::= :Class {
     x: Int32 := 1;
     t(): Int32 := { f := [](): Int32 { return x; }; return f(); };

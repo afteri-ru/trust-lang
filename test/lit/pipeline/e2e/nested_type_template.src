@@ -8,7 +8,7 @@
 # `Box<T>::Type::`. Печать вложенного типа — общим механизмом `printArg` (по `toString()` базиса).
 
 
-\std();
+\\std();
 <T> :Box ::= :Class{
   :Kind ::= (A=0, B=1,):Enum;
   pickA():Kind := { return Kind.A; };

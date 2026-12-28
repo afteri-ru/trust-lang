@@ -2,7 +2,7 @@
 #
 # Канонизация value-аргумента шаблона: hex-литерал `0x5` канонизируется в десятичное `5`
 # (один TypeId с `5`; ключ значения — canonicalIntegerLiteral, [fact.identity]), вызов эмитится `getn<5>()`.
-\std();
+\\std();
 
 <N:Int32> getn(): Int32 := {
     return N;

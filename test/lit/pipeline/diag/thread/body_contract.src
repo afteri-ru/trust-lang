@@ -3,7 +3,7 @@
 # Launch-контракт проверяется В ТОЧКЕ ЗАПУСКА (атрибут @[thread@] сам по себе не связан
 # с типом возврата): тело обязано возвращать Void; только value/shared/weak (raw/native/unique
 # через границу pthread запрещены).
-\std();
+\\std();
 
 rawRef(p: @[reftype("ref")@] Int32): Void := { };
 

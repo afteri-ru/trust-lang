@@ -5,12 +5,12 @@
 # Private-тип модуля не виден импортёру.
 
 //--- main.src
-\lib(api);
+\\lib(api);
 f(a:Point):Int32 := { return 0; };
 @main():Int32 := { return api(); };
 
 //--- lib.src
-\lib;
+\\lib;
 __:: {
     :Point ::= :Struct{ x:Int32 := _; };
 };

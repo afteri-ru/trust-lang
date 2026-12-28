@@ -2,7 +2,7 @@
 #
 # Обратная связь (R09): shared_from_this() даёт обычный shared, а цель возврата —
 # синхронизированный AccessShared; политики/замки различаются — семантическая ошибка в `.src`.
-\std();
+\\std();
 @[enable_shared_from_this@]
 Node ::= :Class {
     v: Int32 := 3;

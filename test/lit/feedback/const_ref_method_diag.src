@@ -2,7 +2,7 @@
 #
 # Обратная связь (issue 03): не-const метод на const `ref`-получателе (`@[reftype("ref")@] T^`)
 # — семантическая диагностика TrustLang с note про `@[const@]`, а не ошибка C++ на .cppt.
-\std();
+\\std();
 
 Box ::= :Class {
   get(): Int32 := { return 1; };

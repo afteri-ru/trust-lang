@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
 # Предикаты рода типа (is_*): record/enum/variant/template -> Bool-константы.
-\std();
+\\std();
 :Point ::= :Struct{ x:Int32 := _; };
 Status ::= (OK=0, BAD=1,):Enum;
 Shape ::= (Circle:Float64, Empty,):Variant;

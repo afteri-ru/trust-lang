@@ -6,10 +6,10 @@
 # выражение доезжают до C++ NSDMI. Никакой свёртки «только Int/Float, иначе `{}`».
 # Поле без значения (`:= _`) остаётся без инициализатора.
 
-\std();
-:Holder ::= :Class{ s:String := "hello"; f:Float32 := 1.5; n:Int32 := -5; x:Int32 := 1 + 2; z:Int32 := _; };
+\\std();
+:Holder ::= :Class{ s:std::string := "hello"; f:Float32 := 1.5; n:Int32 := -5; x:Int32 := 1 + 2; z:Int32 := _; };
 # CHECK: struct Holder {
-# CHECK-NEXT:     trust::TString<char, std::allocator<char>> s{"hello"};
+# CHECK-NEXT:     std::basic_string<char, std::char_traits<char>, std::allocator<char>> s{"hello"};
 # CHECK-NEXT:     float f{1.5};
 # CHECK-NEXT:     int32_t n{-5};
 # CHECK-NEXT:     int32_t x{(1 + 2)};

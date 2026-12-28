@@ -3,10 +3,13 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
 # `~>`, записанный в `try` ПЕРВЫМ оператором тела с типизированным локлём (`$b : B := ...`),
-# разбирается корректно; провал рантайм-каста ловится `catch(e:Error)`.
+# разбирается корректно; провал рантайм-каста ловится `catch(e:std::bad_cast)`.
+# (модуль typeinfo объявляет `std::bad_cast`.)
 #
 
-\std();
+\\stdcpp\stdexcept();
+\\std();
+\\stdcpp\typeinfo();
 A ::= :Class{ x:Int32 := 1; };
 B ::= :Class{ y:Int32 := 2; };
 @main(): Int32 := {
@@ -14,7 +17,7 @@ B ::= :Class{ y:Int32 := 2; };
     try {
         $b : B := $any ~> :B;
         @print("unexpected {}\n", $b.y);
-    } catch(e:Error) {
+    } catch(e:std::bad_cast) {
         @print("caught minus\n");
     } catch(_) {
         @print("caught other\n");

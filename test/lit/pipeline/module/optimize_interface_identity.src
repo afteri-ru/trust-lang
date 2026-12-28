@@ -18,15 +18,15 @@
 # MOD: int32_t one(trust::Any x)
 
 //--- main.src
-\std();
-\lib(one);
+\\std();
+\\lib(one);
 @main():Int32 := {
     @print("{}\n", one(:Int8(1)));
     return 0;
 };
 
 //--- lib.src
-\lib;
+\\lib;
 one(x):Int32 := { return 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

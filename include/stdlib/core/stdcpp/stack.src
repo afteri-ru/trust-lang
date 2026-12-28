@@ -1,15 +1,30 @@
 \\stdcpp\stack;
 # Модуль имени C++-заголовка `<stack>`: интерфейс `std::stack<T, Container>` (адаптор, точный алиас).
-\\builtin\string();
+\\stdcpp\string();
 \\stdcpp\deque();   # дефолт Container = std::deque<T>
 @[include("<stack>")@]
 std:: {
     # Зеркало C++: `std::stack<T, Container = std::deque<T>>`.
     <T, Container = :std::deque<:T>> stack ::- %std::stack<T, Container> {
-        .size(): UInt64 := ...;
-        .empty(): Bool := ...;
-        .top(): T := ...;
+        :container_type ::- :Container;
+        .size^(): UInt64 := ...;
+        .empty^(): Bool := ...;
+        .top^(): T := ...;
         .push(v: T): Void := ...;
         .pop(): Void := ...;
+        .swap(other: @[reftype("ref")@] std::stack<T, Container>): Void := ...;
     };
 };
+
+# [naming.generic-vs-concrete]: `Stack`/`TStack`/`stack` — вторые имена.
+:Stack ::- :std::stack;
+:TStack ::- :std::stack;
+:stack ::- :std::stack;
+
+# Сравнения `std::stack` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+<T, Container> _eq_(a: @[reftype("ref")@] std::stack<T, Container>, b: @[reftype("ref")@] std::stack<T, Container>): Bool := ...;
+<T, Container> _ne_(a: @[reftype("ref")@] std::stack<T, Container>, b: @[reftype("ref")@] std::stack<T, Container>): Bool := ...;
+<T, Container> _lt_(a: @[reftype("ref")@] std::stack<T, Container>, b: @[reftype("ref")@] std::stack<T, Container>): Bool := ...;
+<T, Container> _le_(a: @[reftype("ref")@] std::stack<T, Container>, b: @[reftype("ref")@] std::stack<T, Container>): Bool := ...;
+<T, Container> _gt_(a: @[reftype("ref")@] std::stack<T, Container>, b: @[reftype("ref")@] std::stack<T, Container>): Bool := ...;
+<T, Container> _ge_(a: @[reftype("ref")@] std::stack<T, Container>, b: @[reftype("ref")@] std::stack<T, Container>): Bool := ...;

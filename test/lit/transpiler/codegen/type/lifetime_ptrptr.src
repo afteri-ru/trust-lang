@@ -2,7 +2,7 @@
 
 # @[lifetime@] на нативном view `ptr` принимается (набор: ptr/ref/rref); вложенный `ptr<ptr<T>>`
 # строится композицией через алиас.
-\std();
+\\std();
 :P ::- :@[reftype("ptr")@] Int32;
 @main():Int32 := {
     y : @[reftype("ptr")@] @[lifetime("program")@] P := _;

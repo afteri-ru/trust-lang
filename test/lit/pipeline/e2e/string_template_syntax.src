@@ -1,19 +1,19 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Явная форма единого шаблона строк `Str<Elem>` резолвится в тот же структурный тип, что и
-# seed-имя семейства: `Str<Char>` == `StrChar`, `Str<Char8>` == `StrChar8` (одна идентичность,
+# Явная форма единого шаблона строк `std::basic_string<Elem>` резолвится в тот же структурный тип, что и
+# seed-имя семейства: `std::basic_string<Char>` == `std::string`, `std::basic_string<Char8>` == `std::u8string` (одна идентичность,
 # один C++-алиас семейства).
-\std();
+\\std();
 
-a: Str<Char> := "byte";
-b: Str<Char8> := u8"utf8";
-c: Str<Char16> := u"utf16";
+a: std::basic_string<Char> := "byte";
+b: std::basic_string<Char8> := u8"utf8";
+c: std::basic_string<Char16> := u"utf16";
 
 @main(): Int32 := {
-    a2: Str<Char> := a;
+    a2: std::basic_string<Char> := a;
     return 0;
 };
-# CHECK: trust::TString<char, std::allocator<char>> a = "byte";
-# CHECK: trust::TString<char8_t, std::allocator<char8_t>> b = u8"utf8";
-# CHECK: trust::TString<char16_t, std::allocator<char16_t>> c = u"utf16";
-# CHECK: trust::TString<char, std::allocator<char>> a2 = a;
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> a = "byte";
+# CHECK: std::basic_string<char8_t, std::char_traits<char8_t>, std::allocator<char8_t>> b = u8"utf8";
+# CHECK: std::basic_string<char16_t, std::char_traits<char16_t>, std::allocator<char16_t>> c = u"utf16";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> a2 = a;

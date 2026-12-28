@@ -6,11 +6,11 @@
 # Несовпавшая маска - явное предупреждение на сайте импорта (без молчаливого пустого фильтра).
 
 //--- main.src
-\lib(zzz);
+\\lib(zzz);
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib;
+\\lib;
 f():Int32 := { return 1; };
 
-# CHECK: warning: import mask 'zzz' does not match any exported declaration of module '\lib'
+# CHECK: warning: import mask 'zzz' does not match any exported declaration of module '\\lib'

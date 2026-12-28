@@ -2,16 +2,13 @@
 
 // std::format — C++20: весь заголовок включается только при доступности стандарта.
 #if __cplusplus >= 202002L
-// std::format-поддержка ГЕНЕРИРУЕМЫХ trust-классов строк — РАНТАЙМ-ПРИМИТИВ.
+// std::format-поддержка строковых значений ЛЮБОГО семейства (char/wchar_t/char8_t/char16_t/char32_t).
 //
-// Специализация `std::formatter<...>` невыразима в TrustLang, поэтому живёт в примитиве: классы
-// строк генерируются из stdlib/builtin/string.src, а формат-поддержка подключается include'ом на
-// объявлении типа. Специализации ссылаются на НЕПОЛНЫЕ типы (только объявление) — это законно:
-// перекодировка значения выполняется в точке инстанцирования форматирования, где тип уже определён.
-//
-// ФОРМАТИРУЕТСЯ ЗНАЧЕНИЕ любого строкового семейства: текст перекодируется в кодировку КОНТЕКСТА
-// формата (char → UTF-8, wchar_t → wide) единым кодеком (unicode.hpp). Форматная строка может быть
-// только char/wchar_t (std::format не принимает u8/u/U форматные строки).
+// Значение std::basic_string<Elem, Traits, Alloc> печатается через обёртку `StringPrint`
+// (возвращается `trust::printArg`): текст перекодируется в кодировку КОНТЕКСТА формата
+// (char → UTF-8, wchar_t → wide) единым кодеком `unicode.hpp`. Специализации std::formatter для
+// std-типа `std::basic_string` не добавляются (их даёт std для своего контекста) — специализируется
+// только собственная обёртка `trust::detail::StringPrint`.
 
 #include <cstdint>
 #include <format>
@@ -24,17 +21,13 @@
 #include "trust/unicode.hpp"
 
 namespace trust {
-// Форвард-объявление класса `trust::TString` (полное определение — в `string_support.hpp`).
-template <class Elem, class Alloc>
-class TString;
-
 namespace detail {
 
 /// Элемент буфера строки (по сигнатуре const data()): char / char8_t / char16_t / char32_t / wchar_t.
 template <class Str>
 using StringElementOf = std::remove_cv_t<std::remove_pointer_t<decltype(std::declval<const Str&>().data())>>;
 
-/// Текст значения в кодировке контекста формата (char → UTF-8, wchar_t → wide). StrChar в
+/// Текст значения в кодировке контекста формата (char → UTF-8, wchar_t → wide). Узкая строка в
 /// char-контексте — байты как есть; все прочие пары — через единый кодек (строгий контракт:
 /// невалидная последовательность — исключение, без подмены U+FFFD).
 template <class CharT, class Str>
@@ -57,13 +50,11 @@ template <class CharT, class Str>
     }
 }
 
-/// Общий форматтер строкового семейства: parse наследуется у форматтера std::basic_string<CharT>.
-template <class Str, class CharT>
-struct StringFormatter : std::formatter<std::basic_string<CharT>, CharT> {
-    template <class FormatContext>
-    auto format(const Str& value, FormatContext& ctx) const {
-        return std::formatter<std::basic_string<CharT>, CharT>::format(formatTextOf<CharT>(value), ctx);
-    }
+/// Обёртка печати строкового значения: хранит ссылку на значение; форматтер перекодирует его в
+/// кодировку контекста std::format.
+template <class Str>
+struct StringPrint {
+    const Str& value;
 };
 
 } // namespace detail
@@ -71,8 +62,13 @@ struct StringFormatter : std::formatter<std::basic_string<CharT>, CharT> {
 
 namespace std {
 
-template <class Elem, class Alloc, class CharT>
-struct formatter<trust::TString<Elem, Alloc>, CharT> : trust::detail::StringFormatter<trust::TString<Elem, Alloc>, CharT> {};
+template <class Str, class CharT>
+struct formatter<trust::detail::StringPrint<Str>, CharT> : std::formatter<std::basic_string<CharT>, CharT> {
+    template <class FormatContext>
+    auto format(const trust::detail::StringPrint<Str>& value, FormatContext& ctx) const {
+        return std::formatter<std::basic_string<CharT>, CharT>::format(trust::detail::formatTextOf<CharT>(value.value), ctx);
+    }
+};
 
 } // namespace std
 #endif // __cplusplus >= 202002L

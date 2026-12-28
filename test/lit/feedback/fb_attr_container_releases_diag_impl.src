@@ -2,11 +2,14 @@
 #
 # R21/attrs: в `=`-реализации builtin @[container@] на методе невалиден; @[releases@] на методе
 # допустим у любого типа (не только шаблона-контейнера) — диагностики нет.
-Str = %std::string {
-    @[container@]
-    size^(): UInt64 := %size ...;
-    @[releases@]
-    empty^(): Bool := %empty ...;
+Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
+std:: {
+    <CharT:Chars, Traits = :std::char_traits<:CharT>, Alloc = :std::allocator<:CharT>> basic_string = %std::basic_string<CharT, Traits, Alloc> {
+        @[container@]
+        size^(): UInt64 := %size ...;
+        @[releases@]
+        empty^(): Bool := %empty ...;
+    };
 };
 @main(): Int32 := { return 0; };
 # CHECK: error: attribute '@[container@]' applies only to a template declaration

@@ -29,7 +29,7 @@ draft: true
 
 ## Библиотечный async-слой {#async-layer}
 
-Типы объявляются модулем `async.src` и доступны через зонтичный `\std();`:
+Типы объявляются модулем `async.src` и доступны через зонтичный `\\std();`:
 
 | TrustLang | C++ | Назначение |
 |---|---|---|
@@ -46,9 +46,9 @@ draft: true
 `<condition_variable>`, `<stop_token>`). Исполнитель `AsyncPool` (`trust::AsyncPool`) реализован на
 C++26 `std::execution` (референсная реализация NVIDIA/stdexec); его движок компилируется в
 `trust-runtime`, поэтому заголовки stdlib остаются без сторонних include, а генерируемые программы
-линкуют `trust-runtime`. Асинхронные заголовки входят в `\std();` (зонтичный
+линкуют `trust-runtime`. Асинхронные заголовки входят в `\\std();` (зонтичный
 `std.hppt`), поэтому `-pthread`/`-lpthread` присутствуют в `build.conf` любой программы,
-подключающей `\std();`; `--no-stdlib` убирает stdlib-корень и эти флаги.
+подключающей `\\std();`; `--no-stdlib` убирает stdlib-корень и эти флаги.
 
 ## Отмена и комбинаторы {#cancellation}
 
@@ -82,8 +82,8 @@ C++26 `std::execution` (референсная реализация NVIDIA/stdex
 
 ## Потоки POSIX (pthread) {#threads}
 
-Слой потоков — модуль `thread.src` (доступен через зонтичный `\std();`), реализация — заголовок
-`@stdlib/thread.hpp` (стандартный C++ + POSIX `pthread`). Запуск разделён на две ортогональные части:
+Слой потоков — модуль `thread.src` (доступен через зонтичный `\\std();`), реализация — заголовок
+`@stdlib/thread.hpp` (стандартный C++ + POSIX `pthread`). Типы потоков и синхронизации — **trust-идентичность by design**: они реализуются средствами языка (контракт `@[thread@]`, политики доступа, доставка ошибок `ThreadJob`), а не отдельным std-классом. Запуск разделён на две ортогональные части:
 
 - **задача потока** (`ThreadJob`) собирается статическими member-фабриками `ThreadJob::create` /
   `ThreadJob::createGuarded`: это generic-методы, и тип тела `F` с пакетом аргументов `T...`
@@ -101,7 +101,7 @@ C++26 `std::execution` (референсная реализация NVIDIA/stdex
 | `ThreadAttributes()` | `trust::ThreadAttributes` | параметры создания: `stackSize`, `name`, `detached` |
 
 ```trust
-\std();
+\\std();
 @[thread@]
 body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
     *p = 42;
@@ -163,7 +163,7 @@ body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
 
 Политика доступа (`AccessMutex`/`AccessRwMutex`) — **проверяемый факт типа**; `@[thread_safe@]` —
 явное обязательство программиста (компилятор его не доказывает). Оба пути допустимы и ортогональны
-доставке ошибок. `-pthread` присутствует, когда подключён stdlib (`\std();`), см. раздел async-слоя.
+доставке ошибок. `-pthread` присутствует, когда подключён stdlib (`\\std();`), см. раздел async-слоя.
 
 Потокобезопасные примитивы реализованы на POSIX pthread; исполнитель корутин (`AsyncPool`)
 реализован на C++26 `std::execution` (scheduler/sender; референсная реализация NVIDIA/stdexec).

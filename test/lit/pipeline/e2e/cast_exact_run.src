@@ -4,8 +4,8 @@
 
 # `~~>`/`~~>?` — точный динамический каст (ровно тип-цель), keyword `as_exact`/`as_exact?`.
 #   id=2 (identity, static); any=2 (:Any exact); ptr=2 (ptr downcast, runtime typeid);
-#   kw=2 (keyword as_exact); safe=2 (Optional as_exact?).
-\std();
+#   kw=2 (keyword as_exact); safe=2 (std::optional as_exact?).
+\\std();
 :Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
 :Derived ::= :Base{ @[override@] f():Int32 := { return 2; }; };
 @main():Int32 := {
@@ -21,10 +21,10 @@
   @print("ptr={}\n", (*qq).f());     # ptr downcast exact → 2
   k := d as_exact :Derived;
   @print("kw={}\n", k.f());          # keyword → 2
-  o : Optional<Derived> := a as_exact? :Derived;
+  o : std::optional<Derived> := a as_exact? :Derived;
   ov := o ?? d;
-  @print("safe={}\n", ov.f());       # Optional exact → 2
-  so : Optional<Derived> := d ~~>? :Derived;   # static identity (safe)
+  @print("safe={}\n", ov.f());       # std::optional exact → 2
+  so : std::optional<Derived> := d ~~>? :Derived;   # static identity (safe)
   sov := so ?? d;
   @print("idsafe={}\n", sov.f());    # 2
   return 0;

@@ -2,7 +2,7 @@
 #
 # [call.single-resolver]: type-scope расширение, совпадающее по сигнатуре с членом типа, обязано быть явно помечено
 # `@[supersede@]` — тихая замена определения члена запрещена (fail-closed).
-\std();
+\\std();
 C ::= :Class { f(n: Int32): Int32 := { return n + 10; }; };
 C:: {
     f(v: C, n: Int32): Int32 := { return n + 1; };

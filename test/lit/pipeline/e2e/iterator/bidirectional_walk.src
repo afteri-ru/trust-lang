@@ -4,15 +4,15 @@
 # RUN: %run-if-full '$TD/p > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Двунаправленный вид `IterBidirectional` (std::list): `++` и `--` — оба направления.
-\std();
+# Двунаправленный курсор `Iterator<:Int32, :BidirectionalCap>` (std::list): `++` и `--` — оба направления.
+\\std();
 \\stdcpp\list();
 @main():Int32 := {
     c : std::list<:Int32> := :std::list<:Int32>();
     c.push_back(1);
     c.push_back(2);
     c.push_back(3);
-    it : IterBidirectional<Int32> := IterBidirectional(c);
+    it : Iterator<:Int32, :BidirectionalCap> := Iterator(c);
     ++it;
     x := *it;
     --it;
@@ -21,7 +21,7 @@
     return 0;
 }
 # GEN: #include "stdlib/iterator.hpp"
-# GEN: trust::TIterator<int32_t> it = trust::TIterator<int32_t>(c);
+# GEN: trust::IteratorCore<int32_t, trust::BidirectionalCapTag, trust::ForwardDirTag> it = trust::IteratorCore<int32_t, trust::BidirectionalCapTag, trust::ForwardDirTag>(c);
 # CHECK: x=2 y=1
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая фаза.

@@ -1,0 +1,51 @@
+# RUN: %trust -q --cpp-standard=c++11 --emit-cpp %s > %t.11.cpp 2>&1 && %FileCheck %s --check-prefix=GEN11 <%t.11.cpp
+# RUN: %trust -q --emit-cpp %s > %t.def.cpp 2>&1 && %FileCheck %s --check-prefix=GEN23 <%t.def.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -c %s -o $TD/out11.o > $TD/c11.log 2>&1'
+# RUN: %compile-only 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out17.o > $TD/c17.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -o $TD/sv11.exe %s && $TD/sv11.exe'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/sv17.exe %s && $TD/sv17.exe'
+#
+# `std::basic_string_view` (C++17) + C++11-fallback: под C++11/14 тип связывается с
+# `trust::StringView<CharT, Traits>` (companion `@stdlib/builtin/string_view.hpp`); под C++17+ —
+# канонический `std::basic_string_view` (полный ABI).
+\\std();
+\\stdcpp\string_view();
+
+check(): Int32 := {
+    s : std::string := "  hello world  ";
+    sp : std::string_view := :std::string_view(s);
+    if (sp.size() != 15) { return 1; };
+    if (sp.empty()) { return 2; };
+    w : std::string := "world";
+    if (sp.find(:std::string_view(w)) != 8) { return 3; };
+    missing : std::string := "zzz";
+    if (sp.find(:std::string_view(missing)) != std::string_view::npos) { return 4; };
+    ws : std::string_view := " \t\n";
+    tb := sp.find_first_not_of(ws);
+    te := sp.find_last_not_of(ws);
+    t := sp.substr(tb, te - tb + 1);
+    if (t.size() != 11) { return 5; };
+    if (:Int32(t[0]) != 104) { return 6; };
+    if (:Int32(t.back()) != 100) { return 7; };
+    if (t.compare(:std::string_view(w)) >= 0) { return 8; };
+    if (t.compare(0, 5, :std::string_view(sp.substr(2, 5))) != 0) { return 12; };
+    cur : std::string_view := sp;
+    cur.remove_prefix(2);
+    cur.remove_suffix(2);
+    if (cur.size() != 11) { return 9; };
+    p2 : std::string_view := :std::string_view(sp.data(), 3);
+    if (p2.size() != 3) { return 10; };
+    if (:Int32(sp.at(0)) != 32) { return 11; };
+    return 0;
+};
+@main(): Int32 := { return check(); };
+
+# c++11: trust-реализация (без std::basic_string_view)
+# GEN11: trust::StringView<char, std::char_traits<char>>
+# GEN11-NOT: std::basic_string_view<
+# GEN11: trust::StringView<char, std::char_traits<char>>::npos
+
+# default (C++17+): канонический std-класс (полный C++ ABI)
+# GEN23: std::basic_string_view<char, std::char_traits<char>>
+# GEN23-NOT: trust::StringView<
+# GEN23: std::basic_string_view<char, std::char_traits<char>>::npos

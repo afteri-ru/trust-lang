@@ -3,7 +3,7 @@
 #
 # await — ВЫРАЖЕНИЕ: результат ожидания используется в выражении (`x := |*| t |*|`).
 # Запуск задачи из не-корутинной функции — `sync_wait` (stdlib-объявление async.src).
-\std();
+\\std();
 
 @coroutine answer():AsyncTask<Int32> := {
     return 21;

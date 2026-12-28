@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 # DEF-3: forward-метод `:= ...;` в теле класса завершается определением позже (как top-level):
 # конструктор может вызывать метод, объявленный ниже; forward-узел не дублируется в C++.
-\std();
+\\std();
 C ::= :Class {
     x: Int32 := 0;
     m(a: Int32): Int32 := ...;

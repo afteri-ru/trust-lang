@@ -26,7 +26,7 @@ TEST(RangeTest, DefaultStepAscending) {
     EXPECT_FALSE(r.empty());
     EXPECT_EQ(r.at(0), 1);
     EXPECT_EQ(r.at(8), 9);
-    EXPECT_THROW(r.at(9), std::runtime_error);
+    EXPECT_THROW(r.at(9), std::out_of_range);
 }
 
 TEST(RangeTest, DefaultStepOnlyAscending) {
@@ -81,7 +81,7 @@ TEST(RangeTest, ContainsIntegral) {
 }
 
 TEST(RangeTest, StepZeroThrows) {
-    EXPECT_THROW(Range<std::int64_t>(0, 10, 0), std::runtime_error);
+    EXPECT_THROW(Range<std::int64_t>(0, 10, 0), std::invalid_argument);
 }
 
 TEST(RangeTest, LazyIteratorForward) {

@@ -107,7 +107,16 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
         }
     }
     if (!methodInfo) {
-        methodInfo = reg.read().methods().findMethodInfo(memberView, mname);
+        // Перегрузка по const-квалификатору получателя (как в C++): const-объект выбирает
+        // const-метод, не-const — не-const; явный `^`/`@[const@]` форсирует const. При отсутствии
+        // нужной формы обычный поиск возвращает имеющуюся (прежнее поведение).
+        const bool explicitConstCall = call.has_attr(m_actx.ctx().attrs(), attr::Const) || mname.find('^') != std::string::npos;
+        const bool constReceiver = n.m_left != nullptr && isConstReceiver(m_actx.facts().exprState(*n.m_left));
+        MethodKey want = methodKeyFromSpelling(mname);
+        if (explicitConstCall || constReceiver) {
+            want.isConst = true;
+        }
+        methodInfo = reg.read().methods().findMethodInfo(memberView, want);
     }
     ExtensionReceiverRejection receiverRejection;
     if (!methodInfo) {
@@ -126,7 +135,7 @@ void MethodCallTyper::typeMethodCall(Binary& n, TypeId expectedReturn) {
             return;
         }
         if (!leftIsTypeName) {
-            // Fallback перегружаемого `.`: `_dot_(name: StrChar): T` при отсутствии обычного метода.
+            // Fallback перегружаемого `.`: `_dot_(name: std::string): T` при отсутствии обычного метода.
             const semantic::DotOperatorResolution dot = semantic::resolveDotOperator(m_actx, objType, mname, n.range());
             if (dot.state != semantic::DotOperatorState::kNotDeclared) {
                 if (dot.state != semantic::DotOperatorState::kResolved) {

@@ -1,4 +1,4 @@
-\mem();
+\\mem();
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # `unique` (`std::unique_ptr`): разыменование `*u` -> `trust::checked_deref(u.get())`.

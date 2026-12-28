@@ -17,7 +17,7 @@
   (`AstNodePtr`). Семантика мутирует только СЛОТЫ объявления, а не сам declaration-node: его
   адрес/идентичность стабильны. Замена declaration-node запрещена.
 - **⚠ Видимость:** top-level — exported; `__::` — private (module-qualified ключ, anonymous namespace);
-  `_::` — protected (та же группа/пакет). `installFileInterface` исключает объявления вне блока из
+  `_::` — protected (та же область/пакет). `installFileInterface` исключает объявления вне блока из
   экспорт-набора: не-exported имена становятся private; определение record, завершающее forward из
   интерфейса, помечается `AstNodeBase::isExportImplementation` (видимость/ключи НЕ меняются — тот же
   TypeId) и клиенту не публикуется (виден forward). `_::` фильтруется импортом и публикуется заголовком.

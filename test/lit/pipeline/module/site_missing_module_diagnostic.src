@@ -8,7 +8,7 @@
 # юнита, и для модульных) второго сообщения не даёт. Фиксирует текущее поведение (baseline).
 
 //--- main.src
-\missing();
+\\missing();
 @main():Int32 := { return 0; };
 
 # CHECK: fatal: Module

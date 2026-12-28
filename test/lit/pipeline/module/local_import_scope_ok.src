@@ -8,13 +8,13 @@
 //--- main.src
 @main():Int32 := {
     {
-        \lib(f);
+        \\lib(f);
         return f() - 1;
     };
 };
 
 //--- lib.src
-\lib;
+\\lib;
 f():Int32 := { return 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

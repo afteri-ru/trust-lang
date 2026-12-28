@@ -2,11 +2,11 @@
 
 # Перегрузка метода ШАБЛОН-КЛАССА с типовым параметром в сигнатуре: C++-имя объявления и вызова
 # обязаны совпадать (суффикс считается от ОБЪЯВЛЕННОЙ сигнатуры, а не от подставленной T→Int32).
-\std();
+\\std();
 <T> :Box ::= :Class{
     v:T := _;
     f(a:T):Int32 := { return 1; };
-    f(a:StrChar):Int32 := { return 2; };
+    f(a:std::string):Int32 := { return 2; };
 };
 @main() := {
     b : Box<Int32> := Box();
@@ -14,6 +14,6 @@
     return 0;
 }
 # CHECK: int32_t f(T a)
-# CHECK: int32_t f(trust::TString<char, std::allocator<char>> a)
+# CHECK: int32_t f(std::basic_string<char, std::char_traits<char>, std::allocator<char>> a)
 # CHECK: (b).f(static_cast<int32_t>(1))
-# CHECK-NOT: (b).f(trust::TString<char, std::allocator<char>>
+# CHECK-NOT: (b).f(std::basic_string<char, std::char_traits<char>, std::allocator<char>>

@@ -6,7 +6,7 @@
 #   * неявно конструируется из БАЗОВОГО типа (конвертирующий ctor `U == Base`).
 # Проверяется компилятором: static_assert на `is_constructible`/`is_convertible` из embed-вставки.
 
-\std();
+\\std();
 @include("<string>")
 MyStr ::= %std::string {
     size(): UInt64  := ...;

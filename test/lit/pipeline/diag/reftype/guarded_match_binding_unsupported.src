@@ -2,7 +2,7 @@
 
 # Биндинг-сужение `case(d:Der)` по синхронизированной (guarded) `shared` запрещён fail-closed:
 # биндинг имеет handle-форму `std::shared_ptr`, которой у `AccessShared` нет.
-\mem();
+\\mem();
 :Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
 :Derived ::= :Base{ f():Int32 := { return 2; }; };
 

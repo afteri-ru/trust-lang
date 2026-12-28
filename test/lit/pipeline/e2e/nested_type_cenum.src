@@ -4,7 +4,7 @@
 
 # Вложенный `:Enum` в теле класса (`:Type ::= (...):Enum;`): истинное вложение C++
 # (`struct A { enum K : int32_t { … }; }`), адрес `A::K`, члены — `A::K.MEMBER`.
-\std();
+\\std();
 :A ::= :Class{
   :K ::= (X:Int32=0, Y:Int32=1,):Enum;
 };

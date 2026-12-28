@@ -5,7 +5,7 @@
 #
 # R23: C-макросы из `@[include]`-заголовка не подменяют имена trust-типов (class/struct/enum/alias):
 # изоляция `#pragma push_macro`/`#undef` собирается из имён объявлений через единый аксессор.
-\std();
+\\std();
 @[include("legacy_macro_type_fb.hpp")@]
 LegacyColor ::= :Class { x: Int32 := 1; };
 LegacyNode ::= :Struct { y: Int32 := _; };

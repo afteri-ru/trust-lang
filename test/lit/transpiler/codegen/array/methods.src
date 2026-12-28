@@ -1,8 +1,8 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# Методы массива (зарегистрированы на `:Array`, подстановка элементного типа T→Elem).
+# Методы массива (зарегистрированы на `:std::array`, подстановка элементного типа T→Elem).
 
-\std();
+\\std();
 a := [10,20,30,];
 # CHECK: std::vector<int8_t, std::allocator<int8_t>> a = std::vector<int8_t, std::allocator<int8_t>>{10, 20, 30};
 

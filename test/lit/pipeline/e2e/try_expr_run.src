@@ -6,17 +6,18 @@
 
 # `x := try { ... } catch(...) { ... };` — try как ВЫРАЖЕНИЕ (RHS присваивания):
 # значение ветвей пишется в `x` (успешный путь — хвост тела try, путь исхода — хвост catch).
-\std();
+\\stdcpp\stdexcept();
+\\std();
 @main():Int32 := {
     a := try {
         5;
-    } catch(e:Error) {
+    } catch(e:std::runtime_error) {
         7;
     };
     b := try {
-        %| :Error("e") |%;
+        %| std::runtime_error("e") |%;
         9;
-    } catch(e:Error) {
+    } catch(e:std::runtime_error) {
         7;
     };
     @print("a={} b={}", a, b);

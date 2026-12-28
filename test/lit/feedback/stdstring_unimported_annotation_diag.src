@@ -1,15 +1,12 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Обратная связь (issue 10): неразрешённая аннотация возвращаемого типа (забыт импорт
-# `\\stdcpp\string()`) — семантическая диагностика с note, без ICE HIR-верификатора.
-\std();
-
+# Без явной загрузки модуля <string> реализация встроенных строк не определена: provider-gate
+# сообщает об этом до кодогена (без ICE HIR-верификатора). Импорт <string> нетранзитивен.
 @[include("<string>")@]
 Sass:: {
   toString(v: Float64): std::string := %std::to_string...;
 };
 
 @main(): Int32 := { return 0; };
-# CHECK: error: type 'std::string' not found
-# CHECK: note: imports are not transitive
+# CHECK: error: implementation of built-in type 'basic_string' is not defined
 # CHECK-NOT: internal compiler error

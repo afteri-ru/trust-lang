@@ -3,7 +3,7 @@
 # Низкоуровневый const pointee (`const T*`, bit 26 identity) — единый путь параметра и
 # локальной переменной: C++-имя `const int32_t*`.
 
-\mem();
+\\mem();
 foo(p: @[reftype(ptr)@] Int32^):Int32 := {
     return 0;
 };

@@ -5,7 +5,7 @@
 //   * ADL-хуки `intrusive_ptr_add_ref(T*)` / `intrusive_ptr_release(T*)` — переопределяемы
 //     для собственных типов (без наследования IntrusiveBase);
 //   * `IntrusivePtr<T>` — сильная ссылка: копирование добавляет ссылку, перемещение крадёт,
-//     разыменование проверяет null (`trust::Error`, не UB), `downcast`/`upcast` — SFINAE для
+//     разыменование проверяет null (`std::runtime_error`, не UB), `downcast`/`upcast` — SFINAE для
 //     полиморфных типов, `std::hash`/free `swap`, `make_intrusive<T>(...)`/`intrusive_from_raw`.
 // Тип представляет только сильную ссылку (weak-intrusive контракт не предоставляется).
 
@@ -15,9 +15,9 @@
 #include <cstddef>
 #include <functional>
 #include <type_traits>
+#include <typeinfo>
 #include <utility>
 
-#include "trust/error.hpp"
 #include "trusted-cpp.hpp"
 
 namespace trust {
@@ -133,7 +133,7 @@ class IntrusivePtr {
         return *this;
     }
 
-    /// Проверяемое разыменование: null → `trust::Error` (не UB); единый владелец правила —
+    /// Проверяемое разыменование: null → `std::runtime_error` (не UB); единый владелец правила —
     /// `trust::checked_deref` (`trusted-cpp.hpp`).
     [[nodiscard]] T& operator*() const { return trust::checked_deref(ptr_); }
 
@@ -175,12 +175,12 @@ class IntrusivePtr {
         return static_cast<const IntrusiveBase*>(ptr_)->useCount();
     }
 
-    /// Понижающий каст полиморфного объекта (`Base → Derived`); провал → `trust::Error`.
+    /// Понижающий каст полиморфного объекта (`Base → Derived`); провал → `std::bad_cast`.
     template <typename U>
     [[nodiscard]] typename std::enable_if<std::is_polymorphic<T>::value && std::is_base_of<T, U>::value, IntrusivePtr<U>>::type downcast() const {
         U* p = dynamic_cast<U*>(ptr_);
         if (p == nullptr) {
-            throw trust::Error("IntrusivePtr: downcast failed");
+            throw std::bad_cast();
         }
         return IntrusivePtr<U>(p);
     }

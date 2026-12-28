@@ -6,13 +6,13 @@
 # (здесь T принадлежит `api`, а `_eq_` объявлен в `user` — ошибка).
 
 //--- user.src
-\user;
-\api();
+\\user;
+\\api();
 _eq_(a: T, b: T): Bool := { return true; };
 @main():Int32 := { return 0; };
 
 //--- api.src
-\api;
+\\api;
 :T ::= :Struct{ v: Int32 := _; };
 
 # CHECK: error: free operator '_eq_' must be declared in the module of one of its parameter types (module isolation)

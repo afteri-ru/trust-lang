@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-\std();
+\\std();
 # Немедленный вызов лямбды проверяется анализатором по типам аргументов.
 @main() := {
     y := ( [](x : Int32) : Int32 { return x; } )("s");

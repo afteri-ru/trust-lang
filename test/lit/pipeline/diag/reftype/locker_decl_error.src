@@ -2,7 +2,7 @@
 
 # `value` — отсутствие вида ссылки (тип-значение), а не имя вида: `@[reftype("value")]` —
 # fail-closed (неизвестный вид ссылки).
-\std();
+\\std();
 @main():Int32 := {
     x : @[reftype("value")@] Int32 := _;
     return 0;

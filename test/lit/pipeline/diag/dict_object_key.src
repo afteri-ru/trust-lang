@@ -1,8 +1,8 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# I-015: ключ-объект в `:Dictionary` даёт ЖЁСТКУЮ TrustLang-диагностику (локация в .src),
+# I-015: ключ-объект в `:Dict` даёт ЖЁСТКУЮ TrustLang-диагностику (локация в .src),
 # а не сырой вывод компилятора по сгенерированному `dict.at(k)`.
-\std();
+\\std();
 
 K ::= :Class { id: Int32 := 0; K(i: Int32) := { id = i; }; };
 

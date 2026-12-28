@@ -56,10 +56,10 @@ class StructuralInterner {
     /// native-шаблона `:Vector`; от фиксированного `:Array` отличается АБСТРАКТНЫМ шаблоном (класс `:Array`).
     TypeId getOrCreateVectorType(TypeId elementType);
     TypeId getOrCreateTensorType(TypeId elementType, std::vector<uint64_t> shape = {}, bool sparse = false);
-    /// ЕДИНЫЙ вход инстанциации ВСТРОЕННОГО структурного шаблона (`:Str`, `:Vector`, `:Range`, …):
+    /// ЕДИНЫЙ вход инстанциации ВСТРОЕННОГО структурного шаблона (`std::basic_string`, `:Vector`, `:Range`, …):
     /// диспетчеризация по IDENTITY абстрактного builtin-маркера (`templateId`), НЕ по строковому
     /// имени. Строковый шаблон несёт код семейства в `Data` (проекция элемента). `name`/`processPool`
-    /// — только seed ядра (плоские имена инстансов `StrChar…`).
+    /// — только seed ядра (имена seed-инстансов `std::string`/…).
     /// @param pointeeConst низкоуровневый const pointee (bit 26 TypeKind): часть identity типа.
     TypeId getOrCreateRefType(RefType kind, TypeId pointee, TypeId deleter = INVALID_TYPE_ID, TypeId accessPolicy = INVALID_TYPE_ID,
                               TypeId impl = INVALID_TYPE_ID, bool pointeeConst = false);

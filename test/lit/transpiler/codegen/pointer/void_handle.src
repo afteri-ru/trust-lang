@@ -3,7 +3,7 @@
 
 # C-ABI handle (P1-3 / TL-0105): `@[reftype("ptr")@] Void` — непрозрачный `void*`, а не `void`.
 # Маркер ссылки обязан сохраниться (fast-path бит терял структурный pointee → рендер `void`).
-\std();
+\\std();
 
 @[export("tl_cb")@]
 cb(p: @[reftype("ptr")@] Int32, cookie: @[reftype("ptr")@] Void): Int32 := {

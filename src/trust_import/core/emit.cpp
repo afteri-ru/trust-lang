@@ -178,36 +178,6 @@ std::string memberLine(const std::string& indent, const MemberDecl& member, cons
 
 } // namespace
 
-/// Типы семейства строк требуют загрузки стандартной библиотеки: без `\std();` компилятор сообщает
-/// «implementation of built-in type 'Str' is not defined». Флаг выставляется по фактическому
-/// использованию строкового типа в сигнатурах.
-bool usesStringFamily(const ImportModule& module) {
-    for (const Entity& entity : module.m_entities) {
-        if (entity.m_trust_return_type.starts_with("Str") || entity.m_trust_underlying_type.starts_with("Str")) {
-            return true;
-        }
-        if (entity.m_trust_return_type.find(" Str") != std::string::npos || entity.m_trust_underlying_type.find(" Str") != std::string::npos) {
-            return true;
-        }
-        for (const ParamDecl& param : entity.m_params) {
-            if (param.m_trust_type.find("Str") != std::string::npos) {
-                return true;
-            }
-        }
-        for (const MemberDecl& member : entity.m_members) {
-            if (member.m_trust_type.find("Str") != std::string::npos) {
-                return true;
-            }
-            for (const ParamDecl& param : member.m_params) {
-                if (param.m_trust_type.find("Str") != std::string::npos) {
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
-}
-
 const ProjectionRule* findProjection(const EmitOptions& options, std::string_view owner, std::string_view member, ProjectionRule::Kind kind) {
     for (const ProjectionRule& rule : options.m_projections) {
         if (rule.m_kind == kind && rule.m_owner == owner && rule.m_member == member) {
@@ -235,9 +205,6 @@ std::string emitModule(const ImportModule& module, const EmitOptions& options) {
     out += ".\n";
     out += "# Сгенерирован trust-import. Не редактировать вручную.\n";
     out += "\n";
-    if (usesStringFamily(module)) {
-        out += "\\std();\n\n";
-    }
 
     // Детерминированный порядок: категория -> qualified name -> диапазон.
     std::vector<const Entity*> ordered;

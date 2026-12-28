@@ -11,18 +11,18 @@
 # (см. cross_module_duplicate_error.src).
 
 //--- main.src
-\lib_a();
-\lib_b();
+\\lib_a();
+\\lib_b();
 @main():Int32 := { return a::f(1) + b::f(2) - 3; };
 
 //--- lib_a.src
-\lib_a;
+\\lib_a;
 a:: {
     f(x:Int32):Int32 := { return x; };
 };
 
 //--- lib_b.src
-\lib_b;
+\\lib_b;
 b:: {
     f(x:Int32):Int32 := { return x; };
 };

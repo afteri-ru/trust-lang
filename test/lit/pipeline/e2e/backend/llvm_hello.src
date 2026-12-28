@@ -10,7 +10,7 @@
 # IR: define {{.*}} @main(
 # OUT: Hello, world!
 
-\std();
+\\std();
 @main() : Int32 := {
     @print("Hello, world!\n");
     return 0;

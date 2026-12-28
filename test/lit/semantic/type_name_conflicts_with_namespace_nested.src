@@ -2,7 +2,7 @@
 #
 # [target.facts-owner]/[call.single-resolver]: scope-aware проверка конфликта типа с namespace: тип во вложенной области (`outer::X`)
 # не защищён плоским поиском по имени — namespace `X::` в той же области `outer` уже объявлен.
-\std();
+\\std();
 
 outer:: {
     X:: {

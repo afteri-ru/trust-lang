@@ -8,7 +8,7 @@
 #  - `summa += item` (any→int64) инструментируется как
 #    `__builtin_add_overflow(summa, item, &summa)` (default -foverflow-check).
 
-\std();
+\\std();
 @main() := {
     summa := 0;
     dictionary := (1,2,3,4,5,);
@@ -21,4 +21,4 @@
 # CHECK: while (dictionary) {
 # CHECK-NEXT: if (dictionary.size() < 1) trust::_abort_("{{[^"]+}}", {{[0-9]+}}, "destructuring: not enough elements in source");
 # CHECK-NEXT: int64_t item = trust::detail::anyToInt64(dictionary.pop_front());
-# CHECK-NEXT: (__builtin_add_overflow(summa, item, &summa) ? throw trust::Error(trust::formatMessage("{{[^\"]+}}", 17, "integer overflow in '+='")) : summa);
+# CHECK-NEXT: (__builtin_add_overflow(summa, item, &summa) ? throw std::overflow_error(trust::formatMessage("{{[^\"]+}}", 17, "integer overflow in '+='")) : summa);

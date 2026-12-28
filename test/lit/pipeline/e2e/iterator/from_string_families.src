@@ -3,15 +3,15 @@
 
 # Единый итератор `chars()` на ВСЕХ строковых семействах. Элемент итератора — кодовая единица
 # семейства (`Char`/`Char8`/…), поэтому для байтового семейства печатаются символы, а для
-# char8/16/32/wide — кодовые единицы числом. Текст после конверсии в StrChar печатается как символы.
-\std();
+# char8/16/32/wide — кодовые единицы числом. Текст после конверсии в std::string печатается как символы.
+\\std();
 \\builtin\str_tchar_wchar();
 
 @main():Int32 := {
-    s0: StrChar := "abc";
-    it0 : IterRandomAccess<Char> := s0.chars();
+    s0: std::string := "abc";
+    it0 : Iterator<:Char> := s0.chars();
     n0 := 0;
-    @print("StrChar chars: ");
+    @print("std::string chars: ");
     while (it0) {
         ch := *it0;
         @print("{}", ch);
@@ -20,10 +20,10 @@
     };
     @print(" n={}\n", n0);
 
-    s8: StrChar8 := u8"abc";
-    it8 : IterRandomAccess<Char8> := s8.chars();
+    s8: std::u8string := u8"abc";
+    it8 : Iterator<:Char8> := s8.chars();
     n8 := 0;
-    @print("StrChar8 units:");
+    @print("std::u8string units:");
     while (it8) {
         u := *it8;
         @print(" {}", :Int32(u));
@@ -32,10 +32,10 @@
     };
     @print(" n={} text={}\n", n8, s8.toNarrow());
 
-    s16: StrChar16 := u"abc";
-    it16 : IterRandomAccess<Char16> := s16.chars();
+    s16: std::u16string := u"abc";
+    it16 : Iterator<:Char16> := s16.chars();
     n16 := 0;
-    @print("StrChar16 units:");
+    @print("std::u16string units:");
     while (it16) {
         u := *it16;
         @print(" {}", :Int32(u));
@@ -44,10 +44,10 @@
     };
     @print(" n={} text={}\n", n16, s16.toNarrow());
 
-    s32: StrChar32 := U"abc";
-    it32 : IterRandomAccess<Char32> := s32.chars();
+    s32: std::u32string := U"abc";
+    it32 : Iterator<:Char32> := s32.chars();
     n32 := 0;
-    @print("StrChar32 units:");
+    @print("std::u32string units:");
     while (it32) {
         u := *it32;
         @print(" {}", :Int32(u));
@@ -56,10 +56,10 @@
     };
     @print(" n={} text={}\n", n32, s32.toNarrow());
 
-    sw: StrWChar := L"abc";
-    itw : IterRandomAccess<WChar> := sw.chars();
+    sw: std::wstring := L"abc";
+    itw : Iterator<:WChar> := sw.chars();
     nw := 0;
-    @print("StrWChar units:");
+    @print("std::wstring units:");
     while (itw) {
         u := *itw;
         @print(" {}", :Int32(u));
@@ -68,10 +68,10 @@
     };
     @print(" n={} text={}\n", nw, sw.toNarrow());
 
-    st: StrTChar := 'abc';
-    itt : IterRandomAccess<TChar> := st.chars();
+    st: std::basic_string<TChar> := 'abc';
+    itt : Iterator<:TChar> := st.chars();
     nt := 0;
-    @print("StrTChar units:");
+    @print("std::basic_string<TChar> units:");
     while (itt) {
         u := *itt;
         @print(" {}", :Int32(u));
@@ -90,12 +90,12 @@
 
 # GEN: from_string_families_main_(
 
-# CHECK: StrChar chars: abc n=3
-# CHECK-NEXT: StrChar8 units: 97 98 99 n=3 text=abc
-# CHECK-NEXT: StrChar16 units: 97 98 99 n=3 text=abc
-# CHECK-NEXT: StrChar32 units: 97 98 99 n=3 text=abc
-# CHECK-NEXT: StrWChar units: 97 98 99 n=3 text=abc
-# CHECK-NEXT: StrTChar units: 97 98 99 n=3 text=abc
+# CHECK: std::string chars: abc n=3
+# CHECK-NEXT: std::u8string units: 97 98 99 n=3 text=abc
+# CHECK-NEXT: std::u16string units: 97 98 99 n=3 text=abc
+# CHECK-NEXT: std::u32string units: 97 98 99 n=3 text=abc
+# CHECK-NEXT: std::wstring units: 97 98 99 n=3 text=abc
+# CHECK-NEXT: std::basic_string<TChar> units: 97 98 99 n=3 text=abc
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

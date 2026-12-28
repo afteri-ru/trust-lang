@@ -2,13 +2,13 @@
 
 # Арность native-шаблона — факт `.src`-декларации (`nativeTemplateParamsOf`, [fact.owner]): несоответствие числа
 # типовых аргументов — явная ошибка, без silent fallback и без ICE. Единая проверка для ВСЕХ native-шаблонов.
-\std();
+\\std();
 
 @main():Int32 := {
-    v : Vector<Int32, Int32, Int32> := _;
-    a : Array<Int8, 3, 4> := _;
+    v : std::vector<Int32, Int32, Int32> := _;
+    a : std::array<Int8, 3, 4> := _;
     return 0;
 };
 
-# CHECK: error: template 'Vector' expects 2 type argument(s), but 3 provided
-# CHECK: error: template 'Array' expects 2 type argument(s), but 3 provided
+# CHECK: error: template 'std::vector' expects 2 type argument(s), but 3 provided
+# CHECK: error: template 'std::array' expects 2 type argument(s), but 3 provided

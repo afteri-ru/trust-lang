@@ -1,7 +1,7 @@
 # RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Расширенный тензорный индекс: ошибки (единый разбор `expandTensorIndex`).
-\std();
+\\std();
 
 a :Int32[2,2] := [1,2,3,4,];
 

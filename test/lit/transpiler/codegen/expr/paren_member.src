@@ -1,4 +1,4 @@
-\std();
+\\std();
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # Постфиксный доступ к члену/методу ПОСЛЕ скобок: `(expr).field` / `(expr).method()` — правило

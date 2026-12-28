@@ -1,0 +1,59 @@
+# RUN: %trust -q --cpp-standard=c++11 --emit-cpp %s > %t.11.cpp 2>&1 && %FileCheck %s --check-prefix=GEN11 <%t.11.cpp
+# RUN: %trust -q --emit-cpp %s > %t.def.cpp 2>&1 && %FileCheck %s --check-prefix=GEN23 <%t.def.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -c %s -o $TD/out11.o > $TD/c11.log 2>&1'
+# RUN: %compile-only 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out17.o > $TD/c17.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && cd $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -o $TD/fs11.exe %s && $TD/fs11.exe'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && cd $TD && %trust -q --temp-dir $TD -o $TD/fs17.exe %s && $TD/fs17.exe'
+#
+# `std::filesystem` (C++17) + C++11-fallback: под C++11..14 тип/функции связываются с
+# trust-реализацией `trust::Path`/`trust::FilesystemError`/`trust::fs*`
+# (companion `@stdlib/builtin/filesystem.hpp`, POSIX); под C++17+ — канонический std.
+\\std();
+\\stdcpp\filesystem();
+
+check(): Int32 := {
+    p : std::filesystem::path := std::filesystem::path("a/b.txt");
+    if (p.filename().string() != "b.txt") { return 1; };
+    if (p.extension().string() != ".txt") { return 2; };
+    if (p.stem().string() != "b") { return 3; };
+    if (p.parent_path().string() != "a") { return 4; };
+    if (p.is_absolute()) { return 5; };
+    if (!p.is_relative()) { return 6; };
+    if (p.has_root_name()) { return 7; };
+    if (!p.has_filename() || !p.has_extension() || !p.has_stem() || !p.has_parent_path()) { return 8; };
+    if (p.generic_string() != "a/b.txt") { return 9; };
+    p2 : std::filesystem::path := std::filesystem::path("a/b.txt");
+    ext : std::filesystem::path := std::filesystem::path(".md");
+    _ := p2.replace_extension(ext);
+    if (p2.string() != "a/b.md") { return 10; };
+    n : std::filesystem::path := std::filesystem::path("a/./b/../c.txt");
+    if (n.lexically_normal().string() != "a/c.txt") { return 11; };
+    base : std::filesystem::path := std::filesystem::path("a");
+    full : std::filesystem::path := std::filesystem::path("a/b/c");
+    if (full.lexically_relative(base).string() != "b/c") { return 12; };
+    abs : std::filesystem::path := std::filesystem::path("/tmp");
+    if (!abs.is_absolute() || !abs.has_root_directory()) { return 13; };
+    sub : std::filesystem::path := std::filesystem::path("trust_fs_cpp11_probe");
+    cleaned := std::filesystem::remove_all(sub);
+    made := std::filesystem::create_directory(sub);
+    if (!made) { return 14; };
+    if (!std::filesystem::is_directory(sub) || !std::filesystem::exists(sub)) { return 15; };
+    if (std::filesystem::is_regular_file(sub)) { return 16; };
+    removed := std::filesystem::remove(sub);
+    if (!removed || std::filesystem::exists(sub)) { return 17; };
+    tmp := std::filesystem::temp_directory_path();
+    if (!std::filesystem::is_directory(tmp)) { return 18; };
+    return 0;
+};
+@main(): Int32 := { return check(); };
+
+# c++11: trust-реализация (без std::filesystem)
+# GEN11: trust::Path
+# GEN11: trust::fsCreateDirectory(
+# GEN11-NOT: std::filesystem::
+
+# default (C++17+): канонические std-сущности (полный C++ ABI)
+# GEN23: std::filesystem::path
+# GEN23: std::filesystem::create_directory(
+# GEN23-NOT: trust::Path
+# GEN23-NOT: trust::fsCreateDirectory

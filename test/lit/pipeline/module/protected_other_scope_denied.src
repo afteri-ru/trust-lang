@@ -1,0 +1,19 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %trust --temp-dir $TD --emit-cpp $TD/main.src > %t.out 2>&1; true
+# RUN: %FileCheck %s <%t.out
+#
+# `_::` (protected) доступно только модулям той же области (проекта/пакета). Модуль пакета
+# находится в другой области, поэтому защищённое имя ему не видно.
+
+//--- main.src
+\\\pkg\lib(h);
+@main():Int32 := { return h(); };
+
+//--- pkg/trust.toml
+name = 'pkg'
+//--- pkg/lib.src
+\\lib;
+_:: { h():Int32 := { return 1; }; };
+
+# CHECK: error: undefined name 'h'

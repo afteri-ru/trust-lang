@@ -1,0 +1,46 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/id %s'
+# RUN: %run-if-full '$TD/id > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# Сводный контракт std-каноничности ([naming.generic-vs-concrete]): каноническое std-имя и его
+# второе имя — ОДИН TypeId (совместимое присваивание), а C++-представление — канонический `std::…`
+# с полным ABI (без класса-обёртки).
+\\std();
+\\atomic();
+\\stdcpp\optional();
+
+loadAtomic(a: @[reftype("ref")@] std::atomic<Int32>): Int32 := {
+    return a.load();
+};
+
+@main(): Int32 := {
+    # std::optional ↔ Optional / TOptional — тот же TypeId
+    o : std::optional<Int32> := 5;
+    o2 : Optional<Int32> := o;
+    o3 : TOptional<Int32> := o2;
+    oOk := o3.has_value() && (o3.value() == 5);
+
+    # std::string ↔ std::basic_string<Char> (seed-имя инстанса) — тот же TypeId
+    s : std::string := "hi";
+    sb : std::basic_string<Char> := s;
+    sOk := sb.size() == 2;
+
+    # std::atomic ↔ Atomic — тот же TypeId (проверка через ref-параметр, атомики не копируются)
+    at : std::atomic<Int32> := 7;
+    at2 : Atomic<Int32> := 11;
+    aOk := (loadAtomic(at) == 7) && (loadAtomic(at2) == 11);
+
+    if (!(oOk && sOk && aOk)) {
+        return 1;
+    };
+    @print("PASS\n");
+    return 0;
+};
+
+# GEN: std::optional<int32_t>
+# GEN: std::basic_string<char, std::char_traits<char>, std::allocator<char>>
+# GEN: std::atomic<int32_t>
+
+# CHECK: PASS

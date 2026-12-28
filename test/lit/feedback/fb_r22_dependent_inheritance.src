@@ -2,11 +2,11 @@
 #
 # R22: единое вычисление зависимого типа — наследование от @[dependent@]-класса и
 # возвращаемые view/ссылки методов зависимого класса дают представление, зависимое от получателя.
-\std();
+\\std();
 @[dependent@]
 Base ::= :Class {
-    v : StrChar := "abcdef";
-    view(): StrSpan := { return strSpanOf(self.v); };
+    v : std::string := "abcdef";
+    view(): std::string_view := { return :std::string_view(self.v); };
 };
 Derived ::= :Base { };
 copy_derived(): Int32 := {

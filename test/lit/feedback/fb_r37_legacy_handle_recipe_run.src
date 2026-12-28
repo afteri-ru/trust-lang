@@ -4,7 +4,7 @@
 #
 # R37: легаси-поля сырых указателей переносятся UInt64-хендлами (0 = null) без нарушения
 # запрета raw-полей; проверка ненулевости — на стороне trust-кода.
-\std();
+\\std();
 LegacyDef ::= :Class {
     env: UInt64 := 0;          # Env* (0 = null)
     native_fn: UInt64 := 0;    # Native_Function

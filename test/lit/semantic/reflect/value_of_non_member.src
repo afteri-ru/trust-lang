@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # value_of применим только к перечислителю enum или константе-члену варианта: поле record — ошибка.
-\std();
+\\std();
 :Widget ::= :Struct{
   id:Int32 := _;
 };

@@ -2,10 +2,10 @@
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s --check-prefix=OUT <%t.out'
 #
-# Issue 15: `@[reftype("ref")@]` на контейнере и generic-алиасе (`:Ints ::- :Vector<Int32>`):
-# мутация видна вызывающему, `*out` не нужен, алиас — то же имя типа (lvalue `Vector<Int32>` тоже годится).
-\std();
-:Ints ::- :Vector<Int32>;
+# Issue 15: `@[reftype("ref")@]` на контейнере и generic-алиасе (`:Ints ::- :std::vector<Int32>`):
+# мутация видна вызывающему, `*out` не нужен, алиас — то же имя типа (lvalue `std::vector<Int32>` тоже годится).
+\\std();
+:Ints ::- :std::vector<Int32>;
 appendOne(out: @[reftype("ref")@] Ints, v: Int32) := { out.push_back(v); };
 @main(): Int32 := {
   xs : Ints := [1,];

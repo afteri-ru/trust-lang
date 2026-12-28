@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # L3: ссылочный захват в теле pthread запрещён (время жизни между потоками не моделируется).
-\std();
+\\std();
 @main():Int32 := {
     d : Int32 := 0;
     t : PThread := PThread::spawn(ThreadJob::create([&d]() : Void { d = 1; }));

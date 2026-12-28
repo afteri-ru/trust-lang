@@ -8,7 +8,7 @@
 # и запускается (--run); проверяем вывод.
 
 
-\std();
+\\std();
 <T> :Box ::= :Class{
     value: T := _;
     set(v: T) := { value = v; };

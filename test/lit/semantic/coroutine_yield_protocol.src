@@ -2,7 +2,7 @@
 #
 # Протокол frame-типы: `|^| v |^|` (co_yield) требует capability `yieldable` (promise имеет
 # yield_value). У AsyncTask его нет — диагностика ДО кодогена (иначе ошибка сборки артефакта).
-\std();
+\\std();
 
 @[coroutine@]  bad():AsyncTask<Int32> := {
     |^| 1 |^|;

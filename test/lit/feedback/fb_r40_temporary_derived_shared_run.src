@@ -4,7 +4,7 @@
 #
 # R40: временный `:Derived()` передаётся в параметр `shared<Base>` (value -> ref wrap + ковариантность)
 # так же, как локальная переменная `&* d := :Derived()`.
-\std();
+\\std();
 Base ::= :Class { x: Int32 := 0; };
 Derived ::= :Base { y: Int32 := 1; };
 take(b: @[reftype("shared")@] Base): Int32 := { return 1; };

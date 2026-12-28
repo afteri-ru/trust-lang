@@ -4,15 +4,15 @@
 # RUN: %run-if-full '$TD/stdcpp_unordered_map > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# I-03/P-02 (feedback trustlang-feedback): std::unordered_map<StrChar,V> — нативный шаблон со
-# СТРОКОВЫМ ключом. Ранее C++-код не компилировался (нет std::hash<trust::TString<char, std::allocator<char>>>); теперь
-# string_support.hpp даёт специализацию std::hash<trust::TString<Elem, Alloc>> — карта со строчным
+# I-03/P-02 (feedback trustlang-feedback): std::unordered_map<std::string,V> — нативный шаблон со
+# СТРОКОВЫМ ключом. Ранее C++-код не компилировался (нет std::hash для строки); теперь
+# стд-библиотека даёт std::hash<std::basic_string<...>> — карта со строчным
 # ключом компилируется, линкуется и исполняется.
 
 \\stdcpp\unordered_map();
 
 @main(): Int32 := {
-    m: std::unordered_map<:StrChar,:Int32> := :std::unordered_map<:StrChar,:Int32>();
+    m: std::unordered_map<:std::string,:Int32> := :std::unordered_map<:std::string,:Int32>();
     m["a"] = 10;
     m["b"] = 20;
     @print("size={}\n", m.size());

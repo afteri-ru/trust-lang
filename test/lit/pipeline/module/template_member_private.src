@@ -7,11 +7,11 @@
 # ошибки C++ у клиента.
 
 //--- main.src
-\lib(apply);
+\\lib(apply);
 @main():Int32 := { return apply(1) - 2; };
 
 //--- lib.src
-\lib;
+\\lib;
 __:: {
     helper(x:Int32):Int32 := { return x + 1; };
 };

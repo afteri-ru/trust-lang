@@ -14,7 +14,7 @@
 # Ось отключается ТОЛЬКО явно (`-DTRUST_SECOND_CXX=none`), см. test/lit/lit.cfg.py.in.
 # OUT: gxx-matrix-ok
 
-\std();
+\\std();
 @[export("run")@]
 run():Void := {
     print("gxx-matrix-ok");

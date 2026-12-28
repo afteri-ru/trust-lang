@@ -7,6 +7,6 @@
     d := (1, two=2, name="3",);
     d []= 999;
     d []= "x";
-    print("x={}\n", :String( d.5 ));
+    print("x={}\n", :std::string( d.5 ));
 }
 # CHECK: error: static dict index 5 out of range (size 5)

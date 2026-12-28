@@ -11,5 +11,5 @@
 # NO8-NOT: toUtf8
 
 //--- main.src
-\std();
-f(): StrChar := { s : StrChar := "x"; return s; };
+\\std();
+f(): std::string := { s : std::string := "x"; return s; };

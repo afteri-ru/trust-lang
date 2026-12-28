@@ -2,7 +2,7 @@
 
 > scope: include/types
 > role: persistent-memory
-> last_reviewed: 2026-12-25
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -16,6 +16,7 @@
 
 ## Facts and invariants
 - **⚠ `@[final@]` — семантический факт на `types`, не чтение AST:** переопределение/наследование проверяются по `CallableOverload::isFinal` (перегрузка, вкл. операторы) и `TypeStore::isFinalType` (импортированные базы читаются без AST-узла).
+- **⚠ Низкоуровневый const типового аргумента (`:T^`) — identity `const T` (не qualifier):** бит 26 TypeKind на не-ссылочном значении (`isLowConstValueType`/`withLowConst`/`withoutLowConst`, `types/type_id.hpp`); `TypeStore::desugaredTypeId` переносит его на канонический тип алиаса; `substituteTypeParamsImpl` сохраняет const при подстановке; `instantiateNativeTemplateMethod`/`instantiateNativeTemplateMemberType` затухают top-level const (decay значения — `T`); реф-узел нормализует `const T` в pointee-const (`structural_interner_ref`); `collectTemplateParams`/`unifyTemplateType` трактуют `const T` как паттерн. Единственное применение — типовой аргумент (`std::pair<const K,V>`, `std::span<const T>`); с top-level `kConstFlag` (qualifier-байт) не смешивать.
 - **⚠ Контракт операций ссылочного вида — ЕДИНАЯ таблица `types/type/ref_operation.hpp` ([reference.operation-contract]):**
   X-macro `TRUST_REF_OPERATION_TABLE` (7 видов) + `TRUST_REF_VALUE_OPERATION_TABLE` (строка
   типа-значения, `std::nullopt`) (`allowed, diagnostic, lowering`), объединённые в
@@ -57,7 +58,7 @@
 - **⚠ Значение `:Variant` — полноценный тип:** `VariantTypeData` (единственный владелец членов) хранит `VariantMemberData{name,type,alternative,value}`. Альтернатива значения — член БЕЗ `=value` (`type` = payload, bare → INVALID); член СО значением — константа-член, её ВЫЧИСЛЕННОЕ значение хранится в `value` (реестр — единственный владелец значения; AST-узел `ElementMember::m_value` — исходная проекция, читается кодеком `memberValueCpp`). Список альтернатив `std::variant` = типы ВСЕХ членов (тип константы-члена / payload / bare). Второго хранилища членов/значений нет ([fact.owner]).
 - **⚠ Член сумы-типа (`:Enum`/`:Variant`/`:Tuple`/record-поля) — ЕДИНЫЙ состав у владельца:** члены хранятся в дескрипторе типа (`EnumTypeData::members`/`VariantTypeData::members`/`TupleTypeData::elements`/форма record). Значение константы-члена (`EnumMemberData::value`/`VariantMemberData::value`) — ТОЛЬКО реестр; AST-значение — проекция. Статическая рефлексия (`enumeratornames`/`alternativenames`/`fields`) и LSP-каталог читают состав через аксессор владельца (`findMember`/`fieldsOf`/единый `sumMemberNamesOf`), а не из собственного перечня ([fact.owner]/[fact.ownership-model-completeness]).
 - **⚠ Отношение ПОДТИПА — единственный владелец `types/type_subtype.hpp` (`isSubtypeOf`):** его
-  делегируют проверка наборов типов и граница типового параметра; вторая реализация подтипа запрещена ([fact.owner]).
+  делегируют проверка наборов типов и граница типового параметра; вторая реализация подтипа запрещена ([fact.owner]). **⚠ Базы (`basesOf`) обходятся для record- и НАТИВНЫХ классов (C++-иерархия `std::out_of_range <: std::logic_error <: std::exception` в `.src`; корень может быть builtin-исключением `std::exception`); тот же derived→base обход включён в `overloadConversionRank` для нативных классов.**
   Там же — единственный владелец «замкнутость и потомки» (`closedSubtypesOf`): `nullopt` = иерархия открыта
   (native-база/неполный тип/типовой параметр), иначе полный набор возможных динамических типов root
   (включая сам root) по именованному реестру; потребитель (полнота `match`) не перечисляет типы сам ([fact.owner]/[fact.single-derivation]).
@@ -65,7 +66,7 @@
   предикаты кодирования (`group.hpp`, владелец классификации; имена групп в `isSubtypeOf` НЕ вписаны):**
   `isArithmeticGroup` — `Data` УПОРЯДОЧЕННАЯ МЕРА (ширина): `Int8 <: Int32`, абстрактный корень (0)
   широчайший; `isCharStringFamilyGroup` — `Data` код СЕМЕЙСТВА (символы/строки): широчайший только
-  абстрактный корень (`StrChar <: :Str`/`:Strings`); иначе подтип лишь при равенстве. **Разные группы:**
+  абстрактный корень (`std::string <: :std::basic_string`/`:Strings`); иначе подтип лишь при равенстве. **Разные группы:**
   корень — абстрактная КАТЕГОРИЙНАЯ умбрелла (`group.hpp::isCategoryUmbrellaGroup`, напр. `:Arithmetics`)
   → подтип = принадлежность КАТЕГОРИИ корня (сравнение масок `categoryMaskOf`). Класс-подобные умбреллы
   (`:Classes`/`:Native`) — НЕ подтип значений (метатип).
@@ -73,30 +74,31 @@
   чтения (`isThreadSafeAccessPolicy`/`isSingleThreadAccessPolicy`); `semantic` имена политик не хардкодит.
 - **⚠ Три уровня видимости — ЕДИНЫЙ источник `types/visibility.hpp`** (`TRUST_VISIBILITY_LEVELS`):
   enum, C++-ключевое слово и имя области; тот же тип — вариант наследования базы и доступ члена класса.
-- **⚠ `:Array`/`:Vector`/`:Range` — абстрактные native-ШАБЛОНЫ (как `:Str`/`:Optional`):** `:Array` = `<Elem, N> Array = %std::array<Elem, N>` (`builtin/array.src`), `:Vector` =
-  `<Elem> Vector = %std::vector<Elem>` (`builtin/vector.src`). C++-имя шаблона (`cppTemplate` `std::array`/
-  `std::vector`) и include задаёт `.src` ([target.facts-owner]). Инстансы — ЕДИНЫЙ `getOrCreateNativeTemplateType` (аргументы:
+- **⚠ `std::array`/`std::vector`/`:Range` — абстрактные native-ШАБЛОНЫ (как `std::basic_string`/`std::optional`):** `std::array` = `<Elem, N> array = %std::array<Elem, N>` (`stdcpp/array.src`), `std::vector` =
+  `<Elem, Alloc = :std::allocator<:Elem>> vector = %std::vector<Elem, Alloc>` (`stdcpp/vector.src`). Канонические имена встроенных шаблонов — в namespace `std` (`type::Array`/`type::Vector`/`type::Optional`); C++-имя шаблона (`cppTemplate` `std::array`/
+  `std::vector`/`std::optional`) и include задаёт `.src` ([target.facts-owner]). Инстансы — ЕДИНЫЙ `getOrCreateNativeTemplateType` (аргументы:
   элемент [+ value-узел размерности]); доступ — `isArrayType` (оба)/`isVectorType`/`arrayElementType`/
   `arrayDimensions` (проекции над `NativeTemplateTypeData`). Различие Array/Vector — АБСТРАКТНЫЙ шаблон
   (`templateOf`), не спец-поле вида; размерность — `TemplateValueTypeData`-узел в аргументах (identity).
-  `abstractBuiltinOf` проецирует на `:Vector`/`:Array`. Рост (`push_back`/`resize`) объявлен только на `:Vector`.
-  **[naming.generic-vs-concrete]-имена** (`TVector`/`TArray`/`TString`/`TOptional`, строчные `vector`/`array`/`optional`/`pair`/…)
+  `abstractBuiltinOf` проецирует на `:std::vector`/`:std::array`. Рост (`push_back`/`resize`) объявлен только на `std::vector`.
+  **[naming.generic-vs-concrete]-имена** (`TVector`/`TArray`/`TOptional`, строчные `vector`/`array`/`optional`/`pair`/…)
   объявляются `.src`-алиасами `:T ::- :Marker;` (второе имя, тот же `TypeId`), НЕ в компиляторе.
-- **⚠ Явная форма `Vector<:Elem>`** (тип-аннотация в коде) резолвится в структурный `Vector<Elem>`
-  ОБЩИМ путём native-шаблона: `std::vector`/`vector` — `.src`-алиасы `:Vector` (`:std::vector ::- :Vector;`),
-  резолв имени даёт тот же `TypeId`; арность — факт `.src`-декларации `<Elem> Vector`. НЕ спец-веткой
+- **⚠ Явная форма `Vector<:Elem>`** (тип-аннотация в коде) резолвится в структурный `std::vector<Elem>`
+  ОБЩИМ путём native-шаблона: `Vector`/`:Vector`/`vector` — `.src`-алиасы `std::vector` (`:Vector ::- :std::vector;`),
+  резолв имени даёт тот же `TypeId`; арность — факт `.src`-декларации `<Elem, Alloc = ...> vector`. НЕ спец-веткой
   резолвера и НЕ сравнением по целевому C++-имени. Абстрактный `:Vector` без аргументов
-  остаётся валидным (реализацию даёт builtin/vector.src).
+  остаётся валидным (реализацию даёт `stdcpp/vector.src`).
   Фиксированный массив задаётся `:Elem[N]`/`:Array(...)`, а не `Array<:Elem>`.
 - **⚠ Арность+границы типовых аргументов — ЕДИНЫЙ вход `validateTemplateArgs` (`types/call/template_bound.hpp`):**
   record- и native-шаблоны проверяются ОДНОЙ процедурой ([fact.single-derivation]); абстрактный аргумент (сам типовой параметр) и
   value-NTTP границе не проверяются — граница разрешается при инстанциации.
 - **⚠ CTAD шаблона-типа — ЕДИНЫЙ вход `deduceNativeTemplateCtorInstance` (`types/call/template_instance.hpp`):**
   две формы по объявленной арности — элемент источника по объявленному `value_type` (итераторы/курсоры) ИЛИ
-  позиционно из типов фактических аргументов (`pair(k,v)`); единое предусловие арности — `isPositionalCtorDeduction`
-  (N типовых параметров = N аргументов).
+  позиционно из типов фактических аргументов (`pair(k,v)`); предусловие — `isPositionalCtorDeduction`: первые
+  `argCount` параметров — типовые, хвостовые имеют объявленные дефолты (заполняются дефолтами ИЛИ берутся
+  из типа-цели `targetInstance` через `coerceTemplateCtor`, напр. Cap/Dir у `Iterator<T, Cap, Dir>`).
 - **⚠ Цель алиаса — абстрактный маркер нативного ШАБЛОНА ([naming.generic-vs-concrete]):** `:T ::- :Marker;` (builtin `:Vector`/`:Array`/
-  `:Str`/`:Optional` ЛИБО `std::pair`/`std::map`/…) разрешена даже там, где bare-шаблон как тип-ЗНАЧЕНИЕ
+  `:std::basic_string`/`:Optional` ЛИБО `std::pair`/`std::map`/…) разрешена даже там, где bare-шаблон как тип-ЗНАЧЕНИЕ
   требует аргументов. `resolveAliasTargetType` резолвит такую цель по имени (`lookupTypeName`) и МАТЕРИАЛИЗУЕТ
   факт на узле (`recordTypeName`) — иначе HIR-verify падает. Привязка — `aliasTypeName` возвращает САМ target
   (один `TypeId`). Компилятор конкретных имён (`TVector`/…) не знает — только предикат `isNativeTemplateType`.
@@ -105,7 +107,7 @@
   (`stdlib/core/builtin`). Provider-gate — в `pipeline` до HIR.
 - **⚠ Встроенные рефлекторы (`name`/`_name_`) — реестр `types/reflect/reflect_builtin_x.hpp`:**
   единственный источник имён/вида аргументов/описаний (enum, LSP-каталог, `-Whelp-reflect`); рефлектор
-  фактов не хранит — это проекция владельцев. Публичный umbrella — `types/reflect.hpp`. Единое значение рефлексии — `:MetaInfo` (builtin-native `Group::kNativeClass`, C++-носитель `trust::MetaInfo` из `stdlib/core/builtin/metainfo.src`); типовой рефлектор `_type_of_` даёт типовую ИДЕНТИЧНОСТЬ (`:MetaInfo`), а не строку. `is_scoped_enum` — `Wrapped` (`enumRepresentationOf`), синоним `structure` — без суффикса `_of`.
+  фактов не хранит — это проекция владельцев. Публичный umbrella — `types/reflect.hpp`. Единое значение рефлексии — `:MetaInfo` (builtin-native `Group::kNativeClass`, C++-носитель `trust::MetaInfo` из `stdlib/core/builtin/meta.src`); типовой рефлектор `_type_of_` даёт типовую ИДЕНТИЧНОСТЬ (`:MetaInfo`), а не строку. `is_scoped_enum` — `Wrapped` (`enumRepresentationOf`), синоним `structure` — без суффикса `_of`.
 - **⚠ Представление `:Enum` — производный факт (`enumRepresentationOf`, `type_predicates.hpp`):** хранимого признака нет; машинное целое (`isCEnumValueTypeGroup`: `kIntegers|kUnsigned`) → `CPlain`, иначе `Wrapped`. Владелец C-тега — `EnumTypeData::cppName` (нормализуется `nominalCppName` с областью объявления); имена синтетических хелперов — `enum_helper::*` (`type_names.hpp`).
 - **⚠ Три константности не смешивать:** type-level `kConstFlag`, declaration `attr::Const` (→ `const`
   + запрет записи), became-const (flow-факт DA).
@@ -121,12 +123,12 @@
   (`TensorSourceKind` Str/Dict/Range/Tensor/Other и `tensorSourceFactory`; `Range` -> `fromRange`): его используют И семантика
   (`checkAssignmentNarrowing`), И кодоген (`emitValueForTarget`/`ExprEmitter`) — второго пути решения
   «источник → тензор» нет ([fact.owner]/[fact.single-derivation]). `types` выбран потому, что `semantic` и `transpiler` независимы, а оба
-  зависят от `types`. `Str` — только `kStrings` (одиночный `:Char` источником тензора НЕ является).
+  зависят от `types`. `TensorSourceKind::Str` — только `kStrings` (одиночный `:Char` источником тензора НЕ является).
 - **⚠ «Тензороподобный тип» — ОДИН аксессор `TypeStore::isTensorLike`/`abstractTensorOf`** (конкретный
   `Tensor<Elem,shape>` ЛИБО абстрактный `:Tensor`/`:SparseTensor`; отображение на абстрактный builtin —
   `abstractTensorOf`). Вторые ручные проверки `isTensorType(c) || c == :Tensor || c == :SparseTensor`
   запрещены ([fact.owner]/[fact.single-derivation]).
-- **⚠ Обратные конверсии `Tensor→Str`/`Tensor→Dict` — ОДИН предикат `tensorReverseKindOf`** (тензор-источник +
+- **⚠ Обратные конверсии `Tensor→строка`/`Tensor→Dict` — ОДИН предикат `tensorReverseKindOf`** (тензор-источник +
   группа цели; `types/tensor_source.hpp`), общий для семантики и кодогена; ранг-1 проверяет семантика.
 - **⚠ Broadcasting статических форм тензора — ОДИН владелец `types/tensor_broadcast.hpp::broadcastTensorShapes`**
   (NumPy/torch: выравнивание осей справа; размерности равны либо одна из них 1). Используется семантикой
@@ -181,10 +183,9 @@
   pointeeConst=true)`, отдельного зарегистрированного типа нет ([fact.owner]). Элементы строк — самостоятельные
   базовые типы `Char`/`Char8`/`Char16`/`Char32`/`WChar` (C++ `char`/`char8_t`/`char16_t`/`char32_t`/`wchar_t`),
   не алиасы Int8/Int32. Все символьные типы — ОДНА группа `kChars`, все строковые — ОДНА группа
-  `kStrings` (`Str<Elem, Alloc>`: инстанс нативного шаблона `NativeTemplateTypeData` абстрактного builtin `:Str`; `Data` — код семейства
-  элемента; у незамещённого `Str<T>` в сигнатуре шаблона `Data = 0` — не семейство);
-  `StrChar`…`StrTChar` — seed-имена инстансов, `TChar`/`StrTChar` — предобъявление (C++-проекцию
-  задаёт программа); `SysChar`/`StrSysChar` — builtin-алиасы `WChar`/`StrWChar`. Категория обеих групп — `Strings` (символ — не число, арифметика только через явное
+  `kStrings` (`std::basic_string<Elem, Traits, Alloc>`: инстанс нативного шаблона `NativeTemplateTypeData` абстрактного builtin `:std::basic_string`; `Data` — код семейства
+  элемента; у незамещённого `std::basic_string<T>` в сигнатуре шаблона `Data = 0` — не семейство);
+  `std::string`…`std::wstring` — seed-имена инстансов кода семейств; `TChar` — предобъявленный символ (C++-проекцию задаёт программа), его строка — инстанс `std::basic_string<TChar>`; `SysChar` — builtin-алиас `WChar`. Категория обеих групп — `Strings` (символ — не число, арифметика только через явное
   преобразование), `Data` — код семейства (нумерация — контракт представления `runtime/trust/type_state.hpp`), а НЕ
   ширина. Ширина символа — целевой факт `TargetContract::charWidthOf`
   (в `types` не хранится; `wchar_t` — по целевому triple). `c_str()/data()` — const

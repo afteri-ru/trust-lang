@@ -62,7 +62,7 @@ inline TypeId nativeRefOperandValue(const TypeSystem& reg, TypeId t) {
 
 /// Один аргумент сайта вызова: все факты позиции в ОДНОЙ записи ([fact.no-ordinal-coupling]) — тип (нативная
 /// ref-as-value развёрнута к pointee), значение-узел и элемент-тип односимвольного строкового
-/// литерала (tie-break Char/StrChar; INVALID — не такой литерал).
+/// литерала (tie-break Char/std::string; INVALID — не такой литерал).
 struct CallArgSite {
     TypeId type = INVALID_TYPE_ID;
     const AstNodeBase* node = nullptr;
@@ -71,7 +71,7 @@ struct CallArgSite {
 };
 
 /// Элемент-тип односимвольного строкового литерала в позиции аргумента (INVALID — не такой литерал).
-/// Единый владелец факта для tie-break'а Char/StrChar в ранжировании перегрузки; узел `CallArgument`
+/// Единый владелец факта для tie-break'а Char/std::string в ранжировании перегрузки; узел `CallArgument`
 /// разворачивается в значение.
 inline TypeId singleCharLiteralElementOfArg(AnalysisContext& actx, const AstNodeBase* node) {
     const AstNodeBase* value = ast::callArgumentValueOf(node);
@@ -404,7 +404,7 @@ inline std::vector<TypeId> adaptedCandidateArgTypes(const TypeReadModel& reg, Ty
 }
 
 /// Позиция односимвольного строкового литерала-аргумента: элемент семьи, диапазон и исходный
-/// текст — для fix-it однозначимой неоднозначности (`:StrChar("a")` / `:Char(0x61)`, DEF-4).
+/// текст — для fix-it однозначимой неоднозначности (`:std::string("a")` / `:Char(0x61)`, DEF-4).
 struct CharLiteralArgSite {
     TypeId element = INVALID_TYPE_ID;
     MapperRange range;
@@ -529,7 +529,7 @@ inline void reportOverloadCandidates(AnalysisContext& actx, MapperRange range, s
 
 /// Прикрепить fix-it к ambiguous-диагностике односимвольного литерала (DEF-4): если среди
 /// конфликтующих кандидатов на позицию литерала есть char-семья и строковая семья того же
-/// элемента — предлагаются явные `:Str...("a")` и `:Char(0x61)`.
+/// элемента — предлагаются явные `:std::basic_string("a")` и `:Char(0x61)`.
 inline void attachCharLiteralAmbiguityFixits(AnalysisContext& actx, DiagnosticEntry* entry, std::span<const TypeId> sigs, std::span<const TypeId> ambiguous,
                                              std::span<const CharLiteralArgSite> sites) {
     if (entry == nullptr || sites.empty() || sigs.empty()) {

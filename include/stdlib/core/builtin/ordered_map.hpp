@@ -45,7 +45,7 @@ class OrderedMap {
     [[nodiscard]] const V& at(const K& key) const {
         const auto it = index_.find(key);
         if (it == index_.end()) {
-            throw std::runtime_error("trust::OrderedMap: key not found");
+            throw std::out_of_range("trust::OrderedMap: key not found");
         }
         return entries_[it->second].second;
     }

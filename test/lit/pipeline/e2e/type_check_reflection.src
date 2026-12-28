@@ -2,7 +2,7 @@
 # RUN: %run-if-full '%trust -Wdynamic-type-check=ignore -freflection -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # Opt-in строковое имя типа: name-index дескрипторов, nominal/interface проверки по имени.
-\std();
+\\std();
 
 :IView ::= :Class{ v():Int32 := { return 1; }; };
 :Widget ::= :Class{ v():Int32 := { return 2; }; };

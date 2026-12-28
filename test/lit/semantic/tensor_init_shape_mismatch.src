@@ -3,7 +3,7 @@
 # Статическая проверка размера источника-ЛИТЕРАЛА (строка/словарь) против статической формы
 # тензора-цели — ЕДИНОЕ правило (semantic/typer/tensor_source_check.hpp), общее с конструкцией
 # `:Tensor[dims](src)`. Несовпадение — ошибка компиляции, а не рантайм-reshape.
-\std();
+\\std();
 
 m :Float32[3,2] := "abcd";
 # CHECK: error: tensor string initializer has 4 element(s), but the declared shape requires 6

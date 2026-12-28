@@ -6,15 +6,15 @@
 #   * enum:   iterate member names + print an enum value (prints the active member name);
 #   * typed member identity: `_data_members_of_`/`_bases_of_` return `:MetaInfo` values (type identity);
 #   * field attributes on a record field.
-\std();
+\\std();
 
 :Animal ::= :Class{
     age:Int32 := 0;
-    kind():StrChar := { return "animal"; };
+    kind():std::string := { return "animal"; };
 };
 :Dog ::= :Animal{
-    breed:StrChar := "";
-    bark():StrChar := { return "woof"; };
+    breed:std::string := "";
+    bark():std::string := { return "woof"; };
 };
 
 @[dependent@]

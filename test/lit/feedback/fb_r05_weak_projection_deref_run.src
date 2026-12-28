@@ -5,10 +5,10 @@
 #
 # Обратная связь (R05): постфикс `.` крепче префиксного `*`: `*(*n).parent` = `*((*n).parent)`
 # (weak-поле через проекцию shared типизируется и разыменовывается).
-\std();
+\\std();
 Node ::= :Class { id: Int32 := 7; parent: @[reftype("weak")@] Node := _; };
 A ::= :Class {
-    nodes: Vector<@[reftype("shared")@] Node> := [,];
+    nodes: std::vector<@[reftype("shared")@] Node> := [,];
     get(): @[reftype("shared")@] Node := { return self.nodes[0]; };
     p1(): @[reftype("shared")@] Node := {
         &* n := self.get();

@@ -41,7 +41,7 @@ TEST(RationalTest, StringValueCtor) {
     EXPECT_EQ(Rational("10\\2").GetAsString(), "5\\1");
     EXPECT_EQ(Rational("-55\\3").GetAsString(), "-55\\3");
     // Без разделителя - ошибка.
-    EXPECT_THROW(Rational("no-slash"), std::runtime_error);
+    EXPECT_THROW(Rational("no-slash"), std::invalid_argument);
 }
 
 TEST(RationalTest, OperatorStringConversion) {
@@ -118,16 +118,16 @@ TEST(RationalTest, DisplayShortensEachPart) {
     EXPECT_EQ(q.display(3), "100...000 (31)\\100...007 (13)");
     // Короткое число - оба компонента полностью.
     EXPECT_EQ(Rational("3", "4").display(2), "3\\4");
-    // L < 1 - ошибка (наследуется от BigInteger::display).
-    EXPECT_THROW(Rational("3", "4").display(0), std::runtime_error);
+    // L < 1 - ошибка (наследуется от BigInteger::display; неверный аргумент → invalid_argument).
+    EXPECT_THROW(Rational("3", "4").display(0), std::invalid_argument);
 }
 
 TEST(RationalTest, ThrowsOnZeroDenominator) {
-    EXPECT_THROW(Rational("1", "0"), std::runtime_error);
+    EXPECT_THROW(Rational("1", "0"), std::domain_error);
 }
 
 TEST(RationalTest, ThrowsOnDivisionByZero) {
-    EXPECT_THROW(Rational(1) / Rational(0), std::runtime_error);
+    EXPECT_THROW(Rational(1) / Rational(0), std::domain_error);
 }
 
 TEST(RationalTest, CommonPredicatesAndOps) {
@@ -151,7 +151,7 @@ TEST(RationalTest, DivmodFloor) {
     auto [q, r] = Rational("7", "2").divmod(Rational(2));
     EXPECT_EQ(q.GetAsString(), "1\\1");
     EXPECT_EQ(r.GetAsString(), "3\\2");
-    EXPECT_THROW(Rational(1).divmod(Rational(0)), std::runtime_error);
+    EXPECT_THROW(Rational(1).divmod(Rational(0)), std::domain_error);
 }
 
 } // namespace

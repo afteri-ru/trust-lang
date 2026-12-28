@@ -3,8 +3,8 @@
 # Обратная связь (порт LibSass): квалификация ИНСТАНС-поля именем базы `Base.field` из тела
 # наследника (§4.7.1) — слева ИМЯ ТИПА, а не объект. Раньше кодоген эмитил `(Base).field`
 # (валидный C++ `(*this).Base::field`).
-\std();
-Base ::= :Class { items: Vector<:Int32> := _; };
+\\std();
+Base ::= :Class { items: std::vector<:Int32> := _; };
 Block ::= :Base {
     add(x: Int32): Void := { Base.items.push_back(x); };
     n(): UInt64 := { return Base.items.size(); };

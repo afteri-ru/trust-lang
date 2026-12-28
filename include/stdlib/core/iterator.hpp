@@ -4,9 +4,9 @@
 // Delivered inside the toolchain package (include/stdlib/iterator.hpp inside share/trust/stdlib.trust)
 // and available via -Istdlib/include when a generated program uses Iterator<T>.
 // Design:
-//   - `trust::TIterator<T>` / `trust::TReverseIterator<T>` are the two type-erased cursors
-//     (forward / reverse) sharing `IteratorCore<T,Reverse>`; they are the only C++ implementations
-//     behind the Trust-level iterator kinds.
+//   - ONE template `trust::IteratorCore<T, Cap, Dir>` with the full method list once; the Trust
+//     type-gate parameters are template arguments: `Cap` (0=forward, 1=bidirectional,
+//     2=random-access) and `Dir` (0=forward, 1=reverse). No wrapper classes over it.
 //   - A single public constructor: from a borrowed lvalue range/container (forward -> begin/end,
 //     reverse -> rbegin/rend of the SAME object). The [first,last) pair ctor is private (never
 //     reachable from Trust code), so a cursor is never stitched from two different objects.
@@ -68,7 +68,7 @@ void retreat(It& it, std::true_type) {
 }
 template <class It>
 void retreat(It&, std::false_type) {
-    throw std::runtime_error("trust::TIterator::operator--: source is not bidirectional");
+    throw std::runtime_error("trust::IteratorCore::operator--: source is not bidirectional");
 }
 
 // Range detection: `std::begin(r)` is well-formed for containers and C arrays.
@@ -88,11 +88,35 @@ using deref_t = decltype(*std::declval<It&>());
 
 } // namespace iterator_detail
 
-/// Type-erased cursor producing `T` values. `Reverse=false` traverses forward (`std::begin/end`
-/// of a borrowed range); `Reverse=true` traverses backward (`rbegin/rend` of the SAME object), so
-/// the direction is fixed by construction and a [first,last) pair is never exposed to Trust code.
-template <typename T, bool Reverse = false>
+/// Capability and direction TAG types (template arguments of IteratorCore; also the Trust-side
+/// capability/direction parameters of the single `Iterator<T, Cap, Dir>` template).
+struct ForwardCapTag {};
+struct BidirectionalCapTag {};
+struct RandomAccessCapTag {};
+struct ForwardDirTag {};
+struct ReverseDirTag {};
+
+namespace iterator_detail {
+template <typename D>
+struct is_reverse_dir : std::false_type {};
+template <>
+struct is_reverse_dir<ReverseDirTag> : std::true_type {};
+template <typename C>
+struct is_known_cap : std::integral_constant<bool, std::is_same<C, ForwardCapTag>::value || std::is_same<C, BidirectionalCapTag>::value ||
+                                                       std::is_same<C, RandomAccessCapTag>::value> {};
+} // namespace iterator_detail
+
+/// Type-erased cursor producing `T` values. `Cap` is the capability tag (ForwardCapTag /
+/// BidirectionalCapTag / RandomAccessCapTag) and `Dir` the direction tag (ForwardDirTag /
+/// ReverseDirTag). `Dir=ForwardDirTag` traverses with `std::begin/end` of a borrowed range;
+/// `Dir=ReverseDirTag` traverses with `rbegin/rend` of the SAME object, so the direction is fixed
+/// by construction and a [first,last) pair is never exposed to Trust code.
+template <typename T, typename Cap, typename Dir>
 class IteratorCore {
+    static_assert(iterator_detail::is_known_cap<Cap>::value, "trust::IteratorCore: Cap must be ForwardCapTag/BidirectionalCapTag/RandomAccessCapTag");
+    static_assert(std::is_same<Dir, ForwardDirTag>::value || std::is_same<Dir, ReverseDirTag>::value,
+                  "trust::IteratorCore: Dir must be ForwardDirTag or ReverseDirTag");
+
   public:
     using value_type = T;
     using reference = T;
@@ -103,7 +127,8 @@ class IteratorCore {
     /// From a BORROWED LVALUE forward range/container: uses std::begin/std::end. Rvalues are
     /// rejected by the non-const `R&` parameter (a temporary cannot bind), so a cursor never dangles.
     template <class R,
-              typename std::enable_if<!Reverse && !std::is_same<typename std::decay<R>::type, IteratorCore>::value && iterator_detail::is_range<R>::value,
+              typename std::enable_if<!iterator_detail::is_reverse_dir<Dir>::value && !std::is_same<typename std::decay<R>::type, IteratorCore>::value &&
+                                          iterator_detail::is_range<R>::value,
                                       int>::type = 0,
               class It = decltype(std::begin(std::declval<R&>())),
               typename std::enable_if<std::is_convertible<iterator_detail::deref_t<It>, T>::value, int>::type = 0>
@@ -112,8 +137,9 @@ class IteratorCore {
 
     /// From a BORROWED LVALUE reversible range/container: uses rbegin/rend of the SAME object.
     template <class R,
-              typename std::enable_if<
-                  Reverse && !std::is_same<typename std::decay<R>::type, IteratorCore>::value && iterator_detail::is_reversible_range<R>::value, int>::type = 0,
+              typename std::enable_if<iterator_detail::is_reverse_dir<Dir>::value && !std::is_same<typename std::decay<R>::type, IteratorCore>::value &&
+                                          iterator_detail::is_reversible_range<R>::value,
+                                      int>::type = 0,
               class It = decltype(std::declval<R&>().rbegin()),
               typename std::enable_if<std::is_convertible<iterator_detail::deref_t<It>, T>::value, int>::type = 0>
     explicit IteratorCore(R& range)
@@ -137,7 +163,7 @@ class IteratorCore {
     T operator*() const {
         checkActive("operator*");
         if (m_impl->atEnd()) {
-            throw std::runtime_error("trust::TIterator::operator*: iterator is exhausted");
+            throw std::runtime_error("trust::IteratorCore::operator*: iterator is exhausted");
         }
         return m_impl->get();
     }
@@ -146,7 +172,7 @@ class IteratorCore {
     IteratorCore& operator++() {
         checkActive("operator++");
         if (m_impl->atEnd()) {
-            throw std::runtime_error("trust::TIterator::operator++: iterator is exhausted");
+            throw std::runtime_error("trust::IteratorCore::operator++: iterator is exhausted");
         }
         m_impl->advance();
         return *this;
@@ -237,7 +263,7 @@ class IteratorCore {
         template <class I = It, class S = Sent>
         typename std::enable_if<!(std::is_copy_constructible<I>::value && std::is_copy_constructible<S>::value), std::unique_ptr<Concept>>::type
         cloneImpl() const {
-            throw std::runtime_error("trust::TIterator: source iterators are not copyable");
+            throw std::runtime_error("trust::IteratorCore: source iterators are not copyable");
         }
     };
 
@@ -246,23 +272,15 @@ class IteratorCore {
             return;
         }
         if (std::strcmp(operation, "operator++") == 0) {
-            throw std::runtime_error("trust::TIterator::operator++: iterator is empty");
+            throw std::runtime_error("trust::IteratorCore::operator++: iterator is empty");
         }
         if (std::strcmp(operation, "operator--") == 0) {
-            throw std::runtime_error("trust::TIterator::operator--: iterator is empty");
+            throw std::runtime_error("trust::IteratorCore::operator--: iterator is empty");
         }
-        throw std::runtime_error("trust::TIterator::operator*: iterator is empty");
+        throw std::runtime_error("trust::IteratorCore::operator*: iterator is empty");
     }
 
     std::unique_ptr<Concept> m_impl;
 };
-
-/// Forward type-erased cursor (Trust kinds IterForward/IterBidirectional/IterRandomAccess).
-template <typename T>
-using TIterator = IteratorCore<T, false>;
-
-/// Reverse type-erased cursor (Trust kinds IterReverseBidirectional/IterReverseRandomAccess).
-template <typename T>
-using TReverseIterator = IteratorCore<T, true>;
 
 } // namespace trust

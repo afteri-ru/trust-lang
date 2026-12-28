@@ -6,7 +6,7 @@
 
 # Цепочка default→default вычисляется ОДИН раз: слот b, от которого зависит c, вычисляется
 # локально в lambda-IIFE и переиспользуется в аргументе b и в аксессоре c.
-\std();
+\\std();
 next():Int32 := { @print("N"); return 1; };
 f(a:Int32, b:Int32 = next(), c:Int32 = b + 10):Int32 := { return c; };
 @main():Int32 := {

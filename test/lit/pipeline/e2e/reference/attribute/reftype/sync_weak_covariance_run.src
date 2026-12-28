@@ -4,7 +4,7 @@
 
 # Ковариантность guarded weak: weak<Derived, AccessMutex> → weak<Base, AccessMutex> (тот же control
 # block/замок), upgrade даёт AccessShared<Base> без среза динамического типа.
-\std();
+\\std();
 Base ::= :Class { @[virtual@] k(): Int32 := { return 0; }; };
 Der ::= :Base { @[override@] k(): Int32 := { return 7; }; };
 @main(): Int32 := {

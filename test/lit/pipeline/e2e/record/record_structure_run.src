@@ -7,7 +7,7 @@
 # record -> Name{field: Type, ...} (вкл. ПРИВАТНЫЕ поля), enum/variant -> Name{member, ...}.
 
 
-\std();
+\\std();
 :Point ::= :Class{ x:Int32 := _; y:Int32 := _; };
 :Secret ::= :Class{ __::; hidden:Int32 := 7; visible:Int32 := _; };
 Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;

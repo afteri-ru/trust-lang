@@ -8,11 +8,11 @@
 # входят в экспорт-набор, поэтому клиент видит полный тип и использует его по значению.
 
 //--- main.src
-\lib(Point);
+\\lib(Point);
 @main():Int32 := { $p: Point := Point(5); return p.x - 5; };
 
 //--- lib.src
-\lib;
+\\lib;
 :Point ::= :Struct ...;
 :Point ::= :Struct{ x:Int32 := _; };
 

@@ -21,8 +21,8 @@ on creation and assignment (`x := w`, `y = w`). Without the attribute `& v` is a
 ## Example {#example}
 
 ```trust
-s : StrChar := "abcdef";
-xs : Vector<StrSpan> := [strSpanOf(s),];
+s : std::string := "abcdef";
+xs : std::vector<std::string_view> := [:std::string_view(s),];
 s = "changed";        # compiler error: the source is changed while xs is alive
 ```
 
@@ -36,7 +36,7 @@ The dependency is cleared in any of the following ways:
 - calling a method of the object marked `@[releases@]` (for example `clear()`/`reset()`).
 
 ```trust
-s : StrChar := "abc";
+s : std::string := "abc";
 p := s.c_str();     # @[dependent@]-view
 p = _;              # released the view
 s = "xyz";          # mutation of the source is allowed
@@ -46,5 +46,6 @@ s = "xyz";          # mutation of the source is allowed
 
 - A copy of a value (`obj[i]`, copying an object) is not a view.
 - Const methods of the source (that do not mutate data) do not invalidate the view.
+- A non-const method that has an **analogous const method** (same name and parameter signature, e.g. `data()`/`data^()`) is not a source mutation: the non-const form provides mutable access (its result is a `@[dependent@]` view). A source mutation is only a non-const call **without** a const counterpart (`push_back`, `append`, …); mutation while a view is alive is still an error.
 
 More in [Memory management](memory/). [Example in the playground](/en/playground/?file=refs).

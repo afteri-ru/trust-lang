@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 #
 # Объявление ссылки маркером `_`: валидная пустая ссылка (default-ctor обёртки), не неинициализированная ячейка.
-\std();
+\\std();
 Node ::= :Class { v: Int32 := 0; };
 @main(): Int32 := {
     s : @[reftype("shared")@] Node := _;

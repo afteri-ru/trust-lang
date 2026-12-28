@@ -5,10 +5,10 @@
 # поиск и операции. Класс-шаблон строк генерируется из string.src, поэтому методы, не
 # использованные ни в одном тесте, не инстанцируются и их `%member`-привязки не проверяются —
 # этот тест исполняет ВСЕ методы семейства.
-\std();
+\\std();
 
 @main(): Int32 := {
-    s: StrChar := "abc";
+    s: std::string := "abc";
     s []= "d";                    # append через []=
     s.append("ef");               # "abcdef"
     ch := s.at(0);
@@ -33,11 +33,11 @@
 
     found := s.find("he");
     notFound := s.find("zz");
-    rfound := s.rfind("h");
-    ok6 := (found == 0) && (notFound == StrChar::npos) && (rfound == 0);   # npos — константа C++
+    rfound := s.rfind(:Char("h"));
+    ok6 := (found == 0) && (notFound == std::string::npos) && (rfound == 0);   # npos — константа C++
 
     sub := s.substr(0, 1);
-    ok7 := (sub.compare("h") == 0) && s.starts_with("he") && s.ends_with("e") && s.contains("he");
+    ok7 := (sub.compare("h") == 0) && s.starts_with("he") && s.ends_with(:Char("e")) && s.contains("he");
 
     s.clear();
     ok8 := s.empty() && (s.size() == 0);

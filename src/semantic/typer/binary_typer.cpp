@@ -584,7 +584,7 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
             }
         }
     }
-    // Встроенное сравнение несовместимых операндов (напр. Int32 == StrChar) невыразимо в C++:
+    // Встроенное сравнение несовместимых операндов (напр. Int32 == std::string) невыразимо в C++:
     // диагностируем здесь (единый источник; value-шаблоны match проверяются тем же путём).
     if (b.kind() == ParserToken::Kind::CompareOp && !comparisonOperandsCompatible(reg, cmpLt, cmpRt)) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorCannot, b.range(), binaryOpSpelling(b.m_op), reg.printer().typeNameOf(lt),
@@ -1176,7 +1176,7 @@ void BinaryTyper::typeAppendStmt(Binary& b) {
     b.resultType = QualType::fromTypeId(spread ? INVALID_TYPE_ID : rt);
     b.commonType = QualType::fromTypeId(spread ? INVALID_TYPE_ID : rt);
     // Строковые контейнеры: append принимает значение ТОГО ЖЕ семейства (неявных конверсий между
-    // семействами нет). Проверка — по группе kStrings + коду семейства, а не по паре StrChar/StrWChar.
+    // семействами нет). Проверка — по группе kStrings + коду семейства, а не по паре std::string/std::wstring.
     const TypeReadModel& reg = m_actx.registry();
     const TypeId ltC = (lt != INVALID_TYPE_ID) ? reg.store().desugaredTypeId(lt) : INVALID_TYPE_ID;
     const TypeId rtC = (rt != INVALID_TYPE_ID) ? reg.store().desugaredTypeId(rt) : INVALID_TYPE_ID;

@@ -1,0 +1,17 @@
+\\stdcpp\limits;
+# Модуль имени C++-заголовка `<limits>` (C++11): шаблон-класс `std::numeric_limits<T>`
+# (статические члены/методы, полный C++ ABI). Каноническое имя `std::numeric_limits<T>`.
+@[include("<limits>")@]
+std:: {
+    <T> numeric_limits ::- %std::numeric_limits<T> {
+        @::is_specialized: Bool := ...;
+        @::is_integer: Bool := ...;
+        @::is_signed: Bool := ...;
+        @::digits: Int32 := ...;
+        @::digits10: Int32 := ...;
+        @::min^(): T := ...;
+        @::max^(): T := ...;
+        @::lowest^(): T := ...;
+        @::epsilon^(): T := ...;
+    };
+};

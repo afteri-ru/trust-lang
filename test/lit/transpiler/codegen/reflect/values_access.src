@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
-# value_of: значение члена enum (один Int64); access_of: видимость поля record (StrChar).
-\std();
+# value_of: значение члена enum (один Int64); access_of: видимость поля record (std::string).
+\\std();
 Status ::= (OK=0, BAD=1, BUSY=2,):Enum;
 :Widget ::= :Class{
   id:Int32 := _;
@@ -9,5 +9,5 @@ Status ::= (OK=0, BAD=1, BUSY=2,):Enum;
 v := _value_of_(_member_of_(:Status, "BAD"));
 acc := _access_of_(_member_of_(:Widget, "id"));
 # CHECK: int64_t v = Status::BAD;
-# CHECK: trust::TString<char, std::allocator<char>> acc = "public";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> acc = "public";
 

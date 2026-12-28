@@ -14,7 +14,7 @@ description: Импорт и экспорт C/C++ функций, классов
 
 - импорт функции/переменной: `sqr(x:Float64):Float64 := %std::sqrt...;`;
 - подключение библиотеки и заголовка: `@[link("m")@]`, `@[include("<cmath>")@]`;
-- нативный C++-класс/шаблон: `String ::- %std::string { ... };`;
+- нативный C++-класс/шаблон: `Parser ::- %Parser { ... };` (канонические std-классы — из `\\stdcpp\string()`, `\\stdcpp\utility()` и др.);
 - экспорт своей функции в C++: `@[export("ns::fib")@] fib(n:Int32):Int32 := { ... };`;
 - готовые интерфейсы STL: `\\stdcpp\string();`, `\\stdcpp\vector();` и др.;
 - встраивание C++: `{% for (int i = 0; i < 10; ++i) { ... } %}`.
@@ -39,10 +39,10 @@ sqr(x:Float64):Float64 := %std::sqrt(x:Float128, true):Float128;
 ```
 
 ```trust
-fopen(filename:StrChar, modes:StrChar):Int64 := %fopen...;
+fopen(filename:std::string, modes:std::string):Int64 := %fopen...;
 fclose(f:Int64):Int32 := %fclose...;
 fflush(f:Int64):Int32 := %fflush...;
-fprintf(f:Int64, format:StrChar, ...):Int32 := %fprintf...;
+fprintf(f:Int64, format:std::string, ...):Int32 := %fprintf...;
 ```
 
 Правило линковки: имя **без** `::` (`%sqrt`, `%open`) — C-символ (`extern "C"`), имя **с** `::`
@@ -72,18 +72,19 @@ abort(x:Int32):Void := %abort...;
 
 ## Нативные классы {#native-class}
 
-Нативный C++-класс (не шаблон) используется в TrustLang через **предварительное объявление**:
-trust-имя связывается с нативным C++-именем, а интерфейс (методы, поля, конструкторы, статические
-члены) описывается в теле `{ ... }`. Тело содержит только forward-объявления (`:= ...`): класс
-определён в C++-заголовке, который подключается on-use через `@[include@]`.
+Канонические C++-классы стандартной библиотеки доступны под своими C++-именами через модули
+`\\stdcpp\<заголовок>()` (`\\stdcpp\string()` → `std::string`, `\\stdcpp\vector()` → `std::vector<T>` и т.д. —
+см. «Готовые алиасы STL» ниже). Собственный нативный C++-класс (не шаблон) используется в TrustLang через
+**предварительное объявление**: trust-имя связывается с нативным C++-именем, а интерфейс (методы, поля,
+конструкторы, статические члены) описывается в теле `{ ... }`. Тело содержит только forward-объявления
+(`:= ...`): класс определён в C++-заголовке, который подключается on-use через `@[include@]`.
 
 ```trust
-@include("string")
-String ::- %std::string {              # trust-класс String ↔ C++ std::string
-    size(): UInt64 := ...;             # метод объекта → s.size()
-    empty(): Bool := ...;              # метод объекта → s.empty()
-    c_str(): @[reftype(ptr)@] Char^ := ...;   # метод объекта → s.c_str()
-    data: @[reftype(ptr)@] Char^ := ...;      # поле объекта → s.data
+@include("parser.h")
+Parser ::- %Parser {                   # trust-имя Parser ↔ C++ класс Parser
+    tokenize(s: std::string): Token := ...;  # метод объекта → obj.tokenize(s)
+    parse(s: std::string): Expr := ...;      # метод объекта → obj.parse(s)
+    position: UInt64 := ...;                 # поле объекта → obj.position
 };
 ```
 
@@ -99,31 +100,32 @@ String ::- %std::string {              # trust-класс String ↔ C++ std::st
 методы C++-класса, отдельная обёртка не генерируется.
 
 ```trust
-@include("string")
-MyStr ::- %std::string {
-    size(): UInt64 := ...;
-    data: @[reftype(ptr)@] Char^ := ...;
-};
-
-s: MyStr := MyStr("hello");      # конструктор → std::string("hello")
-n: UInt64 := s.size();           # метод → (s).size()
+\\stdcpp\string();
+s : std::string := :std::string("hello");
+n : UInt64 := s.size();          # метод → (s).size()
+data : @[reftype(ptr)@] Char^ := s.data();   # метод → (s).data()
 ```
 
 ## Нативные шаблоны {#native-class-template}
 
-Нативный C++-шаблон-класс объявляется с типовыми параметрами слева и явной реализацией справа:
+Канонические C++-шаблоны (`std::pair`, `std::vector`, ...) дают модули `\\stdcpp\...`:
 
 ```trust
-@include("utility")
-<T1,T2> Pair ::- %std::pair<T1,T2> {    # trust-шаблон Pair ↔ std::pair
-    .first: T1 := ...;                 # поле Pair<A,B>.first
-    .second: T2 := ...;                # поле Pair<A,B>.second
-};
-
-p: Pair<Int32, StrChar> := ...;
+\\stdcpp\utility();
+\\stdcpp\string();
+p : std::pair<:Int32, :std::string> := :std::pair<:Int32, :std::string>(1, "x");
 ```
 
-Шаблон-тип без интерфейса (только имя) объявляется формой `<T> vector ::- %std::vector { };`.
+Собственный нативный C++-шаблон-класс объявляется с типовыми параметрами слева и явной реализацией справа:
+
+```trust
+@include("my_box.h")
+<T> my_box ::- %my::Box<T> {
+    .value: T := ...;
+};
+```
+
+Шаблон-тип без интерфейса (только имя) объявляется формой `<T> wrapper ::- %my::Wrapper { };`.
 Подробнее — [Обобщённое программирование](generics/).
 
 ## Доопределение членов нативного класса {#native-class-member-impl}
@@ -136,8 +138,8 @@ p: Pair<Int32, StrChar> := ...;
 ```trust
 @include("parser.h")
 Sass::Parser ::- %Sass::Parser {
-    tokenize(s: StrChar): Token := ...;      # forward — реализация остаётся в C++
-    parse(s: StrChar): Expr := {             # член с телом — реализацию даём мы
+    tokenize(s: std::string): Token := ...;      # forward — реализация остаётся в C++
+    parse(s: std::string): Expr := {             # член с телом — реализацию даём мы
         t := $0.tokenize(s);
         return Expr(t);
     };
@@ -160,25 +162,27 @@ C++-заголовке; добавлять новые члены в нативн
 # свободные сравнения объявляются без тела в модуле типа:
 _eq_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
 
-a: std::string := std::string("x");
+a: std::string := :std::string("x");
 c := a[0];        # → (a)[static_cast<uint64_t>(0)]
 ```
 
 ## Готовые алиасы STL: `\\stdcpp\...` {#stdcpp}
 
 Модули `\\stdcpp\<заголовок>;` дают интерфейсы нативных классов STL под их собственными C++-именами
-(`std::string`, `std::string_view`, `std::vector<T>`, `std::array<T,N>`, `std::map<K,V>`)
+(`std::string`, `std::string_view` (C++11-fallback `trust::StringView`), `std::vector<T>`, `std::array<T,N>`, `std::span<T>` (C++11-fallback `trust::Span`), `std::optional<T>` (C++11-fallback `trust::Optional`), `std::expected<T,E>` (C++11-fallback `trust::Expected`), `std::bitset<N>`, `std::valarray<T>`, `std::map<K,V>`, `std::format`/`std::format_error` (C++11-fallback `trust::format`/`trust::FormatError`), `std::filesystem::path` (C++11-fallback `trust::Path`), `std::ratio`, `std::chrono::duration`, `std::numeric_limits`, `std::exception_ptr`, `std::reference_wrapper`)
 с on-use подключением заголовка:
 
 ```trust
 \\stdcpp\string();
+\\stdcpp\string_view();
 \\stdcpp\vector();
-\\stdcpp\map();
+\\stdcpp\array();
+\\stdcpp\optional();
 
-s: std::string := std::string("hello");
+s: std::string := :std::string("hello");
 n: UInt64 := s.size();                 # → (s).size, ABI: std::string
 v: std::vector<Int32> := [1, 2, 3,];   # → std::vector<int32_t>
-a: std::array<Int8,3> := :Array(1, 2, 3);
+a: std::array<Int8,3> := [1, 2, 3,];
 ```
 
 ## Импорт и экспорт: `@[export("…")@]` {#export}
@@ -229,13 +233,13 @@ C++-сцепление. C-сцепление принимает только C-�
 |---|---|---|
 | Примитив (`Int32`/`Float64`/`Bool()`/…) | да | да |
 | Указатель `@[reftype(ptr)@] T^` | да | да |
-| `:StrChar` и строковые семейства | нет | да |
-| Шаблонный/namespace-тип (`:Array`, `Str`, класс) | нет | да |
-| `:Optional<T>` | нет | да |
+| `:std::string` и строковые семейства | нет | да |
+| Шаблонный/namespace-тип (`std::array`, `std::basic_string`, класс) | нет | да |
+| `:std::optional<T>` | нет | да |
 
-Строки на C-границе передают как «указатель + длина»; `:StrChar` — это `trust::StrChar`, а не
-`std::string`, поэтому точный C++-ABI на шве достигается адаптером или C++-linkage формой.
-
+Строки на C-границе передают как «указатель + длина»; `:std::string` — это C++ `std::string`
+(полный C++ ABI, ABI-эквивалент `std::string`), поэтому на шве достаточно адаптера `(data, size)`, C-linkage
+формы или прямого экспорта с `\\stdcpp\string()` (точный C++-манглинг).
 ## См. также {#see-also}
 
 - [Классы и структуры](class/)

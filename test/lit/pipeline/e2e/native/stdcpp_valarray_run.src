@@ -1,0 +1,49 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out23.o > $TD/c23.log 2>&1'
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -c %s -o $TD/out11.o > $TD/c11.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/va.exe %s && $TD/va.exe'
+#
+# `std::valarray<T>` (C++98/11+, полный C++ ABI): model stdcpp/valarray.src (`%std::valarray<T>`).
+\\std();
+\\stdcpp\valarray();
+
+check(): Int32 := {
+    v : std::valarray<Int32> := :std::valarray<Int32>(3);
+    if (v.size() != 3) { return 1; };
+    v[0] = 4;
+    v[1] = 5;
+    v[2] = 6;
+    if (v.sum() != 15) { return 2; };
+    if (v.min() != 4) { return 3; };
+    if (v.max() != 6) { return 4; };
+    if (v[1] != 5) { return 5; };
+    v.resize(4, 7);
+    if (v.size() != 4) { return 6; };
+    s : std::valarray<Int32> := v.shift(1);
+    if (s.size() != 4) { return 7; };
+    c : std::valarray<Int32> := v.cshift(1);
+    if (c.size() != 4) { return 8; };
+    x : std::valarray<Int32> := :std::valarray<Int32>(3);
+    x[0] = 2; x[1] = 4; x[2] = 8;
+    y : std::valarray<Int32> := :std::valarray<Int32>(3);
+    y[0] = 1; y[1] = 2; y[2] = 4;
+    addv : std::valarray<Int32> := x + y;
+    subv : std::valarray<Int32> := x - y;
+    mulv : std::valarray<Int32> := x * y;
+    divv : std::valarray<Int32> := x / y;
+    negv : std::valarray<Int32> := -x;
+    if (addv[0] != 3 || addv[1] != 6 || addv[2] != 12) { return 9; };
+    if (subv[0] != 1 || subv[1] != 2 || subv[2] != 4) { return 10; };
+    if (mulv[0] != 2 || mulv[1] != 8 || mulv[2] != 32) { return 11; };
+    if (divv[0] != 2 || divv[1] != 2 || divv[2] != 2) { return 12; };
+    if (negv[0] != -2 || negv[1] != -4 || negv[2] != -8) { return 13; };
+    return 0;
+};
+
+@main(): Int32 := { return check(); };
+
+# CHECK: #include <valarray>
+# CHECK: std::valarray<int32_t> v = trust::checked_cast<std::valarray<int32_t>>(3,
+# CHECK: (v).sum()
+# CHECK: (v).min()
+# CHECK: (v).max()

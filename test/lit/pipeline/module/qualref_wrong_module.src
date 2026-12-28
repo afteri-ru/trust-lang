@@ -6,11 +6,11 @@
 # разрешается — плоское пространство не «подставляет» чужой экспорт.
 
 //--- main.src
-\a();
+\\a();
 @main():Int32 := { return f(); };
 
 //--- a.src
-\a;
+\\a;
 a_only():Int32 := { return 0; };
 
 # CHECK: error: undefined name 'f'

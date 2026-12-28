@@ -55,7 +55,7 @@ inline void defineBuiltinImpl(const TypeReadModel& read, TargetContract& target,
 }
 
 /// Реализация builtin-ТИПА как native-ШАБЛОНА в тестах: C++-имя шаблона (`cppTemplate`) в `target`
-/// (в реальной сборке — stdlib/builtin/*.src). Для `:Range`/`:Array`/`:Vector`/`:Str`.
+/// (в реальной сборке — stdlib/builtin/*.src). Для `:Range`/`:Array`/`:Vector`/`:std::basic_string`.
 inline void defineBuiltinTemplateImpl(const TypeReadModel& read, TargetContract& target, std::string_view name, std::string cppTemplate,
                                       std::vector<std::string> includes = {}, std::vector<std::string> libs = {}) {
     const TypeId id = read.getType(name);

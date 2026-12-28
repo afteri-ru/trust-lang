@@ -2,8 +2,9 @@
 #
 # Авто-вывод @[noreturn@]: тело всегда бросает (нет путей возврата/проваливания) → C++-атрибут
 # [[noreturn]] эмитится автоматически.
-\std();
-boom():Void := { %| :Error("e") |%; };
+\\stdcpp\stdexcept();
+\\std();
+boom():Void := { %| std::runtime_error("e") |%; };
 
 @main():Int32 := { return 0; };
 

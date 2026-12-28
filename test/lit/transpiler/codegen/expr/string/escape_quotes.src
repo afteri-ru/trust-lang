@@ -1,13 +1,13 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Кавычки в теле литерала: StrChar (двойные) допускает апостроф, StrWChar (L"…") -
+# Кавычки в теле литерала: std::string (двойные) допускает апостроф, std::wstring (L"…") -
 # двойную кавычку (экранируется в C++). Апостроф в L"…" экранировать не нужно.
-\std();
+\\std();
 a := "it's";
-# CHECK: trust::TString<char, std::allocator<char>> a = "it's";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> a = "it's";
 
 b := L"say \"hi\" raw";
-# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> b = L"say \"hi\" raw";
+# CHECK-NEXT: std::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t>> b = L"say \"hi\" raw";
 
 c := L"it's";
-# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> c = L"it's";
+# CHECK-NEXT: std::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t>> c = L"it's";

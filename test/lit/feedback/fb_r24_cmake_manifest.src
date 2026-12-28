@@ -2,7 +2,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-meson -o %t.dir/libfb24c.a %s | %FileCheck %s --check-prefix=MESON
 #
 # R24: при `-o libX.a` CMake/Meson-манифест ссылается на реальный архив и `Threads`/`-pthread`.
-\std();
+\\std();
 @[link("m")@]
 fsqrt(x: Float64): Float64 := %sqrt...;
 @main(): Int32 := {

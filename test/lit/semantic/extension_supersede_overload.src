@@ -4,10 +4,10 @@
 #
 # [call.single-resolver]: type-scope расширение с ДРУГОЙ сигнатурой — обычная перегрузка в одной поверхности с
 # членами типа: выбирается по обычному overload resolution, без `@[supersede@]` и без предупреждений.
-\std();
+\\std();
 C ::= :Class { f(n: Int32): Int32 := { return n + 10; }; };
 C:: {
-    f(v: C, s: StrChar): Int32 := { return s.size(); };
+    f(v: C, s: std::string): Int32 := { return s.size(); };
 };
 @main(): Int32 := {
     c := C();

@@ -4,9 +4,9 @@
 # RUN: %run-if-full '$TD/unary > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Унарный минус на INT_MIN переполняет -> trust::Error, ловится {| ... |}.
+# Унарный минус на INT_MIN переполняет -> std::overflow_error, ловится {| ... |}.
 
-\std();
+\\std();
 @[export("chk")@]
 chk():Void := {
     x:Int32 := -2147483648;

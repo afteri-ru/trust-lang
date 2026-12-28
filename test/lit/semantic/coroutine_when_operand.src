@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
 #
 # Операнд when_all/when_any обязан быть узлом ожидания — frame-типом (AsyncTask<T>).
-\std();
+\\std();
 
 @[coroutine@]  bad():AsyncTask<Int32> := {
     |**| (1, 2);

@@ -6,7 +6,7 @@
 
 # Объявленный конструктор: named-аргументы (`C(...)` и `:C(...)`); зависимый default
 # покрыт отдельным тестом `dependent_default_ctor_op_once_run.src`.
-\std();
+\\std();
 :C ::= :Class{
     v:Int32 := 0;
     C(a:Int32, b:Int32 = 10) := { self.v = a * 100 + b; };

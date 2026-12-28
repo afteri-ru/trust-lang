@@ -178,11 +178,13 @@ class TypeStore {
     [[nodiscard]] bool isNativeClassType(TypeId id) const noexcept;
     [[nodiscard]] bool isRecordType(TypeId id) const noexcept;
 
-    /// `Group::kStrings` + template-маркер `:Str`: `Str<Elem>` (инстанс шаблона строк).
+    /// `Group::kStrings` + template-маркер `std::basic_string`: `std::basic_string<Elem>` (инстанс шаблона строк).
     [[nodiscard]] bool isStringType(TypeId id) const noexcept;
-    /// Элемент строкового инстанса (`Str<Elem>` → Elem); INVALID — не строковый тип.
+    /// Канонический TypeId строки `std::basic_string<TChar>` (элемент `TChar`, код семейства 6).
+    [[nodiscard]] TypeId tcharStringType() const noexcept { return m_builtin != nullptr ? m_builtin->tcharStringType : INVALID_TYPE_ID; }
+    /// Элемент строкового инстанса (`std::basic_string<Elem>` → Elem); INVALID — не строковый тип.
     [[nodiscard]] TypeId stringElementType(TypeId id) const noexcept;
-    /// Код семейства `Str<Elem>` (Data TypeKind); 0 — элемент ещё типовой параметр (сигнатура шаблона).
+    /// Код семейства `std::basic_string<Elem>` (Data TypeKind); 0 — элемент ещё типовой параметр (сигнатура шаблона).
     [[nodiscard]] std::uint8_t stringFamilyOf(TypeId id) const noexcept;
     /// Код семейства символьного типа (`Char`/`Char8`/…); FAULT/0 при неверном входе.
     [[nodiscard]] std::uint8_t stringFamilyCodeOf(TypeId charType) const noexcept;
@@ -250,7 +252,7 @@ class TypeStore {
 
     /// КАНОНИЧЕСКИЙ ключ целевых C++-фактов типа ([target.facts-owner]): сами факты живут ВНЕ языковой модели
     /// (компонент `target`); здесь — ТОЛЬКО чистый предикат адресации (без хранилища). Встроенные
-    /// алиасы прозрачны (`String→StrChar`); пользовательский алиас НОМИНАЛЕН (`MyInt` — не `int32_t`);
+    /// алиасы прозрачны (`SysChar→WChar`); пользовательский алиас НОМИНАЛЕН (`MyInt` — не `int32_t`);
     /// снимаются qualifier/FAST-PATH ref-биты (факты принадлежат базовому типу).
     [[nodiscard]] TypeId cppFactsKeyOf(TypeId id) const noexcept;
 

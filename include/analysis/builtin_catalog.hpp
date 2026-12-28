@@ -48,7 +48,7 @@ enum class ArgumentLowering : std::uint8_t {
 enum class BuiltinSignatureKind : std::uint8_t {
     kNone,          ///< сигнатура не материализуется (intrinsic/прочий runtime-символ)
     kPrintVariadic, ///< `(fmt, Auto...) -> Void` (печать)
-    kFormatPrintf,  ///< `(fmt: StrChar, Auto...) -> StrChar` (printf-грамматика, C++17)
+    kFormatPrintf,  ///< `(fmt: std::string, Auto...) -> std::string` (printf-грамматика, C++17)
     kFormatDynamic, ///< `(fmt, Auto...) -> fmt` (runtime-строка, C++20)
 };
 
@@ -56,7 +56,7 @@ enum class BuiltinSignatureKind : std::uint8_t {
 /// (типер/верификатор) выбирает проверку по значению, а не по тексту callee.
 enum class BuiltinCheckerKind : std::uint8_t {
     kNone,
-    kPrintFormat,     ///< печать: формат-строка — литерал StrChar/StrWChar std::format-грамматики
+    kPrintFormat,     ///< печать: формат-строка — литерал std::string/std::wstring std::format-грамматики
     kIntrinsicAssert, ///< `trust::intrinsic_assert`: условие/сообщение/формат
 };
 

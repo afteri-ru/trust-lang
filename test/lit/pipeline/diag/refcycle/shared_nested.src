@@ -2,7 +2,7 @@
 # RUN: grep -c "recursive strong (shared)" %t.out | %FileCheck %s --check-prefix=COUNT
 
 # Цикл владения через ВЛОЖЕННУЮ shared-ссылку (`shared<shared<Node>>`) — всё ещё owning-цикл.
-\mem();
+\\mem();
 :Node ::= :Class ...;
 :NS ::- :@[reftype("shared")@] Node;
 :NSS ::- :@[reftype("shared")@] NS;

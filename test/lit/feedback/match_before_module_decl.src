@@ -24,7 +24,7 @@ f2(c: Char): Char := { return c; };
 f3(c: Char): Char := { return c; };
 
 //--- main.src
-\std();
+\\std();
 \\util\t();
 @main(): Int32 := { return :Int32(f1(:Char(41))) - 40; };
 

@@ -22,7 +22,7 @@ TEST_F(TypeInternKeyTest, NonTypeIdentityFieldsArePartOfKey) {
 
     // Абстрактный шаблон (NativeTemplateTag.templateOf) — поле идентичности, а не type-ребёнок:
     // `Optional<Int32>` != `Vector<Int32>` при одинаковых аргументах.
-    const TypeId optTpl = reg.read().getType(type_category::Optional);
+    const TypeId optTpl = reg.read().getType(type::Optional);
     const TypeId vecTpl = reg.read().getType(type::Vector);
     const TypeId optI = reg.interner().getOrCreateNativeTemplateType(optTpl, {i32});
     const TypeId vecI = reg.interner().getOrCreateNativeTemplateType(vecTpl, {i32});

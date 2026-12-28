@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Цель связывает T=Int64; аргумент StrChar не конвертируется в Int64 — кандидат не подходит.
+# Цель связывает T=Int64; аргумент std::string не конвертируется в Int64 — кандидат не подходит.
 <T> id(x: T): T := { return x; };
 
 @main(): Int32 := {

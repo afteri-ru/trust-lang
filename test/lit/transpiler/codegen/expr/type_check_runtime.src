@@ -1,11 +1,11 @@
 # RUN: %trust -Wdynamic-type-check=ignore -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Кодоген выражения `~` для полиморфного статического типа: trust::typeMatches<T>(lhs).
-\std();
-\exceptions();
+\\std();
+\\stdcpp\stdexcept();
 
 @classify(o:std::exception):Bool := {
-  return o ~ :Error;
+  return o ~ :std::runtime_error;
 };
 
 @main():Int32 := {
@@ -13,4 +13,4 @@
 }
 
 # CHECK: #include "stdlib/type_match.hpp"
-# CHECK: return (trust::typeMatches<trust::Error>(o));
+# CHECK: return (trust::typeMatches<std::runtime_error>(o));

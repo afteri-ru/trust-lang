@@ -8,13 +8,13 @@
 # вид задаётся `:` у нового имени (`as :Имя`), поэтому вид не нужно указывать словом.
 
 //--- main.src
-\lib(Pt, g);
+\\lib(Pt, g);
 alias g as f;
 alias Pt as :MyPt;
 @main():Int32 := { p:MyPt := MyPt(7); return f(1) + p.x - 9; };
 
 //--- lib.src
-\lib;
+\\lib;
 :Pt ::= :Struct{ x:Int32 := _; };
 g(x:Int32):Int32 := { return x + 1; };
 

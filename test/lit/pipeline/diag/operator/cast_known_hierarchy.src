@@ -2,7 +2,7 @@
 #
 # Известная иерархия (trust-классы): upcast -> static_cast; провабельный downcast -> dynamic_cast.
 # Предупреждения -Wunproven-downcast НЕТ (иерархия доказана/объявлена).
-\std();
+\\std();
 :Animal ::= :Class{ @[virtual@] f(): Int32 := { return 1; }; };
 :Dog ::= :Animal{ @[override@] f(): Int32 := { return 2; }; };
 

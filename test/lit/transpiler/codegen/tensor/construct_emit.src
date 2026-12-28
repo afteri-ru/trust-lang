@@ -3,7 +3,7 @@
 # `:Tensor(expr)`-конверсия: кодоген эмитит именованную фабрику провайдера
 # (fromString — коды символов, fromDict — структура словаря) либо reshape для источника-тензора.
 
-\std();
+\\std();
 
 t := :Tensor("AB");
 # CHECK: trust::Tensor<char> t = trust::Tensor<char>::fromString("AB");

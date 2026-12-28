@@ -10,7 +10,7 @@
 # The program formats args (std::format) into trust::outs(). Rational values print
 # as their symbolic string "num\den".
 
-\std();
+\\std();
 @[export("chk")@]
 chk():Void := {
     print("val={} s={}", 42, "x");

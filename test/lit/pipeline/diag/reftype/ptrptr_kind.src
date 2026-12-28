@@ -2,7 +2,7 @@
 
 # `ptrptr` не является видом ссылки: `T**` — композиция `ptr<ptr<T>>`, поэтому
 # `@[reftype("ptrptr")]` fail-closed (неизвестный вид ссылки).
-\std();
+\\std();
 @main():Int32 := {
     x : @[reftype("ptrptr")@] Int32 := _;
     return 0;

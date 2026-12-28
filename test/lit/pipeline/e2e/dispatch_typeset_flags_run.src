@@ -7,17 +7,17 @@
 # [call.runtime-dispatch]: индексный рантайм-выбор набора-значения независим от метаданных динамической
 # идентичности и работает при `-fno-runtime-type-info`/`-fno-method-tables`. Реализации —
 # type-scope расширения в областях имени типов-альтернатив.
-\std();
+\\std();
 
 Int32:: {
     m(x: Int32): Int32 := { return x + 1; };
 };
-Str:: {
-    m(x: StrChar): Int32 := { return 10; };
+std::basic_string:: {
+    m(x: std::string): Int32 := { return 10; };
 };
 
 @main(): Int32 := {
-    v : (:Int32 + :StrChar) := :Int32(5);
+    v : (:Int32 + :std::string) := :Int32(5);
     @print("{} ", v.m());
     v = "s";
     @print("{}\n", v.m());

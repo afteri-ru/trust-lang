@@ -4,9 +4,9 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # [module-loader.interface-owner] (P-003): расширенный строковый API — trim(), substr(pos), find_first_of на builtin-строке.
-\std();
+\\std();
 @main(): Int32 := {
-    s : StrChar := "  hello\t";
+    s : std::string := "  hello\t";
     t := s.trim();
     @print("trim={}\n", t);
     u := s.substr(2);

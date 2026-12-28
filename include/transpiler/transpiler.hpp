@@ -132,7 +132,7 @@ class CppTranspiler {
     [[nodiscard]] bool needsRefValueWrap(const AstNodeBase* value, TypeId target) const;
 
     /// Единая точка эмиссии приведения формы тензора: `(expr).reshape(d0, d1, …)`. Пустой `dims` —
-    /// без reshape. Используется всеми конверсиями источник→тензор (Str/Dict/Tensor) — второго места
+    /// без reshape. Используется всеми конверсиями источник→тензор (строка/Dict/Tensor) — второго места
     /// печати reshape нет.
     void emitTensorReshape(const std::vector<uint64_t>& dims);
 

@@ -3,14 +3,14 @@
 
 # `~` на полиморфном статическом типе в ВЫРАЖЕНИИ проверяется в рантайме (RTTI), как в `match`.
 # Catch-привязка `e` — ссылка на фактический объект (без срезания динамического типа).
-\std();
-\exceptions();
+\\std();
+\\stdcpp\stdexcept();
 
 @main():Int32 := {
   try {
-    %| :Error("e") |%;
-  } catch(e:Error) {
-    @print("runtime={}\n", e ~ :Error);
+    %| std::runtime_error("e") |%;
+  } catch(e:std::runtime_error) {
+    @print("runtime={}\n", e ~ :std::exception);
   };
   return 0;
 }

@@ -1,6 +1,6 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
-# Модуль `\stdcpp\fstream()`: файловые потоки `std::ifstream`/`std::ofstream`/`std::fstream` (портативно).
+# Модуль `\\stdcpp\fstream()`: файловые потоки `std::ifstream`/`std::ofstream`/`std::fstream` (портативно).
 \\stdcpp\fstream();
 \\stdcpp\string();
 

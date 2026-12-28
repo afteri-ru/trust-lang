@@ -1,0 +1,52 @@
+\\stdcpp\span;
+# Модуль имени C++-заголовка `<span>` (C++20): `std::span<Elem>` — единый нативный шаблон
+# (невладеющий view), полный C++ ABI: мутабельный `std::span<Elem>`; read-only-срез — инстанс
+# `std::span<Elem^>` (`const Elem` как типовой аргумент, C++ `std::span<const Elem>`). Dynamic extent.
+\\stdcpp\string();
+@[include("@stdlib/builtin/span.hpp")@]
+@[include("@trust/span.hpp")@]
+std:: {
+    @[container@]
+    @[dependent@]
+    # По целевому стандарту: C++20+ — канонический `std::span<Elem>` (полный ABI);
+    # C++11..17 — trust-реализация `trust::Span<Elem>` (тот же список методов).
+    <Elem> span = @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_,
+        "c++11", ``%trust::Span<Elem>``,
+        "c++14", ``%trust::Span<Elem>``,
+        "c++17", ``%trust::Span<Elem>``,
+        _, ``%std::span<Elem>``) {
+        :value_type ::- :Elem;
+        :size_type ::- :UInt64;
+        .size^(): UInt64 := %size ...;
+        .size_bytes^(): UInt64 := %size_bytes ...;
+        .empty^(): Bool := %empty ...;
+        # view в буфер: @[dependent@] переносит контракт владения на переменную.
+        @[dependent@]
+        .data^(): @[reftype(ptr)@] Elem^ := %data ...;
+        @[dependent@]
+        .data(): @[reftype(ptr)@] Elem := %data ...;
+        _getitem_(i: Int64): Elem := %seq_at ...;
+        .front^(): Elem := %front ...;
+        .back^(): Elem := %back ...;
+        .first^(count: UInt64): std::span<:Elem> := %first ...;
+        .last^(count: UInt64): std::span<:Elem> := %last ...;
+        .subspan^(offset: UInt64): std::span<:Elem> := %subspan ...;
+        .subspan^(offset: UInt64, count: UInt64): std::span<:Elem> := %subspan ...;
+    };
+};
+
+# [naming.generic-vs-concrete]: `Span`/`TSpan`/`span` — ВТОРЫЕ ИМЕНА нативного шаблона `std::span`.
+:Span ::- :std::span;
+:TSpan ::- :std::span;
+:span ::- :std::span;
+
+# (const char*, len) -> std::span<const Byte>: C-ABI-буфер `char*` как байты (NUL/невалидный UTF-8 допустимы).
+@[dependent@]
+byteSpanOf(p: @[reftype(ptr)@] Char^, n: UInt64): std::span<:Byte^> := %trust::byteSpanOfPtr ...;
+
+# std::span<const Byte> -> std::string: ЯВНАЯ валидация UTF-8 строгим кодеком. Невалидная последовательность —
+# исключение (без подмены U+FFFD), NUL сохраняется (C++ возвращает std::string).
+stringFromBytes(b: @[reftype("ref")@] std::span<:Byte^>^): std::string := %trust::stringFromBytes ...;
+
+# Поиск подпоследовательности в view (trust-хелпер; возвращает индекс или -1). C++ `<span>` не имеет find.
+<T> spanFind(haystack: @[reftype("ref")@] std::span<:T^>^, needle: @[reftype("ref")@] std::span<:T^>^): Int64 := %trust::spanFind ...;

@@ -5,11 +5,11 @@
 # Внутри одного модуля private и exported с одним именем - дубль (нельзя оба).
 
 //--- main.src
-\lib(api);
+\\lib(api);
 @main():Int32 := { return api(1); };
 
 //--- lib.src
-\lib;
+\\lib;
 __:: {
     helper(x:Int32):Int32 := { return x; };
 };

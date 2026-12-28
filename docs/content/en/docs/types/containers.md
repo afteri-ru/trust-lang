@@ -26,19 +26,22 @@ Range elements can only be **ordered arithmetic types**: integers (signed and un
 reals (`Float16/32/64`), `Rational`, `BigInteger`. Non-numeric types, `:Any` and complex numbers are not
 scalars of a range (a total order is required) — this is an error.
 
-## Arrays and vectors (:Array, :Vector) {#arrays}
+## Arrays and vectors (std::array, std::vector) {#arrays}
 
 One-dimensional sequences are represented by TWO different built-in containers, and their C++ representation
 is unambiguous (the kind is stored in the type, not in constness):
 
-- `:Vector<Elem>` — dynamic, C++ `std::vector<Elem>` (grow/shrink: `push_back`, `pop_back()`,
-  `resize`, `clear()`, ...).
-- `:Array<Elem, [N]>` — fixed, C++ `std::array<Elem, N>`; it has only access/size (no growth).
+- `std::vector<Elem>` — dynamic (grow/shrink: `push_back`, `pop_back()`, `resize`, `clear()`, ...).
+- `std::array<Elem, N>` — fixed; access/size only (no growth).
 
-A literal `[1, 2, 3,]` without an explicit type (non-const) → `Vector`; the fixed annotation `:Elem[N]`
-(`v:Int32[10] := [...]`) and the const `:Array^(...)` → `Array`. The constructor `:Array(...)` fixes the size
-(N = the number of elements in the body), `:Vector(...)` creates a dynamic container. Index access `a[i]` and common
-methods (`count`, `at`, `first()`, `last()`, ...) work for both; growth (`push_back`, `resize`) — only for `:Vector`.
+Canonical type names are the C++ names of the built-in templates `std::vector<Elem, Alloc>` and `std::array<Elem, N>`
+(full C++ ABI; `<vector>`/`<array>` are included on use after loading `\\stdcpp\vector();` / `\\stdcpp\array();`,
+part of `\\std();`). `:Vector`/`Vector`/`vector` and `:Array`/`Array`/`array` are second names of the same `TypeId`.
+
+A literal `[1, 2, 3,]` without an explicit type (non-const) → `std::vector`; the fixed annotation `:Elem[N]`
+(`v:Int32[10] := [...]`) and the const `:Array^(...)` → `std::array`. The constructor `:std::array(...)` fixes the size
+(N = the number of elements in the body), `:std::vector(...)` creates a dynamic container. Index access `a[i]` and common
+methods (`size`, `at`, `front()`, `back()`, ...) work for both; growth (`push_back`, `resize`) — only for `std::vector`.
 Variables of array type can be created both by value and as reference ones.
 
 The remaining positions of an array can be filled with the operator `... expr ...` (as the last element) —
@@ -49,50 +52,51 @@ the size is taken from the sized target type: `v:Int32[10] := [2, 3, ... 42 ...,
 variable/field, assignment, `return`, an argument of a function/method/constructor) is typed by the TARGET:
 elements are converted to the target element type (an integer literal that fits the target takes its type),
 the empty `[,]` gets the element type of the parameter, a nested literal is supported for
-`Vector<Vector<T>>`/`Array<Array<T,N>,M>`. On an incompatible element — an error (no implicit narrowing).
-For a fixed `:Array<Elem,N>` the length WITHOUT a filler must be **exactly `N`** (no cascading
-zero-fill): `a : Array<UInt8,3> := [0xEF, 0xBB, 0xBF,];`; for fewer positions use
+`std::vector<std::vector<T>>`/`std::array<std::array<T,N>,M>`. On an incompatible element — an error (no implicit narrowing).
+For a fixed `std::array<Elem,N>` the length WITHOUT a filler must be **exactly `N`** (no cascading
+zero-fill): `a : std::array<UInt8,3> := [0xEF, 0xBB, 0xBF,];`; for fewer positions use
 `[1, 2, ... 7 ...,]` or `...` (see `operators/create`).
 
-### Migrating C++ `std::vector` / `Vectorized` {#vector-migration}
+### Migrating C++ `std::vector` {#vector-migration}
 
 Method correspondence for migrating legacy code:
 
-| C++ (`std::vector` / `Vectorized`) | TrustLang `:Vector<Elem>` |
+| C++ (`std::vector`) | TrustLang `std::vector<Elem>` |
 |---|---|
-| `size()`, `empty()`, `at(i)`, `front()`, `back()`, `operator[]` | `size()`, `empty()`, `at(i)`/`v[i]` (checked), `first()`, `last()` |
+| `size()`, `empty()`, `at(i)`, `front()`, `back()`, `operator[]` | `size()`, `empty()`, `at(i)`/`v[i]` (checked), `front()`, `back()` |
 | `push_back(v)`, `emplace_back(v)` | `push_back(v)`, `emplace_back(v)` |
 | `pop_back()` | `pop_back()` |
-| `insert(pos, v)` / `erase(pos)` | `insert(pos, v)` / `erase(pos)` (by index, bounds checked: violation — `trust::Error`, not UB) |
+| `insert(pos, v)` / `erase(pos)` | `insert(pos, v)` / `erase(pos)` (by index, bounds checked: violation — `std::out_of_range`, not UB) |
 | `clear()`, `resize(n)`, `reserve(n)`, `assign(n, v)` | `clear()`, `resize(n)`, `reserve(n)`, `assign(n, v)` |
-| `concat(other)` / inserting elements of another vector | a `push_back` loop (recipe below) or `insert` of each element |
-| `unshift(v)` / `prepend(v)` | `a.insert(0, v)` (or a new `Vector` with the element and a copy) |
+| inserting elements of another vector | a `push_back` loop (recipe below) or `insert` of each element |
+| inserting at the beginning | `a.insert(0, v)` (or a new `std::vector` with the element and a copy) |
 
 `insert`/`erase` work by **index** (the iterator forms of `std::vector` are not part of the model).
-For `Block::concat`/`unshift`:
+Recipes:
 
 ```trust
-# concat: append b to the end of a
+# append b to the end of a
 i : Int64 := 0;
 while (i < :Int64(b.size())) {
     a.push_back(b[:UInt64(i)]);
     i += 1;
 };
-# unshift: insert at the beginning (one by one to preserve order)
+# insert at the beginning (one by one to preserve order)
 a.insert(0, x);
 # erase the first element
 if (a.size() > 0) { a.erase(0); };
 ```
 
-Embedded elements with a dependent type (`Vector<StrSpan>`) are tracked by the dependency checker;
+Embedded elements with a dependent type (`std::vector<std::string_view>`) are tracked by the dependency checker;
 the `@[releases@]` method `clear()` releases the dependency, partial removal (`pop_back()`/`erase`) keeps it.
 
 **Container as a `ref` parameter (C++ `std::vector<...>&`).** For output/mutating parameters
-`@[reftype("ref")@]` is used — including on containers (`Vector<T>`, `Dict<K,V>`) and
-generic aliases (`:Ints ::- :Vector<Int32>` — a second name of the same type):
+`@[reftype("ref")@]` is used — including on containers (`std::vector<T>`, `Dict`, `OrderedMap<K,V>`) and
+generic aliases (`:Ints ::- :std::vector<Int32>` — a second name of the same type):
 
 ```trust
-:Ints ::- :Vector<Int32>;
+\\std();
+:Ints ::- :std::vector<Int32>;
 appendOne(out: @[reftype("ref")@] Ints, v: Int32) := { out.push_back(v); };
 
 xs : Ints := [1,];
@@ -114,7 +118,7 @@ in a module variable `@[comptime@] ^` is generated as C++ `constexpr std::array`
 (without `^`) — as `constinit`; a `@[comptime@]` function (access) — as `consteval`:
 
 ```trust
-:Row ::= :Class{ str:String := _; val:Int32 := _; name:String := "default"; };
+:Row ::= :Class{ str:std::string := _; val:Int32 := _; name:std::string := "default"; };
 
 @[comptime@]
 rows^: Row[3] := [               # → constexpr std::array<Row, 3>
@@ -195,17 +199,21 @@ x := a[0];   # 10
 ```
 
 `a[i]` is the **single** overloadable indexing operator `_getitem_` (like `[]` in C++/Python): it
-works both for built-in containers (`:Array`/`:Str`/`:Tensor`) and for user types
+works both for built-in containers (`std::array`/`std::basic_string`/`:Tensor`) and for user types
 that declare `_getitem_`. The arity is overloadable: `_getitem_(i)` — an element, `_getitem_(i, j, …)` —
 a multi-index (tensor), `_getitem_(r: Range)` — a slice. Bounds are checked by default; going out of
 the range is an exception (checked access `trust::seq_at`).
 
 A negative index counts **from the end** (as in Python/Julia): `a[-1]` is the last element.
 
-The slice `a[i..j]` (a range in an index) for `:Array` and strings gives a **non-owning view** (an analogue
-of Rust `&v[a..b]`/Go `s[a:b]`); the bounds are clamped into `[0, size]`, a slice step is not supported.
+The slice `a[i..j]` (a range in an index) for `std::array` and strings gives a **non-owning view** —
+`std::span<const Elem>` (read-only view; TrustLang spelling `std::span<Elem^>`, C++ `std::span<const Elem>`;
+an analogue of Rust `&v[a..b]`/Go `s[a:b]`); the bounds are clamped into `[0, size]`, a slice step is not supported.
+Materializing the view into an owning `std::vector<Elem>` is done by assignment/initialization (C++ iterator-range
+constructor); a mutable `std::span<Elem>` is built from a container explicitly (`:std::span<Int32>(v)`) and allows
+writing. The C++ conversion `std::span<T>` → `std::span<const T>` is allowed, dropping const is an error.
 For tensors the index supports `...` (the remaining axes) and `_` (`:None` — a new axis) as part of the single
-operator `[]`; for `:Array`/strings/dictionaries the value `:None` in an index is not implemented.
+operator `[]`; for `std::array`/strings/dictionaries the value `:None` in an index is not implemented.
 
 ## Collection iteration {#iteration}
 
@@ -214,35 +222,34 @@ destructuring of the current element (a ready example — in the
 [playground](/en/playground/?file=foreach); more — [Loops](../operators/flow/)).
 
 The standard library provides a **family of iterator views** — different types over ONE
-type-erased cursor C++ `trust::TIterator<T>` (available via the umbrella `\std();`, re-export `iterator`).
-The kind sets the direction and the set of available methods (a type error instead of a runtime branch):
+type-erased cursor C++ `trust::IteratorCore<T, Cap, Dir>` (available via the umbrella `\std();`, re-export `iterator`).
+The kind is set by the PARAMETERS of the single template (there are no wrapper sub-kinds; the parameters are part of the type identity):
 
-| Kind | Methods | Sources |
-|---|---|---|
-| `IterForward<T>` | `*`, `++`, `hasNext` | forward-only (`std::forward_list`) |
-| `IterBidirectional<T>` | + `--` | `std::list`, `std::set`, … |
-| `IterRandomAccess<T>` | + `at(offset)`, `advance(offset)` | `:Vector`, `std::vector`, `std::deque` |
-| `IterReverseBidirectional<T>` | like bidirectional, `++` goes backwards | `rbegin` of bidirectional ones |
-| `IterReverseRandomAccess<T>` | like random-access, `++` goes backwards | `rbegin` of `:Vector`/`std::deque` |
+| Parameter | Tags |
+|---|---|
+| `Cap` (capability) | `:ForwardCap`, `:BidirectionalCap`, `:RandomAccessCap` (default) |
+| `Dir` (direction) | `:ForwardDir` (default, `begin/end`), `:ReverseDir` (`rbegin/rend`) |
 
-All kinds are marked `@[dependent@]`. A cursor is created by the **view constructor** from **ONE** object:
-`IterRandomAccess(v)` (forward) or `IterReverseRandomAccess(v)` (reverse) — the pair `begin/end`/`rbegin/rend`
-is formed inside the constructor, so an "iterator from two different objects" is inexpressible. The element type
-is inferred automatically (CTAD from the container element), an explicit annotation is optional. Interface: `*it`,
-`++it`, `it++`, `--it`, `it--` (where the kind allows it), end of traversal is a condition on the cursor itself
-`while(it)` (C++ `explicit operator bool`; there is no `hasNext` method). Forward and reverse directions and different
-kinds are **different types**: they cannot be mixed or assigned (a compiler error). While the cursor is alive the source
-must not be modified — the diagnostic `-Wdependent` at the mutation point (see [Invalidation control of derived views](../safety/dependent/)).
-The dependency is released by `it = _;` or by binding to another source.
+Methods (declared once on the template): `*`, `++`, `at(offset)`, `advance(offset)`, and `--` (on a
+forward-only source — fail-closed `std::runtime_error`, no UB); end of traversal is a condition on the
+cursor itself `while(it)` (C++ `explicit operator bool`; there is no `hasNext` method). Different `Cap`/`Dir`
+are **different types**: forward and reverse cannot be mixed (a compiler error). The template is marked
+`@[dependent@]`. A cursor is created by a CTAD constructor from ONE object (`Iterator(v)` deduces the element
+from the container `value_type`; `Cap`/`Dir` come from the target type or default): `it : Iterator<:Int32> := Iterator(v);`
+(random-access, forward) or `r : Iterator<:Int32, :RandomAccessCap, :ReverseDir> := Iterator(v);` (reverse) —
+the pair `begin/end`/`rbegin/rend` is formed inside the constructor, so an "iterator from two different objects"
+is inexpressible. While the cursor is alive the source must not be modified — the diagnostic `-Wdependent` at
+the mutation point (see [Invalidation control of derived views](../safety/dependent/)). The dependency is
+released by `it = _;` or by binding to another source.
 
-### Iteration and algorithms over `:Vector` {#vector-algorithms}
+### Iteration and algorithms over `std::vector` {#vector-algorithms}
 
-A dynamic `:Vector` is traversed by the same cursor: `it := IterRandomAccess(v);` (the element is inferred from `v`),
-reverse traversal — `IterReverseRandomAccess(v)` (a single mechanism `trust::TIterator`, see above; a second traversal
-way is not introduced).
+A dynamic `std::vector` is traversed by the same cursor: `it := Iterator(v);` (CTAD deduces the element from `v`),
+reverse traversal — `r : Iterator<:Int32, :RandomAccessCap, :ReverseDir> := Iterator(v);` (the single
+`Iterator` template, see above; a second traversal way is not introduced).
 
-The standard library provides safe algorithms over `:Vector` (the `algorithm` module,
-loaded by `\std();`; the fixed `:Array` has no dynamic API and is traversed by the index `a[i]`):
+The standard library provides safe algorithms over `std::vector` (the `algorithm` module,
+loaded by `\std();`; the fixed `std::array` has no dynamic API and is traversed by the index `a[i]`):
 
 ```trust
 v := [3, 1, 2, 2, 1,];
@@ -253,8 +260,8 @@ i := index_of(v, 2); # index of the first occurrence or -1
 has := contains(v, 2);          # whether the value is present
 j := find(v, 3);     # index of the first occurrence or -1
 sort_by(v, [](a: Int8, b: Int8): Bool { return a > b; });  # by comparator (stable)
-v.insert(1, 9);      # positional insertion (bounds checked: trust::Error)
-v.erase(0);          # removal by position (bounds checked: trust::Error)
+v.insert(1, 9);      # positional insertion (bounds checked: std::out_of_range)
+v.erase(0);          # removal by position (bounds checked: std::out_of_range)
 remove(v, 2);        # remove all occurrences of the value
 remove_if(v, [](x: Int8): Bool { return x < 0; });
 j := find_if(v, [](x: Int8): Bool { return x == 3; });
@@ -269,12 +276,12 @@ The sort is stable (`std::stable_sort`) — the order of equal elements is deter
 The `\\stdcpp\*;` modules give exact aliases of native C++ templates (no wrapper class is generated; the needed
 `<header>` is included on use): `vector`, `deque`, `list`, `forward_list`, `set`, `multiset`, `multimap`,
 `unordered_set`, `unordered_map`, `unordered_multiset`, `unordered_multimap`, `stack`, `queue`,
-`priority_queue`, and also `map`, `string`, `string_view`. The type is declared as `std::name<...>` (for example
-`std::set<Int32>`, `std::unordered_map<StrChar, Int32>`), methods are native C++ methods. For
-`map`/`unordered_map` — `insert(k, v)`/`emplace(k, v)` (insert if the key is absent) and `find(k)` (`Optional<V>`,
+`priority_queue`, and also `map`, `string`, `string_view`, `span`, `expected`, `bitset`, `valarray`. The type is declared as `std::name<...>` (for example
+`std::set<Int32>`, `std::unordered_map<std::string, Int32>`), methods are native C++ methods. For
+`map`/`unordered_map` — `insert(k, v)`/`emplace(k, v)` (insert if the key is absent) and `find(k)` (`std::optional<V>`,
 empty if absent); for `set`/`unordered_set` — `insert(k)`/`emplace(k)`; access — `at`/`count`/`contains`/
-`erase`/`[]`. Traversal — a view cursor `Iter*` created from ONE object; the element (`std::pair<K,V>` for `map`)
-is inferred from the declared member `value_type` of the container: `it := IterBidirectional(m);`.
+`erase`/`[]`. Traversal — a cursor `Iterator<T, Cap, Dir>` from ONE object; the element (`std::pair<const K, V>` for `map`)
+is spelled as an explicit type argument: `it := Iterator(m);`.
 
 The `@[dependent@]` marker is put on methods returning a **view/reference to internal data** (`data`, `c_str`):
 the resulting variable depends on the source, and mutating the source while the view is alive is diagnosed (`-Wdependent`).
@@ -285,7 +292,7 @@ The type parameters of container templates **mirror C++**. Defaults are declared
 the **trailing** arguments can be omitted — exactly as in C++:
 
 - sequences (`std::vector`, `std::deque`, `std::list`, `std::forward_list`) — element + **allocator**
-  (`std::allocator<Elem>` by default, symmetrical to strings `Str<Elem, Alloc>`); `Vector<Int32>` expands to
+  (`std::allocator<Elem>` by default, symmetrical to strings `std::basic_string<Elem, Traits, Alloc>`); `std::vector<Int32>` expands to
   `std::vector<int32_t, std::allocator<int32_t>>`;
 - associative (`std::map`/`set`/`unordered_*`) — intermediate **functors** (`std::less`/`std::hash`/
   `std::equal_to`) + allocator: `std::map<K, V>` → `std::map<K, V, std::less<K>, std::allocator<std::pair<const K, V>>>`;
@@ -293,7 +300,7 @@ the **trailing** arguments can be omitted — exactly as in C++:
 
 Since the parameters are positional, to set **only** the allocator you can repeat the previous defaults explicitly —
 `std::map<K, V, std::less<K>, MyAlloc>` (as in C++). `std::array` has no allocator (a fixed array without
-dynamic memory) — `Array<Elem, [N]>` gets no allocator parameter.
+dynamic memory) — `std::array<Elem, [N]>` gets no allocator parameter.
 
 ### Key constraints and the hashing interface {#key-constraints}
 
@@ -305,7 +312,7 @@ The key of associative containers is checked by the type parameter bounds at the
   (in C++ `std::unordered_map` requires BOTH `std::hash<K>` AND `std::equal_to<K>`).
 
 The hashing interface `:IHashable` (requires the method `hash(): UInt64`) and equality `:IEquatable` are declared
-in a loadable stdlib module (`\\stdcpp\key_constraints()`), not in the compiler; for built-in types
+in a loadable stdlib module (`\\stdcpp\functional()`), not in the compiler; for built-in types
 hashability is an intrinsic capability. A user functor (`Compare`/`Hash`/`KeyEq` with `operator()`,
 the system name `_call_`) passed in a container type argument sets the contract itself and lifts the
 bound check of key K; without a functor the default key is checked fail-closed (`std::less<K>`/`std::hash<K>`).
@@ -315,6 +322,16 @@ The C++ projection of the bound is a delegated check at instantiation by the ACT
 `is_equality_comparable`/`is_hashable`). For a trust class with a public const method `hash(): UInt64`
 the compiler generates a specialisation of the imported `std::hash<T>` (in namespace `std`), so the default
 `Hash = std::hash<K>` in `std::unordered_map`/`OrderedMap` works without a manual C++ specialisation.
+
+### Bit sets and numeric arrays (`std::bitset`, `std::valarray`) {#bitset-valarray}
+
+`std::bitset<N>` (`\\stdcpp\bitset();`) — a fixed-size bit set `N` (value-NTTP):
+`size/count/test/set/reset/flip/all/any/none/to_string/to_ulong/to_ullong`, access `b[i]`; comparison is
+via `to_ullong()`/elements (comparison operators with a value-NTTP are not declared).
+
+`std::valarray<T>` (`\\stdcpp\valarray();`) — a numeric array: `size/sum/min/max/resize/shift/cshift`,
+element access `v[i]` (native `operator[]`, assignment `v[i] = x`). Generic elementwise arithmetic
+operators are not declared (model limitation).
 
 ## See also {#see-also}
 

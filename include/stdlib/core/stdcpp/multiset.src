@@ -1,18 +1,39 @@
 \\stdcpp\multiset;
-\iterator();
+\\iterator();
 # Модуль имени C++-заголовка `<set>`: интерфейс `std::multiset<K>` (точный алиас).
-\\builtin\string();
+\\stdcpp\string();
 \\stdcpp\functional();   # функтор-дефолт Compare (`std::less`)
 @[include("<set>")@]
 std:: {
-    <K <~ :IComparable, Compare = :std::less<:K>, Alloc = :allocator<:K>> multiset ::- %std::multiset<K, Compare, Alloc> {
+    <K <~ :IComparable, Compare = :std::less<:K>, Alloc = :std::allocator<:K>> multiset ::- %std::multiset<K, Compare, Alloc> {
         :value_type ::- :K;
-        .size(): UInt64 := ...;
-        .empty(): Bool := ...;
+        :key_type ::- :K;
+        :size_type ::- :UInt64;
+        :allocator_type ::- :Alloc;
+        .size^(): UInt64 := ...;
+        .empty^(): Bool := ...;
+        .max_size^(): UInt64 := ...;
+        .get_allocator^(): Alloc := ...;
+        @[releases@]
         .clear(): Void := ...;
-        .count(k: K): UInt64 := ...;
-        .contains(k: K): Bool := ...;
+        .count^(k: K): UInt64 := ...;
+        .contains^(k: K): Bool := ...;
         .insert(k: K): Void := ...;
+        .emplace(k: K): Void := ...;
         .erase(k: K): UInt64 := ...;
+        .swap(other: @[reftype("ref")@] std::multiset<:K, :Compare, :Alloc>): Void := ...;
     };
 };
+
+# Сравнения `std::multiset` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+<K> _eq_(a: @[reftype("ref")@] std::multiset<:K>, b: @[reftype("ref")@] std::multiset<:K>): Bool := ...;
+<K> _ne_(a: @[reftype("ref")@] std::multiset<:K>, b: @[reftype("ref")@] std::multiset<:K>): Bool := ...;
+<K> _lt_(a: @[reftype("ref")@] std::multiset<:K>, b: @[reftype("ref")@] std::multiset<:K>): Bool := ...;
+<K> _le_(a: @[reftype("ref")@] std::multiset<:K>, b: @[reftype("ref")@] std::multiset<:K>): Bool := ...;
+<K> _gt_(a: @[reftype("ref")@] std::multiset<:K>, b: @[reftype("ref")@] std::multiset<:K>): Bool := ...;
+<K> _ge_(a: @[reftype("ref")@] std::multiset<:K>, b: @[reftype("ref")@] std::multiset<:K>): Bool := ...;
+
+# [naming.generic-vs-concrete]: `Multiset`/`TMultiset`/`multiset` — ВТОРЫЕ ИМЕНА нативного шаблона `std::multiset`.
+:Multiset ::- :std::multiset;
+:TMultiset ::- :std::multiset;
+:multiset ::- :std::multiset;

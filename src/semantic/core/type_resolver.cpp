@@ -475,8 +475,24 @@ std::optional<TypeId> TypeResolution::resolveTemplateArgument(const AstNodeBase&
         // иначе `Vector<@[reftype("shared")@] A>` терял бы shared у элемента (`std::vector<A>`).
         if (arg.kind() == ParserToken::Kind::TypeName) {
             const auto& it = static_cast<const IdentType&>(arg);
+            TypeId id = base.value_or(INVALID_TYPE_ID);
+            bool isConstArg = false;
+            if (const AstNodeAttr* attrNode = arg.as_attr(); attrNode != nullptr) {
+                isConstArg = attrNode->has_attr(m_ctx.attrs(), attr::Const);
+            }
             if (it.resolvedState.isValid() && it.resolvedState.getTypeId() != INVALID_TYPE_ID) {
-                return it.resolvedState.getTypeId();
+                id = it.resolvedState.getTypeId();
+                isConstArg = isConstArg || it.resolvedState.isConst();
+            }
+            if (id != INVALID_TYPE_ID) {
+                // `^`/`@[const@]` без ref-вида на типовом АРГУМЕНТЕ — identity низкоуровневого const
+                // (`std::span<const T>`, `std::pair<const K,V>`): qualifier-бит `isConst` в TypeId не
+                // входит. Атрибут читается и напрямую с узла (повторный резолв узла может иметь
+                // материализованный identity-кэш без `resolvedState`).
+                if (isConstArg && !typeRefOf(id).has_value()) {
+                    return withLowConst(id);
+                }
+                return id;
             }
         }
         return base;
@@ -484,26 +500,42 @@ std::optional<TypeId> TypeResolution::resolveTemplateArgument(const AstNodeBase&
     case ParserToken::Kind::Ident: {
         // Голое `T` в типовых аргументах: scope типовых параметров функции/класса, затем реестр.
         const std::string_view name = utils::stripTypeSigil(requiredText(arg));
+        // `^`/`@[const@]` на типовом аргументе без ref-вида — identity `const T` (тот же канон,
+        // что у `TypeName`-аргумента): применимо и к типовому параметру (`std::pair<:K^,:V>`
+        // вложенного шаблона). Без этого `:K^` в Ident-форме терял бы const.
+        const auto applyConstArg = [&](TypeId id) -> TypeId {
+            if (id == INVALID_TYPE_ID) {
+                return id;
+            }
+            if (const AstNodeAttr* attrNode = arg.as_attr(); attrNode != nullptr && hasDeclarationQualifiers(m_ctx.attrs(), attrNode)) {
+                const QualType qualified = applyAnnotationQualifiers(QualType::fromTypeId(id), *attrNode, arg.range(), nullptr);
+                if (qualified.isValid() && qualified.getTypeId() != INVALID_TYPE_ID) {
+                    if (qualified.isConst() && !typeRefOf(qualified.getTypeId()).has_value()) {
+                        return withLowConst(qualified.getTypeId());
+                    }
+                    return qualified.getTypeId();
+                }
+            }
+            return id;
+        };
         if (auto tp = lookupTemplateParam(name)) {
-            return *tp;
+            return applyConstArg(*tp);
         }
         if (const Symbol* s = m_symbols.resolve(name);
             s != nullptr && s->type.getTypeId() != INVALID_TYPE_ID &&
             m_registry.read().store().isTemplateParamType(m_registry.read().store().desugaredTypeId(s->type.getTypeId()))) {
-            return s->type.getTypeId();
+            return applyConstArg(s->type.getTypeId());
         }
         const std::optional<TypeId> resolved = lookupTypeName(name);
         // Аннотация типового аргумента может нести квалификаторы (`@[reftype(...)@]`, const):
         // голое имя `A` в `<...>` — узел `Ident`, поэтому применяем их здесь (как `resolveTypeRef`
         // для `TypeName`); иначе элемент контейнера терял бы ref-вид (`std::vector<A>` вместо
-        // `std::vector<std::shared_ptr<A>>`).
+        // `std::vector<std::shared_ptr<A>>`). Тип-аргумент материализуем на узле (`recordTypeName`):
+        // кодоген печатает тип из факта, а не резолвит имя (иначе вызов статики шаблона даёт ICE).
         if (resolved.has_value()) {
-            if (const AstNodeAttr* attrNode = arg.as_attr(); attrNode != nullptr && hasDeclarationQualifiers(m_ctx.attrs(), attrNode)) {
-                const QualType qualified = applyAnnotationQualifiers(QualType::fromTypeId(*resolved), *attrNode, arg.range(), nullptr);
-                if (qualified.isValid() && qualified.getTypeId() != INVALID_TYPE_ID) {
-                    return qualified.getTypeId();
-                }
-            }
+            const TypeId qualifiedId = applyConstArg(*resolved);
+            recordTypeName(arg, qualifiedId);
+            return qualifiedId;
         }
         return resolved;
     }
@@ -687,7 +719,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         const std::optional<TypeId> fn = resolveFunctionTypeAnnotation(it);
         return fn.has_value() ? std::optional<TypeId>{*fn} : std::nullopt;
     }
-    // Встроенные структурные шаблоны: общий шаблонный путь ниже. Строки `:Str<...>` — единственное
+    // Встроенные структурные шаблоны: общий шаблонный путь ниже. Строки `std::basic_string<...>` — единственное
     // ИНТЕРПРЕТИРУЕМОЕ исключение (семейство символа + дефолт аллокатора), поэтому имеют отдельную
     // ветку по IDENTITY маркера (не по строковому имени). `:Vector<...>`/`:Array<...>`/`:Optional<...>`/
     // `std::pair<...>` — ОБЩИЙ путь (арность — факт `.src`-декларации, [target.facts-owner]/[naming.generic-vs-concrete]).
@@ -851,7 +883,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         // `getOrCreateNativeTemplateType` (единая точка в `types`).
         // ЕДИНАЯ валидация арности native-шаблона: арность — ФАКТ объявленных типовых параметров
         // (`nativeTemplateParamsOf`, [fact.owner]), не хардкод имён в компиляторе. Применяется ко ВСЕМ
-        // native-шаблонам (Vector/Array/Optional/pair/пользовательские). Строки `:Str` — ветка выше
+        // native-шаблонам (Vector/Array/Optional/pair/пользовательские). Строки `:std::basic_string` — ветка выше
         // (семейство+аллокатор); пакетные шаблоны фиксированную арность не объявляют → пропуск;
         // pack-аргумент в позиции — арность не проверяем.
         {
@@ -914,6 +946,34 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     }
     // Builtin-типы и глобальные алиасы - в реестре типов (объявления скоупа - выше).
     auto base = lookupTypeName(name);
+    if (!base.has_value()) {
+        // Квалифицированное имя члена-типа не-шаблонного/алиасного владельца (`std::string::size_type`,
+        // `Owner::Type::member`): пробуем префикс-владельца как тип (справа налево) и шаг memberTypeStep.
+        std::string_view prefix = name;
+        while (true) {
+            const std::size_t sep = prefix.rfind("::");
+            if (sep == std::string_view::npos || sep == 0 || sep + 2 >= prefix.size()) {
+                break;
+            }
+            const std::string_view ownerText = prefix.substr(0, sep);
+            const std::string_view memberText = prefix.substr(sep + 2);
+            if (const std::optional<TypeId> owner = lookupTypeName(ownerText); owner.has_value()) {
+                const TypeStore& store = m_ctx.readTypes().store();
+                const TypeId canonicalOwner = store.desugaredTypeId(*owner);
+                TypeId declared = INVALID_TYPE_ID;
+                if (store.isNativeTemplateType(canonicalOwner)) {
+                    declared = store.declaredMemberTypeOf(store.nativeTemplateOwner(canonicalOwner), memberText);
+                }
+                if (declared == INVALID_TYPE_ID) {
+                    declared = store.declaredMemberTypeOf(canonicalOwner, memberText);
+                }
+                if (declared != INVALID_TYPE_ID) {
+                    return memberTypeStep(*owner, std::string(memberText), it.range());
+                }
+            }
+            prefix = ownerText;
+        }
+    }
     if (!base.has_value()) {
         return std::nullopt;
     }

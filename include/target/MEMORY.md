@@ -24,8 +24,6 @@
   ключ — типизированный `RuntimeSymbolId` (не ordinal, [fact.no-ordinal-coupling]; покрытие проверяется compile-time `static_assert`).
   Кодоген получает C++-имя по `DeclId` через запись `BuiltinOp` (`CallableRegistry::builtinOpOf`) →
   `RuntimeSymbolId` → `runtimeSymbolName`; второй копии C++-имени в `DeclCppFacts` нет ([fact.owner]).
-- **⚠ Узкий C++-класс строки (`std::string`) — целевой факт `target/cpp_string_class.hpp::isCppNarrowStringClass`;**
-  семантика не хардкодит C++-орфографию ([target.facts-owner]).
 - **⚠ [representation.operation-catalog]: C++-столбец операций представления — `target/representation_ops.hpp`:** ключ —
   `RepresentationOperation` нейтрального каталога `analysis/representation_operations.hpp` (второго перечня
   операций нет), per-operation запись поддержки (`cppRepresentationSupported`, все операции поддержаны);

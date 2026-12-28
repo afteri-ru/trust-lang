@@ -2,7 +2,7 @@
 # RUN: %run-if-full '%trust -Wdynamic-type-check=ignore -freflection -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # Name-index использует КАНОНИЧЕСКОЕ namespace-квалифицированное имя, а не короткое.
-\std();
+\\std();
 
 ns:: {
     :Widget ::= :Class{ v():Int32 := { return 1; }; };

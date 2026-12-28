@@ -12,13 +12,13 @@
 # Программа возвращает 0, если импортированный `x == 42`.
 
 //--- module_import.src
-\mod_import_mod(x);
+\\mod_import_mod(x);
 {% int module_import_main_() {
     return @x == 42 ? 0 : 1;
 }
 %}
 //--- mod_import_mod.src
-\mod_import_mod;
+\\mod_import_mod;
 x:Int32 := 42;
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

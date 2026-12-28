@@ -3,7 +3,7 @@
 #
 # R24: .pc-манифест валиден для pkgconf: абсолютный prefix, абсолютные include-каталоги,
 # link-опции в Libs; при `-o libX.a` — `-L`/`-l` собранного архива.
-\std();
+\\std();
 @[link("m")@]
 fsqrt(x: Float64): Float64 := %sqrt...;
 @main(): Int32 := {

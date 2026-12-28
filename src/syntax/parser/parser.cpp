@@ -1305,7 +1305,7 @@ TermPtr Parser::CheckModuleTerm(const TermPtr& term) {
     // MODULE-терм — только сайт импорта `\path(...)`; `m_right` на MODULE-терме не производится
     // (модуль не является префиксом разрешения имён).
     const std::optional<ModulePath> parsedPath = ModulePath::parse(term->getText());
-    if (!parsedPath.has_value() || (!parsedPath->isAnchored() && !isValidModuleLogicalName(term->getText()))) {
+    if (!parsedPath.has_value() || (!parsedPath->isAnchored() && parsedPath->kind != ModulePath::Kind::File && !isValidModuleLogicalName(term->getText()))) {
         m_ctx.diag().reportError(trust::syntax::ErrorId::InvalidModule, term->m_mapperRange);
         return term; // не обрабатываем невалидное имя модуля (ошибка уже записана)
     }

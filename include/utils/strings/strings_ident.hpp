@@ -204,7 +204,7 @@ inline bool isStaticName(std::string_view name) {
     return name.find("::") != std::string_view::npos;
 }
 
-/// Имя модуля (\file, \\group, \\\pkg): ведущий обратный слэш.
+/// Имя модуля (\file — файл программы, \\module, \\\pkg): ведущий обратный слэш.
 inline bool isModuleName(std::string_view name) noexcept {
     return !name.empty() && name.front() == '\\';
 }

@@ -6,7 +6,7 @@
 #   `:Tensor[dims]` без dtype -> форма из цели, dtype из литерала;
 #   `:Tensor[dims](values)` -> dtype из значений (минимальная разрядность).
 
-\std();
+\\std();
 
 x :Tensor := [1,2,3,];
 @print("{}\n", x);

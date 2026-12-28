@@ -4,7 +4,7 @@
 # (manual=false), поэтому каждый вызов (в т.ч. рекурсивный self-call) оборачивается в
 # check_stack_limit() перед вызовом.
 
-\std();
+\\std();
 func recurse(n:Int32):Int32 {
     if(n <= 0) {
         return 0;

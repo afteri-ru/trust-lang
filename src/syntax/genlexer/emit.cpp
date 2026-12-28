@@ -72,9 +72,9 @@ std::string emitTrustLang(const LexSpec& spec, const Dfa& dfa) {
     out << "#!/usr/bin/env -S trustc --run\n";
     out << "# Автогенерация: DFA-лексер по описанию лексики в формате flex (.l).\n";
     out << "# Запуск: ./<lexer> <input.src>; вывод — по строке '<текст>\\t<TOKEN>' на лексему.\n";
-    out << "\\std();\n";
+    out << "\\\\std();\n";
     out << "@[include(\"@trust/io.hpp\")@]\n";
-    out << "lexReadFile(path: @[reftype(\"ref\")@] StrChar^): StrChar := %trust::readFile ...;\n\n";
+    out << "lexReadFile(path: @[reftype(\"ref\")@] std::string^): std::string := %trust::readFile ...;\n\n";
 
     out << "# -- Таблицы автомата (единственное хранимое представление) --\n";
     out << "kAlphabet:Int32 := " << kAlphabetSize << ";\n";
@@ -116,7 +116,7 @@ std::string emitTrustLang(const LexSpec& spec, const Dfa& dfa) {
 
     out << R"(
 # -- Печать лексемы (аналог yytext): посимвольно, без копирования строки --
-printSlice(text:StrChar, from:Int32, to:Int32):Int32 := {
+printSlice(text:std::string, from:Int32, to:Int32):Int32 := {
     $j:Int32 := from;
     while (j < to) {
         @print("{}", text[j]);
@@ -143,7 +143,7 @@ nextState(state:Int32, byte:Int32):Int32 := {
 };
 
 # -- Следующее правило: longest match в состоянии cond начиная с pos --
-scanNext(text:StrChar, pos:Int32, cond:Int32):Tuple(rule:Int32, len:Int32) := {
+scanNext(text:std::string, pos:Int32, cond:Int32):Tuple(rule:Int32, len:Int32) := {
     $state:Int32 := startCond[cond];
     $i:Int32 := pos;
     $bestRule:Int32 := -1;
@@ -170,7 +170,7 @@ scanNext(text:StrChar, pos:Int32, cond:Int32):Tuple(rule:Int32, len:Int32) := {
 };
 
 # -- Драйвер (аналог yylex): позиция, start-состояние, стек, EOF, действия --
-lex(text:StrChar):Int32 := {
+lex(text:std::string):Int32 := {
     $pos:Int32 := 0;
     $cond:Int32 := 0;
     $depth:Int32 := 0;
@@ -240,8 +240,8 @@ lex(text:StrChar):Int32 := {
     out << "        @eprint(\"usage: lexer <input.src>\\n\");\n";
     out << "        return 2;\n";
     out << "    };\n";
-    out << "    $path:StrChar := :StrChar(argv[0]);\n";
-    out << "    $text:StrChar := lexReadFile(path);\n";
+    out << "    $path:std::string := :std::string(argv[0]);\n";
+    out << "    $text:std::string := lexReadFile(path);\n";
     out << "    lex(text);\n";
     out << "    return 0;\n};\n";
 

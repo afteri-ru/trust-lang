@@ -9,6 +9,7 @@
 #include "transpiler/emit/cpp_names.hpp"
 #include "types/registry/type_predicates.hpp"
 #include "transpiler/type/cpp_type_renderer.hpp"
+#include "transpiler/type/type_cpp_facts_view.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/token.hpp"
 #include "attrs/attr_args.hpp"
@@ -46,6 +47,31 @@ namespace trust {
 /// Единственное правило «optional-цель» для кодогена (stmt: сброс `x = _`; expr: пустой аргумент).
 [[nodiscard]] inline bool isOptionalCppTarget(const TypeReadModel& types, TypeId id) {
     return isOptionalInstanceType(id, types);
+}
+
+/// Встроенный маркер `optional` из реестра типов (обязан быть зарегистрирован).
+[[nodiscard]] inline TypeId optionalBuiltinType(const TypeReadModel& types) {
+    const std::optional<TypeId> optId = types.findType(type::Optional);
+    EXPECT(optId.has_value() && "optional: builtin Optional type must be registered");
+    return *optId;
+}
+
+/// C++-имя шаблона встроенного optional по выбранному в `.src` представлению
+/// (`std::optional` при C++17+, `trust::Optional` в C++11/14-fallback).
+[[nodiscard]] inline std::string optionalTemplateCpp(const TypeReadModel& types, const TypeCppFactsView& facts) {
+    const std::string_view tpl = facts.nativeTemplateCppName(optionalBuiltinType(types));
+    EXPECT(!tpl.empty() && "optional: C++ template name must be seeded");
+    return std::string(tpl);
+}
+
+/// C++-тип `optional`-инстанса по выбранному представлению (без хардкода `std::optional`).
+[[nodiscard]] inline std::string optionalTypeCpp(const TypeReadModel& types, const TypeCppFactsView& facts, std::string_view inner) {
+    return optionalTemplateCpp(types, facts) + "<" + std::string(inner) + ">";
+}
+
+/// C++-литерал пустого optional (`_`): `std::nullopt` у std-представления, `trust::nullopt` у fallback.
+[[nodiscard]] inline std::string optionalNulloptCpp(const TypeReadModel& types, const TypeCppFactsView& facts) {
+    return optionalTemplateCpp(types, facts) == "std::optional" ? std::string("std::nullopt") : std::string("trust::nullopt");
 }
 
 /// RAII-обёртка пары mapStart/mapStop: mapStart в конструкторе, mapStop в деструкторе.
@@ -119,14 +145,14 @@ inline bool bodyEndsWithReturn(const std::vector<AstNodePtr>& body) {
     return !body.empty() && body.back() && body.back()->kind() == ParserToken::Kind::ReturnStmt;
 }
 
-/// C++-литерал значения члена по типу: StrChar "x" → "x", StrWChar 'x' → L"x", Rational num\den →
+/// C++-литерал значения члена по типу: `std::string` "x" → "x", `std::wstring` 'x' → L"x", Rational num\den →
 /// <C++-имя Rational>("num\den") (обратная косая экранируется; имя учитывает провайдера),
 /// числовые/прочие как есть. Единый источник форматирования значений членов Enum/Variant
 /// (строковое тело экранируется тем же helper'ом, что и литералы выражений).
 inline std::string memberValueCpp(const TypeReadModel& reg, const TypeCppFactsView& facts, TypeId mt, std::string raw) {
     const TypeId mc = reg.store().desugaredTypeId(mt);
-    const TypeId sc = reg.store().desugaredTypeId(reg.getType(type::StrChar));
-    const TypeId sw = reg.store().desugaredTypeId(reg.getType(type::StrWChar));
+    const TypeId sc = reg.store().desugaredTypeId(reg.getType(type::String));
+    const TypeId sw = reg.store().desugaredTypeId(reg.getType(type::WString));
     const TypeId rat = reg.store().desugaredTypeId(reg.getType(type::Rational));
     if (mc == sc) {
         return "\"" + escapeCppStringBody(raw) + "\"";

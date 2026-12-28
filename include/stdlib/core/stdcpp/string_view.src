@@ -1,34 +1,86 @@
 \\stdcpp\string_view;
-# Модуль имени C++-заголовка `<string_view>`: полный интерфейс `std::string_view`.
-\\builtin\string();
-@[include("<string_view>", "c++17")@]
+# Модуль имени C++-заголовка `<string_view>`: ОДИН нативный шаблон `std::basic_string_view<CharT, Traits>`
+# и его специализации (`string_view`/`wstring_view`/`u16string_view`/`u32string_view`/`u8string_view`),
+# полный C++ ABI. Список методов объявлен один раз на шаблоне.
+\\stdcpp\string();
+
+@[include("@stdlib/builtin/string_view.hpp")@]
 std:: {
+    @[container@]
     @[dependent@]
-    string_view ::- %std::string_view {
+    # По целевому стандарту: C++17+ — канонический `std::basic_string_view` (полный ABI);
+    # C++11/14 — trust-реализация `trust::StringView<CharT, Traits>` (тот же список методов).
+    <CharT:Chars, Traits = :std::char_traits<:CharT>> basic_string_view ::- @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_,
+        "c++11", ``%trust::StringView<CharT, Traits>``,
+        "c++14", ``%trust::StringView<CharT, Traits>``,
+        _, ``%std::basic_string_view<CharT, Traits>``) {
+        :value_type ::- :CharT;
+        :size_type ::- :UInt64;
+        :difference_type ::- :Int64;
+        :traits_type ::- :Traits;
         .size^(): UInt64 := ...;
         .length^(): UInt64 := ...;
         .empty^(): Bool := ...;
+        .max_size^(): UInt64 := ...;
         # view в буфер: @[dependent@] переносит контракт владения на переменную.
         @[dependent@]
-        .data^(): @[reftype(ptr)@] Char^ := ...;
-        .front^(): Char := ...;
-        .back^(): Char := ...;
-        .at^(i: UInt64): Char := ...;
+        .data^(): @[reftype(ptr)@] CharT^ := ...;
+        .front^(): CharT := ...;
+        .back^(): CharT := ...;
+        .at^(i: UInt64): CharT := ...;
+        # Единый оператор индексации `v[i]` (проверяемый `trust::seq_at`, отрицательный отсчёт от конца).
+        _getitem_(i: Int64): CharT := %seq_at ...;
         .remove_prefix(n: UInt64): Void := ...;
         .remove_suffix(n: UInt64): Void := ...;
-        .compare^(s: @[reftype("ref")@] string_view^): Int32 := ...;
-        .substr^(pos: UInt64, count: UInt64): string_view := ...;
-        .find^(s: @[reftype("ref")@] string_view^): UInt64 := ...;
-        .rfind^(s: @[reftype("ref")@] string_view^): UInt64 := ...;
-        .find_first_of^(s: @[reftype("ref")@] string_view^): UInt64 := ...;
-        .find_last_of^(s: @[reftype("ref")@] string_view^): UInt64 := ...;
+        .swap(other: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>): Void := ...;
+        .compare^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^): Int32 := ...;
+        .compare^(pos: UInt64, count: UInt64, s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^): Int32 := ...;
+        .substr^(pos: UInt64, count: UInt64): std::basic_string_view<:CharT, :Traits> := ...;
+        .substr^(pos: UInt64): std::basic_string_view<:CharT, :Traits> := ...;
+        .substr^(): std::basic_string_view<:CharT, :Traits> := ...;
+        .find^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^): UInt64 := ...;
+        .find^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^, pos: UInt64): UInt64 := ...;
+        .find^(ch: CharT): UInt64 := ...;
+        .find^(ch: CharT, pos: UInt64): UInt64 := ...;
+        .rfind^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^): UInt64 := ...;
+        .rfind^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^, pos: UInt64): UInt64 := ...;
+        .rfind^(ch: CharT): UInt64 := ...;
+        .rfind^(ch: CharT, pos: UInt64): UInt64 := ...;
+        .find_first_of^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^): UInt64 := ...;
+        .find_first_of^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^, pos: UInt64): UInt64 := ...;
+        .find_first_of^(ch: CharT): UInt64 := ...;
+        .find_first_of^(ch: CharT, pos: UInt64): UInt64 := ...;
+        .find_last_of^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^): UInt64 := ...;
+        .find_last_of^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^, pos: UInt64): UInt64 := ...;
+        .find_last_of^(ch: CharT): UInt64 := ...;
+        .find_last_of^(ch: CharT, pos: UInt64): UInt64 := ...;
+        .find_first_not_of^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^): UInt64 := ...;
+        .find_first_not_of^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^, pos: UInt64): UInt64 := ...;
+        .find_first_not_of^(ch: CharT): UInt64 := ...;
+        .find_first_not_of^(ch: CharT, pos: UInt64): UInt64 := ...;
+        .find_last_not_of^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^): UInt64 := ...;
+        .find_last_not_of^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^, pos: UInt64): UInt64 := ...;
+        .find_last_not_of^(ch: CharT): UInt64 := ...;
+        .find_last_not_of^(ch: CharT, pos: UInt64): UInt64 := ...;
         @::npos: UInt64 := ...;
         # C++20: starts_with/ends_with; C++23: contains. Декларативное требование стандарта — проверка на вызове.
         @[cpp_std("c++20")@]
-        .starts_with^(prefix: @[reftype("ref")@] string_view^): Bool := ...;
+        .starts_with^(prefix: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^): Bool := ...;
         @[cpp_std("c++20")@]
-        .ends_with^(suffix: @[reftype("ref")@] string_view^): Bool := ...;
+        .starts_with^(ch: CharT): Bool := ...;
+        @[cpp_std("c++20")@]
+        .ends_with^(suffix: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^): Bool := ...;
+        @[cpp_std("c++20")@]
+        .ends_with^(ch: CharT): Bool := ...;
         @[cpp_std("c++23")@]
-        .contains^(s: @[reftype("ref")@] string_view^): Bool := ...;
+        .contains^(s: @[reftype("ref")@] std::basic_string_view<:CharT, :Traits>^): Bool := ...;
+        @[cpp_std("c++23")@]
+        .contains^(ch: CharT): Bool := ...;
     };
+    # Специализации шаблона — отдельные имена, тот же TypeId, что `std::basic_string_view<Elem, ...>`.
+    :string_view ::- :std::basic_string_view<:Char>;
+    :wstring_view ::- :std::basic_string_view<:WChar>;
+    :u16string_view ::- :std::basic_string_view<:Char16>;
+    :u32string_view ::- :std::basic_string_view<:Char32>;
+    :u8string_view ::- :std::basic_string_view<:Char8>;
 };

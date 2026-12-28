@@ -15,12 +15,12 @@
 # HDR-NOT: Handle {
 
 //--- main.src
-\lib(Handle);
+\\lib(Handle);
 peek(h: @[reftype("ptr")@] Handle):Int32 := { return 0; };
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib {
+\\lib {
     Handle ::= :Struct ...;
 };
 :Handle ::= :Struct{ id:Int32 := _; };

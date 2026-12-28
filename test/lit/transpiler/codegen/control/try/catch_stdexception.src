@@ -4,7 +4,7 @@
 # std::exception-производное (ошибки конверсии std::stoll/BigInteger и т.п.), а не только
 # исхода trust (исхода trust: Error/подтипы). Аргумент catch - это тип для перехвата, не хардкод.
 
-\std();
+\\std();
 try {
     a := 1;
 } catch(:std::exception) {
@@ -12,7 +12,7 @@ try {
 } else {
     c := 3;
 };
-# CHECK: #include <stdexcept>
+# CHECK: #include <exception>
 # CHECK: try {
 # CHECK-NEXT:     int8_t a = 1;
 # CHECK-NEXT:     // else

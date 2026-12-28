@@ -7,16 +7,16 @@
 # Разные имена из разных модулей не конфликтуют (плоское пространство, без дублей).
 
 //--- main.src
-\lib_a(f);
-\lib_b(g);
+\\lib_a(f);
+\\lib_b(g);
 @main():Int32 := { return f(1) + g(2) - 3; };
 
 //--- lib_a.src
-\lib_a;
+\\lib_a;
 f(a:Int32):Int32 := { return a; };
 
 //--- lib_b.src
-\lib_b;
+\\lib_b;
 g(a:Int32):Int32 := { return a; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

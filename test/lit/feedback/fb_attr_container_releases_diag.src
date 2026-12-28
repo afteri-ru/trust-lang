@@ -2,7 +2,7 @@
 #
 # R21/attrs: @[container@] применим только к шаблону; @[releases@] — метод любого типа (не поля/функции);
 # @[dependent@]/@[releases@] на операторе не поддерживаются.
-\std();
+\\std();
 @[container@]
 NotTemplate ::= :Struct { x: Int32 := _; };
 @[releases@]

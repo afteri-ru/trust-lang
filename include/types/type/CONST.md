@@ -88,7 +88,7 @@ Trust разделяет **тип-квалификатор**, **констант
 
 | Признак | Где хранится | Влияет на |
 |---|---|---|
-| «Константность в типе» (`:Array^`, `@[const@]` на типе) | `kConstFlag` в `QualType` | `CppTypeRenderer::render(QualType)` → `const T`; прототипы/манглинг |
+| «Константность в типе» (`std::array^`, `@[const@]` на типе) | `kConstFlag` в `QualType` | `CppTypeRenderer::render(QualType)` → `const T`; прототипы/манглинг |
 | «Константность объявления» (`x^ := 42`, `@[const@]` на переменной/параметре) | `attr::Const` на узле объявления; запись запрещает semantic | `const ` в C++-объявлении (`generateVarDeclToFile`) |
 | «Became-const» (`x := 42; x^ = ...`) | flow-факт DA-прохода (`semantic/definite_assignment`) | запрет последующих записей; C++-декларация остаётся не-const |
 | «Явный const-вызов» (`obj.method^()`) | `attr::Const` на `CallExpr` + `Binary::lhsType` | `const_cast<const T&>(obj)` для выбора const-перегрузки |

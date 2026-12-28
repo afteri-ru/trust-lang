@@ -106,7 +106,7 @@ TEST_F(DecisionFixture, IncomparableTypesGiveClosedSet) {
     CallExpr first(ParserToken::Kind::CallExpr, AstNodePtr{});
     CallExpr second(ParserToken::Kind::CallExpr, AstNodePtr{});
     setArgument(first, typeOf(type::Int32));
-    setArgument(second, typeOf(type::StrChar));
+    setArgument(second, typeOf(type::String));
     const FunctionDecision decision = decide(group({&first, &second}), false, false);
 
     ASSERT_EQ(decision.slots.size(), 1u);
@@ -136,7 +136,7 @@ TEST_F(DecisionFixture, HotFunctionSpecializesPerSiteTuple) {
     CallExpr first(ParserToken::Kind::CallExpr, AstNodePtr{});
     CallExpr second(ParserToken::Kind::CallExpr, AstNodePtr{});
     setArgument(first, typeOf(type::Int32));
-    setArgument(second, typeOf(type::StrChar));
+    setArgument(second, typeOf(type::String));
     const FunctionGroup facts = group({&first, &second});
     const FunctionDecision decision = decide(facts, /*hot=*/true, /*cold=*/false);
 
@@ -155,7 +155,7 @@ TEST_F(DecisionFixture, HotFunctionCollapsesEquivalentSiteTuples) {
     CallExpr second(ParserToken::Kind::CallExpr, AstNodePtr{});
     CallExpr third(ParserToken::Kind::CallExpr, AstNodePtr{});
     setArgument(first, typeOf(type::Int32));
-    setArgument(second, typeOf(type::StrChar));
+    setArgument(second, typeOf(type::String));
     setArgument(third, typeOf(type::Int32));
     const FunctionGroup facts = group({&first, &second, &third});
     const FunctionDecision decision = decide(facts, /*hot=*/true, /*cold=*/false);
@@ -175,7 +175,7 @@ TEST_F(DecisionFixture, ColdFunctionKeepsClosedSetButNeverSpecializes) {
     CallExpr first(ParserToken::Kind::CallExpr, AstNodePtr{});
     CallExpr second(ParserToken::Kind::CallExpr, AstNodePtr{});
     setArgument(first, typeOf(type::Int32));
-    setArgument(second, typeOf(type::StrChar));
+    setArgument(second, typeOf(type::String));
     const FunctionDecision decision = decide(group({&first, &second}), /*hot=*/true, /*cold=*/true);
 
     ASSERT_EQ(decision.slots.size(), 1u);
@@ -244,7 +244,7 @@ TEST_F(DecisionFixture, NonHotRelatedRecordTypesAreErased) {
 
 // Член-набор не может быть альтернативой значения: позиция открыта → T3.
 TEST_F(DecisionFixture, TypeSetArgumentIsErased) {
-    const TypeId nested = m_types->interner().getOrCreateTypeSetType("", {{typeOf(type::Int32), {}}, {typeOf(type::StrChar), {}}});
+    const TypeId nested = m_types->interner().getOrCreateTypeSetType("", {{typeOf(type::Int32), {}}, {typeOf(type::String), {}}});
     ASSERT_NE(nested, INVALID_TYPE_ID);
     CallExpr call(ParserToken::Kind::CallExpr, AstNodePtr{});
     setArgument(call, nested);
@@ -273,7 +273,7 @@ TEST_F(DecisionFixture, NativeReferenceArgumentIsErased) {
 // по позиции параметра); позиции всех сайтов совпадают — иначе схлопывание по типам было бы неверным.
 TEST_F(DecisionFixture, SpecializationUnitCarriesOnlySpecializedPositions) {
     const TypeId i32 = typeOf(type::Int32);
-    const TypeId str = typeOf(type::StrChar);
+    const TypeId str = typeOf(type::String);
     auto fn = std::make_unique<FuncDecl>("twin");
     fn->m_params.emplace();
     fn->m_params->push_back(std::make_shared<Parameter>("a"));

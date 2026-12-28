@@ -1,7 +1,7 @@
 # RUN: %trust -I %S --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # `[]` на нативном типе с сырым C++ `operator[]` (непроверяемый доступ) — предупреждение по умолчанию.
-\std();
+\\std();
 @[include("legacy_index.hpp")@]
 ExtString ::- %ext::ExtString {
     .size(): UInt64 := ...;

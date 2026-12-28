@@ -1,7 +1,7 @@
-\thread;
+\\thread;
 # thread.src - POSIX threads (pthread) of the standard library.
 #
-# Loaded explicitly by the umbrella `\std();`; --no-stdlib removes the stdlib search root.
+# Loaded explicitly by the umbrella `\\std();`; --no-stdlib removes the stdlib search root.
 # The header is part of the umbrella `std.hppt`; `-pthread` comes from the manifest link.headers
 # rule when that header is emitted.
 #
@@ -17,7 +17,7 @@
 @[include("@stdlib/thread.hpp", "c++17")@]
 ThreadAttributes ::- %trust::ThreadAttributes {
     .stackSize(bytes: UInt64): Void := ...;
-    .name(n: StrChar): Void := ...;
+    .name(n: std::string): Void := ...;
     .detached(): Void := ...;
 };
 

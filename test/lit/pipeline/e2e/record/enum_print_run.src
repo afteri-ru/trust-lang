@@ -7,7 +7,7 @@
 # (таблица kMembers). Работает и для значения, полученного fromName.
 
 
-\std();
+\\std();
 Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 
 @main():Int32 := {

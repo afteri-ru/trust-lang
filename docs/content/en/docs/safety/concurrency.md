@@ -29,7 +29,7 @@ reference synchronises access to the object.
 
 ## Library async layer {#async-layer}
 
-The types are declared by the `async.src` module and available through the umbrella `\std();`:
+The types are declared by the `async.src` module and available through the umbrella `\\std();`:
 
 | TrustLang | C++ | Purpose |
 |---|---|---|
@@ -46,9 +46,9 @@ Headers — `@stdlib/async/*.hpp` (standard C++ only: `<coroutine>`, `<thread>`,
 `<condition_variable>`, `<stop_token>`). The `AsyncPool` executor (`trust::AsyncPool`) is implemented on
 C++26 `std::execution` (the NVIDIA/stdexec reference implementation); its engine is compiled into
 `trust-runtime`, so the stdlib headers stay free of third-party includes, and generated programs
-link `trust-runtime`. The async headers are part of `\std();` (the umbrella
+link `trust-runtime`. The async headers are part of `\\std();` (the umbrella
 `std.hppt`), so `-pthread`/`-lpthread` are present in the `build.conf` of any program
-that includes `\std();`; `--no-stdlib` removes the stdlib root and these flags.
+that includes `\\std();`; `--no-stdlib` removes the stdlib root and these flags.
 
 ## Cancellation and combinators {#cancellation}
 
@@ -82,8 +82,8 @@ completes successfully, this is not a "silent success": the first error is throw
 
 ## POSIX threads (pthread) {#threads}
 
-The thread layer is the `thread.src` module (available via the umbrella `\std();`), the implementation is the header
-`@stdlib/thread.hpp` (standard C++ + POSIX `pthread`). Launching is split into two orthogonal parts:
+The thread layer is the `thread.src` module (available via the umbrella `\\std();`), the implementation is the header
+`@stdlib/thread.hpp` (standard C++ + POSIX `pthread`). Thread and synchronization types are **trust identity by design**: they are implemented by the language means (`@[thread@]` contract, access policies, `ThreadJob` error delivery), not as a separate std class. Launching is split into two orthogonal parts:
 
 - the **thread job** (`ThreadJob`) is assembled by the static member factories `ThreadJob::create` /
   `ThreadJob::createGuarded`: they are generic methods, and the body type `F` with the argument pack `T...`
@@ -101,7 +101,7 @@ The `void*` C-API boundary of `pthread_create` is hidden in the C++ layer; the b
 | `ThreadAttributes()` | `trust::ThreadAttributes` | creation parameters: `stackSize`, `name`, `detached` |
 
 ```trust
-\std();
+\\std();
 @[thread@]
 body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
     *p = 42;
@@ -163,7 +163,7 @@ terminates the program with an explicit error.
 
 An access policy (`AccessMutex`/`AccessRwMutex`) is a **checkable type fact**; `@[thread_safe@]` is
 a programmer's explicit commitment (the compiler does not prove it). Both ways are admissible and orthogonal
-to error delivery. `-pthread` is present when stdlib is connected (`\std();`), see the async layer section.
+to error delivery. `-pthread` is present when stdlib is connected (`\\std();`), see the async layer section.
 
 Thread-safety primitives are implemented on POSIX pthread; the coroutine executor (`AsyncPool`)
 is implemented on C++26 `std::execution` (scheduler/sender; the NVIDIA/stdexec reference implementation).

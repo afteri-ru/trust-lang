@@ -2,7 +2,7 @@
 #
 # [ice.only-unreachable] (краш-регресс call-model): неверный payload альтернативы варианта — семантическая
 # диагностика, а не ICE.
-\std();
+\\std();
 :IA ::= :Class{ v(): Int32 := { return 1; }; };
 :IB ::= :Class{ real(): Int32 := { return 2; }; };
 Shape ::= (A:IA, B:IB,):Variant;

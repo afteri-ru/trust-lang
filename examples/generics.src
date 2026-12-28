@@ -7,7 +7,7 @@
 #    полная специализация (:Box<:Int32>);
 #  - импорт нативных шаблонов стандартной библиотеки C++ (\\stdcpp\vector, \\stdcpp\utility).
 
-\std();
+\\std();
 \\stdcpp\vector();
 \\stdcpp\utility();
 

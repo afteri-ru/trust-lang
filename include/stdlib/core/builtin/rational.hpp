@@ -10,7 +10,7 @@
 #include <stdexcept>
 
 #include "big_integer.hpp"
-#include "trust/tuple.hpp"
+#include <tuple>
 
 #include <cstdint>
 #include <memory>
@@ -71,7 +71,7 @@ class Rational {
     // gcd рациональных: gcd(num)/lcm(den).
     Rational gcd(const Rational& rhs) const;
     // floor-деление: q = floor(this/rhs), r = this - q*rhs (0 <= r < |rhs|).
-    trust::Tuple<Rational, Rational> divmod(const Rational& rhs) const;
+    std::tuple<Rational, Rational> divmod(const Rational& rhs) const;
 
     // Mutating arithmetic
     Rational& operator*=(const Rational& rhs) noexcept;
@@ -151,7 +151,7 @@ inline Rational::Rational(std::string_view value)
     // Однострочная форма рационального литерала "num\\den": парсинг по обратной косой.
     const std::size_t sep = value.find('\\');
     if (sep == std::string_view::npos) {
-        throw std::runtime_error("Rational string must be in form 'num\\den'");
+        throw std::invalid_argument("Rational string must be in form 'num\\den'");
     }
     set_(value.substr(0, sep), value.substr(sep + 1));
 }
@@ -190,7 +190,7 @@ inline int64_t Rational::GetAsBoolean() const noexcept {
 
 inline int64_t Rational::GetAsInteger() const {
     if (m_pimpl->m_denominator.isZero()) {
-        throw std::runtime_error("Denominator must be different from zero!");
+        throw std::domain_error("Denominator must be different from zero!");
     }
     if (m_pimpl->m_denominator.isOne()) {
         return m_pimpl->m_numerator.GetAsInteger();
@@ -201,7 +201,7 @@ inline int64_t Rational::GetAsInteger() const {
 
 inline double Rational::GetAsNumber() const {
     if (m_pimpl->m_denominator.isZero()) {
-        throw std::runtime_error("Denominator must be different from zero!");
+        throw std::domain_error("Denominator must be different from zero!");
     }
     if (m_pimpl->m_denominator.isOne()) {
         return m_pimpl->m_numerator.GetAsNumber();
@@ -233,7 +233,7 @@ inline Rational& Rational::set_(std::string_view numerator, std::string_view den
     m_pimpl->m_numerator = BigInteger(numerator);
     m_pimpl->m_denominator = BigInteger(denominator);
     if (m_pimpl->m_denominator.isZero()) {
-        throw std::runtime_error("Denominator cannot be zero");
+        throw std::domain_error("Denominator cannot be zero");
     }
     NormalizeSign();
     reduce();
@@ -256,7 +256,7 @@ inline bool Rational::isInteger() const noexcept {
 
 inline Rational Rational::reciprocal() const {
     if (m_pimpl->m_numerator.isZero()) {
-        throw std::runtime_error("Cannot compute reciprocal of zero");
+        throw std::domain_error("Cannot compute reciprocal of zero");
     }
     Rational result;
     result.m_pimpl->m_numerator = m_pimpl->m_denominator;
@@ -313,14 +313,14 @@ inline Rational Rational::gcd(const Rational& rhs) const {
     return result;
 }
 
-inline trust::Tuple<Rational, Rational> Rational::divmod(const Rational& rhs) const {
+inline std::tuple<Rational, Rational> Rational::divmod(const Rational& rhs) const {
     if (rhs.isZero()) {
-        throw std::runtime_error("Rational::divmod: division by zero");
+        throw std::domain_error("Rational::divmod: division by zero");
     }
     Rational ratio(*this);
     ratio /= rhs;
     // floor-частное: floor(ratio) = divmod(num, den).first (den > 0 после нормализации).
-    const BigInteger qInt = trust::get<0>(ratio.m_pimpl->m_numerator.divmod(ratio.m_pimpl->m_denominator));
+    const BigInteger qInt = std::get<0>(ratio.m_pimpl->m_numerator.divmod(ratio.m_pimpl->m_denominator));
     Rational q;
     q.m_pimpl->m_numerator = qInt;
     q.m_pimpl->m_denominator = BigInteger(1);
@@ -328,7 +328,7 @@ inline trust::Tuple<Rational, Rational> Rational::divmod(const Rational& rhs) co
     prod *= rhs;
     Rational rem(*this);
     rem -= prod;
-    return trust::Tuple<Rational, Rational>{std::move(q), std::move(rem)};
+    return std::tuple<Rational, Rational>{std::move(q), std::move(rem)};
 }
 
 inline Rational& Rational::operator*=(const Rational& rhs) noexcept {
@@ -341,7 +341,7 @@ inline Rational& Rational::operator*=(const Rational& rhs) noexcept {
 
 inline Rational& Rational::operator/=(const Rational& rhs) {
     if (rhs.m_pimpl->m_numerator.isZero()) {
-        throw std::runtime_error("Division by zero");
+        throw std::domain_error("Division by zero");
     }
     BigInteger new_num(m_pimpl->m_numerator);
     new_num *= rhs.m_pimpl->m_denominator;

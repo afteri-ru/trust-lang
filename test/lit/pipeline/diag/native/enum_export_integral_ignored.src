@@ -2,7 +2,7 @@
 #
 # Отключаемая диагностика (`-Wenum-export-integral=ignore`): export-тег на нецелочисленном
 # `:Enum` игнорируется, enum остаётся Wrapped (`trust::Enum`).
-\std();
+\\std();
 @[export("Bad")@] Bad ::= (A="x",):Enum;
 @main(): Int32 := { return 0; };
 # GEN: struct Bad : trust::Enum<

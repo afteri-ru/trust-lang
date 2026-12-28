@@ -12,20 +12,20 @@
 # функции клиент получает из экспорт-набора импортированного модуля.
 
 //--- main.src
-\std();
-\na();
-\nb();
+\\std();
+\\na();
+\\nb();
 @main():Int32 := { @print("{}\n", na::f(4.0) + nb::f(8.0)); return 0; };
 
 //--- na.src
-\na;
+\\na;
 na:: {
     @[include("<cmath>")@]
     f(x:Float64):Float64 := %sqrt...;
 };
 
 //--- nb.src
-\nb;
+\\nb;
 nb:: {
     @[include("<cmath>")@]
     f(x:Float64):Float64 := %cbrt...;

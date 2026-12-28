@@ -36,7 +36,7 @@ class TypeCppFactsView {
     /// C++-имя нативного шаблона (по владельцу `templateOf`). Требует альтернативу
     /// `NativeTemplateTypeData`: иной `TypeData` — ICE (неверное имя молча попало бы в артефакт).
     [[nodiscard]] std::string_view nativeTemplateCppName(TypeId id) const;
-    /// C++-имя builtin-шаблона строк (`:Str`): `cppTemplate` эффективных фактов; пусто — нет.
+    /// C++-имя builtin-шаблона строк (`:std::basic_string`): `cppTemplate` эффективных фактов; пусто — нет.
     [[nodiscard]] std::string_view templateCppNameOf(TypeId id) const noexcept;
     /// Эффективные факты: тип → абстрактный нативный шаблон → абстрактный builtin-контейнер.
     [[nodiscard]] const CppTypeFacts* effective(TypeId id) const noexcept;

@@ -98,7 +98,7 @@ TEST_F(TranspilerTest, GenerateToFileDictLiteral) {
     // `1`→Bool→int8_t(1); `2`→Int8→int8_t(2); `"3"`→StrChar→std::string("3").
     EXPECT_NE(result.find("int8_t(1)"), std::string::npos) << result;
     EXPECT_NE(result.find("int8_t(2)"), std::string::npos) << result;
-    EXPECT_NE(result.find("trust::TString<char, std::allocator<char>>(\"3\")"), std::string::npos) << result;
+    EXPECT_NE(result.find("std::basic_string<char, std::char_traits<char>, std::allocator<char>>(\"3\")"), std::string::npos) << result;
 }
 
 /// Test: generateToFile для литерала диапазона `1..10` (RangeExpr, 2 операнда без шага)
@@ -435,7 +435,7 @@ TEST_F(TranspilerTest, GenerateToFileStringVar) {
     gen.generateToFile(hirOf(seq), out_idx);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    EXPECT_TRUE(result.find("trust::TString<char, std::allocator<char>> s = \"hello\";") != std::string::npos);
+    EXPECT_TRUE(result.find("std::basic_string<char, std::char_traits<char>, std::allocator<char>> s = \"hello\";") != std::string::npos);
 
     auto* reader = m_ctx.source().toReader();
     ASSERT_NE(reader, nullptr);

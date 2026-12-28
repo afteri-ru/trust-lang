@@ -55,15 +55,25 @@ inline constexpr std::string_view kIterableElementMember = "value_type";
     return interner.instantiateNativeTemplateMemberType(canonical, declared);
 }
 
-/// Предусловие CTAD шаблона-типа: у шаблона ровно `argCount` объявленных типовых параметров и нет
-/// value-NTTP (арность выводима позиционно). ЕДИНОЕ правило для предусловия вызова и вывода ([fact.single-derivation]).
+/// Предусловие CTAD шаблона-типа: у шаблона не меньше `argCount` объявленных типовых параметров
+/// (первые `argCount` — типовые), а все хвостовые параметры имеют объявленные дефолты (заполняются
+/// при инстанциации). ЕДИНОЕ правило для предусловия вызова и вывода ([fact.single-derivation]).
 [[nodiscard]] inline bool isPositionalCtorDeduction(const TypeStore& store, TypeId canonical, std::size_t argCount) {
     const std::vector<TypeId>& params = store.nativeTemplateParamsOf(canonical);
-    if (params.size() != argCount) {
+    if (params.size() < argCount || argCount == 0) {
         return false;
     }
-    for (const TypeId p : params) {
-        if (!store.isTemplateParamType(store.desugaredTypeId(p))) {
+    for (std::size_t i = 0; i < argCount; ++i) {
+        if (!store.isTemplateParamType(store.desugaredTypeId(params[i]))) {
+            return false;
+        }
+    }
+    const std::vector<TypeId>& defaults = store.nativeTemplateDefaultsOf(canonical);
+    if (defaults.size() < params.size()) {
+        return false;
+    }
+    for (std::size_t i = argCount; i < params.size(); ++i) {
+        if (defaults[i] == INVALID_TYPE_ID) {
             return false;
         }
     }
@@ -73,10 +83,13 @@ inline constexpr std::string_view kIterableElementMember = "value_type";
 /// ЕДИНЫЙ вход вывода инстанса НАТИВНОГО шаблона-типа из конструктора (`Iter*(c)`, view-конструкторы,
 /// `pair(k,v)`). Арность — `isPositionalCtorDeduction` ([fact.single-derivation]). При ОДНОМ аргументе типовой аргумент — элемент
 /// источника по объявленному `value_type` (`iterableElementTypeOf`; итераторы/курсоры); при N аргументах —
-/// их типы по порядку (`pair(k,v)` → `pair<typeof k, typeof v>`). Иначе INVALID: диагностирует ВЫЗЫВАЮЩИЙ
+/// их типы по порядку (`pair(k,v)` → `pair<typeof k, typeof v>`). `targetInstance` (если задан типом-целью
+/// через `coerceTemplateCtor`) — инстанс ЭТОГО шаблона: его хвостовые аргументы (напр. Cap/Dir)
+/// уточняют параметры, элемент выводится из источника и обязан совпасть с элементом цели. Иначе
+/// хвостовые параметры заполняются дефолтами. Иначе INVALID: диагностирует ВЫЗЫВАЮЩИЙ
 /// (fail-closed [diag.fail-closed]/[diag.layer-matches-check]). Второго пути вывода нет ([fact.owner]/[fact.single-derivation]).
 [[nodiscard]] inline TypeId deduceNativeTemplateCtorInstance(const TypeReadModel& reg, StructuralInterner& interner, TypeId templateId,
-                                                             std::span<const TypeId> argTypes) {
+                                                             std::span<const TypeId> argTypes, TypeId targetInstance = INVALID_TYPE_ID) {
     const TypeStore& store = reg.store();
     const TypeId canonical = store.desugaredTypeId(templateId);
     if (canonical == INVALID_TYPE_ID || !store.isNativeTemplateType(canonical) || !store.nativeTemplateArgs(canonical).empty()) {
@@ -85,20 +98,36 @@ inline constexpr std::string_view kIterableElementMember = "value_type";
     if (argTypes.empty() || !isPositionalCtorDeduction(store, canonical, argTypes.size())) {
         return INVALID_TYPE_ID;
     }
+    std::vector<TypeId> args;
     if (argTypes.size() == 1) {
         const TypeId element = iterableElementTypeOf(reg, interner, argTypes.front());
         if (element == INVALID_TYPE_ID) {
             return INVALID_TYPE_ID;
         }
-        return interner.getOrCreateNativeTemplateType(canonical, {element});
-    }
-    std::vector<TypeId> args;
-    args.reserve(argTypes.size());
-    for (const TypeId a : argTypes) {
-        if (a == INVALID_TYPE_ID) {
-            return INVALID_TYPE_ID;
+        args.push_back(element);
+    } else {
+        args.reserve(argTypes.size());
+        for (const TypeId a : argTypes) {
+            if (a == INVALID_TYPE_ID) {
+                return INVALID_TYPE_ID;
+            }
+            args.push_back(getUnqualifiedType(a));
         }
-        args.push_back(getUnqualifiedType(a));
+    }
+    const std::vector<TypeId>& params = store.nativeTemplateParamsOf(canonical);
+    if (targetInstance != INVALID_TYPE_ID) {
+        const TypeId target = store.desugaredTypeId(targetInstance);
+        const std::vector<TypeId>& targetArgs = store.nativeTemplateArgs(target);
+        if (store.nativeTemplateOwner(target) == canonical && targetArgs.size() == params.size()) {
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                if (store.desugaredTypeId(targetArgs[i]) != store.desugaredTypeId(args[i])) {
+                    return INVALID_TYPE_ID;
+                }
+            }
+            for (std::size_t i = args.size(); i < targetArgs.size(); ++i) {
+                args.push_back(getUnqualifiedType(targetArgs[i]));
+            }
+        }
     }
     return interner.getOrCreateNativeTemplateType(canonical, std::move(args));
 }

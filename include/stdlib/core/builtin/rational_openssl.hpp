@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdexcept>
-#include "trust/tuple.hpp"
+#include <tuple>
 // builtin/rational_openssl.hpp - example ALTERNATIVE implementation for built-in
 // Rational/BigInteger, implemented with OpenSSL BIGNUM (libcrypto). Delivered as
 // @stdlib/builtin/rational_openssl.hpp; the corresponding .src defines the built-in types
@@ -46,7 +46,7 @@ class BigInteger {
         const std::string s(value);
         const int used = BN_dec2bn(&m_bn, s.c_str());
         if (used == 0 || static_cast<std::size_t>(used) != s.size()) {
-            throw std::runtime_error("openssl BigInteger: invalid decimal string");
+            throw std::invalid_argument("openssl BigInteger: invalid decimal string");
         }
     }
     BigInteger(const BigInteger& other)
@@ -78,7 +78,7 @@ class BigInteger {
         try {
             return std::stoll(GetAsString());
         } catch (const std::out_of_range&) {
-            throw std::runtime_error("openssl BigInteger: value does not fit int64_t");
+            throw std::overflow_error("openssl BigInteger: value does not fit int64_t");
         }
     }
     double GetAsNumber() const noexcept {
@@ -90,7 +90,7 @@ class BigInteger {
     }
     std::string display(int64_t head_tail) const {
         if (head_tail < 1) {
-            throw std::runtime_error("openssl BigInteger::display: head_tail must be >= 1");
+            throw std::invalid_argument("openssl BigInteger::display: head_tail must be >= 1");
         }
         std::string s = GetAsString();
         const bool neg = !s.empty() && s.front() == '-';
@@ -131,7 +131,7 @@ class BigInteger {
     }
     BigInteger& operator/=(const BigInteger& rhs) {
         if (rhs.isZero()) {
-            throw std::runtime_error("openssl BigInteger: division by zero");
+            throw std::domain_error("openssl BigInteger: division by zero");
         }
         if (this == &rhs) {
             *this = BigInteger(1);
@@ -151,12 +151,12 @@ class BigInteger {
     }
     void negate() noexcept { BN_set_negative(m_bn, !BN_is_negative(m_bn)); }
 
-    trust::Tuple<BigInteger, BigInteger> divmod(const BigInteger& rhs) const {
+    std::tuple<BigInteger, BigInteger> divmod(const BigInteger& rhs) const {
         if (rhs.isZero()) {
-            throw std::runtime_error("openssl BigInteger: division by zero");
+            throw std::domain_error("openssl BigInteger: division by zero");
         }
         if (this == &rhs) {
-            return trust::Tuple<BigInteger, BigInteger>{BigInteger(1), BigInteger(0)};
+            return std::tuple<BigInteger, BigInteger>{BigInteger(1), BigInteger(0)};
         }
         BN_CTX* ctx = BN_CTX_new();
         BIGNUM* q = BN_new();
@@ -179,12 +179,12 @@ class BigInteger {
             outQ -= BigInteger(1);
             outR += rhs;
         }
-        return trust::Tuple<BigInteger, BigInteger>{std::move(outQ), std::move(outR)};
+        return std::tuple<BigInteger, BigInteger>{std::move(outQ), std::move(outR)};
     }
     BigInteger divideExact(const BigInteger& rhs) const {
         auto [q, r] = divmod(rhs);
         if (!r.isZero()) {
-            throw std::runtime_error("openssl BigInteger: not divisible");
+            throw std::domain_error("openssl BigInteger: not divisible");
         }
         return q;
     }
@@ -293,7 +293,7 @@ class Rational {
     explicit Rational(std::string_view value) {
         const auto sep = value.find('\\');
         if (sep == std::string_view::npos) {
-            throw std::runtime_error("openssl Rational: string must be in form 'num\\den'");
+            throw std::invalid_argument("openssl Rational: string must be in form 'num\\den'");
         }
         m_num = BigInteger(value.substr(0, sep));
         m_den = BigInteger(value.substr(sep + 1));
@@ -311,14 +311,14 @@ class Rational {
     std::string GetAsString() const { return m_num.GetAsString() + "\\" + m_den.GetAsString(); }
     operator std::string() const { return GetAsString(); }
     int64_t GetAsBoolean() const noexcept { return !m_num.isZero(); }
-    int64_t GetAsInteger() const { return trust::get<0>(m_num.divmod(m_den)).GetAsInteger(); }
+    int64_t GetAsInteger() const { return std::get<0>(m_num.divmod(m_den)).GetAsInteger(); }
     double GetAsNumber() const { return m_num.GetAsNumber() / m_den.GetAsNumber(); }
     std::string display(int64_t head_tail) const { return m_num.display(head_tail) + "\\" + m_den.display(head_tail); }
 
     bool isInteger() const noexcept { return m_den.isOne(); }
     Rational reciprocal() const {
         if (m_num.isZero()) {
-            throw std::runtime_error("openssl Rational: reciprocal of zero");
+            throw std::domain_error("openssl Rational: reciprocal of zero");
         }
         return Rational(m_den, m_num);
     }
@@ -348,19 +348,19 @@ class Rational {
         return Rational(num, den);
     }
     // floor-деление: q = floor(this/rhs), r = this - q*rhs (0 <= r < |rhs|).
-    trust::Tuple<Rational, Rational> divmod(const Rational& rhs) const {
+    std::tuple<Rational, Rational> divmod(const Rational& rhs) const {
         if (rhs.isZero()) {
-            throw std::runtime_error("openssl Rational::divmod: division by zero");
+            throw std::domain_error("openssl Rational::divmod: division by zero");
         }
         Rational ratio(*this);
         ratio /= rhs;
-        const BigInteger qInt = trust::get<0>(ratio.m_num.divmod(ratio.m_den));
+        const BigInteger qInt = std::get<0>(ratio.m_num.divmod(ratio.m_den));
         Rational q(qInt);
         Rational prod = q;
         prod *= rhs;
         Rational rem(*this);
         rem -= prod;
-        return trust::Tuple<Rational, Rational>{std::move(q), std::move(rem)};
+        return std::tuple<Rational, Rational>{std::move(q), std::move(rem)};
     }
 
     Rational& operator*=(const Rational& rhs) {
@@ -371,7 +371,7 @@ class Rational {
     }
     Rational& operator/=(const Rational& rhs) {
         if (rhs.m_num.isZero()) {
-            throw std::runtime_error("openssl Rational: division by zero");
+            throw std::domain_error("openssl Rational: division by zero");
         }
         // Locals make the operation self-assignment safe (`r /= r`).
         BigInteger num = m_num * rhs.m_den;
@@ -403,7 +403,7 @@ class Rational {
 
     void normalize() {
         if (m_den.isZero()) {
-            throw std::runtime_error("openssl Rational: zero denominator");
+            throw std::domain_error("openssl Rational: zero denominator");
         }
         if (m_den.isNegative()) {
             m_den.negate();

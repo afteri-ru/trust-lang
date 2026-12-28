@@ -8,10 +8,10 @@
 # классы stdcpp (`stdexcept`): std::stoll бросает std::invalid_argument (нет цифр) и
 # std::out_of_range (переполнение) — каждая ветвь выбирается по фактическому типу.
 
-\std();
+\\std();
 \\stdcpp\stdexcept();
 
-func classify(s:StrChar):Int32 {
+func classify(s:std::string):Int32 {
     try {
         {% return (int32_t)std::stoll($s); %};
     } catch(:std::invalid_argument) {

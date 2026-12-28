@@ -109,8 +109,8 @@ void bindBuiltinMemberDelegate(AnalysisContext& actx, TypeId owner, std::string_
 // инстанциации); Ident - имя типа из таблицы символов (ссылка на переменную справа - ошибка).
 TypeId DeclAnalyzer::resolveAliasTargetType(const AstNodeBase& right, std::string_view opSpelling) {
     if (right.kind() == ParserToken::Kind::TypeName) {
-        // [naming.generic-vs-concrete]: цель алиаса может быть АБСТРАКТНЫМ builtin-маркером-ШАБЛОНОМ (`:TString ::- :Str;`,
-        // `:TVector ::- :Vector;`): как тип-ЗНАЧЕНИЕ bare `:Str` требует аргументов, но как ЦЕЛЬ
+        // [naming.generic-vs-concrete]: цель алиаса может быть АБСТРАКТНЫМ builtin-маркером-ШАБЛОНОМ (`:TVector ::- :Vector;`,
+        // `:TVector ::- :Vector;`): как тип-ЗНАЧЕНИЕ bare `:std::basic_string` требует аргументов, но как ЦЕЛЬ
         // алиаса абстрактный маркер валиден. Резолвим по имени ОБЩИМ предикатом (isBuiltinType +
         // native-template-маркер с пустыми аргументами) — без списка конкретных имён ([naming.generic-vs-concrete]).
         // Квалифицированные/шаблонные цели (`X<...>`) идут обычным путём resolveTypeRef.
@@ -121,7 +121,7 @@ TypeId DeclAnalyzer::resolveAliasTargetType(const AstNodeBase& right, std::strin
             const auto& store = m_actx.ctx().readTypes().store();
             if (const auto marker = m_actx.types().lookupTypeName(utils::stripTypeSigil(requiredText(right)))) {
                 const TypeId canon = store.desugaredTypeId(*marker);
-                // [naming.generic-vs-concrete]: цель алиаса — АБСТРАКТНЫЙ маркер нативного ШАБЛОНА (builtin `:Str`/`:Vector`/
+                // [naming.generic-vs-concrete]: цель алиаса — АБСТРАКТНЫЙ маркер нативного ШАБЛОНА (builtin `:std::basic_string`/`:Vector`/
                 // `:Optional` ЛИБО пользовательский `std::pair`/`std::map`). Как тип-ЗНАЧЕНИЕ bare
                 // шаблон требует аргументов; как ЦЕЛЬ алиаса маркер валиден (связывание имени).
                 if (store.isNativeTemplateType(canon) && store.nativeTemplateArgs(canon).empty()) {
@@ -351,7 +351,7 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
         }
     } else if (right->kind() == ParserToken::Kind::TypeSet) {
         m_actx.types().markTypeSetType(*right);
-        // Набор допустимых типов `Name ::= :A + :B;` / `Name ::= ~~(:View);`: ЕДИНЫЙ вход
+        // Набор допустимых типов `Name ::= :A + :B;` / `Name ::= ~~(:IView);`: ЕДИНЫЙ вход
         // `internTypeSet` (валидация комбинации + интернирование по СОСТАВУ — эквивалентный
         // inline-набор даст тот же TypeId; имя объявления даёт резолв имени). Структурная ветка в
         // именованном наборе разрешена: он выражает ИНТЕРФЕЙС (граница), разворачиваемый в позиции
@@ -617,9 +617,12 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
         }
         return;
     }
-    validateClassBases(ncd, type_name);
+    std::vector<BaseClass> declaredBases = validateClassBases(ncd, type_name);
+    if (!declaredBases.empty()) {
+        m_actx.registry().registrar().setBaseClasses(*type_id, std::move(declaredBases));
+    }
 
-    // `=`-реализация builtin-ШАБЛОНА (`<Elem> Str = ...`): типовые параметры объявляются в
+    // `=`-реализация builtin-ШАБЛОНА (`<Elem> basic_string = ...`): типовые параметры объявляются в
     // class-скоупе ровно теми же TypeId, что у абстрактного builtin-типа. Это делает сигнатуры
     // членов совместимыми с контрактом и позволяет подстановку `Elem→Char*`.
     const bool implementationTemplate = ncd.m_templateParams.has_value();
@@ -629,6 +632,11 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
         } else {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticContainerNotTemplate, ncd.range(), type_name);
         }
+    }
+    // `@[dependent@]` на `=`-реализации builtin-view (`std::span`): тот же контракт, что у
+    // `::-`-класса — markDependentType (наследуется инстансами через абстрактный маркер).
+    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
+        m_actx.registry().annotations().markDependentType(m_actx.ctx().readTypes().store().desugaredTypeId(*type_id));
     }
     if (implementationTemplate) {
         m_core.enterScope(ncd);
@@ -750,7 +758,7 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
             // Статическая константа `@::npos: T := ...;` в `=`-реализации builtin — ИМПОРТ
             // статического члена C++-владельца (`std::basic_string::npos`): регистрируется в
             // builtin-overlay как static-член типа (`Type::npos`), C++-выражение строит кодоген
-            // по типу-получателю (`StrChar::npos` → `trust::TString<char,...>::npos`).
+            // по типу-получателю (`std::string::npos` → `std::basic_string<char, std::char_traits<char>, std::allocator<char>>::npos`).
             if (member->kind() == ParserToken::Kind::VarDecl) {
                 auto& vd = static_cast<VarDecl&>(*member);
                 if (vd.has_attr(m_actx.ctx().attrs(), attr::Container)) {
@@ -844,7 +852,8 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicateImplementationOf, member->range(), bare, type_name);
                 continue;
             }
-            m_actx.registry().methods().addBuiltinMethod(*type_id, methodKey, methodFt, callableParamInfo(f), f.declId());
+            m_actx.registry().methods().addBuiltinMethod(*type_id, methodKey, methodFt, callableParamInfo(f), f.declId(),
+                                                         f.has_attr(m_actx.ctx().attrs(), attr::Virtual));
             bindBuiltinMemberDelegate(m_actx, *type_id, bare, f);
             semantic::applyMethodAnalyticAttrs(m_actx, f, bare);
             analyzeCallableDefaults(f);
@@ -923,7 +932,7 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
 
     if (!ncdCppName.empty()) {
         // Целевые C++-факты реализации builtin (C++-имя/include/libs) — в контракт цели (`target`),
-        // НЕ в языковую модель ([fact.owner]/[target.facts-owner]); хранится на КАНОНИЧЕСКОМ типе (алиас `String` и цель `StrChar`
+        // НЕ в языковую модель ([fact.owner]/[target.facts-owner]); хранится на КАНОНИЧЕСКОМ типе (алиас `String` и цель `std::string`
         // — одна реализация). Инварианты «builtin» и «одна реализация» уже проверены выше.
         CppTypeFacts implFacts;
         if (implementationTemplate) {
@@ -938,6 +947,14 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
         // Требование стандарта `@[cpp_std@]` объявления — в целевые факты типа ON-USE. Тип (напр.
         // `Float16` под c++23) регистрируется ВСЕГДА; сообщение — лишь при использовании типа.
         materializeDeclaredTypeCppStd(m_actx.ctx(), *type_id, {binary_node.m_left.get(), &binary_node});
+    }
+    if (implementationTemplate) {
+        const semantic::StaticViewShape shape = semantic::checkStaticViewShape(m_actx, *type_id, ncd, /*nativeDeclaration=*/true);
+        if (shape.ok) {
+            m_actx.registry().markStaticViewType(*type_id);
+        } else if (ncd.has_attr(m_actx.ctx().attrs(), attr::StaticView)) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStaticViewRequires, ncd.range(), type_name, shape.reason);
+        }
     }
     if (implementationTemplate) {
         m_core.exitScope();

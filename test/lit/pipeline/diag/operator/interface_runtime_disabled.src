@@ -1,7 +1,7 @@
 # RUN: %not %trust -fno-method-tables -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Без method-таблиц динамическая интерфейсная проверка невозможна -> явная ошибка.
-\std();
+\\std();
 
 :IView ::= :Class{ v():Int32 := { return 1; }; };
 

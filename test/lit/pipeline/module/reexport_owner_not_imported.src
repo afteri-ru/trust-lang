@@ -6,16 +6,16 @@
 # доступно коротко (`g`), т.к. реэкспорт делает его видимым на сайте импорта фасада.
 
 //--- main.src
-\facade(g);
+\\facade(g);
 @main():Int32 := { return g(1); };
 
 //--- lib.src
-\lib;
+\\lib;
 g(x:Int32):Int32 := { return x; };
 
 //--- facade.src
-\facade {
-    \lib(g);
+\\facade {
+    \\lib(g);
 };
 
 # CHECK: g(

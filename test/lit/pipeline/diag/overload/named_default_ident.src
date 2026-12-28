@@ -4,7 +4,7 @@
 # RUN: %run-if-full '$TD/prog > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-\std();
+\\std();
 # Default может ссылаться на ПРЕДЫДУЩИЙ параметр; аксессор принимает его значение.
 f(a:Int32, b:Int32 = a):Int32 := { return a + b; };
 @main():Int32 := {

@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Нативного поля через точку НЕТ: `. %name` невалиден. Нативная привязка — префиксный `%name`.
-\std();
+\\std();
 @main() := {
     x : Int32 := 1;
     y : Int32 := x.%foo;

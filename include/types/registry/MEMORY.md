@@ -2,7 +2,7 @@
 
 > scope: include/types/registry
 > role: persistent-memory
-> last_reviewed: 2026-12-27
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -55,15 +55,18 @@
   шаблон несёт реальную `Group` категории значения (`kContainers`; строковый шаблон — `kStrings`) + флаг;
   `TypeStore::isNativeTemplateType` определяется по ФОРМЕ ДАННЫХ (`NativeTemplateTypeData`), не по группе.
   Биты 28–31 — резерв.
-- **⚠ Строки — ИНСТАНСЫ нативного шаблона `Str<Elem, Alloc>` абстрактного builtin `:Str`:**
-  `:Str` — builtin-маркер формы `NativeTemplateTypeData` (пустые args, Group `kStrings`); инстансы
-  интернирует `getOrCreateNativeTemplateType` (ЕДИНЫЙ вход, как `Optional`/`map`), Group `kStrings` +
-  `Data` = код семейства. 1-й аргумент — элемент (семейство), 2-й — аллокатор (`std::allocator<Elem>` по
-  умолчанию). Владелец канонизирует элемент (`desugaredTypeId`) — алиас элемента не создаёт второе
-  семейство. Плоские `StrChar`… — seed-имена (`processPool`). Методы объявлены ОДИН раз на `:Str`
-  (именованные параметры `Elem`/`Alloc`), сигнатуры инстансов подставляет `instantiateNativeTemplateMethod`
-  (общий путь, N параметров по индексу); overlay — `string.src`. Строки — ОДИН ИЗ МНОГИХ нативных шаблонов:
-  анализ/кодоген идут ЕДИНЫМ механизмом; C++-имя — `trust::TString<Elem, Alloc>`.
+- **⚠ Строки — ИНСТАНСЫ нативного шаблона `std::basic_string<Elem, Traits, Alloc>` абстрактного builtin `:std::basic_string`:**
+  `:std::basic_string` — builtin-маркер формы `NativeTemplateTypeData` (пустые args, `Group::kStrings`); инстансы
+  интернирует `getOrCreateNativeTemplateType` (ЕДИНЫЙ вход), `Group::kStrings` + `Data` = код семейства. Аргументы:
+  элемент (семейство), `std::char_traits<Elem>`, `std::allocator<Elem>` (дефолты объявляет `.src`). Владелец
+  канонизирует элемент — алиас элемента не создаёт второе семейство. `std::string`/`std::wstring`/`std::u16string`/
+  `std::u32string`/`std::u8string` — seed-имена (`processPool`). Методы объявлены ОДИН раз на `:std::basic_string`
+  (именованные параметры `CharT`/`Traits`/`Alloc`), сигнатуры инстансов подставляет `instantiateNativeTemplateMethod`;
+  overlay — `stdcpp/string.src`. Строки — ОДИН ИЗ МНОГИХ нативных шаблонов: анализ/кодоген идут ЕДИНЫМ механизмом;
+  C++-имя — `std::basic_string<Elem, Traits, Alloc>` (ABI-эквивалент `std::string`).
+  **⚠ TChar-строка — безымянный канонический инстанс** (в C++ нет отдельного имени класса для выбираемого
+  семейства): идентичность — структурный ключ инстанса шаблона с элементом `TChar`, доступ — единственный аксессор
+  `TypeStore::tcharStringType()` (мемоизированный `BuiltinTypeCore::tcharStringType`, immutable seed, инвалидации не требует).
 - **⚠ Роль/вид типа — внутренний факт `TypeId` ([type.role-in-typeid]):** классификация по группе/виду кодируется в
   `TypeId` (`Group`/`Data`) и НЕ объявляется в `.src`. Прямое сравнение с `TypeId` группы допустимо для
   жёстко привязанных сценариев (1D/ND, символьное семейство) — только через именованные предикаты этой зоны
@@ -82,19 +85,19 @@
   TypeClass+BuiltinFlag); `TypeClass` передаётся явно (`std::optional`), НЕ выводится из `Data`
   (строки/Dict/Rational/BigInteger/access-обёртки — `NonTrivial`). Порядок seed-регистрации задаёт registry_index.
 - **⚠ Тип размера/индекса builtin-метода = тип его C++-члена:** `Range/Array.count/size/at`, `Array.resize`,
-  `Dict.size`, `Str*` — `UInt64` (C++ `size_t`); `Tensor.rank/size/shape` — `Int64` (C++ `int64_t`). Сигнатура
+  `Dict.size`, строки — `UInt64` (C++ `size_t`); `Tensor.rank/size/shape` — `Int64` (C++ `int64_t`). Сигнатура
   trust-интерфейса и `%member`-привязки обязаны совпадать с C++-типом, иначе `size_t` молча сужается.
-  **Все строковые типы, включая `Str.find*` и `StrSpan`/`ByteSpan.find`, возвращают `UInt64`; «не найдено» —
-  `npos`** (`StrChar::npos`/`StrSpan::npos`/`std::string::npos`, как в C++). Контракт ([representation.versioned-with-compiler]) проверен e2e
+  **Все строковые типы, включая `std::basic_string::find*`, возвращают `UInt64`; «не найдено» —
+  `npos`** (`std::string::npos`/`std::string_view::npos`, как в C++; byte-view — хелпер `spanFind`, `Int64` -1). Контракт ([representation.versioned-with-compiler]) проверен e2e
   `string_find_npos_run`.
 - **⚠ Перечисление членов — ЕДИНЫЙ путь `MethodTable::memberKeysOf`:** включает overlay встроенных и
-  fallback на абстрактный builtin (`Str`/`Range`/`Array`/`Tensor`/native template) — ровно то, что находит
+  fallback на абстрактный builtin (`строка`/`Range`/`Array`/`Tensor`/native template) — ровно то, что находит
   `findMethodInfo`, и имена алиасов. `methodKeysOf` — тот же обход без алиасов (структурные требования);
   LSP-автодополнение берёт `memberKeysOf`, второй обход членов запрещён ([fact.single-derivation]).
 - **⚠ Статические члены инстанса шаблона ищутся у АБСТРАКТНОГО владельца:** `findStaticMethodInfo`
   проверяет собственный дескриптор/overlay, `nativeTemplateOwner` и `memberOwnerBuiltinOf` (его
   builtin-overlay, куда `.src`-реализация `=` кладёт static-константу `@::name: T := ...`). `owner` в
-  `MethodRef` — сам инстанс-получатель; так `@::st`/`@::npos` доступны через алиас (`StrChar::npos`).
+  `MethodRef` — сам инстанс-получатель; так `@::st`/`@::npos` доступны через алиас (`std::string::npos`).
   Квалифицированная ссылка `Type::member` резолвится в `lookupOrError` (тип-получатель +
   `findStaticMethodInfo`); `IdentName::resolvedStaticOwner` материализует владельца для кодогена
   (`<C++-тип получателя>::member`), второй резолв в кодогене не выполняется.
@@ -106,10 +109,10 @@
   (симметрично overlay методов); их объявляет `.src`-реализация (`=`-тело), напр. `:value_type` контейнеров.**
   Член-типы встроенного КОНТЕЙНЕР-ИНСТАНСА читаются с АБСТРАКТНОГО builtin вида (`abstractBuiltinOfType`,
   как у методов), а `instantiateNativeTemplateMemberType` для не-native-template контейнеров
-  (`Array`/`Vector`/`Str`/`Range`) подставляет элемент вида (`substituteElementParam`). Второй таблицы член-типов нет ([fact.owner]).
+  (`Array`/`Vector`/`строка`/`Range`) подставляет элемент вида (`substituteElementParam`). Второй таблицы член-типов нет ([fact.owner]).
 
 - **⚠ `:Vector`/`:Array`/`:Range` — абстрактные native-ШАБЛОНЫ (единый template-путь, [naming.generic-vs-concrete]):**
-  регистрируются `templateMarker=true` (как `:Str`); инстансы — `getOrCreateNativeTemplateType`
+  регистрируются `templateMarker=true` (как `:std::basic_string`); инстансы — `getOrCreateNativeTemplateType`
   (`getOrCreateVectorType`/`getOrCreateArrayType`/`getOrCreateRangeType` — тонкие обёртки). C++-имя (`cppTemplate` `std::vector`/
   `std::array`/`trust::Range`) и include задаёт `.src` (`<Elem> Vector = %std::vector<Elem>`, `<Elem,N> Array = %std::array<Elem,N>`,
   `<Elem:Arithmetics> Range = %trust::Range<Elem>`).
@@ -133,7 +136,7 @@
 - **⚠ Арность native-шаблона — с учётом ОБЪЯВЛЕННЫХ дефолтов:** хвостовые параметры с дефолтом
   (`<Elem, Alloc = allocator<Elem>>`) допустимо опустить; проверка резолвера — диапазон
   `[requiredArgs, declaredParams.size()]` (`requiredArgs` — до первого дефолта), заполнение — та же единая
-  точка (`nativeTemplateDefaultsOf`). Спец-веток по имени шаблона (`:Str`) в резолвере НЕТ.
+  точка (`nativeTemplateDefaultsOf`). Спец-веток по имени шаблона (`:std::basic_string`) в резолвере НЕТ.
 
 - **Мутирующие примитивы зон — `private` + `friend`:** `TypeStore` ← {NamedTypeRegistrar, MethodTable,
   StructuralInterner}; `TypeNameIndex` ← {NamedTypeRegistrar, StructuralInterner}.
@@ -159,7 +162,7 @@
   (`transpiler/type`, [target.facts-owner]); `CppTypeFacts`/`MethodDelegates`/runtime symbols — владелец `target`
   (`Context::target()`). `types` хранит только языковые факты.
 - **⚠ Ключ фактов (`TypeStore::cppFactsKeyOf`) — единственный чистый предикат адресации:** канонический
-  для ВСТРОЕННЫХ (алиасы `String→StrChar` прозрачны), номинальный для пользовательских; ref-биты снимаются.
+  для ВСТРОЕННЫХ (алиасы `String→std::string` прозрачны), номинальный для пользовательских; ref-биты снимаются.
 - **`BuiltinRegistry::abstractBuiltinOf` — языковой предикат «структурный контейнер → абстрактный builtin»;**
   единственная РЕАЛИЗАЦИЯ — free-функция `abstractBuiltinOfType(const TypeStore&, TypeId)` (`builtin_registry.hpp`);
   её делегируют и `BuiltinRegistry::abstractBuiltinOf`, и overlay член-типов (`TypeStore`-проекция). fallback
@@ -180,7 +183,7 @@
 - **⚠ Инстанциация метода/оператора native-шаблона — по ИНДЕКСУ типового параметра
   (`instantiateNativeTemplateMethod`):** все `::-`-шаблоны регистрируют РАЗЛИЧИМЫЕ named-параметры
   (`owner`/`index`, см. `class_decl_analyzer`), сигнатура несёт их TypeId → подстановка по `index`
-  (K→args[0], V→args[1]). Встроенные контейнеры (`Vector`/`Array`/`Str`/`Range`/`Tensor`) используют
+  (K→args[0], V→args[1]). Встроенные контейнеры (`Vector`/`Array`/`строка`/`Range`/`Tensor`) используют
   АБСТРАКТНЫЙ `TemplateParam` (признак — пустой `owner`) и биндятся к единственному аргументу.
   Владение модулем инстанс не несёт — module isolation читает модуль АБСТРАКТНОГО шаблона
   (`nativeTemplateOwner`).

@@ -364,6 +364,16 @@ TypeId substituteTypeParamsImpl(TypeWriteContext ctx, const SubstArgMap& byId, T
     if (type == INVALID_TYPE_ID) {
         return type;
     }
+    // Низкоуровневый const (`const T` как типовой аргумент): const — часть identity аргумента.
+    // Подставляем внутренний тип и возвращаем const-бит (в C++ `std::pair<const K,V>`/`std::span<const T>`
+    // сохраняет const при подстановке параметра).
+    if (const TypeId structural = getUnqualifiedType(type); isLowConstValueType(structural)) {
+        const TypeId substitutedInner = substituteTypeParamsImpl(ctx, byId, withoutLowConst(structural));
+        if (substitutedInner == INVALID_TYPE_ID) {
+            return INVALID_TYPE_ID;
+        }
+        return withLowConst(getUnqualifiedType(substitutedInner));
+    }
     const TypeId canonical = ctx.read.store().desugaredTypeId(type);
     // O(1) поиск по канонической идентичности параметра; квалификаторы occurrence остаются в
     // QualType и не переносятся (TypeId — identity-value).

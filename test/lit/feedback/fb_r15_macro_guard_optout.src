@@ -5,7 +5,7 @@
 #
 # Macro-isolation: по умолчанию включена (-fmacro-isolation) и обёрнута проверкой поддержки
 # компилятора (GCC/Clang/MSVC); -fno-macro-isolation отключает pragma-блоки и предупреждение.
-\std();
+\\std();
 @[include("macro_guard_fb.hpp")@]
 MY_CONST^ : Int32 := 7;
 @main(): Int32 := { return MY_CONST - 7; };

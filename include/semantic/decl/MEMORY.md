@@ -2,7 +2,7 @@
 
 > scope: include/semantic/decl
 > role: persistent-memory
-> last_reviewed: 2026-12-25
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -47,7 +47,9 @@ type-объявления разделены по зонам ответстве�
   `addMethod`, вид — параметром `what`) + `registerMemberOperator` (валидация формы `validateOperatorDecl` +
   запись оператора под системным именем; operator не адресуем значением — символ в таблицу символов не попадает) и
   `resolveBaseTypeRef` (снятие `:` + резолв + `unknown base type`);
-  record и native class используют только эти точки (правила не дублируются).
+  record и native class используют только эти точки (правила не дублируются). `validateClassBases` возвращает
+  разрешённые базы (record / нативная / исключительная) — их регистрирует `setBaseClasses` (нативный `::-`/`::=`
+  и `=`-реализация builtin; C++-иерархия исключений объявляется в `.src`).
 - **⚠ Тела-less свободный оператор над НАТИВНЫМ типом → нативный импорт:** `analyzeFuncDecl` (после
   `validateFreeOperatorOperand`) помечает его `m_bindsNativeCpp` (критерий — `freeOperatorHasNativeOperand`:
   нативный класс/шаблон среди параметров). Кодоген тогда НЕ эмитит ни реализацию, ни делегатор; нативность вызова он читает

@@ -4,9 +4,9 @@
 # Словарь (Dict/Any) под C++11: базовая реализация компилируется, линкуется и исполняется без
 # std::variant/std::any/string_view (носитель `trust::Any` использует C++11-владелец detail::AnyCell,
 # условия — ключ по `const std::string&`). Программа возвращает 0 ⇔ чтение элемента словаря верно.
-# Импортируем ТОЧНЫЕ модули (string, dict), а не `\std()`: агрегированный пакет stdlib тянет
-# базовые заголовки C++14+ (напр. `trust/tuple.hpp` через `builtin/bignum`), что выше floor c++11.
-\\builtin\string();
+# Импортируем ТОЧНЫЕ модули (string, dict), а не `\\std()`: агрегированный пакет stdlib тянет
+# базовые заголовки C++14+ (напр. `<tuple>` через `builtin/bignum`), что выше floor c++11.
+\\stdcpp\string();
 \\builtin\dict();
 @main(): Int32 := {
     d := (10, two=2, name="3",);

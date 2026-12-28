@@ -4,10 +4,10 @@
 # RUN: %run-if-full '$TD/caught > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Знаковое переполнение бросает trust::Error (std::runtime_error) и ловится
+# Знаковое переполнение бросает std::overflow_error и ловится
 # trust-блоком {| ... |}; программа продолжается.
 
-\std();
+\\std();
 @[export("chk")@]
 chk():Void := {
     a:Int32 := 2000000000;

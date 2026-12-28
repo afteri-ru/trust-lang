@@ -4,7 +4,9 @@
 #include "package/manifest.hpp"
 #include "package/package.hpp"
 #include "utils/hash.hpp"
+#include "utils/strings/strings_text.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <optional>
 #include <string>
@@ -77,8 +79,7 @@ std::filesystem::path PackageStore::ensureExtracted(const std::filesystem::path&
     return dest;
 }
 
-bool PackageStore::resolveRoot(const ModulePath& path, const std::vector<std::filesystem::path>& roots, std::filesystem::path& outRoot,
-                               std::string& outError) {
+bool PackageStore::resolveRoot(const ModulePath& path, const std::vector<std::filesystem::path>& roots, std::filesystem::path& outRoot, std::string& outError) {
     namespace fs = std::filesystem;
     const std::string& package_name = path.package;
     if (package_name.empty()) {
@@ -166,6 +167,62 @@ bool PackageStore::resolveRoot(const ModulePath& path, const std::vector<std::fi
     }
     outRoot = scope_root;
     return true;
+}
+
+std::vector<std::string> PackageStore::availablePackageNames(const std::vector<std::filesystem::path>& roots) const {
+    namespace fs = std::filesystem;
+    std::vector<std::string> names;
+    std::error_code ec;
+    for (const fs::path& root : roots) {
+        if (fs::is_directory(root, ec)) {
+            for (const fs::directory_entry& entry : fs::directory_iterator(root, ec)) {
+                if (ec) {
+                    break;
+                }
+                std::error_code type_ec;
+                if (entry.is_regular_file(type_ec) && entry.path().extension() == ".trust") {
+                    names.push_back(entry.path().stem().string());
+                } else if (entry.is_directory(type_ec) && fs::is_regular_file(entry.path() / "trust.toml", type_ec)) {
+                    names.push_back(entry.path().filename().string());
+                }
+            }
+        }
+    }
+    std::sort(names.begin(), names.end());
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+    return names;
+}
+
+std::string PackageStore::closestPackageName(std::string_view name, const std::vector<std::filesystem::path>& roots) const {
+    std::string best;
+    std::size_t best_score = 3;
+    for (const std::string& candidate : availablePackageNames(roots)) {
+        const std::string_view candidate_view(candidate);
+        std::size_t score = utils::editDistance(name, candidate_view);
+        if (candidate_view.starts_with(name) || name.starts_with(candidate_view)) {
+            score = 0;
+        }
+        if (score < best_score || (score == best_score && !candidate.empty() && (best.empty() || candidate < best))) {
+            best_score = score;
+            best = candidate;
+        }
+    }
+    return best;
+}
+
+bool PackageStore::packageHasModule(std::string_view packageName, const std::vector<std::string>& components, const std::vector<std::filesystem::path>& roots) {
+    namespace fs = std::filesystem;
+    if (packageName.empty() || components.empty()) {
+        return false;
+    }
+    const ModulePath path = ModulePath::fromComponents(std::string(packageName), components);
+    fs::path root;
+    std::string error;
+    if (!resolveRoot(path, roots, root, error)) {
+        return false;
+    }
+    std::error_code ec;
+    return fs::is_regular_file(root / (path.relative() + ".src"), ec);
 }
 
 } // namespace trust

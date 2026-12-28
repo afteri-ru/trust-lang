@@ -4,7 +4,7 @@
 
 # Вложенный VARIANT в теле класса (`:Type ::= (...):Variant;`): адресация `Class::Type`;
 # эмитится вложенным C++-типом (`struct Class { struct Type ... }`) с печатью через toString().
-\std();
+\\std();
 :Shape ::= :Class{
   :Kind ::= (Circle:Float64, Empty,):Variant;
 };

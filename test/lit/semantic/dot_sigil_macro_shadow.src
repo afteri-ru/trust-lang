@@ -3,13 +3,13 @@
 # Dot-сигил `.name` защищает имя члена/метода от макроподстановки (слитный токен
 # DOTNAME на лексическом слое): метод может совпадать с именем DSL- или
 # пользовательского макроса и объявляться/вызываться без раскрытия макроса.
-\std();
+\\std();
 
 @@ userMacro @@ ~~ @@@@;
 
 C ::= :Class {
     x : Int32 := 0;
-    .has(k: StrChar): Bool := { return k == "a"; };
+    .has(k: std::string): Bool := { return k == "a"; };
     .print(): Int32 := { return self.x; };
     .userMacro(): Int32 := { return 42; };
 };

@@ -9,7 +9,7 @@
 #   - каст `:BigInteger(<huge>)`.
 # Эмитится `trust::BigInteger("...")`; значение печатается как десятичная строка.
 
-\std();
+\\std();
 @[export("chk")@]
 chk():Void := {
     x:BigInteger := 9223372036854775808;

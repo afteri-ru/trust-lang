@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # Расширенный API :Dict из builtin/dict.src (прямые члены trust::Dict).
-\std();
+\\std();
 @main() := {
     d := (a=1, b=2,);
     e := d.empty();

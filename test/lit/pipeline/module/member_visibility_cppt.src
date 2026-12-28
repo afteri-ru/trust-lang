@@ -9,11 +9,11 @@
 # Вызов private-метода из публичного метода СВОЕГО класса разрешён.
 
 //--- main.src
-\lib(T, mk);
+\\lib(T, mk);
 @main():Int32 := { t:T := mk(); return t.pub() - 3; };
 
 //--- lib.src
-\lib;
+\\lib;
 :T ::= :Class{
     v:Int32 := 1;
     __::;

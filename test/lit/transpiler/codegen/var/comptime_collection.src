@@ -3,7 +3,7 @@
 # Кодоген compile-time коллекции: @[comptime@] (+ readOnly) на модульной переменной →
 # constexpr фиксированного массива (std::array); @[comptime@] на функции → consteval.
 
-\std();
+\\std();
 :Row ::= :Class{ a:Int32 := _; b:Int32 := _; };
 
 @[comptime@]

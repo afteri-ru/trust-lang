@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Launch-контракт диагностируется РОВНО ОДИН РАЗ (без дублирования объявление+вызов).
-\std();
+\\std();
 
 bad(p: @[reftype("shared")@] Int32): Void := { };
 

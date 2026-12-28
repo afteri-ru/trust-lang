@@ -30,8 +30,15 @@ namespace trust {
     if (sc == rc) {
         return true;
     }
-    // Record-классы: root в транзитивных базовых классах sub.
-    if (reg.store().isRecordType(rc) && reg.store().isRecordType(sc)) {
+    const TypeKind sk = getTypeKind(sc);
+    const TypeKind rk = getTypeKind(rc);
+    const Group sg = typeGroupOf(sk);
+    const Group rg = typeGroupOf(rk);
+    // Отношение по ОБЪЯВЛЕННЫМ базам: record- и нативные классы, а также builtin-исключения
+    // (C++-иерархия `std::exception`/`logic_error`/… объявлена в `.src`). Единый владелец — этот
+    // обход; для типов без объявленных баз результат false (как прежде для record-пар).
+    const auto hasDeclaredBases = [&](TypeId t, Group g) { return reg.store().isRecordType(t) || reg.store().isNativeClassType(t) || g == Group::kExceptions; };
+    if (hasDeclaredBases(sc, sg) && hasDeclaredBases(rc, rg)) {
         std::vector<TypeId> pending;
         for (const BaseClass& base : reg.store().basesOf(sc)) {
             pending.push_back(base.type);
@@ -48,10 +55,6 @@ namespace trust {
         }
         return false;
     }
-    const TypeKind sk = getTypeKind(sc);
-    const TypeKind rk = getTypeKind(rc);
-    const Group sg = typeGroupOf(sk);
-    const Group rg = typeGroupOf(rk);
     if (sg != rg) {
         // РАЗНЫЕ группы: корень — абстрактная КАТЕГОРИЙНАЯ умбрелла (`:Arithmetics`)? Тогда подтип =
         // принадлежность КАТЕГОРИИ корня — сравнение НАБОРОВ категорий (`categoryMaskOf`). Умбрелла —

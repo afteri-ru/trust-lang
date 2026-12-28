@@ -2,7 +2,7 @@
 #
 # S1: унифицируется ли `std::vector<:T>` (модель stdcpp) с builtin `Vector<T>` (один TypeId)?
 # Доступны ли `[]`/методы для обоих написаний?
-\std();
+\\std();
 \\stdcpp\vector();
 @main():Int32 := {
     a : Vector<Int32> := :Vector<Int32>();

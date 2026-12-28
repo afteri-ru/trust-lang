@@ -7,11 +7,11 @@
 # Импорт namespace-экспорта: доступ по квалифицированному имени.
 
 //--- main.src
-\lib(api);
+\\lib(api);
 @main():Int32 := { return ns::api() - 1; };
 
 //--- lib.src
-\lib;
+\\lib;
 ns:: {
     api():Int32 := { return 1; };
 };

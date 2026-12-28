@@ -1,47 +1,41 @@
 \\stdcpp\stdexcept;
 # Модуль имени C++-заголовка `<stdexcept>`: производные классы исключений `std` как НАТИВНЫЕ классы.
 # Слой stdcpp (портирование C++-кода), а НЕ внутренние target-C++-факты (`TypeCppFacts`).
-# База `std::exception` импортируется `\exceptions()` (`:Exception = %std::exception { }`, алиас `:std::exception`);
-# здесь — её производные. Иерархия времени выполнения задаётся самим `<stdexcept>`: C++
-# диспетчеризует catch по фактическому типу исключения, поэтому в многоуровневом `catch`
-# ветви разных типов упорядочиваются от производного к базовому.
+# База `std::exception` — встроенный тип из `\\stdcpp\exception()` (каноническое C++-имя; алиасы
+# `Exception`/`exception`); здесь — её производные С ОБЪЯВЛЕННОЙ C++-ИЕРАРХИЕЙ (bases →
+# `isSubtypeOf` видит `logic_error`/`runtime_error` и их потомков). C++ диспетчеризует `catch` по
+# фактическому типу исключения, поэтому в многоуровневом `catch` ветви разных типов упорядочиваются
+# от производного к базовому. `.what()` объявлен один раз в `std::exception` — производные его
+# наследуют (дублей нет).
+\\stdcpp\exception();
 
 # C++-зависимость области: `<stdexcept>` нужен ЛЮБОМУ типу `std:: { ... }`.
 @[include("<stdexcept>")@]
 std:: {
-    logic_error ::- %std::logic_error {
-        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
+    logic_error ::- %std::logic_error, :std::exception {
     };
 
-    domain_error ::- %std::domain_error {
-        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
+    domain_error ::- %std::domain_error, :std::logic_error {
     };
 
-    invalid_argument ::- %std::invalid_argument {
-        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
+    invalid_argument ::- %std::invalid_argument, :std::logic_error {
     };
 
-    length_error ::- %std::length_error {
-        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
+    length_error ::- %std::length_error, :std::logic_error {
     };
 
-    out_of_range ::- %std::out_of_range {
-        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
+    out_of_range ::- %std::out_of_range, :std::logic_error {
     };
 
-    runtime_error ::- %std::runtime_error {
-        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
+    runtime_error ::- %std::runtime_error, :std::exception {
     };
 
-    range_error ::- %std::range_error {
-        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
+    range_error ::- %std::range_error, :std::runtime_error {
     };
 
-    overflow_error ::- %std::overflow_error {
-        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
+    overflow_error ::- %std::overflow_error, :std::runtime_error {
     };
 
-    underflow_error ::- %std::underflow_error {
-        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
+    underflow_error ::- %std::underflow_error, :std::runtime_error {
     };
 };

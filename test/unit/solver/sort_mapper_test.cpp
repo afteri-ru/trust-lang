@@ -53,7 +53,7 @@ TEST_F(SortMapperTest, NonIntegerHasNoSign) {
     const solver::SortMapper sorts(run);
     EXPECT_EQ(sorts.integerSignOf(m_ctx.readTypes().getType(type::Bool)), std::nullopt);
     EXPECT_EQ(sorts.integerSignOf(m_ctx.readTypes().getType(type::Float64)), std::nullopt);
-    EXPECT_EQ(sorts.integerSignOf(m_ctx.readTypes().getType(type::StrChar)), std::nullopt);
+    EXPECT_EQ(sorts.integerSignOf(m_ctx.readTypes().getType(type::String)), std::nullopt);
 }
 
 TEST_F(SortMapperTest, UnknownTypeHasNoAnswer) {

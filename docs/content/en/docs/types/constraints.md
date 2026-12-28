@@ -81,7 +81,7 @@ A type cast is a separate set of operators that likewise use the tilde.
 
 A cast is an action (it returns a value of type `T`). The "strictness" logic of an operator matches the other operators.
 `~>` — another, but related type is allowed (inheritance), `~~>` — only exact type equality.
-A question mark after the operators (`~>?`, `~~>?`) is the safe form: it returns `Optional<T>`.
+A question mark after the operators (`~>?`, `~~>?`) is the safe form: it returns `std::optional<T>`.
 
 `x ~> :T` — a nominal cast (static or dynamic) — converts the value `x` to the type `T`.
 A statically provable case is equivalent to `static_cast<T>(x)`. Forced checking at compile time —
@@ -108,7 +108,7 @@ q := d ~~> :Derived;                    # identity → Derived (static_cast)
 p : @[reftype("ptr")@] Base := ...;     # pointer to the base
 b := p ~~> :Derived;                    # typeid-identity → Derived* (failure → original)
 a:Any := Derived();
-o : Optional<Derived> := a ~~>? :Derived;   # Optional on EXACT match
+o : std::optional<Derived> := a ~~>? :Derived;   # Optional on EXACT match
 ```
 
 ## Type constraints (bounds) {#bounds}
@@ -127,7 +127,7 @@ A bound is a set of types that is **extended** with `+` or **narrowed** with `-`
 |---|---|---|
 | `<T:Base>` | nominal | `T < :Base` — only if there is an automatic conversion (for example, for integers) |
 | `<T ~ :Base>` | nominal | **similar** to `<T:Base>`: a subtype is allowed taking the inheritance hierarchy into account |
-| `<T <~ :View>` | interface (METHODS) | duck typing: `T` has all PUBLIC **METHODS** of the pattern `View` (name + compatible signature) |
+| `<T <~ :IView>` | interface (METHODS) | duck typing: `T` has all PUBLIC **METHODS** of the pattern `IView` (name + compatible signature) |
 | `<T ~~ ( n: Int32, )>` | structural (FIELDS) | requirements on fields from a LITERAL pattern: `( n, )` — the field exists, `( n: Type, )` — a field of exact type |
 
 `~~~` (strict identity) is **not allowed** in bounds: as a parameter constraint it degenerates the parameter itself (it remains in expressions).

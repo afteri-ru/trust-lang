@@ -2,18 +2,18 @@
 # RUN: %FileCheck %s <%t.out
 #
 # ABI-гарантия экспорта строковых функций. C++-linkage (`@[export("ns::f")@]`,
-# имя с `::`) МАНГЛИТ TrustLang-тип: параметр `StrChar` эмитится как `trust::TString<char, std::allocator<char>>`
+# имя с `::`) МАНГЛИТ TrustLang-тип: параметр `std::string` эмитится как `std::basic_string<char, std::char_traits<char>, std::allocator<char>>`
 # (C++-класс строки семейства Char). Внешний C++-потребитель подключает заголовок модуля и
 # вызывает функцию по C++-ABI; `[[gnu::visibility("default")]]` публикует символ.
 # (C-linkage `extern "C"` строки не принимает — на границе C строка есть указатель+длина,
-# см. StrSpan/(ptr,len); отрицательный случай — native/string_export_c_linkage.src.)
+# см. std::string_view/(ptr,len); отрицательный случай — native/string_export_c_linkage.src.)
 #
 
-\std();
+\\std();
 @[export("ns::take_str")@]
-take_str(s: StrChar): Int64 := { return 0; };
+take_str(s: std::string): Int64 := { return 0; };
 
 @main(): Int32 := { return 0; };
 
 # CHECK: namespace ns
-# CHECK-SAME: int64_t take_str(trust::TString<char, std::allocator<char>> s)
+# CHECK-SAME: int64_t take_str(std::basic_string<char, std::char_traits<char>, std::allocator<char>> s)

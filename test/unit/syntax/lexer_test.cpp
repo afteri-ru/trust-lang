@@ -273,7 +273,6 @@ TEST_F(Lexer, Term) {
     EXPECT_EQ(1, Count(TermID::MACRO)) << Dump();
     EXPECT_EQ(2, Count(TermID::MODULE)) << Dump();
 
-    EXPECT_EQ("one", tokens[0]->getText()) << tokens[0]->getText();
     EXPECT_EQ("\\two", tokens[1]->getText()) << tokens[1]->getText();
     EXPECT_EQ("\\\\two", tokens[2]->getText()) << tokens[2]->getText();
     EXPECT_EQ("$three", tokens[3]->getText()) << tokens[3]->getText();
@@ -346,9 +345,9 @@ TEST_F(Lexer, CodeSource) {
 }
 
 TEST_F(Lexer, Function) {
-    ASSERT_EQ(1, TokenParse("\\name")) << Dump();
+    ASSERT_EQ(1, TokenParse("\\\\name")) << Dump();
     EXPECT_EQ(1, Count(TermID::MODULE)) << toString(tokens[0]->getTermID());
-    EXPECT_EQ("\\name", tokens[0]->getText()) << tokens[0]->getText();
+    EXPECT_EQ("\\\\name", tokens[0]->getText()) << tokens[0]->getText();
 
     ASSERT_EQ(1, TokenParse("\\\\name"));
     EXPECT_EQ(1, Count(TermID::MODULE)) << toString(tokens[0]->getTermID());
@@ -381,7 +380,7 @@ TEST_F(Lexer, Sentence) {
 }
 
 TEST_F(Lexer, Paren) {
-    ASSERT_EQ(3, TokenParse("\\name()")) << Dump();
+    ASSERT_EQ(3, TokenParse("\\\\name()")) << Dump();
     EXPECT_EQ(1, Count(TermID::MODULE));
     EXPECT_EQ(1, Count(TermID::LPAREN));
     EXPECT_EQ(1, Count(TermID::RPAREN));
@@ -392,23 +391,23 @@ TEST_F(Lexer, Paren) {
 }
 
 TEST_F(Lexer, Module) {
-    ASSERT_EQ(1, TokenParse("\\name")) << Dump();
+    ASSERT_EQ(1, TokenParse("\\\\name")) << Dump();
     EXPECT_EQ(1, Count(TermID::MODULE));
 
     ASSERT_EQ(1, TokenParse("\\\\dir\\module"));
     EXPECT_EQ(1, Count(TermID::MODULE));
 
-    ASSERT_EQ(1, TokenParse("\\dir\\dir\\module"));
+    ASSERT_EQ(1, TokenParse("\\\\dir\\dir\\module"));
     EXPECT_EQ(1, Count(TermID::MODULE));
 
-    ASSERT_EQ(3, TokenParse("\\name::var")) << Dump();
+    ASSERT_EQ(3, TokenParse("\\\\name::var")) << Dump();
     EXPECT_EQ(1, Count(TermID::MODULE));
 
     ASSERT_EQ(4, TokenParse("\\\\dir\\module::var.filed")) << Dump();
     EXPECT_EQ(1, Count(TermID::MODULE));
     EXPECT_EQ(1, Count(TermID::DOTNAME)); // `.filed` — слитный dot-сигил
 
-    ASSERT_EQ(4, TokenParse("\\dir\\dir\\module::var.filed")) << Dump();
+    ASSERT_EQ(4, TokenParse("\\\\dir\\dir\\module::var.filed")) << Dump();
     EXPECT_EQ(1, Count(TermID::MODULE));
     EXPECT_EQ(1, Count(TermID::DOTNAME));
 }

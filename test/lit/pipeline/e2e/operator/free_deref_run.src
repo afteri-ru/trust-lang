@@ -7,7 +7,7 @@
 # СВОБОДНАЯ форма разыменования `*x` (`_deref_`) для пользовательского типа — ранее покрыта
 # только member-формой. Единая эмиссия выбранного оператора (`emitUserOperatorCall`): free →
 # `(ns::operator*(x))` с приведением операнда ([fact.owner]/[fact.single-derivation], тот же путь, что у бинарных форм).
-\std();
+\\std();
 :It ::= :Class{ x: Int32 := _; };
 _deref_(a: It): Int32 := { return a.x; };
 @main() := {

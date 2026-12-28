@@ -7,11 +7,11 @@
 # семантика сообщает об неопределённом имени).
 
 //--- main.src
-\lib(f);
+\\lib(f);
 @main():Int32 := { return LIBVAL; };
 
 //--- lib.src
-\lib;
+\\lib;
 @@ LIBVAL @@ 7 @@@@;
 f():Int32 := { return LIBVAL; };
 

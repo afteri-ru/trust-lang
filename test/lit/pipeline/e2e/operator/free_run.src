@@ -6,7 +6,7 @@
 
 # Перегрузка СВОБОДНОГО оператора: top-level `operator==`/`operator!=` выбирается
 # анализатором для выражений `a == b` / `a != b` с пользовательским типом.
-\std();
+\\std();
 :Point ::= :Class{ x: Int32 := _; };
 _eq_(a: Point, b: Point): Bool := { return true; };
 _ne_(a: Point, b: Point): Bool := { return false; };

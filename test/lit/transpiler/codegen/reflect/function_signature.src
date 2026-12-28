@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
 # return_type_of / parameters_of: сигнатура ОБЪЯВЛЕННОЙ функции как значения :MetaInfo.
-\std();
+\\std();
 plus2(a:Int32, b:Int32):Int32 := { return a + b; };
 noop():Int32 := { return 0; };
 r := _return_type_of_(_decl_of_(plus2));

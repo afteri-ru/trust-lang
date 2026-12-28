@@ -3,11 +3,11 @@
 # @[comptime@]-СТАТИЧЕСКИЙ член класса — КОМПИЛЯЦИОННАЯ КОНСТАНТА типа (C++ `static constexpr`),
 # НЕ данные экземпляра: объявляется статическим (`@::`); доступ — `Type::name`.
 
-\std();
+\\std();
 :Config ::= :Class{
     @[comptime@] @::kVersion : Int32 := 7;
     @[comptime@] @::kFlag : Bool := true;
-    name:String := _;
+    name:std::string := _;
 };
 
 @main():Int32 := { return Config::kVersion; };

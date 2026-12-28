@@ -2,10 +2,10 @@
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # ИНТЕРФЕЙСНАЯ граница `<T <~ :IHashable>`: интерфейс-образец требует метод `hash()` — это
-# capability-член ([type-param.bound-single-clause]). ВСТРОЕННЫЕ типы (Int32/StrChar/...) предоставляют хешируемость
+# capability-член ([type-param.bound-single-clause]). ВСТРОЕННЫЕ типы (Int32/std::string/...) предоставляют хешируемость
 # intrinsic-возможностью (групповая классификация), а не методом MethodTable; пользовательский
 # тип — объявленным методом. Проверка — ранняя, в точке инстанциации (fail-closed).
-\std();
+\\std();
 
 :IHashable ::= :Class{ hash(): UInt64 := { return 0; }; };
 :Good ::= :Class{ hash(): UInt64 := { return 7; }; };

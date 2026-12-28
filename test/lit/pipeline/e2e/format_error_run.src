@@ -1,0 +1,30 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+#
+# Динамическая format-строка: ошибки формата/индекса — стандартный C++ `std::format_error`
+# (категория std::format), ловится `catch(:std::format_error)`.
+\\std();
+\\stdcpp\format();
+
+@main(): Int32 := {
+    n := 0;
+    f: std::string := "{";
+    try {
+        r := f(1);
+        n += 1;
+    } catch(:std::format_error) {
+        n += 10;
+    };
+    g: std::string := "{5}";
+    try {
+        r := g(1);
+        n += 1;
+    } catch(:std::format_error) {
+        n += 100;
+    };
+    @print("n={}\\n", n);
+    return 0;
+};
+
+# GEN: catch (std::format_error&
+# CHECK: n=110

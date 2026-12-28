@@ -1,0 +1,50 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out23.o > $TD/c23.log 2>&1'
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -c %s -o $TD/out11.o > $TD/c11.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/bs.exe %s && $TD/bs.exe'
+#
+# `std::bitset<N>` (C++98/11+, полный C++ ABI): model stdcpp/bitset.src (`%std::bitset<N>`, value-NTTP).
+\\std();
+\\stdcpp\bitset();
+\\stdcpp\stdexcept();
+
+check(): Int32 := {
+    b : std::bitset<8> := :std::bitset<8>(5);
+    if (b.size() != 8) { return 1; };
+    if (b.count() != 2) { return 2; };
+    if (!b.test(0)) { return 3; };
+    if (b.test(1)) { return 4; };
+    if (!b.any()) { return 5; };
+    if (b.none()) { return 6; };
+    if (b.all()) { return 7; };
+    b.set(1);
+    if (b.count() != 3) { return 8; };
+    b.reset(0);
+    if (b.test(0)) { return 9; };
+    b.flip(2);
+    if (b.test(2)) { return 10; };
+    b.set();
+    if (b.count() != 8) { return 11; };
+    b.reset();
+    if (b.any()) { return 12; };
+    c : std::bitset<8> := :std::bitset<8>(5);
+    d : std::bitset<8> := :std::bitset<8>(3);
+    c2 : std::bitset<8> := :std::bitset<8>(5);
+    if (c != c2) { return 16; };
+    if (c == d) { return 17; };
+    if (c.to_ullong() == d.to_ullong()) { return 13; };
+    s : std::string := d.to_string();
+    if (s.size() != 8) { return 14; };
+    if (d[0] != true) { return 15; };
+    return 0;
+};
+
+@main(): Int32 := { return check(); };
+
+# CHECK: #include <bitset>
+# CHECK: std::bitset<8> b = trust::checked_cast<std::bitset<8>>(5,
+# CHECK: (b).size()
+# CHECK: (b).count()
+# CHECK: (b).test(
+# CHECK: static_cast<std::bitset<8>&>(c) != static_cast<std::bitset<8>&>(c2)
+# CHECK: static_cast<std::bitset<8>&>(c) == static_cast<std::bitset<8>&>(d)

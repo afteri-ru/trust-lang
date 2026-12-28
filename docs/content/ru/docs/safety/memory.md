@@ -120,17 +120,17 @@ with(p = *r1, q = *r2) {  # групповой захват ссылок
 Повторный захват одного объекта в одном выражении (`*a + *a`) — предупреждение `-Wdouble-capture`
 (для синхронизированных ссылок это самоблокировка).
 
-**Сброс `= _`:** `Optional<T>` → `std::nullopt`; `weak`/`shared`/`unique` → `reset()` (пустая
+**Сброс `= _`:** `std::optional<T>` → `std::nullopt`; `weak`/`shared`/`unique` → `reset()` (пустая
 валидная ссылка); `dependent`-view → снятие представления; value-типы — возврат в
 неинициализированное состояние (чтение до записи — ошибка). Объявление `x : shared<T> := _`
-(аналогично `weak`/`unique`/`Optional<T>`) создаёт пустую валидную ссылку. Запись в проекцию
+(аналогично `weak`/`unique`/`std::optional<T>`) создаёт пустую валидную ссылку. Запись в проекцию
 (`(*p).weak_field = _`, `p.field = _`) не меняет инициализированность корня `p`.
 
 **Самоадресация (`shared_from_this()`/`weak_from_this()`).** Класс с `@[enable_shared_from_this@]`
 наследует `std::enable_shared_from_this<C>`; в его методах доступны `shared_from_this(): shared<C>` и
 `weak_from_this(): weak<C>` (control block привязывается при создании объекта через `shared`; для
 синхронизированных `AccessShared` control block не привязывается — `shared_from_this()` бросает
-`trust::Error`; вызов вне помеченного класса/метода — ошибка компиляции). В `@[const@]`-методе
+`std::bad_weak_ptr`; вызов вне помеченного класса/метода — ошибка компиляции). В `@[const@]`-методе
 результат — `shared<const C>`/`weak<const C>` (как C++ const-перегрузки `std::enable_shared_from_this`):
 объявите возврат с pointee-const (`@[reftype("shared")@] C^`) или снимите `@[const@]` с метода;
 возврат такого значения как `shared<C>` — семантическая ошибка (снятие pointee-const запрещено).

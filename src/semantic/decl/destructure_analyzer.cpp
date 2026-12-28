@@ -120,18 +120,16 @@ void DestructureAnalyzer::analyzeDestructure(DestructureDecl& node) {
     if (size >= 0) {
         if (hasRest) {
             if (static_cast<int64_t>(elementTargets) > size) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructuring, node.m_source->range(), elementTargets,
-                                           size);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructuring, node.m_source->range(), elementTargets, size);
                 return;
             }
         } else if (static_cast<int64_t>(elementTargets) != size) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructuringArityMismatch, node.m_source->range(),
-                                       elementTargets, size);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructuringArityMismatch, node.m_source->range(), elementTargets, size);
             return;
         }
     }
     // Типизация целей: per-element (как в кортеже) - каждая цель получает runtime-тип своего
-    // элемента (Int8..Int64 → Int64, Float → Double, Bool, StrChar...). ВНУТРИ ЦИКЛА тип расширяется
+    // элемента (Int8..Int64 → Int64, Float → Double, Bool, std::string...). ВНУТРИ ЦИКЛА тип расширяется
     // до МАКСИМАЛЬНОГО среди элементов (Bool/Int8 → Integer, float → Double) - элемент перечитывается
     // и может меняться; Any - только если тип не выводим (внешний источник / несовместимые категории).
     node.m_inLoop = m_actx.namespaces().isInLoop();
@@ -189,8 +187,7 @@ void DestructureAnalyzer::analyzeDestructure(DestructureDecl& node) {
                 // Шаг 2: аннотация типа на rest-цели запрещена - кодген фиксирует rest как Dict и
                 // аннотацию молча игнорировал бы. Явная диагностика вместо тихого игнора.
                 if (target.typeNode) {
-                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeAnnotation, t->range(),
-                                               requiredText(*t));
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeAnnotation, t->range(), requiredText(*t));
                     continue;
                 }
             }
@@ -270,8 +267,7 @@ void DestructureAnalyzer::analyzeDestructureTuple(DestructureDecl& node, TypeId 
             // Шаг 2: аннотация типа на rest-цели запрещена - тип rest выводится из оставшихся
             // элементов кортежа. Явная диагностика вместо тихого игнора.
             if (target.typeNode) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeAnnotation, t->range(),
-                                           requiredText(*t));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeAnnotation, t->range(), requiredText(*t));
                 continue;
             }
             std::vector<std::pair<std::string, QualType>> tail;
@@ -320,8 +316,7 @@ bool DestructureAnalyzer::restTargetNameAllowed(IdentName& t, bool isSpreadDict,
     if (isSpreadDict) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRestTarget, t.range(), name);
     } else {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTupleRest, t.range(),
-                                   name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTupleRest, t.range(), name);
     }
     return false;
 }

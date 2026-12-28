@@ -4,7 +4,7 @@
 #
 # Языковой shared_from_this/weak_from_this: класс с `@[enable_shared_from_this@]` наследует
 # std::enable_shared_from_this<C>; методы возвращают владеющую/слабую ссылку на себя.
-\std();
+\\std();
 
 @[enable_shared_from_this@]
 Node ::= :Class {

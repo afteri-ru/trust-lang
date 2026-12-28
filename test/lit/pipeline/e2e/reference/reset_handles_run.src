@@ -6,7 +6,7 @@
 
 # [reference.operation-contract]: сброс `= _` handle-видов (shared/weak/unique) освобождает владение (`.reset()`);
 # shared сбрасывается, weak/has_value отражают истечение; unique move-only также сбрасывается.
-\std();
+\\std();
 @main():Int32 := {
     s : @[reftype("shared")@] Int32 := 5;
     w : @[reftype("weak")@] Int32 := &? s;

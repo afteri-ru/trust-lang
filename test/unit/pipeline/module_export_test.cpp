@@ -93,7 +93,7 @@ TEST(ModuleExportTest, ImportMasksNormalizedKeyIsOrderInsensitive) {
 TEST(ModuleExportTest, ImportMasksParsedOncePerImportSite) {
     // Сайт импорта хранит только разобранный набор масок: `utils::ImportMasks` - единственный
     // парсер, поэтому потребители (импорт-экспорт, семантика) не разбирают строку повторно.
-    ModuleNode site(ModuleIndex{0}, std::string("\\mod"));
+    ModuleNode site(ModuleIndex{0}, std::string("\\\\mod"));
     site.setImportMasks("func, ns::x");
     const std::vector<std::string> patterns = site.importMaskSet().patterns();
     ASSERT_EQ(patterns.size(), 2u);
@@ -104,7 +104,7 @@ TEST(ModuleExportTest, ImportMasksParsedOncePerImportSite) {
 
 TEST(ModuleExportTest, PartSharesModuleBodyWithoutCopy) {
     // Тело модуля разделяется: часть держит тот же вектор узлов, что и владелец (копий списка нет).
-    ModuleNode node(ModuleIndex{0}, std::string("\\mod"));
+    ModuleNode node(ModuleIndex{0}, std::string("\\\\mod"));
     auto first = std::make_shared<Sequence>(ParserToken::Kind::sequence);
     auto second = std::make_shared<Sequence>(ParserToken::Kind::sequence);
     auto body = std::make_shared<std::vector<AstNodePtr>>();
@@ -125,7 +125,7 @@ TEST(ModuleExportTest, ScanSeparatesInterfaceEntriesByOrigin) {
     // ОДИН обход тела: происхождение записи (top-level узел) отделяет объявления блока интерфейса
     // от остального тела — второй обход дерева для ownExports не нужен.
     auto iface_fn = std::make_shared<FuncDecl>(std::string("iface_fn"));
-    auto block = std::make_shared<ScopeBlock>(std::string("\\facade"));
+    auto block = std::make_shared<ScopeBlock>(std::string("\\\\facade"));
     block->setModuleInterface();
     block->m_body.push_back(iface_fn);
     auto body_fn = std::make_shared<FuncDecl>(std::string("body_fn"));
@@ -158,7 +158,7 @@ TEST(ModuleExportTest, InterfaceNamespaceAliasIsNotExportable) {
     auto alias = std::make_shared<FuncDecl>(std::string("a"));
     alias->setAlias(AliasKind::Namespace, target, {});
 
-    auto block = std::make_shared<ScopeBlock>(std::string("\\facade"));
+    auto block = std::make_shared<ScopeBlock>(std::string("\\\\facade"));
     block->setModuleInterface();
     block->m_body.push_back(alias);
     const ModuleBodyScan scan = scanModuleBody({block});
@@ -178,8 +178,8 @@ class ModuleExportIntegrationTest : public ::testing::Test {
     }
 
     std::vector<AstNodePtr> collect(const char* src, const char* masks) {
-        MapperFile modSrc = m_ctx->source().addSource("\\mod", src);
-        ModuleIndex idx = m_loader->parseSourceModule("\\mod", modSrc);
+        MapperFile modSrc = m_ctx->source().addSource("\\\\mod", src);
+        ModuleIndex idx = m_loader->parseSourceModule("\\\\mod", modSrc);
         return filterExportEntries(scanModuleBody(m_loader->bodyAst(idx)).entries, utils::ImportMasks::parse(masks));
     }
 
@@ -208,8 +208,8 @@ TEST_F(ModuleExportIntegrationTest, FilterWildcard) {
 }
 
 TEST_F(ModuleExportIntegrationTest, FilterEntriesWithParsedMasks) {
-    MapperFile modSrc = m_ctx->source().addSource("\\mod", "x:Int32 := 1;\nfunc():Int32 := { 1 };\n");
-    const ModuleIndex idx = m_loader->parseSourceModule("\\mod", modSrc);
+    MapperFile modSrc = m_ctx->source().addSource("\\\\mod", "x:Int32 := 1;\nfunc():Int32 := { 1 };\n");
+    const ModuleIndex idx = m_loader->parseSourceModule("\\\\mod", modSrc);
     const auto entries = scanModuleBody(m_loader->bodyAst(idx)).entries;
     std::vector<std::string> unmatched;
     const auto filtered = filterExportEntries(entries, utils::ImportMasks::parse("func, nope"), &unmatched);

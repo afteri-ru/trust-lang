@@ -23,7 +23,7 @@
 #pragma once
 
 #include <stdexcept>
-#include "trust/tuple.hpp"
+#include <tuple>
 
 #include <cmath>
 #include <cstddef>
@@ -97,7 +97,7 @@ class Range {
     , m_stop(std::move(stop))
     , m_step(std::move(step)) {
         if (detail::rangeEqual(m_step, T(0))) {
-            throw std::runtime_error("trust::Range: step must not be zero");
+            throw std::invalid_argument("trust::Range: step must not be zero");
         }
     }
 
@@ -141,7 +141,7 @@ class Range {
     /// Элемент по индексу (0-базовый; вне [0, count) - std::out_of_range).
     [[nodiscard]] T at(std::size_t index) const {
         if (index >= count()) {
-            throw std::runtime_error("trust::Range::at: index out of range");
+            throw std::out_of_range("trust::Range::at: index out of range");
         }
         return element_(index);
     }
@@ -342,7 +342,7 @@ class Range {
         const trust::BigInteger span = forward ? (m_stop - m_start) : (m_start - m_stop);
         const trust::BigInteger magnitude = forward ? m_step : (zero - m_step);
         const auto qr = span.divmod(magnitude);
-        const trust::BigInteger count = trust::get<1>(qr) == zero ? trust::get<0>(qr) : trust::get<0>(qr) + trust::BigInteger(1);
+        const trust::BigInteger count = std::get<1>(qr) == zero ? std::get<0>(qr) : std::get<0>(qr) + trust::BigInteger(1);
         return static_cast<std::size_t>(count.GetAsInteger());
     }
     [[nodiscard]] bool bigContains_(const T& v) const {
@@ -355,7 +355,7 @@ class Range {
         } else if (v > m_start || v <= m_stop) {
             return false;
         }
-        return trust::get<1>((v - m_start).divmod(m_step)) == zero;
+        return std::get<1>((v - m_start).divmod(m_step)) == zero;
     }
     /// Элемент T → trust::Any с естественным TypeKind (для toDict).
     static Any rangeAny_(const T& v) {

@@ -655,7 +655,7 @@ void ExprEmitter::visit_SafeField(const Binary& n) {
         FAULT("unable to generate C++ type for '?.' field access");
         return;
     }
-    m_driver.m_includes.recordRequiredInclude("#include <optional>");
+    m_driver.m_includes.recordUsedType(optionalBuiltinType(m_ectx.m_services.readTypes()));
     const std::string fname = cppName(m_ectx.m_services.readTypes(), requiredText(*n.m_right), CppEntityKind::kField);
     emitSingleEval(n.m_left.get(), "__sf", *optCpp,
                    [&] { m_ectx.append("if (!__sf.has_value()) return " + *optCpp + "(); return " + *optCpp + "((*__sf)." + fname + ");"); });
@@ -682,7 +682,7 @@ void ExprEmitter::emitRuntimeDispatch(const Binary& n, const CallExpr& call) {
     } else {
         FAULT("runtime dispatch plan has an unsupported kind");
     }
-    m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+    m_driver.m_includes.recordRequiredInclude("#include <stdexcept>");
 
     emitSingleEval(n.m_left.get(), "__td", retCpp, [&] {
         const auto emitFreeCallee = [&](const RuntimeDispatchAlternative& alt) {
@@ -750,14 +750,14 @@ void ExprEmitter::emitRuntimeDispatch(const Binary& n, const CallExpr& call) {
                 m_ectx.append("case " + std::to_string(alt.alternativeIndex) + ": ");
                 emitBranch(alt, [&] { m_ectx.append("std::get<" + std::to_string(alt.alternativeIndex) + ">(__td.value)"); });
             }
-            m_ectx.append("default: throw ::trust::Error(\"runtime dispatch: unreachable variant alternative\"); }");
+            m_ectx.append("default: throw ::std::logic_error(\"runtime dispatch: unreachable variant alternative\"); }");
         } else if (plan.kind == RuntimeDispatchKind::kTypeSet) {
             m_ectx.append("switch (__td.index()) { ");
             for (const RuntimeDispatchAlternative& alt : plan.alternatives) {
                 m_ectx.append("case " + std::to_string(alt.alternativeIndex) + ": ");
                 emitBranch(alt, [&] { m_ectx.append("std::get<" + std::to_string(alt.alternativeIndex) + ">(__td)"); });
             }
-            m_ectx.append("default: throw ::trust::Error(\"runtime dispatch: unreachable type-set alternative\"); }");
+            m_ectx.append("default: throw ::std::logic_error(\"runtime dispatch: unreachable type-set alternative\"); }");
         } else {
             FAULT("runtime dispatch plan has an unsupported kind");
         }

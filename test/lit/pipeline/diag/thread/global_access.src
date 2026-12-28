@@ -2,7 +2,7 @@
 #
 # Доступ тела потока к ВНЕШНЕЙ переменной без маркера thread-safety — ошибка (Error);
 # thread-safe shared / @[thread_safe@] / @[const@] — можно.
-\std();
+\\std();
 
 counter : Int32 := 0;
 safe : @[reftype("shared", AccessMutex)@] Int32 := 0;

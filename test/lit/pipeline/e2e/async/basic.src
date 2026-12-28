@@ -9,7 +9,7 @@
 # `AsyncPool` maps to trust::AsyncPool; its executor engine is compiled into trust-runtime
 # (std::execution/stdexec), so the build links -ltrust-runtime and -lpthread ON-USE.
 
-\std();
+\\std();
 @main():Int32 := {
     pool : AsyncPool := AsyncPool(2);
     return 0;

@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Generic-операторы с СОБСТВЕННЫМИ типовыми параметрами: C++-шаблон + requires из границы.
-\std();
+\\std();
 :Point ::= :Class{ x: Int32 := _; };
 <T:Point> _eq_(a: T, b: T): Bool := { return a.x == b.x; };
 @main() := {

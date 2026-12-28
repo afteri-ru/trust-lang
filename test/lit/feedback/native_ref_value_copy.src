@@ -4,10 +4,10 @@
 # Обратная связь (порт LibSass): копия значения из НАТИВНОЙ ссылки `ref` (`@[reftype("ref")@]`,
 # C++ `const T&`) в value-переменную — штатная операция (C++ `T x = ref`), основной приём переноса
 # сигнатур `const sass::string&`. Копия разрешена (для нативных `ref`/`dependent`).
-\std();
+\\std();
 @[export("legacy::copy_via_ref")@]
-copyViaRef(name: @[reftype("ref")@] StrChar^): StrChar := {
-    r : StrChar := name;
+copyViaRef(name: @[reftype("ref")@] std::string^): std::string := {
+    r : std::string := name;
     return r;
 };
 @main(): Int32 := { return 0; };

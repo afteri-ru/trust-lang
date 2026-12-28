@@ -2,7 +2,7 @@
 #
 # Полнота type-match: закрытая иерархия — перечисление непокрытых типов; открытые/стёртые/
 # интерфейсные источники и перечислимые варианты — требование default/:Any (fail-closed).
-\std();
+\\std();
 
 :Base ::= :Class{ @[virtual@] f():Int32 := { return 1; }; };
 :Derived ::= :Base{ };
@@ -35,8 +35,8 @@ Shape ::= (Circle:Float64, Rect:Float64,):Variant;
         [ :ReqS ] --> { @print("{}\n", 1); };
     };
 
-    # type-set value: alternative StrChar is not covered
-    v: (:Int8 + :StrChar) := :Int8(1);
+    # type-set value: alternative std::string is not covered
+    v: (:Int8 + :std::string) := :Int8(1);
     [ v ] ~ {
         [ :Int8 ] --> { @print("{}\n", 1); };
     };
@@ -52,5 +52,5 @@ Shape ::= (Circle:Float64, Rect:Float64,):Variant;
 # CHECK: error: match on 'Base' with operator '~' is not exhaustive: type(s) Base are possible dynamic types and are not covered
 # CHECK: error: match on 'Any' with operator '~' is not exhaustive: the scrutinee is type-erased ':Any'
 # CHECK: error: match on 'Any' with operator '<~' is not exhaustive: a structural/interface check has no enumerable set of matching types
-# CHECK: alternative(s) StrChar are not covered
+# CHECK: alternative(s) std::string are not covered
 # CHECK: error: match on 'Shape' with operator '~' is not exhaustive: alternative(s) Rect are not covered

@@ -8,6 +8,7 @@
 #include "semantic/analysis_api.hpp"
 #include "session/context.hpp"
 #include "target/target.hpp"
+#include "target/cpp_standard.hpp"
 #include "types/registry/builtin_callables.hpp"
 #include "types/type_read.hpp"
 #include "types/type_system.hpp"
@@ -115,8 +116,17 @@ void Pipeline::seedIntrinsicCppFacts() {
         m_target->declCppFacts().setCppName(builtinTensorMethodDeclId(name), std::string(name));
     }
     // Обычная целевая функция `std::format` (выбирается формат-вызовом как обычный callee).
-    m_target->declCppFacts().setCppName(builtinStdFormatDeclId(), "std::format");
-    m_target->declCppFacts().setRequiredIncludes(builtinStdFormatDeclId(), {"#include <format>"});
+    // Под C++11..17 `std::format` отсутствует — то же синтетическое объявление связывается с
+    // trust-реализацией `trust::format` (companion-заголовок), поэтому имя/include выбираются
+    // по целевому стандарту ([target.facts-owner]).
+    const std::optional<CppStandard> targetStd = m_target->cppStandardLevel();
+    if (targetStd.has_value() && cppStandardAtLeast(*targetStd, CppStandard::Cpp20)) {
+        m_target->declCppFacts().setCppName(builtinStdFormatDeclId(), "std::format");
+        m_target->declCppFacts().setRequiredIncludes(builtinStdFormatDeclId(), {"#include <format>"});
+    } else {
+        m_target->declCppFacts().setCppName(builtinStdFormatDeclId(), "trust::format");
+        m_target->declCppFacts().setRequiredIncludes(builtinStdFormatDeclId(), {"#include \"stdlib/builtin/format.hpp\""});
+    }
 }
 
 Pipeline::~Pipeline() = default;

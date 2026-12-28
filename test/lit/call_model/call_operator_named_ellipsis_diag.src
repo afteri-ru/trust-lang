@@ -2,7 +2,7 @@
 #
 # [ice.only-unreachable]/[call.single-resolver] (call-model): именованный аргумент в call-operator `()` с многоточием — форменная
 # диагностика (та же политика, что у метода/свободной функции), а не тихая позиционная привязка.
-\std();
+\\std();
 C ::= :Class{
     _call_(a: Int32): Int32 := { return a; };
 };

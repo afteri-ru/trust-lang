@@ -4,13 +4,14 @@
 # RUN: %run-if-full '$TD/through_functions > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Сквозной бросок исключения: неименованный `%| :Error(...) |%` в Level2 бросает исключение,
+# Сквозной бросок исключения: неименованный `%| std::runtime_error(...) |%` в Level2 бросает исключение,
 # оно пробрасывается через Level1 (нет перехватчика) и ловится блоком {| ... |} в Test.
 # Значение перехваченного исхода на текущем этапе поглощается; выполнение продолжается.
 
-\std();
+\\stdcpp\stdexcept();
+\\std();
 Level2():Void := {
-    %| :Error("from-L2") |%;
+    %| std::runtime_error("from-L2") |%;
 };
 Level1():Void := {
     Level2();

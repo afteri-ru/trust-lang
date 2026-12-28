@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Имя атрибута — строковый ЛИТЕРАЛ (не произвольное значение): значение вычисляется на компиляции.
-\std();
+\\std();
 @[dependent@]
 Widget ::= :Class{
   id:Int32 := _;

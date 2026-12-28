@@ -3,7 +3,7 @@
 
 # End-to-end: вывод тензора ЦЕЛИКОМ в консоль (std::formatter<trust::Tensor<Elem>>): форма + данные.
 
-\std();
+\\std();
 
 m :Float32[2,3] := [1,2,3, 4,5,6,];
 @print("{}\n", m);

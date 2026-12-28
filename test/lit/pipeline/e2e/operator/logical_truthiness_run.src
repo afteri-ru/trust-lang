@@ -3,16 +3,16 @@
 # RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
 # RUN: %run-if-full '$TD/prog > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
-# `!x` — логическое приведение к Bool: число — «не ноль», строка — непустота, Optional — наличие,
+# `!x` — логическое приведение к Bool: число — «не ноль», строка — непустота, std::optional — наличие,
 # `:Any` — runtime; `!!x` — само логическое значение.
-\std();
+\\std();
 @main():Int32 := {
     n0 := !0;
     n5 := !5;
     nn := !!5;
     s0 := !"";
     s1 := !"x";
-    o1 : Optional<Int32> := 9;
+    o1 : std::optional<Int32> := 9;
     d1 := !o1;
     dd1 := !!o1;
     a0 :Any := 0;

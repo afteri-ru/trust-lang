@@ -71,14 +71,16 @@ dynamic cast '~~>' (silence with -Wslicing=ignore)",                            
     M(UnhandledAttr, "unhandled-attr", Warning,                                                                                                                \
       "Attribute is not handled by the analyzer or the C++ code generator (severity; silence with -Wunhandled-attr=ignore)", WG_None)                          \
     M(ThrowNotException, "throw-not-exception", Error,                                                                                                         \
-      "Thrown value type is not an exception (a subtype of ':Error'/':std::exception'); the operator '%| x |%' does not wrap values automatically — "          \
-      "make the thrown type inherit ':Error'/':std::exception' (severity; silence with -Wthrow-not-exception=ignore)",                                         \
+      "Thrown value type is not an exception (a subtype of ':std::exception'); the operator '%| x |%' does not wrap values automatically — "                   \
+      "make the thrown type inherit ':std::exception' (severity; silence with -Wthrow-not-exception=ignore)",                                                  \
       WG_None)                                                                                                                                                 \
     M(EmptyThrow, "empty-throw", Error,                                                                                                                        \
       "Empty unnamed transfer carries no value; use '%|%' to rethrow the caught exception or provide an exception value (silence with -Wempty-throw=ignore)",  \
       WG_None)                                                                                                                                                 \
     M(UncheckedPtrIndex, "unchecked-ptr-index", Warning,                                                                                                       \
-      "Indexing a raw pointer ('ptr<...>') is not bounds-checked; use a span (StrSpan/ByteSpan::sub) or mark the access '@[inbounds@]' (silence with "         \
+      "Indexing a raw pointer ('ptr<...>') is not bounds-checked; use a span (std::string_view/std::span::subspan) or mark the access '@[inbounds@]' "         \
+      "(silence "                                                                                                                                              \
+      "with "                                                                                                                                                  \
       "-Wunchecked-ptr-index=ignore)",                                                                                                                         \
       WG_None)                                                                                                                                                 \
     M(FloatIndex, "float-index", Warning, "Container index is a floating-point value; indices must be integers (silence with -Wfloat-index=ignore)", WG_None)  \
@@ -213,7 +215,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticFree, 12004, "a free operator must be declared at module scope")                                                                                 \
     M(SemanticGeneric, 12005, "a generic lambda with captures is not supported")                                                                               \
     M(SemanticRational, 12006, "a rational literal 'num\\den' must be typed 'Rational' (found '{}')")                                                          \
-    M(SemanticSlice, 12007, "a slice step is not supported for Array/Str views; use a contiguous `a[i..j]`")                                                   \
+    M(SemanticSlice, 12007, "a slice step is not supported for Array/string views; use a contiguous `a[i..j]`")                                                \
     M(SemanticStructural, 12008, "a structural bound pattern must declare at least one field")                                                                 \
     M(SemanticStructuralBranch, 12009, "a structural branch '<~' is not allowed in this position (it expresses a bound/interface, not a value type)")          \
     M(SemanticType, 12010, "a type parameter pack cannot be used as an array element type")                                                                    \
@@ -322,7 +324,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticCannotMix, 12095, "cannot mix BigInteger/Rational with a floating-point number without an explicit cast")                                        \
     M(SemanticCannotMixNative, 12096, "cannot mix native and smart references: cannot assign '{}' to '{}'")                                                    \
     M(SemanticCannotMove, 12097, "cannot move/swap pinned object '{}': its address is part of its identity")                                                   \
-    M(SemanticCannotResolve, 12098, "cannot resolve the character type argument of ':Str<...>'")                                                               \
+    M(SemanticCannotResolve, 12098, "cannot resolve the character type argument of ':std::basic_string<...>'")                                                 \
     M(SemanticCannotStore, 12099,                                                                                                                              \
       "cannot store a native reference into variable '{}' defined in an outer scope; native references may only be stored into a new local variable of the "   \
       "current scope")                                                                                                                                         \
@@ -448,7 +450,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticFunctionalSignature, 12197, "functional signature mismatch: cannot assign '{}' to '{}'")                                                         \
     M(SemanticHolds, 12200, "{} holds an owning 'unique' reference to incomplete type '{}': the full definition is required")                                  \
     M(SemanticImplementation, 12201, "implementation member of built-in type '{}' must be a method")                                                           \
-    M(SemanticImplementationOf, 12202, "implementation of built-in type '{}' is not defined; load the standard library (`\\std();`)")                          \
+    M(SemanticImplementationOf, 12202, "implementation of built-in type '{}' is not defined; load the standard library (`\\\\std();`)")                        \
     M(SemanticImplementationOfBuilt, 12203, "implementation of built-in type '{}' must have a native C++ name")                                                \
     M(SemanticImplementationOfMethod, 12204, "implementation of method '{}' does not match its interface signature in built-in type '{}'")                     \
     M(SemanticImplementationOfMethodHas, 12205, "implementation of method '{}' has wrong constness vs the interface in built-in type '{}'")                    \
@@ -613,7 +615,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticShortReferenceMarkers, 12339,                                                                                                                    \
       "short reference markers are only allowed in local scope; use the explicit attribute @[reftype(\"...\")@] on the module API (&* -> \"shared\", &! -> "   \
       "\"unique\", &? -> \"weak\")")                                                                                                                           \
-    M(SemanticSliceViews, 12340, "slice views are unavailable: the 'SeqView' built-in is not registered (load the standard library)")                          \
+    M(SemanticSliceViews, 12340, "slice views are unavailable: the 'std::span' built-in is not registered (load the standard library)")                        \
     M(SemanticSpread, 12341, "spread append '[]= ...' is only supported for a dictionary container")                                                           \
     M(SemanticSpreadDestructuring, 12342, "spread destructuring source must be a dictionary (Dict), got a non-collection type")                                \
     M(SemanticStack, 12343, "@[stack_check({})@]: argument must be a non-negative integer (stack size in bytes)")                                              \
@@ -879,7 +881,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticCppAttrsOnNativeClass, 12571, "C++ attributes cannot be applied to native class '{}': no C++ declaration is generated for it")                   \
     M(SemanticComptimeStringConst, 12572,                                                                                                                      \
       "'@[comptime@]' is not applicable to string constant '{}': the owning string type is not constexpr-constructible; use a non-owning view `@[comptime@] "  \
-      "{} : StrSpan := \"...\"` (or expose it via an exported function)")                                                                                      \
+      "{} : std::string_view := \"...\"` (or expose it via an exported function)")                                                                             \
     M(SemanticVariadicOperator, 12573, "operator '{}' with a variadic '...' parameter cannot be represented as a C++ operator")                                \
     M(SemanticAppendUnsupported, 12574, "append '[]=' is not supported for container type '{}'")                                                               \
     M(SemanticNativeOperatorNoInfix, 12575, "native operator '{}' has no C++ infix form; bind the member to a free function with ':= %fn'")                    \
@@ -889,7 +891,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
       "constructor), or annotate the target with an explicit type")                                                                                            \
     M(SemanticNativeTemplateCtorInstance, 12578, "constructor of native template '{}' must produce a native template instance, got '{}'")                      \
     M(SemanticAssertCondition, 12579, "assert/verify requires a condition argument")                                                                           \
-    M(SemanticAssertMessageLiteral, 12580, "assert/verify message must be a narrow (StrChar) or wide (StrWChar) string literal")                               \
+    M(SemanticAssertMessageLiteral, 12580, "assert/verify message must be a narrow (std::string) or wide (std::wstring) string literal")                       \
     M(SemanticAssertFormatLiteral, 12581, "assert/verify format message must be a double-quoted string literal")                                               \
     M(SemanticTCharProvider, 12582, "TChar must be implemented as wchar_t, char16_t or char32_t (found '{}')")                                                 \
     M(SemanticAwaitOperand, 12583, "coroutine await has no operand")                                                                                           \
@@ -908,8 +910,6 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticSharedFromThisCall, 12609, "{}() takes no arguments")                                                                                            \
     M(SemanticSharedFromThisOnly, 12610, "{}() is available only inside a method of a class marked with '@[enable_shared_from_this@]'")                        \
     M(SemanticEnableSharedFromThisStruct, 12611, "'@[enable_shared_from_this@]' applies only to a complete ':Class' definition")                               \
-    M(SemanticStringConversion, 12612,                                                                                                                         \
-      "cannot pass 'StrChar' (trust::TString<char>) to native constructor '{}': 'StrChar' is not std::string; convert explicitly via ':std::string(s)'")       \
     M(SemanticWeakFromShared, 12613, "cannot implicitly convert shared '{}' to weak; create a weak reference explicitly with '&?' (e.g. 'w = &? x')")          \
     M(SemanticWeakRequiresShared, 12616, "weak reference requires a shared operand; got '{}'")                                                                 \
     M(SemanticPromoteRequiresUnique, 12638, "ownership promotion 'to_shared' requires a unique operand; got '{}'")                                             \
@@ -961,7 +961,7 @@ TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
     M(SemanticFinalMethod, 12656, "method '{}' marked '@[final@]' must be virtual ('@[virtual@]'/'@[override@]') or override a virtual base method")           \
     M(SemanticMethodIsFinal, 12657, "method '{}' overrides final method '{}' of base class '{}'")                                                              \
     M(SemanticBaseIsFinal, 12658, "cannot inherit from final class '{}'")                                                                                      \
-    M(SemanticDotOperatorName, 12659, "operator '.' must be declared as '_dot_(name: StrChar): T' (the parameter must be StrChar)")                            \
+    M(SemanticDotOperatorName, 12659, "operator '.' must be declared as '_dot_(name: std::string): T' (the parameter must be std::string)")                    \
     M(SemanticDotOperatorResult, 12660, "operator '.' of '{}' must return a concrete value type (not Void/unknown) for member '{}'")                           \
     M(SemanticDotOperatorNotCallable, 12661, "operator '.' of '{}' returned type '{}' for member '{}', which is not callable")                                 \
     M(SemanticExtensionConflictArgs, 12663, "free extension '{}' cannot be called with this receiver and arguments")                                           \

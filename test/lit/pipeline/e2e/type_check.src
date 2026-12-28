@@ -15,7 +15,7 @@
 #   h - `~~~ :Dog`: ровно поля Dog (age + breed);
 #   i - `~~~ :Animal`: у Dog лишнее поле breed -> false.
 
-\std();
+\\std();
 :Animal ::= :Class{
   age:Int32 := _;
 };

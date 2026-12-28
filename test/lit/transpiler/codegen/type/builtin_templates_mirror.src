@@ -3,7 +3,7 @@
 # Единое зеркалирование нативных C++-шаблонов — как у строк: `std::vector`/`vector` — алиасы builtin
 # `:Vector`, `std::pair`/`pair` — алиасы `:std::pair` (`.src`, [naming.generic-vs-concrete]). Все написания дают ОДНУ identity,
 # интерфейс и эмиссия — единый шаблонный путь.
-\std();
+\\std();
 \\stdcpp\vector();
 \\stdcpp\utility();
 

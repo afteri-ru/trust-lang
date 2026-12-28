@@ -8,8 +8,8 @@
 # Программа собирается и запускается: значения реально вычислены на компиляции.
 
 
-\std();
-:Row ::= :Class{ str:String := _; val:Int32 := _; name:String := "default"; };
+\\std();
+:Row ::= :Class{ str:std::string := _; val:Int32 := _; name:std::string := "default"; };
 
 @[comptime@]
 rows^: Row[3] := [

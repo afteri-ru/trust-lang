@@ -5,11 +5,11 @@
 # Private helper не экспортируется и не виден импортёру (module-context при выходе из модуля).
 
 //--- main.src
-\lib(api);
+\\lib(api);
 @main():Int32 := { return helper(1); };
 
 //--- lib.src
-\lib;
+\\lib;
 __:: {
     helper(x:Int32):Int32 := { return x; };
 };

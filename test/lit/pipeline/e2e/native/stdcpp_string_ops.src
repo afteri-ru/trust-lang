@@ -4,7 +4,7 @@
 # стандарт-зависимые starts_with/ends_with (C++20)/contains (C++23).
 \\stdcpp\string();
 
-use(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): UInt64 := {
+use(a: @[reftype("ref")@] std::string, b: @[reftype("ref")@] std::string): UInt64 := {
     sub := a.substr(1, 2);
     p := a.find(b);
     q := a.rfind(b);
@@ -31,4 +31,4 @@ use(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): UIn
 # CHECK: (a).ends_with(
 # CHECK: (a).contains(
 # CHECK: (a).swap(
-# CHECK: std::string::npos
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>>::npos

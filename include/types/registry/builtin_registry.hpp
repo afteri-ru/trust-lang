@@ -23,7 +23,7 @@ class TypeStore;
 
 /// Абстрактный builtin-тип, которому принадлежит реализация структурного контейнера
 /// (`Array<T>`→`:Array`, `Vector<T>`→`:Vector`, `Range<T>`→`:Range`, `Tensor<T,shape>`→`:Tensor`/
-/// `:SparseTensor`, `Str<E>`→`:Str`). INVALID — id не является структурным контейнером.
+/// `:SparseTensor`, `std::basic_string<E>`→`:std::basic_string`). INVALID — id не является структурным контейнером.
 /// ЕДИНСТВЕННЫЙ источник правила «где живёт реализация инстанса»: используются и поиском методов/
 /// членов (`BuiltinRegistry::abstractBuiltinOf`), и overlay член-типов (`TypeStore`-проекция). [fact.owner]/[fact.single-derivation].
 [[nodiscard]] TypeId abstractBuiltinOfType(const TypeStore& store, TypeId id) noexcept;

@@ -1,16 +1,16 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # Литералы с префиксами: u8/u/U/L определяют семейство строки; raw-варианты — тем же префиксом.
-\std();
+\\std();
 @main() := {
-    a: StrChar8 := u8"ab";
-    b: StrChar16 := u"ab";
-    c: StrChar32 := U"ab";
-    w: StrWChar := L"ab";
+    a: std::u8string := u8"ab";
+    b: std::u16string := u"ab";
+    c: std::u32string := U"ab";
+    w: std::wstring := L"ab";
     r := u8R"(raw)";
 }
-# CHECK: trust::TString<char8_t, std::allocator<char8_t>> a = u8"ab";
-# CHECK: trust::TString<char16_t, std::allocator<char16_t>> b = u"ab";
-# CHECK: trust::TString<char32_t, std::allocator<char32_t>> c = U"ab";
-# CHECK: trust::TString<wchar_t, std::allocator<wchar_t>> w = L"ab";
-# CHECK: trust::TString<char8_t, std::allocator<char8_t>> r = u8"raw";
+# CHECK: std::basic_string<char8_t, std::char_traits<char8_t>, std::allocator<char8_t>> a = u8"ab";
+# CHECK: std::basic_string<char16_t, std::char_traits<char16_t>, std::allocator<char16_t>> b = u"ab";
+# CHECK: std::basic_string<char32_t, std::char_traits<char32_t>, std::allocator<char32_t>> c = U"ab";
+# CHECK: std::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t>> w = L"ab";
+# CHECK: std::basic_string<char8_t, std::char_traits<char8_t>, std::allocator<char8_t>> r = u8"raw";

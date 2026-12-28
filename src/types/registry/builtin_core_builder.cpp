@@ -18,6 +18,7 @@
 #include "types/registry/type_code_cache.hpp"
 #include "types/registry/type_name_index.hpp"
 #include "types/registry/type_printer.hpp"
+#include "utils/strings.hpp"
 #include "types/registry/type_store.hpp"
 #include "types/type/data_payload.hpp"
 #include "types/type_read.hpp"
@@ -76,16 +77,16 @@ TypeId BuiltinCoreBuilder::registerBuiltinType(BuiltinSeedZones& z, std::string_
     if (markAttrs) {
         kind = setAttrsFlag(kind); // признак «тип несёт атрибуты» (напр. политики sync)
     }
-    // Маркер БАЗОВОГО шаблона (напр. `:Str`): шаблонность — ортогональный бит; данные —
+    // Маркер БАЗОВОГО шаблона (напр. `:std::basic_string`): шаблонность — ортогональный бит; данные —
     // `NativeTemplateTypeData` без аргументов (форма «абстрактный шаблон»), инстансы — через
     // ЕДИНЫЙ `getOrCreateNativeTemplateType` (как `Optional`/`map`).
     if (templateMarker) {
         kind = setTemplateFlag(kind);
     }
-    TypeDescriptor desc{std::string(name), // name - владеющая копия (не висячий string_view)
-                        {},                // attrs (builtin have no attrs)
-                        {},                // sourceRange (builtin have no source)
-                        INVALID_TYPE_ID,   // baseType - builtin types are not aliases
+    TypeDescriptor desc{std::string(utils::shortNameOf(name)), // имя хранится коротким (namespace — проекция ключа)
+                        {},                                    // attrs (builtin have no attrs)
+                        {},                                    // sourceRange (builtin have no source)
+                        INVALID_TYPE_ID,                       // baseType - builtin types are not aliases
                         templateMarker ? TypeData{NativeTemplateTypeData{INVALID_TYPE_ID, {}}} : TypeData{SimpleTypeData{}}};
     const TypeId id = z.store.push(kind, std::move(desc), exportedKeyOf(name));
     z.names.bind(exportedKeyOf(name), id, TypeNameIndex::KeyPool::kProcess);
@@ -120,6 +121,7 @@ BuiltinTypeCore BuiltinCoreBuilder::build() {
     BuiltinTypeCore core;
     core.descriptors = store.takeDescriptors();
     core.name_to_id = names.takeUserMap();
+    core.tcharStringType = zones.tcharStringId;
     core.builtinCount = core.descriptors.size();
     // Таблица интернирования seed-структурных типов: инстансы продолжают её (иначе та же
     // структура получила бы второй TypeId, нарушая инвариант «один экземпляр на структуру»).

@@ -19,7 +19,12 @@ TypeId abstractBuiltinOfType(const TypeStore& store, TypeId id) noexcept {
         return store.abstractTensorOf(canonical);
     }
     if (store.isStringType(canonical)) {
-        return store.builtinIdByName(type::Str);
+        return store.builtinIdByName(type::BasicString);
+    }
+    // `std::span<Elem>` — встроенный нативный шаблон-view.
+    const TypeId span = store.builtinIdByName(type::Span);
+    if (span != INVALID_TYPE_ID && store.isNativeTemplateType(canonical) && store.nativeTemplateOwner(canonical) == store.desugaredTypeId(span)) {
+        return span;
     }
     return INVALID_TYPE_ID;
 }

@@ -70,7 +70,7 @@ struct TranspilerDiagnosticsRegistrar {
             opts.addFlagNonw(trust::transpiler::FlagKind::Comments);
             opts.setFlagValidator(trust::transpiler::FlagKind::Comments, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
             // Overflow-check - ПОВЕДЕНЧЕСКИЙ флаг (НЕ диагностика): детекция знакового
-            // целочисленного переполнения в арифметике (+,-,* и +=,-=,*=) с runtime-std::runtime_error.
+            // целочисленного переполнения в арифметике (+,-,* и +=,-=,*=) с runtime-std::overflow_error.
             // Управляется через -foverflow-check/-fno-overflow-check (addFlagNonw → w_diagnostic=false).
             opts.addFlagNonw(trust::transpiler::FlagKind::OverflowCheck);
             opts.setFlagValidator(trust::transpiler::FlagKind::OverflowCheck, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
@@ -820,7 +820,7 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
     // `shared`/`weak`/`unique` → пустая обёртка) — единый путь возврата/аргумента/элемента литерала.
     if (value != nullptr && isNoneMarker(value) && target != INVALID_TYPE_ID && isNoneLiteralTargetType(reg, target)) {
         if (isOptionalCppTarget(reg, target)) {
-            m_ectx.append("std::nullopt");
+            m_ectx.append(optionalNulloptCpp(reg, m_ectx.cppFactsView()));
             return;
         }
         const TypeId tc = reg.store().desugaredTypeId(target);
@@ -866,6 +866,26 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
             }
         }
     }
+    // View `std::span<Elem>` → владеющий `std::vector<Elem>` (C++-материализация диапазона
+    // итераторов; семантика разрешает эту конверсию как единственную view→container).
+    if (value != nullptr && target != INVALID_TYPE_ID) {
+        const TypeId source = ast::materializedValueType(*value).getTypeId();
+        if (source != INVALID_TYPE_ID) {
+            const TypeId sourceCanon = reg.store().desugaredTypeId(source);
+            const TypeId targetCanon = reg.store().desugaredTypeId(target);
+            const std::optional<TypeId> spanTemplate = reg.findType(type::Span);
+            const bool sourceIsSpan = spanTemplate.has_value() && reg.store().isNativeTemplateType(sourceCanon) &&
+                                      reg.store().nativeTemplateOwner(sourceCanon) == reg.store().desugaredTypeId(*spanTemplate);
+            if (sourceIsSpan && reg.store().isVectorType(targetCanon)) {
+                if (const std::optional<std::string> cpp = m_names.emitTypeName(target)) {
+                    m_ectx.append("trust::spanToVector<" + *cpp + ">(");
+                    emitExpr(value);
+                    m_ectx.append(")");
+                    return;
+                }
+            }
+        }
+    }
     if (value != nullptr && target != INVALID_TYPE_ID && isAnyType(target, reg)) {
         // Тип значения читает единый проектор материализованных слотов (владелец факта — семантика):
         // кодоген тип НЕ выводит повторно ([backend.no-reanalysis]).
@@ -878,12 +898,27 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
         emitVariantAlternativeValue(value, target, ast::materializedValueType(*value));
         return;
     }
-    // Строковый литерал → невладеющий view StrSpan/ByteSpan: конструируем view над статическим
+    // Строковый литерал → невладеющий view std::string_view/std::span: конструируем view над статическим
     // буфером литерала (`sizeof(literal)-1`: NUL не входит; constexpr-пригодно). Единая точка
     // target-directed конверсии (симметрично arrayElementValueCompatible).
     if (value != nullptr && target != INVALID_TYPE_ID && value->kind() == ParserToken::Kind::StrChar && reg.store().isStaticViewType(target)) {
         if (const std::optional<std::string> cpp = m_names.emitTypeName(target)) {
             const std::string lit = renderExprToString(value);
+            const TypeId targetCanon = reg.store().desugaredTypeId(target);
+            const std::optional<TypeId> spanId = reg.findType(type::Span);
+            const auto& viewArgs = reg.store().nativeTemplateArgs(targetCanon);
+            const TypeId viewElem = viewArgs.empty()
+                                        ? INVALID_TYPE_ID
+                                        : getUnqualifiedType(isLowConstValueType(viewArgs.front()) ? withoutLowConst(viewArgs.front()) : viewArgs.front());
+            const bool spanOfBytes = spanId.has_value() && reg.store().isNativeTemplateType(targetCanon) &&
+                                     reg.store().nativeTemplateOwner(targetCanon) == reg.store().desugaredTypeId(*spanId) && viewElem != INVALID_TYPE_ID &&
+                                     reg.store().desugaredTypeId(viewElem) == reg.store().desugaredTypeId(reg.getType(type::UInt8));
+            if (spanOfBytes) {
+                // `std::span<const uint8_t>` непосрественно из `const char*` не строится: trust-хелпер
+                // переинтерпретирует байты (`@trust/span.hpp`, драйвер include — из фактов типа).
+                m_ectx.append("trust::byteSpanOfLiteral(" + lit + ", sizeof(" + lit + ") - 1)");
+                return;
+            }
             m_ectx.append(*cpp + "(" + lit + ", sizeof(" + lit + ") - 1)");
             return;
         }
@@ -1136,7 +1171,7 @@ void CppTranspiler::emitJumpValue(std::string_view keyword, const JumpStmt& n) {
         }
         if (isOptionalCppTarget(m_ectx.m_services.readTypes(), returnType)) {
             m_ectx.append(keyword);
-            m_ectx.append(" std::nullopt;");
+            m_ectx.append(" " + optionalNulloptCpp(m_ectx.m_services.readTypes(), m_ectx.cppFactsView()) + ";");
             return;
         }
         m_ectx.append(keyword);

@@ -1,4 +1,4 @@
-\trust_multistd;
+\\trust_multistd;
 # trust_multistd.src - интерфейсный модуль TrustLang для C++-заголовка "multistd.hpp".
 # Сгенерирован trust-import. Не редактировать вручную.
 

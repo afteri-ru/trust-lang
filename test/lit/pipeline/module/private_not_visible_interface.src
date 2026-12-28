@@ -5,11 +5,11 @@
 # Имя вне интерфейса файла не видно импортёру: вызов из импортёра - undefined name.
 
 //--- main.src
-\lib();
+\\lib();
 @main():Int32 := { return helper(); };
 
 //--- lib.src
-\lib {
+\\lib {
     api():Int32 := ...;
 };
 api():Int32 := { return helper(); };

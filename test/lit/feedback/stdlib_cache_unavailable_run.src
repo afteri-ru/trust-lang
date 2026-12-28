@@ -4,7 +4,7 @@
 #
 # Обратная связь (issue 01): недоступный кэш stdlib — fallback в build/temp-каталог; если
 # распаковать некуда — обычная диагностика с причиной, а НЕ internal compiler error.
-\std();
+\\std();
 @main(): Int32 := { return 0; };
 
 # GEN: _main_

@@ -7,7 +7,7 @@
 # СВОБОДНЫЕ формы строгого сравнения `_eqexact_`/`_neexact_` (ранее покрыта только member-форма).
 # C++-аналога нет → целевое написание — именованная реализация `trust::_eqexact_`/`trust::_neexact_`;
 # вызов по идентификатору (единый explicit-дисплейч свободных операторов).
-\std();
+\\std();
 :P ::= :Class{ x: Int32 := _; };
 _eqexact_(a: P, b: P): Bool := { return a.x === b.x; };
 _neexact_(a: P, b: P): Bool := { return a.x !== b.x; };

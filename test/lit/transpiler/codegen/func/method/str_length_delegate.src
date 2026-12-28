@@ -3,15 +3,15 @@
 # `length` — АЛИАС `size` (регистрируется в ядре как алиас, а не отдельный метод):
 # вызов s.length() эмитит реализацию цели `size` — `(s).size()`, а НЕ `(s).length()`.
 
-\std();
+\\std();
 @main() := {
-    s: StrChar := "abc";
+    s: std::string := "abc";
     n := s.length();
-    w: StrWChar := L"abc";
+    w: std::wstring := L"abc";
     m := w.length();
 }
-# CHECK: trust::TString<char, std::allocator<char>> s = "abc";
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> s = "abc";
 # CHECK: (s).size();
-# CHECK: trust::TString<wchar_t, std::allocator<wchar_t>> w = L"abc";
+# CHECK: std::basic_string<wchar_t, std::char_traits<wchar_t>, std::allocator<wchar_t>> w = L"abc";
 # CHECK: (w).size();
 # CHECK-NOT: (s).length();

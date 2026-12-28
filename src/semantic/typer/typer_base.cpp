@@ -417,28 +417,43 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
     }
     // Нативные шаблоны (контейнеры, курсоры, пары): копирование требует ТОЧНОЙ идентичности
     // (шаблон + аргументы). Иначе разные типы одной группы молча присваивались бы
-    // (`std::vector = std::list`, `IterForward = IterReverseBidirectional`), а C++-код расходился бы
+    // (`std::vector = std::list`, `Iterator<Int32,0,0> = Iterator<Int32,1,1>`), а C++-код расходился бы
     // с языковой моделью. Ссылочные цели обработаны блоком выше; здесь — value-копии.
     if (reg.store().isNativeTemplateType(sc) && reg.store().isNativeTemplateType(dc) && sc != dc) {
-        // ИСКЛЮЧЕНИЕ ([naming.generic-vs-concrete]-контекст views): невладеющий срез `SeqView<Elem>` присваивается владеющему
+        // ИСКЛЮЧЕНИЕ ([naming.generic-vs-concrete]-контекст views): невладеющий срез `std::span<Elem>` присваивается владеющему
         // последовательному контейнеру (`Vector<Elem>`/`Array<Elem,N>`) с ТЕМ ЖЕ элементом — копирование
         // (Rust/Go-семантика среза). Это не «смешение шаблонов», а материализация view в контейнер.
-        const std::optional<TypeId> seqView = reg.findType(type::TSeqView);
+        const std::optional<TypeId> seqView = reg.findType(type::Span);
         const auto& srcArgs = reg.store().nativeTemplateArgs(sc);
-        const bool srcIsSeqView = seqView.has_value() && reg.store().nativeTemplateOwner(sc) == reg.store().desugaredTypeId(*seqView);
-        const bool viewToContainer = srcIsSeqView && reg.store().isArrayType(dc) && srcArgs.size() == 1 && reg.store().arrayElementType(dc) == srcArgs.front();
+        const auto& dstArgs = reg.store().nativeTemplateArgs(dc);
+        const bool srcIsSpan = seqView.has_value() && reg.store().nativeTemplateOwner(sc) == reg.store().desugaredTypeId(*seqView);
+        const bool dstIsSpan = seqView.has_value() && reg.store().nativeTemplateOwner(dc) == reg.store().desugaredTypeId(*seqView);
+        // Элемент view-источника может быть `const T` (`std::span<const T>`): материализация
+        // во владеющий контейнер даёт `T` (C++ `std::vector<T>(span<const T>)`).
+        const TypeId srcElem = srcArgs.size() == 1 && isLowConstValueType(srcArgs.front()) ? withoutLowConst(srcArgs.front())
+                                                                                           : (srcArgs.empty() ? INVALID_TYPE_ID : srcArgs.front());
+        // Материализация — только в `std::vector` (единственный std-контейнер с C++-конструктором
+        // от диапазона итераторов; `std::array` диапазонного конструктора не имеет).
+        const bool viewToContainer = srcIsSpan && reg.store().isVectorType(dc) && srcArgs.size() == 1 && reg.store().arrayElementType(dc) == srcElem;
+        // C++-конверсия `std::span<T>` → `std::span<const T>` (добавление const элементу — разрешено;
+        // снятие const запрещено: `span<const T>` → `span<T>` в это правило не попадает).
+        const bool spanConstAdd = srcIsSpan && dstIsSpan && srcArgs.size() == 1 && dstArgs.size() == 1 && !isLowConstValueType(srcArgs.front()) &&
+                                  isLowConstValueType(dstArgs.front()) && withoutLowConst(dstArgs.front()) == srcArgs.front();
         // Цель — ОБОБЩЁННЫЙ builtin-маркер контейнера (`:Array`/`:Vector` без аргументов, [naming.generic-vs-concrete]): он
         // авто-специализируется по источнику (var_typer фиксирует inferredType), поэтому «смешение
         // шаблонов» здесь не диагностируется.
         const bool dstGeneralizedMarker = reg.store().isBuiltinType(reg.store().desugaredTypeId(dc)) && reg.store().nativeTemplateArgs(dc).empty();
-        if (!viewToContainer && !dstGeneralizedMarker) {
+        // Строковый литерал → static_view (капабилити `isStaticViewType`, напр. `std::string_view`):
+        // представление строится из (ptr, size) литерала (кодоген `transpiler.cpp`), проверка целевого вида — capability.
+        const bool literalToStaticView = valueNode->kind() == ParserToken::Kind::StrChar && reg.store().isStaticViewType(reg.store().desugaredTypeId(dc));
+        if (!viewToContainer && !spanConstAdd && !dstGeneralizedMarker && !literalToStaticView) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignNative, valueNode->range(), reg.printer().typeNameOf(sc),
                                             reg.printer().typeNameOf(dc));
             return;
         }
     }
     // Семейство символа/строки — часть идентичности типа: между разными семействами одной группы
-    // нет неявного преобразования (`Char`≠`Char16`, `StrChar`≠`StrChar16`, …). Смешение — ошибка типа;
+    // нет неявного преобразования (`Char`≠`Char16`, `std::string`≠`std::u16string`, …). Смешение — ошибка типа;
     // явная конверсия — методы семейства (`toWide`/`toNarrow`, `c_str`) или формат-строка.
     const bool sameFamilyGroup = (sg == dg) && isCharStringFamilyGroup(sg);
     if (sameFamilyGroup && sc != dc) {

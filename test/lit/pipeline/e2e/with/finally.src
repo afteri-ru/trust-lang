@@ -9,9 +9,10 @@
 #   * отказ захвата: else, затем finally;
 #   * исключение в теле: finally (RAII-страж при размотке), затем проброс наружу.
 
-\std();
+\\stdcpp\stdexcept();
+\\std();
 MaybeThrow():Int32 := {
-    %| :Error("e") |%;
+    %| std::runtime_error("e") |%;
     return 0;
 };
 
@@ -41,7 +42,7 @@ test_capture_fail():Void := {
 test_body_throw():Void := {
     {|
         with(a = 1) {
-            %| :Error("f") |%;
+            %| std::runtime_error("f") |%;
         } else {
             print("else=BAD");
         } finally {

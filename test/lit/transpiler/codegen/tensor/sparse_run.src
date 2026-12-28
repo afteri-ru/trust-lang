@@ -4,7 +4,7 @@
 # Sparse-тензор: тип :SparseTensor[...] хранится в COO-виде (torch sparse); toDense() — плотная форма.
 # Элементный тип и форма сохраняются при смене вида хранения.
 
-\std();
+\\std();
 
 s :SparseTensor[2,2] := [1,0,0,4,];
 d := s.toDense();

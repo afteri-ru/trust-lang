@@ -5,18 +5,18 @@
 
 # Печать КОНТЕЙНЕРОВ, чей элемент — языковой тип (:Enum): printArg рендерит элементы ТЕМ ЖЕ единым
 # входом (рекурсивно, через toString()), а не нативным range-форматтером (который требовал бы
-# std::formatter<элемент>). Регресс печати Array/Vector/Optional языковых типов (S4-a backend).
+# std::formatter<элемент>). Регресс печати std::array/std::vector/std::optional языковых типов (S4-a backend).
 
 
-\std();
+\\std();
 Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 
 @main():Int32 := {
-  arr := :Array(Color.RED, Color.BLUE);
-  vec := :Vector(Color.BLUE, Color.RED, Color.GREEN);
+  arr := :std::array(Color.RED, Color.BLUE);
+  vec := :std::vector(Color.BLUE, Color.RED, Color.GREEN);
   opt? : Color := Color.RED;
   empty? : Color := _;
-  ints := :Vector(1, 2, 3);
+  ints := :std::vector(1, 2, 3);
   @print("arr={}\n", arr);
   @print("vec={}\n", vec);
   @print("opt={}\n", opt);

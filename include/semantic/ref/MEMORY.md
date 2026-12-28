@@ -2,7 +2,7 @@
 
 > scope: include/semantic/ref
 > role: persistent-memory
-> last_reviewed: 2026-12-20
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -30,9 +30,9 @@
   НЕ меняет `assigned` корневого места (`(*b).parent = _` не делает `b` неинициализированной). Сброс `= _`
   на `Optional`/`shared`/`weak`/`unique` оставляет место инициализированным (пустое валидное значение);
   на value-типах — возвращает в неинициализированное состояние (read-before-init).
-- **⚠ Ошибки безопасности рантайма — `trust::Error`:** `trusted_cpp_error` (`trusted-cpp.hpp`) бросает
-  `trust::Error` (наследник `std::runtime_error`): ловится `catch(e:Error)`, `catch(:std::runtime_error)`,
-  `catch(:Exception)`, `catch(_)`. Пустой `shared`/истёкшая weak при разыменовании — эта же ошибка.
+- **⚠ Ошибки безопасности рантайма — `std::runtime_error`:** `trusted_cpp_error` (`trusted-cpp.hpp`) бросает
+  `std::runtime_error`: ловится `catch(:std::runtime_error)`, `catch(:std::exception)`, `catch(_)`. Пустой
+  `shared`/истёкшая weak при разыменовании/неудачный `to_unique` — эта же ошибка.
 
 - **⚠ Поле записи — `Storage::Field`, не static/global; сырые `ptr`/`ref`-поля trust-класса запрещены** (`SemanticNativeReferenceField`, [diag.fail-closed]/безопасность: замена — `shared`/`weak`/индекс/арена; нативные `::-`-поля разрешены). Non-const `@[reftype("ref")]`-параметр требует lvalue (`SemanticNonConstRefTemporary`, fix-it `T^`).
 - **⚠ Ref-захват лямбды — представление (`DependentFlowPass`):** `Capture::m_refCapture` — единственный
@@ -85,7 +85,10 @@
   создании/присваивании. Диагностика — В ТОЧКЕ МУТАЦИИ. ⚠ имена — «bare» (без `$`). Это ТОТ ЖЕ механизм, что
   `-Wdependent-*`. Метки методов `=`-реализации builtin регистрирует `type_decl_analyzer` (не FuncDeclAnalyzer).
   Вызов метода получателя считается мутацией только для НЕ-const метода; константность берётся из
-  `MethodTable` получателя (`MethodKey::isConst`), а не из `^` в тексте вызова.
+  `MethodTable` получателя (`MethodKey::isConst`), а не из `^` в тексте вызова. ⚠ **Пара const/non-const
+  (аналогичный const-метод с тем же именем и сигнатурой параметров, напр. `data^()`/`data()`) — НЕ мутация
+  источника:** не-const форма даёт изменяемый доступ, её результат (`@[dependent@]`) остаётся view; мутация —
+  только не-const вызов БЕЗ const-двойника (`push_back`, `append`).
 - **⚠ Единый предикат зависимого типа — `types/registry/dependent_type.hpp` ([fact.owner]/[fact.single-derivation]):**
   `isDependentTypeContract` (атрибут по `TypeId`, наследование по `basesOf`, абстрактный шаблон
   `templateOf`), `isContainerType`/`hasDependentElementType`/`isDependentViewType` (контракт/наследование,
@@ -158,8 +161,7 @@
   (безопасные `ptr`-возвраты — строковый литерал/параметр/каст — разрешены).
 - **⚠ Default severity dependent-группы:** `-Wdependent` и `-Wdependent-escape` — **Error** (UB-pattern
   не компилируется; `-q` подавляет только warning); `-Wdependent-owner-moved`/`-mutated`/`-region-mismatch`
-  (weak-наблюдатель, истечение безопасно по refcount) — **Warning**. View-типы `StrSpan`/`ByteSpan`/
-  `StrCursor`, виды итераторов (`Iter*`) и методы/функции `chars`/`strSpanOf`/`byteSpanOf`/`cursorOf`
+  (weak-наблюдатель, истечение безопасно по refcount) — **Warning**. View-типы `std::span`/`std::string_view`, виды итераторов (`Iter*`) и методы/функции `chars`/`byteSpanOf`/`stringFromBytes`
   помечены `@[dependent@]`; трекинг — по единому предикату зависимого типа, не по форме выражения.
 
 ## Relations

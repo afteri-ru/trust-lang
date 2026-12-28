@@ -6,7 +6,7 @@
 
 # Единообразное объявление операторов СИСТЕМНЫМ именем: dunder-аналог для свободных операторов
 # (`_eq_` → `==`), литерал SYSTEM_NAME — для конфликтных форм (см. symbol_member_run.src).
-\std();
+\\std();
 :Val ::= :Class{ v: Int32 := _; };
 _eq_(a: Val, b: Val): Bool := { return true; };
 _ne_(a: Val, b: Val): Bool := { return false; };

@@ -1,4 +1,3 @@
-\exceptions();
 \\stdcpp\stdexcept();
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 

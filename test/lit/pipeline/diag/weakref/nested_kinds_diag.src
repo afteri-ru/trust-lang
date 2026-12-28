@@ -2,7 +2,7 @@
 
 # Операторы над вложенными видами подчиняются тому же контракту, что и плоские:
 # `&?` — только от top-level shared; `&` — не от unique; иначе диагностика (не ICE/не fallback).
-\std();
+\\std();
 :S ::- :@[reftype("shared")@] Int32;
 :W ::- :@[reftype("weak")@] Int32;
 :SS ::- :@[reftype("shared")@] S;

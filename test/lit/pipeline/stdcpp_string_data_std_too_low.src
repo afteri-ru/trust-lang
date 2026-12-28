@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --cpp-standard=c++14 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `std::basic_string::data()` non-const (возвращает CharT*) — C++17; вызов под c++14 — ошибка.
+\\stdcpp\string();
+
+use(a: @[reftype("ref")@] std::string): @[reftype(ptr)@] Char := {
+    return a.data();
+};
+# CHECK: data requires c++17 or newer, but the target C++ standard is c++14

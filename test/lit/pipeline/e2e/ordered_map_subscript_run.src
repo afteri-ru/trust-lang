@@ -3,10 +3,10 @@
 
 # TL-0107: `m[k] = v` (insert-on-write через `_setitem_` → `put`) и `m[k]` (чтение `_getitem_` → `at`)
 # для ассоциативного контейнера; никакого возврата ссылки во внутреннее хранилище.
-\std();
+\\std();
 
 @main(): Int32 := {
-    m: OrderedMap<StrChar,Int32> := :OrderedMap<StrChar,Int32>();
+    m: OrderedMap<std::string,Int32> := :OrderedMap<std::string,Int32>();
     m.put("a", 1);
     m["b"] = 2;
     m["a"] = 42;

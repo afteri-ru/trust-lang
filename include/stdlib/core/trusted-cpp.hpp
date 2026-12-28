@@ -3,7 +3,7 @@
 // здесь остаётся только то, чего нет в std: проверяемое разыменование (`checked_deref`), RAII-охранник
 // доступа (`Locker`), проверяемые захваты (`lock`/`lock_const`), явные конверсии владения
 // (`to_shared`/`to_unique`), фабрики-обёртки кодогена и generic `Weak` для guarded-ссылок (`AccessShared`).
-// Ошибки — `trust::Error` (наследник `std::runtime_error`), без зависимости от FAULT/EXPECT компилятора.
+// Ошибки — `std::runtime_error` (наследник `std::runtime_error`), без зависимости от FAULT/EXPECT компилятора.
 
 #pragma once
 
@@ -14,13 +14,11 @@
 #include <type_traits>
 #include <utility>
 
-#include "trust/error.hpp"
-
 namespace trust {
 
 namespace detail {
 [[noreturn]] inline void trusted_cpp_error(const std::string& msg) {
-    throw trust::Error(msg);
+    throw std::runtime_error(msg);
 }
 
 /// Непрозрачный release-handle для `Locker` (реализация синхронизации — в sync-заголовке).
@@ -31,7 +29,7 @@ class LockRelease {
 };
 } // namespace detail
 
-/// Проверяемое разыменование сырого указателя: null → `trust::Error` (не UB).
+/// Проверяемое разыменование сырого указателя: null → `std::runtime_error` (не UB).
 template <typename T>
 inline T& checked_deref(T* ptr) {
     if (!ptr) {
@@ -40,7 +38,7 @@ inline T& checked_deref(T* ptr) {
     return *ptr;
 }
 
-/// Перегрузка для `T**` (вложенный `ptr<ptr<T>>`): снимает один уровень; null внешний/внутренний → `trust::Error`.
+/// Перегрузка для `T**` (вложенный `ptr<ptr<T>>`): снимает один уровень; null внешний/внутренний → `std::runtime_error`.
 template <typename T>
 inline T* checked_deref(T** ptr) {
     if (!ptr || !*ptr) {
@@ -90,7 +88,7 @@ class Locker {
     std::shared_ptr<detail::LockRelease> release_;
 };
 
-/// Проверяемый захват `std::shared_ptr` (null → `trust::Error`).
+/// Проверяемый захват `std::shared_ptr` (null → `std::runtime_error`).
 template <typename V>
 [[nodiscard]] inline Locker<V, false> lock(const std::shared_ptr<V>& sp) {
     if (!sp) {
@@ -323,7 +321,7 @@ template <typename T>
 }
 
 /// Проверяемый захват guarded-слабой ссылки (`Weak<AccessShared>`) — зеркало `lock(std::shared_ptr)`:
-/// внешняя проверка пустоты (истёкшая → `trust::Error`), затем захват через `T::make_auto*`.
+/// внешняя проверка пустоты (истёкшая → `std::runtime_error`), затем захват через `T::make_auto*`.
 template <typename T>
 [[nodiscard]] inline Locker<typename T::ValueType, false> lock(const Weak<T>& weak) {
     auto shared = weak.lock();

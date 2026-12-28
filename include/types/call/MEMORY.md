@@ -53,7 +53,7 @@
   объявленный тип владельца (derived→base upcast); структурный builtin-контейнер / native-template-маркер
   / fallback — поверхность получателя (exact). Все member-формы (метод/оператор/`[]`/`()`/расширение)
   используют один `ImplicitObject`; отдельного member-only обхода/сдвига `arguments` нет.
-  **⚠ Abstract-builtin owner:** `StrChar`→`:Str`, `Array`→`:Array`, `Tensor`→`:Tensor` — derived→base
+  **⚠ Abstract-builtin owner:** `std::string`→`:std::basic_string`, `Array`→`:Array`, `Tensor`→`:Tensor` — derived→base
   widening в `overloadConversionRank` (через `BuiltinRegistry::abstractBuiltinOf`), поэтому ранжирование
   против владельца-абстракта жизнеспособно без обхода.
 - **⚠ `OverloadCandidate::arguments` — записи `OverloadArgument{type,target,ranked}` ([fact.no-ordinal-coupling]):** единственный
@@ -138,8 +138,9 @@
   Int32/Int64 для машинной арифметики (`isArithmeticGroup`); не-числовые операнды (символы/строки и пр.) →
   `INVALID_TYPE_ID`. Беззнаковый результат — только в `promoteSingleNumeric`.
 - **⚠ Вывод инстанса нативного шаблона из конструктора — ЕДИНЫЙ вход `deduceNativeTemplateCtorInstance`**
-  (`types/call/template_instance.hpp`, `Iter*(c)`/view-конструкторы): элемент источника — объявленный
-  член-тип `value_type` (`iterableElementTypeOf`); второй путь вывода инстанса нативного шаблона ЗАПРЕЩЁН ([fact.owner]/[fact.single-derivation]).
+  (`types/call/template_instance.hpp`, `Iterator(c)`/view-конструкторы): элемент источника — объявленный
+  член-тип `value_type` (`iterableElementTypeOf`); хвостовые типовые параметры с дефолтами заполняются дефолтами
+  либо берутся из типа-цели (`targetInstance`, `coerceTemplateCtor`); второй путь вывода ЗАПРЕЩЁН ([fact.owner]/[fact.single-derivation]).
 - **Доступ к членам/индексации:** операторный тип — record | native class | native template instance;
   отсутствие — явная диагностика; словарный/`Any`/`Bool` fallback ЗАПРЕЩЁН.
 - **⚠ Глиф оператора — ОДИН источник:** строки-символы заданы в `utils/operator_spelling.hpp`

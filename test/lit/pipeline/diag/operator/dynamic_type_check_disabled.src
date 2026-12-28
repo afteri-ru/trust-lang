@@ -2,11 +2,11 @@
 
 # Отключение рантайм-идентичности типа делает динамическую `~` ошибкой компиляции
 # (статическая форма продолжает работать).
-\std();
-\exceptions();
+\\std();
+\\stdcpp\stdexcept();
 
 @classify(o:std::exception):Bool := {
-  return o ~ :Error;
+  return o ~ :std::runtime_error;
 };
 
 @main():Int32 := {

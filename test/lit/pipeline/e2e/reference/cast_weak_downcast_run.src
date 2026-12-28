@@ -6,8 +6,8 @@
 
 # A3: каст `weak<Base> ~> weak<Derived>` сохраняет ВИД ссылки (upgrade + downcast),
 # статический upcast `weak<Derived> ~> weak<Base>` — через ковариантный конструктор;
-# `~>?` даёт `Optional<weak<Derived>>` (истёкшая weak — пусто).
-\std();
+# `~>?` даёт `std::optional<weak<Derived>>` (истёкшая weak — пусто).
+\\std();
 :Base ::= :Class{ @[virtual@] id():Int32 := { return 1; }; };
 :Derived ::= :Base{ @[override@] id():Int32 := { return 2; }; };
 
@@ -24,11 +24,11 @@ expired_case(): Bool := {
     w : @[reftype("weak")@] Base := &? s;
     d := w ~> :Derived;             # weak<Derived>
     up := d ~> :Base;               # статический upcast: weak<Base>
-    up_safe := d ~>? :Base;         # Optional<weak<Base>>
+    up_safe := d ~>? :Base;         # std::optional<weak<Base>>
     d2 : &* Derived := *d;          # upgrade -> shared<Derived>
     b2 : &* Base := *up;
     @print("v={} up_v={} up_safe={}\n", (*d2).id(), (*b2).id(), up_safe.has_value());
-    maybe := w ~>? :Derived;        # Optional<weak<Derived>>
+    maybe := w ~>? :Derived;        # std::optional<weak<Derived>>
     @print("safe={}\n", maybe.has_value());
     dd := maybe.value();
     s3 : &* Derived := *dd;

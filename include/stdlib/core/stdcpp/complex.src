@@ -1,0 +1,20 @@
+\\stdcpp\complex;
+# Модуль имени C++-заголовка `<complex>` — ЕДИНСТВЕННЫЙ владелец интерфейса встроенного шаблона
+# `std::complex<T>` (как `stdcpp/string.src` для `std::basic_string`): один нативный шаблон со
+# списком методов, полный C++ ABI (`%std::complex<T>`). `Complex32`/`Complex64` — вторые имена
+# инстансов `std::complex<Float32>`/`std::complex<Float64>` (тот же TypeId). Реальные типы —
+# `Float32`/`Float64` (C++ `std::complex<float>/<double>`).
+
+@[include("<complex>")@]
+std:: {
+    <T> complex = %std::complex<T> {
+        .real^(): T := %real ...;
+        .imag^(): T := %imag ...;
+        .norm^(): T := %norm ...;
+        .conj^(): std::complex<:T> := %conj ...;
+    };
+};
+
+# [naming.generic-vs-concrete]: `Complex32`/`Complex64` — ВТОРЫЕ ИМЕНА инстансов `std::complex`.
+:Complex32 ::- :std::complex<:Float32>;
+:Complex64 ::- :std::complex<:Float64>;

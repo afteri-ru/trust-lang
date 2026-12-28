@@ -132,7 +132,7 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
         }
     }
     // Единый владелец членов инстанса встроенного шаблона ([fact.owner]/[fact.single-derivation]): абстрактный builtin структурного
-    // контейнера (`abstractBuiltinOfType`: Array/Vector/Range/Tensor/Str) ЛИБО маркер generic
+    // контейнера (`abstractBuiltinOfType`: Array/Vector/Range/Tensor/строка) ЛИБО маркер generic
     // native-шаблона (`templateOf`: Optional/Pair/…). Методы объявлены ОДИН раз на этом владельце
     // (дескриптор) или в его builtin-overlay (`.src`-реализация `=`). ОДИН путь вместо прежних
     // веток String/Range/Array/Tensor/native-template.

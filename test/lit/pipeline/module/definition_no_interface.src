@@ -8,11 +8,11 @@
 # входит в экспорт-набор, клиент видит полный тип.
 
 //--- main.src
-\lib(Point);
+\\lib(Point);
 @main():Int32 := { $p: Point := Point(5); return p.x - 5; };
 
 //--- lib.src
-\lib;
+\\lib;
 :Point ::= :Struct{ x:Int32 := _; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

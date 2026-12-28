@@ -79,7 +79,7 @@ class ModuleLoader : public ModuleResolver {
     /// Корень распакованного stdlib в путях ПОИСКА модулей: модуль, чей scope-root совпадает с ним,
     /// считается builtin — его артефакты размещаются в подкаталоге сборки, а не в корне программы.
     void setStdlibRoot(std::filesystem::path root);
-    /// Модуль загружен из корня stdlib (`setStdlibRoot`); false, если корень не задан.
+    /// Модуль принадлежит пакету `stdlib` (`\\\stdlib\...`) или его короткому корню (`\\std()`).
     [[nodiscard]] bool isStdlibModule(ModuleIndex index) const override;
     /// Дополнительные корни поиска пакетов (`--package-path`), в порядке приоритета.
     void setPackageSearchPaths(std::vector<std::filesystem::path> dirs) { m_packagePaths = std::move(dirs); }
@@ -98,6 +98,8 @@ class ModuleLoader : public ModuleResolver {
     };
 
     [[nodiscard]] ModuleTarget resolveModuleTarget(ModuleIndex callerIdx, std::string_view moduleId) const;
+    /// Корни поиска пакетов для caller: его scope-root, `--package-path`, env, ресурсный каталог, cwd.
+    [[nodiscard]] std::vector<std::filesystem::path> packageSearchRoots(const std::filesystem::path& callerScope) const;
     /// Развернуть относительный якорь (`\$$`, `\\$$`, `\\\$$`) в конкретный путь от логического
     /// имени текущего модуля. `nullopt` — якорь не образует адресуемый путь (пустой префикс,
     /// headerless self и т.п.).
@@ -127,27 +129,30 @@ class ModuleLoader : public ModuleResolver {
     struct SpellingLookup {
         enum class Kind : uint8_t { NotFound, Import };
         Kind kind = Kind::NotFound;
-        std::vector<ModuleIndex> indices; ///< import: 1..N (группа).
+        std::vector<ModuleIndex> indices; ///< import: 1..N (модуль пакета — N файлов).
         [[nodiscard]] bool found() const noexcept { return kind != Kind::NotFound; }
     };
     /// ЕДИНСТВЕННАЯ лестница поиска spelling: карта импортов активного модуля
     /// (scope активного модуля; вне загрузки — однозначный поиск по всем scope). Канонический
     /// путь ФС — ДРУГОЙ домен: в ссылках/проверке загруженности не участвует (только cycle-детект).
     [[nodiscard]] SpellingLookup lookupSpelling(std::string_view spelling) const;
-    /// Загрузка группы файлов: файл или каталог (нерекурсивно). Возвращает индексы файлов.
-    [[nodiscard]] std::vector<ModuleIndex> ensureLoadedGroup(std::string_view moduleId, MapperRange range);
+    /// Файлы модуля (один файл): файл или каталог-импорт не является целью (каталог — не сущность).
+    /// Возвращает индексы загруженных модулей.
+    [[nodiscard]] std::vector<ModuleIndex> ensureLoadedTarget(std::string_view moduleId, MapperRange range);
     /// Фатальная диагностика ненайденного/неоднозначного импорта.
     [[noreturn]] void reportModuleNotFound(std::string_view moduleId, MapperRange range, const std::string& message) const;
+    /// Фатальная диагностика импорта с fix-it подсказкой замены написания (`replacement` — полный spelling).
+    [[noreturn]] void reportModuleNotFoundFixit(std::string_view moduleId, MapperRange range, const std::string& message, std::string replacement) const;
     /// ЕДИНСТВЕННАЯ точка фатального выхода загрузчика: диагностика + прекращение компиляции.
     [[noreturn]] void reportFatal(MapperRange range, std::string message) const;
     /// Цепочка текущей загрузки (`main -> a -> b`) + замыкающий идентификатор - для диагностики.
     [[nodiscard]] std::string importChain(std::string_view closingModuleId) const;
     /// ЕДИНСТВЕННАЯ точка диагностики цикла: текст и Severity формируются здесь.
     [[noreturn]] void reportImportCycle(std::string_view moduleId, MapperRange range) const;
-    /// Резолв цели `\file`/`\\group...`/`\\\pkg...` в список исходников: ЕДИНАЯ проверка
-    /// «0 / >1 кандидатов», обход группы (нерекурсивно) и правила формы пути. `outScopeRoot`
-    /// описывает область найденных файлов, `outPackageName` — пакетную идентичность. Fatal при
-    /// невозможности резолва (без silent fallback).
+    /// Резолв цели `\\module...`/`\\\pkg...` в список исходников: ЕДИНАЯ проверка
+    /// «0 / >1 кандидатов» и правила формы пути. `outScopeRoot` описывает область найденных
+    /// файлов, `outPackageName` — пакетную идентичность. Fatal при невозможности резолва
+    /// (без silent fallback).
     [[nodiscard]] std::vector<std::filesystem::path> resolveTargetFiles(const ModuleTarget& target, std::string_view moduleId, MapperRange range,
                                                                         std::filesystem::path& outScopeRoot, std::string& outPackageName);
     [[nodiscard]] ModuleRegistry& registry() { return m_registry; }

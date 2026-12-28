@@ -3,17 +3,17 @@
 # Встроенные строковые операторы: `+`/`+=` — конкатенация (C++ operator+ класса Str);
 # `*`/`*=` — повторение через рантайм-примитив trust::str_repeat (порядок операндов любой).
 
-\std();
+\\std();
 @main() := {
-    a :StrChar := "ab";
-    b :StrChar := "cd";
+    a :std::string := "ab";
+    b :std::string := "cd";
     c := a + b;
-# CHECK: trust::TString<char, std::allocator<char>> c = ((a + b));
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> c = ((a + b));
     d := a * 3;
-# CHECK: trust::TString<char, std::allocator<char>> d = (trust::str_repeat(a, 3));
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> d = (trust::str_repeat(a, 3));
     e := 3 * a;
-# CHECK: trust::TString<char, std::allocator<char>> e = (trust::str_repeat(a, 3));
-    f :StrChar := a;
+# CHECK: std::basic_string<char, std::char_traits<char>, std::allocator<char>> e = (trust::str_repeat(a, 3));
+    f :std::string := a;
     f *= 2;
 # CHECK: (f = trust::str_repeat(f, 2));
 }

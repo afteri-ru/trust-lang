@@ -206,7 +206,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
   `unique<Int32, FileDeleter>`, `ptr<Int32>`), а не только базовым типом.
 - **C-строка** — указатель на элемент строки: `@[reftype(ptr)@] Char^` → `const char*`,
   `@[reftype(ptr)@] WChar^` → `const wchar_t*` (единое представление через `applyRefType(..., kPtr,
-  pointeeConst=true)`; отдельного зарегистрированного типа нет). Результат `StrChar/StrWChar.c_str()/data()`
+  pointeeConst=true)`; отдельного зарегистрированного типа нет). Результат `std::string/std::wstring.c_str()/data()`
   — const-метод с контрактом `@[dependent@]`: указатель — производное представление буфера строки.
 - **Методы типов**: реестр нативных методов на встроенных типах в `TypeSystem`
   (`TypeDescriptor::methods` - `std::map<std::string, TypeId>` имя → функциональный тип,
@@ -285,9 +285,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
     (под защитой; lock() бросает на истёкшей ссылке); для `weak` - UPGRADE во владеющую `shared`
     (`trust::weak_upgrade(w)` — для `std::weak_ptr` это `w.lock()`, тот же объект, пусто на истёкшей;
     данные получаются вторым `*`: `**weak`); для unique/ptr - `trust::checked_deref(u.get())` /
-    `trust::checked_deref(p)` (БЕЗ UB на nullptr: `trust::checked_deref` бросает `trust::Error` —
-    наследник `std::runtime_error`
-    на нулевом указателе). `*` от value - ошибка. **Цепочка ref-видов:** для
+    `trust::checked_deref(p)` (БЕЗ UB на nullptr: `trust::checked_deref` бросает `std::runtime_error` на нулевом указателе). `*` от value - ошибка. **Цепочка ref-видов:** для
     `ref<shared<T>>`/`ref<weak<T>>`/`ref<unique<T>>`/`ref<ptr<T>>` `*` снимает внешний `ref` и
     разыменовывает ВНУТРЕННИЙ вид по его правилу (shared → lock/`trust::lock`, weak → upgrade,
     unique/ptr → `checked_deref`), без копирования хендла; результат — pointee внутреннего вида
@@ -440,7 +438,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
   значения»; `not_null` — библиотечный враппер;
 - **observer** — отдельного вида не вводится: наблюдение выражается `weak` (checked, только
   shared-family) и зависимой ссылкой `T&` (`@[dependent@]`, checked, локальная, неэскейпящая);
-- **массивы** — specialization pointee (`T[]`), для языка используется `:Array`;
+- **массивы** — specialization pointee (`T[]`), для языка используется `std::array`;
 - **aliasing / `shared_from_this`** — обязательные операции shared-family (для прочих видов —
   compile-time ошибка); runtime: `std::enable_shared_from_this<V>` (K1); aliasing — операция самого
   `std::shared_ptr` (aliasing-конструктор), отдельной языковой поверхности нет;
@@ -456,7 +454,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
 | non-null | контракт + `optional`; не вид | move-from всегда даёт пустое состояние владельца |
 | observer | `weak` (checked, shared-only) + `T&` + `@[dependent@]` (checked, локальная) | checked над exclusive невозможен без control block |
 | deleter/ресурсы | атрибут `@[deleter@]` + `adopt`; не вид | одинаковая семантика владения, разное действие destruction |
-| массивы | specialization pointee; не вид | для языка есть `:Array` |
+| массивы | specialization pointee; не вид | для языка есть `std::array` |
 | const-владение | квалификатор pointee; не вид | const ортогонален владению (как в C++) |
 | aliasing / `shared_from_this` | операции shared-family | требуют control block и «первого владельца» |
 | atomic | библиотечный `atomic<T>`; не вид | `std::atomic<T>`/`std::atomic<std::shared_ptr<T>>` |
@@ -541,7 +539,7 @@ std-подобный upgrade без исключения, исключение �
 11. **Сильные циклические ссылки запрещены статически** (анализатор `RefCycleHook`); runtime предоставляет лишь
     `Weak` как ручной способ разрыва циклов. Диагностики: `-Wrecursive-shared` (цикл с owning-ребром `shared`
     → refcount-утечка; default error), `-Wrecursive-unique` (взаимное эксклюзивное владение `unique`-указателями
-    неконструируемо), `-Wrecursive-value` (цикл по value-вложению/`Array`/`Tuple`/база → бесконечный размер; `unique` — указательная ссылка, цикла размера не создаёт).
+    неконструируемо), `-Wrecursive-value` (цикл по value-вложению/`std::array`/`:Tuple`/база → бесконечный размер; `unique` — указательная ссылка, цикла размера не создаёт).
     Self-ссылка `unique`-указателем (`Node` владеет другим `Node`) — легальный owned-список, НЕ цикл.
     **`-Wrecursive-shared` — per-participant:** выдаётся на КАЖДОЕ owning-`shared`-поле участника цикла
     (self=1, перекрёстный/длинный цикл=N; порядок по диапазонам). Локальное подавление — позиционное
@@ -750,10 +748,10 @@ identity/манgлинг не входит. `pin`/`lifetime` регистрир�
 в т.ч. `& shared_var` даёт `ref<shared<T>>` (заём хендла, НЕ weak); weak создаётся ТОЛЬКО
 оператором `&?` (`&? shared_var`), `&?` от не-shared — ошибка (`weak reference requires a shared
 operand`). Неявные `shared` → `weak` и `weak` → `shared` запрещены; `&? shared` в
-`Optional<shared<...>>`/weak подчиняется единой ковариантности ссылок (`weak<Derived>` → `weak<Base>`,
-`Optional<shared<Base>>` принимает `shared<Derived>`; смена политики/замка запрещена).
+`std::optional<shared<...>>`/weak подчиняется единой ковариантности ссылок (`weak<Derived>` → `weak<Base>`,
+`std::optional<shared<Base>>` принимает `shared<Derived>`; смена политики/замка запрещена).
 Ковариантность применяется и к **элементам литералов коллекций** с контекстным типом
-(`Vector<shared<Base>> := [derived,]`, `Array<shared<Base>, N> := [derived,]`) — единый владелец
+(`std::vector<shared<Base>> := [derived,]`, `std::array<shared<Base>, N> := [derived,]`) — единый владелец
 правила `isCovariantRefConversion` (`arrayElementValueCompatible` делегирует ему).
 Зависимости производных представлений (view-объекты, `&?`) отслеживает атрибут `@[dependent@]`.
 

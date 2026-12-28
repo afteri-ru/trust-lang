@@ -5,7 +5,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Пользовательская конверсия `Bool(): Bool` (member, без параметров) разрешает `!x`/`!!x`.
-\std();
+\\std();
 :T ::= :Class{
     v: Int32 := _;
     Bool(): Bool := { return v != 0; };

@@ -1,6 +1,6 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
-# Модуль `\stdcpp\utility()` (Этап 4): `std::pair<T1,T2>` (поля first/second), `std::make_pair`,
+# Модуль `\\stdcpp\utility()` (Этап 4): `std::pair<T1,T2>` (поля first/second), `std::make_pair`,
 # `std::swap` (объявлен в `<utility>` — реальный заголовок; квалифицированное имя).
 \\stdcpp\utility();
 

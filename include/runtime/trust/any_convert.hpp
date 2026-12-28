@@ -70,7 +70,7 @@ namespace detail {
     throw std::runtime_error("trust::any_to: dict element of kind 0x" + kindHex(kindOf(tv.type)) + " is not numeric");
 }
 
-/// Извлечение строки из Any по группе kStrings: StrChar — байты как есть, прочие семейства
+/// Извлечение строки из Any по группе kStrings: std::string — байты как есть, прочие семейства
 /// перекодируются в UTF-8 единым кодеком. Не-строка → исключение.
 [[nodiscard]] inline std::string typedToString(const Any& tv) {
     if (tv.isString()) {
@@ -128,30 +128,30 @@ namespace detail {
 
 /// Типизированная конверсия из элемента словаря (Any). Поведение зависит от To:
 /// числовой (интеграл/float) - извлечение числа по kind + checked_cast; строковое семейство
-/// (std::string/std::wstring/std::u8string/std::u16string/std::u32string и производные) - текст
+/// (std::string/std::wstring/std::u8string/std::u16string/std::u32string) - текст
 /// через единый кодек; иначе - точный std::any_cast.
 template <typename To>
 [[nodiscard]] To any_to(const Any& tv) {
     if constexpr (std::is_arithmetic_v<To>) {
         return checked_cast<To>(detail::typedToNumber(tv));
-    } else if constexpr (std::is_same_v<To, std::string> || std::is_base_of_v<std::string, To>) {
-        // To — std::string или производный от него тип-строка (напр. trust::StrChar).
+    } else if constexpr (std::is_same_v<To, std::string>) {
+        // To — точный C++-класс std::string (строковые обёртки не являются типами модели).
         return To(detail::typedToString(tv));
-    } else if constexpr (std::is_same_v<To, std::wstring> || std::is_base_of_v<std::wstring, To>) {
+    } else if constexpr (std::is_same_v<To, std::wstring>) {
         // Целевое широкое семейство: UTF-8 → wide единым кодеком (строгая проверка).
         return To(trust::unicode::toWide(std::string_view(detail::anyUtf8Text(tv))));
     }
 #if defined(__cpp_char8_t)
-    else if constexpr (std::is_same_v<To, std::u8string> || std::is_base_of_v<std::u8string, To>) {
+    else if constexpr (std::is_same_v<To, std::u8string>) {
         // Целевое семейство UTF-8: текст (UTF-8) валидируется единым кодеком.
         const std::string text = detail::anyUtf8Text(tv);
         return To(trust::unicode::encodeUtf8(trust::unicode::decode(std::string_view(text))));
     }
 #endif
-    else if constexpr (std::is_same_v<To, std::u16string> || std::is_base_of_v<std::u16string, To>) {
+    else if constexpr (std::is_same_v<To, std::u16string>) {
         const std::string text = detail::anyUtf8Text(tv);
         return To(trust::unicode::encodeUtf16(trust::unicode::decode(std::string_view(text))));
-    } else if constexpr (std::is_same_v<To, std::u32string> || std::is_base_of_v<std::u32string, To>) {
+    } else if constexpr (std::is_same_v<To, std::u32string>) {
         const std::string text = detail::anyUtf8Text(tv);
         return To(trust::unicode::encodeUtf32(trust::unicode::decode(std::string_view(text))));
     } else if constexpr (std::is_same_v<To, Any>) {

@@ -4,28 +4,28 @@
 # RUN: %run-if-full '$TD/p > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Виды итераторов: обратный обход (`rbegin` → IterReverseRandomAccess, `++` идёт назад) и
+# Единый шаблон итератора: обратный обход (`Dir=1` → `rbegin`, `++` идёт назад) и
 # произвольный доступ (`advance`/`at`). Тип-гейт: прямой и обратный — разные типы.
-\std();
+\\std();
 @main():Int32 := {
-    v : Vector<Int32> := :Vector<Int32>();
+    v : std::vector<Int32> := :std::vector<Int32>();
     v.push_back(1);
     v.push_back(2);
     v.push_back(3);
-    r : IterReverseRandomAccess<Int32> := IterReverseRandomAccess(v);
+    r : Iterator<:Int32, :RandomAccessCap, :ReverseDir> := Iterator(v);
     sum := 0;
     while( r ) {
         sum = sum * 10 + *r;
         ++r;
     };
-    f : IterRandomAccess<Int32> := IterRandomAccess(v);
+    f : Iterator<:Int32> := Iterator(v);
     f.advance(1);
     y := f.at(0);
     @print("sum={} y={}\n", sum, y);
     return 0;
 }
 # GEN: #include "stdlib/iterator.hpp"
-# GEN: trust::TReverseIterator<int32_t> r = trust::TReverseIterator<int32_t>(v);
+# GEN: trust::IteratorCore<int32_t, trust::RandomAccessCapTag, trust::ReverseDirTag> r = trust::IteratorCore<int32_t, trust::RandomAccessCapTag, trust::ReverseDirTag>(v);
 # GEN: (f).advance(
 # GEN: (f).at(
 # CHECK: sum=321 y=2

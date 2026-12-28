@@ -3,7 +3,7 @@
 # Многоточие в аргументах форм без разворота (static-член, нативная функция, явный
 # template-вызов, альтернатива :Variant) диагностируется форменно (SemanticEllipsis),
 # а не общим пост-проходом `reportUnresolvedEllipsis`.
-\std();
+\\std();
 f1(x: Int32): Int32 := %stub::f1...;
 <T> genid(x: T): T := { return x; };
 C ::= :Class{

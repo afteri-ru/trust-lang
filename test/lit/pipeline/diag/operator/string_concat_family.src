@@ -1,10 +1,10 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Конкатенация `+` — строго одного строкового семейства (неявных конверсий между семействами нет).
-\std();
+\\std();
 @main():Int32 := {
-    a :StrChar := "a";
-    b :StrChar16 := u"b";
+    a :std::string := "a";
+    b :std::u16string := u"b";
     c := a + b;
     return 0;
 };

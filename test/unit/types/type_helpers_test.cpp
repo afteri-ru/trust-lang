@@ -80,8 +80,8 @@ TEST_F(TypeHelpersFixture, LiteralType) {
     // Bare-0 — десятичное, НЕ octal (`010` = 10; восьмеричное — явный `0o`).
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "010"), reg), reg.read().getType("Int8")); // 10
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::FloatLiteral, "1.5"), reg), reg.read().getType("Float64"));
-    EXPECT_EQ(literalType(Literal(ParserToken::Kind::StrChar, "a"), reg), reg.read().getType("StrChar"));
-    EXPECT_EQ(literalType(Literal(ParserToken::Kind::StrWChar, "ab"), reg), reg.read().getType("StrWChar"));
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::StrChar, "a"), reg), reg.read().getType("std::string"));
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::StrWChar, "ab"), reg), reg.read().getType("std::wstring"));
     // Рациональный литерал `num\den` - отдельная лексема → Rational.
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::RationalLiteral, "1\\1"), reg), reg.read().getType("Rational"));
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::RationalLiteral, "-55\\3"), reg), reg.read().getType("Rational"));
@@ -200,20 +200,27 @@ TEST_F(TypeHelpersFixture, CharAndStringFamilies) {
         EXPECT_EQ(r.groupOf(id), Group::kChars) << name;
         EXPECT_EQ(typeDataOf(r.store().desugaredTypeId(id)), code) << name;
     }
-    // Одна группа строк: те же коды семейств у соответствующих Str<Element>.
-    const std::pair<std::string_view, uint8_t> strings[] = {{type::StrChar, kStringFamilyChar},     {type::StrChar8, kStringFamilyChar8},
-                                                            {type::StrChar16, kStringFamilyChar16}, {type::StrChar32, kStringFamilyChar32},
-                                                            {type::StrWChar, kStringFamilyWChar},   {type::StrTChar, kStringFamilyTChar}};
+    // Одна группа строк: те же коды семейств у соответствующих инстансов basic_string<Element>.
+    const std::pair<std::string_view, uint8_t> strings[] = {{type::String, kStringFamilyChar},
+                                                            {type::U8String, kStringFamilyChar8},
+                                                            {type::U16String, kStringFamilyChar16},
+                                                            {type::U32String, kStringFamilyChar32},
+                                                            {type::WString, kStringFamilyWChar}};
     for (const auto& [name, code] : strings) {
         const TypeId id = r.getType(name);
         ASSERT_NE(id, INVALID_TYPE_ID) << name;
         EXPECT_EQ(r.groupOf(id), Group::kStrings) << name;
         EXPECT_EQ(typeDataOf(r.store().desugaredTypeId(id)), code) << name;
     }
+    // TChar-строка — канонический безымянный инстанс (код семейства TChar).
+    const TypeId tcharStr = r.store().tcharStringType();
+    ASSERT_NE(tcharStr, INVALID_TYPE_ID);
+    EXPECT_EQ(r.groupOf(tcharStr), Group::kStrings);
+    EXPECT_EQ(typeDataOf(r.store().desugaredTypeId(tcharStr)), kStringFamilyTChar);
     // Системные имена — алиасы широких типов (wchar_t / std::wstring).
     EXPECT_EQ(r.store().desugaredTypeId(r.getType(type::SysChar)), r.store().desugaredTypeId(r.getType(type::WChar)));
-    EXPECT_EQ(r.store().desugaredTypeId(r.getType(type::StrSysChar)), r.store().desugaredTypeId(r.getType(type::StrWChar)));
-    // TChar/StrTChar — предобъявление БЕЗ C++-реализации (provider-gate диагностирует при использовании).
+    EXPECT_EQ(r.store().desugaredTypeId(r.getType(type::WString)), r.store().desugaredTypeId(r.getType(type::WString)));
+    // TChar/`std::basic_string<TChar>` — предобъявление БЕЗ C++-реализации (provider-gate диагностирует при использовании).
     EXPECT_TRUE(r.store().nameOf(r.store().desugaredTypeId(r.getType(type::TChar))) != std::string_view{});
 }
 
@@ -492,16 +499,16 @@ TEST(TypeHelperTest, QualTypeKeepsIdentitySeparateFromState) {
 
 TEST(TypeHelperTest, LiteralTypeNameOfText) {
     const auto name = [](const char* text) { return literalTypeNameOfText(std::string_view(text)); };
-    EXPECT_EQ(name("\"abc\""), trust::type::StrChar);
-    EXPECT_EQ(name("'abc'"), trust::type::StrTChar); // одинарные кавычки — выбираемое семейство TChar
-    EXPECT_EQ(name("R\"abc\""), trust::type::StrChar);
-    EXPECT_EQ(name("R'abc'"), trust::type::StrTChar);
-    EXPECT_EQ(name("u8R\"abc\""), trust::type::StrChar8);
-    EXPECT_EQ(name("U8R'abc'"), trust::type::StrChar8);
-    EXPECT_EQ(name("uR\"abc\""), trust::type::StrChar16);
-    EXPECT_EQ(name("uR'abc'"), trust::type::StrChar16);
-    EXPECT_EQ(name("UR\"abc\""), trust::type::StrChar32);
-    EXPECT_EQ(name("LR'abc'"), trust::type::StrWChar);
+    EXPECT_EQ(name("\"abc\""), trust::type::String);
+    EXPECT_EQ(name("'abc'"), trust::type::TCharString); // одинарные кавычки — выбираемое семейство TChar
+    EXPECT_EQ(name("R\"abc\""), trust::type::String);
+    EXPECT_EQ(name("R'abc'"), trust::type::TCharString);
+    EXPECT_EQ(name("u8R\"abc\""), trust::type::U8String);
+    EXPECT_EQ(name("U8R'abc'"), trust::type::U8String);
+    EXPECT_EQ(name("uR\"abc\""), trust::type::U16String);
+    EXPECT_EQ(name("uR'abc'"), trust::type::U16String);
+    EXPECT_EQ(name("UR\"abc\""), trust::type::U32String);
+    EXPECT_EQ(name("LR'abc'"), trust::type::WString);
     EXPECT_EQ(name("1\\2"), trust::type::Rational);
     EXPECT_EQ(name("-1.5"), trust::type::Float64);
     EXPECT_EQ(name("42"), trust::type::Int64);
@@ -517,7 +524,8 @@ TEST_F(TypeHelpersFixture, LiteralTypeNameOfTextMatchesLiteralType) {
     TypeSystem& reg = *m_types;
     const auto nameOf = [&](TypeId id) { return reg.read().printer().typeNameOf(id); };
     EXPECT_EQ(literalTypeNameOfText("\"x\"").value(), nameOf(literalType(Literal(ParserToken::Kind::StrChar, "\"x\""), reg.read())));
-    EXPECT_EQ(literalTypeNameOfText("'x'").value(), nameOf(literalType(Literal(ParserToken::Kind::StrTChar, "'x'"), reg.read())));
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::StrTChar, "'x'"), reg.read()), reg.read().store().tcharStringType());
+    EXPECT_EQ(literalTypeNameOfText("'x'").value(), type::TCharString);
     EXPECT_EQ(literalTypeNameOfText("1\\2").value(), nameOf(literalType(Literal(ParserToken::Kind::RationalLiteral, "1\\2"), reg.read())));
     EXPECT_EQ(literalTypeNameOfText("1.5").value(), nameOf(literalType(Literal(ParserToken::Kind::FloatLiteral, "1.5"), reg.read())));
 }

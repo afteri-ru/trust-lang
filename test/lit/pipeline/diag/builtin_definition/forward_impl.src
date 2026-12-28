@@ -2,8 +2,11 @@
 
 # Член `=`-тела builtin может быть ИМПОРТОМ интерфейса — forward `:= ...;` без реализации
 # (C++-реализация в классе-владельце, как у члена `::-`-импорта). Ошибки нет.
-Str = %std::string {
-    size^(): UInt64 := ...;
+Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
+std:: {
+    <CharT:Chars, Traits = :std::char_traits<:CharT>, Alloc = :std::allocator<:CharT>> basic_string = %std::basic_string<CharT, Traits, Alloc> {
+        size^(): UInt64 := ...;
+    };
 };
 @main(): Int32 := { return 0; };
 # CHECK: _main_

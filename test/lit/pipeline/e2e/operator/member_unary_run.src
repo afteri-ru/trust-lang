@@ -6,7 +6,7 @@
 
 # MEMBER-формы унарных операторов `_neg_`/`_invert_`: `-n` → `(n).operator-()`,
 # `.~.n` → `(n).operator~()` (единый explicit-диспетч унарных member-операторов).
-\std();
+\\std();
 :Num ::= :Class{
     x: Int32 := _;
     _neg_(): Int32 := { return 0 - x; };

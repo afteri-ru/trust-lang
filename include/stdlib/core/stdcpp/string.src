@@ -1,166 +1,256 @@
 \\stdcpp\string;
-# Модуль имени C++-заголовка `<string>`: полные интерфейсы нативных классов `std::string`/`std::wstring`.
-# Самодостаточность: реализации built-in типов для литералов (`Str`).
-\\builtin\string();
-# C++-зависимость области: `<string>` нужен ЛЮБОМУ типу `std:: { ... }`.
+\\iterator();
+
+# Модуль имени C++-заголовка `<string>` — ЕДИНСТВЕННЫЙ владелец интерфейса встроенных строк.
+# Строки — встроенные типы ядра (`std::basic_string` + специализации `std::string`/`std::wstring`/
+# `std::u16string`/`std::u32string`/`std::u8string`); их реализация (C++-имя шаблона, include,
+# методы) задаётся ЭТИМ явно загружаемым модулем.
+# Один нативный шаблон `std::basic_string<CharT, Traits, Alloc>` несёт весь список методов (варианты —
+# специализации того же шаблона, полный C++ ABI `std::basic_string<CharT, std::char_traits<CharT>,
+# std::allocator<CharT>>`). Методы без C++-аналога (trim/chars/конверсии семейств) привязаны к
+# свободным рантайм-хелперам `%trust::…` (C++-класс остаётся чистым `std::basic_string`).
+
+# Граница типового параметра «символьное семейство» — ЯЗЫКОВОЙ набор типов: элемент обязан быть
+# одним из символьных семейств. Проверяет ОБЩИЙ `boundViolationReason` в точке инстанциации
+# (не спец-ветка компилятора).
+Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
+
 @[include("<string>")@]
+@[include("@trust/string_support.hpp")@]
 std:: {
-    string ::- %std::string {
-        .size^(): UInt64 := ...;
-        .length^(): UInt64 := ...;
-        .empty^(): Bool := ...;
-        .clear(): Void := ...;
-        .resize(n: UInt64): Void := ...;
-        .reserve(n: UInt64): Void := ...;
-        .shrink_to_fit(): Void := ...;
-        .capacity^(): UInt64 := ...;
-        @[dependent@]
-        .c_str^(): @[reftype(ptr)@] Char^ := ...;
-        # view в буфер строки: @[dependent@] переносит контракт владения на переменную.
-        @[dependent@]
-        .data^(): @[reftype(ptr)@] Char^ := ...;
-        .front^(): Char := ...;
-        .back^(): Char := ...;
-        .at^(i: UInt64): Char := ...;
-        # Оператор индексации `s[i]` (C++ член `operator[]`).
-        `[]`(i: UInt64): Char := ...;
-        .push_back(c: Char): Void := ...;
-        .pop_back(): Void := ...;
-        .append(s: @[reftype("ref")@] string^): Void := ...;
-        .compare^(s: @[reftype("ref")@] string^): Int32 := ...;
-        # Подстрока (копия — не зависима) и поиск (возвращают СМЕЩЕНИЕ, скаляр — не view:
-        # @[dependent@] к нему неприменим).
-        .substr^(pos: UInt64, count: UInt64): string := ...;
-        .find^(s: @[reftype("ref")@] string^): UInt64 := ...;
-        .rfind^(s: @[reftype("ref")@] string^): UInt64 := ...;
-        .find_first_of^(s: @[reftype("ref")@] string^): UInt64 := ...;
-        .find_last_of^(s: @[reftype("ref")@] string^): UInt64 := ...;
-        # Модификация (C++-возврат `string&` спроецирован на значение `string`).
-        .replace(pos: UInt64, count: UInt64, s: @[reftype("ref")@] string^): string := ...;
-        .insert(pos: UInt64, s: @[reftype("ref")@] string^): string := ...;
-        .erase(pos: UInt64, count: UInt64): string := ...;
-        .assign(s: @[reftype("ref")@] string^): string := ...;
-        .copy^(dest: @[reftype(ptr)@] Char^, count: UInt64): UInt64 := ...;
-        # C++20: starts_with/ends_with; C++23: contains. Декларативное требование стандарта — проверка на вызове.
-        @[cpp_std("c++20")@]
-        .starts_with^(prefix: @[reftype("ref")@] string^): Bool := ...;
-        @[cpp_std("c++20")@]
-        .ends_with^(suffix: @[reftype("ref")@] string^): Bool := ...;
-        @[cpp_std("c++23")@]
-        .contains^(s: @[reftype("ref")@] string^): Bool := ...;
-        # Нативная константа `npos` и метод `swap`: имя `.swap` (dot-сигил) защищает его от
-        # DSL-макроса `swap(a,b)`; вызов — `a.swap(b)`.
-        @::npos: UInt64 := ...;
-        .swap(other: @[reftype("ref")@] string^): Void := ...;
-
-        # --- Перегрузки для семейства StrChar (I-04/P-01 из trustlang-feedback) ---
-        # `StrChar` = `trust::TString<char, std::allocator<char>>` ПРОИЗВОДЕН от `std::basic_string<char>` (= `std::string`),
-        # поэтому C++-приёмник принимает его напрямую; анализатор же сопоставляет нативный параметр
-        # по ТОЧНОМУ типу, поэтому нужен явный trust-overload. Только чтение (const-ref), без срезки.
-        .append(s: @[reftype("ref")@] StrChar^): Void := ...;
-        .compare^(s: @[reftype("ref")@] StrChar^): Int32 := ...;
-        .find^(s: @[reftype("ref")@] StrChar^): UInt64 := ...;
-        .rfind^(s: @[reftype("ref")@] StrChar^): UInt64 := ...;
-        .find_first_of^(s: @[reftype("ref")@] StrChar^): UInt64 := ...;
-        .find_last_of^(s: @[reftype("ref")@] StrChar^): UInt64 := ...;
-        .replace(pos: UInt64, count: UInt64, s: @[reftype("ref")@] StrChar^): string := ...;
-        .insert(pos: UInt64, s: @[reftype("ref")@] StrChar^): string := ...;
-        .assign(s: @[reftype("ref")@] StrChar^): string := ...;
-        @[cpp_std("c++20")@]
-        .starts_with^(prefix: @[reftype("ref")@] StrChar^): Bool := ...;
-        @[cpp_std("c++20")@]
-        .ends_with^(suffix: @[reftype("ref")@] StrChar^): Bool := ...;
-        @[cpp_std("c++23")@]
-        .contains^(s: @[reftype("ref")@] StrChar^): Bool := ...;
+    # Зеркало C++-класса `std::char_traits<CharT>` (объявляется в `<string>`): полный C++ ABI.
+    # Статические методы — единый набор для всех символьных семейств (int_type/pos_type/state_type
+    # зависят от CharT/платформы и не выражаются одним типом шаблона).
+    <CharT:Chars> char_traits = %std::char_traits<CharT> {
+        :char_type ::- :CharT;
+        @::length(s: @[reftype(ptr)@] CharT^): UInt64 := ...;
+        @::compare(a: @[reftype(ptr)@] CharT^, b: @[reftype(ptr)@] CharT^, n: UInt64): Int32 := ...;
+        @::eq(a: CharT, b: CharT): Bool := ...;
+        @::lt(a: CharT, b: CharT): Bool := ...;
+        @::find(s: @[reftype(ptr)@] CharT^, n: UInt64, ch: CharT): @[reftype(ptr)@] CharT^ := ...;
+        @::.move(dest: @[reftype(ptr)@] CharT, src: @[reftype(ptr)@] CharT^, n: UInt64): @[reftype(ptr)@] CharT := ...;
+        @::copy(dest: @[reftype(ptr)@] CharT, src: @[reftype(ptr)@] CharT^, n: UInt64): @[reftype(ptr)@] CharT := ...;
+        @::assign(r: @[reftype("ref")@] CharT, a: @[reftype("ref")@] CharT^): Void := ...;
     };
+    @[container@]
+    <CharT:Chars, Traits = :std::char_traits<:CharT>, Alloc = :std::allocator<:CharT>> basic_string = %std::basic_string<CharT, Traits, Alloc> {
+        # Зеркало C++-интерфейса: элемент строки (basic_string::value_type) — единый протокол.
+        :value_type ::- :CharT;
+        :size_type ::- :UInt64;
+        :difference_type ::- :Int64;
+        :traits_type ::- :Traits;
+        :allocator_type ::- :Alloc;
+        # Двухаргументный конструктор-ПОВТОРЕНИЕ (== C++ `basic_string(count, ch)`):
+        # устаревший способ повторения строки; используйте оператор `*`.
+        @[deprecated("string repetition ':basic_string(count, ch)' is deprecated; use the '*' operator (e.g. s * n)")@]
+        basic_string(count: UInt64, ch: CharT): std::basic_string<:CharT, :Traits, :Alloc> := ...;
+        # c_str/data возвращают view в буфер строки: @[dependent@] переносит контракт на переменную.
+        @[dependent@]
+        .c_str^(): @[reftype(ptr)@] CharT^ := %c_str ...;
+        @[dependent@]
+        .data^(): @[reftype(ptr)@] CharT^ := %data ...;
+        # Non-const `data()` (C++17) возвращает изменяемый указатель `CharT*`: пара с const-формой
+        # (не мутация источника), результат — @[dependent@]-view (мутация строки при живом указателе запрещена).
+        @[dependent@]
+        @[cpp_std("c++17")@]
+        .data(): @[reftype(ptr)@] CharT := %data ...;
+        .size^(): UInt64 := %size ...;
+        # `length` — второе имя `size` (std::basic_string): та же нативная привязка, отдельной реализации нет.
+        .length^(): UInt64 := %size ...;
+        .empty^(): Bool := %empty ...;
+        .max_size^(): UInt64 := %max_size ...;
+        .get_allocator^(): Alloc := %get_allocator ...;
 
-    wstring ::- %std::wstring {
-        .size^(): UInt64 := ...;
-        .length^(): UInt64 := ...;
-        .empty^(): Bool := ...;
-        .clear(): Void := ...;
-        .resize(n: UInt64): Void := ...;
-        .reserve(n: UInt64): Void := ...;
-        .shrink_to_fit(): Void := ...;
-        .capacity^(): UInt64 := ...;
-        @[dependent@]
-        .c_str^(): @[reftype(ptr)@] WChar^ := ...;
-        # view в буфер строки: @[dependent@] переносит контракт владения на переменную.
-        @[dependent@]
-        .data^(): @[reftype(ptr)@] WChar^ := ...;
-        .front^(): WChar := ...;
-        .back^(): WChar := ...;
-        .at^(i: UInt64): WChar := ...;
-        # Оператор индексации `s[i]` (C++ член `operator[]`).
-        `[]`(i: UInt64): WChar := ...;
-        .push_back(c: WChar): Void := ...;
-        .pop_back(): Void := ...;
-        .append(s: @[reftype("ref")@] wstring^): Void := ...;
-        .compare^(s: @[reftype("ref")@] wstring^): Int32 := ...;
-        .substr^(pos: UInt64, count: UInt64): wstring := ...;
-        .find^(s: @[reftype("ref")@] wstring^): UInt64 := ...;
-        .rfind^(s: @[reftype("ref")@] wstring^): UInt64 := ...;
-        .replace(pos: UInt64, count: UInt64, s: @[reftype("ref")@] wstring^): wstring := ...;
-        .insert(pos: UInt64, s: @[reftype("ref")@] wstring^): wstring := ...;
-        .erase(pos: UInt64, count: UInt64): wstring := ...;
-        .assign(s: @[reftype("ref")@] wstring^): wstring := ...;
-        @[cpp_std("c++20")@]
-        .starts_with^(prefix: @[reftype("ref")@] wstring^): Bool := ...;
-        @[cpp_std("c++20")@]
-        .ends_with^(suffix: @[reftype("ref")@] wstring^): Bool := ...;
-        @[cpp_std("c++23")@]
-        .contains^(s: @[reftype("ref")@] wstring^): Bool := ...;
+        # --- Методы класса (общий набор для всех специализаций шаблона) ---
+        @[releases@]
+        .clear() := %clear ...;
+        .at^(i: UInt64): CharT := %at ...;
+        # Единый оператор индексации `s[i]` → проверяемый доступ с отрицательным отсчётом от конца
+        # (`trust::seq_at`), как у Array.
+        _getitem_(i: Int64): CharT := %seq_at ...;
+        .front^(): CharT := %front ...;
+        .back^(): CharT := %back ...;
+        .capacity^(): UInt64 := %capacity ...;
+        .reserve(n: UInt64) := %reserve ...;
+        .shrink_to_fit() := %shrink_to_fit ...;
+        .resize(n: UInt64) := %resize ...;
+        .resize(n: UInt64, ch: CharT) := %resize ...;
+        # append: все формы C++ std::basic_string (строка/срез/повтор символа).
+        .append(s: std::basic_string<:CharT, :Traits, :Alloc>): std::basic_string<:CharT, :Traits, :Alloc> := %append ...;
+        .append(s: std::basic_string<:CharT, :Traits, :Alloc>, pos: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %append ...;
+        .append(s: std::basic_string<:CharT, :Traits, :Alloc>, pos: UInt64, len: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %append ...;
+        .append(s: @[reftype(ptr)@] CharT^): std::basic_string<:CharT, :Traits, :Alloc> := %append ...;
+        .append(s: @[reftype(ptr)@] CharT^, count: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %append ...;
+        .append(count: UInt64, ch: CharT): std::basic_string<:CharT, :Traits, :Alloc> := %append ...;
+        # `[]=` — НАРАЩИВАНИЕ (append): объявляемый оператор `_appenditem_` → `append`.
+        _appenditem_(s: std::basic_string<:CharT, :Traits, :Alloc>) := %append ...;
+        .push_back(c: CharT) := %push_back ...;
+        .pop_back() := %pop_back ...;
+        # insert/erase/replace/assign: все позиционные формы C++ std::basic_string.
+        .insert(pos: UInt64, s: std::basic_string<:CharT, :Traits, :Alloc>): std::basic_string<:CharT, :Traits, :Alloc> := %insert ...;
+        .insert(pos: UInt64, s: std::basic_string<:CharT, :Traits, :Alloc>, subpos: UInt64, sublen: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %insert ...;
+        .insert(pos: UInt64, s: @[reftype(ptr)@] CharT^): std::basic_string<:CharT, :Traits, :Alloc> := %insert ...;
+        .insert(pos: UInt64, s: @[reftype(ptr)@] CharT^, count: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %insert ...;
+        .insert(pos: UInt64, count: UInt64, ch: CharT): std::basic_string<:CharT, :Traits, :Alloc> := %insert ...;
+        .erase(pos: UInt64, len: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %erase ...;
+        .erase(pos: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %erase ...;
+        .erase(): std::basic_string<:CharT, :Traits, :Alloc> := %erase ...;
+        .replace(pos: UInt64, len: UInt64, s: std::basic_string<:CharT, :Traits, :Alloc>): std::basic_string<:CharT, :Traits, :Alloc> := %replace ...;
+        .replace(pos: UInt64, len: UInt64, s: std::basic_string<:CharT, :Traits, :Alloc>, subpos: UInt64, sublen: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %replace ...;
+        .replace(pos: UInt64, len: UInt64, s: @[reftype(ptr)@] CharT^): std::basic_string<:CharT, :Traits, :Alloc> := %replace ...;
+        .replace(pos: UInt64, len: UInt64, s: @[reftype(ptr)@] CharT^, count: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %replace ...;
+        .replace(pos: UInt64, len: UInt64, count: UInt64, ch: CharT): std::basic_string<:CharT, :Traits, :Alloc> := %replace ...;
+        .assign(s: std::basic_string<:CharT, :Traits, :Alloc>): std::basic_string<:CharT, :Traits, :Alloc> := %assign ...;
+        .assign(s: std::basic_string<:CharT, :Traits, :Alloc>, pos: UInt64, len: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %assign ...;
+        .assign(s: @[reftype(ptr)@] CharT^): std::basic_string<:CharT, :Traits, :Alloc> := %assign ...;
+        .assign(s: @[reftype(ptr)@] CharT^, count: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %assign ...;
+        .assign(count: UInt64, ch: CharT): std::basic_string<:CharT, :Traits, :Alloc> := %assign ...;
+        # Обмен содержимым (`std::basic_string::swap`, не-const ссылка) и `copy` в буфер.
+        .swap(other: @[reftype("ref")@] std::basic_string<:CharT, :Traits, :Alloc>): Void := %swap ...;
+        .copy^(dest: @[reftype(ptr)@] CharT, count: UInt64): UInt64 := %copy ...;
+        .copy^(dest: @[reftype(ptr)@] CharT, count: UInt64, pos: UInt64): UInt64 := %copy ...;
+        # find/rfind и find_first_of/last_of/not_of — зеркало std::basic_string: UInt64, позиция или
+        # npos; беззнаковая позиция (отрицательный отсчёт от конца у поиска не используется).
+        # Константа доступна через тип: std::string::npos и т.д. (basic_string::npos).
         @::npos: UInt64 := ...;
-        .swap(other: @[reftype("ref")@] wstring^): Void := ...;
+        .find^(s: std::basic_string<:CharT, :Traits, :Alloc>): UInt64 := %find ...;
+        .find^(s: std::basic_string<:CharT, :Traits, :Alloc>, pos: UInt64): UInt64 := %find ...;
+        .find^(s: @[reftype(ptr)@] CharT^): UInt64 := %find ...;
+        .find^(s: @[reftype(ptr)@] CharT^, pos: UInt64): UInt64 := %find ...;
+        .find^(s: @[reftype(ptr)@] CharT^, pos: UInt64, count: UInt64): UInt64 := %find ...;
+        .find^(ch: CharT): UInt64 := %find ...;
+        .find^(ch: CharT, pos: UInt64): UInt64 := %find ...;
+        .rfind^(s: std::basic_string<:CharT, :Traits, :Alloc>): UInt64 := %rfind ...;
+        .rfind^(s: std::basic_string<:CharT, :Traits, :Alloc>, pos: UInt64): UInt64 := %rfind ...;
+        .rfind^(s: @[reftype(ptr)@] CharT^): UInt64 := %rfind ...;
+        .rfind^(s: @[reftype(ptr)@] CharT^, pos: UInt64): UInt64 := %rfind ...;
+        .rfind^(s: @[reftype(ptr)@] CharT^, pos: UInt64, count: UInt64): UInt64 := %rfind ...;
+        .rfind^(ch: CharT): UInt64 := %rfind ...;
+        .rfind^(ch: CharT, pos: UInt64): UInt64 := %rfind ...;
+        .substr^(pos: UInt64, len: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %substr ...;
+        .substr^(pos: UInt64): std::basic_string<:CharT, :Traits, :Alloc> := %substr ...;
+        .substr^(): std::basic_string<:CharT, :Traits, :Alloc> := %substr ...;
+        .compare^(s: std::basic_string<:CharT, :Traits, :Alloc>): Int32 := %compare ...;
+        .compare^(pos: UInt64, len: UInt64, s: std::basic_string<:CharT, :Traits, :Alloc>): Int32 := %compare ...;
+        .compare^(pos: UInt64, len: UInt64, s: std::basic_string<:CharT, :Traits, :Alloc>, subpos: UInt64, sublen: UInt64): Int32 := %compare ...;
+        .compare^(s: @[reftype(ptr)@] CharT^): Int32 := %compare ...;
+        .compare^(pos: UInt64, len: UInt64, s: @[reftype(ptr)@] CharT^): Int32 := %compare ...;
+        .compare^(pos: UInt64, len: UInt64, s: @[reftype(ptr)@] CharT^, count: UInt64): Int32 := %compare ...;
+        @[cpp_std("c++20")@]
+        .starts_with^(s: std::basic_string<:CharT, :Traits, :Alloc>): Bool := %starts_with ...;
+        @[cpp_std("c++20")@]
+        .starts_with^(ch: CharT): Bool := %starts_with ...;
+        @[cpp_std("c++20")@]
+        .starts_with^(s: @[reftype(ptr)@] CharT^): Bool := %starts_with ...;
+        @[cpp_std("c++20")@]
+        .ends_with^(s: std::basic_string<:CharT, :Traits, :Alloc>): Bool := %ends_with ...;
+        @[cpp_std("c++20")@]
+        .ends_with^(ch: CharT): Bool := %ends_with ...;
+        @[cpp_std("c++20")@]
+        .ends_with^(s: @[reftype(ptr)@] CharT^): Bool := %ends_with ...;
+        @[cpp_std("c++23")@]
+        .contains^(s: std::basic_string<:CharT, :Traits, :Alloc>): Bool := %contains ...;
+        @[cpp_std("c++23")@]
+        .contains^(ch: CharT): Bool := %contains ...;
+        @[cpp_std("c++23")@]
+        .contains^(s: @[reftype(ptr)@] CharT^): Bool := %contains ...;
+        .find_first_of^(s: std::basic_string<:CharT, :Traits, :Alloc>): UInt64 := %find_first_of ...;
+        .find_first_of^(s: std::basic_string<:CharT, :Traits, :Alloc>, pos: UInt64): UInt64 := %find_first_of ...;
+        .find_first_of^(s: @[reftype(ptr)@] CharT^): UInt64 := %find_first_of ...;
+        .find_first_of^(s: @[reftype(ptr)@] CharT^, pos: UInt64): UInt64 := %find_first_of ...;
+        .find_first_of^(s: @[reftype(ptr)@] CharT^, pos: UInt64, count: UInt64): UInt64 := %find_first_of ...;
+        .find_first_of^(ch: CharT): UInt64 := %find_first_of ...;
+        .find_first_of^(ch: CharT, pos: UInt64): UInt64 := %find_first_of ...;
+        .find_last_of^(s: std::basic_string<:CharT, :Traits, :Alloc>): UInt64 := %find_last_of ...;
+        .find_last_of^(s: std::basic_string<:CharT, :Traits, :Alloc>, pos: UInt64): UInt64 := %find_last_of ...;
+        .find_last_of^(s: @[reftype(ptr)@] CharT^): UInt64 := %find_last_of ...;
+        .find_last_of^(s: @[reftype(ptr)@] CharT^, pos: UInt64): UInt64 := %find_last_of ...;
+        .find_last_of^(s: @[reftype(ptr)@] CharT^, pos: UInt64, count: UInt64): UInt64 := %find_last_of ...;
+        .find_last_of^(ch: CharT): UInt64 := %find_last_of ...;
+        .find_last_of^(ch: CharT, pos: UInt64): UInt64 := %find_last_of ...;
+        .find_first_not_of^(s: std::basic_string<:CharT, :Traits, :Alloc>): UInt64 := %find_first_not_of ...;
+        .find_first_not_of^(s: std::basic_string<:CharT, :Traits, :Alloc>, pos: UInt64): UInt64 := %find_first_not_of ...;
+        .find_first_not_of^(s: @[reftype(ptr)@] CharT^): UInt64 := %find_first_not_of ...;
+        .find_first_not_of^(s: @[reftype(ptr)@] CharT^, pos: UInt64): UInt64 := %find_first_not_of ...;
+        .find_first_not_of^(s: @[reftype(ptr)@] CharT^, pos: UInt64, count: UInt64): UInt64 := %find_first_not_of ...;
+        .find_first_not_of^(ch: CharT): UInt64 := %find_first_not_of ...;
+        .find_first_not_of^(ch: CharT, pos: UInt64): UInt64 := %find_first_not_of ...;
+        .find_last_not_of^(s: std::basic_string<:CharT, :Traits, :Alloc>): UInt64 := %find_last_not_of ...;
+        .find_last_not_of^(s: std::basic_string<:CharT, :Traits, :Alloc>, pos: UInt64): UInt64 := %find_last_not_of ...;
+        .find_last_not_of^(s: @[reftype(ptr)@] CharT^): UInt64 := %find_last_not_of ...;
+        .find_last_not_of^(s: @[reftype(ptr)@] CharT^, pos: UInt64): UInt64 := %find_last_not_of ...;
+        .find_last_not_of^(s: @[reftype(ptr)@] CharT^, pos: UInt64, count: UInt64): UInt64 := %find_last_not_of ...;
+        .find_last_not_of^(ch: CharT): UInt64 := %find_last_not_of ...;
+        .find_last_not_of^(ch: CharT, pos: UInt64): UInt64 := %find_last_not_of ...;
+        # trim(): срез без ведущих/замыкающих ASCII-пробельных элементов (свободный хелпер).
+        .trim^(): std::basic_string<:CharT, :Traits, :Alloc> := %trust::str_trim ...;
+        # Итератор (borrowed) — свободный хелпер; конверсии между семействами — единый кодек (decode → encode).
+        @[dependent@]
+        .chars^(): Iterator<:CharT> := %trust::str_chars ...;
+        .toNarrow^(): std::string := %trust::str_toNarrow ...;
+        # u8-семейство использует `char8_t` (C++20): метод доступен только под целевым стандартом >= c++20.
+        @[cpp_std("c++20")@]
+        .toUtf8^(): std::u8string := %trust::str_toUtf8 ...;
+        .toUtf16^(): std::u16string := %trust::str_toUtf16 ...;
+        .toUtf32^(): std::u32string := %trust::str_toUtf32 ...;
+        .toWide^(): std::wstring := %trust::str_toWide ...;
     };
-    # `std::string::size_type` (== `std::size_t`). Имя типа-алиаса в области имён хранится по
-    # КОРОТКОМУ сегменту, поэтому ОТДЕЛЬНЫЙ `std::wstring::size_type` не выразим: оба семейства
-    # используют общий размерный тип `UInt64`.
-    :string::size_type ::- :UInt64;
+# Свободные функции `<string>` (C++ ABI): числовые конверсии `std::to_string`/`std::to_wstring`/`std::stoi`/…
+    # `to_string`/`to_wstring` — по вызову C++-перегрузки (int8..64/uint/float/double через стандартные promotion).
+    to_string(v: Int8): std::string := %std::to_string ...;
+    to_string(v: Int16): std::string := %std::to_string ...;
+    to_string(v: Int32): std::string := %std::to_string ...;
+    to_string(v: Int64): std::string := %std::to_string ...;
+    to_string(v: UInt8): std::string := %std::to_string ...;
+    to_string(v: UInt16): std::string := %std::to_string ...;
+    to_string(v: UInt32): std::string := %std::to_string ...;
+    to_string(v: UInt64): std::string := %std::to_string ...;
+    to_string(v: Float32): std::string := %std::to_string ...;
+    to_string(v: Float64): std::string := %std::to_string ...;
+    to_wstring(v: Int8): std::wstring := %std::to_wstring ...;
+    to_wstring(v: Int16): std::wstring := %std::to_wstring ...;
+    to_wstring(v: Int32): std::wstring := %std::to_wstring ...;
+    to_wstring(v: Int64): std::wstring := %std::to_wstring ...;
+    to_wstring(v: UInt8): std::wstring := %std::to_wstring ...;
+    to_wstring(v: UInt16): std::wstring := %std::to_wstring ...;
+    to_wstring(v: UInt32): std::wstring := %std::to_wstring ...;
+    to_wstring(v: UInt64): std::wstring := %std::to_wstring ...;
+    to_wstring(v: Float32): std::wstring := %std::to_wstring ...;
+    to_wstring(v: Float64): std::wstring := %std::to_wstring ...;
+    # stoi/stol/stoll/stoul/stoull — 1-аргументная форма и полная (str, pos*, base); stof/stod — (str) и (str, pos*).
+    # Перегрузки обоих стандартных семейств (C++: `std::string` и `std::wstring`). `std::stold` не выражается:
+    # тип возврата C++ `long double` в языке отсутствует (спроецированное исключение).
+    stoi(s: @[reftype("ref")@] std::string^): Int32 := %std::stoi ...;
+    stoi(s: @[reftype("ref")@] std::string^, pos: @[reftype(ptr)@] UInt64, base: Int32): Int32 := %std::stoi ...;
+    stoi(s: @[reftype("ref")@] std::wstring^): Int32 := %std::stoi ...;
+    stoi(s: @[reftype("ref")@] std::wstring^, pos: @[reftype(ptr)@] UInt64, base: Int32): Int32 := %std::stoi ...;
+    stol(s: @[reftype("ref")@] std::string^): Int64 := %std::stol ...;
+    stol(s: @[reftype("ref")@] std::string^, pos: @[reftype(ptr)@] UInt64, base: Int32): Int64 := %std::stol ...;
+    stol(s: @[reftype("ref")@] std::wstring^): Int64 := %std::stol ...;
+    stol(s: @[reftype("ref")@] std::wstring^, pos: @[reftype(ptr)@] UInt64, base: Int32): Int64 := %std::stol ...;
+    stoll(s: @[reftype("ref")@] std::string^): Int64 := %std::stoll ...;
+    stoll(s: @[reftype("ref")@] std::string^, pos: @[reftype(ptr)@] UInt64, base: Int32): Int64 := %std::stoll ...;
+    stoll(s: @[reftype("ref")@] std::wstring^): Int64 := %std::stoll ...;
+    stoll(s: @[reftype("ref")@] std::wstring^, pos: @[reftype(ptr)@] UInt64, base: Int32): Int64 := %std::stoll ...;
+    stoul(s: @[reftype("ref")@] std::string^): UInt64 := %std::stoul ...;
+    stoul(s: @[reftype("ref")@] std::string^, pos: @[reftype(ptr)@] UInt64, base: Int32): UInt64 := %std::stoul ...;
+    stoul(s: @[reftype("ref")@] std::wstring^): UInt64 := %std::stoul ...;
+    stoul(s: @[reftype("ref")@] std::wstring^, pos: @[reftype(ptr)@] UInt64, base: Int32): UInt64 := %std::stoul ...;
+    stoull(s: @[reftype("ref")@] std::string^): UInt64 := %std::stoull ...;
+    stoull(s: @[reftype("ref")@] std::string^, pos: @[reftype(ptr)@] UInt64, base: Int32): UInt64 := %std::stoull ...;
+    stoull(s: @[reftype("ref")@] std::wstring^): UInt64 := %std::stoull ...;
+    stoull(s: @[reftype("ref")@] std::wstring^, pos: @[reftype(ptr)@] UInt64, base: Int32): UInt64 := %std::stoull ...;
+    stof(s: @[reftype("ref")@] std::string^): Float32 := %std::stof ...;
+    stof(s: @[reftype("ref")@] std::string^, pos: @[reftype(ptr)@] UInt64): Float32 := %std::stof ...;
+    stof(s: @[reftype("ref")@] std::wstring^): Float32 := %std::stof ...;
+    stof(s: @[reftype("ref")@] std::wstring^, pos: @[reftype(ptr)@] UInt64): Float32 := %std::stof ...;
+    stod(s: @[reftype("ref")@] std::string^): Float64 := %std::stod ...;
+    stod(s: @[reftype("ref")@] std::string^, pos: @[reftype(ptr)@] UInt64): Float64 := %std::stod ...;
+    stod(s: @[reftype("ref")@] std::wstring^): Float64 := %std::stod ...;
+    stod(s: @[reftype("ref")@] std::wstring^, pos: @[reftype(ptr)@] UInt64): Float64 := %std::stod ...;
+    # C++20 `std::erase`/`std::erase_if` для `std::basic_string` (шаблонные свободные функции).
+    @[cpp_std("c++20")@]
+    <CharT:Chars, Traits, Alloc, U> erase(c: @[reftype("ref")@] std::basic_string<:CharT, :Traits, :Alloc>, value: U): UInt64 := %std::erase ...;
+    @[cpp_std("c++20")@]
+    <CharT:Chars, Traits, Alloc, P> erase_if(c: @[reftype("ref")@] std::basic_string<:CharT, :Traits, :Alloc>, pred: P): UInt64 := %std::erase_if ...;
 };
-
-# Сравнение `std::string`/`std::wstring` — СВОБОДНЫЕ операторы БЕЗ тела: C++ определяет их
-# свободными функциями, trust-реализации нет — C++-символ (`operator==` и т.д.) задаёт сам C++
-# (разрешается через ADL по операнду). Объявлены в модуле типа (module isolation) на ВЕРХНЕМ
-# уровне модуля — так их находит резолв свободных операторов по символу.
-_eq_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
-_ne_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
-_lt_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
-_gt_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
-_le_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
-_ge_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
-# Сравнения/конкатенация нативного `std::string` со строковым литералом/`StrChar` (issue 14):
-# `"..."` в TrustLang — `StrChar` (`trust::TString<char>` ПРОИЗВОДЕН от `std::basic_string<char>`),
-# поэтому C++-операции применимы напрямую, а анализатору нужны явные overload'ы (точное
-# сопоставление типов, без глобальной неявной конверсии семейств строк). Только чтение (const-ref).
-_eq_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
-_ne_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
-_lt_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
-_gt_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
-_le_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
-_ge_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] StrChar^): Bool := ...;
-_eq_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
-_ne_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
-_lt_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
-_gt_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
-_le_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
-_ge_(a: @[reftype("ref")@] StrChar^, b: @[reftype("ref")@] std::string^): Bool := ...;
-# Конкатенация `std::string` (I-04/P-01): встроенный примитив `+` покрывает только семейства StrChar,
-# нативного `std::string` он не касается. Возвращает НОВОЕ значение (копия+append), без UB.
-_add_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): std::string := {
-    out : std::string := :std::string(a);
-    out.append(b);
-    return out;
-};
-# `s += "x"` / `s += t`: мутирующий `_iadd_` (первый параметр — неконстантная ссылка, как C++
-# `operator+=`); тело не задаётся — кодоген печатает C++ `+=` (member `std::string::operator+=`
-# принимает и `StrChar` по derived-to-base), без глобальной перегрузки `operator+=`.
-_iadd_(a: @[reftype("ref")@] std::string, b: @[reftype("ref")@] StrChar^): Void := ...;
-_iadd_(a: @[reftype("ref")@] std::string, b: @[reftype("ref")@] std::string^): Void := ...;
-_eq_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
-_ne_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
-_lt_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
-_gt_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
-_le_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
-_ge_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
-

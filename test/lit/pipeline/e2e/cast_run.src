@@ -5,7 +5,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Рантайм `~>` из `:Any` к числовому типу: проверка подтипа по trust-тегу + getAs.
-\std();
+\\std();
 @main():Int32 := {
     a:Any := 5;
     n := a ~> :Int32;

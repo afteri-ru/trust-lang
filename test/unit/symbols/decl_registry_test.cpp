@@ -58,7 +58,7 @@ class DeclRegistryTest : public ::testing::Test {
             f->m_definition = Definition::fromBody({});
         }
         // Тестовый узел-объявление: идентичность назначает владелец (`assignDeclarationIds`, [identity.declaration-determinism]).
-        const std::string module = "\\decl_registry_test_" + std::to_string(m_nextModule++);
+        const std::string module = "\\\\decl_registry_test_" + std::to_string(m_nextModule++);
         assignDeclarationIds({f}, module);
         return f;
     }
@@ -291,7 +291,7 @@ TEST_F(StorePolicyTest, AliasKeepsTargetOverloadPathAndPublishesSurface) {
     const TypeId i32 = m_types->read().getType(type::Int32);
     auto targetNode = std::make_shared<VarDecl>("f");
     targetNode->module = ModuleIndex{2};
-    assignDeclarationIds({targetNode}, "\\decl_registry_alias_target");
+    assignDeclarationIds({targetNode}, "\\\\decl_registry_alias_target");
     Symbol target;
     target.name = trust::stableSymbolName("f");
     target.type = QualType::fromTypeId(i32);

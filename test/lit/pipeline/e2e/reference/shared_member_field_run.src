@@ -2,8 +2,8 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 
 # Доступ к полю через `shared`-ссылку авто-разыменовывается: `b.x` -> `(b)->x` (TL-BUG-002).
-\mem();
-\\builtin\string();
+\\mem();
+\\stdcpp\string();
 
 A ::= :Class{ x:Int32 := 1; };
 

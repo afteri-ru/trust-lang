@@ -3,10 +3,10 @@
 
 # `chars()` — read-only метод (const `chars^`): доступен на @[const@] строке.
 # Если бы метод был non-const, вызов на константном объекте был бы ошибкой компиляции.
-\std();
+\\std();
 @main():Int32 := {
-    @[const@] s : StrChar := "abc";
-    it : IterRandomAccess<Char> := s.chars();
+    @[const@] s : std::string := "abc";
+    it : Iterator<:Char> := s.chars();
     n := 0;
     while (it) {
         ++it;

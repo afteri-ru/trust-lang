@@ -1,4 +1,4 @@
-\mem();
+\\mem();
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # `f(x :=: _)` — move-выражение в позиции АРГУМЕНТА: эмитится чистый rvalue `std::move(x)`

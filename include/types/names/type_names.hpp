@@ -30,23 +30,25 @@ inline constexpr std::string_view Float64 = "Float64";
 
 inline constexpr std::string_view BFloat16 = "BFloat16";
 
-inline constexpr std::string_view Complex32 = "Complex32";
-inline constexpr std::string_view Complex64 = "Complex64";
+// Встроенный шаблон комплексных чисел (C++ `std::complex<T>`, как `std::basic_string` у строк):
+// каноническое C++-имя; конкретные `Complex32`/`Complex64` — .src-алиасы инстансов Float32/Float64.
+inline constexpr std::string_view Complex = "std::complex";
 
-// Строковые типы: правило имён `<Element>` / `Str<Element>`. C++-классы генерируются из
-// stdlib/builtin/string.src; TChar/StrTChar — предобъявление БЕЗ встроенной реализации
-// (C++-проекцию выбирает код программы через provider-модуль).
-// Абстрактный builtin-шаблон семейства строк: `Str<Elem>`, где Elem — Char/Char8/Char16/Char32/WChar/TChar.
-// Инстансы — структурные типы Group::kStrings с Data = код семейства; плоские имена ниже — их имена.
-inline constexpr std::string_view Str = "Str";
-inline constexpr std::string_view StrChar = "StrChar";     // элемент Char   (std::string)
-inline constexpr std::string_view StrChar8 = "StrChar8";   // элемент Char8  (std::u8string)
-inline constexpr std::string_view StrChar16 = "StrChar16"; // элемент Char16 (std::u16string)
-inline constexpr std::string_view StrChar32 = "StrChar32"; // элемент Char32 (std::u32string)
-inline constexpr std::string_view StrWChar = "StrWChar";   // элемент WChar  (std::wstring)
-inline constexpr std::string_view StrTChar = "StrTChar";   // элемент TChar  (выбор программы)
-// Системная строка — builtin-алиас широкой (всегда std::wstring).
-inline constexpr std::string_view StrSysChar = "StrSysChar";
+// Строковые типы — встроенные типы ядра, канонические имена в namespace `std` (как C++ stdlib):
+// `std::basic_string` — абстрактный builtin-шаблон семейства строк, `std::string` / `std::wstring` /
+// `std::u16string` / `std::u32string` / `std::u8string` — seed-имена инстансов семейств.
+// Реализация (методы, C++-факты, include) приходит из явно загружаемого модуля `<string>`.
+// TChar-семейство — канонический безымянный инстанс `std::basic_string<TChar>` (код семейства 6);
+// пользовательски адресуется только как инстанс шаблона `basic_string<TChar>`.
+inline constexpr std::string_view BasicString = "std::basic_string";
+inline constexpr std::string_view String = "std::string";       // элемент Char   (std::basic_string<char>)
+inline constexpr std::string_view U8String = "std::u8string";   // элемент Char8
+inline constexpr std::string_view U16String = "std::u16string"; // элемент Char16
+inline constexpr std::string_view U32String = "std::u32string"; // элемент Char32
+inline constexpr std::string_view WString = "std::wstring";     // элемент WChar  (std::basic_string<wchar_t>)
+// Спеллинг (НЕ имя зарегистрированного типа): TChar-строка — канонический безымянный инстанс
+// `std::basic_string<TChar>` (доступ — `TypeStore::tcharStringType`), в C++ отдельного класса нет.
+inline constexpr std::string_view TCharString = "std::basic_string<TChar>";
 
 // Символьные типы: C++ `char`/`char8_t`/`char16_t`/`char32_t`/`wchar_t`. Отдельные базовые типы,
 // НЕ алиасы Int8..Int32: одна группа kChars, Data = код семейства (не ширина), символ — не число.
@@ -75,7 +77,7 @@ inline constexpr std::string_view OperationCancelled = "OperationCancelled";
 inline constexpr std::string_view TypeInfo = "TypeInfo";
 
 // Единое значение статической рефлексии (аналог C++26 `std::meta::info`): тип, член, перечислитель,
-// атрибут. C++-имя/заголовок `trust::MetaInfo` приходят из stdlib/builtin/metainfo.src.
+// атрибут. C++-имя/заголовок `trust::MetaInfo` приходят из stdlib/builtin/meta.src.
 inline constexpr std::string_view MetaInfo = "MetaInfo";
 
 inline constexpr std::string_view Dict = "Dict";
@@ -85,14 +87,17 @@ inline constexpr std::string_view Tensor = "Tensor";
 inline constexpr std::string_view DenseTensor = "DenseTensor";
 inline constexpr std::string_view SparseTensor = "SparseTensor";
 
-inline constexpr std::string_view Array = "Array";
+// Фиксированный массив (C++ std::array<Elem, N>): встроенный шаблон, каноническое имя — в namespace std.
+inline constexpr std::string_view Array = "std::array";
 // Динамический контейнер (C++ std::vector<Elem>): отдельный встроенный тип, НЕ «const/mutable Array».
-inline constexpr std::string_view Vector = "Vector";
+inline constexpr std::string_view Vector = "std::vector";
+// Опциональное значение (C++ std::optional<T>): встроенный нативный шаблон (маркер объявления `?`).
+inline constexpr std::string_view Optional = "std::optional";
 
-// View-срез над последовательностью (`Array`/`Str`): user-level native-шаблон, объявленный в
-// stdlib (`builtin/sequence_view.src`); C++-имя `trust::TSeqView<Elem>`. Разрешается через findType
-// при построении типа-результата среза (не предобъявлен в ядре — грузится `\std()`).
-inline constexpr std::string_view TSeqView = "TSeqView";
+// View-срез над последовательностью (`Array`/`std::basic_string`): нативный шаблон `std::span<Elem>`
+// модуля `<span>` (`stdcpp/span.src`, C++20; C++-ABI `std::span<const Elem>`). Разрешается через
+// findType при построении типа-результата среза (не предобъявлен в ядре — грузится `\std()`).
+inline constexpr std::string_view Span = "std::span";
 
 // Группа Group::kAccessPolicy; C++-имя (trust::Access*) приходит из stdlib/core/mem.src
 // (при регистрации — forward-интерфейс). Имя в реестре = РЕАЛЬНОЕ имя класса:
@@ -123,7 +128,6 @@ inline constexpr std::string_view DDWord = "DDWord";
 inline constexpr std::string_view Single = "Single";
 inline constexpr std::string_view Double = "Double";
 // Текстовые алиасы встроенных типов (регистрируются вместе с ядром).
-inline constexpr std::string_view String = "String";   // StrChar
 inline constexpr std::string_view Integer = "Integer"; // Int64
 
 } // namespace trust::type
@@ -147,9 +151,8 @@ inline constexpr std::string_view Struct = "Struct";
 inline constexpr std::string_view Enum = "Enum";
 inline constexpr std::string_view Variant = "Variant";
 inline constexpr std::string_view Tuple = "Tuple";
-inline constexpr std::string_view Optional = "Optional";
-inline constexpr std::string_view Expected = "Expected";
-inline constexpr std::string_view Allocator = "allocator";
+inline constexpr std::string_view Allocator = "std::allocator";
+inline constexpr std::string_view CharTraits = "std::char_traits";
 
 inline constexpr std::string_view Function = "Function";
 inline constexpr std::string_view Closure = "Closure";
@@ -167,14 +170,9 @@ inline constexpr std::string_view IComparable = "IComparable"; // требует
 inline constexpr std::string_view IEquatable = "IEquatable";   // требует `==`
 
 inline constexpr std::string_view Range = "Range";
-inline constexpr std::string_view Slice = "Slice";
-inline constexpr std::string_view View = "View";
 inline constexpr std::string_view Forward = "Forward";
 inline constexpr std::string_view Bidirectional = "Bidirectional";
 inline constexpr std::string_view RandomAccess = "RandomAccess";
-
-inline constexpr std::string_view Duration = "Duration";
-inline constexpr std::string_view TimePoint = "TimePoint";
 
 inline constexpr std::string_view Future = "Future";
 inline constexpr std::string_view Awaitable = "Awaitable";
@@ -183,10 +181,10 @@ inline constexpr std::string_view Thread = "Thread";
 inline constexpr std::string_view Mutex = "Mutex";
 inline constexpr std::string_view Condition = "Condition";
 
-// Базовый класс исключений (Group kExceptions). Trust-имя — БЕЗ namespace; C++-имя/алиас
-// `std::exception` задаёт stdlib/core/exceptions.src (`catch(:std::exception)` → `catch (std::exception&)`).
-inline constexpr std::string_view Exception = "Exception";
-inline constexpr std::string_view Error = "Error";
+// Базовый класс исключений (Group kExceptions). Каноническое имя — C++ `std::exception`
+// (как `std::basic_string` у строк); имена-алиасы (`Exception`, `exception`) объявляет
+// stdlib-модуль `<exception>` (`stdlib/core/stdcpp/exception.src`).
+inline constexpr std::string_view Exception = "std::exception";
 
 inline constexpr std::string_view EllipsisAny = "EllipsisAny";
 inline constexpr std::string_view EllipsisTyped = "EllipsisTyped";

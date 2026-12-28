@@ -5,7 +5,6 @@
 #include "semantic/typer/call_resolver.hpp"
 #include "semantic/typer/call_binding.hpp"
 #include "types/subst/template_subst.hpp"
-#include "semantic/typer/native_string_conversion.hpp"
 #include "semantic/typer/template_param.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/typer/literal_annotation.hpp"
@@ -260,16 +259,6 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
             return;
         }
     }
-    // F3: `StrChar → native class ctor` (напр. `std::filesystem::path(s)`) — семантическая диагностика
-    // ДО C++-компилятора (единый помощник; строковый литерал и `std::string` допускаются).
-    if (dl.prefix && target != INVALID_TYPE_ID && dl.castSourceType.getTypeId() != INVALID_TYPE_ID && !dl.m_body.empty()) {
-        const ElementMember* only = dl.m_body.front() ? dl.m_body.front()->as<ElementMember>() : nullptr;
-        if (only != nullptr && only->m_value != nullptr &&
-            semantic::rejectStrCharNativeConstructor(m_actx.ctx(), dl.castSourceType.getTypeId(), target, *only->m_value)) {
-            m_actx.facts().setExprType(&dict_node, INVALID_TYPE_ID);
-            return;
-        }
-    }
     // Сверхразрядный целочисленный литерал под явной конверсией `:T(<literal>)`: если значение
     // влезает в диапазон целой ЦЕЛИ (напр. UINT64_MAX в `:UInt64`, где Int64 тесен), литерал
     // принимает ТИП ЦЕЛИ — кодоген печатает сырое значение, а не `BigInteger(...)`. Единое правило
@@ -348,7 +337,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
             return;
         }
     }
-    // Обратная объявленная конверсия Tensor→Str: требует rank-1 (коды одной размерности). Tensor→Dict
+    // Обратная объявленная конверсия Tensor→строка: требует rank-1 (коды одной размерности). Tensor→Dict
     // ранг не ограничивает (форма задаёт вложенность) — тип цели Dict устанавливается ниже общим путём.
     if (dl.prefix && target != INVALID_TYPE_ID && tensorReverseKindOf(reg.read(), dl.castSourceType.getTypeId(), target) == TensorReverseKind::ToString) {
         const auto& dims = reg.read().store().tensorDimensions(dl.castSourceType.getTypeId());
@@ -515,7 +504,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                     dims.push_back(v);
                 }
             }
-            // Одиночный операнд Str/Dict/Tensor — ОБЪЯВЛЕННАЯ конверсия (`:Tensor("str")`,
+            // Одиночный операнд строка/Dict/Tensor — ОБЪЯВЛЕННАЯ конверсия (`:Tensor("str")`,
             // `:Tensor((dict,))`, `:Tensor(t)`): кодоген эмитит именованную фабрику провайдера
             // (fromString — коды символов, fromDict — структура словаря) либо reshape. Решение —
             // tensorSourceKindOf (единый владелец, общий с семантикой присваивания и кодогеном).
@@ -694,13 +683,13 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         }
         return;
     }
-    // Явный каст между семействами Char/Str<Element> НЕ определён: семейства — разные типы, а
+    // Явный каст между семействами Char/std::basic_string<Element> НЕ определён: семейства — разные типы, а
     // checked_cast проверяет только числовой диапазон. Конверсия — методы toNarrow()/toWide()/toUtf8()/toUtf16()/toUtf32().
     // источник `:Any` (извлечение по тегу, any_to) правилом не затрагивается.
     if (dl.prefix && target != INVALID_TYPE_ID && dl.castSourceType.getTypeId() != INVALID_TYPE_ID) {
         const TypeReadModel& treg = reg.read();
         TypeId src = treg.store().desugaredTypeId(dl.castSourceType.getTypeId());
-        // Нативная ссылка `ref` читается как значение: `:StrChar(s)` для `s: ref<StrChar>` —
+        // Нативная ссылка `ref` читается как значение: `:std::string(s)` для `s: ref<std::string>` —
         // копия целевого семейства, а не кросс-семейный каст.
         const std::optional<RefType> srcRefKind = typeRefOf(treg.store().desugaredTypeId(src));
         if (srcRefKind.has_value() && isLvalueNativeRefKind(*srcRefKind)) {
@@ -1208,7 +1197,7 @@ TypeId ContainerTyper::resolveUnionType(const std::vector<TypeId>& types, Scalar
     TypeId charType = INVALID_TYPE_ID;
     uint8_t widestWidth = 0;
     TypeId widestNumeric = INVALID_TYPE_ID;
-    // Смешение семейств Char/Str<Element> в ЛИТЕРАЛЕ коллекции — ошибка типа (это не T2-вариант
+    // Смешение семейств Char/std::basic_string<Element> в ЛИТЕРАЛЕ коллекции — ошибка типа (это не T2-вариант
     // разнородных ГРУПП): элементы — разные несовместимые кодировки одного вида значения.
     bool familyMixReported = false;
     const auto reportLiteralFamilyMix = [&](TypeId a, TypeId b) {

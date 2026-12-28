@@ -6,7 +6,7 @@
 # assert(cond) при -Wassert: провал печатает `file:line: <выражение>` и завершает процесс
 # через trust::_abort_.
 
-\std();
+\\std();
 @[export("chk")@]
 chk():Void := {
     assert( 1 == 0 );

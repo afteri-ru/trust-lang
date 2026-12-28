@@ -4,7 +4,7 @@
 #
 # R36/R38: `_` — none-литерал в выражениях: `return _;` из `shared<T>`-функции даёт пустую
 # обёртку (не `return;`); `_` передаётся аргументом в `shared<T>`-параметр.
-\std();
+\\std();
 Node ::= :Class { x: Int32 := 1; };
 make(b: Bool): @[reftype("shared")@] Node := {
     if (b) { return _; };

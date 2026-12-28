@@ -2,8 +2,8 @@
 
 # Семейства строк — разные типы: байтовый литерал нельзя присвоить UTF-8/16/32 строке без явной
 # конверсии (смешение семейств — ошибка типа, не неявное преобразование).
-\std();
-a: StrChar8 := "abc";
-b: StrChar16 := "abc";
-# CHECK: error: cannot assign 'StrChar' to 'StrChar8': native template types are not identical
-# CHECK: error: cannot assign 'StrChar' to 'StrChar16': native template types are not identical
+\\std();
+a: std::u8string := "abc";
+b: std::u16string := "abc";
+# CHECK: error: cannot assign 'std::string' to 'std::u8string': native template types are not identical
+# CHECK: error: cannot assign 'std::string' to 'std::u16string': native template types are not identical

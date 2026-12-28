@@ -17,7 +17,7 @@ Async-слой стандартной библиотеки (header-only, C++): `
 - **⚠ `SyncGenerator<T>` реализован на `<coroutine>`:** `std::generator` недоступен в GCC 13
   (дефолтный `c++` для сгенерированных программ), поэтому используется собственная реализация.
 - **⚠ `-pthread` приходит с загруженным stdlib:** async-заголовки входят в umbrella `std.hppt`
-  (`\std();`), поэтому `-pthread` есть у любой stdlib-программы (см. `[[link.headers]]`).
+  (`\\std();`), поэтому `-pthread` есть у любой stdlib-программы (см. `[[link.headers]]`).
 - **⚠ `AsyncPool` — исполнитель на `std::execution` (stdexec), движок в `trust-runtime`:** заголовок
   `thread_pool.hpp` — только объявление `AsyncPool` + `ScheduleAwaiter` (без stdexec), а движок
   (`exec::static_thread_pool`, fire-and-forget `schedule|then(resume)`) скомпилирован в
@@ -33,7 +33,7 @@ Async-слой стандартной библиотеки (header-only, C++): `
   frame-типа. Метод нативного класса объявляется с ВЕДУЩЕЙ точкой (`.lock()`): без неё
   член не регистрируется в MethodTable. `sync_wait` — generic native import (единственный вход запуска
   задачи из не-корутинной функции). Потребление `AsyncGenerator::next()` — C++-API (`Task<optional<T>>`),
-  в `.src` не объявляется (`Optional<T>` в stdlib-модулях не используется).
+  в `.src` не объявляется (`std::optional<T>` в stdlib-модулях не используется).
 - **⚠ Отмена — одно состояние на дерево задач:** `Task::promise_type` несёт `CancelStatePtr`;
   `Awaiter::await_suspend` наследует состояние потребителя (detection через
   `requires { p.cancelState(); }`), при уже запрошенной отмене ребёнок НЕ стартует. Ожидающие

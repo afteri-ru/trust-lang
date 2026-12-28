@@ -4,7 +4,7 @@
 # именованный `func + value +`) эмитится как co_return в корутинной функции; `%| _ |% ... %| _ |%`
 # остаётся сквозным исходом. await `|*| v |*|` — ВЫРАЖЕНИЕ (`co_await`), операнд
 # frame-типа потребляется (`std::move`); yield `|^| v |^|` -> co_yield.
-\std();
+\\std();
 
 @[coroutine@]  double_it(x:Int32):AsyncTask<Int32> := {
     return x * 2;

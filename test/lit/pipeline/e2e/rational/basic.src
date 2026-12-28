@@ -11,7 +11,7 @@
 # `#include "stdlib/builtin/rational.hpp"`; the header is available from the extracted
 # `stdlib.trust` package via -Istdlib/include, and the runtime library is linked into
 # the executable, which must then run the Rational arithmetic correctly.
-\std();
+\\std();
 x : Rational := 0;
 
 {% int basic_main_() {

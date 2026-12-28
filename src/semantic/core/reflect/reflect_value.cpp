@@ -20,7 +20,7 @@ AstNodePtr makeStringLiteral(std::string value) {
 
 AstNodePtr makeStringArray(std::vector<std::string> values) {
     auto array = std::make_shared<DictLiteralNode>(Kind::ArrayInit);
-    array->m_type = std::make_shared<IdentType>(type::StrChar);
+    array->m_type = std::make_shared<IdentType>(type::String);
     array->m_body.reserve(values.size());
     for (std::string& value : values) {
         array->m_body.push_back(std::make_shared<ElementMember>(std::string{}, nullptr, makeStringLiteral(std::move(value)), nullptr));

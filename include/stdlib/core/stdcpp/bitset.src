@@ -1,0 +1,35 @@
+\\stdcpp\bitset;
+# Модуль имени C++-заголовка `<bitset>`: канонический `std::bitset<N>` (C++98, доступен с C++11,
+# полный C++ ABI). `N` — value-NTTP (`<N:Int32>`), рендерится в C++ `std::bitset<N>`.
+\\stdcpp\string();
+
+@[include("<bitset>")@]
+std:: {
+    <N:Int32> bitset ::- %std::bitset<N> {
+        .size^(): UInt64 := ...;
+        .count^(): UInt64 := ...;
+        .test^(pos: UInt64): Bool := ...;
+        .all^(): Bool := ...;
+        .any^(): Bool := ...;
+        .none^(): Bool := ...;
+        .set(): Void := ...;
+        .set(pos: UInt64): Void := ...;
+        .set(pos: UInt64, value: Bool): Void := ...;
+        .reset(): Void := ...;
+        .reset(pos: UInt64): Void := ...;
+        .flip(): Void := ...;
+        .flip(pos: UInt64): Void := ...;
+        .to_string^(): std::string := ...;
+        .to_ulong^(): UInt64 := ...;
+        .to_ullong^(): UInt64 := ...;
+        _getitem_(pos: UInt64): Bool := ...;
+    };
+};
+
+# Сравнения `std::bitset` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+<N> _eq_(a: @[reftype("ref")@] std::bitset<:N>, b: @[reftype("ref")@] std::bitset<:N>): Bool := ...;
+<N> _ne_(a: @[reftype("ref")@] std::bitset<:N>, b: @[reftype("ref")@] std::bitset<:N>): Bool := ...;
+
+
+# [naming.generic-vs-concrete]: строчное C++-стилевое имя — второе имя шаблона `std::bitset`.
+:bitset ::- :std::bitset;

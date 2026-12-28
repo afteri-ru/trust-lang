@@ -2,17 +2,18 @@
 
 > scope: include/stdlib/core/builtin
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
 
-Реализации предобъявленных встроенных типов на самом TrustLang (`string`, `rational` — дефолт GMP,
-`rational_openssl` — альтернатива, `dict`, `array`, `range`, `vector`, `complex`) и их C++-заголовки.
+Реализации предобъявленных встроенных типов на самом TrustLang (`rational` — дефолт GMP,
+`rational_openssl` — альтернатива, `dict`, `range`) и их C++-заголовки; `std::complex<T>` — в `stdcpp/complex.src` (как строки/вектор). Контейнеры/строки и
+`std::optional` реализованы header-модулями `stdcpp/*.src` (`<vector>`/`<array>`/`<optional>`/`<string>`).
 Интерфейс BigInteger/Rational объявлен ОДИН раз template-ами `TBigInteger`/`TRational` в `bignum.src`;
 конкретные типы инстанцируются из них через adoption (см. Facts).
 API типов (имена, сигнатуры, привязки `name(...) := %member ...;`) объявляется ЗДЕСЬ; ядро `types` несёт
-только identity/группу и невыразимый в `.src` минимум (`Tensor.shape`). Default-реализации грузит `\std();`.
+только identity/группу и невыразимый в `.src` минимум (`Tensor.shape`). Default-реализации грузит `\\std();`.
 
 ## Facts and invariants
 
@@ -24,68 +25,66 @@ API типов (имена, сигнатуры, привязки `name(...) := %
   adoption НЕ эмитит C++-класс — переносит члены инстанса (T→SELF=builtin) в overlay builtin + делегаты,
   а C++-имя/include/libs берёт из типа-носителя. Соглашение имён: шаблон-определение — префикс `T`
   (`TBigInteger`/`TRational`), конкретный тип — без `T` (`BigInteger`/`Rational`). `display` возвращает
-  StrChar, поэтому `bignum.src` грузит `\builtin\string();`.
-- **⚠ `Optional<T>` — единый native-шаблон** (`optional.src`: `<T> Optional = %std::optional<T>` + [naming.generic-vs-concrete]-алиасы
-  `:TOptional`/`:optional`); доступ: `has_value()`/`value()`/`value_or(def)` (нативные) и `*opt` (проверенное
-  снятие — владелец `typer/ref_typer`). Короткая форма ссылки в аргументе — `Optional<&*T>` (грамматика
-  `template_arg: ptr type_ref_core`); голый `Optional` как условие — ошибка. Детали семантики — `semantic/MEMORY.md`.
+  std::string, поэтому `bignum.src` грузит `\\stdcpp\string();`.
+- **⚠ `std::optional<T>` — единый native-шаблон** (`stdcpp/optional.src`: `<T> optional = %std::optional<T>` в `std:: {}` +
+  [naming.generic-vs-concrete]-алиасы `:Optional`/`:TOptional`/`:optional`); доступ: `has_value()`/`value()`/`value_or(def)`/`reset()`/`swap()` (нативные; вариадный `emplace` не выражается одним параметром) и `*opt` (проверенное
+  снятие — владелец `typer/ref_typer`). Короткая форма ссылки в аргументе — `std::optional<&*T>` (грамматика
+  `template_arg: ptr type_ref_core`); голый `std::optional` как условие — ошибка. Детали семантики — `semantic/MEMORY.md`.
 - **⚠ Встроенный тип — предобъявление + отдельная реализация:** здесь реализация оператором `=`
   (НЕ создаёт новый тип); `::=` создаёт новый тип и для встроенного имени запрещён.
 - **⚠ `Dict` `[]` — НАЗВАННОЕ исключение единого оператора `_getitem_`:** элемент гетерогенный
   (носитель `Any`), типизация — `ContainerTyper::dictFieldTypeOf`, эмиссия — `.at(key).getAs<Cpp>()`
   (`member_emit.cpp`); статически объявить возвращаемый тип оператора нельзя. Индексация — спецпуть
   (`resolveDictAccess`/`emitDictElementAccess`), не через `_getitem_`.
-- **⚠ Срез Array/Str `a[i..j]` — view-тип `SeqView<Elem>`, не элемент:** объявлен в `builtin/sequence_view.src`
-  как native-шаблон (`%trust::TSeqView<Elem>`); результат НЕ владеет буфером (Rust/Go-семантика), создаётся
-  `trust::seq_slice`. Не путать с `[]`-элементом (тот — `trust::seq_at`).
+- **⚠ Companion-заголовки C++11-fallback:** `optional.hpp`, `expected.hpp` (вкл. `trust::Expected<void,E>`), `string_view.hpp` (`trust::StringView`), `span.hpp` (`trust::Span`), `format.hpp` (`trust::format`/`trust::FormatError`), `filesystem.hpp` (`trust::Path`/`trust::FilesystemError`/`trust::fs*`). Модель `stdcpp/*.src` переключает C++-имя `@_OPTION_SWITCH_` по `@_TARGET_CPP_STANDARD_`; под стандартом с std-сущностью — строго std (полный ABI).
+- **⚠ Срез `std::array`/строка `a[i..j]` — view-тип `std::span<Elem^>` (`std::span<const Elem>`), не элемент:** встроенный шаблон ядра (`%std::span<Elem>`,
+  интерфейс — `stdcpp/span.src`, конст-элемент — типовой аргумент `:Elem^`); результат НЕ владеет
+  буфером (Rust/Go-семантика), создаётся `trust::seq_slice`. Не путать с `[]`-элементом (тот — `trust::seq_at`).
 - **⚠ Одна реализация на builtin-TypeId:** повторное `=` — `-Wbuiltin-override` (дефолт warning); первая
   реализация сохраняется. Зависимостей реализаций компилятор НЕ знает: нужность реализации определяется
-  единым provider-gate по факту использования типа. `rational_openssl.src` НЕ грузится через `\std();`.
+  единым provider-gate по факту использования типа. `rational_openssl.src` НЕ грузится через `\\std();`.
 - **⚠ API builtin объявляется В `=`-теле модуля (`.src` — единственный источник).** Дескрипторы builtin
   иммутабельны (`BuiltinTypeCore`), поэтому методы идут в per-instance overlay `MethodTable`
   (`addBuiltinMethod`; `reset()` чистит). Ядро хранит только интерфейс, НЕВЫРАЗИМЫЙ в `.src`
-  (`Tensor.shape: Vector<Int64>`: у `Vector<Elem>` нет поверхностного синтаксиса типа).
-- **⚠ Строки — ЕДИНЫЙ TrustLang-шаблон `Str<Elem, Alloc>`** (`string.src`): объявлен как
-  `<Elem, Alloc = :allocator<:Elem>> Str = %trust::TString<Elem, Alloc>` — ДЕФОЛТ аллокатора объявлен в `.src`
-  (не в компиляторе; заполняет единая точка `getOrCreateNativeTemplateType`). Реализация одна — ЧИСТЫЙ ИМПОРТ
-  C++-шаблона `trust::TString<Elem, Alloc>` (класс в `@trust/string_support.hpp`; без генерации, без EMBED-тел);
-  `StrChar`… — seed-имена инстансов семейств, `TChar`-провайдеры задают только
-  C++-проекцию символа и грузят общую реализацию. Внешнего `string.hpp` нет. `c_str/data` —
-  `@[dependent@]`-view (`ptr<const Element>`); конверсии (`toNarrow/toWide/toUtf8/toUtf16/toUtf32`) —
-  единый кодек `@trust/unicode.hpp`, self-конверсия — копия без перекодировки. Read-only методы
-  (`size^`, `at^`, `find^`, …) — const, мутирующие (`clear`, `append`, `insert`, …) — non-const.
-  **⚠ `[]=` (append) — ОБЪЯВЛЯЕМЫЙ оператор `_appenditem_`:** `string.src` объявляет
-  `_appenditem_(s: Str<:Elem>) := %append ...;` (`vector.src` — `%push_back`); семантика разрешает
-  оператор (`[]=`→`_appenditem_`, как `[]`→`_getitem_`), кодоген эмитит member-вызов по привязке
-  объявления ([target.facts-owner]) — выбора по виду контейнера в кодогене НЕТ. Принимает значение ТОГО ЖЕ семейства
-  (семейство проверяет объявленный оператор). Dict — названное исключение (позиционный элемент как
-  `Any` с пустым именем; spread `d []= ... d2` → `extend`).
-  **⚠ `.chars()` — read-only (`chars^`, const), элемент — КОДОВАЯ ЕДИНИЦА семейства (не Unicode-скаляр);
-  `s[i]` — чтение элемента объявленным `_getitem_(i: Int64): Elem := %seq_at ...;` (проверяемый
-  доступ `trust::seq_at`: отрицательный индекс от конца + проверка границ, как `Array`), а `[]=` остаётся
-  append.** `Str`/`Array` объявляют `_getitem_` в `=`-теле (общий оператор индексации; форма
-  C++-доступа — free-function `trust::seq_at`).
-  **⚠ Строковые операторы `+`/`*`/`+=`/`*=` — встроенный примитив ТИПА, НЕ пользовательский `_add_`/`_mul_`:**
-  `+`/`+=` — конкатенация (строго одного семейства), `*`/`*=` — повторение (строка × целое, порядок любой).
-  Владелец семантики — `BinaryTyper::typeStringBinary`; кодоген — `ExprEmitter::emitStringBinary` (повторение —
-  рантайм-примитив `@trust/string_support.hpp::str_repeat`). Строковые ЛИТЕРАЛЫ оборачиваются в свой
-  C++-тип в позиции аргумента оператора/примитива (иначе `"-" + "-"` — арифметика указателей,
-  `str_repeat("-", n)` — вывод `char[N]`).
-Строковый API также: `find/rfind/find_first_of/find_last_of/find_first_not_of/find_last_not_of`
-  (позиция или `npos`, `UInt64`; привязки прямые `%find`/…, `@::npos` унаследован от `std::basic_string::npos`),
-  `substr(pos)` (перегрузка по арности с `substr(pos,len)`),
-  `trim()` (EMBED `find_last_not_of`/`substr`, тот же ASCII-набор, что `trust::Span::trim`).
-- **⚠ `:Vector` — тот же TrustLang-ШАБЛОН-паттерн, что `Str`:** `vector.src` объявляет
-  `<Elem, Alloc = :allocator<:Elem>> Vector = %std::vector<Elem, Alloc>` — параметр аллокатора + дефолт в `.src`
-  (заполняет `getOrCreateNativeTemplateType`; C++-имя/include — из `.src`, [target.facts-owner]/[naming.generic-vs-concrete]). Seed-инстансы (`tensor.shape`)
+  (`Tensor.shape: std::vector<Int64>`: у `std::vector<Elem>` нет поверхностного синтаксиса типа).
+- **⚠ Строки — встроенный шаблон ядра `std::basic_string<CharT, Traits, Alloc>`, реализация — модуль `<string>` (`stdcpp/string.src`):**
+  объявлен как `<CharT:Chars, Traits = :std::char_traits<:CharT>, Alloc = :std::allocator<:CharT>> basic_string = %std::basic_string<CharT, Traits, Alloc>`
+  (дефолты Traits/Alloc — в `.src`, заполняет `getOrCreateNativeTemplateType`). Специализации `std::string`/`std::wstring`/
+  `std::u16string`/`std::u32string`/`std::u8string` — seed-имена ядра (C++ ABI точный: `std::basic_string<char,
+  std::char_traits<char>, std::allocator<char>>`); класса-обёртки строк нет. TChar-строка — безымянный канонический
+  инстанс (`TypeStore::tcharStringType`), адресуется только как `std::basic_string<TChar>`. `TChar`-провайдеры (`str_tchar_*`) задают
+  только C++-проекцию символа и грузят общую реализацию. Методы без C++-аналога (`trim`, `chars`, конверсии) — свободные
+  хелперы `@trust/string_support.hpp` (`%trust::str_trim`/`str_chars`/`str_toNarrow`/…). `c_str/data` — `@[dependent@]`-view;
+  `data^()` const (`const CharT*`) и `data()` non-const (C++17, `CharT*`) — пара (не мутация источника);
+  `copy` dest и `allocator::allocate/deallocate` — `T*` (не `const T*`); `char_traits` — статические методы
+  `length/compare/eq/lt/find/move/copy/assign` (int_type/pos_type/state_type не выражаются одним CharT);
+  `allocator::allocate_at_least`/`std::allocation_result` не объявляются (нет в целевом libstdc++); `std::vector`/`std::array`
+  тоже имеют пару `data^()`/`data()`. read-only методы — const, мутирующие — non-const. `[]=` — объявляемый `_appenditem_(s: std::basic_string<:CharT,
+  :Traits, :Alloc>) := %append ...`; `s[i]` — `_getitem_(i: Int64): CharT := %seq_at ...` (проверяемый `trust::seq_at`).
+  **⚠ Строковые операторы `+`/`*`/`+=`/`*=` — встроенный примитив ТИПА (`Group::kStrings`, НЕ `_add_`/`_mul_`):**
+  `+`/`+=` — конкатенация (строго одного семейства), `*`/`*=` — повторение; владелец семантики — `BinaryTyper::typeStringBinary`,
+  кодоген — `ExprEmitter::emitStringBinary` (повторение — свободный `@trust/string_support.hpp::str_repeat`). Литералы
+  оборачиваются в C++-тип в позиции аргумента оператора/примитива. API: `find/rfind/find_first_of/find_last_of/
+  find_first_not_of/find_last_not_of` (позиция или `npos` = `std::basic_string::npos`), `substr(pos)` и `substr(pos,len)`,
+  pointer/count-перегрузки `append/assign/insert/replace/compare/find/rfind/find_first_of/find_last_of/find_first_not_of/find_last_not_of`,
+  free `to_string`/`to_wstring`/`stoi`/`stol`/`stoll`/`stoul`/`stoull`/`stof`/`stod` (`sto*` для `string` и `wstring`;
+  `stold` не выразим — нет `long double`)/`erase`/`erase_if`,
+  `trim()` (`%trust::str_trim`), `.chars()` (borrowed итератор, кодовая единица семейства).
+- **⚠ `std::vector` — тот же TrustLang-ШАБЛОН-паттерн, что `std::basic_string`:** `stdcpp/vector.src` объявляет
+  `<Elem, Alloc = :std::allocator<:Elem>> vector = %std::vector<Elem, Alloc>` — параметр аллокатора + дефолт в `.src`
+  (заполняет `getOrCreateNativeTemplateType`; C++-имя/include — из `.src`, [target.facts-owner]/[naming.generic-vs-concrete]);
+  каноническое имя встроенного шаблона — `std::vector`; `Vector`/`TVector`/`vector` — `.src`-алиасы. Seed-инстансы (`tensor.shape`)
   создаются КАНОНИЧЕСКИМ 2-аргументным видом (`builtin_core_builder_registration`), иначе 1-арг seed разошёлся бы
-  с пользовательским `Vector<Int64>` после дефолт-филла. `:Array` (`std::array`) аллокатора НЕ имеет.
+  с пользовательским `std::vector<Int64>` после дефолт-филла. `std::array` (`stdcpp/array.src`) аллокатора НЕ имеет
+  (`<Elem, N> array = %std::array<Elem, N>`; алиасы `Array`/`TArray`/`array`).
 
-- **⚠ `span.src` — невладеющие view/курсор** (`StrSpan`/`ByteSpan` — алиасы `Span<char>`/`Span<Byte>`,
-  `StrCursor`): держит `span.hpp`; конверсии — свободные функции с привязками `%trust::<name>` (без EMBED);
-  проверка индекса/срез переиспользуют `checkedIndex`/`seq_slice`. `Span::find` возвращает `std::size_t`
-  (позиция или `Span::npos`); `StrSpan`/`ByteSpan` объявляют `@::npos: UInt64`. Байт→строка — валидация UTF-8
-  (C++17-кодек; `toStrCharFrom` → `@[cpp_std("c++17")@]`).
+- **⚠ `stdcpp/span.src` — невладеющий view `std::span<Elem>`** (C++20; мутабельный `std::span<Elem>`, read-only `std::span<Elem^>` = `std::span<const Elem>`): единый
+  встроенный шаблон ядра (`type::Span`), интерфейс — `<span>`-модуль; строковый view — C++-класс `std::string_view`
+  (модуль `<string_view>`, `@[dependent@]` + static_view), без собственных обёрток. Классов-обёрток
+  view нет (используется C++ stdlib `std::span`); `@trust/span.hpp` держит только свободные хелперы (`byteSpanOf`,
+  `byteSpanOfLiteral`, `stringFromBytes`, `spanFind`); проверка индекса/срез переиспользуют `checkedIndex`/`seq_slice`.
+  Байт→строка — `stringFromBytes` (валидация UTF-8).
+
 
 ## Relations
 

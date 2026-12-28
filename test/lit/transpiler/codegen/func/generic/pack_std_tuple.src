@@ -3,7 +3,7 @@
 # C++-tuple — ПОЛЬЗОВАТЕЛЬСКИЙ native class template (не встроенный FFI-синоним).
 # Declaration-режим: `StdTuple<T...>` → `std::tuple<T...>`;
 # instantiation-режим: splice → `std::tuple<int32_t, std::string>`.
-\std();
+\\std();
 @include("<tuple>")
 <T...> StdTuple ::- %std::tuple<T...> { };
 
@@ -19,4 +19,4 @@ t2 := makeStdTuple(1:Int32, "x");
 # CHECK: template <typename... T> std::tuple<T...> pack_tuple(T... xs);
 # CHECK: std::tuple<> t0 = std::make_tuple();
 # CHECK: std::tuple<int32_t> t1 = std::make_tuple(1);
-# CHECK: std::tuple<int32_t, trust::TString<char, std::allocator<char>>> t2 = std::make_tuple(1, "x");
+# CHECK: std::tuple<int32_t, std::basic_string<char, std::char_traits<char>, std::allocator<char>>> t2 = std::make_tuple(1, "x");

@@ -3,7 +3,7 @@
 
 # Языковые атрибуты с C++-эффектом проверяются той же матрицей применимости: на носителе без
 # C++-проявления — ошибка (не тихий игнор).
-\std();
+\\std();
 
 :Cf ::= :Class{ @[comptime@] cf:Int32 := _; };
 # CHECK: error: attribute '@[comptime@]' does not apply to a non-static data member

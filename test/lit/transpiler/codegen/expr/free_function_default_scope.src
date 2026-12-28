@@ -4,7 +4,7 @@
 #
 # [target.facts-owner]/[call.single-resolver]: область default-аксессора свободной функции в namespace берётся из факта объявления
 # (DeclId → C++-область), а не разбором строки вызова.
-\std();
+\\std();
 
 N :: {
     f(a: Int32 = 3): Int32 := { return a; };

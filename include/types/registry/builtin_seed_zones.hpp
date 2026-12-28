@@ -21,6 +21,7 @@ struct BuiltinSeedZones {
     MethodTable& methods;
     StructuralInterner& interner;
     const TypeReadModel& read;
+    TypeId tcharStringId = INVALID_TYPE_ID;
 };
 
 } // namespace trust

@@ -9,7 +9,7 @@
 #   - `~` (номинальное наследование/тождество) и `<~` (интерфейс) дают true;
 #   - RHS может быть как sigil-формой (`:MyInt`), так и именем типа (`MyInt`).
 
-\std();
+\\std();
 :MyInt ::= :Int32;
 :MyIntAlias ::- :MyInt;
 :MyIntAlias2 ::- MyInt;

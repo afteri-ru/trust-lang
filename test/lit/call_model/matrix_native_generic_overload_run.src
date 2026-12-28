@@ -3,7 +3,7 @@
 #
 # [call.single-entity-and-axes]: перегруженный native-импорт, включающий generic-перегрузку: выбор идёт единым
 # конвейером `resolveCallSite`; C++-имя native-символа не манглируется, вывод — `std::max`.
-\std();
+\\std();
 @[include("<algorithm>")@]
 pickMax(a: Int32, b: Int32): Int32 := %std::max...;
 <T> pickMax(a: T, b: T): T := %std::max...;

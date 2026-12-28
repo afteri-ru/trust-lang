@@ -62,12 +62,12 @@ TEST_F(ModuleLoaderTest, ParseSourceModuleLoadsAndCaches) {
     ModuleLoader loader(ctx);
     ctx.setModuleResolver(&loader);
 
-    MapperFile modSrc = ctx.source().addSource("\\mod", "func() := {};");
-    ModuleIndex idx1 = loader.parseSourceModule("\\mod", modSrc);
+    MapperFile modSrc = ctx.source().addSource("\\\\mod", "func() := {};");
+    ModuleIndex idx1 = loader.parseSourceModule("\\\\mod", modSrc);
     ASSERT_TRUE(loader.isLoaded(idx1));
-    EXPECT_EQ(loader.modulePath(idx1), "\\mod");
+    EXPECT_EQ(loader.modulePath(idx1), "\\\\mod");
 
-    ModuleIndex idx2 = loader.parseSourceModule("\\mod", modSrc);
+    ModuleIndex idx2 = loader.parseSourceModule("\\\\mod", modSrc);
     EXPECT_EQ(idx1, idx2);
 }
 
@@ -78,16 +78,16 @@ TEST_F(ModuleLoaderTest, EnsureLoadedReadsSrcFile) {
 
     std::string mainPath = (m_dir / "main.src").string();
     std::ofstream mainOfs(mainPath);
-    mainOfs << "\\mod(func);";
+    mainOfs << "\\\\mod(func);";
     mainOfs.close();
 
-    writeSrc("mod", "\\mod;\nfunc() := {};");
+    writeSrc("mod", "\\\\mod;\nfunc() := {};");
 
-    MapperFile mainSrc = ctx.source().addSource(mainPath, "\\mod(func);");
+    MapperFile mainSrc = ctx.source().addSource(mainPath, "\\\\mod(func);");
     ModuleIndex mainIdx = loader.parseSourceModule(mainPath, mainSrc, {}, m_dir);
     ASSERT_TRUE(loader.isLoaded(mainIdx));
 
-    auto found = findLoadedByLogicalName(loader, "\\mod");
+    auto found = findLoadedByLogicalName(loader, "\\\\mod");
     ASSERT_TRUE(found.has_value());
     ASSERT_TRUE(loader.isLoaded(*found));
 }
@@ -100,21 +100,21 @@ TEST_F(ModuleLoaderTest, FindLoadedUsesSpellingDomainOnly) {
     const std::string mainPath = (m_dir / "main_lookup.src").string();
     {
         std::ofstream ofs(mainPath);
-        ofs << "\\mod(func);";
+        ofs << "\\\\mod(func);";
     }
-    writeSrc("mod", "\\mod;\nfunc() := {};");
-    MapperFile mainSrc = ctx.source().addSource(mainPath, "\\mod(func);");
+    writeSrc("mod", "\\\\mod;\nfunc() := {};");
+    MapperFile mainSrc = ctx.source().addSource(mainPath, "\\\\mod(func);");
     ASSERT_TRUE(loader.isLoaded(loader.parseSourceModule(mainPath, mainSrc, {}, m_dir)));
 
-    const auto dep = findLoadedByLogicalName(loader, "\\mod");
+    const auto dep = findLoadedByLogicalName(loader, "\\\\mod");
     ASSERT_TRUE(dep.has_value());
     // Ссылка и проверка загруженности — домен spelling (сайт импорта).
-    EXPECT_EQ(loader.findLoaded("\\mod"), dep);
-    EXPECT_TRUE(loader.isModuleLoaded("\\mod"));
+    EXPECT_EQ(loader.findLoaded("\\\\mod"), dep);
+    EXPECT_TRUE(loader.isModuleLoaded("\\\\mod"));
     // Канонический путь — НЕ spelling: в этом домене ссылка не резолвится.
     EXPECT_FALSE(loader.findLoaded(loader.modulePath(*dep)).has_value());
     EXPECT_FALSE(loader.isModuleLoaded(loader.modulePath(*dep)));
-    EXPECT_FALSE(loader.isModuleLoaded("\\missing"));
+    EXPECT_FALSE(loader.isModuleLoaded("\\\\missing"));
 }
 
 TEST_F(ModuleLoaderTest, SiteProjectionIsSharedPerMasks) {
@@ -122,16 +122,16 @@ TEST_F(ModuleLoaderTest, SiteProjectionIsSharedPerMasks) {
     ModuleLoader loader(ctx);
     ctx.setModuleResolver(&loader);
 
-    writeSrc("mod", "\\mod;\nf() := {};\ng() := {};");
+    writeSrc("mod", "\\\\mod;\nf() := {};\ng() := {};");
     const std::string mainPath = (m_dir / "main_shared_exports.src").string();
-    const std::string source = "\\mod(f);";
+    const std::string source = "\\\\mod(f);";
     {
         std::ofstream ofs(mainPath);
         ofs << source;
     }
     MapperFile mainSrc = ctx.source().addSource(mainPath, source);
     ASSERT_TRUE(loader.isLoaded(loader.parseSourceModule(mainPath, mainSrc, {}, m_dir)));
-    const auto dep = findLoadedByLogicalName(loader, "\\mod");
+    const auto dep = findLoadedByLogicalName(loader, "\\\\mod");
     ASSERT_TRUE(dep.has_value());
 
     const auto first = loader.siteProjection(*dep, utils::ImportMasks::parse("f,g"));
@@ -159,16 +159,16 @@ TEST_F(ModuleLoaderTest, SiteProjectionMatchesVisibilityRule) {
     ModuleLoader loader(ctx);
     ctx.setModuleResolver(&loader);
 
-    writeSrc("mod", "\\mod;\nf() := {};\nns:: {\n    g() := {};\n};\n_:: {\n    h() := {};\n};\n");
+    writeSrc("mod", "\\\\mod;\nf() := {};\nns:: {\n    g() := {};\n};\n_:: {\n    h() := {};\n};\n");
     const std::string mainPath = (m_dir / "main_projection_rule.src").string();
-    const std::string source = "\\mod();";
+    const std::string source = "\\\\mod();";
     {
         std::ofstream ofs(mainPath);
         ofs << source;
     }
     MapperFile mainSrc = ctx.source().addSource(mainPath, source);
     const ModuleIndex importer = loader.parseSourceModule(mainPath, mainSrc, {}, m_dir);
-    const auto dep = findLoadedByLogicalName(loader, "\\mod");
+    const auto dep = findLoadedByLogicalName(loader, "\\\\mod");
     ASSERT_TRUE(dep.has_value());
 
     const ModuleInterfaceFacts& facts = loader.interfaceFacts(*dep);
@@ -232,13 +232,15 @@ TEST_F(ModuleLoaderTest, SiteProjectionMatchesVisibilityRule) {
     }
 }
 
-TEST_F(ModuleLoaderTest, GroupSpellingIsLoadedButNotAReference) {
+TEST_F(ModuleLoaderTest, DirectoryImportIsRejected) {
     Context ctx;
     ModuleLoader loader(ctx);
     ctx.setModuleResolver(&loader);
 
-    writeSrcAt("grp/a", "\\\\grp\\a;\na() := {};");
-    writeSrcAt("grp/b", "\\\\grp\\b;\nb() := {};");
+    writeSrcAt("grp/a", R"(\\grp\a;
+a() := {};)");
+    writeSrcAt("grp/b", R"(\\grp\b;
+b() := {};)");
     const std::string mainPath = (m_dir / "main_group_ref.src").string();
     const std::string source = R"(\\grp();)";
     {
@@ -246,10 +248,15 @@ TEST_F(ModuleLoaderTest, GroupSpellingIsLoadedButNotAReference) {
         ofs << source;
     }
     MapperFile mainSrc = ctx.source().addSource(mainPath, source);
-    ASSERT_TRUE(loader.isLoaded(loader.parseSourceModule(mainPath, mainSrc, {}, m_dir)));
-    // Групповой spelling загружен, но ссылкой не является: `\grp::name` неоднозначен.
-    EXPECT_TRUE(loader.isModuleLoaded(R"(\\grp)"));
-    EXPECT_FALSE(loader.findLoaded(R"(\\grp)").has_value());
+    EXPECT_THROW((void)loader.parseSourceModule(mainPath, mainSrc, {}, m_dir), FatalError);
+    bool hint = false;
+    for (const auto& d : ctx.diag().diagnostics()) {
+        if (d.message.find("directory is not an import target") != std::string::npos) {
+            hint = true;
+            break;
+        }
+    }
+    EXPECT_TRUE(hint) << "expected a directory-import hint";
 }
 
 TEST_F(ModuleLoaderTest, CyclicDependencyFaults) {
@@ -257,8 +264,8 @@ TEST_F(ModuleLoaderTest, CyclicDependencyFaults) {
     ModuleLoader loader(ctx);
     ctx.setModuleResolver(&loader);
 
-    MapperFile aSrc = ctx.source().addSource("\\a", "\\a(func);");
-    EXPECT_THROW((void)loader.parseSourceModule("\\a", aSrc), FatalError);
+    MapperFile aSrc = ctx.source().addSource("\\\\a", "\\\\a(func);");
+    EXPECT_THROW((void)loader.parseSourceModule("\\\\a", aSrc), FatalError);
 
     bool foundFatal = false;
     bool hasChain = false;
@@ -291,12 +298,12 @@ TEST_F(ModuleLoaderTest, MacroScopeIsolationOnModuleLoad) {
     std::string mainPath = (m_dir / "main.src").string();
     std::ofstream mainOfs(mainPath);
     mainOfs << "@@main_macro@@ 1 @@@@;\n"
-            << "\\sub(func);\n";
+            << "\\\\sub(func);\n";
     mainOfs.close();
 
-    writeSrc("sub", "\\sub;\n@@sub_macro@@ 1 @@@@;\n");
+    writeSrc("sub", "\\\\sub;\n@@sub_macro@@ 1 @@@@;\n");
 
-    std::string mainSource = "@@main_macro@@ 1 @@@@;\n\\sub(func);\n";
+    std::string mainSource = "@@main_macro@@ 1 @@@@;\n\\\\sub(func);\n";
     MapperFile mainSrc = ctx.source().addSource(mainPath, mainSource);
     ModuleIndex mainIdx = loader.parseSourceModule(mainPath, mainSrc, {}, m_dir);
     ASSERT_TRUE(loader.isLoaded(mainIdx));
@@ -317,10 +324,10 @@ TEST_F(ModuleLoaderTest, EnsureLoadedMissingFaults) {
 
     std::string mainPath = (m_dir / "main2.src").string();
     std::ofstream mainOfs(mainPath);
-    mainOfs << "\\nonexistent(func);";
+    mainOfs << "\\\\nonexistent(func);";
     mainOfs.close();
 
-    MapperFile mainSrc = ctx.source().addSource(mainPath, "\\nonexistent(func);");
+    MapperFile mainSrc = ctx.source().addSource(mainPath, "\\\\nonexistent(func);");
     EXPECT_THROW((void)loader.parseSourceModule(mainPath, mainSrc, {}, m_dir), FatalError);
 
     bool foundFatal = false;
@@ -347,7 +354,7 @@ TEST_F(ModuleLoaderTest, EnsureLoadedFromTrustPackage) {
     }
     {
         std::ofstream ofs(pkg_dir / "mod.src");
-        ofs << "\\mod;\nfunc() := {};\n";
+        ofs << "\\\\mod;\nfunc() := {};\n";
     }
     ASSERT_EQ(createTrustPackage(pkg_dir, m_dir / "mod.trust"), 0);
 
@@ -398,9 +405,9 @@ TEST_F(ModuleLoaderTest, ModuleSearchPathFile) {
     ModuleLoader loader(ctx);
     ctx.setModuleResolver(&loader);
 
-    writeSrcAt("ext/mod", "\\mod;\nfunc() := {};");
+    writeSrcAt("ext/mod", "\\\\mod;\nfunc() := {};");
     loader.setModuleSearchPaths({m_dir / "ext"});
-    const std::string source = R"(\mod();)";
+    const std::string source = R"(\\mod();)";
     const std::string mainPath = (m_dir / "main_ext.src").string();
     {
         std::ofstream ofs(mainPath);
@@ -410,7 +417,7 @@ TEST_F(ModuleLoaderTest, ModuleSearchPathFile) {
     const ModuleIndex mainIdx = loader.parseSourceModule(mainPath, mainSrc, {}, m_dir);
     ASSERT_TRUE(loader.isLoaded(mainIdx));
 
-    auto found = findLoadedByLogicalName(loader, R"(\mod)");
+    auto found = findLoadedByLogicalName(loader, R"(\\mod)");
     ASSERT_TRUE(found.has_value());
     ASSERT_TRUE(loader.isLoaded(*found));
 }
@@ -426,7 +433,7 @@ TEST_F(ModuleLoaderTest, FilePathCannotHaveSubpaths) {
     EXPECT_THROW((void)loader.parseSourceModule(mainPath, mainSrc, {}, m_dir), FatalError);
     bool found = false;
     for (const auto& d : ctx.diag().diagnostics()) {
-        if (d.message.find("cannot have subpaths") != std::string::npos) {
+        if (d.message.find("single-backslash name denotes a program file") != std::string::npos) {
             found = true;
             break;
         }
@@ -442,7 +449,7 @@ TEST_F(ModuleLoaderTest, AmbiguousModuleAcrossRoots) {
     writeSrc("mod", "func() := {};");
     writeSrcAt("ext/mod", "func() := {};");
     loader.setModuleSearchPaths({m_dir / "ext"});
-    const std::string source = R"(\mod();)";
+    const std::string source = R"(\\mod();)";
     const std::string mainPath = (m_dir / "main_amb.src").string();
     MapperFile mainSrc = ctx.source().addSource(mainPath, source);
     EXPECT_THROW((void)loader.parseSourceModule(mainPath, mainSrc, {}, m_dir), FatalError);
@@ -456,25 +463,25 @@ TEST_F(ModuleLoaderTest, AmbiguousModuleAcrossRoots) {
     EXPECT_TRUE(found) << "expected an ambiguity diagnostic";
 }
 
-TEST_F(ModuleLoaderTest, DirectoryImportRequiresModulePath) {
+TEST_F(ModuleLoaderTest, DirectoryImportIsNotATarget) {
     Context ctx;
     ModuleLoader loader(ctx);
     ctx.setModuleResolver(&loader);
 
     std::error_code ec;
     std::filesystem::create_directories(m_dir / "lib", ec);
-    const std::string source = R"(\lib();)";
+    const std::string source = R"(\\lib();)";
     const std::string mainPath = (m_dir / "main_group.src").string();
     MapperFile mainSrc = ctx.source().addSource(mainPath, source);
     EXPECT_THROW((void)loader.parseSourceModule(mainPath, mainSrc, {}, m_dir), FatalError);
     bool found = false;
     for (const auto& d : ctx.diag().diagnostics()) {
-        if (d.message.find("directory import requires a module path") != std::string::npos) {
+        if (d.message.find("directory is not an import target") != std::string::npos) {
             found = true;
             break;
         }
     }
-    EXPECT_TRUE(found) << "expected a diagnostic about a directory needing a module path";
+    EXPECT_TRUE(found) << "expected a diagnostic about a directory not being an import target";
 }
 
 TEST_F(ModuleLoaderTest, HeaderMismatchIsDiagnosed) {
@@ -482,7 +489,7 @@ TEST_F(ModuleLoaderTest, HeaderMismatchIsDiagnosed) {
     ModuleLoader loader(ctx);
     ctx.setModuleResolver(&loader);
 
-    writeSrcAt("lib/mod", "\\wrong;\nfunc() := {};");
+    writeSrcAt("lib/mod", "\\\\wrong;\nfunc() := {};");
     const std::string source = R"(\\lib\mod();)";
     const std::string mainPath = (m_dir / "main_hdr_bad.src").string();
     MapperFile mainSrc = ctx.source().addSource(mainPath, source);
@@ -517,53 +524,57 @@ TEST_F(ModuleLoaderTest, MissingHeaderIsDiagnosed) {
     EXPECT_TRUE(found) << "expected a missing-header diagnostic";
 }
 
-TEST_F(ModuleLoaderTest, ModuleGroupImportLoadsAllFiles) {
+TEST_F(ModuleLoaderTest, ModuleImportLoadsSingleFile) {
     Context ctx;
     ModuleLoader loader(ctx);
     ctx.setModuleResolver(&loader);
 
-    writeSrcAt("lib/a", "\\\\lib\\a;\nfunc() := {};");
-    writeSrcAt("lib/b", "\\\\lib\\b;\nfunc() := {};");
-    const std::string source = "\\\\lib();";
+    writeSrcAt("lib/a", R"(\\lib\a;
+func() := {};)");
+    writeSrcAt("lib/b", R"(\\lib\b;
+func() := {};)");
+    const std::string source = R"(\\lib\a();)";
     const std::string mainPath = (m_dir / "main_group_import.src").string();
     MapperFile mainSrc = ctx.source().addSource(mainPath, source);
     (void)loader.parseSourceModule(mainPath, mainSrc, {}, m_dir);
 
-    const std::vector<ModuleIndex> group = loader.resolveModules("\\\\lib", {});
-    EXPECT_EQ(group.size(), 2u);
-    for (const ModuleIndex idx : group) {
-        EXPECT_TRUE(loader.isLoaded(idx));
-    }
+    const std::vector<ModuleIndex> modules = loader.resolveModules("\\\\lib\\a", {});
+    ASSERT_EQ(modules.size(), 1u);
+    EXPECT_TRUE(loader.isLoaded(modules.front()));
+    EXPECT_FALSE(findLoadedByLogicalName(loader, "\\\\lib\\b").has_value());
 }
 
-TEST_F(ModuleLoaderTest, ModuleGroupSubdirectoryLoadsFiles) {
+TEST_F(ModuleLoaderTest, NestedModulePathLoadsSingleFile) {
     Context ctx;
     ModuleLoader loader(ctx);
     ctx.setModuleResolver(&loader);
 
-    writeSrcAt("lib/sub/a", "\\\\lib\\sub\\a;\nfunc() := {};");
-    const std::string source = "\\\\lib\\sub();";
+    writeSrcAt("lib/sub/a", R"(\\lib\sub\a;
+func() := {};)");
+    const std::string source = R"(\\lib\sub\a();)";
     const std::string mainPath = (m_dir / "main_group_sub.src").string();
     MapperFile mainSrc = ctx.source().addSource(mainPath, source);
     (void)loader.parseSourceModule(mainPath, mainSrc, {}, m_dir);
 
-    const std::vector<ModuleIndex> group = loader.resolveModules("\\\\lib\\sub", {});
-    EXPECT_EQ(group.size(), 1u);
-    EXPECT_TRUE(loader.isLoaded(group.front()));
+    const std::vector<ModuleIndex> modules = loader.resolveModules("\\\\lib\\sub\\a", {});
+    ASSERT_EQ(modules.size(), 1u);
+    EXPECT_TRUE(loader.isLoaded(modules.front()));
 }
 
-TEST_F(ModuleLoaderTest, ModuleGroupFileDirectoryAmbiguityFaults) {
+TEST_F(ModuleLoaderTest, ModuleFileWinsOverDirectoryWithSameName) {
     Context ctx;
     ModuleLoader loader(ctx);
     ctx.setModuleResolver(&loader);
 
-    writeSrc("lib", "func() := {};");
+    writeSrc("lib", R"(\\lib;
+func() := {};)");
     std::error_code ec;
     std::filesystem::create_directories(m_dir / "lib", ec);
-    const std::string source = "\\\\lib();";
+    const std::string source = R"(\\lib();)";
     const std::string mainPath = (m_dir / "main_group_amb.src").string();
     MapperFile mainSrc = ctx.source().addSource(mainPath, source);
-    EXPECT_THROW((void)loader.parseSourceModule(mainPath, mainSrc, {}, m_dir), FatalError);
+    (void)loader.parseSourceModule(mainPath, mainSrc, {}, m_dir);
+    EXPECT_TRUE(findLoadedByLogicalName(loader, "\\\\lib").has_value());
 }
 
 TEST_F(ModuleLoaderTest, PackageRootGroupLoadsRootAndModuleFiles) {
@@ -581,11 +592,11 @@ TEST_F(ModuleLoaderTest, PackageRootGroupLoadsRootAndModuleFiles) {
     }
     {
         std::ofstream ofs(pkg_dir / "a.src");
-        ofs << "\\\\\\pkg\\a;\na() := {};";
+        ofs << "\\\\a;\na() := {};";
     }
     {
         std::ofstream ofs(pkg_dir / "m" / "b.src");
-        ofs << "\\\\\\pkg\\m\\b;\nb() := {};";
+        ofs << "\\\\m\\b;\nb() := {};";
     }
     ASSERT_EQ(createTrustPackage(pkg_dir, m_dir / "pkg.trust"), 0);
 
@@ -615,7 +626,7 @@ TEST_F(ModuleLoaderTest, PackageModuleRootAppliesToHeadersAndPaths) {
     }
     {
         std::ofstream ofs(pkg_dir / "src" / "a.src");
-        ofs << "\\\\\\pkg\\a;\na() := {};";
+        ofs << "\\\\a;\na() := {};";
     }
     ASSERT_EQ(createTrustPackage(pkg_dir, m_dir / "pkg.trust"), 0);
 
@@ -643,11 +654,11 @@ TEST_F(ModuleLoaderTest, PackageRelativeImportPreservesPackageName) {
     }
     {
         std::ofstream ofs(pkg_dir / "a.src");
-        ofs << "\\a;\n\\b(fa);\n\\\\grp\\c(fc);\na():Int32 := { fa() };\n";
+        ofs << "\\\\a;\n\\\\b(fa);\n\\\\grp\\c(fc);\na():Int32 := { fa() };\n";
     }
     {
         std::ofstream ofs(pkg_dir / "b.src");
-        ofs << "\\b;\nfa():Int32 := { 1 };\n";
+        ofs << "\\\\b;\nfa():Int32 := { 1 };\n";
     }
     {
         std::ofstream ofs(pkg_dir / "grp" / "c.src");

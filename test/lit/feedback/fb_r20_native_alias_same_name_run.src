@@ -11,14 +11,14 @@
 # имена разводят областями имён (`NsA:: { ... }` / `NsB:: { ... }`) или уникальными именами.
 
 //--- main.src
-\std();
-\a();
-\b();
+\\std();
+\\a();
+\\b();
 @main(): Int32 := { @print("{}\n", a_val() + b_val()); return 0; };
 
 //--- a.src
-\a;
-\std();
+\\a;
+\\std();
 \\stdcpp\string();
 MyString ::- %std::string { size(): UInt64 := ...; };
 NsA:: {
@@ -27,8 +27,8 @@ NsA:: {
 a_val(): Int32 := { return 1; };
 
 //--- b.src
-\b;
-\std();
+\\b;
+\\std();
 \\stdcpp\string();
 MyString ::- %std::string { size(): UInt64 := ...; };
 NsB:: {

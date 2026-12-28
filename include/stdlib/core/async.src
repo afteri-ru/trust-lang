@@ -1,7 +1,7 @@
-\async;
+\\async;
 # async.src - coroutine/async library types (standard library).
 #
-# Loaded explicitly by the umbrella `\std();` (re-exported interface); --no-stdlib removes the
+# Loaded explicitly by the umbrella `\\std();` (re-exported interface); --no-stdlib removes the
 # stdlib search root. Its headers are part of `std.hppt`, so `-pthread` is present for any stdlib
 # program (not only on first async use).
 #
@@ -16,8 +16,8 @@
 @[include("@stdlib/async/generator.hpp", "c++20")@]
 @[coroutine(yieldable)@]
 <T> AsyncGenerator ::- %trust::AsyncGenerator<T> {
-    # Pull-потребление: результат — frame-тип задачи (co_await даёт Optional<T>).
-    .next(): AsyncTask<:Optional<:T>> := ...;
+    # Pull-потребление: результат — frame-тип задачи (co_await даёт std::optional<T>).
+    .next(): AsyncTask<:std::optional<:T>> := ...;
 };
 # Свой `@[include@]` (дедуп безвреден): SyncGenerator живёт в том же заголовке, но объявлен отдельно —
 # стандарт выводится из окна include (ручной `@[cpp_std@]` не нужен).

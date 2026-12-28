@@ -6,12 +6,12 @@
 # Маркер разворачивается до имени типа; владение неполным типом — ошибка.
 
 //--- main.src
-\lib(Handle);
+\\lib(Handle);
 peek(h: &! Handle):Int32 := { return 0; };
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib {
+\\lib {
     Handle ::= :Struct ...;
 };
 :Handle ::= :Struct{ id:Int32 := _; };

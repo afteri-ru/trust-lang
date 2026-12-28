@@ -8,7 +8,7 @@
 # RUN: grep -q "warning: thread body 'unsafeBody' is not proven thread-safe" %t.warn
 #
 # Точка запуска управляется ОТДЕЛЬНОЙ диагностикой thread-unsafe-launch (не thread-unsafe-call).
-\std();
+\\std();
 
 counter : Int32 := 0;
 

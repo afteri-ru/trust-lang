@@ -7,7 +7,7 @@
 # Потоковая компиляция (clang/SARIF): trustc запрашивает `-fdiagnostics-format=sarif` и маппит
 # позицию `.cppt`→`.src` через `.mapt`. Столбцы clang — кодовые точки UTF-8 (конвертируются в
 # байтовый). Ошибка C++ из `{% %}`-вставки показывается с позицией в `.src`.
-\std();
+\\std();
 @main():Int32 := {
     {% static_assert(false, "boom"); %};
     return 0;

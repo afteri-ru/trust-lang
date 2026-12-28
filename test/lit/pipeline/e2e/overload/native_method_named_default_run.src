@@ -5,7 +5,7 @@
 # RUN: %run-if-full '$TD/prog > %t.out && %FileCheck %s <%t.out'
 #
 # Native-метод: именованные аргументы, default и зависимый default.
-\std();
+\\std();
 @[include("<ncalc.hpp>")@]
 NCalc ::- %NCalc {
     .add^(a: Int32, b: Int32 = a + 1): Int32 := ...;

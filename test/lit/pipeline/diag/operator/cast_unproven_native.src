@@ -6,7 +6,7 @@
 # статически и генерирует runtime-каст (`dynamic_cast`) -> отключаемое предупреждение
 # -Wunproven-downcast (с подсказкой добавить базы в `::-`-импорт). Покрыты: нативный КЛАСС, нативный
 # ШАБЛОН и keyword-форма `as`.
-\std();
+\\std();
 @include("<memory>")
 CppBase ::- %demo::CppBase {
     @[virtual@] f(): Int32 := ...;

@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Generic-оператор-МЕТОД: C++-шаблонный член класса; C++ выводит `T` из приведённого операнда.
-\std();
+\\std();
 :Box ::= :Class{
     x: Int32 := _;
     <T> `==`(o: T): Bool := { return true; };

@@ -9,9 +9,10 @@
 #   * [[noreturn]] перед decl-specifiers (комбинация с virtual);
 #   * только сильнейший из func_const/func_pure (пара const+pure конфликтует);
 #   * const на методе с чтением поля приёмника.
-\std();
+\\stdcpp\stdexcept();
+\\std();
 
-:Base ::= :Class{ @[virtual@] @[noreturn@] stop():Int32 := { %| :Error("e") |%; }; };
+:Base ::= :Class{ @[virtual@] @[noreturn@] stop():Int32 := { %| std::runtime_error("e") |%; }; };
 
 @[func_const@] @[func_pure@] strongest(x:Int32):Int32 := { return x; };
 

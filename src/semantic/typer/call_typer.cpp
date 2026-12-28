@@ -14,7 +14,6 @@
 #include "semantic/solver.hpp"
 #include "semantic/typer/overload_call.hpp"
 #include "semantic/typer/call_resolver.hpp"
-#include "semantic/typer/native_string_conversion.hpp"
 #include "semantic/typer/operator_resolve.hpp"
 #include "semantic/typer/call_binding.hpp"
 #include "semantic/typer/expr_typer.hpp"
@@ -510,10 +509,10 @@ void CallTyper::typeCallNode(CallExpr& call, TypeId expectedReturn) {
         }
     }
     // Строка-формат `"{}"(args)` / `'{}'(args)`: callee - строковый литерал. Результат -
-    // строка той же ширины (StrWChar/StrChar), как у литерала. + компиляйт-тайм проверка.
+    // строка той же ширины (std::wstring/std::string), как у литерала. + компиляйт-тайм проверка.
     if (call.m_callee && (call.m_callee->kind() == ParserToken::Kind::StrWChar || call.m_callee->kind() == ParserToken::Kind::StrChar)) {
         const bool wide = call.m_callee->kind() == ParserToken::Kind::StrWChar;
-        const TypeId t = m_actx.ctx().readTypes().getType(wide ? type::StrWChar : type::StrChar);
+        const TypeId t = m_actx.ctx().readTypes().getType(wide ? type::WString : type::String);
         if (t != INVALID_TYPE_ID) {
             m_actx.facts().setExprState(&call, QualType::fromTypeId(t).withInferred());
         }
@@ -622,18 +621,6 @@ void CallTyper::typeCallNode(CallExpr& call, TypeId expectedReturn) {
             const TypeId d = reg.store().desugaredTypeId(denoted);
             if ((reg.store().isRecordType(d) && !reg.store().isRecordTemplate(d)) || reg.store().isNativeClassType(d)) {
                 m_actx.facts().setExprType(&call, d);
-                // F3: `StrChar` → конструктор нативного класса (единый помощник; литерал/`std::string` допустимы).
-                if (reg.store().isNativeClassType(d) && call.m_args) {
-                    for (const auto& argNode : *call.m_args) {
-                        const AstNodeBase* argVal = ast::callArgumentValueOf(argNode.get());
-                        if (argVal == nullptr) {
-                            continue;
-                        }
-                        if (semantic::rejectStrCharNativeConstructor(m_actx.ctx(), m_actx.facts().exprType(*argVal), d, *argVal)) {
-                            break;
-                        }
-                    }
-                }
                 // Конструктор record-класса разрешается ЕДИНЫМ резолвером перегрузок (как
                 // функции/методы): выбранная сигнатура задаёт приведение аргументов
                 // (`materializeArgCasts`), включая ковариантный upcast shared<D>→shared<B>.
@@ -686,7 +673,7 @@ void CallTyper::typeCallNode(CallExpr& call, TypeId expectedReturn) {
             // иначе вызов не является CTAD-конструктором шаблона — обычное разрешение (чёткая ошибка).
             const std::size_t argCount = argTypes.size();
             if (isPositionalCtorDeduction(reg.store(), d, argCount)) {
-                const TypeId instance = deduceNativeTemplateCtorInstance(reg, m_actx.registry().interner(), d, argTypes);
+                const TypeId instance = deduceNativeTemplateCtorInstance(reg, m_actx.registry().interner(), d, argTypes, call.resultType);
                 if (instance != INVALID_TYPE_ID) {
                     call.resultType = instance; // тип-цель конструктора шаблона (его читает кодоген)
                     m_actx.facts().setExprType(&call, instance);
@@ -742,15 +729,15 @@ void CallTyper::typeCallNode(CallExpr& call, TypeId expectedReturn) {
         if (calleeSym != nullptr && (calleeSym->decl == nullptr || calleeSym->decl->kind() != ParserToken::Kind::FuncDecl)) {
             const TypeId st = calleeSym->type.getTypeId();
             const TypeId sc = st != INVALID_TYPE_ID ? reg.store().desugaredTypeId(st) : INVALID_TYPE_ID;
-            const TypeId narrowStr = reg.store().desugaredTypeId(reg.getType(type::StrChar));
-            const TypeId wideStr = reg.store().desugaredTypeId(reg.getType(type::StrWChar));
+            const TypeId narrowStr = reg.store().desugaredTypeId(reg.getType(type::String));
+            const TypeId wideStr = reg.store().desugaredTypeId(reg.getType(type::WString));
             if (sc != INVALID_TYPE_ID && (sc == narrowStr || sc == wideStr)) {
                 if (ast::hasNamedArguments(call)) {
                     m_actx.ctx().report(call.range(), semantic::DiagId::Format, "named arguments are not supported when the format string is not a literal");
                     failCall(call);
                     return;
                 }
-                const TypeId resultType = sc == narrowStr ? reg.getType(type::StrChar) : reg.getType(type::StrWChar);
+                const TypeId resultType = sc == narrowStr ? reg.getType(type::String) : reg.getType(type::WString);
                 m_actx.facts().setExprState(&call, QualType::fromTypeId(resultType).withInferred());
                 // Динамический format — обычный вызов функции рантайма `trust::formatDynamic`:
                 // формат-строка (callee-выражение) — обычный аргумент 0; сигнатура вариативная.

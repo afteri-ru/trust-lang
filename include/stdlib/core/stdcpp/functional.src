@@ -1,19 +1,43 @@
 \\stdcpp\functional;
-\\stdcpp\type_capabilities();
 # Модуль имени C++-заголовка <functional>: нативные шаблоны-ФУНКТОРЫ сравнения/хеша/равенства и
 # хелпер-тип значения узла `std::map`/`std::unordered_map`, используемые как дефолты типовых
 # параметров ассоциативных контейнеров (Compare/Hash/KeyEqual/Allocator). Объявлены в области
 # `std::` (trust-имя == квалифицированное C++-имя → обёртка не генерируется). ЕДИНЫЙ владелец
 # этих имён (импортируется всеми ассоциативными моделями — второе объявление недопустимо).
-\\builtin\string();
+\\stdcpp\string();
+@[include("<functional>")@]
 @[include("@trust/container_support.hpp")@]
+@[include("@trust/type_capabilities.hpp")@]
 std:: {
     <T> less ::- %std::less<T> { };
     <T> hash ::- %std::hash<T> { };
     <T> equal_to ::- %std::equal_to<T> { };
-    # Node value type `std::map`/`std::unordered_map` — `std::pair<const K, V>` (константный ключ).
-    # Хелпер-алиас нужен как value_type ДЕФОЛТНОГО аллокатора (`std::allocator<std::pair<const K,V>>`):
-    # у TrustLang нет const-квалифицированного типового аргумента.
-    <K, V> MapValue ::- %trust::MapValue<K, V> { };
+    # `std::reference_wrapper<T>` — копируемая ссылка-обёртка (C++11).
+    <T> reference_wrapper ::- %std::reference_wrapper<T> {
+        .get^(): @[reftype("ref")@] T := %get ...;
+    };
 };
 
+# СИСТЕМНЫЙ интерфейс-ограничение ключа ассоциативных контейнеров (загружаемый, не ядро):
+# `:IHashable` — требование метода `hash()` (capability-член, [type-param.bound-single-clause]).
+# Используется границами `unordered_*` (совместно с `:IEquatable`): в C++ ключ обязан быть
+# хешируемым (`std::hash<K>`). Имя интерфейса — данные `.src` (компилятор его не знает).
+:IHashable ::= :Class{ hash(): UInt64 := ...; };
+
+# НАТИВНЫЕ шаблоны-предикаты ограничений ключа (trust-расширение; реализация —
+# `@trust/type_capabilities.hpp`, C++11 detection-трейты): используются C++-проекцией
+# `static_assert` для ассоциативных контейнеров.
+trust:: {
+    <T> is_less_comparable ::- %trust::is_less_comparable<T> { };
+    <T> is_equality_comparable ::- %trust::is_equality_comparable<T> { };
+    <T> is_hashable ::- %trust::is_hashable<T> { };
+    <H, K> is_hash_invocable ::- %trust::is_hash_invocable<H, K> { };
+    <H, K> is_less_invocable ::- %trust::is_less_invocable<H, K> { };
+    <H, K> is_eq_invocable ::- %trust::is_eq_invocable<H, K> { };
+};
+
+
+# Свободные фабрики `std::ref`/`std::cref` (C++11): возвращают `std::reference_wrapper`.
+@[include("<functional>")@]
+<T> std::ref(x: @[reftype("ref")@] T): std::reference_wrapper<:T> := %std::ref ...;
+<T> std::cref(x: @[reftype("ref")@] T^): std::reference_wrapper<:T^> := %std::cref ...;

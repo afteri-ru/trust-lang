@@ -58,7 +58,7 @@ class MethodTable {
     /// ядра иммутабелен, метод складывается в per-instance overlay и участвует в поиске наравне с ним.
     /// `decl` — объявление метода реализации (`=`-тело): единый ключ зависимого/контейнерного факта.
     /// Оба аргумента обязательны (идентичность `DeclId` не имеет дефолта, [call.single-entity-and-axes]).
-    void addBuiltinMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params, DeclId decl);
+    void addBuiltinMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params, DeclId decl, bool isVirtual = false);
 
     /// Регистрация ЧЛЕН-ТИПА интерфейса (вложенный тип / синтетическое расширение): имя-члена →
     /// объявленный trust-тип. Единственный писатель таблицы `TypeDescriptor::memberTypes` ([fact.owner]);
@@ -123,7 +123,7 @@ class MethodTable {
 
     /// ЕДИНЫЙ путь перечисления членов с именами алиасов: ровно то, что реально находит
     /// `findMethodInfo` — собственный дескриптор + базы + per-instance overlay встроенных +
-    /// fallback на абстрактный builtin (`Str`/`Range`/`Array`/`Tensor`/native template).
+    /// fallback на абстрактный builtin (`строка`/`Range`/`Array`/`Tensor`/native template).
     /// Второго обхода членов нет ([fact.single-derivation]).
     [[nodiscard]] std::vector<MethodKey> memberKeysOf(TypeId type) const;
 

@@ -78,7 +78,7 @@ TEST(AnyConvertTest, UtfStringFamilies) {
 }
 
 TEST(AnyConvertTest, TCharFamilyStoredByProjection) {
-    // StrTChar — одна trust-идентичность (Data=6); C++-проекция выбирается программой, поэтому
+    // TChar-строка — одна trust-идентичность (Data=6); C++-проекция выбирается программой, поэтому
     // носитель принимает любую из трёх базовых строк и перекодирует текст единым кодеком.
     constexpr trust::QualType kStrTCharTag = stringFamilyTag(trust::kStringFamilyTChar);
     EXPECT_EQ(any_to<std::string>(Any{kStrTCharTag, std::wstring(L"ёж")}), "ёж");

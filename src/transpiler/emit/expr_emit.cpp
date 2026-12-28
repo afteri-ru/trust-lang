@@ -41,7 +41,7 @@ TypeId optionalInnerRefOf(const TypeReadModel& types, TypeId id) {
         return INVALID_TYPE_ID;
     }
     const auto* opt = types.store().getTypeDataAs<NativeTemplateTypeData>(types.store().desugaredTypeId(id));
-    const TypeId base = types.findType(type_category::Optional).value_or(INVALID_TYPE_ID);
+    const TypeId base = types.findType(type::Optional).value_or(INVALID_TYPE_ID);
     if (opt == nullptr || opt->templateOf == INVALID_TYPE_ID || base == INVALID_TYPE_ID || opt->args.size() != 1 ||
         types.store().desugaredTypeId(opt->templateOf) != types.store().desugaredTypeId(base)) {
         return INVALID_TYPE_ID;
@@ -51,11 +51,11 @@ TypeId optionalInnerRefOf(const TypeReadModel& types, TypeId id) {
 } // namespace
 
 void ExprEmitter::emitCheckedDiv(const Binary& binary_node, bool compoundAssign) {
-    // Целочисленное деление/остаток: проверка нулевого делителя и `INT_MIN / -1` (UB) -> std::runtime_error.
+    // Целочисленное деление/остаток: нулевой делитель -> std::domain_error, `INT_MIN / -1` (UB) -> std::overflow_error.
     // Проверка безусловна (не зависит от -foverflow-check): деление на ноль не «wrap-арифметика».
     const bool remainder = binary_node.m_op == BinaryOp::Mod || binary_node.m_op == BinaryOp::ModAssign;
     const std::string langOp(binaryOpSpelling(binary_node.m_op));
-    m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+    m_driver.m_includes.recordRequiredInclude("#include <stdexcept>");
     m_driver.m_includes.recordRequiredInclude("@trust/assert.hpp");
     if (compoundAssign) {
         m_driver.emitExpr(binary_node.m_left.get());
@@ -72,12 +72,12 @@ void ExprEmitter::emitCheckedDiv(const Binary& binary_node, bool compoundAssign)
                                       : std::string("std::string(");
     const std::string zeroMsg = msgPrefix + (remainder ? "\"integer remainder by zero\")" : "\"integer division by zero\")");
     const std::string ovMsg = msgPrefix + "\"integer overflow in '" + langOp + "'\")";
-    m_ectx.append("); if (__r == 0) throw trust::Error(" + zeroMsg +
+    m_ectx.append("); if (__r == 0) throw std::domain_error(" + zeroMsg +
                   "); "
                   "if (__r == -1) { int64_t __q = 0; if (" +
                   std::string(TargetContract::cppOverflowBuiltin(ArithOverflowOp::kSub)) +
                   "(static_cast<int64_t>(0), __l, &__q)) throw "
-                  "trust::Error(" +
+                  "std::overflow_error(" +
                   ovMsg + "); return " + (remainder ? std::string("static_cast<int64_t>(0)") : std::string("__q")) + "; } return __l " +
                   (remainder ? "%" : "/") + " __r; }())");
 }
@@ -284,7 +284,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
         emitTypeCheckOp(binary_node);
         return;
     }
-    // Динамический номинальный каст `~>`: static-элизия или runtime `:Any`-каст (провал → std::runtime_error).
+    // Динамический номинальный каст `~>`: static-элизия или runtime `:Any`-каст (провал → std::bad_cast).
     if (isCastOp(binary_node.m_op)) {
         emitCastOp(binary_node);
         return;
@@ -325,14 +325,14 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     }
     // Детекция целочисленного переполнения (опция -foverflow-check, default on): признак
     // контролируемой арифметики решён семантикой (Binary::m_overflowCheck). На переполнение -
-    // runtime std::runtime_error (ловится try/{|...|}).
+    // runtime std::overflow_error (ловится try/{|...|}).
     if (overflowCheckArith(binary_node)) {
         emitCheckedArith(binary_node);
         return;
     }
     // Встроенные строковые операторы: `+` (конкатенация) и `*`/`*=` (повторение через
     // trust::str_repeat). Семантику (типы/диагностика) владеет `BinaryTyper::typeStringBinary`.
-    // `+=` идёт общей инфиксной веткой (C++ operator+= класса Str принимает литерал по конверсии).
+    // `+=` идёт общей инфиксной веткой (C++ operator+= строки принимает литерал по конверсии).
     if ((binary_node.m_op == BinaryOp::Add || binary_node.m_op == BinaryOp::Mul || binary_node.m_op == BinaryOp::MulAssign)) {
         const TypeReadModel& reg = m_ectx.m_services.readTypes();
         if (reg.groupOf(binary_node.lhsType.getTypeId()) == Group::kStrings || reg.groupOf(binary_node.rhsType.getTypeId()) == Group::kStrings) {
@@ -405,7 +405,7 @@ void ExprEmitter::emitCastOperand(const AstNodeBase* operand, TypeId paramType) 
     EXPECT(operand != nullptr && "operator dispatch: missing operand");
     // Пустое значение `_` в позиции optional-цели — `std::nullopt` (а не C++-идентификатор `_`).
     if (isNoneMarker(operand) && isOptionalCppTarget(m_ectx.m_services.readTypes(), paramType)) {
-        m_ectx.append("std::nullopt");
+        m_ectx.append(optionalNulloptCpp(m_ectx.m_services.readTypes(), m_ectx.cppFactsView()));
         return;
     }
     auto cpp = m_driver.m_names.emitTypeName(paramType);
@@ -588,7 +588,7 @@ void ExprEmitter::emitSingleEval(const AstNodeBase* left, std::string_view tmp, 
 }
 
 // Динамический номинальный каст `~>` (см. semantic typeCastBinaryResult): статический подтип — элизия
-// в `static_cast<T>`; `:Any` — runtime-проверка подтипа + getAs, провал → std::runtime_error.
+// в `static_cast<T>`; `:Any` — runtime-проверка подтипа + getAs, провал → std::bad_cast.
 void ExprEmitter::emitCastOp(const Binary& n) {
     const std::optional<std::string> cpp = m_driver.m_names.emitTypeNameForNode(n.m_right.get());
     if (!cpp.has_value()) {
@@ -625,13 +625,13 @@ void ExprEmitter::emitCastOp(const Binary& n) {
         // block (без среза); `~~>` — точное совпадение динамического типа (typeid).
         const std::string sh = castOutcomeOwnerCpp();
         m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-        m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+        m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
         if (exact) {
             m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
         }
         if (safe) {
-            m_driver.m_includes.recordRequiredInclude("#include <optional>");
-            const std::string opt = "std::optional<" + sh + ">";
+            m_driver.m_includes.recordUsedType(optionalBuiltinType(m_ectx.m_services.readTypes()));
+            const std::string opt = optionalTypeCpp(castTypes, m_ectx.cppFactsView(), sh);
             emitSingleEval(n.m_left.get(), "__cv", opt, [&] {
                 if (exact) {
                     m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(trust::shared_upcast<" +
@@ -645,11 +645,9 @@ void ExprEmitter::emitCastOp(const Binary& n) {
         }
         emitSingleEval(n.m_left.get(), "__cv", sh, [&] {
             if (exact) {
-                m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) throw trust::Error(\"exact cast failed\"); return trust::shared_upcast<" +
-                              castTargetCpp + ">(__cv);");
+                m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) throw std::bad_cast(); return trust::shared_upcast<" + castTargetCpp + ">(__cv);");
             } else {
-                m_ectx.append("auto __r = trust::shared_downcast<" + castTargetCpp +
-                              ">(__cv); if (!__r) throw trust::Error(\"dynamic cast failed\"); return __r;");
+                m_ectx.append("auto __r = trust::shared_downcast<" + castTargetCpp + ">(__cv); if (!__r) throw std::bad_cast(); return __r;");
             }
         });
         return;
@@ -659,13 +657,13 @@ void ExprEmitter::emitCastOp(const Binary& n) {
         // (control block сохраняется), затем обратно в наблюдатель того же вида.
         const std::string wk = castOutcomeOwnerCpp();
         m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
-        m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+        m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
         if (exact) {
             m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
         }
         if (safe) {
-            m_driver.m_includes.recordRequiredInclude("#include <optional>");
-            const std::string opt = "std::optional<" + wk + ">";
+            m_driver.m_includes.recordUsedType(optionalBuiltinType(m_ectx.m_services.readTypes()));
+            const std::string opt = optionalTypeCpp(castTypes, m_ectx.cppFactsView(), wk);
             emitSingleEval(n.m_left.get(), "__cv", opt, [&] {
                 if (exact) {
                     m_ectx.append("auto __s = (__cv).lock(); if (!__s || !(typeid(*__s) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(" +
@@ -679,11 +677,10 @@ void ExprEmitter::emitCastOp(const Binary& n) {
         }
         emitSingleEval(n.m_left.get(), "__cv", wk, [&] {
             if (exact) {
-                m_ectx.append("auto __s = (__cv).lock(); if (!__s || !(typeid(*__s) == typeid(" + *cpp +
-                              "))) throw trust::Error(\"exact cast failed\"); return " + wk + "(trust::shared_upcast<" + castTargetCpp + ">(__s));");
+                m_ectx.append("auto __s = (__cv).lock(); if (!__s || !(typeid(*__s) == typeid(" + *cpp + "))) throw std::bad_cast(); return " + wk +
+                              "(trust::shared_upcast<" + castTargetCpp + ">(__s));");
             } else {
-                m_ectx.append("auto __r = trust::weak_downcast<" + castTargetCpp + ">(__cv); if (!__r) throw trust::Error(\"dynamic cast failed\"); return " +
-                              wk + "(__r);");
+                m_ectx.append("auto __r = trust::weak_downcast<" + castTargetCpp + ">(__cv); if (!__r) throw std::bad_cast(); return " + wk + "(__r);");
             }
         });
         return;
@@ -693,13 +690,12 @@ void ExprEmitter::emitCastOp(const Binary& n) {
             // Точный каст: runtime равенство динамического типа цели (`typeid`-identity), НЕ подтип.
             // `~>` использует `dynamic_cast` (подтип); здесь нужна точная проверка. Для `ptr`-источника
             // — `T*` (`typeid(*p) == typeid(T)`); для ref-источника — ЗНАЧЕНИЕ `T` (копия).
-            m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
             m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
             if (castLowering == RefOpLowering::kDowncastPtr) {
                 const std::string ptr = castTargetCpp + "*";
                 if (safe) {
-                    m_driver.m_includes.recordRequiredInclude("#include <optional>");
-                    const std::string opt = "std::optional<" + ptr + ">";
+                    m_driver.m_includes.recordUsedType(optionalBuiltinType(m_ectx.m_services.readTypes()));
+                    const std::string opt = optionalTypeCpp(castTypes, m_ectx.cppFactsView(), ptr);
                     emitSingleEval(n.m_left.get(), "__cv", opt, [&] {
                         m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(static_cast<" + ptr +
                                       ">(__cv));");
@@ -707,54 +703,50 @@ void ExprEmitter::emitCastOp(const Binary& n) {
                     return;
                 }
                 emitSingleEval(n.m_left.get(), "__cv", ptr, [&] {
-                    m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) throw trust::Error(\"exact cast failed\"); return static_cast<" + ptr +
-                                  ">(__cv);");
+                    m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) throw std::bad_cast(); return static_cast<" + ptr + ">(__cv);");
                 });
                 return;
             }
             if (safe) {
-                m_driver.m_includes.recordRequiredInclude("#include <optional>");
-                const std::string opt = "std::optional<" + *cpp + ">";
+                m_driver.m_includes.recordUsedType(optionalBuiltinType(m_ectx.m_services.readTypes()));
+                const std::string opt = optionalTypeCpp(castTypes, m_ectx.cppFactsView(), *cpp);
                 emitSingleEval(n.m_left.get(), "__cv", opt, [&] {
                     m_ectx.append("if (!(typeid(__cv) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(" + *cpp + "(__cv));");
                 });
                 return;
             }
-            emitSingleEval(n.m_left.get(), "__cv", *cpp, [&] {
-                m_ectx.append("if (!(typeid(__cv) == typeid(" + *cpp + "))) throw trust::Error(\"exact cast failed\"); return " + *cpp + "(__cv);");
-            });
+            emitSingleEval(n.m_left.get(), "__cv", *cpp,
+                           [&] { m_ectx.append("if (!(typeid(__cv) == typeid(" + *cpp + "))) throw std::bad_cast(); return " + *cpp + "(__cv);"); });
             return;
         }
         // Downcast. Для `ptr`-источника результат — `T*` (`dynamic_cast<T*>`); для ссылочного/
         // значение-источника — ЗНАЧЕНИЕ `T` (`dynamic_cast<T&>`; провал → std::bad_cast).
         if (castLowering == RefOpLowering::kDowncastPtr) {
-            m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+            m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
             const std::string ptr = castTargetCpp + "*";
             if (safe) {
-                m_driver.m_includes.recordRequiredInclude("#include <optional>");
-                emitSingleEval(n.m_left.get(), "__cv", "std::optional<" + ptr + ">",
-                               [&] { m_ectx.append("return std::optional<" + ptr + ">(dynamic_cast<" + ptr + ">(__cv));"); });
+                m_driver.m_includes.recordUsedType(optionalBuiltinType(m_ectx.m_services.readTypes()));
+                const std::string optT = optionalTypeCpp(castTypes, m_ectx.cppFactsView(), ptr);
+                emitSingleEval(n.m_left.get(), "__cv", optT, [&] { m_ectx.append("return " + optT + "(dynamic_cast<" + ptr + ">(__cv));"); });
                 return;
             }
-            emitSingleEval(n.m_left.get(), "__cv", ptr, [&] {
-                m_ectx.append("auto* __r = dynamic_cast<" + ptr + ">(__cv); if (__r == nullptr) throw trust::Error(\"dynamic cast failed\"); return __r;");
-            });
+            emitSingleEval(n.m_left.get(), "__cv", ptr,
+                           [&] { m_ectx.append("auto* __r = dynamic_cast<" + ptr + ">(__cv); if (__r == nullptr) throw std::bad_cast(); return __r;"); });
             return;
         }
-        m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+        m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
         // `dynamic_cast` на ссылке сохраняет константность источника (`const Base&` → `const Derived&`),
         // иначе получится снятие const (ошибка компиляции C++). Результат — значение `T` (копия).
         const std::string ref = (isConstView(n.lhsType) || srcPointeeConst ? std::string("const ") : std::string()) + *cpp + "&";
         if (safe) {
-            m_driver.m_includes.recordRequiredInclude("#include <optional>");
-            const std::string opt = "std::optional<" + *cpp + ">";
+            m_driver.m_includes.recordUsedType(optionalBuiltinType(m_ectx.m_services.readTypes()));
+            const std::string opt = optionalTypeCpp(castTypes, m_ectx.cppFactsView(), *cpp);
             emitSingleEval(n.m_left.get(), "__cv", opt,
                            [&] { m_ectx.append("try { return " + opt + "(dynamic_cast<" + ref + ">(__cv)); } catch (...) { return " + opt + "(); }"); });
             return;
         }
-        emitSingleEval(n.m_left.get(), "__cv", *cpp, [&] {
-            m_ectx.append("try { return " + *cpp + "(dynamic_cast<" + ref + ">(__cv)); } catch (...) { throw trust::Error(\"dynamic cast failed\"); }");
-        });
+        emitSingleEval(n.m_left.get(), "__cv", *cpp,
+                       [&] { m_ectx.append("try { return " + *cpp + "(dynamic_cast<" + ref + ">(__cv)); } catch (...) { throw std::bad_cast(); }"); });
         return;
     }
     if (n.m_castStatic) {
@@ -768,8 +760,9 @@ void ExprEmitter::emitCastOp(const Binary& n) {
             cppTarget = *cpp;
         }
         if (safe) {
-            m_driver.m_includes.recordRequiredInclude("#include <optional>");
-            m_ectx.append("std::optional<" + cppTarget + ">(static_cast<" + cppTarget + ">(");
+            m_driver.m_includes.recordUsedType(optionalBuiltinType(m_ectx.m_services.readTypes()));
+            const std::string optT = optionalTypeCpp(castTypes, m_ectx.cppFactsView(), cppTarget);
+            m_ectx.append(optT + "(static_cast<" + cppTarget + ">(");
             m_driver.emitExpr(n.m_left.get());
             m_ectx.append("))");
         } else {
@@ -788,23 +781,21 @@ void ExprEmitter::emitCastOp(const Binary& n) {
     m_driver.m_includes.recordRequiredInclude("@trust/type_info.hpp");
     if (safe) {
         // `~>?`: значение или пусто — `std::optional<T>` (провал → `std::optional<T>()`).
-        m_driver.m_includes.recordRequiredInclude("#include <optional>");
-        const std::string opt = "std::optional<" + *cpp + ">";
+        m_driver.m_includes.recordUsedType(optionalBuiltinType(m_ectx.m_services.readTypes()));
+        const std::string opt = optionalTypeCpp(castTypes, m_ectx.cppFactsView(), *cpp);
         emitSingleEval(n.m_left.get(), "__cv", opt,
                        [&] { m_ectx.append("if (!" + match + ") return " + opt + "(); return " + opt + "(__cv.getAs<" + *cpp + ">());"); });
         return;
     }
-    m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
-    const std::string failMsg = exact ? "exact cast failed" : "dynamic cast failed";
-    emitSingleEval(n.m_left.get(), "__cv", *cpp,
-                   [&] { m_ectx.append("if (!" + match + ") throw trust::Error(\"" + failMsg + "\"); return __cv.getAs<" + *cpp + ">();"); });
+    m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
+    emitSingleEval(n.m_left.get(), "__cv", *cpp, [&] { m_ectx.append("if (!" + match + ") throw std::bad_cast(); return __cv.getAs<" + *cpp + ">();"); });
 }
 
 // Coalescing `a ?? b` (`Optional<T>`): значение левого (если есть) либо правый операнд. Левый
 // вычисляется РОВНО ОДИН раз (низкоуровневая лямбда с `auto&&`), результат — значение `T`.
 void ExprEmitter::emitCoalesce(const Binary& n) {
     EXPECT(n.m_left && n.m_right && "coalesce operator ?? requires two operands");
-    m_driver.m_includes.recordRequiredInclude("#include <optional>");
+    m_driver.m_includes.recordUsedType(optionalBuiltinType(m_ectx.m_services.readTypes()));
     emitSingleEval(n.m_left.get(), "__co", {}, [&] {
         m_ectx.append("return __co.has_value() ? *__co : (");
         m_driver.emitExpr(n.m_right.get());

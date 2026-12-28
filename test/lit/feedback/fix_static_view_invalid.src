@@ -1,10 +1,10 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
 # Ручной @[static_view@] на типе без @[dependent@] обязан дать явную диагностику.
-\std();
+\\std();
 @[include("@trust/span.hpp")@]
 @[cpp_std("c++11")@]
 @[static_view@]
-BadSpan ::- %trust::StrSpan {
+BadSpan ::- %example::Span<char> {
     .size^(): UInt64 := ...;
     .data^(): @[reftype("ptr")@] Char^ := ...;
 };

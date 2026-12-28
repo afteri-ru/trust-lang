@@ -10,15 +10,15 @@
 # Соглашение имён: шаблон-определение семейства — префикс `T` (`TBigInteger`, `TRational`);
 # конкретный тип (builtin seed) — без `T` (`BigInteger`, `Rational`).
 #
-# `display` возвращает StrChar → интерфейс зависит от реализации строк (её C++-имя).
-\\builtin\string();
+# `display` возвращает std::string → интерфейс зависит от реализации строк (её C++-имя).
+\\stdcpp\string();
 
 # Общий числовой интерфейс (базa). `T` — SELF-тип (подставляется самим builtin).
 # Стандарт C++17 для глобальных объявлений модуля — атрибут глобальной области `:: { ... }`.
 @[cpp_std("c++17")@]
 :: {
     <T> TBigInteger ::= :Class {
-        display^(len: Int64): StrChar := ...;
+        display^(len: Int64): std::string := ...;
         GetAsBoolean^(): Bool := ...;
         GetAsInteger^(): Int64 := ...;
         GetAsNumber^(): Float64 := ...;

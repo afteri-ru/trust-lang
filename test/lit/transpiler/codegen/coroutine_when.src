@@ -2,7 +2,7 @@
 #
 # when_all/when_any эмитятся единым `co_await trust::when_all/when_any(...)`; операнды передаются
 # по владению (Task move-only), поэтому каждый оборачивается в std::move.
-\std();
+\\std();
 
 @[coroutine@]  a():AsyncTask<Int32> := { return 1; };
 

@@ -22,23 +22,24 @@ TEST(RuntimeTypeInfo, DuplicateNameRejected) {
     EXPECT_THROW(registerRuntimeType(&sameName), std::runtime_error);
 }
 
-// Производные строковые классы — как генерируемый trust::TString<Elem, Alloc> (базис — строковый класс).
+// Строковые типы — std::basic_string<Elem, Traits, Alloc> (базис — строковый класс).
 struct DerivedString : std::string {};
 struct DerivedU8String : std::u8string {};
 struct DerivedU16String : std::u16string {};
 struct DerivedU32String : std::u32string {};
 struct DerivedWString : std::wstring {};
 
-TEST(RuntimeTypeInfo, AnyTypeMatchesDerivedStringFamilies) {
-    // Носитель обобщает строку до базового C++-типа, поэтому проверка по C++-типу производного
-    // класса обязана сопоставляться с базой (иначе `~` на стёртом теге ложно false).
-    EXPECT_TRUE(anyTypeMatches<DerivedString>(std::any(std::string("x"))));
-    EXPECT_TRUE(anyTypeMatches<DerivedU8String>(std::any(std::u8string(u8"x"))));
-    EXPECT_TRUE(anyTypeMatches<DerivedU16String>(std::any(std::u16string(u"x"))));
-    EXPECT_TRUE(anyTypeMatches<DerivedU32String>(std::any(std::u32string(U"x"))));
-    EXPECT_TRUE(anyTypeMatches<DerivedWString>(std::any(std::wstring(L"x"))));
-    EXPECT_FALSE(anyTypeMatches<DerivedU16String>(std::any(std::u8string(u8"x"))));
-    EXPECT_FALSE(anyTypeMatches<DerivedString>(std::any(std::u8string(u8"x"))));
+// Строковые типы — точные C++-классы std::basic_string<Elem, Traits, Alloc>; TrustLang-обёрток нет.
+TEST(RuntimeTypeInfo, AnyTypeMatchesExactStringFamilies) {
+    EXPECT_TRUE(anyTypeMatches<std::string>(std::any(std::string("x"))));
+    EXPECT_TRUE(anyTypeMatches<std::u8string>(std::any(std::u8string(u8"x"))));
+    EXPECT_TRUE(anyTypeMatches<std::u16string>(std::any(std::u16string(u"x"))));
+    EXPECT_TRUE(anyTypeMatches<std::u32string>(std::any(std::u32string(U"x"))));
+    EXPECT_TRUE(anyTypeMatches<std::wstring>(std::any(std::wstring(L"x"))));
+    EXPECT_FALSE(anyTypeMatches<std::u16string>(std::any(std::u8string(u8"x"))));
+    EXPECT_FALSE(anyTypeMatches<std::string>(std::any(std::u8string(u8"x"))));
+    // Производные классы-обёртки не являются строковыми типами модели (точное typeid-совпадение).
+    EXPECT_FALSE(anyTypeMatches<DerivedString>(std::any(std::string("x"))));
 }
 
 } // namespace

@@ -16,17 +16,17 @@
 # CALL: g(static_cast<int32_t>(1))
 
 //--- main.src
-\facade(f);
+\\facade(f);
 @main():Int32 := { return f(1) + f(2) - 5; };
 
 //--- lib.src
-\lib;
+\\lib;
 g(x:Int32):Int32 := { return x + 1; };
 g(x:Int32, y:Int32):Int32 := { return x + y; };
 
 //--- facade.src
-\facade {
-    \lib(g);
+\\facade {
+    \\lib(g);
     f :- g;
 };
 

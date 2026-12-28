@@ -1,13 +1,26 @@
-# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp -Wsigil=ignore %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/p %s'
+# RUN: %run-if-full '$TD/p > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Forward-only вид `IterForward` не имеет `--`: это ошибка ТИПА (а не runtime), т.к. capability
-# задаётся видом-типом.
-\std();
+# Единый шаблон `Iterator<T, Cap, Dir>`: `--` на forward-only источнике (std::forward_list) —
+# fail-closed std::runtime_error (без UB), а не тихий clamp.
+\\std();
 \\stdcpp\forward_list();
+\\stdcpp\stdexcept();
 @main():Int32 := {
     c : std::forward_list<:Int32> := :std::forward_list<:Int32>();
-    f : IterForward<Int32> := IterForward(c);
-    --f;
-    return 0;
+    c.push_front(1);
+    f : Iterator<:Int32, :ForwardCap> := Iterator(c);
+    try {
+        --f;
+    } catch(:std::runtime_error) {
+        @print("caught\n");
+        return 0;
+    };
+    @print("no-throw\n");
+    return 1;
 }
-# CHECK: no matching operator '--' for type 'IterForward<Int32>'
+# GEN: trust::IteratorCore<int32_t, trust::ForwardCapTag, trust::ForwardDirTag> f
+# CHECK: caught

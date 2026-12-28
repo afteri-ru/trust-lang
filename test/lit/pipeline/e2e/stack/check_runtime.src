@@ -10,7 +10,7 @@
 # trust_stack_check_get_reserve / trust_stack_check_get_limit / trust_stack_check_set_limit -
 # реальные C++-функции рантайма, явные вызовы в коде.
 
-\std();
+\\std();
 @[stack_check(4096)@]
 func guarded_size(n:Int32):Int32 { return n * 2; };
 

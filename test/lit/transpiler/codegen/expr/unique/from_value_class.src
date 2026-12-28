@@ -3,9 +3,9 @@
 #
 # `unique`-владелец КЛАССА из временного значения — единая фабрика `trust::ref_from_value`.
 # Прежняя форма `name(T())` давала most-vexing-parse (парсилось как объявление функции).
-\std();
+\\std();
 
-:Node ::= :Class{ name: StrChar := "n"; };
+:Node ::= :Class{ name: std::string := "n"; };
 
 @main():Int32 := {
     u : &!Node := Node();

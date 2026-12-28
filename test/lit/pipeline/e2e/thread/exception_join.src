@@ -7,7 +7,8 @@
 # Исключение тела НЕ завершает процесс: оно сохраняется в потоке и перебрасывается в точке join(),
 # где язык может его перехватить типизированным catch.
 
-\std();
+\\stdcpp\stdexcept();
+\\std();
 @[thread@]
 body(): Void := {
     zero : Int64 := 0;
@@ -18,7 +19,7 @@ body(): Void := {
     t : PThread := PThread::spawn(ThreadJob::create(&body));
     try {
         t.join();
-    } catch(:Error) {
+    } catch(:std::domain_error) {
         print("caught\n");
     };
     return 0;

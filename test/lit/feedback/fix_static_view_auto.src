@@ -2,13 +2,15 @@
 # RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s < %t.out'
 # `static_view` capability выводится автоматически для native view-типов по структуре (без атрибута).
-\std();
+\\std();
 @main(): Int32 := {
-    s : StrSpan := "abc";
-    b : ByteSpan := "xy";
+    s : std::string_view := "abc";
+    b : std::span<:UInt8^> := "xy";
     @print("{} {}\n", s.size(), b.size());
     return 0;
 };
-# GEN: trust::StrSpan("abc", sizeof("abc") - 1)
-# GEN: trust::ByteSpan("xy", sizeof("xy") - 1)
+# GEN: std::basic_string_view<char, std::char_traits<char>>("abc", sizeof("abc") - 1)
+# `sizeof("xy") - 1` — длина литерала без завершающего NUL: sizeof("xy") == 3, минус 1 == 2
+# (`std::span<const uint8_t>` подробно описывает 2 байта содержимого, а не 3 с `'\0'`).
+# GEN: std::span<const uint8_t> b = trust::byteSpanOfLiteral("xy", sizeof("xy") - 1)
 # CHECK: 3 2

@@ -1,0 +1,48 @@
+# RUN: %trust -q --cpp-standard=c++11 --emit-cpp %s > %t.11.cpp 2>&1 && %FileCheck %s --check-prefix=GEN11 <%t.11.cpp
+# RUN: %trust -q --emit-cpp %s > %t.def.cpp 2>&1 && %FileCheck %s --check-prefix=GEN23 <%t.def.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -c %s -o $TD/out11.o > $TD/c11.log 2>&1'
+# RUN: %compile-only 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out20.o > $TD/c20.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --cpp-standard=c++11 --temp-dir $TD -o $TD/sp11.exe %s && $TD/sp11.exe'
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/sp20.exe %s && $TD/sp20.exe'
+#
+# `std::span` (C++20) + C++11-fallback: под C++11..17 тип связывается с `trust::Span<Elem>`
+# (companion `@stdlib/builtin/span.hpp`); под C++20+ — канонический `std::span` (полный ABI).
+\\std();
+\\stdcpp\span();
+
+readOnly(s: @[reftype("ref")@] std::span<:Int32^>^): Int32 := { return s[1]; };
+readMut(s: @[reftype("ref")@] std::span<:Int32>^): Int32 := { return s[0]; };
+
+check(): Int32 := {
+    v : std::vector<Int32> := [1, 2, 3,];
+    sp : std::span<Int32> := :std::span<Int32>(v);
+    if (sp.size() != 3) { return 1; };
+    if (sp.empty()) { return 2; };
+    if (sp.front() != 1 || sp.back() != 3) { return 3; };
+    if (sp[1] != 2) { return 4; };
+    if (sp.size_bytes() != 12) { return 5; };
+    cs : std::span<:Int32^> := sp;
+    if (readMut(sp) != 1 || readOnly(cs) != 2) { return 6; };
+    sl : std::span<:Int32^> := v[0..2];
+    if (sl.size() != 2) { return 7; };
+    v2 : std::vector<Int32> := sl;
+    if (v2.size() != 2) { return 8; };
+    f : std::span<:Int32^> := sl.first(1);
+    if (f.size() != 1 || f[0] != 1) { return 9; };
+    l : std::span<:Int32^> := sl.last(1);
+    if (l.size() != 1 || l[0] != 2) { return 10; };
+    sub : std::span<:Int32^> := cs.subspan(1, 2);
+    if (sub.size() != 2 || sub[0] != 2) { return 11; };
+    return 0;
+};
+@main(): Int32 := { return check(); };
+
+# c++11: trust-реализация (без std::span)
+# GEN11: trust::Span<int32_t>
+# GEN11: trust::Span<const int32_t>
+# GEN11-NOT: std::span<
+
+# default (C++20+): канонический std-класс (полный C++ ABI)
+# GEN23: std::span<int32_t>
+# GEN23: std::span<const int32_t>
+# GEN23-NOT: trust::Span<

@@ -22,5 +22,5 @@
     return 0;
 }
 # GEN: std::pair<int8_t, int8_t>
-# GEN: std::map<int32_t, int32_t, std::less<int32_t>, std::allocator<trust::MapValue<int32_t, int32_t>>>
+# GEN: std::map<int32_t, int32_t, std::less<int32_t>, std::allocator<std::pair<const int32_t, int32_t>>>
 # CHECK: true true true

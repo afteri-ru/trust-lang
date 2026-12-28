@@ -7,7 +7,7 @@
 # Полный методный API Rational/BigInteger (бэкенд GMP): конверсии (GetAsInteger/GetAsNumber),
 # предикаты (isInteger/isZero/isNegative), reciprocal, negate, divideExact.
 
-\std();
+\\std();
 @[export("chk")@]
 chk():Void := {
     r : Rational := 6;

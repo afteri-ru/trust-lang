@@ -3,11 +3,11 @@
 
 # Вывод типового параметра, встречающегося в типе возврата, по целевому типу:
 # аннотация переменной и объявленный возврат задают цель вызова.
-\std();
+\\std();
 <T> make(a: Int32): T := { return a; };
 <T> id(x: T): T := { return x; };
-<T> makeVec(a: T): Vector<T> := {
-    v : Vector<T> := [a,];
+<T> makeVec(a: T): std::vector<T> := {
+    v : std::vector<T> := [a,];
     return v;
 };
 <T> :Box ::= :Class{
@@ -23,7 +23,7 @@ produce(): Int32 := {
 @main(): Int32 := {
     a : Int32 := make(1);
     b : Int64 := id(1:Int32);
-    c : Vector<Int64> := makeVec(1:Int32);
+    c : std::vector<Int64> := makeVec(1:Int32);
     bx : Box<Int32> := Box();
     d : Int32 := bx.get();
     e : Int32 := Static::make();

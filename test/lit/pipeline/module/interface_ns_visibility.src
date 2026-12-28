@@ -6,11 +6,11 @@
 # namespace-блока (`ns::f`) не становится коротким именем (`f` не видно).
 
 //--- main.src
-\lib();
+\\lib();
 @main():Int32 := { return f() - 7; };
 
 //--- lib.src
-\lib;
+\\lib;
 ns:: {
     f():Int32 := { return 7; };
 };

@@ -10,6 +10,7 @@
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
 #include "target/runtime_symbols.hpp"
+#include "target/cpp_standard.hpp"
 #include "types/intrinsics.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
@@ -17,6 +18,7 @@
 #include "utils/strings.hpp"
 #include <format>
 #include <memory>
+#include <optional>
 
 namespace trust {
 
@@ -40,14 +42,14 @@ void ContractEmitter::emitRuntimeAssertCheck(const CallExpr& call) {
                     msg->kind() == ParserToken::Kind::StrChar16 || msg->kind() == ParserToken::Kind::StrChar32)) {
             // Текст сообщения уходит в std::string_view: допустимы только байтовая/широкая строка.
             if (msg->kind() != ParserToken::Kind::StrChar && msg->kind() != ParserToken::Kind::StrWChar) {
-                FAULT("assert/verify message must be a narrow (StrChar) or wide (StrWChar) string literal");
+                FAULT("assert/verify message must be a narrow (std::string) or wide (std::wstring) string literal");
                 return;
             }
             message = requiredText(*msg);
         }
     }
     // Форматная строка (если задана) обязана быть узким строковым литералом: результат std::format
-    // передаётся в _abort_ (std::string_view), поэтому широкий литерал (StrWChar) недопустим.
+    // передаётся в _abort_ (std::string_view), поэтому широкий литерал L"…" недопустим.
     const std::vector<AstNodePtr>* fmtArgs = nullptr;
     if (args->size() >= 3) {
         const AstNodeBase* fmt = (*args)[2].get();
@@ -76,9 +78,17 @@ void ContractEmitter::emitRuntimeAssert(const AstNodeBase* cond, MapperRange ran
     m_ectx.append(utils::escapeCppString(loc.file));
     m_ectx.append("\", " + std::to_string(loc.line) + ", ");
     if (fmtArgs && fmtArgs->size() > fmtOffset) {
-        // Форматная строка + значения → std::format(...); _abort_ добавит префикс "file:line:".
-        m_driver.m_includes.recordRequiredInclude("#include <format>");
-        m_ectx.append("std::format(");
+        // Форматная строка + значения → std::format(...); под C++11..17 std::format отсутствует —
+        // та же точка связывается с trust-реализацией trust::format (companion-заголовок).
+        const std::optional<CppStandard> targetStd = m_ectx.m_services.target().cppStandardLevel();
+        const bool stdFormatAvailable = targetStd.has_value() && cppStandardAtLeast(*targetStd, CppStandard::Cpp20);
+        if (stdFormatAvailable) {
+            m_driver.m_includes.recordRequiredInclude("#include <format>");
+            m_ectx.append("std::format(");
+        } else {
+            m_driver.m_includes.recordRequiredInclude("#include \"stdlib/builtin/format.hpp\"");
+            m_ectx.append("trust::format(");
+        }
         m_driver.emitExpr((*fmtArgs)[fmtOffset].get());
         for (size_t i = fmtOffset + 1; i < fmtArgs->size(); ++i) {
             m_ectx.append(", ");

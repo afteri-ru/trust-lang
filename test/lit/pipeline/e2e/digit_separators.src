@@ -9,7 +9,7 @@
 # stripDigitSeparators в parseDecimalUInt), кодогенерация выдаёт значение
 # (C++14+ допускает '_' в числовых литералах).
 
-\std();
+\\std();
 @[export("chk")@]
 chk():Void := {
     a :Int16 := 10_000;

@@ -7,17 +7,17 @@
 # а не молчаливое отсутствие имён.
 
 //--- main.src
-\facade(f);
+\\facade(f);
 @main():Int32 := { return f(); };
 
 //--- lib.src
-\lib;
+\\lib;
 f():Int32 := { return 1; };
 
 //--- facade.src
-\facade {
+\\facade {
     ns:: {
-        \lib(f);
+        \\lib(f);
     };
 };
 

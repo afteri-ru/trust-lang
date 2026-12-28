@@ -74,7 +74,7 @@ TEST_F(ReprLevelFixture, OpenAndClosedTypesFollowTheSingleClassifier) {
     EXPECT_EQ(valueLevelOf(typeOf(type_generic::Any), reg), ReprLevel::Any);
     EXPECT_EQ(valueLevelOf(typeOf(type_generic::Auto), reg), ReprLevel::Any);
     EXPECT_EQ(valueLevelOf(typeOf(type::Int32), reg), ReprLevel::Concrete);
-    const TypeId set = m_types->interner().getOrCreateTypeSetType("", {{typeOf(type::Int32), {}}, {typeOf(type::StrChar), {}}});
+    const TypeId set = m_types->interner().getOrCreateTypeSetType("", {{typeOf(type::Int32), {}}, {typeOf(type::String), {}}});
     ASSERT_NE(set, INVALID_TYPE_ID);
     EXPECT_EQ(valueLevelOf(set, reg), ReprLevel::Variant);
 }

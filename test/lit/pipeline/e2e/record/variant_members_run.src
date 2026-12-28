@@ -4,11 +4,11 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Variant: каждый член — типизированная константа СВОЕГО типа (`Data.i` : Int8, `Data.s` :
-# StrChar), плюс `count()` и alias `Variant = std::variant<...>`. Программа собирается и
+# std::string), плюс `count()` и alias `Variant = std::variant<...>`. Программа собирается и
 # запускается: значения констант реально доступны и печатаются.
 
 
-\std();
+\\std();
 Data ::= (i=42, s="text",):Variant;
 
 @print("count={}\n", Data.count());

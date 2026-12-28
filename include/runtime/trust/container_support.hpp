@@ -14,14 +14,6 @@
 
 namespace trust {
 
-/// `std::map`/`std::unordered_map` node value type — `std::pair<const Key, T>` (константный ключ).
-/// Дефолтный аллокатор этих контейнеров — `std::allocator<std::pair<const Key, T>>`, и libstdc++
-/// статически требует совпадения `Alloc::value_type` с `value_type` контейнера. У TrustLang нет
-/// `const`-квалифицированного типового аргумента, поэтому модель берёт этот алиас как value_type
-/// аллокатора (тип тот же — alias, не второй тип).
-template <class K, class V>
-using MapValue = std::pair<const K, V>;
-
 /// `std::map::insert` (and `std::unordered_map::insert`) take a `value_type` (pair), not `(key, value)`.
 template <class M, class K, class V>
 void mapInsert(M& m, const K& k, const V& v) {

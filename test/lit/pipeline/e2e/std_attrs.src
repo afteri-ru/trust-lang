@@ -4,7 +4,7 @@
 # RUN: %run-if-full '$TD/std_attrs > %t.out && %FileCheck %s <%t.out'
 
 # e2e: сгенерированный C++ со стандартными и GNU-атрибутами обязан компилироваться и работать.
-\std();
+\\std();
 @[nodiscard@] calc(x:Int32):Int32 := { return x + 1; };
 @[maybe_unused@] helper(x:Int32):Int32 := { return x; };
 :Empty ::= :Struct{ v:Int32 := _; };

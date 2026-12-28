@@ -3,7 +3,7 @@
 #
 # Match-binding на `shared<const Base>` сохраняет pointee-const: биндинг — `shared<const Der>`,
 # даункаст — `shared_downcast<const Der>` (валидный C++; мутирующий метод на нём — ошибка языка).
-\std();
+\\std();
 Base ::= :Class { @[virtual@] @[const@] f(): Int32 := { return 1; }; };
 Der ::= :Base { @[const@] @[override@] f(): Int32 := { return 2; }; @[const@] d(): Int32 := { return 7; }; };
 shared_case(s: @[reftype("shared")@] Base^): Int32 := {

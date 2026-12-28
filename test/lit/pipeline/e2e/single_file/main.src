@@ -14,9 +14,9 @@
 # Отключение однофайлового режима - `-fno-single-file` (многофайловый путь с _main.cppt).
 
 
-\std();
+\\std();
 @main(argv^: Dict, args^: Dict) := {
-    $a0 := :StrChar(argv[0]);
+    $a0 := :std::string(argv[0]);
     @print("got {}\n", $a0);
     return 0;
 }

@@ -4,7 +4,7 @@
 #
 # R39: `:Any` хранит значение с его trust-типом; shared-ссылка и значение — разные runtime-теги:
 # `~>? :Box` из `Any` со shared-ссылкой даёт None; со значением `*b` — совпадает.
-\std();
+\\std();
 Box ::= :Class { x: Int32 := 0; };
 Holder ::= :Class { a: Any := _; };
 HolderCtor ::= :Class {

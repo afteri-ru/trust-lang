@@ -127,16 +127,13 @@ TypeId StructuralInterner::getOrCreateNativeTemplateType(TypeId templateOf, std:
                     break;
                 }
                 const TypeId filled = trust::substituteTypeParams(TypeWriteContext{m_read, *this}, mapping, defaults[i]);
-                if (filled == INVALID_TYPE_ID) {
-                    break;
-                }
                 args.push_back(filled);
                 mapping.emplace_back(params[i], filled);
             }
         }
     }
     // Kind инстанса: семейная группа кодирует `Data` = код семейства (identity семейства, как
-    // `kStrCharTypeKind` — builtin+NonTrivial); прочие — конкретный инстанс в СВОЕЙ группе (Data=1).
+    // `kStringTypeKind` — builtin+NonTrivial); прочие — конкретный инстанс в СВОЕЙ группе (Data=1).
     // Элемент семейного инстанса — символьное семейство либо незамещённый типовой параметр
     // (generic-контекст); неверный пользовательский элемент отсекает ОБЩИЙ `boundViolationReason`
     // (граница `:Chars`) в резолвере, а не эта функция.
@@ -217,7 +214,7 @@ TypeId StructuralInterner::substituteNativeTemplateArgs(TypeId canonical, const 
         }
         return trust::substituteTemplateParams(TypeWriteContext{m_read, *this}, bindings, target);
     }
-    // Абстрактный единичный `TemplateParam` — встроенные контейнеры (Vector/Array/Str/Range/Tensor),
+    // Абстрактный единичный `TemplateParam` — встроенные контейнеры (Vector/Array/строка/Range/Tensor),
     // чьи `.src`-сигнатуры используют sentinel `TemplateParam`: вид ↔ единственный аргумент.
     if (args.size() != 1) {
         return INVALID_TYPE_ID;
@@ -232,7 +229,27 @@ TypeId StructuralInterner::instantiateNativeTemplateMethod(TypeId objType, TypeI
     if (!m_read.store().isNativeTemplateType(canonical)) {
         return templateFuncType;
     }
-    return substituteNativeTemplateArgs(canonical, m_read.store().nativeTemplateArgs(canonical), templateFuncType);
+    const TypeId instantiated = substituteNativeTemplateArgs(canonical, m_read.store().nativeTemplateArgs(canonical), templateFuncType);
+    // Низкоуровневый const типового аргумента (`std::span<const T>`) в VALUE-позициях сигнатуры
+    // затухает (C++ decay): возврат/параметр-значение — `T`, не `const T`. Const остаётся в
+    // identity самого инстанса (`std::span<const T>` ≠ `std::span<T>`).
+    const auto* fd = m_read.store().getTypeDataAs<FunctionTypeData>(instantiated);
+    if (fd == nullptr) {
+        return instantiated;
+    }
+    const TypeId returnType = isLowConstValueType(fd->returnType) ? withoutLowConst(fd->returnType) : fd->returnType;
+    std::vector<TypeId> paramTypes = fd->paramTypes;
+    bool changed = returnType != fd->returnType;
+    for (TypeId& p : paramTypes) {
+        if (isLowConstValueType(p)) {
+            p = withoutLowConst(p);
+            changed = true;
+        }
+    }
+    if (!changed) {
+        return instantiated;
+    }
+    return getOrCreateFunctionType(returnType, std::move(paramTypes), fd->variadicType, isTrustedType(instantiated), fd->paramPackType, fd->paramPackPosition);
 }
 
 TypeId StructuralInterner::instantiateNativeTemplateMemberType(TypeId objType, TypeId declaredType) {
@@ -242,10 +259,13 @@ TypeId StructuralInterner::instantiateNativeTemplateMemberType(TypeId objType, T
     const TypeId canonical = m_read.store().desugaredTypeId(objType);
     if (!m_read.store().isNativeTemplateType(canonical)) {
         // Не native-шаблон (record/класс/значение): объявленный член-тип уже конкретен — подстановки
-        // не требует. Встроенные контейнеры (Array/Vector/Str/Range) — native-шаблоны (ветка ниже).
+        // не требует. Встроенные контейнеры (Array/Vector/строка/Range) — native-шаблоны (ветка ниже).
         return declaredType;
     }
-    return substituteNativeTemplateArgs(canonical, m_read.store().nativeTemplateArgs(canonical), declaredType);
+    const TypeId instantiated = substituteNativeTemplateArgs(canonical, m_read.store().nativeTemplateArgs(canonical), declaredType);
+    // Член-тип — позиция ЗНАЧЕНИЯ (как `std::span<const T>::value_type = T`, `remove_cv_t`):
+    // низкоуровневый const типового аргумента затухает.
+    return isLowConstValueType(instantiated) ? withoutLowConst(instantiated) : instantiated;
 }
 
 TypeId StructuralInterner::getOrCreateTemplateParamType(std::string_view name, TypeId owner, uint32_t depth, uint32_t index, TypeId bound) {

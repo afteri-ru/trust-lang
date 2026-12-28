@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Ссылочный вид применяется ДО optional-обёртки: `&* x? :=` = Optional<Shared<T>>.
-\std();
+# Ссылочный вид применяется ДО optional-обёртки: `&* x? :=` = std::optional<Shared<T>>.
+\\std();
 @main():Int32 := {
     &* x? := 5;
     &! u? := 10;

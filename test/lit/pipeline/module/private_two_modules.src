@@ -8,19 +8,19 @@
 # в C++ каждый модуль эмитит свой anonymous namespace.
 
 //--- main.src
-\lib_a(fa);
-\lib_b(fb);
+\\lib_a(fa);
+\\lib_b(fb);
 @main():Int32 := { return fa(1) + fb(1) - 5; };
 
 //--- lib_a.src
-\lib_a;
+\\lib_a;
 __:: {
     helper(x:Int32):Int32 := { return x; };
 };
 fa(x:Int32):Int32 := { return helper(x) + 1; };
 
 //--- lib_b.src
-\lib_b;
+\\lib_b;
 __:: {
     helper(x:Int32):Int32 := { return x; };
 };

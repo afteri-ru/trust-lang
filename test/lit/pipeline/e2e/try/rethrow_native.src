@@ -5,10 +5,10 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Нативное C++-исключение перехватывается trust-блоком catch и ПРОБРАСЫВАЕТСЯ (`throw` →
-# C++ `throw;`) без обёртки в trust::Error; внешний C++ catch ловит его в исходном типе.
+# C++ `throw;`) без обёртки в trust-тип; внешний C++ catch ловит его в исходном типе.
 
-\std();
-\exceptions();
+\\std();
+\\stdcpp\stdexcept();
 
 @[export("chk")@]
 chk():Void := {

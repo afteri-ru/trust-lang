@@ -4,7 +4,7 @@
 # Равнозначное закрытие атрибута `]` (без '@') для @[coroutine]/@[awaitable]:
 # семантика и кодоген те же, что у канонического `@]`. Неканоническая форма
 # диагностируется -Wsigil с fix-it на `@]` и подавляется -Wsigil=ignore.
-\std();
+\\std();
 
 @[include("@stdlib/async/task.hpp")@]
 @[coroutine(awaitable)]

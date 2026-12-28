@@ -5,7 +5,7 @@
 
 # assert(cond) при -Wassert -Wbacktrace: после сообщения печатается стек вызовов.
 
-\std();
+\\std();
 @[export("chk")@]
 chk():Void := {
     assert( 1 == 0 );

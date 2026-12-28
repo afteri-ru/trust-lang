@@ -1591,7 +1591,7 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
                 materializeResolvedTypeId(*ident, *tid);
                 return sym;
             }
-            // `Type::StaticMember` (напр. `StrChar::npos`) / `X::m(...)` (явная instance-форма):
+            // `Type::StaticMember` (напр. `std::string::npos`) / `X::m(...)` (явная instance-форма):
             // владелец материализован выше (`resolvedStaticOwner`); здесь — тип значения статики
             // и отказ от «undefined name» (разрешение вызова выполняет CallTyper).
             if (qualifiedOwner != INVALID_TYPE_ID) {

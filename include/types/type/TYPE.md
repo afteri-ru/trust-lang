@@ -6,12 +6,12 @@
 
 - **Категория** - самое общее семейство типов (Arithmetics, Strings, Containers, Callable и т.д.). Категория определяет допустимые операции с типами.
 - **Группа** - детализация внутри категории (Integers, Unsigned, Numbers, Function, Closure и т.д.). Автоматическое приведение (promotion) существует только внутри числовых групп; для `kChars`/`kStrings` допустимо ТОЛЬКО равенство семейства.
-- **Конкретный тип** - конкретный тип данных (Int8, Int64, Float64, StrChar, DenseTensor и т.д.).
+- **Конкретный тип** - конкретный тип данных (Int8, Int64, Float64, std::string, DenseTensor и т.д.).
 
 Типы разделяются на два класса:
 
-- **Встроенные** - закодированы в TypeKind (Data≠0). Integers, Unsigned, Numbers, BFloat, Complex, ArbitraryPrecision, Logical, Void, Chars (`Char`/`Char8`/`Char16`/`Char32`/`WChar`/`TChar`), Strings (`Str<Elem>`: `Str<Char>`…`Str<TChar>`; плоские `StrChar`… — seed-имена).
-- **Реестровые** - хранятся в TypeSystem (Data=0). Tensors, Containers, Structured, Callable, Classes, Ranges, Iterators, DateTime, Async, Sync, Exceptions, Native. Конкретные экземпляры создаются при инициализации.
+- **Встроенные** - закодированы в TypeKind (Data≠0). Integers, Unsigned, Numbers, BFloat, Complex, ArbitraryPrecision, Logical, Void, Chars (`Char`/`Char8`/`Char16`/`Char32`/`WChar`/`TChar`), Strings (`std::basic_string<Elem, Traits, Alloc>`: `std::string`/`std::wstring`/`std::u16string`/`std::u32string`/`std::u8string` — seed-имена).
+- **Реестровые** - хранятся в TypeSystem (Data=0). Tensors, Containers, Structured, Callable, Classes, Ranges, Iterators, Async, Sync, Exceptions, Native. Конкретные экземпляры создаются при инициализации.
 
 Корень всех типов - `:Any` (Group::kAny, Data=0). Кроме этого есть два служебных типа:
 
@@ -29,55 +29,51 @@
  │   ├- :Logical            →  :Bool
  │   ├- :Integers           →  :Int8 → :Int16 → :Int32 → :Int64
  │   ├- :Unsigned           →  :UInt8 → :UInt16 → :UInt32 → :UInt64
- │   │                        (:Byte) (:Word) (:DWord) (:DDWord)
+ │   │                        (вторые имена :Byte :Word :DWord :DDWord)
  │   ├- :Numbers            →  :Float16 → :Float32 → :Float64
- │   │                                    (:Single)  (:Double)
+ │   │                        (вторые имена :Single :Double)
  │   ├- :BFloat             →  :BFloat16
- │   ├- :Complex            →  :Complex32 → :Complex64
- │   └- :ArbitraryPrecision →  :BigInteger, :Rational  (Rational построен на BigInteger)
+ │   ├- :Complex            →  std::complex<:Float32>, std::complex<:Float64>  (C++ std::complex<T>; вторые имена :Complex32/:Complex64)
+ │   └- :ArbitraryPrecision →  :BigInteger, :Rational  (Rational построен на BigInteger; trust::BigInteger/trust::Rational)
  │
  ├- :Chars                                            - символьные типы (элементы строк, НЕ числа)
  │   ├- :Char                - C++ char        (Data=1)
  │   ├- :Char8               - C++ char8_t     (Data=2)
  │   ├- :Char16              - C++ char16_t    (Data=3)
  │   ├- :Char32              - C++ char32_t    (Data=4)
- │   ├- :WChar               - C++ wchar_t     (Data=5)   (:SysChar - алиас)
+ │   ├- :WChar               - C++ wchar_t     (Data=5)   (второе имя :SysChar)
  │   └- :TChar               - C++-тип выбирает программа (Data=6)
  │
- ├- :Strings                                         - строковые типы (`Str<Elem>` — единый шаблон)
- │   ├- :Str<:Char>          - std::string   (Data=1)  (:StrChar)
- │   ├- :Str<:Char8>         - std::u8string (Data=2)  (:StrChar8)
- │   ├- :Str<:Char16>        - std::u16string(Data=3)  (:StrChar16)
- │   ├- :Str<:Char32>        - std::u32string(Data=4)  (:StrChar32)
- │   ├- :Str<:WChar>         - std::wstring  (Data=5)  (:StrWChar, :StrSysChar — алиас)
- │   └- :Str<:TChar>         - базис выбирает программа (Data=6) (:StrTChar)
+ ├- :Strings                                         - строковые типы (C++ std::basic_string<CharT, Traits, Alloc> — единый шаблон, полный ABI)
+ │   ├- std::basic_string<:Char>          - std::string   (Data=1)
+ │   ├- std::basic_string<:Char8>         - std::u8string (Data=2)
+ │   ├- std::basic_string<:Char16>        - std::u16string(Data=3)
+ │   ├- std::basic_string<:Char32>        - std::u32string(Data=4)
+ │   ├- std::basic_string<:WChar>         - std::wstring  (Data=5)
+ │   └- std::basic_string<:TChar>         - базис выбирает программа (Data=6) (std::basic_string<TChar>)
  │
- ├- :Tensors                                         - многомерные массивы
- │   ├- :DenseTensor
+ ├- :Tensors                                         - многомерные массивы (trust::Tensor / trust::SparseTensor)
+ │   ├- :Tensor (второе имя :DenseTensor)
  │   └- :SparseTensor
  │
  ├- :Containers                                      - контейнеры
- │   ├- :Vector              - динамический массив
- │   ├- :List                - 
- │   ├- :Map                 - ассоциативный массив
- │   ├- :Set                 - множество
- │   ├- :Deque               - двусторонняя очередь
- │   ├- :MultiMap            - мульти-отображение
- │   ├- :MultiSet            - мульти-множество
- │   ├- :FixedArray          - статический массив фиксированного размера
- │   └- :Dictionary          - универсальный словарь (:Dict - его алиас)
+ │   ├- std::vector<Elem, Alloc>    - динамический массив (C++ std::vector; вторые имена :Vector/:TVector/vector)
+ │   ├- std::array<Elem, N>         - фиксированный массив (C++ std::array; вторые имена :Array/:TArray/array)
+ │   ├- std::span<Elem>             - невладеющий view (C++ std::span; read-only — std::span<Elem^> = std::span<const Elem>)
+ │   └- :Dict                       - универсальный гетерогенный словарь (второе имя :Dictionary; trust::Dict)
+ │   (std::map/set/multiset/multimap/unordered_*/deque/list/forward_list/stack/queue/priority_queue —
+ │    нативные C++-классы/шаблоны, объявляются модулями stdcpp/*.src)
  │
  ├- :Structured                                     - структурированные типы
  │   ├- :Struct             - POD-структура
- │   ├- :Enum               - перечисление
- │   ├- :Tuple              - кортеж (времени компиляции)
- │   ├- :Variant            - типизированное объединение (tagged union)
- │   ├- :Optional<T>        - опциональное значение (встроенный native template → std::optional<T>)
- │   └- :Expected           - значение или ошибка
+ │   ├- :Enum               - перечисление (целочисленное — C++ enum; иначе trust::Enum)
+ │   ├- :Tuple              - языковой кортеж (C++ std::tuple<...>; trust-идентичность)
+ │   ├- :Variant            - типизированное объединение (носитель std::variant<...>; trust-идентичность)
+ │   └- std::optional<T>    - опциональное значение (C++ std::optional; вторые имена :Optional/Optional/optional)
  │
  ├- :Callable                                       - вызываемые типы
- │   ├- :Function           - указатель на функцию
- │   ├- :Closure            - функция + захват контекста
+ │   ├- :Function           - значение-функция (C++ std::function<...>)
+ │   ├- :Closure            - функция + захват контекста (номинальный closure-тип generic-лямбды)
  │   ├- :Coroutine          - сопрограмма
  │   ├- :Generator          - генератор (coroutine с co_yield)
  │   ├- :Method             - метод класса
@@ -85,39 +81,35 @@
  │
  ├- :Classes                                        - классы и интерфейсы
  │   ├- :Class              - класс с vtable, виртуальные методы
- │   └- :Interface          - только методы, без данных
- │
- ├- :Pointers (RefType)                              - модификатор ссылки
+ │   ├- :Interface          - только методы, без данных
+ │   └- :IComparable, :IEquatable - системные интерфейсы-core (ограничения ключей контейнеров)
  │
  ├- :Ranges                                         - диапазоны
- │   ├- :Range              - числовой диапазон
- │   ├- :Slice              - срез
- │   └- :View               - view на данные
+ │   └- :Range<Elem>        - числовой диапазон (trust::Range<Elem>)
  │
  ├- :Iterators                                      - итераторы
  │   ├- :Forward
  │   ├- :Bidirectional
  │   └- :RandomAccess
  │
- ├- :DateTime                                       - дата и время
- │   ├- :Duration
- │   └- :TimePoint
- │
- ├- :Async                                          - асинхронные типы
+ ├- :Async                                          - асинхронные типы (trust-идентичность by design — уровень языка)
  │   ├- :Future
  │   └- :Awaitable
  │
- ├- :Sync                                           - синхронизация
+ ├- :Sync                                           - синхронизация (trust-идентичность by design — уровень языка)
  │   ├- :Thread
  │   ├- :Mutex
  │   └- :Condition
  │
  └- :Exceptions                                     - исключения
-     ├- :Exception
-     └- :Error
+     ├- std::exception (вторые имена :Exception/:exception; C++ std::exception, полный ABI)
+     └- :OperationCancelled (trust::OperationCancelled)
 
-:Native                                              - нативные (FFI) типы
+:Native                                              - нативные (FFI) типы: :TypeInfo (trust::RuntimeTypeInfo),
+                                                       :MetaInfo (trust::MetaInfo), :FreeDeleter/:FileDeleter, %cpp-классы
 ```
+
+> Категория `DateTime` (`Group::kDateTime`) зарезервирована: зарегистрированного встроенного типа в ней нет; точки времени — нативные классы `std::chrono::<clock>::time_point` модуля `chrono`.
 
 ### Категории
 
@@ -134,7 +126,7 @@
 | Classes | Классы с vtable и интерфейсы |
 | Ranges | Диапазоны и срезы |
 | Iterators | Итераторы |
-| DateTime | Дата и время |
+| DateTime | Дата и время (категория зарезервирована; время — `std::chrono` в модуле `chrono`) |
 | Async | Асинхронные типы |
 | Sync | Синхронизация |
 | Exceptions | Исключения и ошибки |
@@ -151,25 +143,25 @@
 | Logical | Arithmetics | 1=Bool | Логический тип |
 | Integers | Arithmetics | 8,16,32,64 | Целые знаковые |
 | Chars | Strings | 1=Char, 2=Char8, 3=Char16, 4=Char32, 5=WChar, 6=TChar | Символьные типы (элементы строк, НЕ числа; Data — код семейства) |
-| Strings | Strings | 1=Str<Char>, 2=Str<Char8>, 3=Str<Char16>, 4=Str<Char32>, 5=Str<WChar>, 6=Str<TChar> | Строковые типы (Data — код семейства; плоские StrChar… — имена инстансов) |
+| Strings | Strings | 1=std::string, 2=std::u8string, 3=std::u16string, 4=std::u32string, 5=std::wstring, 6=basic_string<TChar> | Строковые типы (Data — код семейства; имена инстансов) |
 | Unsigned | Arithmetics | 8,16,32,64 | Целые беззнаковые (FFI) |
 | Numbers | Arithmetics | 16,32,64 | Числа с плавающей точкой |
 | BFloat | Arithmetics | 16=BFloat16 | BFloat16 |
-| Complex | Arithmetics | 32,64 | Комплексные числа |
+| Complex | Arithmetics | - (native-шаблон std::complex<T>) | Комплексные числа (C++ std::complex) |
 | ArbitraryPrecision | Arithmetics | 1=Rational, 2=BigInteger | Произвольная точность (Rational построен на BigInteger) |
-| Dicts | Containers | 1=Dict | Универсальный словарь (гетерогенный контейнер) |
-| Tensors | Tensors | - | Тензоры (в реестре) |
-| Containers | Containers | - | Контейнеры (в реестре) |
-| Structured | Structured | - | Struct, Enum, Variant и др. (в реестре) |
-| Callable | Callable | - | Function, Closure и др. (в реестре) |
-| Classes | Classes | - | Class, Interface (в реестре) |
+| Dicts | Containers | 1=Dict | Универсальный словарь `:Dict` (второе имя `:Dictionary`; гетерогенный) |
+| Tensors | Tensors | - | `:Tensor`/`:SparseTensor` (trust; конкретные `Tensor<Elem, shape>`) |
+| Containers | Containers | - | native-шаблоны `std::vector`/`std::array`/`std::span` (полный C++ ABI) |
+| Structured | Structured | - | Struct, Enum, Variant, Tuple; native-шаблон `std::optional<T>` |
+| Callable | Callable | - | Function (`std::function`), Closure, Coroutine, Generator, Method, Delegate |
+| Classes | Classes | - | Class, Interface, IComparable, IEquatable |
 | Ranges | Ranges | - | Диапазоны (в реестре) |
 | Iterators | Iterators | - | Итераторы (в реестре) |
-| DateTime | DateTime | - | Дата и время (в реестре) |
+| DateTime | DateTime | - (зарезервирована) | встроенного маркера/типа в группе нет; точки времени — нативные классы `std::chrono::<clock>::time_point` (модуль chrono) |
 | Async | Async | - | Future, Awaitable (в реестре) |
-| Sync | Sync | - | Thread, Mutex (в реестре) |
-| Exceptions | Exceptions | - | Exception, Error (в реестре) |
-| Native | Native | - | FFI-типы (в реестре) |
+| Sync | Sync | - | Thread, Mutex, Condition (trust-идентичность by design — уровень языка); политики доступа (AccessMutex/…/AccessShared) |
+| Exceptions | Exceptions | - | `std::exception` (canonical, полный ABI), `std::stdexcept`-производные из `.src`, OperationCancelled |
+| Native | Native | - | FFI-типы: TypeInfo (`trust::RuntimeTypeInfo`), MetaInfo (`trust::MetaInfo`), deleter-политики, %cpp-классы |
 
 Литерал диапазона `start..stop[..step]` (`1..10`, `0..$var..0.01`, `0..100:Rational`) парсится в
 AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Double, Rational при `:Rational`-аннотации,
@@ -187,18 +179,25 @@ AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Doub
 
 | Алиас | Базовый тип | Назначение |
 |-------|-------------|------------|
-| Any | kAnyType (Group=Any, Data=0) | Обобщённый тип |
-| Byte | UInt8 | Беззнаковый байт |
-| Word | UInt16 | Беззнаковое слово |
-| DWord | UInt32 | Беззнаковое двойное слово |
-| DDWord | UInt64 | Беззнаковое четверное слово |
-| Single | Float32 | Число с плавающей точкой (4 байта) |
-| Double | Float64 | Число с плавающей точкой (8 байт) |
-| SysChar | WChar | Системный символ (C++ `wchar_t`) |
-| StrSysChar | StrWChar | Системная строка (C++ `std::wstring`) |
-| String | StrChar | Байтовая строка (C++ `std::string`-класс) |
-| Integer | Int64 | Целочисленный тип максимальной поддерживаемой ширины |
-| List | (Vector) | Упорядоченный список |
+| :Byte | :UInt8 | Беззнаковый байт |
+| :Word | :UInt16 | Беззнаковое слово |
+| :DWord | :UInt32 | Беззнаковое двойное слово |
+| :DDWord | :UInt64 | Беззнаковое четверное слово |
+| :Single | :Float32 | Число с плавающей точкой (4 байта) |
+| :Double | :Float64 | Число с плавающей точкой (8 байт) |
+| :Integer | :Int64 | Целочисленный тип максимальной поддерживаемой ширины |
+| :SysChar | :WChar | Системный символ (C++ `wchar_t`) |
+| :Dictionary | :Dict | Универсальный словарь |
+| :DenseTensor | :Tensor | Плотный тензор |
+
+Вторые имена стандартных шаблонов (`:Vector`/`:TVector`/`vector`, `:Array`/`:TArray`/`array`,
+`:Optional`/`:TOptional`/`optional`, `:Complex32`/`:Complex64`, `Exception`/`exception`) объявляются
+в `.src` (`::-`) — это тот же `TypeId`, канонические C++-имена (`std::vector`, `std::array`,
+`std::optional`, `std::complex<T>`, `std::exception`) — в namespace `std`.
+
+## Соответствие C++ stdlib
+
+Прямой аналог в C++ stdlib → каноническое C++-имя и полный C++ ABI (базовый класс/шаблон со списком методов без обёрток; ошибки — стандартные исключения); trust-имена — вторые имена того же `TypeId`. Trust-идентичность остаётся у функционально более широких/не имеющих прямого аналога типов (`Dict`, `OrderedMap`, `Range`, `BigInteger`, `Rational`, `Tensor`, `Iterator`, `IntrusivePtr`, `AccessShared`, `Any`, `Variant`, `MetaInfo`, `TypeInfo`, `:Tuple`) и by design у потоков/async/синхронизации (реализуются уровнем языка: `@[thread@]`, политики доступа, `ThreadJob`). Streams (`<iostream>`/`<sstream>`/`<ios>`) и `std::initializer_list` не вводятся (нет потоковых операторов; список инициализации — синтаксис литералов). Под целевой стандарт ниже требуемого std-сущностью тот же `TypeId` связывается с trust-реализацией (companion-заголовки `stdlib/builtin/*.hpp`): `optional`/`expected`/`string_view`/`span`/`format`/`filesystem`. Полная таблица — `docs/content/ru/docs/types/concept.md`.
 
 ## Класс жизненного цикла (TypeClass)
 
@@ -210,8 +209,8 @@ AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Doub
 - **Polymorphic** - есть виртуальная таблица.
 
 Для встроенных типов класс — **явный факт** seed-регистрации (`makeBuiltinTypeKind`), а НЕ производное от
-`Data`: у строк `Data` — код семейства, у `Dict`/`Rational` — вид. Строки (`Str*`), `Rational`, `BigInteger`,
-`Dict` и access-обёртки — `NonTrivial`; `Char*`, числовые типы, `Bool`, `Complex32/64` — `Trivial`.
+`Data`: у строк `Data` — код семейства, у `Dict`/`Rational` — вид. Строки (семейство `std::basic_string`), `Rational`, `BigInteger`,
+`Dict` и access-обёртки — `NonTrivial`; `Char*`, числовые типы, `Bool`, `std::complex<Float32/Float64>` — `Trivial`.
 
 ## Модификатор ссылки (RefType)
 
@@ -266,7 +265,7 @@ AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Doub
 | 27–31 | Reserved | 5 | 0..31 | Будущие флаги |
 
 - **Data=0 → абстрактный тип (группа); Data≠0 → конкретный тип.** `Data` — группо-зависимый код:
-  для встроенных это размер, для реестровых — вид/вариант (Tuple/Range/Array/Tensor/record).
+  для встроенных это размер, для реестровых — вид/вариант (Tuple/Range/Tensor/record).
   `isBuiltinConcrete(k) == (typeDataOf(k) != 0)` означает «есть конкретные данные», но НЕ «встроенный»:
   встроенность — `isBuiltinType` по `registry_index`.
 - **TypeId** (8-байтовый класс) = { TypeKind (верхние 32) | registry_index (нижние 24 бита) }. Байт 24–31

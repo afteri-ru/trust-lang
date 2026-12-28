@@ -1,11 +1,11 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
 #
-# Диагностика `iif`: арность, нелогическое/Optional-условие, несовместимые типы ветвей.
-\std();
+# Диагностика `iif`: арность, нелогическое/std::optional-условие, несовместимые типы ветвей.
+\\std();
 
 f(): Int32 := { return 1; };
 g() := { };
-o : Optional<Int32> := _;
+o : std::optional<Int32> := _;
 
 @main(): Int32 := {
     a := iif(1, 2);

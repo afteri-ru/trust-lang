@@ -8,11 +8,11 @@
 # видит квалифицированное имя.
 
 //--- main.src
-\lib(ns::f);
+\\lib(ns::f);
 @main():Int32 := { return ns::f() - 7; };
 
 //--- lib.src
-\lib {
+\\lib {
     ns:: {
         f():Int32 := ...;
     };

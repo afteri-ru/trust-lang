@@ -6,7 +6,7 @@
 
 # Метод `what()` перехваченного нативного исключения (`std::invalid_argument`) возвращает текст.
 
-\std();
+\\std();
 \\stdcpp\stdexcept();
 
 @[export("chk")@]

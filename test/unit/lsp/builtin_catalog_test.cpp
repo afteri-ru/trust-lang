@@ -44,28 +44,30 @@ class BuiltinCatalogTest : public ::testing::Test {
 TEST_F(BuiltinCatalogTest, ContainsBuiltinTypes) {
     const std::vector<std::string> names = BuiltinCatalog::instance().typeNames();
     ASSERT_FALSE(names.empty());
-    for (const char* name : {"Int32", "StrChar", "Bool", "Dict", "Rational", "BigInteger"}) {
+    for (const char* name : {"Int32", "std::string", "Bool", "Dict", "Rational", "BigInteger"}) {
         EXPECT_TRUE(BuiltinCatalog::instance().isBuiltinTypeName(name)) << "missing builtin type: " << name;
         EXPECT_NE(std::find(names.begin(), names.end(), name), names.end()) << "missing builtin type: " << name;
     }
 }
 
 // Встроенный тип несёт свои методы (методы функции - true, %-префикс у нативных).
-TEST_F(BuiltinCatalogTest, StrCharHasMethods) {
-    const std::map<std::string, bool> methods = membersByName("StrChar");
+TEST_F(BuiltinCatalogTest, StringHasMethods) {
+    const std::map<std::string, bool> methods = membersByName("std::string");
     for (const char* m : {"c_str", "size", "length", "empty", "data"}) {
-        EXPECT_TRUE(methods.count(m) != 0) << "missing StrChar method: " << m;
+        EXPECT_TRUE(methods.count(m) != 0) << "missing std::string method: " << m;
         EXPECT_TRUE(methods.at(m)) << "expected function method: " << m;
     }
 }
 
 TEST_F(BuiltinCatalogTest, AllStringFamiliesHaveLengthAsSecondName) {
     // `length` — второе имя `size` у всех строковых семейств (`.src`-реализация).
-    for (const char* type : {"StrChar8", "StrChar16", "StrChar32", "StrWChar", "StrTChar"}) {
+    for (const char* type : {"std::u8string", "std::u16string", "std::u32string", "std::wstring"}) {
         const std::map<std::string, bool> methods = membersByName(type);
         EXPECT_TRUE(methods.count("length") != 0) << type;
         EXPECT_TRUE(methods.count("size") != 0) << type;
     }
+    // У TChar-строки нет не-C++ имени-обёртки в каталоге (адресуется только `std::basic_string<TChar>`).
+    EXPECT_FALSE(BuiltinCatalog::instance().isBuiltinTypeName("std::basic_string_tchar")); // regress: old seed name removed
 }
 
 // Члены нативных методов из `.src` попадают в список имён для LSP: каталог `Range`
@@ -147,8 +149,8 @@ TEST_F(BuiltinCatalogTest, HasPragmaMacroDocs) {
         }
     }
     const std::vector<std::string> predef = BuiltinCatalog::predefMacros();
-    for (const char* name : {"_OPTION_", "_OPTION_PUSH_", "_OPTION_POP_", "_OPTION_TRUE_", "_OPTION_FALSE_", "_OPTION_IIF_", "_HYGIENIC_",
-                             "_PRAGMA_MESSAGE_", "_PRAGMA_WARNING_", "_PRAGMA_ERROR_", "_PRAGMA_EXPECTED_", "_PRAGMA_DOC_"}) {
+    for (const char* name : {"_OPTION_", "_OPTION_PUSH_", "_OPTION_POP_", "_OPTION_TRUE_", "_OPTION_FALSE_", "_OPTION_IIF_", "_HYGIENIC_", "_PRAGMA_MESSAGE_",
+                             "_PRAGMA_WARNING_", "_PRAGMA_ERROR_", "_PRAGMA_EXPECTED_", "_PRAGMA_DOC_"}) {
         EXPECT_TRUE(documented.count(name) != 0) << "missing pragma macro doc: " << name;
         EXPECT_NE(std::find(predef.begin(), predef.end(), std::string("@").append(name)), predef.end())
             << "pragma macro missing from completion names: @" << name;

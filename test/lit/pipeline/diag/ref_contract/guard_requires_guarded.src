@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # `@[ref_contract]`: guard осмыслен только при access = guarded (иначе ось бессмысленна).
-\std();
+\\std();
 @[ref_contract(shared, none, locker)@]
 <T> X ::- %trust::X<T> { };
 @main():Int32 := { return 0; };

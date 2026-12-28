@@ -131,6 +131,12 @@ inline void collectTemplateParamsFromStore(const TypeStore& store, TypeId type, 
             continue;
         }
         seen.push_back(t);
+        // Низкоуровневый const (`const T` — типовой аргумент шаблона): параметры внутри — сам `T`;
+        // const — часть identity АРГУМЕНТА, а не отдельный свободный типовой параметр.
+        if (isLowConstValueType(t)) {
+            stack.push_back(withoutLowConst(t));
+            continue;
+        }
         // ⚠ Ref-вид проверяется ДО `isTemplateParamType`: fast-path ref-бит поверх `TemplateParam`
         // (`shared<T>`) по группе выглядит как сам `T`, но это ссылочный тип; его pointee/aux
         // поля - отдельные type-дети (для fast-path бита RefTypeData нет — общий обход ниже его
@@ -193,6 +199,16 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
     }
     const TypeId p = reg.store().identityOf(param, TypeIdentityScope::kCanonical);
     const TypeId a = reg.store().identityOf(arg, TypeIdentityScope::kCanonical);
+    // Низкоуровневый const шаблона (`const T` в `std::span<T^>`/`std::pair<K^,V>`): const — часть
+    // identity аргумента. Паттерн `const T` сопоставим только с `const A`; внутренние типы
+    // унифицируются общим правилом (T := A).
+    if (isLowConstValueType(p)) {
+        if (!isLowConstValueType(a)) {
+            ded.status = TemplateDeduction::Status::NotMatch;
+            return false;
+        }
+        return unifyTemplateType(reg, withoutLowConst(p), withoutLowConst(a), ded);
+    }
     const FunctionIdentity& identity = reg.identity();
 
     // ⚠ Ref-вид / указатель на член проверяются ДО `isTemplateParamType`: fast-path ref-бит

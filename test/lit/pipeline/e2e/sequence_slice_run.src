@@ -3,9 +3,9 @@
 # NO_WARN-NOT: index-unchecked
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 
-# Срез-представление (view) Array/Str: размер и элементный доступ; границы — включая
+# Срез-представление (view) std::array/строка: размер и элементный доступ; границы — включая
 # отрицательные (от конца). Результат НЕ владеет буфером источника.
-\std();
+\\std();
 
 @main(): Int32 := {
     a := [10,20,30,40,];
@@ -16,7 +16,7 @@
     w := a[0..last];
     @print("{}\n", w.size());
 
-    s: StrChar := "hello";
+    s: std::string := "hello";
     u := s[1..4];
     @print("{} {}\n", u.size(), u[0]);
 

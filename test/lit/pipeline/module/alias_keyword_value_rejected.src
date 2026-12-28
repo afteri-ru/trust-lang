@@ -6,12 +6,12 @@
 # (`as :T`), иначе это ошибка алиаса имени.
 
 //--- main.src
-\lib(Pt);
+\\lib(Pt);
 alias Pt as kk;
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib;
+\\lib;
 :Pt ::= :Struct{ x:Int32 := _; };
 
 # CHECK: error: name alias supports functions and values only

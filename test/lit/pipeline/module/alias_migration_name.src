@@ -5,12 +5,12 @@
 # Миграция: `=` больше НЕ создаёт алиас имени — для алиаса используется оператор `:-`.
 
 //--- main.src
-\lib(g);
+\\lib(g);
 f = g;
 @main():Int32 := { return 0; };
 
 //--- lib.src
-\lib;
+\\lib;
 g(x:Int32):Int32 := { return x + 1; };
 
 # CHECK: error:

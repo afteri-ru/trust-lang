@@ -51,7 +51,7 @@ The operators `++` (increment) and `--` (decrement) increase or decrease the tar
 
 `!x` is a **logical conversion to `Bool()`**: the operand is converted to a logical value and then inverted.
 Forms: `Bool()` — the value itself; number/character — "non-zero" (`!0` — `true`, `!5` — `false`); string —
-non-emptiness; `Optional` — presence of a value; `:Any` — runtime check; user type — a declared
+non-emptiness; `std::optional<T>` — presence of a value; `:Any` — runtime check; user type — a declared
 conversion `Bool: Bool` (member, no parameters). The notation `!!x` gives the logical value itself (`Bool()`).
 
 `1 && true` is a compilation error: the operands of `&&`/`||` must be `Bool()`.
@@ -101,9 +101,9 @@ b := y ?? 7;      # 7 (y is empty -> default value)
 
 ## Optional field access {#safe-nav}
 
-The safe navigation operator for fields `?.` allows accessing a field **through `Optional`**.
-If the object is empty (`_`), the result is empty too (`Optional<field>`), without dereferencing,
-otherwise — the field value wrapped in `Optional`:
+The safe navigation operator for fields `?.` allows accessing a field **through `std::optional<T>`**.
+If the object is empty (`_`), the result is empty too (`std::optional<field>`), without dereferencing,
+otherwise — the field value wrapped in `std::optional<T>`:
 
 The object is evaluated **exactly once**; it combines nicely with `??`:
 

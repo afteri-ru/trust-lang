@@ -6,7 +6,7 @@
 #
 # [call.single-entity-and-axes]/[call.runtime-dispatch]: матрица продвинутых форм — явный template-вызов, call-operator значения,
 # косвенный вызов значения функционального типа, рантайм-диспетчер по `:Variant`.
-\std();
+\\std();
 :IA ::= :Class{ v(): Int32 := { return 1; }; };
 :IB ::= :Class{ v(): Int32 := { return 2; }; };
 Shape ::= (A:IA, B:IB,):Variant;

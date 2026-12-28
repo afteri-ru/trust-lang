@@ -3,7 +3,7 @@
 # Ownership: owns keys/values (value semantics); insertion order is PRESERVED; keys are unique.
 # Key hash/equality: std::hash<K>/operator== (like std::unordered_map<K,V>) - strings/integers work;
 # a user record key needs a std::hash specialization. `sort_keys()` needs `operator<` on K.
-\\builtin\vector();
+\\stdcpp\vector();
 @[include("@stdlib/builtin/ordered_map.hpp")@]
 @[container@]
 <K,V> OrderedMap ::- %trust::OrderedMap<K,V> {
@@ -21,8 +21,8 @@
     # (insert-on-write, БЕЗ возврата ссылки во внутреннее хранилище).
     _setitem_(k: K, v: V): Void := %put ...;
     .remove(k: K): Bool := ...;
-    .keys(): Vector<:K> := ...;
-    .values(): Vector<:V> := ...;
+    .keys(): std::vector<:K> := ...;
+    .values(): std::vector<:V> := ...;
     # Ключи в СОРТИРОВАННОМ порядке (operator< на K) - сортированный обход (порт `units.cpp`).
-    .sort_keys(): Vector<:K> := ...;
+    .sort_keys(): std::vector<:K> := ...;
 };

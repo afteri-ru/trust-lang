@@ -1,6 +1,7 @@
 #include "semantic/core/type_materialization.hpp"
 #include "semantic/decl/type_declaration.hpp"
 #include "semantic/decl/attr_applicability.hpp"
+#include "semantic/decl/type_attr_check.hpp"
 #include "semantic/decl/decl_analyzer.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/verify/format_check.hpp"
@@ -26,6 +27,7 @@
 #include "types/call.hpp"
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
+#include "types/group.hpp"
 #include "types/type/method_key.hpp"
 #include "types/type/reference_contract.hpp"
 #include "types/names.hpp"
@@ -53,54 +55,6 @@ std::optional<TypeId> resolveClassFieldType(AnalysisContext& actx, VarDecl& vd, 
         return std::nullopt;
     }
     return ftype;
-}
-
-struct StaticViewShape {
-    bool ok = false;
-    std::string reason;
-};
-
-/// Проверка capability `static_view` по поверхности объявления нативного импорта:
-/// `@[dependent@]` + const `.size^(): UInt64` + const `.data^(): ptr const Elem^`.
-/// ЕДИНЫЙ предикат для автоматической расстановки и проверки явного `@[static_view@]`.
-StaticViewShape checkStaticViewShape(AnalysisContext& actx, TypeId cls, const ClassDecl& ncd, bool importAlias) {
-    if (!importAlias) {
-        return {false, "only a native import ('::-') can be a static view"};
-    }
-    const AttrPool& attrs = actx.ctx().attrs();
-    if (!ncd.has_attr(attrs, attr::Dependent)) {
-        return {false, "it must also be marked '@[dependent@]' (non-owning view contract)"};
-    }
-    TypeSystem& reg = actx.registry();
-    const auto methodReturn = [&](const char* name) -> const FunctionTypeData* {
-        const auto ref = reg.methods().findMethodInfo(cls, trustMethodKey(name, /*isConst=*/true));
-        if (!ref.has_value() || ref->entries.empty()) {
-            return nullptr;
-        }
-        const TypeId sig = reg.store().desugaredTypeId(ref->entries.front().signature);
-        const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(sig);
-        if (fd == nullptr || !fd->paramTypes.empty() || fd->variadicType != INVALID_TYPE_ID || fd->paramPackType != INVALID_TYPE_ID) {
-            return nullptr;
-        }
-        return fd;
-    };
-    const auto* size = methodReturn("size");
-    if (size == nullptr) {
-        return {false, "missing const method '.size^(): UInt64'"};
-    }
-    const TypeId uint64 = actx.ctx().readTypes().getType(type::UInt64);
-    if (reg.store().desugaredTypeId(size->returnType) != reg.store().desugaredTypeId(uint64)) {
-        return {false, "const method '.size^' must return UInt64"};
-    }
-    const auto* data = methodReturn("data");
-    if (data == nullptr) {
-        return {false, "missing const method '.data^(): @[reftype(\"ptr\")@] Elem^'"};
-    }
-    const TypeKind dataKind = getTypeKind(reg.store().desugaredTypeId(data->returnType));
-    if (typeRefOf(dataKind) != RefType::kPtr || !hasPointeeConstFlag(dataKind)) {
-        return {false, "const method '.data^' must return a pointer to const element ('@[reftype(\"ptr\")@] Elem^')"};
-    }
-    return {true, {}};
 }
 
 /// Binder-контекст метода: типовые параметры КЛАССА (позиции 0..N-1), затем собственные
@@ -205,7 +159,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
         }
     }
 
-    validateClassBases(ncd, trustName);
+    std::vector<BaseClass> declaredBases = validateClassBases(ncd, trustName);
 
     // Регистрация типа: нативный класс (kNativeClass) или нативный шаблон-класс (NativeTemplateTypeData,
     // категория значения = Group::kContainers + TemplateFlag).
@@ -236,6 +190,9 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     }
     if (cls == INVALID_TYPE_ID) {
         return; // дубликат - диагностика сформирована реестром
+    }
+    if (!declaredBases.empty()) {
+        m_actx.registry().registrar().setBaseClasses(cls, std::move(declaredBases));
     }
     semantic::materializeTypeScopeRoles(m_actx, cls);
     // `@[dependent@]` на классе помечает тип (наследование/инстансы — те же базы/абстрактный
@@ -748,7 +705,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     // Capability `static_view`: вычисляется по структуре объявления автоматически; явный
     // `@[static_view@]` проверяется тем же предикатом и при несоответствии даёт диагностику.
     {
-        const StaticViewShape shape = checkStaticViewShape(m_actx, cls, ncd, importAlias);
+        const semantic::StaticViewShape shape = semantic::checkStaticViewShape(m_actx, cls, ncd, importAlias);
         if (shape.ok) {
             m_actx.registry().markStaticViewType(cls);
         } else if (ncd.has_attr(m_actx.ctx().attrs(), attr::StaticView)) {
@@ -759,12 +716,13 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, boo
     m_core.exitScope();
 }
 
-void DeclAnalyzer::validateClassBases(ClassDecl& ncd, std::string_view typeName) {
-    // Базисы ГЕНЕРИРУЕМОГО класса (СИНТАКСИС объявления): НАТИВНЫЕ (`%std::string` — готовое
-    // C++-имя) либо ОБЫЧНЫЕ типы (`:Base` — резолвятся как record-классы). Смешивать нельзя:
-    // порядок и правила разных доменов имён несовместимы.
+std::vector<BaseClass> DeclAnalyzer::validateClassBases(ClassDecl& ncd, std::string_view typeName) {
+    // Базисы ГЕНЕРИРУЕМОГО/нативного класса (СИНТАКСИС объявления): НАТИВНЫЕ (`%std::string` — готовое
+    // C++-имя) либо ОБЫЧНЫЕ типы (`:Base` — резолвятся). Смешивать нельзя.
     // Ошибки базисов НЕ прерывают анализ объявления: члены тела обязаны быть материализованы
     // (иначе HIR verify даёт ICE); кодоген на ошибках не запускается (errorCount > 0).
+    // Возвращаются разрешённые тип-базы — их регистрирует вызывающий (`setBaseClasses`).
+    std::vector<BaseClass> resolvedBases;
     if (!ncd.m_nativeBaseCppNames.empty() && !ncd.m_baseTypes.empty()) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeClass, ncd.range(), typeName);
     }
@@ -784,14 +742,20 @@ void DeclAnalyzer::validateClassBases(ClassDecl& ncd, std::string_view typeName)
         if (baseId == INVALID_TYPE_ID) {
             continue;
         }
-        if (!m_actx.ctx().readTypes().store().isRecordType(baseId)) {
+        const auto& store = m_actx.ctx().readTypes().store();
+        const bool recordBase = store.isRecordType(baseId);
+        const bool nativeBase = store.isNativeClassType(baseId) || store.isNativeTemplateType(baseId);
+        const bool exceptionBase = m_actx.ctx().readTypes().groupOf(baseId) == Group::kExceptions;
+        if (!recordBase && !nativeBase && !exceptionBase) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBaseType, base.type->range(), baseText, typeName);
             continue;
         }
-        if (m_actx.ctx().readTypes().store().isFinalType(baseId)) {
+        if (store.isFinalType(baseId)) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBaseIsFinal, base.type->range(), baseText);
         }
+        resolvedBases.push_back(BaseClass{baseId, base.access, base.isVirtual});
     }
+    return resolvedBases;
 }
 
 } // namespace trust

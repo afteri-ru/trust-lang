@@ -2,8 +2,8 @@
 
 # Семейства символов — разные типы: Char нельзя присвоить Char16 (и наоборот) без явного
 # преобразования; смешение — ошибка типа.
-\std();
-s: StrChar := "abc";
+\\std();
+s: std::string := "abc";
 ch := s.at(0);
 c16: Char16 := ch;
 # CHECK: error: character/string family mismatch: cannot assign 'Char' to 'Char16'

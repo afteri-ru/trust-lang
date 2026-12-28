@@ -1,10 +1,10 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s < %t.out
 #
-# TL-0108: `[]=` для `:Vector` — НАРАЩИВАНИЕ (append, §10), а не запись элемента → push_back.
+# TL-0108: `[]=` для `:std::vector` — НАРАЩИВАНИЕ (append, §10), а не запись элемента → push_back.
 # Динамический контейнер (SequenceContainerKind=vector) наращивается в конец.
-\std();
+\\std();
 @main():Int32 := {
-  v : Vector<StrChar> := :Vector<StrChar>();
+  v : std::vector<std::string> := :std::vector<std::string>();
   v[]= "a";
   v[]= "b";
   return 0;

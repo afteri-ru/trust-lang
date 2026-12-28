@@ -2,7 +2,7 @@
 
 # `dependent` — свойство (`@[dependent@]`), а не вид ссылки: `@[reftype("dependent")]` — fail-closed
 # (неизвестный вид ссылки), а не тихий fallback.
-\std();
+\\std();
 @main():Int32 := {
     x : @[reftype("dependent")@] Int32 := 0;
     return 0;

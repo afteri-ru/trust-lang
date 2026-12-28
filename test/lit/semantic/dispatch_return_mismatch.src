@@ -2,9 +2,9 @@
 #
 # [call.runtime-dispatch]: реализация рантайм-выбора по альтернативам `:Variant` обязана возвращать один тип;
 # расхождение типов возврата — явная диагностика (без неявного fallback/приведения).
-\std();
+\\std();
 :I1 ::= :Class{ v(): Int32 := { return 1; }; };
-:I2 ::= :Class{ v(): StrChar := { return "x"; }; };
+:I2 ::= :Class{ v(): std::string := { return "x"; }; };
 Shape ::= (A:I1, B:I2,):Variant;
 @main(): Int32 := {
     s := Shape.A(I1());
@@ -12,4 +12,4 @@ Shape ::= (A:I1, B:I2,):Variant;
     return 0;
 };
 
-# CHECK: error: runtime dispatch of 'v' on 'Shape': implementation for alternative 'I2' returns 'StrChar' but alternative 'I1' returns 'Int32' (return types must match)
+# CHECK: error: runtime dispatch of 'v' on 'Shape': implementation for alternative 'I2' returns 'std::string' but alternative 'I1' returns 'Int32' (return types must match)

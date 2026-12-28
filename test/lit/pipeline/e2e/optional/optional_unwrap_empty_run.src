@@ -3,14 +3,14 @@
 # RUN: %run-if-full '%t.exe > %t.out'
 # RUN: %run-if-full '%FileCheck %s --check-prefix=CHECK <%t.out'
 #
-# TL-003: `*opt` на ПУСТОМ `Optional` бросает РЕАЛЬНОЕ исключение (fail-closed, не UB) — как
+# TL-003: `*opt` на ПУСТОМ `std::optional` бросает РЕАЛЬНОЕ исключение (fail-closed, не UB) — как
 # `std::optional::value()` (`std::bad_optional_access`, производное от `std::exception`). Проверяем
 # перехват через `catch(:std::exception)`.
 
-\std();
+\\std();
 
 @main(): Int32 := {
-    e : Optional<Int32> := _;
+    e : std::optional<Int32> := _;
     {|
         v := *e;                          # пусто → исключение
         @print("no-throw={}\n", v);

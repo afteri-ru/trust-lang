@@ -287,7 +287,7 @@ void StmtEmitter::visit_ReturnStmt(const JumpStmt& n) {
 
 void StmtEmitter::visit_ThrowStmt(const JumpStmt& n) {
     // Неименованная передача `%| err |%` — возбуждение нативного исключения; операнд бросается КАК
-    // ЕСТЬ (тип сохраняется: ловится `catch(e:Error)`/`catch(:std::exception)` по иерархии C++).
+    // ЕСТЬ (тип сохраняется: ловится `catch(e:std::exception)` по иерархии C++).
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
     // `%|%` (DSL `throw;`) — RE-THROW: повторный бросок ТЕКУЩЕГО исключения (C++ `throw;`).
     // Допустим только внутри ветви `catch` (иначе в C++ нет активного исключения) — fail-closed.
@@ -380,7 +380,7 @@ void StmtEmitter::visit_SemicolonStmt(const SemicolonStmt& n) {
             // а не «нет записи». Для не-optional цели сброс остаётся no-op.
             if (isOptionalCppTarget(m_ectx.m_services.readTypes(), b.lhsType.getTypeId())) {
                 m_driver.emitExpr(b.m_left.get());
-                m_ectx.append(" = std::nullopt;");
+                m_ectx.append(" = " + optionalNulloptCpp(m_ectx.m_services.readTypes(), m_ectx.cppFactsView()) + ";");
                 return;
             }
             // Ссылочные handle-виды: `_` — сброс ссылки в пустое (но валидное) состояние.

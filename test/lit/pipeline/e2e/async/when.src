@@ -3,7 +3,7 @@
 #
 # when_all ждёт ВСЕ узлы, when_any — первый завершившийся (остальные отменяются).
 # Исполнение комбинаторов — библиотечный awaitable (async/when.hpp), точка замены планировщика.
-\std();
+\\std();
 
 @coroutine one():AsyncTask<Int32> := { return 1; };
 

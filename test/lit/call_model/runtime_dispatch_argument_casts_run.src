@@ -6,7 +6,7 @@
 #
 # [call.runtime-dispatch]/[fact.single-derivation]: альтернативы рантайм-плана материализуют `argumentCasts` тем же единым сборщиком, что и
 # обычный вызов (`buildArgumentCasts`): identity-слот хранит сам тип цели (static_cast к параметру).
-\std();
+\\std();
 :IA ::= :Class{ v(x: Int32): Int32 := { return x + 1; }; };
 :IB ::= :Class{ v(x: Int32): Int32 := { return x + 2; }; };
 Shape ::= (A:IA, B:IB,):Variant;

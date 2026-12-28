@@ -115,7 +115,7 @@ constexpr std::uint32_t kTypeKindPointeeConstFlagShift = 26;
 constexpr std::uint32_t kTypeKindPointeeConstFlagMask = 0x04000000u;
 // kTemplateFlag (bit 27) — ОРТОГОНАЛЬНЫЙ признак «тип является объявлением/инстансом шаблона»
 // (несёт `templateOf`/`templateArgs`), НЕЗАВИСИМЫЙ от `Group` (категории значения). Позволяет
-// совмещать «шаблонность» с категорией значения: напр. `Str<Elem>` — одновременно `Group::kStrings`
+// совмещать «шаблонность» с категорией значения: напр. `std::basic_string<Elem>` — одновременно `Group::kStrings`
 // (fast-path `:Any`, семейство, литералы) И инстанс шаблона (единый шаблонный маршрут резолва/
 // кодогена). Ставится на абстрактный шаблон и на его инстанциации.
 constexpr std::uint32_t kTypeKindTemplateFlagShift = 27;
@@ -164,16 +164,14 @@ inline constexpr std::uint8_t kStringFamilyWChar = 5;
 inline constexpr std::uint8_t kStringFamilyTChar = 6;
 static_assert(kStringFamilyTChar == 6, "string family codes changed: a representation change requires a compiler version bump");
 
-/// ЕДИНСТВЕННЫЙ перечень ФИКСИРОВАННЫХ семейств: C++-элемент, код семейства, C++-алиас.
-/// Из него строятся C++-алиасы рантайма (`string_support.hpp`) и C++-spelling кодогена
-/// (`transpiler/type/cpp_type_renderer.hpp`) — второго списка семейств нет ([fact.owner]).
+/// ЕДИНСТВЕННЫЙ перечень ФИКСИРОВАННЫХ семейств: C++-элемент, код семейства, C++-спеллинг.
 /// TChar (код 6) сюда не входит: его C++-элемент задаёт provider-модуль программы.
-#define TRUST_STRING_FAMILY_TABLE(X)            \
-    X(char, kStringFamilyChar, StrChar)         \
-    X(char8_t, kStringFamilyChar8, StrChar8)    \
-    X(char16_t, kStringFamilyChar16, StrChar16) \
-    X(char32_t, kStringFamilyChar32, StrChar32) \
-    X(wchar_t, kStringFamilyWChar, StrWChar)
+#define TRUST_STRING_FAMILY_TABLE(X)                 \
+    X(char, kStringFamilyChar, std::string)          \
+    X(char8_t, kStringFamilyChar8, std::u8string)    \
+    X(char16_t, kStringFamilyChar16, std::u16string) \
+    X(char32_t, kStringFamilyChar32, std::u32string) \
+    X(wchar_t, kStringFamilyWChar, std::wstring)
 
 /// Битовая проекция TypeClass (биты 20-21). Единственная точка сдвига класса.
 constexpr std::uint32_t typeClassBits(TypeClass typeClass) noexcept {
@@ -195,7 +193,7 @@ constexpr TypeKind makeBuiltinTypeKind(Group group, std::uint8_t data, TypeClass
 
 /// Канонические kind для встроенных типов, которые создаёт сам рантайм.
 inline constexpr TypeKind kAnyTypeKind = makeBuiltinTypeKind(Group::kAny, 0, TypeClass::kNonTrivial);
-inline constexpr TypeKind kStrCharTypeKind = setTemplateFlag(makeBuiltinTypeKind(Group::kStrings, kStringFamilyChar, TypeClass::kNonTrivial));
+inline constexpr TypeKind kStringTypeKind = setTemplateFlag(makeBuiltinTypeKind(Group::kStrings, kStringFamilyChar, TypeClass::kNonTrivial));
 
 /// registry_index занимает lower bits 0..23 (24 бита); байт 24–31 — qualifier-байт (const/inferred) QualType.
 constexpr std::uint32_t kTypeIndexBits = 24;

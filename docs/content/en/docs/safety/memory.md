@@ -119,17 +119,17 @@ with(p = *r1, q = *r2) {  # group capture of references
 Re-capturing one object in one expression (`*a + *a`) is a warning `-Wdouble-capture`
 (for synchronised references this is self-locking).
 
-**Reset `= _`:** `Optional<T>` → `std::nullopt`; `weak`/`shared`/`unique` → `reset()` (an empty
+**Reset `= _`:** `std::optional<T>` → `std::nullopt`; `weak`/`shared`/`unique` → `reset()` (an empty
 valid reference); a `dependent`-view → the view is released; value types — back to the
 uninitialized state (reading before writing is an error). The declaration `x : shared<T> := _`
-(similarly `weak`/`unique`/`Optional<T>`) creates an empty valid reference. Writing to a projection
+(similarly `weak`/`unique`/`std::optional<T>`) creates an empty valid reference. Writing to a projection
 (`(*p).weak_field = _`, `p.field = _`) does not change the initialization state of the root `p`.
 
 **Self-addressing (`shared_from_this()`/`weak_from_this()`).** A class with `@[enable_shared_from_this@]`
 inherits `std::enable_shared_from_this<C>`; its methods can use `shared_from_this(): shared<C>` and
 `weak_from_this(): weak<C>` (the control block is bound when the object is created via `shared`; for
 synchronised `AccessShared` the control block is not bound — `shared_from_this()` throws
-`trust::Error`; a call outside a marked class/method is a compilation error). In a `@[const@]` method
+`std::bad_weak_ptr`; a call outside a marked class/method is a compilation error). In a `@[const@]` method
 the result is `shared<const C>`/`weak<const C>` (like the C++ const overloads of `std::enable_shared_from_this`):
 declare the return with pointee-const (`@[reftype("shared")@] C^`) or remove `@[const@]` from the method;
 returning such a value as `shared<C>` is a semantic error (removing pointee-const is forbidden).

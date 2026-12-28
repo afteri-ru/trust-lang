@@ -1,13 +1,13 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 
-# TChar-провайдер с проекцией char16_t: общая реализация Str<Elem> (string.src) + кодек
+# TChar-провайдер с проекцией char16_t: общая реализация std::basic_string<Elem> (string.src) + кодек
 # работают для выбираемого семейства (Family=6), а не только для wchar-проекции.
-\std();
+\\std();
 \\builtin\str_tchar_u16();
 
 @main(): Int32 := {
-    t: StrTChar := 'ёж 😀';
+    t: std::basic_string<TChar> := 'ёж 😀';
     n := t.toNarrow();
     u8s := t.toUtf8();
     @print("{} {} {}\n", n, t.size(), u8s.toNarrow());

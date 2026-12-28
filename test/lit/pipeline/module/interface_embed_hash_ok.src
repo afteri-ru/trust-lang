@@ -6,11 +6,11 @@
 # не влияет на разбор блока.
 
 //--- main.src
-\lib(f);
+\\lib(f);
 @main():Int32 := { return f(); };
 
 //--- lib.src
-\lib {
+\\lib {
     f():Int32 := { {% return 1; # '}' and '#' are text of the C++ insert %} };
 };
 

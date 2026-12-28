@@ -5,7 +5,7 @@
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Статический метод с default, ссылающимся на параметр: аксессор — static-член типа-владельца.
-\std();
+\\std();
 :C ::= :Class{
     @::make(a:Int32, b:Int32 = a + 1):Int32 := { return a + b; };
 };

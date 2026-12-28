@@ -2,7 +2,7 @@
 #
 # Привязка не-const нативной ссылки проверяется семантически и на формах, ранее шедших
 # только через `finalizeResolvedCall`: конструктор и явный template-вызов.
-\std();
+\\std();
 <T> genid(x: @[reftype("ref")@] T): T := { return x; };
 C ::= :Class{
     v: Int32 := 0;

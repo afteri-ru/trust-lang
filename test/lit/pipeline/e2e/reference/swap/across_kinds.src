@@ -8,7 +8,7 @@
 # разыменование unique - trust::checked_deref(u.get()) (с проверкой nullptr), shared -
 # *(x.lock()) (Locker); оба дают T&, std::swap обменивает данные.
 
-\std();
+\\std();
 @main():Int32 := {
     &! a := 10:Int32;
     &* b := 20:Int32;

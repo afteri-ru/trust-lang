@@ -6,13 +6,13 @@
 # диагностируемый цикл с цепочкой, а не внутренний FAULT "Cyclic file load".
 
 //--- main.src
-\main;
-\a();
+\\main;
+\\a();
 @main():Int32 := { return 0; };
 
 //--- a.src
-\a;
-\main();
+\\a;
+\\main();
 
 # CHECK: fatal: Cyclic module dependency detected:
-# CHECK-SAME: -> \main
+# CHECK-SAME: -> \\main

@@ -476,7 +476,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     }
     // Конструктор НАТИВНОГО шаблона-типа (`Iterator<T>(...)`): callee - абстрактный native-шаблон,
     // а n.resultType - конкретная инстанциация (Iterator<Int32>). Эмитим C++-имя инстанциации
-    // (trust::TIterator<int32_t>) + on-use инклуд; без манглинга `c_Iterator`.
+    // (trust::IteratorCore<int32_t, 2, 0>) + on-use инклуд; без манглинга `c_Iterator`.
     TypeId calleeType = INVALID_TYPE_ID;
     if (n.m_callee && n.m_callee->kind() == ParserToken::Kind::Ident) {
         calleeType = n.m_callee->as<IdentName>()->resolvedTypeId;

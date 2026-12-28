@@ -12,7 +12,7 @@
 # и нормально собирает объект (exit 0, без terminate).
 
 //--- main.src
-\std();
+\\std();
 @main():Int32 := { return 0; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

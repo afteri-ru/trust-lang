@@ -32,6 +32,8 @@
 #include "types/type/ref_operation.hpp"
 #include "semantic/typer/ref_op_diag.hpp"
 #include "types/type_id.hpp"
+#include "target/cpp_standard.hpp"
+#include "target/type_cpp_facts.hpp"
 #include "utils/strings.hpp"
 #include <algorithm>
 #include <functional>
@@ -122,8 +124,14 @@ void AccessResolver::analyzeAccess(Binary& n) {
     if (n.kind() == ParserToken::Kind::MemberAccess && n.m_left) {
         // Ошибочный операнд уже диагностирован (например, запрещённое `*` на `ref`): не даём
         // каскадную вторую диагностику на том же выражении, результат остаётся невалидным.
+        // Статический вызов через тип-узел `:Type<...>::m(...)`: левый операнд — ИМЯ ТИПА
+        // (значения у него нет), `exprType` невалиден по построению — это не ошибка; тип-левый
+        // резолвится ниже/выше и обрабатывается `MethodCallTyper` (`leftIsTypeName`).
+        const bool staticTypeCall = n.kind() == ParserToken::Kind::MemberAccess && n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr &&
+                                    n.m_left->kind() == ParserToken::Kind::TypeName && n.m_left->as<IdentName>() != nullptr &&
+                                    n.m_left->as<IdentName>()->isTypeName();
         const TypeId leftExprType = m_actx.facts().exprType(*n.m_left);
-        if (leftExprType == INVALID_TYPE_ID) {
+        if (leftExprType == INVALID_TYPE_ID && !staticTypeCall) {
             n.resultType = n.commonType = QualType{};
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return;
@@ -170,7 +178,7 @@ void AccessResolver::analyzeAccess(Binary& n) {
     const TypeReadModel& reg = m_actx.registry();
     const TypeId leftT = n.m_left ? reg.store().desugaredTypeId(m_actx.facts().exprType(*n.m_left)) : INVALID_TYPE_ID;
     maybeAutoInbounds(m_actx, n, leftT);
-    // @[inbounds@] (opt-out проверки границ) применим ТОЛЬКО к индексному доступу Array/Str, где
+    // @[inbounds@] (opt-out проверки границ) применим ТОЛЬКО к индексному доступу Array/строка, где
     // рантайм проверяет диапазон (`trust::seq_at`). Срез `a[i..j]` границ не проверяет, на прочих
     // типах opt-out снимать нечего - явная ошибка (не тихий игнор).
     if (n.kind() == ParserToken::Kind::ArrayAccess && n.has_attr(m_actx.ctx().attrs(), attr::Inbounds)) {
@@ -179,7 +187,7 @@ void AccessResolver::analyzeAccess(Binary& n) {
         const bool checkedBuiltin = leftT != INVALID_TYPE_ID && (reg.store().isArrayType(leftT) || reg.store().isStringType(leftT) || rawPtr);
         if (!checkedBuiltin) {
             m_actx.ctx().report(n.range(), semantic::DiagId::InboundsAttr,
-                                "'@[inbounds@]' applies only to indexing of a bounds-checked built-in container (Array/Str)");
+                                "'@[inbounds@]' applies only to indexing of a bounds-checked built-in container (Array/string)");
         } else if (isRangeIndexAccess(n)) {
             m_actx.ctx().report(
                 n.range(), semantic::DiagId::InboundsAttr,
@@ -292,7 +300,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return true;
     }
-    // Срез Array/Str `a[i..j]` → view `SeqView<Elem>` (Rust/Go-семантика: НЕ владеет буфером).
+    // Срез Array/строка `a[i..j]` → невладеющий std::span (Rust/Go-семантика: НЕ владеет буфером).
     // Срез — отдельная форма (результат — view, не элемент), маршрутизируется ДО оператора `[]`.
     if (n.kind() == ParserToken::Kind::ArrayAccess && leftT != INVALID_TYPE_ID && (treg.store().isArrayType(leftT) || treg.store().isStringType(leftT)) &&
         isRangeIndexAccess(n)) {
@@ -300,7 +308,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
         return true;
     }
     // Единый оператор индексации `[]`: `a[i]` (и мульти-индекс тензора `t[i,j]`) обслуживается
-    // ОБЪЯВЛЕННЫМ `_getitem_` типа — builtin (Array/Str/Dict/Tensor) так же, как пользовательские
+    // ОБЪЯВЛЕННЫМ `_getitem_` типа — builtin (Array/строка/Dict/Tensor) так же, как пользовательские
     // record/native. Форму целевого C++-доступа задаёт native-привязка ([target.facts-owner]); компиляторных веток
     // по виду контейнера нет.
     if (n.kind() == ParserToken::Kind::ArrayAccess && memberView != INVALID_TYPE_ID &&
@@ -733,10 +741,9 @@ void AccessResolver::resolveArrayAccess(Binary& n, TypeId arrayType) {
     m_actx.facts().setExprType(&n, et);
 }
 
-// Срез Array/Str `a[i..j]` → view `SeqView<Elem>`: тип-результат — инстанциация native-шаблона
-// `SeqView<Elem>` (объявлен в stdlib `builtin/sequence_view.src`, C++ `trust::TSeqView<Elem>`).
-// Срез НЕ владеет буфером (view-семантика Rust/Go `&v[a..b]`/`s[a:b]`); границы проверяются
-// кодогеном (`trust::seq_slice`), шаг среза не поддерживается (вид — непрерывный диапазон).
+// Срез Array/строка `a[i..j]` → невладеющий read-only view `std::span<const Elem>` (C++-ABI
+// `std::span<const Elem>`: элемент — `const Elem` как типовой аргумент, а не атрибут);
+// границы проверяются кодогеном (`trust::seq_slice`).
 void AccessResolver::resolveContainerSlice(Binary& n, TypeId containerType) {
     TypeSystem& reg = m_actx.registry();
     const bool fromString = reg.read().store().isStringType(containerType);
@@ -752,14 +759,22 @@ void AccessResolver::resolveContainerSlice(Binary& n, TypeId containerType) {
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
     }
-    const std::optional<TypeId> viewTemplate = reg.read().findType(type::TSeqView);
+    const std::optional<TypeId> viewTemplate = reg.read().findType(type::Span);
     if (!viewTemplate.has_value()) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSliceViews, n.range());
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
     }
-    const TypeId viewType = reg.interner().getOrCreateNativeTemplateType(*viewTemplate, {elem});
+    const TypeId viewType = reg.interner().getOrCreateNativeTemplateType(*viewTemplate, {withLowConst(elem)});
+    const CppTypeFacts* viewFacts = m_actx.ctx().target().typeCppFacts().factsOf(reg.read().store().cppFactsKeyOf(viewType));
+    if (viewFacts != nullptr && viewFacts->minCppStandard.has_value() && !m_actx.ctx().target().supportsCppStandard(*viewFacts->minCppStandard)) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCppStandardTooLow, n.range(), reg.read().printer().typeNameOf(viewType),
+                                        cppStandardSpelling(*viewFacts->minCppStandard), m_actx.ctx().target().targetInfo().cpp_standard);
+        n.resultType = n.commonType = QualType{};
+        m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+        return;
+    }
     n.resultType = n.commonType = QualType::fromTypeId(viewType);
     n.lhsType = QualType::fromTypeId(containerType);
     m_actx.facts().setExprType(&n, viewType);

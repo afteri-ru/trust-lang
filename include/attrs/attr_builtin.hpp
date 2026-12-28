@@ -92,11 +92,14 @@ inline constexpr std::string_view Deleter = "deleter";
 // перемещении source зависимый становится dangling. Ось независима от вида ссылки. Ставится на
 // класс/тип, метод или переменную; КОПИРУЕТСЯ при создании/присваивании (переприсваивание
 // независимым значением снимает зависимость). Severity - -Wdependent=. См. semantic/nativeref.hpp.
+// Метод с `@[dependent@]` — view-accessor: результат зависим от получателя. Пара const/non-const
+// перегрузок (напр. `data^()`/`data()`) источник НЕ мутирует (не-const форма лишь даёт изменяемый
+// доступ); мутацией считается не-const метод БЕЗ аналогичного const-метода.
 inline constexpr std::string_view Dependent = "dependent";
 
 // Тип-шаблон — КОНТЕЙНЕР: объявляет, что его типовые аргументы — потенциальные элементы,
 // поэтому контейнер с зависимым элементом сам является носителем зависимостей
-// (`Vector<StrSpan>`, `Optional<StrSpan>`, `map<K,StrSpan>` и др.). Ставится на объявление
+// (`Vector<std::string_view>`, `Optional<std::string_view>`, `map<K,std::string_view>` и др.). Ставится на объявление
 // шаблона (нативный `::-`/`=`-шаблон, record-шаблон); инстансы наследуют через `templateOf`.
 // Элементы читаются из типовых АРГУМЕНТОВ инстанса (не из `value_type`). См.
 // `types/registry/dependent_type.hpp`.
@@ -115,7 +118,7 @@ inline constexpr std::string_view RefContract = "ref_contract";
 inline constexpr std::string_view Releases = "releases";
 
 // Невладеющий view над данными со статическим временем жизни (литерал/статический буфер):
-// `StrSpan`, `ByteSpan`, `TSeqView`, `std::string_view`. Capability вычисляется автоматически по
+// `std::span`, `std::string_view`. Capability вычисляется автоматически по
 // структуре нативного импорта; ручная пометка проверяется с явной диагностикой.
 inline constexpr std::string_view StaticView = "static_view";
 

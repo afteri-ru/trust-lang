@@ -4,11 +4,11 @@
 # RUN: %run-if-full '$TD/algorithmapp > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Модуль `\stdcpp\algorithm()`: `std::min`/`std::max`/`std::clamp`/`std::swap` (нативные
+# Модуль `\\stdcpp\algorithm()`: `std::min`/`std::max`/`std::clamp`/`std::swap` (нативные
 # generic-функции, типовой аргумент выводит C++). `std::swap` — отдельная сущность от
 # неквалифицированного keyword-макроса `swap(a, b)` (обмен `:=:`).
 
-\std();
+\\std();
 \\stdcpp\algorithm();
 \\stdcpp\utility();
 

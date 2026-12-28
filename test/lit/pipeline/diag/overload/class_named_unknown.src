@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Имя параметра именованного аргумента берётся из интерфейсного `.src`, а не из C++-заголовка:
+# в интерфейсе `std::string::substr` параметры названы `pos` и `len` (в C++ — `pos`, `count`);
+# неизвестное имя — семантическая диагностика binding, а не ICE.
+\\std();
+\\stdcpp\string();
+
+@main(): Int32 := {
+    s : std::string := :std::string("abcdef");
+    t : std::string := s.substr(.count = 2, .pos = 1);
+    return 0;
+};
+
+# CHECK-NOT: internal compiler error
+# CHECK: error: no matching overload for method 'substr' of type 'std::string': unknown named argument '.count' for method 'substr' of type 'std::string'

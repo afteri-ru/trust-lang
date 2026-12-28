@@ -1,0 +1,132 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+#
+# C++-конформность строковых классов: член-типы шаблона basic_string (size_type/value_type) доступны
+# через alias-имя (std::string::size_type), std::char_traits/std::allocator существуют в std::,
+# и полный выразимый набор методов basic_string/basic_string_view (позиционные/символьные перегрузки).
+\\std();
+\\stdcpp\string();
+
+@main(): Int32 := {
+    s : std::string := "abc";
+    n : std::string::size_type := s.size();
+    m : std::basic_string<Char>::size_type := s.size();
+    w : std::wstring := L"abc";
+    wn : std::wstring::size_type := w.size();
+    a : std::allocator<Int32> := :std::allocator<Int32>();
+    tr : std::char_traits<Char> := :std::char_traits<Char>();
+    _keep := n + m + wn;
+
+    s.assign(3, :Char("q"));
+    s.erase();
+    s.assign("hello");
+    s.erase(1, 1);
+    s.insert(1, "e", 0, 1);
+    s.replace(1, 1, "a", 0, 1);
+    p1 := s.find(:Char("l"));
+    p2 := s.rfind(:Char("l"), 3);
+    p3 := s.find_first_of(:Char("a"));
+    p4 := s.find_first_not_of(:Char("h"));
+    p5 := s.find_last_not_of(:Char("o"));
+    ok := s.starts_with(:Char("h")) && s.ends_with(:Char("o")) && s.contains(:Char("a"));
+    sub := s.substr();
+    sub1 := s.substr(1);
+    cmp := s.compare(0, 1, :std::string("h"));
+    mx := s.max_size();
+
+    v : std::string_view := :std::string_view(s);
+    v2 : std::string_view := v;
+    v2.swap(v);
+    c0 := v[0];
+    f1 := v.find(:Char("h"));
+    f2 := v.find_first_not_of(:Char("h"));
+    f3 := v.find_last_not_of(:Char("o"));
+    svok := v.starts_with(:Char("h")) && v.ends_with(:Char("o")) && v.contains(:Char("a"));
+    vsub := v.substr(1, 2);
+    vcmp := v.compare(0, 1, :std::string_view("h"));
+    vmx := v.max_size();
+
+    # Non-const data() (C++17) → CharT*; const data^() → const CharT*.
+    sd : std::string := "hi";
+    dmut : @[reftype(ptr)@] Char := sd.data();
+    dconst : @[reftype(ptr)@] Char^ := sd.data^();
+    # copy требует mutable CharT* dest (C++ ABI: не const CharT*).
+    dst : std::string := "xx";
+    copied := sd.copy(dst.data(), 2);
+    copyOk := (copied == 2) && (dst == "hi");
+
+    # std::char_traits статические методы (C++ ABI).
+    tr2 := :std::char_traits<Char>();
+    trLen := :std::char_traits<Char>::length(dconst);
+    trEq := :std::char_traits<Char>::eq(:Char("h"), :Char("h"));
+    trLt := :std::char_traits<Char>::lt(:Char("a"), :Char("b"));
+    trCmp := :std::char_traits<Char>::compare(dmut, dconst, 2);
+    trFind := :std::char_traits<Char>::find(dconst, 2, :Char("i"));
+    trDst : std::string := "xx";
+    trCopyPtr : @[reftype(ptr)@] Char := :std::char_traits<Char>::copy(trDst.data(), dconst, 2);
+    trDst2 : std::string := "yy";
+    trMovePtr : @[reftype(ptr)@] Char := :std::char_traits<Char>::move(trDst2.data(), dconst, 2);
+    chVar : Char := "a";
+    :std::char_traits<Char>::assign(chVar, :Char("z"));
+    traitsOk := (trLen == 2) && trEq && trLt && (trCmp == 0) && (:Int32(trFind[0]) == 105) &&
+                (trDst == "hi") && (trDst2 == "hi") && (chVar == :Char("z"));
+
+    # std::allocator: allocate/deallocate (T*), реальная C++-компиляция проверяет сигнатуры.
+    al2 : std::allocator<Int32> := :std::allocator<Int32>();
+    mem : @[reftype(ptr)@] Int32 := al2.allocate(4);
+    al2.deallocate(mem, 4);
+
+    # Указательные (C-строковые) перегрузки basic_string и free-функции <string>.
+    cptr : @[reftype(ptr)@] Char^ := sd.c_str();
+    pstr : std::string := "ab";
+    pstr.append(cptr, 2);
+    pstr.assign(cptr);
+    pstr.insert(0, cptr);
+    pstr.replace(0, 2, cptr);
+    pcmp := pstr.compare(cptr);
+    pfind := pstr.find(cptr);
+    pcStr := pstr.starts_with(cptr) && pstr.ends_with(cptr) && pstr.contains(cptr);
+    num := std::to_string(42);
+    numL := std::to_string(:Int64(42));
+    numD := std::to_string(1.5);
+    back := std::stoi(num);
+    backLL := std::stoll(num);
+    backU := std::stoull(num);
+    numW := std::to_wstring(42);
+    numLW := std::to_wstring(:Int64(42));
+    numDW := std::to_wstring(1.5);
+    fstr : std::string := "1.5";
+    backF := std::stof(fstr);
+    backL := std::stol(num);
+    backUL := std::stoul(num);
+    backW := std::stoi(numW);
+    backWL := std::stol(numW);
+    backWU := std::stoul(numW);
+    fstrW : std::wstring := L"1.5";
+    backWF := std::stof(fstrW);
+    erased := std::erase(pstr, :Char("a"));
+    erasedIf := std::erase_if(pstr, [](c: Char): Bool { return c == :Char("a"); });
+    ptrOk := (pfind == 0) && (pcmp >= 0) && pcStr && (back == 42) && (backLL == 42) && (backU == 42) && (backF > 1.0) &&
+             (backL == 42) && (backUL == 42) && (backW == 42) && (backWL == 42) && (backWU == 42) && (backWF > 1.0) &&
+             (numW.size() == 2) && (numLW.size() == 2) && (numDW.size() == 8) && (erased >= 0) && (erasedIf >= 0);
+
+    good := (p1 == 2) && (p2 == 3) && (p3 == 1) && (p4 == 1) && (p5 == 3) && ok &&
+            (sub.size() == 5) && (sub1.size() == 4) && (cmp == 0) && (mx > 0) &&
+            (:Int32(c0) == 104) && (f1 == 0) && (f2 == 1) && (f3 == 3) && svok &&
+            (vsub.size() == 2) && (vcmp == 0) && (vmx > 0) &&
+            copyOk && traitsOk && ptrOk;
+    if (!good || !(_keep > 0)) {
+        return 1;
+    };
+    @print("PASS\\n");
+    return 0;
+};
+
+# GEN: string_cpp_conformance_main_(
+# GEN: std::allocator<int32_t>
+# GEN: std::char_traits<char>
+
+# CHECK: PASS
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

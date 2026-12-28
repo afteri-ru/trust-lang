@@ -1,0 +1,17 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %not %trust -q --temp-dir $TD --emit-cpp $TD/main.src > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# protected-имя (`_::`) недоступно модулю из другой области (пакета).
+
+//--- main.src
+\\\pkg\lib(h);
+@main():Int32 := { return h(); };
+
+//--- pkg/trust.toml
+name = 'pkg'
+//--- pkg/lib.src
+\\lib;
+_:: { h():Int32 := { return 5; }; };
+
+# CHECK: error:

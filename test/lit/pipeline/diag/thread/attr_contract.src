@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Потоковые контракты — статический контроль (semantic/ref/thread_check + function_attrs).
-\std();
+\\std();
 
 # Ссылочный параметр без @[thread_safe@] и без синхронизирующей политики: launch-проверка.
 raw(p: @[reftype("shared")@] Int32): Void := { };

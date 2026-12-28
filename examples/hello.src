@@ -7,7 +7,8 @@
 # Importing and calling native functions from the C++ standard library.
 # "Hello, world!" and checking argument types against the printf format string.
 
-\std();
+\\std();
+
 @[ format("printf", 1, 2) @]
 printf(fmt:@[ reftype(ptr) @] Char^, ...):Int32 := %printf ...;
 

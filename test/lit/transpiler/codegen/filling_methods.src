@@ -4,7 +4,7 @@
 # решение в CallExpr::argFillCount, эмиссия - общим emitCallArgsWithFilling).
 # Важно: операнд внутри FILLING - это ВЫРАЖЕНИЕ, а не оператор (без лишней ';').
 
-\std();
+\\std();
 :Calc ::= :Class{
     base:Int32 := 100;
     add(a:Int32, b:Int32):Int32 := { return base + a + b; };
@@ -12,7 +12,7 @@
 
 @main():Int32 := {
     c:Calc := Calc();
-    a := [1, 2,]:Int32;   # динамический Vector (рост) с элементом Int32
+    a := [1, 2,]:Int32;   # динамический std::vector (рост) с элементом Int32
     a.push_back(... 5 ...);
     c.add(1, ... 7 ...);
     y := c.add(2, ... 8 ...);

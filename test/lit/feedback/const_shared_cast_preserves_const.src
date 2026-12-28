@@ -4,7 +4,7 @@
 #
 # Приведение ссылочного источника сохраняет pointee-const: `shared<const Base> ~> :Der` даёт
 # `shared<const Der>` (снятие const запрещено; мутации через результат недоступны).
-\std();
+\\std();
 Base ::= :Class {
   v: Int32 := 0;
   @[virtual@] id(): Int32 := { return 0; };

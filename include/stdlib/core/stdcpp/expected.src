@@ -1,0 +1,52 @@
+\\stdcpp\expected;
+
+# Модуль имени C++-заголовка `<expected>`: канонические `std::expected<T,E>`, `std::unexpected<E>`,
+# `std::bad_expected_access<E>` (C++23, полный C++ ABI). По целевому стандарту
+# (`@_OPTION_SWITCH_` по `@_TARGET_CPP_STANDARD_`) тот же trust-тип связывается с trust-реализацией
+# из companion-заголовка `@stdlib/builtin/expected.hpp` под C++11..C++20 (`std::expected` там не
+# существует): `trust::Expected<T,E>`/`trust::Unexpected<E>`/`trust::BadExpectedAccess<E>`.
+# Конструирование ошибочного состояния: `:std::expected<:T,:E>(:std::unexpected<:E>(err))`.
+\\stdcpp\exception();
+
+@[include("@stdlib/builtin/expected.hpp")@]
+std:: {
+    <E> bad_expected_access ::- @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_,
+        "c++11", ``%trust::BadExpectedAccess<E>``,
+        "c++14", ``%trust::BadExpectedAccess<E>``,
+        "c++17", ``%trust::BadExpectedAccess<E>``,
+        "c++20", ``%trust::BadExpectedAccess<E>``,
+        _, ``%std::bad_expected_access<E>`` ), :std::exception {
+        .error^(): E := ...;
+    };
+    <E> unexpected ::- @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_,
+        "c++11", ``%trust::Unexpected<E>``,
+        "c++14", ``%trust::Unexpected<E>``,
+        "c++17", ``%trust::Unexpected<E>``,
+        "c++20", ``%trust::Unexpected<E>``,
+        _, ``%std::unexpected<E>``) {
+        :value_type ::- :E;
+        .error^(): E := ...;
+    };
+    @[container@]
+    <T, E> expected ::- @_OPTION_SWITCH_(@_TARGET_CPP_STANDARD_,
+        "c++11", ``%trust::Expected<T, E>``,
+        "c++14", ``%trust::Expected<T, E>``,
+        "c++17", ``%trust::Expected<T, E>``,
+        "c++20", ``%trust::Expected<T, E>``,
+        _, ``%std::expected<T, E>``) {
+        :value_type ::- :T;
+        :error_type ::- :E;
+        _deref_(): T := ...;
+        .has_value^(): Bool := ...;
+        .value^(): T := ...;
+        .error^(): E := ...;
+        .value_or^(def: T): T := ...;
+        .swap(other: @[reftype("ref")@] std::expected<:T, :E>): Void := ...;
+    };
+};
+
+# [naming.generic-vs-concrete]: вторые имена нативных шаблонов `std::expected`/`std::unexpected`.
+:Expected ::- :std::expected;
+:expected ::- :std::expected;
+:Unexpected ::- :std::unexpected;
+:unexpected ::- :std::unexpected;

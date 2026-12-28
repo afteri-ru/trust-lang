@@ -1,0 +1,17 @@
+\\stdcpp\memory;
+# Модуль имени C++-заголовка `<memory>`: `std::allocator<T>`, `std::bad_weak_ptr` — нативные классы/
+# шаблоны (полный C++ ABI; C++-имена и include задаёт этот модуль; [target.facts-owner]).
+\\stdcpp\string();
+
+@[include("<memory>")@]
+std:: {
+    # `std::bad_weak_ptr` — стандартное исключение неуспешного `shared_from_this()`.
+    bad_weak_ptr ::- %std::bad_weak_ptr, :std::exception {
+    };
+    # `std::allocator<T>` (C++20-интерфейс): `value_type`, `allocate`, `deallocate`.
+    <T> allocator = %std::allocator<T> {
+        :value_type ::- :T;
+        .allocate(n: UInt64): @[reftype(ptr)@] T := %allocate ...;
+        .deallocate(p: @[reftype(ptr)@] T, n: UInt64): Void := %deallocate ...;
+    };
+};

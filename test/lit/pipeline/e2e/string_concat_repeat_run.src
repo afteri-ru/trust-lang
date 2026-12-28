@@ -4,11 +4,11 @@
 # Встроенные строковые операторы: `+`/`+=` — конкатенация, `*`/`*=` — повторение.
 # Конкатенация — строго одного семейства; повторение — строка × целое (порядок любой).
 
-\std();
+\\std();
 
 @main():Int32 := {
-    a :StrChar := "ab";
-    b :StrChar := "cd";
+    a :std::string := "ab";
+    b :std::string := "cd";
 
     c := a + b;
     @print("{}\n", c);
@@ -25,17 +25,17 @@
     @print("{}\n", e);
 # CHECK: abab
 
-    f :StrChar := "x";
+    f :std::string := "x";
     f += b;
     @print("{}\n", f);
 # CHECK: xcd
 
-    g :StrChar := "y";
+    g :std::string := "y";
     g *= 3;
     @print("{}\n", g);
 # CHECK: yyy
 
-    h :StrChar := a * 0;
+    h :std::string := a * 0;
     @print("[{}]\n", h);
 # CHECK: []
 

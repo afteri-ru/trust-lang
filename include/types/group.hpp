@@ -224,7 +224,7 @@ constexpr bool isArithmeticGroup(Group g) noexcept {
 }
 
 // Группа, в которой `Data` — ИДЕНТИЧНОСТЬ семейства (символ/строка), а НЕ ширина: `kChars`
-// (`Char`/`Char8`/`Char16`/`Char32`/`WChar`/`TChar`) и `kStrings` (`Str<Elem>`). Смешение
+// (`Char`/`Char8`/`Char16`/`Char32`/`WChar`/`TChar`) и `kStrings` (`std::basic_string<Elem>`). Смешение
 // семейств одной такой группы — ошибка типа (явная конверсия обязательна) во всех позициях
 // присваивания/аргумента/литерала коллекции — единственный предикат для этих проверок.
 [[nodiscard]] constexpr bool isCharStringFamilyGroup(Group g) noexcept {

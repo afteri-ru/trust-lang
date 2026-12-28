@@ -5,21 +5,21 @@
 # RUN: %run-if-full '%FileCheck %s --check-prefix=CALL <$TD/build/main.cppt'
 # RUN: %run-if-full '$TD/app'
 #
-# C: Алиас функции в ТЕЛЕ файла (`\facade;` + `\lib(g);` + `f :- g;`): имя-алиас входит
+# C: Алиас функции в ТЕЛЕ файла (`\\facade;` + `\\lib(g);` + `f :- g;`): имя-алиас входит
 # в экспорт-набор файла и видно клиенту, вызов эмитится C++-именем ЦЕЛИ.
 # CALL: g(static_cast<int32_t>(1))
 
 //--- main.src
-\facade(f);
+\\facade(f);
 @main():Int32 := { return f(1) - 2; };
 
 //--- lib.src
-\lib;
+\\lib;
 g(x:Int32):Int32 := { return x + 1; };
 
 //--- facade.src
-\facade;
-\lib(g);
+\\facade;
+\\lib(g);
 f :- g;
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

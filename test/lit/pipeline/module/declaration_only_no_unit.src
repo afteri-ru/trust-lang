@@ -11,11 +11,11 @@
 # доставляются сайтом импорта: `@[link("m")@]` попадает в build.conf.
 
 //--- main.src
-\dcl_mod(fsqrt);
+\\dcl_mod(fsqrt);
 @main():Int32 := { return 0; };
 
 //--- dcl_mod.src
-\dcl_mod;
+\\dcl_mod;
 @[include("<cmath>")@]
 @[link("m")@]
 fsqrt(x:Float64):Float64 := %sqrt...;

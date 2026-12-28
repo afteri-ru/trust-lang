@@ -30,13 +30,13 @@ TypeId TypeStore::builtinIdByName(std::string_view name) const noexcept {
 }
 
 bool TypeStore::isStringType(TypeId id) const noexcept {
-    // Строка — ИНСТАНС нативного шаблона `Str<Elem, Alloc>` (Group::kStrings); абстрактный маркер `:Str`
+    // Строка — ИНСТАНС нативного шаблона `std::basic_string<Elem, Traits, Alloc>` (Group::kStrings); абстрактный маркер `std::basic_string`
     // самим строковым типом не является (templateOf==INVALID). Единый путь нативных шаблонов.
     const auto* td = getTypeDataAs<NativeTemplateTypeData>(desugaredTypeId(id));
     if (td == nullptr || td->templateOf == INVALID_TYPE_ID) {
         return false;
     }
-    const TypeId str = builtinIdByName(type::Str);
+    const TypeId str = builtinIdByName(type::BasicString);
     return str != INVALID_TYPE_ID && desugaredTypeId(td->templateOf) == desugaredTypeId(str);
 }
 
@@ -45,7 +45,7 @@ TypeId TypeStore::stringElementType(TypeId id) const noexcept {
     if (td == nullptr || td->templateOf == INVALID_TYPE_ID || td->args.empty()) {
         return INVALID_TYPE_ID;
     }
-    const TypeId str = builtinIdByName(type::Str);
+    const TypeId str = builtinIdByName(type::BasicString);
     if (str == INVALID_TYPE_ID || desugaredTypeId(td->templateOf) != desugaredTypeId(str)) {
         return INVALID_TYPE_ID;
     }
@@ -201,10 +201,10 @@ TypeId TypeStore::cppFactsKeyOf(TypeId id) const noexcept {
     // принадлежит самому типу (`shared<Int32>` как бит на Int32 → факты Int32). Структурный
     // ref-узел своих фактов не несёт — его имя строит рендерер.
     TypeId base = baseIdentityOf(id);
-    // Встроенный алиас прозрачен (String→StrChar): факты живут на каноническом типе.
+    // Встроенный алиас прозрачен (String→std::string): факты живут на каноническом типе.
     // Пользовательский алиас номинален: факты берутся по самому алиасу.
     base = isBuiltinType(base) ? desugaredTypeId(base) : base;
-    // Инстанс нативного шаблона (`Str<Elem,Alloc>`, `allocator<Elem>`, `Optional<T>`, …) целевых
+    // Инстанс нативного шаблона (`std::basic_string<Elem,Traits,Alloc>`, `std::allocator<Elem>`, `Optional<T>`, …) целевых
     // фактов не несёт: владелец факта (C++-имя/include) — абстрактный шаблон-маркер (`templateOf`).
     if (const auto* nt = getTypeDataAs<NativeTemplateTypeData>(base); nt != nullptr && nt->templateOf != INVALID_TYPE_ID) {
         return desugaredTypeId(nt->templateOf);

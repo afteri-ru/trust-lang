@@ -27,7 +27,7 @@ struct FunctionTypeData;
 /// альтернатив рантайм-плана; представление identity-слота (сам тип цели) едино.
 [[nodiscard]] std::vector<TypeId> buildArgumentCasts(const TypeReadModel& reg, const FunctionTypeData& fd, std::size_t argCount, std::size_t paramOffset = 0);
 
-/// Кросс-семейный аргумент вызова (Char/Str<Element>) при РАЗРЕШЁННОЙ сигнатуре — ошибка типа:
+/// Кросс-семейный аргумент вызова (Char/std::basic_string<Element>) при РАЗРЕШЁННОЙ сигнатуре — ошибка типа:
 /// семейства одной группы (`kChars`/`kStrings`) не преобразуются неявно. Позиция проверки — слот
 /// `boundArguments` (порядок параметров; default-слоты пропускаются — их тип задан объявлением).
 void checkArgumentFamilyMismatch(Context& ctx, const CallExpr& call, const FunctionTypeData& fd);

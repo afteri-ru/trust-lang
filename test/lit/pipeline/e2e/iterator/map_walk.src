@@ -4,15 +4,15 @@
 # RUN: %run-if-full '$TD/p > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Итерация по `std::map`: вид `IterBidirectional(m)`, созданный от ОДНОГО объекта; элемент
+# Итерация по `std::map`: курсор `Iterator<std::pair<Int32,Int32>, 1, 0>(m)` от ОДНОГО объекта; элемент
 # (`std::pair<K,V>`) выводится автоматически из объявленного члена `value_type` контейнера.
-\std();
+\\std();
 \\stdcpp\map();
 @main():Int32 := {
     m: std::map<:Int32,:Int32> := :std::map<:Int32,:Int32>();
     m.emplace(1, 10);
     m.emplace(2, 20);
-    it := IterBidirectional(m);
+    it := Iterator(m);
     n := 0;
     while( it ) {
         p := *it;
@@ -22,7 +22,7 @@
     @print("n={}\n", n);
     return 0;
 }
-# GEN: trust::TIterator<
+# GEN: trust::IteratorCore<
 # CHECK: n=30
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая фаза.

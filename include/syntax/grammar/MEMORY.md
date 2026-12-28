@@ -2,7 +2,7 @@
 
 > scope: include/syntax/grammar
 > role: persistent-memory
-> last_reviewed: 2026-12-19
+> last_reviewed: 2026-12-29
 > review_period: 30
 
 ## Architecture
@@ -96,7 +96,7 @@
   бинарный (уровень выражения) неразрешимы в LR(1) — оба берут `ATTRIBUTE` после имени (конфликты 7-8,
   shift → индекс), поэтому бинарный/префиксный атрибут на «голом имени» слева требует скобок
   (`(a) @[attr@] + b`). `attr_body` ограничен `block_type`. `@[inbounds@]` — opt-out проверяемого
-  индексного доступа: `access_resolver` (только Array/Str, не срез) + `binary_typer` (запрет на прочих
+  индексного доступа: `access_resolver` (только Array/строка, не срез) + `binary_typer` (запрет на прочих
   операторах); эмиссия прямого `[]` — `expr_container_emit`.
 - **⚠ `?` — маркер ОБЪЯВЛЕНИЯ, не тип:** `name?` (до `:`/`:=`) нормализуется парсером
   (`Parser::appendOptionalMarker`) в builtin-атрибут `optional` на терме объявления (диапазон — токен `?`);
@@ -123,6 +123,9 @@
   давал R/R на lookahead LBRACE (`native_class_fwd: name LBRACE` vs `class_type_def: ... LBRACE`).
   Маркер читается по ТЕКСТУ терма (`::`/`_::`/`__::`), а не по TermID: `class_type_def` перезаписывает
   `m_id` головного терма на CLASS.
+- **⚠ `native_class_fwd` принимает список trust-баз (`name COMMA class_type_bases class_body`):** импорт
+  нативного класса `::- %std::name, :Base { ... }` (и `::=`/`=`-класс) несёт базы в `m_right`-цепочке имени
+  (как `class_type_def`); ClassDecl читает их единым путём. `%expect` не изменился. Та же форма со списком баз после template-параметров реализации (`name LT template_params GT COMMA class_type_bases class_body`) нужна для inline-прагмы (`<E> bad_expected_access ::- %std::bad_expected_access<E>, :std::exception`); новой базы в `%expect` нет.
 - **⚠ Маркеры видимости ЧЛЕНОВ тела класса — тот же приём, без нового нетерминала:** `class_member`
   принимает `ns_start` (public `::`) и `ns_part NAMESPACE` (protected `_::` / private `__::`)
   НАПРЯМУЮ (`_` приходит токеном NONE, но `ns_part: NAME | NONE` нормализует его в `_`). Число

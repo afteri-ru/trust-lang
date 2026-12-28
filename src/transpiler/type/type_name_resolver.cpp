@@ -146,6 +146,12 @@ TypeNameResolver::CppTypeName TypeNameResolver::resolveCppTypeId(QualType state)
     if (type_id == INVALID_TYPE_ID) {
         FAULT("UNKNOWN type (INVALID_TYPE_ID) reached code generation");
     }
+    // Низкоуровневый const типового аргумента (`const T`): рендер внутреннего типа + префикс
+    // `const ` (рендереры шаблонов/номиналов получают identity без const-бита).
+    if (isLowConstValueType(type_id)) {
+        auto inner = resolveCppTypeId(QualType::fromTypeId(withoutLowConst(type_id)));
+        return std::make_pair("const " + inner.first, inner.second);
+    }
     const TypeId canonical = m_ectx.m_services.readTypes().store().desugaredTypeId(type_id);
     const std::optional<RefType> refKind = typeRefOf(canonical);
     const auto& data = m_ectx.m_services.readTypes().store().getTypeData(canonical);
@@ -242,7 +248,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderSimple(QualType stat
     if (canonical == types.getType(type::Tensor) || canonical == types.getType(type::SparseTensor)) {
         return renderTensor(state, canonical, refKind);
     }
-    // Абстрактные НАТИВНЫЕ шаблоны (`:Vector`/`:Array`/`:Range`/`:Str`) обрабатывает `renderNativeTemplate`;
+    // Абстрактные НАТИВНЫЕ шаблоны (`:Vector`/`:Array`/`:Range`/`:std::basic_string`) обрабатывает `renderNativeTemplate`;
     // прочие абстрактные маркеры без представления — общий отказ `printCppName` (без по-имённых веток).
     return resolveViaPrinter(state, type_id, canonical, refKind);
 }
@@ -274,7 +280,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderRecord(QualType stat
 TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTuple(QualType state, TypeId canonical, std::optional<RefType> refKind) {
     const auto* tt = m_ectx.m_services.readTypes().store().getTypeDataAs<TupleTypeData>(canonical);
     EXPECT(tt != nullptr && "renderTuple: canonical type must be a tuple");
-    std::string result = "trust::Tuple<";
+    std::string result = "std::tuple<";
     bool first = true;
     for (const auto& el : tt->elements) {
         if (!first) {
@@ -291,7 +297,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTuple(QualType state
         result += en.first;
     }
     result += ">";
-    m_includes.recordRequiredInclude("@trust/tuple.hpp");
+    m_includes.recordRequiredInclude("#include <tuple>");
     m_includes.recordUsedType(canonical);
     return std::make_pair(applyValueConst(state, wrapRefKind(refKind, std::move(result), canonical)), m_ectx.cppFactsView().preprocIncludeOf(canonical));
 }
@@ -384,7 +390,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTensor(QualType stat
     // the implementation/include facts are owned by the dense abstract `:Tensor`.
     const TypeId baseTensor = sparse ? m_ectx.m_services.readTypes().getType(type::Tensor) : abstractTensor;
     if (!m_ectx.cppFactsView().isImplemented(baseTensor)) {
-        FAULT("implementation of built-in type '{}' is not defined; load the standard library (`\\std();`)", sparse ? "SparseTensor" : "Tensor");
+        FAULT("implementation of built-in type '{}' is not defined; load the standard library (`\\\\std();`)", sparse ? "SparseTensor" : "Tensor");
     }
     if (!isConcreteTensor) {
         FAULT("tensor type requires an element type and shape (use ':Tensor[dims](:Elem)')");

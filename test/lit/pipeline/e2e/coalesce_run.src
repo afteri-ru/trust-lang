@@ -4,8 +4,8 @@
 # RUN: %run-if-full '$TD/coalesce > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# `a ?? b`: значение левого Optional<T> (непустой — значение), иначе правый операнд.
-\std();
+# `a ?? b`: значение левого std::optional<T> (непустой — значение), иначе правый операнд.
+\\std();
 @main():Int32 := {
     x? : Int32 := 5;
     y? : Int32 := _;

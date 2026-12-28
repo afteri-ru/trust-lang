@@ -2,13 +2,13 @@
 
 # Динамическая интерфейсная проверка требует номинального trust-типа или `:Any`; native C++ класс
 # (`Error`) не имеет runtime-дескриптора -> явная ошибка компиляции, не статическая свёртка.
-\std();
-\exceptions();
+\\std();
+\\stdcpp\stdexcept();
 
 :IV ::= :Class{ v():Int32 := { return 1; }; };
 
 @main():Int32 := {
-  o:Error := _;
+  o:std::exception := _;
   r := o <~ :IV;
   return 0;
 }

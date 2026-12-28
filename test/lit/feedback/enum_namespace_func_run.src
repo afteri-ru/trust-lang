@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 # enum + функция с enum-параметром в одной namespace-области: тип аннотации параметра
 # материализуется при повторном резолве (без ICE).
-\std();
+\\std();
 Nu:: {
     E ::= (A=0, B=1,):Enum;
     id(e: E): E := { return e; };

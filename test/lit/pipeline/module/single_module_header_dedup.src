@@ -8,11 +8,11 @@
 
 # Одно-модульный пакет: объявления определены один раз в `.hppt`, `.cppt` начинается
 # с self-include; `--emit-cpp` печатает самодостаточную TU (заголовок + тело), без дублей.
-\std();
+\\std();
 Shape ::= (Circle:Float64, Rect:Tuple(:Float64, :Float64), Empty,):Variant;
 c:Shape := Shape.Circle(1.5);
 
 # HPPT: #pragma once
-# HPPT: struct Shape : trust::Variant<Shape, double, trust::Tuple<double, double>, trust::None> {
+# HPPT: struct Shape : trust::Variant<Shape, double, std::tuple<double, double>, trust::None> {
 # CPPT: #include "single_module_header_dedup.hppt"
 # CPPT-NOT: struct Shape

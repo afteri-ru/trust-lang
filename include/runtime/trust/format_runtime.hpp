@@ -3,10 +3,10 @@
 // РАНТАЙМ-ПРИМИТИВЫ форматирования строк:
 //   - `trust::formatPrintf(fmt, args...)` — printf-семантика (`snprintf`) с ПРОВЕРКОЙ ТИПОВ:
 //     printf не конвертирует типы, поэтому несоответствие спецификатора и типа аргумента —
-//     fail-closed исключение `trust::Error`; избыток аргументов допустим (как в C printf).
+//     fail-closed исключение `std::runtime_error`; избыток аргументов допустим (как в C printf).
 //   - `trust::formatDynamic(fmt, args...)` — динамическая (runtime) format-строка std::format:
 //     разбор и проверка индексов/синтаксиса/типов через std::vformat (несовместимый тип/индекс —
-//     `std::format_error` → `trust::Error`). Литеральная format-строка идёт статическим путём
+//     `std::format_error` → `std::format_error`). Литеральная format-строка идёт статическим путём
 //     (std::format) и сюда не попадает.
 //
 // C++ FLOOR: printf-часть — C++17; динамический std::format — C++20.
@@ -22,7 +22,8 @@
 #include <utility>
 #include <vector>
 
-#include "trust/error.hpp"
+#include <stdexcept>
+
 #include "trust/string_support.hpp"
 
 #if __cplusplus >= 202002L
@@ -207,12 +208,12 @@ template <class... Args>
     values.reserve(sizeof...(Args));
     (values.push_back(format_detail::classifyPrintfArg(args)), ...);
     if (fmt == nullptr) {
-        throw Error("formatPrintf: null format string");
+        throw std::runtime_error("formatPrintf: null format string");
     }
     const auto printF = [](const std::string& spec, const auto&... a) -> std::string {
         const int need = std::snprintf(nullptr, 0, spec.c_str(), a...);
         if (need < 0) {
-            throw Error("formatPrintf: formatting failed for conversion '" + spec + "'");
+            throw std::runtime_error("formatPrintf: formatting failed for conversion '" + spec + "'");
         }
         std::vector<char> buf(static_cast<std::size_t>(need) + 1);
         std::snprintf(buf.data(), buf.size(), spec.c_str(), a...);
@@ -224,7 +225,7 @@ template <class... Args>
     const std::size_t len = std::strlen(fmt);
     const auto take = [&](const char* what) -> const format_detail::PArgValue& {
         if (nextArg >= values.size()) {
-            throw Error(std::string("formatPrintf: missing argument for ") + what);
+            throw std::runtime_error(std::string("formatPrintf: missing argument for ") + what);
         }
         return values[nextArg++];
     };
@@ -246,7 +247,7 @@ template <class... Args>
         if (i < len && fmt[i] == '*') {
             const format_detail::PArgValue& w = take("width");
             if (w.kind != format_detail::PArgKind::SignedInt && w.kind != format_detail::PArgKind::UnsignedInt) {
-                throw Error("formatPrintf: width '*' expects an integer argument");
+                throw std::runtime_error("formatPrintf: width '*' expects an integer argument");
             }
             spec += std::to_string(static_cast<int>(w.i));
             ++i;
@@ -261,7 +262,7 @@ template <class... Args>
             if (i < len && fmt[i] == '*') {
                 const format_detail::PArgValue& p = take("precision");
                 if (p.kind != format_detail::PArgKind::SignedInt && p.kind != format_detail::PArgKind::UnsignedInt) {
-                    throw Error("formatPrintf: precision '*' expects an integer argument");
+                    throw std::runtime_error("formatPrintf: precision '*' expects an integer argument");
                 }
                 if (p.i >= 0) {
                     spec += std::to_string(p.i);
@@ -285,20 +286,20 @@ template <class... Args>
             ++i;
         }
         if (i >= len) {
-            throw Error("formatPrintf: unterminated conversion specification");
+            throw std::runtime_error("formatPrintf: unterminated conversion specification");
         }
         const char conv = fmt[i++];
         if (conv == 'n') {
-            throw Error("formatPrintf: '%n' is not supported");
+            throw std::runtime_error("formatPrintf: '%n' is not supported");
         }
         const format_detail::PExpect expect = (longString && conv == 's') ? format_detail::PExpect::WideString : format_detail::expectOfConv(conv);
         if (expect == format_detail::PExpect::Unknown) {
-            throw Error("formatPrintf: unknown conversion character '" + std::string(1, conv) + "'");
+            throw std::runtime_error("formatPrintf: unknown conversion character '" + std::string(1, conv) + "'");
         }
         const format_detail::PArgValue& v = take((std::string("conversion '%") + conv + "'").c_str());
         if (!format_detail::kindMatchesExpect(v.kind, expect)) {
-            throw Error("formatPrintf: conversion '%" + std::string(1, conv) + "' expects " + format_detail::expectText(expect) +
-                        ", got incompatible argument");
+            throw std::runtime_error("formatPrintf: conversion '%" + std::string(1, conv) + "' expects " + format_detail::expectText(expect) +
+                                     ", got incompatible argument");
         }
         if (conv == 'd' || conv == 'i') {
             out += printF(spec + "ll" + conv, v.kind == format_detail::PArgKind::SignedInt ? v.i : static_cast<long long>(v.u));
@@ -314,7 +315,7 @@ template <class... Args>
                 wspec += L"ls";
                 const int need = std::swprintf(nullptr, 0, wspec.c_str(), v.wide.c_str());
                 if (need < 0) {
-                    throw Error("formatPrintf: wide string formatting failed");
+                    throw std::runtime_error("formatPrintf: wide string formatting failed");
                 }
                 std::vector<wchar_t> wbuf(static_cast<std::size_t>(need) + 1);
                 std::swprintf(wbuf.data(), wbuf.size(), wspec.c_str(), v.wide.c_str());
@@ -336,10 +337,10 @@ template <class... Args>
 #if __cplusplus >= 202002L
 
 /// Динамическая (runtime) format-строка std::format: разбор индексов/скобок и проверка
-/// типов через std::vformat; нарушения — fail-closed `trust::Error`. Избыток аргументов
+/// типов через std::vformat; нарушения — fail-closed `std::format_error` (C++ std-категория). Избыток аргументов
 /// допустим (как в std::format). Поддерживаются `{}`, `{N}`, `{N:spec}`, `{{`, `}}`.
 template <class CharT, class... Args>
-[[nodiscard]] TString<CharT> formatDynamicImpl(std::basic_string_view<CharT> fmt, const Args&... args) {
+[[nodiscard]] std::basic_string<CharT> formatDynamicImpl(std::basic_string_view<CharT> fmt, const Args&... args) {
     using Str = std::basic_string<CharT>;
     using Formatter = std::function<Str(const std::string&)>;
     std::vector<Formatter> formatters;
@@ -355,7 +356,7 @@ template <class CharT, class... Args>
                     return std::vformat(wpattern, std::make_wformat_args(value));
                 }
             } catch (const std::format_error& e) {
-                throw Error(std::string("format: incompatible format specifier: ") + e.what());
+                throw std::format_error(std::string("format: incompatible format specifier: ") + e.what());
             }
         });
     };
@@ -381,7 +382,7 @@ template <class CharT, class... Args>
                 ++j;
             }
             if (j >= fmt.size()) {
-                throw Error("format: unmatched '{' in format string");
+                throw std::format_error("format: unmatched '{' in format string");
             }
             const Str inner(fmt.substr(i + 1, j - i - 1));
             const std::size_t colon = inner.find(colonCh);
@@ -391,25 +392,25 @@ template <class CharT, class... Args>
             if (argId.empty()) {
                 usedAuto = true;
                 if (usedExplicit) {
-                    throw Error("format: format string mixes automatic and explicit argument indices");
+                    throw std::format_error("format: format string mixes automatic and explicit argument indices");
                 }
                 idx = autoNext++;
             } else {
                 usedExplicit = true;
                 if (usedAuto) {
-                    throw Error("format: format string mixes automatic and explicit argument indices");
+                    throw std::format_error("format: format string mixes automatic and explicit argument indices");
                 }
                 std::size_t k = 0;
                 for (const CharT ch : argId) {
                     if (ch < static_cast<CharT>('0') || ch > static_cast<CharT>('9')) {
-                        throw Error("format: invalid argument id in format string");
+                        throw std::format_error("format: invalid argument id in format string");
                     }
                     k = k * 10 + static_cast<std::size_t>(ch - static_cast<CharT>('0'));
                 }
                 idx = k;
             }
             if (idx >= formatters.size()) {
-                throw Error("format: format string references argument index out of range");
+                throw std::format_error("format: format string references argument index out of range");
             }
             std::string narrowSpec;
             narrowSpec.reserve(spec.size());
@@ -424,17 +425,17 @@ template <class CharT, class... Args>
                 i += 2;
                 continue;
             }
-            throw Error("format: unmatched '}' in format string");
+            throw std::format_error("format: unmatched '}' in format string");
         } else {
             out += c;
             ++i;
         }
     }
-    return TString<CharT>(out);
+    return std::basic_string<CharT>(out);
 }
 
 template <class CharT, class... Args>
-[[nodiscard]] TString<CharT> formatDynamic(const TString<CharT>& fmt, const Args&... args) {
+[[nodiscard]] std::basic_string<CharT> formatDynamic(const std::basic_string<CharT>& fmt, const Args&... args) {
     return formatDynamicImpl<CharT>(std::basic_string_view<CharT>(fmt.data(), fmt.size()), args...);
 }
 

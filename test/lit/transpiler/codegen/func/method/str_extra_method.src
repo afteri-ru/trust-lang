@@ -3,11 +3,11 @@
 # Метод, объявленный `.src`-реализацией (string.src): регистрируется на
 # builtin-типе и эмитится как вызов C++-члена (clear -> (s).clear()). Ядро интерфейс не несёт.
 
-\std();
+\\std();
 @main() := {
-    s: StrChar := "abc";
+    s: std::string := "abc";
     s.clear();
-    w: StrWChar := L"x";
+    w: std::wstring := L"x";
     w.clear();
 }
 # CHECK: (s).clear();

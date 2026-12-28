@@ -2,9 +2,9 @@
 
 # Char — символ, а НЕ число: к числу приводится ТОЛЬКО явным преобразованием `:Int32(ch)` /
 # `:UInt32(ch)`; однородный массив Char сохраняет Char.
-\std();
+\\std();
 @main() := {
-    s: StrChar := "ab";
+    s: std::string := "ab";
     a := s.at(0);
     code: Int32 := :Int32(a);
     ucode: UInt32 := :UInt32(a);

@@ -4,7 +4,7 @@
 # Метод, упоминающий типовой параметр (`first():T`, `second():U`), подставляется по индексу;
 # метод, НЕ упоминающий типовые параметры (`noparam()`), подстановки не требует и не должен
 # отвергаться (раньше — "method ... cannot be instantiated: multiple type parameters are not supported").
-\std();
+\\std();
 
 @[include("<utility>")@]
 <T,U> MyPair ::- %std::pair<T,U> {

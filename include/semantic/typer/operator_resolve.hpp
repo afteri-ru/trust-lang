@@ -92,7 +92,7 @@ template <typename Node, typename CoerceLiteral>
     return finalized;
 }
 
-/// Состояние разрешения перегружаемого `.` (`_dot_(name: StrChar): T`) для получателя-типа:
+/// Состояние разрешения перегружаемого `.` (`_dot_(name: std::string): T`) для получателя-типа:
 /// `kNotDeclared` — тип не объявляет `_dot_`; `kFailed` — диагностика уже выдана (нет подходящей
 /// перегрузки/невалидный результат); `kResolved` — выбранная перегрузка в `resolved`.
 enum class DotOperatorState : std::uint8_t { kNotDeclared, kFailed, kResolved };

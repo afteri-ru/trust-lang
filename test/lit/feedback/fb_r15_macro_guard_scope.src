@@ -2,7 +2,7 @@
 #
 # Без внешних `@[include]` (только stdlib/compiler-provided заголовки) macro-guard не включается:
 # в сгенерированный C++ не попадают `#pragma push_macro`/`#undef`-прелюдии.
-\std();
+\\std();
 
 @main(): Int32 := {
     v := [3, 1, 2,];

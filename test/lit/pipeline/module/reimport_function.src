@@ -9,12 +9,12 @@
 # одноимённые объявления приходят из РАЗНЫХ модулей (см. cross_module_same_name.src).
 
 //--- main.src
-\lib(f);
-\lib();
+\\lib(f);
+\\lib();
 @main():Int32 := { return f(1) - 2; };
 
 //--- lib.src
-\lib;
+\\lib;
 f(a:Int32):Int32 := { return a + 1; };
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая

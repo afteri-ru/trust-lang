@@ -5,20 +5,20 @@
 # RUN: %run-if-full '$TD/app > %t.run.out && %FileCheck %s <%t.run.out'
 
 # Перегружаемый `.` (`_dot_`) — fallback: реальные поля/методы имеют приоритет; для отсутствующих
-# членов вызывается `_dot_(name: StrChar): T` (имя — compile-time литерал). Для метода результат
+# членов вызывается `_dot_(name: std::string): T` (имя — compile-time литерал). Для метода результат
 # `_dot_` обязан быть вызываемым; вызов разрешается анализатором. C++-кода `operator.` не имеет —
 # эмитится именованная реализация `_dot_`.
 
-\std();
+\\std();
 
 :Props ::= :Class{
     real:Int32 := 5;
     real_m():Int32 := { return 6; };
-    _dot_(name:StrChar): Int32 := { return 7; };
+    _dot_(name:std::string): Int32 := { return 7; };
 };
 
 :Callable ::= :Class{
-    _dot_(name:StrChar):Function<:Int32, :Int32> := {
+    _dot_(name:std::string):Function<:Int32, :Int32> := {
         val :Function<:Int32, :Int32> := [](x:Int32):Int32 { return x + 3; };
         return val;
     };
