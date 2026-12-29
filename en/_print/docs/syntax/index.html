@@ -85,7 +85,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -276,8 +276,9 @@ such a name is <a href="/en/docs/safety/memory/#rules">limited by the language s
 and marks a <em>static</em> object whose value survives leaving the current scope.
 If a name starts with &lsquo;<strong>::</strong>&rsquo;, its scope is global and it is available from other files of the program.</li>
 <li>&lsquo;<strong>.</strong>&rsquo; — the <em>dot</em> sigil: the name <code>.name</code> denotes a field/method name or a named argument/element label (<code>.arg=value</code>, <code>.arg:Type</code>).</li>
-<li>&lsquo;<strong>\</strong>&rsquo; — the <em>backslash</em> at the beginning of a name denotes a file (package or module) path:
-<code>\file</code> — a file in the project root, <code>\\group\...</code> — a group directory, <code>\\\pkg\...</code> — a package;
+<li>&lsquo;<strong>\</strong>&rsquo; — the <em>backslash</em> at the beginning of a name denotes a path (program file, module, package):
+<code>\name</code> — a program file, <code>\\module</code> — a module, <code>\\dir\module</code> — a module in a subdirectory,
+<code>\\\pkg\...</code> — a package/package module;
 The separator between several names/directories is a single <code>\</code>. See <a href="/en/docs/syntax/hierarchy/">packages and modules</a>.</li>
 <li>&lsquo;<strong>:</strong>&rsquo; — the colon at the beginning of a term denotes a <a href="/en/docs/types/">type</a> name or a <a href="/en/docs/types/class/">class</a> constructor,
 which is always <em>static</em>.</li>
@@ -579,14 +580,14 @@ the default branch, and unchosen branches do not get into the program.</p>
 (<code>dlopen</code>/<code>LoadLibraryW</code>, encodings, allocators) stays in native C++ behind a stable header.</p>
 <p>For conditional compilation you can check feature flags that are switched on/off by <code>-f&lt;flag&gt;</code>/<code>-fno-&lt;flag&gt;</code> or
 <code>-W&lt;flag&gt;</code>/<code>-Wno-&lt;flag&gt;</code>.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): StrChar :=
+<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): std::string :=
     @_OPTION_SWITCH_(@_TARGET_OS_,
         &#34;windows&#34;, ``{ return &#34;win&#34;; }``,
         &#34;linux&#34;,   ``{ return &#34;lin&#34;; }``,
         _,         ``{ return &#34;other&#34;; }``);
 
 # Selection by the FEATURE flag `assert`, switched on by `-Wassert`.
-buildKind(): StrChar :=
+buildKind(): std::string :=
     @_OPTION_IIF_(&#34;assert&#34;, ``{ return &#34;checked&#34;; }``, ``{ return &#34;fast&#34;; }``);
 </code></pre>
 </div>
@@ -622,16 +623,16 @@ for brevity, the reserved form is used, while new code should prefer the surface
 <li>A <strong>type argument</strong> is written <strong>only</strong> with the <code>:</code> sigil — <code>:T</code> (in <code>_member_of_(:T, &quot;field&quot;)</code> and
 type reflectors). A bare name in a value position is a value (its type).</li>
 <li>Handle expressions (<code>_decl_of_</code>/<code>_member_of_</code>) are valid <strong>only</strong> as a query argument.</li>
-<li>The result is an ordinary language value (<code>:StrChar</code>, <code>:Bool</code>, <code>:Int64</code>, <code>:Array&lt;StrChar&gt;</code>, <code>:MetaInfo</code>,
-<code>:Dict&lt;StrChar, MetaInfo&gt;</code>), fully computed at compile time.</li>
+<li>The result is an ordinary language value (<code>:std::string</code>, <code>:Bool</code>, <code>:Int64</code>, <code>:std::vector&lt;std::string&gt;</code>, <code>:MetaInfo</code>,
+<code>:Dict</code> — heterogeneous, values <code>:MetaInfo</code>), fully computed at compile time.</li>
 <li>An error situation (wrong kind of entity, unknown name, wrong arity) is <strong>always an error</strong>;</li>
 <li>There is no dynamic reflection: all queries are folded at compile time. <code>-freflection</code> allows
 <strong>only</strong> a type name from a string variable for the check operators (<code>~</code>/<code>&lt;~</code>/<code>&lt;~~</code>). See <a href="/en/docs/operators/operators/">Operators</a>.</li>
 </ul>
 <h2 id="example">Example<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">
-\std();
+\\std();
 :Animal ::= :Class{ age:Int32 := 0; };
-:Dog ::= :Animal{ @[maybe_unused@] breed:StrChar := &#34;&#34;; };
+:Dog ::= :Animal{ @[maybe_unused@] breed:std::string := &#34;&#34;; };
 
 @main():Int32 := {
     tn  := _name_of_(:Dog);                              # &#34;Dog&#34;
@@ -677,13 +678,15 @@ ns:: {
 <li>A <strong>module</strong> (<code>*.src</code>) is the unit of source text, import and interface.</li>
 <li>The path separator is the backslash <code>\</code>; path components are lowercase Latin letters,
 digits and <code>_</code>.</li>
-<li>The first meaningful line of a file is the module <em>header</em> with a logical path (<code>\lib;</code> for the file <code>lib.src</code>).
-The header must match the file path.</li>
+<li>The first meaningful line of a module file is the module <em>header</em> with a logical path (<code>\\lib;</code> for the file <code>lib.src</code>;
+a single <code>\</code> is a program file name, not an importable module). The header must match the file path.</li>
 <li>A <strong>package</strong> (<code>*.trust</code>) is the name of a directory that contains the manifest file <code>trust.toml</code>.
 A package is a portable set (archive) of <code>*.src</code> sources and C++ header files as a distribution unit.</li>
 </ul>
 <p>A module is connected by the import <code>\\module();</code> or <code>\\dir\module();</code>.
-A package is connected by the import <code>\\\pkg();</code> — the package marker is three backslashes before the name.</p>
+A package is connected by the import <code>\\\pkg();</code> — the package marker is three backslashes before the name;
+a package module includes the package name: <code>\\\pkg\dir\module();</code>. A directory is not an import unit
+by itself (the language units are a module and a package).</p>
 <table>
 	<thead>
 			<tr>
@@ -722,7 +725,7 @@ A package is connected by the import <code>\\\pkg();</code> — the package mark
 An application or a library (all of its modules) is a Translation Unit as well.</p>
 <h2 id="module-interface">Module interface<a class="td-heading-self-link" href="#module-interface" aria-label="Heading self-link"></a></h2><p>The module interface is the set of identifiers available for use in other modules.
 The module interface is almost a complete analogue of a <code>.h</code>/<code>.hpp</code> file in C++, and it can be set explicitly in the header:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib {
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\lib {
     f(x:Int32):Int32 := ...;      # declared here, defined in the file body
     :Point ::= :Struct{ x:Int32 := _; };   # public type
 };
@@ -730,7 +733,7 @@ The module interface is almost a complete analogue of a <code>.h</code>/<code>.h
 <li>If a module interface is declared, only the declarations from the block belong to it, and all other declarations of the file are private.</li>
 <li>A forward declaration of a function/variable must be defined in the current module.</li>
 <li>Inside the module interface you can declare namespaces and <strong>re-export</strong> with parentheses:
-<code>\lib(a, b);</code> — the owner&rsquo;s names become available for use.</li>
+<code>\\lib(a, b);</code> — the owner&rsquo;s names become available for use.</li>
 <li>If no interface block is given, all top-level declarations of the module are exported.</li>
 </ul>
 <h2 id="visibility">Name visibility<a class="td-heading-self-link" href="#visibility" aria-label="Heading self-link"></a></h2><p>Name visibility can be controlled inside a module and a package.</p>
@@ -748,7 +751,7 @@ The module interface is almost a complete analogue of a <code>.h</code>/<code>.h
 			</tr>
 			<tr>
 					<td><code>_:: { ... }</code></td>
-					<td>protected: modules inside the package</td>
+					<td>protected: modules of the same scope (project/package)</td>
 			</tr>
 			<tr>
 					<td><code>__:: { ... }</code></td>
@@ -756,16 +759,17 @@ The module interface is almost a complete analogue of a <code>.h</code>/<code>.h
 			</tr>
 	</tbody>
 </table>
-<h2 id="import">Import<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">\file();              # import a file (parentheses are mandatory)
-\\group();            # import all .src in the group directory
-\\group\dir();        # import the dir directory
-\\\pkg();             # first-level groups and root files of a package
-\\\pkg\dir();         # a directory inside a package
+<h2 id="import">Import<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">
+ame;                # program file (not an importable module)
+\\module();           # import a module at the scope-root
+\\dir\module();       # import a module in a subdirectory
+\\\pkg();             # the whole package: root and first-level directory modules
+\\\pkg\module();      # a package module (the module name includes the package name)
 </code></pre><ul>
 <li>Import is <strong>positional</strong>: a name is available only after the import statement in the current scope.</li>
 <li>A cyclic dependency of files is a compilation error.</li>
 <li>A limited set of identifiers can be imported by <strong>mask</strong>, i.e. a filter of visible names can be set:
-<code>\lib(a, b*);</code> — where <code>?</code> is one character and <code>*</code> is any sequence of characters.
+<code>\\lib(a, b*);</code> — where <code>?</code> is one character and <code>*</code> is any sequence of characters.
 An empty list imports all names.
 <ul>
 <li>Import is not transitive: imported names are not passed on automatically.</li>
@@ -773,7 +777,7 @@ An empty list imports all names.
 </li>
 </ul>
 <p>Example:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\lib();
 \\math\utils(box, *ring);
 </code></pre><h2 id="func-alias">Aliases<a class="td-heading-self-link" href="#func-alias" aria-label="Heading self-link"></a></h2><ul>
 <li>

@@ -21,28 +21,28 @@
 
 <title>Character strings | TrustLang</title>
 <meta name="description" content="TrustLang supports several string families that differ by their single element.
-Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar chosen by the program &#39;…&#39; :SysChar (alias :WChar) :StrSysChar (alias :StrWChar) system wchar_t / trust::StrWChar L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
+Element String C&#43;&#43; Literal :Char :std::string char / std::string &#34;…&#34; :Char8 :std::u8string char8_t / std::u8string u8&#34;…&#34; :Char16 :std::u16string char16_t / std::u16string u&#34;…&#34; :Char32 :std::u32string char32_t / std::u32string U&#34;…&#34; :WChar :std::wstring wchar_t / std::wstring L&#34;…&#34; :TChar :std::basic_string&lt;TChar&gt; chosen by the program &#39;…&#39; :SysChar (alias :WChar) :std::wstring system wchar_t / std::wstring L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :std::string, &#39;x&#39; — :std::basic_string&lt;TChar&gt;). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
 <meta property="og:url" content="https://trust-lang.net/en/docs/types/strings/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Character strings">
 	<meta property="og:description" content="TrustLang supports several string families that differ by their single element.
-Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar chosen by the program &#39;…&#39; :SysChar (alias :WChar) :StrSysChar (alias :StrWChar) system wchar_t / trust::StrWChar L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
+Element String C&#43;&#43; Literal :Char :std::string char / std::string &#34;…&#34; :Char8 :std::u8string char8_t / std::u8string u8&#34;…&#34; :Char16 :std::u16string char16_t / std::u16string u&#34;…&#34; :Char32 :std::u32string char32_t / std::u32string U&#34;…&#34; :WChar :std::wstring wchar_t / std::wstring L&#34;…&#34; :TChar :std::basic_string&lt;TChar&gt; chosen by the program &#39;…&#39; :SysChar (alias :WChar) :std::wstring system wchar_t / std::wstring L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :std::string, &#39;x&#39; — :std::basic_string&lt;TChar&gt;). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
+		<meta property="article:modified_time" content="2026-12-28T16:30:38+03:00">
 		<meta property="article:tag" content="Types">
 
 	<meta itemprop="name" content="Character strings">
 	<meta itemprop="description" content="TrustLang supports several string families that differ by their single element.
-Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar chosen by the program &#39;…&#39; :SysChar (alias :WChar) :StrSysChar (alias :StrWChar) system wchar_t / trust::StrWChar L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
-	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
-	<meta itemprop="wordCount" content="947">
+Element String C&#43;&#43; Literal :Char :std::string char / std::string &#34;…&#34; :Char8 :std::u8string char8_t / std::u8string u8&#34;…&#34; :Char16 :std::u16string char16_t / std::u16string u&#34;…&#34; :Char32 :std::u32string char32_t / std::u32string U&#34;…&#34; :WChar :std::wstring wchar_t / std::wstring L&#34;…&#34; :TChar :std::basic_string&lt;TChar&gt; chosen by the program &#39;…&#39; :SysChar (alias :WChar) :std::wstring system wchar_t / std::wstring L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :std::string, &#39;x&#39; — :std::basic_string&lt;TChar&gt;). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
+	<meta itemprop="dateModified" content="2026-12-28T16:30:38+03:00">
+	<meta itemprop="wordCount" content="1121">
 	<meta itemprop="keywords" content="Types">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Character strings">
 	<meta name="twitter:description" content="TrustLang supports several string families that differ by their single element.
-Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…&#34; :Char8 :StrChar8 char8_t / trust::StrChar8 u8&#34;…&#34; :Char16 :StrChar16 char16_t / trust::StrChar16 u&#34;…&#34; :Char32 :StrChar32 char32_t / trust::StrChar32 U&#34;…&#34; :WChar :StrWChar wchar_t / trust::StrWChar L&#34;…&#34; :TChar :StrTChar chosen by the program &#39;…&#39; :SysChar (alias :WChar) :StrSysChar (alias :StrWChar) system wchar_t / trust::StrWChar L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :StrChar, &#39;x&#39; — :StrTChar). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
+Element String C&#43;&#43; Literal :Char :std::string char / std::string &#34;…&#34; :Char8 :std::u8string char8_t / std::u8string u8&#34;…&#34; :Char16 :std::u16string char16_t / std::u16string u&#34;…&#34; :Char32 :std::u32string char32_t / std::u32string U&#34;…&#34; :WChar :std::wstring wchar_t / std::wstring L&#34;…&#34; :TChar :std::basic_string&lt;TChar&gt; chosen by the program &#39;…&#39; :SysChar (alias :WChar) :std::wstring system wchar_t / std::wstring L&#34;…&#34; A single literal in a character position. A string literal containing exactly one element of its family, in a use position where a character element is expected (:Char, :Char8, :Char16, :Char32, :WChar, :TChar), is implicitly converted to that character (an analogue of &#39;c&#39; in C/C&#43;&#43;). In other positions the literal remains a string (&#34;x&#34; — :std::string, &#39;x&#39; — :std::basic_string&lt;TChar&gt;). A multibyte narrow literal (&#34;ё&#34; — two UTF-8 bytes) is NOT a single :Char. For the wide families u&#34;ё&#34;/U&#34;ё&#34;/L&#34;ё&#34; are one element.">
 <link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
@@ -93,7 +93,7 @@ Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -117,7 +117,7 @@ Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -208,7 +208,7 @@ Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
   <input type="checkbox" id="m-endocstypesoptional-check"/>
-  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`std::optional&lt;T&gt;`)</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
   <input type="checkbox" id="m-endocstypesgenerics-check"/>
@@ -283,12 +283,13 @@ Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…
             <div class="td-toc">
         <nav id="TableOfContents">
   <ul>
-    <li><a href="#strchar">Byte strings <code>:StrChar</code></a></li>
-    <li><a href="#strchar8">UTF-8/16/32 strings <code>:StrChar8</code>, <code>:StrChar16</code>, <code>:StrChar32</code></a></li>
-    <li><a href="#strwchar">System strings <code>:StrWChar</code></a></li>
-    <li><a href="#tchar">The chosen family <code>:TChar</code> / <code>:StrTChar</code></a></li>
+    <li><a href="#strchar">Byte strings <code>:std::string</code></a></li>
+    <li><a href="#strchar8">UTF-8/16/32 strings <code>:std::u8string</code>, <code>:std::u16string</code>, <code>:std::u32string</code></a></li>
+    <li><a href="#strwchar">System strings <code>:std::wstring</code></a></li>
+    <li><a href="#tchar">The chosen family <code>:TChar</code> / <code>:std::basic_string&lt;TChar&gt;</code></a></li>
     <li><a href="#escapes">Escape sequences</a></li>
     <li><a href="#iterate">String iteration and conversion</a></li>
+    <li><a href="#string-view">Non-owning view <code>std::string_view</code></a></li>
     <li><a href="#format">String formatting</a></li>
   </ul>
 </nav>
@@ -307,6 +308,7 @@ Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/cpp/" data-taxonomy-term="cpp"><span class="taxonomy-label">Cpp</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
@@ -337,16 +339,16 @@ Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">8</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
@@ -395,44 +397,44 @@ Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…
 	<tbody>
 			<tr>
 					<td><code>:Char</code></td>
-					<td><code>:StrChar</code></td>
-					<td><code>char</code> / <code>trust::StrChar</code></td>
+					<td><code>:std::string</code></td>
+					<td><code>char</code> / <code>std::string</code></td>
 					<td><code>&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:Char8</code></td>
-					<td><code>:StrChar8</code></td>
-					<td><code>char8_t</code> / <code>trust::StrChar8</code></td>
+					<td><code>:std::u8string</code></td>
+					<td><code>char8_t</code> / <code>std::u8string</code></td>
 					<td><code>u8&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:Char16</code></td>
-					<td><code>:StrChar16</code></td>
-					<td><code>char16_t</code> / <code>trust::StrChar16</code></td>
+					<td><code>:std::u16string</code></td>
+					<td><code>char16_t</code> / <code>std::u16string</code></td>
 					<td><code>u&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:Char32</code></td>
-					<td><code>:StrChar32</code></td>
-					<td><code>char32_t</code> / <code>trust::StrChar32</code></td>
+					<td><code>:std::u32string</code></td>
+					<td><code>char32_t</code> / <code>std::u32string</code></td>
 					<td><code>U&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:WChar</code></td>
-					<td><code>:StrWChar</code></td>
-					<td><code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>:std::wstring</code></td>
+					<td><code>wchar_t</code> / <code>std::wstring</code></td>
 					<td><code>L&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:TChar</code></td>
-					<td><code>:StrTChar</code></td>
+					<td><code>:std::basic_string&lt;TChar&gt;</code></td>
 					<td>chosen by the program</td>
 					<td><code>'…'</code></td>
 			</tr>
 			<tr>
 					<td><code>:SysChar</code> (alias <code>:WChar</code>)</td>
-					<td><code>:StrSysChar</code> (alias <code>:StrWChar</code>)</td>
-					<td>system <code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>:std::wstring</code></td>
+					<td>system <code>wchar_t</code> / <code>std::wstring</code></td>
 					<td><code>L&quot;…&quot;</code></td>
 			</tr>
 	</tbody>
@@ -440,71 +442,86 @@ Element String C&#43;&#43; Literal :Char :StrChar char / trust::StrChar &#34;…
 <p><strong>A single literal in a character position.</strong> A string literal containing exactly <strong>one</strong> element
 of its family, in a use position where a character element is expected (<code>:Char</code>, <code>:Char8</code>, <code>:Char16</code>,
 <code>:Char32</code>, <code>:WChar</code>, <code>:TChar</code>), is implicitly converted to that character (an analogue of <code>'c'</code> in C/C++).
-In other positions the literal remains a string (<code>&quot;x&quot;</code> — <code>:StrChar</code>, <code>'x'</code> — <code>:StrTChar</code>).
+In other positions the literal remains a string (<code>&quot;x&quot;</code> — <code>:std::string</code>, <code>'x'</code> — <code>:std::basic_string&lt;TChar&gt;</code>).
 A multibyte narrow literal (<code>&quot;ё&quot;</code> — two UTF-8 bytes) is NOT a single <code>:Char</code>.
 For the wide families <code>u&quot;ё&quot;</code>/<code>U&quot;ё&quot;</code>/<code>L&quot;ё&quot;</code> are one element.</p>
 <p>A character is <strong>not a number</strong>: arithmetic over <code>:Char</code>/<code>:Char16</code>/… is forbidden; conversion to a number is explicit only
 (<code>:Int32(ch)</code>, <code>:UInt32(ch)</code>), conversion of a string to a C string — via <code>c_str()</code>/<code>data()</code>. A string is not
 arithmetic, but it has <strong>built-in operators</strong>: <code>+</code> / <code>+=</code> — concatenation (operands of one family),
 <code>*</code> / <code>*=</code> — string repetition a given number of times.</p>
-<h2 id="strchar">Byte strings <code>:StrChar</code><a class="td-heading-self-link" href="#strchar" aria-label="Heading self-link"></a></h2><p>The single element of a byte string is <code>:Char</code> (C++ <code>char</code>, an eight-bit <strong>signed</strong> character,
+<h2 id="strchar">Byte strings <code>:std::string</code><a class="td-heading-self-link" href="#strchar" aria-label="Heading self-link"></a></h2><p>The single element of a byte string is <code>:Char</code> (C++ <code>char</code>, an eight-bit <strong>signed</strong> character,
 <code>-128..127</code>). The string size is returned in bytes, and index access addresses the element
 of the sequence. Since the data is interpreted as a sequence of UTF-8 characters, care is needed
 when changing individual bytes.</p>
 <ul>
 <li>
-<p><strong>Conversion to native <code>std::string</code>/<code>std::filesystem::path</code>.</strong> Type import is not transitive:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\filesystem(); \\stdcpp\string();
-s : StrChar := &#34;some/path&#34;;
-ss : std::string := :std::string(s);
-p := std::filesystem::path(ss);
+<p><strong>The <code>std::string</code> type is C++ <code>std::string</code> (full C++ ABI).</strong> A single template
+<code>std::basic_string&lt;CharT, Traits, Alloc&gt;</code> and its specializations <code>std::string</code>/<code>std::wstring</code>/…; no conversion
+to a C++ class is required. The implementation (methods, <code>&lt;string&gt;</code> include) comes from an explicit module load
+of <code>\\std();</code> (or <code>\\stdcpp\string()</code>); import is not transitive:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();                       # or \\stdcpp\string();
+s : std::string := &#34;some/path&#34;;
+p := std::filesystem::path(s);
 </code></pre></li>
 <li>
-<p><strong>Comparisons and appending with a literal on <code>std::string</code>.</strong> For the imported <code>std::string</code>
-(<code>\\stdcpp\string();</code>) the operations <code>==</code>/<code>!=</code>/<code>&lt;</code>/<code>&gt;</code>/<code>&lt;=</code>/<code>&gt;=</code> and <code>+=</code> with a string literal/<code>StrChar</code>
-are supported by explicit overloads (<code>s == &quot;&quot;</code>, <code>s != &quot;&quot;</code>, <code>s += &quot;x&quot;</code>); concatenation <code>+</code> — with <code>std::string</code>
-(<code>s + :std::string(&quot;x&quot;)</code>) or with the method <code>s.append(&quot;x&quot;)</code>; there is no global implicit conversion between string families —
-conversion <code>StrChar</code> ↔ <code>std::string</code> is still explicit (<code>:std::string(s)</code>).</p>
+<p><strong><code>std::string</code> operations.</strong> Comparisons <code>==</code>/<code>!=</code>/<code>&lt;</code>/<code>&gt;</code>/<code>&lt;=</code>/<code>&gt;=</code>, concatenation <code>+</code>/<code>+=</code> and repetition
+<code>*</code>/<code>*=</code> are built-in operators of the family; <code>+</code> with a literal of the same family works directly.
+Cross-family conversion (e.g. <code>std::string</code> ↔ <code>std::u16string</code>) is not implicit — use an explicit family
+method (<code>toNarrow()</code>/<code>toWide()</code>/<code>toUtf16()</code>, etc.).</p>
+</li>
+<li>
+<p><strong>Buffer pointer: <code>data^()</code> and <code>data()</code>.</strong> The const form <code>data^()</code> returns <code>const CharT*</code>, the non-const
+<code>data()</code> (C++17) returns <code>CharT*</code>; both are <code>@[dependent@]</code> views (while the pointer is alive the string
+cannot be changed). The <code>data^()</code>/<code>data()</code> pair is not a source mutation; a mutating call without a const
+counterpart (<code>push_back</code>, <code>append</code>) is a mutation. <code>std::char_traits</code>/<code>std::allocator</code> mirror the C++
+interface (static <code>char_traits</code> methods, <code>allocate</code>/<code>deallocate</code>).</p>
 </li>
 </ul>
-<h2 id="strchar8">UTF-8/16/32 strings <code>:StrChar8</code>, <code>:StrChar16</code>, <code>:StrChar32</code><a class="td-heading-self-link" href="#strchar8" aria-label="Heading self-link"></a></h2><p><code>:StrChar8</code> is a string of <code>:Char8</code> elements (<code>char8_t</code>, <code>std::u8string</code>), <code>:StrChar16</code> — <code>:Char16</code>
-(<code>char16_t</code>, <code>std::u16string</code>), <code>:StrChar32</code> — <code>:Char32</code> (<code>char32_t</code>, <code>std::u32string</code>). Literals —
+<h2 id="strchar8">UTF-8/16/32 strings <code>:std::u8string</code>, <code>:std::u16string</code>, <code>:std::u32string</code><a class="td-heading-self-link" href="#strchar8" aria-label="Heading self-link"></a></h2><p><code>:std::u8string</code> is a string of <code>:Char8</code> elements (<code>char8_t</code>, <code>std::u8string</code>), <code>:std::u16string</code> — <code>:Char16</code>
+(<code>char16_t</code>, <code>std::u16string</code>), <code>:std::u32string</code> — <code>:Char32</code> (<code>char32_t</code>, <code>std::u32string</code>). Literals —
 <code>u8&quot;…&quot;</code>, <code>u&quot;…&quot;</code>, <code>U&quot;…&quot;</code> (raw variants — with the same prefix: <code>u8R&quot;…&quot;</code>, <code>uR&quot;…&quot;</code>, <code>UR&quot;…&quot;</code>). These are separate
-families: mixing <code>:StrChar</code> and <code>:StrChar16</code> without an explicit conversion is a type error. The rule applies
+families: mixing <code>:std::string</code> and <code>:std::u16string</code> without an explicit conversion is a type error. The rule applies
 in any value position, including call arguments (including native functions and methods) and collection literal
 elements: a cross-family argument/element is an explicit compiler diagnostic, not a C++ error or an implicit
 variant. Heterogeneity of different GROUPS (number + string) — a closed variant (T2).</p>
-<h2 id="strwchar">System strings <code>:StrWChar</code><a class="td-heading-self-link" href="#strwchar" aria-label="Heading self-link"></a></h2><p>The single element of a system string is <code>:WChar</code> (C++ <code>wchar_t</code>), and the size is returned in wide characters.
-The size of <code>wchar_t</code> depends on the operating system: on Windows one <code>:StrWChar</code> character takes 2 bytes,
+<h2 id="strwchar">System strings <code>:std::wstring</code><a class="td-heading-self-link" href="#strwchar" aria-label="Heading self-link"></a></h2><p>The single element of a system string is <code>:WChar</code> (C++ <code>wchar_t</code>), and the size is returned in wide characters.
+The size of <code>wchar_t</code> depends on the operating system: on Windows one <code>:std::wstring</code> character takes 2 bytes,
 on Linux — 4. The main purpose of system strings is simplifying work in a text terminal: one character
 always corresponds to one cell without converting UTF-8 code points. Literal — <code>L&quot;…&quot;</code> (raw —
-<code>LR&quot;…&quot;</code>); <code>:SysChar</code>/<code>:StrSysChar</code> are system aliases of <code>:WChar</code>/<code>:StrWChar</code>.</p>
-<h2 id="tchar">The chosen family <code>:TChar</code> / <code>:StrTChar</code><a class="td-heading-self-link" href="#tchar" aria-label="Heading self-link"></a></h2><p><code>:TChar</code>/<code>:StrTChar</code> are predefined built-in types <strong>without a built-in implementation</strong>: the C++ projection
+<code>LR&quot;…&quot;</code>); <code>:SysChar</code> is a system alias of <code>:WChar</code> (the string is <code>std::wstring</code>).</p>
+<h2 id="tchar">The chosen family <code>:TChar</code> / <code>:std::basic_string&lt;TChar&gt;</code><a class="td-heading-self-link" href="#tchar" aria-label="Heading self-link"></a></h2><p><code>:TChar</code>/<code>:std::basic_string&lt;TChar&gt;</code> are predefined built-in types <strong>without a built-in implementation</strong>: the C++ projection
 (<code>wchar_t</code>/<code>char16_t</code>/<code>char32_t</code> and <code>std::wstring</code>/<code>std::u16string</code>/<code>std::u32string</code>) is chosen by the <strong>program
-code</strong> with one provider module (<code>\builtin\str_tchar_wchar()</code>, <code>\builtin\str_tchar_u16()</code>,
-<code>\builtin\str_tchar_u32()</code>), which is NOT auto-loaded by <code>\std()</code>. The literal <code>'…'</code> has type <code>:StrTChar</code>,
+code</strong> with one provider module (<code>\\builtin\str_tchar_wchar()</code>, <code>\\builtin\str_tchar_u16()</code>,
+<code>\\builtin\str_tchar_u32()</code>), which is NOT auto-loaded by <code>\\std()</code>. The literal <code>'…'</code> has type <code>:std::basic_string&lt;TChar&gt;</code>,
 and the prefix of its C++ literal is determined by the chosen <code>:TChar</code>: <code>wchar_t→L</code>, <code>char16_t→u</code>, <code>char32_t→U</code>.
-Without an implementation <code>:TChar</code>/<code>:StrTChar</code>/<code>'…'</code> give the regular error &ldquo;implementation of built-in type … is not
+Without an implementation <code>:TChar</code>/<code>:std::basic_string&lt;TChar&gt;</code>/<code>'…'</code> give the regular error &ldquo;implementation of built-in type … is not
 defined&rdquo;; a second implementation — <code>-Wbuiltin-override</code>. There are no external build options: the choice is set by code only.</p>
 <h2 id="escapes">Escape sequences<a class="td-heading-self-link" href="#escapes" aria-label="Heading self-link"></a></h2><p>String literals support the full C++ set of escape sequences:
 <code>\a \b \f \n \r \t \v \\ \' \&quot; \?</code>, octal <code>\0</code>…<code>\377</code> (up to 3 digits), hexadecimal <code>\xHH…</code>
 (greedy — consume the maximum number of hex digits), <code>\uHHHH</code>/<code>\UHHHHHHHH</code> (Unicode code point) and a line
 continuation <code>\</code> + newline. An incorrect/unknown escape is a compilation error with a location. <code>\xNN</code> sets
-a raw byte without UTF-8 validation; NUL (<code>\0</code>/<code>\x00</code>) is <strong>preserved</strong> in <code>:StrChar</code> (the string stores its length):
+a raw byte without UTF-8 validation; NUL (<code>\0</code>/<code>\x00</code>) is <strong>preserved</strong> in <code>:std::string</code> (the string stores its length):
 <code>&quot;\x00&quot;.size == 1</code>, <code>&quot;x\x00y&quot;.size == 3</code>.</p>
-<h2 id="iterate">String iteration and conversion<a class="td-heading-self-link" href="#iterate" aria-label="Heading self-link"></a></h2><p>A string cursor is the standard library view iterator <code>IterRandomAccess&lt;Elem&gt;</code> marked <code>@[dependent@]</code>
+<h2 id="iterate">String iteration and conversion<a class="td-heading-self-link" href="#iterate" aria-label="Heading self-link"></a></h2><p>A string cursor is the single iterator template <code>Iterator&lt;:Elem&gt;</code> (random-access, forward direction)
+marked <code>@[dependent@]</code>
 (see <a href="containers/">Collection iteration</a>). The <code>chars()</code> method is read-only (const): it returns a cursor over
 the <strong>elements of the family</strong> (code units), built from the string <code>begin/end</code>; while the cursor is alive the string
-must not be modified. For <code>:StrChar</code> the element is a byte, for <code>:StrChar16</code> — a UTF-16 code unit (not a Unicode scalar);
+must not be modified. For <code>:std::string</code> the element is a byte, for <code>:std::u16string</code> — a UTF-16 code unit (not a Unicode scalar);
 iteration over Unicode characters is done after conversion (<code>toNarrow()</code>/<code>toUtf32()</code>, etc.).</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;hello&#34;;
-it : IterRandomAccess&lt;Char&gt; := s.chars();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : std::string := &#34;hello&#34;;
+it : Iterator&lt;:Char&gt; := s.chars();
 while( it ) { ch := *it; ++it; };
-w : StrWChar := s.toWide();
-back : StrChar := w.toNarrow();
-u : StrChar16 := u&#34;hello&#34;;
-narrow : StrChar := u.toNarrow();
-</code></pre><h2 id="format">String formatting<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>Strings can be used as a <strong>data format template</strong>.
+w : std::wstring := s.toWide();
+back : std::string := w.toNarrow();
+u : std::u16string := u&#34;hello&#34;;
+narrow : std::string := u.toNarrow();
+</code></pre><h2 id="string-view">Non-owning view <code>std::string_view</code><a class="td-heading-self-link" href="#string-view" aria-label="Heading self-link"></a></h2><p>The non-owning string representation is the standard C++ class <code>std::string_view</code> (template <code>std::basic_string_view&lt;CharT, Traits&gt;</code>
+and aliases <code>string_view</code>/<code>wstring_view</code>/<code>u16string_view</code>/<code>u32string_view</code>/<code>u8string_view</code>; module
+<code>\\stdcpp\string_view()</code>, loaded by the umbrella <code>\\std()</code>; requires C++17). There are no TrustLang string-view wrappers.
+The class is marked <code>@[dependent@]</code> and automatically gains the <code>static_view</code> capability: a literal assigned to <code>std::string_view</code>
+is not copied, and a view over a <code>std::string</code> is built explicitly with <code>:std::string_view(s)</code> without copying the buffer.
+The byte-oriented non-owning view is <code>std::span&lt;const UInt8&gt;</code> (TrustLang spelling <code>std::span&lt;:UInt8^&gt;</code>, element second name <code>:Byte</code>; C++20, C++ ABI <code>std::span&lt;const uint8_t&gt;</code>): <code>size/size_bytes/empty/data/[]/front/back/first/last/subspan</code>; helpers <code>byteSpanOf</code>/<code>stringFromBytes</code>/<code>spanFind</code>. <code>Byte → string</code> conversion is explicit (<code>stringFromBytes</code>, strict UTF-8 codec).</p>
+<h2 id="format">String formatting<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>Strings can be used as a <strong>data format template</strong>.
 Formatting is possible in two ways:</p>
 <ul>
 <li><strong><code>printf</code> style.</strong> The style is set by the <strong>explicit</strong> attribute <code>@[format(&quot;printf&quot;, [string_index], [first_to_check])@]</code>

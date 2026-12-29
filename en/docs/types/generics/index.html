@@ -32,7 +32,7 @@ Generic functionsA function with type parameters (&lt;T&gt;, &lt;T,U&gt;) infers
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
+		<meta property="article:modified_time" content="2026-12-28T16:30:38+03:00">
 		<meta property="article:tag" content="Syntax">
 		<meta property="article:tag" content="Generics">
 
@@ -40,8 +40,8 @@ Generic functionsA function with type parameters (&lt;T&gt;, &lt;T,U&gt;) infers
 	<meta itemprop="description" content="In TrustLang templates are implemented through type parameters and their substitution into declarations of functions, classes and native templates. The syntax is very similar to C&#43;&#43; template syntax. Moreover, C&#43;&#43; templates can also be TrustLang objects when they are imported.
 This is type-level metaprogramming. Macros are a syntactic extension: they expand before the AST and the type system, do not see data types and do not replace generic programming.
 Generic functionsA function with type parameters (&lt;T&gt;, &lt;T,U&gt;) infers them from argument types at the call site. In C&#43;&#43; the function is generated as template &lt;typename T&gt;, and the call is instantiated with explicit type arguments:">
-	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
-	<meta itemprop="wordCount" content="933">
+	<meta itemprop="dateModified" content="2026-12-28T16:30:38+03:00">
+	<meta itemprop="wordCount" content="926">
 	<meta itemprop="keywords" content="Syntax,Generics">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Generic programming">
@@ -98,7 +98,7 @@ Generic functionsA function with type parameters (&lt;T&gt;, &lt;T,U&gt;) infers
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -122,7 +122,7 @@ Generic functionsA function with type parameters (&lt;T&gt;, &lt;T,U&gt;) infers
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -213,7 +213,7 @@ Generic functionsA function with type parameters (&lt;T&gt;, &lt;T,U&gt;) infers
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
   <input type="checkbox" id="m-endocstypesoptional-check"/>
-  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`std::optional&lt;T&gt;`)</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-endocstypesgenerics-li">
   <input type="checkbox" id="m-endocstypesgenerics-check" checked/>
@@ -322,6 +322,7 @@ Generic functionsA function with type parameters (&lt;T&gt;, &lt;T,U&gt;) infers
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/cpp/" data-taxonomy-term="cpp"><span class="taxonomy-label">Cpp</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
@@ -352,16 +353,16 @@ Generic functionsA function with type parameters (&lt;T&gt;, &lt;T,U&gt;) infers
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">8</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
@@ -413,37 +414,40 @@ v0 : Any := 5;
 v  : Any := id(v0);       # T := Any   -&gt; id&lt;trust::Any&gt;(v0)  (:Any — a concrete type)
 </code></pre><p>In the <strong>body</strong> of a function a type parameter with a class bound (<code>&lt;T:Base&gt;</code>) accepts types only for the <a href="/en/docs/types/constraints/">given bound</a>:
 fields, methods, <code>[]</code> and declared operators are looked up from the instantiated type.</p>
-<h2 id="native-template">Native templates<a class="td-heading-self-link" href="#native-template" aria-label="Heading self-link"></a></h2><p>A native C++ template type is declared with a prefix of type parameters and used with a native C++ name.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;vector&#34;)
-&lt;T&gt; vector ::- %std::vector { };    # imports the template vector&lt;T&gt; with the C++ name std::vector
+<h2 id="native-template">Native templates<a class="td-heading-self-link" href="#native-template" aria-label="Heading self-link"></a></h2><p>A canonical C++ template type is available through its header module and used with its C++ name:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\vector();
 
-v := :vector&lt;Int32&gt;(1, 2, 3);
+v := :std::vector&lt;Int32&gt;(1, 2, 3);
 # → #include &lt;vector&gt;
 # → std::vector&lt;int32_t&gt; v = std::vector&lt;int32_t&gt;(1, 2, 3);
 </code></pre><p>The C++ header is included on template use, only when the type is actually used.</p>
 <h3 id="type-template">Type template<a class="td-heading-self-link" href="#type-template" aria-label="Heading self-link"></a></h3><p>The <code>::=</code> operator creates a NEW type (a typed template):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">copy ::= :vector&lt;Int32&gt;;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">copy ::= :std::vector&lt;Int32&gt;;
 x:copy := [1, 2, 3,];
 # → using copy = trust::Nominal&lt;struct copy_tag, std::vector&lt;int32_t&gt;&gt;;
-</code></pre><h2 id="native-template-class">Native template classes (forward declaration)<a class="td-heading-self-link" href="#native-template-class" aria-label="Heading self-link"></a></h2><p>Import of a native C++ template with a member interface is declared as an alias via <code>::-</code> with an <strong>explicit implementation</strong>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;utility&#34;)
-&lt;T1,T2&gt; Pair ::- %std::pair&lt;T1,T2&gt; {   # trust template Pair ↔ std::pair
-    .first: T1 := ...;                 # field Pair&lt;A,B&gt;.first
-    .second: T2 := ...;                # field Pair&lt;A,B&gt;.second
-};
+</code></pre><h2 id="native-template-class">Native template classes (forward declaration)<a class="td-heading-self-link" href="#native-template-class" aria-label="Heading self-link"></a></h2><p>Interfaces of native C++ templates with members are declared as an alias via <code>::-</code> with an <strong>explicit implementation</strong>;
+for standard templates they are already provided by <code>\\stdcpp\...</code> modules:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\utility();
+\\stdcpp\string();
 
-p: Pair&lt;Int32, StrChar&gt; := ...;
+p : std::pair&lt;:Int32, :std::string&gt; := :std::pair&lt;:Int32, :std::string&gt;(1, &#34;x&#34;);
 # → #include &lt;utility&gt;
-# → std::pair&lt;int32_t, std::string&gt;  p = ...
+# → std::pair&lt;int32_t, std::string&gt;  p = ...;
+# p.first / p.second — fields
+</code></pre><p>A custom native template is declared in the same form:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;my_box.h&#34;)
+&lt;T&gt; my_box ::- %my::Box&lt;T&gt; {
+    .value: T := ...;
+};
 </code></pre><p>More — <a href="/en/docs/types/native/">Native types</a>.</p>
 <h3 id="stdcpp">Importing standard library templates<a class="td-heading-self-link" href="#stdcpp" aria-label="Heading self-link"></a></h3><p>Ready-made interfaces of native STL templates are available as modules <code>\\stdcpp\&lt;header&gt;();</code> repeating C++ headers:
 <code>\\stdcpp\vector();</code> → <code>std::vector&lt;T&gt;</code>, <code>\\stdcpp\map();</code> → <code>std::map&lt;K,V&gt;</code>, etc.
 A standard library name is used as an ordinary native template name:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
 \\stdcpp\vector();
 \\stdcpp\utility();
 
-v : std::vector&lt;Int32&gt; := [1, 2, 3,];            # → std::vector&lt;int32_t, std::allocator&lt;int32_t&gt;&gt;
+v : :std::vector&lt;Int32&gt; := [1, 2, 3,];            # → std::vector&lt;int32_t, std::allocator&lt;int32_t&gt;&gt;
 p : std::pair&lt;:Int32,:Int32&gt; := pair(3:Int32, 4:Int32);  # → std::pair&lt;int32_t, int32_t&gt;
 # p.first / p.second — fields
 </code></pre><h2 id="class-template">User-defined template classes<a class="td-heading-self-link" href="#class-template" aria-label="Heading self-link"></a></h2><p>A user class can be made templated: type parameters are given to the left of the declaration
@@ -471,14 +475,14 @@ The POD check is generated for a <strong>concrete instantiation</strong>:</p>
 </span></span><span style="display:flex;"><span>              <span style="color:#4e9a06">&#34;trust: Struct &#39;Point&#39; must be POD&#34;</span><span style="color:#000;font-weight:bold">);</span>
 </span></span></code></pre></div><h3 id="class-template-ctor">Template class constructor<a class="td-heading-self-link" href="#class-template-ctor" aria-label="Heading self-link"></a></h3><p>A constructor is written with the short form <code>Box(args)</code> — the C++ name of the instantiation is taken from the target
 type of the context (variable annotation/the LHS type of an assignment), so an empty list works too. Or with the explicit
-form <code>:Box&lt;Int32&gt;(args)</code> (similarly to <code>:vector&lt;Int32&gt;(...)</code> for native templates):</p>
+form <code>:Box&lt;Int32&gt;(args)</code> (similarly to <code>:std::vector&lt;Int32&gt;(...)</code> for native templates):</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">b : Box&lt;Int32&gt; := Box();          # → Box&lt;int32_t&gt; b = Box&lt;int32_t&gt;();
 b  = Box(7);                      # → b = Box&lt;int32_t&gt;(7);
 c : Box&lt;Int32&gt; := :Box&lt;Int32&gt;(5); # → Box&lt;int32_t&gt; c = Box&lt;int32_t&gt;(5);
 
-v := :vector&lt;Int32&gt;(1, 2, 3);     # → std::vector&lt;int32_t&gt; v = std::vector&lt;int32_t&gt;(1, 2, 3);
+v := :std::vector&lt;Int32&gt;(1, 2, 3);     # → std::vector&lt;int32_t&gt; v = std::vector&lt;int32_t&gt;(1, 2, 3);
 </code></pre><p>The type is always given with the <code>:</code> sigil, including a multi-parameter native template and its
-constructor: <code>std::map&lt;:StrChar,:Int32&gt;</code> in an annotation, <code>:std::map&lt;:StrChar,:Int32&gt;</code> in a value position.
+constructor: <code>std::map&lt;:std::string,:Int32&gt;</code> in an annotation, <code>:std::map&lt;:std::string,:Int32&gt;</code> in a value position.
 The constructor form without a leading <code>:</code> is unsupported by design (indistinguishable from a <code>&lt;</code> comparison).
 Type arguments are written with the sigil (<code>:Int32</code>).</p>
 <p><strong>Template FUNCTION specialisation.</strong> Function specialisation is expressed by overloading: a concrete (non-generic)

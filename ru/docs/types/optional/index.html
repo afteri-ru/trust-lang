@@ -19,35 +19,31 @@
 <link rel="icon" type="image/png" href="/favicons/android-144x144.png" sizes="144x144">
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
-<title>Опциональные значения (`Optional&lt;T&gt;`) | TrustLang</title>
-<meta name="description" content="Optional&lt;T&gt; — значение, которое может отсутствовать. В C&#43;&#43; оно отображается на std::optional&lt;T&gt; (заголовок &lt;optional&gt;).
-Синтаксис объявленияМаркер ? ставится после имени, до :/:=:
-x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пустой optional x? := 5; # тип выводится из инициализатора, затем оборачивается field? : Int32 := _; # optional-поле f(a? : Int32): Int32; # параметр типа std::optional&lt;int32_t&gt; Эквивалентная явная запись — публичный атрибут @[optional@] (как @[const@] для ^):">
+<title>Опциональные значения (`std::optional&lt;T&gt;`) | TrustLang</title>
+<meta name="description" content="std::optional&lt;T&gt; — значение, которое может отсутствовать. В C&#43;&#43; оно отображается на std::optional&lt;T&gt; (заголовок &lt;optional&gt;). Каноническое имя типа — std::optional&lt;T&gt; (доступно после явного импорта \\stdcpp\optional();); Optional/TOptional/optional — вторые имена того же TypeId. Под C&#43;&#43;17&#43; тип — канонический std::optional&lt;T&gt; (полный C&#43;&#43; ABI). Под C&#43;&#43;11/14 std::optional в C&#43;&#43; отсутствует: тот же TypeId связывается с trust-реализацией trust::Optional&lt;T&gt; (companion @stdlib/builtin/optional.hpp), пустое значение — trust::nullopt, ошибка пустого value() — trust::BadOptionalAccess (наследник std::exception).
+Синтаксис объявленияМаркер ? ставится после имени, до :/:=:">
 <meta property="og:url" content="https://trust-lang.net/ru/docs/types/optional/">
 	<meta property="og:site_name" content="TrustLang">
-	<meta property="og:title" content="Опциональные значения (`Optional`)">
-	<meta property="og:description" content="Optional&lt;T&gt; — значение, которое может отсутствовать. В C&#43;&#43; оно отображается на std::optional&lt;T&gt; (заголовок &lt;optional&gt;).
-Синтаксис объявленияМаркер ? ставится после имени, до :/:=:
-x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пустой optional x? := 5; # тип выводится из инициализатора, затем оборачивается field? : Int32 := _; # optional-поле f(a? : Int32): Int32; # параметр типа std::optional&lt;int32_t&gt; Эквивалентная явная запись — публичный атрибут @[optional@] (как @[const@] для ^):">
+	<meta property="og:title" content="Опциональные значения (`std::optional`)">
+	<meta property="og:description" content="std::optional&lt;T&gt; — значение, которое может отсутствовать. В C&#43;&#43; оно отображается на std::optional&lt;T&gt; (заголовок &lt;optional&gt;). Каноническое имя типа — std::optional&lt;T&gt; (доступно после явного импорта \\stdcpp\optional();); Optional/TOptional/optional — вторые имена того же TypeId. Под C&#43;&#43;17&#43; тип — канонический std::optional&lt;T&gt; (полный C&#43;&#43; ABI). Под C&#43;&#43;11/14 std::optional в C&#43;&#43; отсутствует: тот же TypeId связывается с trust-реализацией trust::Optional&lt;T&gt; (companion @stdlib/builtin/optional.hpp), пустое значение — trust::nullopt, ошибка пустого value() — trust::BadOptionalAccess (наследник std::exception).
+Синтаксис объявленияМаркер ? ставится после имени, до :/:=:">
 	<meta property="og:locale" content="ru">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
+		<meta property="article:modified_time" content="2026-12-28T16:30:38+03:00">
 		<meta property="article:tag" content="Types">
 		<meta property="article:tag" content="Optional">
 
-	<meta itemprop="name" content="Опциональные значения (`Optional`)">
-	<meta itemprop="description" content="Optional&lt;T&gt; — значение, которое может отсутствовать. В C&#43;&#43; оно отображается на std::optional&lt;T&gt; (заголовок &lt;optional&gt;).
-Синтаксис объявленияМаркер ? ставится после имени, до :/:=:
-x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пустой optional x? := 5; # тип выводится из инициализатора, затем оборачивается field? : Int32 := _; # optional-поле f(a? : Int32): Int32; # параметр типа std::optional&lt;int32_t&gt; Эквивалентная явная запись — публичный атрибут @[optional@] (как @[const@] для ^):">
-	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
-	<meta itemprop="wordCount" content="559">
+	<meta itemprop="name" content="Опциональные значения (`std::optional`)">
+	<meta itemprop="description" content="std::optional&lt;T&gt; — значение, которое может отсутствовать. В C&#43;&#43; оно отображается на std::optional&lt;T&gt; (заголовок &lt;optional&gt;). Каноническое имя типа — std::optional&lt;T&gt; (доступно после явного импорта \\stdcpp\optional();); Optional/TOptional/optional — вторые имена того же TypeId. Под C&#43;&#43;17&#43; тип — канонический std::optional&lt;T&gt; (полный C&#43;&#43; ABI). Под C&#43;&#43;11/14 std::optional в C&#43;&#43; отсутствует: тот же TypeId связывается с trust-реализацией trust::Optional&lt;T&gt; (companion @stdlib/builtin/optional.hpp), пустое значение — trust::nullopt, ошибка пустого value() — trust::BadOptionalAccess (наследник std::exception).
+Синтаксис объявленияМаркер ? ставится после имени, до :/:=:">
+	<meta itemprop="dateModified" content="2026-12-28T16:30:38+03:00">
+	<meta itemprop="wordCount" content="681">
 	<meta itemprop="keywords" content="Types,Optional">
 	<meta name="twitter:card" content="summary">
-	<meta name="twitter:title" content="Опциональные значения (`Optional`)">
-	<meta name="twitter:description" content="Optional&lt;T&gt; — значение, которое может отсутствовать. В C&#43;&#43; оно отображается на std::optional&lt;T&gt; (заголовок &lt;optional&gt;).
-Синтаксис объявленияМаркер ? ставится после имени, до :/:=:
-x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пустой optional x? := 5; # тип выводится из инициализатора, затем оборачивается field? : Int32 := _; # optional-поле f(a? : Int32): Int32; # параметр типа std::optional&lt;int32_t&gt; Эквивалентная явная запись — публичный атрибут @[optional@] (как @[const@] для ^):">
+	<meta name="twitter:title" content="Опциональные значения (`std::optional`)">
+	<meta name="twitter:description" content="std::optional&lt;T&gt; — значение, которое может отсутствовать. В C&#43;&#43; оно отображается на std::optional&lt;T&gt; (заголовок &lt;optional&gt;). Каноническое имя типа — std::optional&lt;T&gt; (доступно после явного импорта \\stdcpp\optional();); Optional/TOptional/optional — вторые имена того же TypeId. Под C&#43;&#43;17&#43; тип — канонический std::optional&lt;T&gt; (полный C&#43;&#43; ABI). Под C&#43;&#43;11/14 std::optional в C&#43;&#43; отсутствует: тот же TypeId связывается с trust-реализацией trust::Optional&lt;T&gt; (companion @stdlib/builtin/optional.hpp), пустое значение — trust::nullopt, ошибка пустого value() — trust::BadOptionalAccess (наследник std::exception).
+Синтаксис объявленияМаркер ? ставится после имени, до :/:=:">
 <link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
@@ -98,7 +94,7 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пус
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -122,7 +118,7 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пус
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -213,7 +209,7 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пус
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-rudocstypesoptional-li">
   <input type="checkbox" id="m-rudocstypesoptional-check" checked/>
-  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="td-sidebar-nav-active-item">Опциональные значения (`Optional&lt;T&gt;`)</span></a></label>
+  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="td-sidebar-nav-active-item">Опциональные значения (`std::optional&lt;T&gt;`)</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesgenerics-li">
   <input type="checkbox" id="m-rudocstypesgenerics-check"/>
@@ -293,10 +289,11 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пус
         <li><a href="#deferred-inference">Отложенный вывод</a></li>
       </ul>
     </li>
-    <li><a href="#explicit-type">Явный тип <code>Optional&lt;T&gt;</code></a></li>
+    <li><a href="#explicit-type">Явный тип <code>std::optional&lt;T&gt;</code></a></li>
     <li><a href="#arity">Арность и совместимость</a></li>
     <li><a href="#access">Доступ к значению</a></li>
     <li><a href="#references">Ссылки и <code>_</code></a></li>
+    <li><a href="#expected">Ожидаемый результат: <code>std::expected&lt;T, E&gt;</code></a></li>
     <li><a href="#typescript">Отличие от TypeScript</a></li>
   </ul>
 </nav>
@@ -315,6 +312,7 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пус
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/cpp/" data-taxonomy-term="cpp"><span class="taxonomy-label">Cpp</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
@@ -345,16 +343,16 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пус
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">8</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
@@ -375,11 +373,11 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пус
   <li class="breadcrumb-item">
     <a href="/ru/docs/types/">Типы данных</a></li>
   <li class="breadcrumb-item active" aria-current="page">
-    Опциональные значения (`Optional&lt;T&gt;`)</li>
+    Опциональные значения (`std::optional&lt;T&gt;`)</li>
   </ol>
 </nav>
 <div class="td-content">
-	<h1>Опциональные значения (`Optional&lt;T&gt;`)</h1>
+	<h1>Опциональные значения (`std::optional&lt;T&gt;`)</h1>
 	
 	<header class="article-meta">
 		<div class="taxonomy taxonomy-terms-article taxo-tags">
@@ -391,8 +389,12 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # пус
 </div>
 
   </header>
-	<p><code>Optional&lt;T&gt;</code> — значение, которое может отсутствовать. В C++ оно отображается на
-<code>std::optional&lt;T&gt;</code> (заголовок <code>&lt;optional&gt;</code>).</p>
+	<p><code>std::optional&lt;T&gt;</code> — значение, которое может отсутствовать. В C++ оно отображается на
+<code>std::optional&lt;T&gt;</code> (заголовок <code>&lt;optional&gt;</code>). Каноническое имя типа — <code>std::optional&lt;T&gt;</code> (доступно после
+явного импорта <code>\\stdcpp\optional();</code>); <code>Optional</code>/<code>TOptional</code>/<code>optional</code> — вторые имена того же <code>TypeId</code>. Под C++17+ тип — канонический
+<code>std::optional&lt;T&gt;</code> (полный C++ ABI). Под C++11/14 <code>std::optional</code> в C++ отсутствует: тот же <code>TypeId</code>
+связывается с trust-реализацией <code>trust::Optional&lt;T&gt;</code> (companion <code>@stdlib/builtin/optional.hpp</code>), пустое
+значение — <code>trust::nullopt</code>, ошибка пустого <code>value()</code> — <code>trust::BadOptionalAccess</code> (наследник <code>std::exception</code>).</p>
 <h2 id="declaration">Синтаксис объявления<a class="td-heading-self-link" href="#declaration" aria-label="Heading self-link"></a></h2><p>Маркер <code>?</code> ставится <strong>после имени</strong>, до <code>:</code>/<code>:=</code>:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;          # std::optional&lt;int32_t&gt; x = 5;
 x? : Int32 := _;          # пустой optional
@@ -407,57 +409,64 @@ f(@[optional@] a : Int32): Int32; # параметр `a? : Int32`
 тип, функция/класс) — явная ошибка.</p>
 <h3 id="deferred-inference">Отложенный вывод<a class="td-heading-self-link" href="#deferred-inference" aria-label="Heading self-link"></a></h3><p><code>x? := _;</code> — локальная optional-переменная с отложенным выводом внутреннего типа:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? := _;
-x = 5;                    # внутренний тип выведен как тип 5; итог Optional&lt;T&gt;
+x = 5;                    # внутренний тип выведен как тип 5; итог std::optional&lt;T&gt;
 </code></pre><p>Если тип так и не выведен — ошибка «cannot infer type» при выходе из скоупа. На уровне
 модуля <code>x? := _;</code> требует явного типа, как и <code>x := _;</code>.</p>
-<p><code>x? := someOptional;</code> — ошибка: нельзя однозначно понять, нужен <code>Optional&lt;U&gt;</code> или
-<code>Optional&lt;Optional&lt;U&gt;&gt;</code>. Используйте явный тип или <code>x := someOptional;</code>.</p>
-<h2 id="explicit-type">Явный тип <code>Optional&lt;T&gt;</code><a class="td-heading-self-link" href="#explicit-type" aria-label="Heading self-link"></a></h2><p>В type-позициях (возврат, alias, cast, вложенность) используется явный конструктор:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
-n : Optional&lt;Optional&lt;Int32&gt;&gt; := _;   # вложенность только явно
+<p><code>x? := someOptional;</code> — ошибка: нельзя однозначно понять, нужен <code>std::optional&lt;U&gt;</code> или
+<code>std::optional&lt;std::optional&lt;U&gt;&gt;</code>. Используйте явный тип или <code>x := someOptional;</code>.</p>
+<h2 id="explicit-type">Явный тип <code>std::optional&lt;T&gt;</code><a class="td-heading-self-link" href="#explicit-type" aria-label="Heading self-link"></a></h2><p>В type-позициях (возврат, alias, cast, вложенность) используется явный конструктор:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : std::optional&lt;Int32&gt; := 5;
+n : std::optional&lt;std::optional&lt;Int32&gt;&gt; := _;   # вложенность только явно
 </code></pre><p>Никаких <code>??</code>/<code>???</code>: сахар <code>?</code> — ровно один уровень.</p>
 <h2 id="arity">Арность и совместимость<a class="td-heading-self-link" href="#arity" aria-label="Heading self-link"></a></h2><ul>
-<li><code>Optional&lt;T&gt;</code> имеет ровно один типовой аргумент; <code>Optional&lt;T, U&gt;</code> — ошибка.</li>
-<li><code>Optional&lt;T&gt; ← value</code> разрешено, если <code>value</code> совместим с <code>T</code>.</li>
-<li><code>T ← Optional&lt;T&gt;</code> запрещено: нужен явный доступ к значению.</li>
-<li><code>Optional&lt;T&gt; ← Optional&lt;U&gt;</code> разрешено только при <code>T == U</code>.</li>
+<li><code>std::optional&lt;T&gt;</code> имеет ровно один типовой аргумент; <code>std::optional&lt;T, U&gt;</code> — ошибка.</li>
+<li><code>std::optional&lt;T&gt; ← value</code> разрешено, если <code>value</code> совместим с <code>T</code>.</li>
+<li><code>T ← std::optional&lt;T&gt;</code> запрещено: нужен явный доступ к значению.</li>
+<li><code>std::optional&lt;T&gt; ← std::optional&lt;U&gt;</code> разрешено только при <code>T == U</code>.</li>
 </ul>
 <h2 id="access">Доступ к значению<a class="td-heading-self-link" href="#access" aria-label="Heading self-link"></a></h2><p>Значение извлекается <strong>явно</strong>; неявного (flow) сужения и неявного логического использования нет:</p>
 <ul>
 <li><code>*opt</code> — проверенное снятие значения: пусто (<code>_</code>) → исключение (fail-closed, не UB); эквивалент
-<code>opt.value()</code>. Для чтения из константного <code>Optional</code> результат — <code>const T&amp;</code>.</li>
+<code>opt.value()</code>. Для чтения из константного <code>std::optional&lt;T&gt;</code> результат — <code>const T&amp;</code>.</li>
 <li><code>opt.has_value()</code> — проверка наличия (Bool); <code>opt.value()</code> — снятие (пусто → исключение);
-<code>opt.value_or(def)</code> — значение либо замена <code>def</code>.</li>
-<li><code>if (opt)</code> (голый <code>Optional</code> как условие) — <strong>ошибка</strong>: наличие проверяется явно — <code>if (!!opt)</code>,
+<code>opt.value_or(def)</code> — значение либо замена <code>def</code>; <code>opt.reset()</code> — сброс в пустое; <code>opt.swap(other)</code> — обмен.
+Вариадный <code>emplace(Args...)</code> не выражается одним типовым параметром и не объявляется.</li>
+<li><code>if (opt)</code> (голый <code>std::optional&lt;T&gt;</code> как условие) — <strong>ошибка</strong>: наличие проверяется явно — <code>if (!!opt)</code>,
 <code>if (opt.has_value())</code> или <code>if (:Bool(opt))</code> (см. <a href="/ru/docs/operators/flow/">Условия и циклы</a>).</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">o : Optional&lt;Int32&gt; := 5;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">o : std::optional&lt;Int32&gt; := 5;
 if (o.has_value()) {      # или if (!!o)
     v := *o;              # проверенное снятие (пусто было бы исключением)
     @print(&#34;{}\n&#34;, v);    # 5
 };
 </code></pre><h2 id="references">Ссылки и <code>_</code><a class="td-heading-self-link" href="#references" aria-label="Heading self-link"></a></h2><p>Ссылочный вид применяется <strong>до</strong> optional-обёртки:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* x? := 5;              # Optional&lt;shared&lt;T&gt;&gt;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* x? := 5;              # std::optional&lt;shared&lt;T&gt;&gt;
 x? : &amp;*Int32 := 5;       # то же явно
-Optional&lt;&amp;*Int32&gt;        # короткая форма ссылки в типовом аргументе (без атрибута)
+std::optional&lt;&amp;*Int32&gt;        # короткая форма ссылки в типовом аргументе (без атрибута)
 </code></pre><p><code>x = _;</code> для optional-цели означает сброс в пустое значение (<code>std::nullopt</code>).</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;
 x = _;                   # x = std::nullopt
 </code></pre><p><code>_</code> — полноценный none-литерал в контекстных позициях: его допустимость определяется целевым
 типом (инициализация/присваивание/<code>return</code>/аргумент вызова/элемент литерала):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
-x : Optional&lt;Int32&gt; := _;        # std::nullopt
-f(a : Optional&lt;Int32&gt;): Void;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : std::optional&lt;Int32&gt; := 5;
+x : std::optional&lt;Int32&gt; := _;        # std::nullopt
+f(a : std::optional&lt;Int32&gt;): Void;
 f(_);                            # пустой optional аргументом
-h(): Optional&lt;Int32&gt; := { return _; };
-xs : Vector&lt;Optional&lt;Int32&gt;&gt; := [1, _ ,];   # контекстная обёртка элементов литерала
+h(): std::optional&lt;Int32&gt; := { return _; };
+xs : std::vector&lt;std::optional&lt;Int32&gt;&gt; := [1, _ ,];   # контекстная обёртка элементов литерала
 </code></pre><p>Для не-обёрточных целей (например <code>Int32</code>) <code>_</code> — ошибка компиляции с диагностикой о целевом типе.
 То же правило действует для <code>shared</code>/<code>weak</code>/<code>unique</code> (<code>return _;</code> и аргумент <code>_</code> дают пустую
 обёртку, а не <code>return;</code>/невалидный C++).</p>
+<h2 id="expected">Ожидаемый результат: <code>std::expected&lt;T, E&gt;</code><a class="td-heading-self-link" href="#expected" aria-label="Heading self-link"></a></h2><p><code>std::expected&lt;T, E&gt;</code> — значение-или-ошибка (модуль <code>\\stdcpp\expected();</code>). Канонический тип —
+C++23 <code>std::expected&lt;T, E&gt;</code> (полный ABI); под C++11..20 — trust-реализация <code>trust::Expected&lt;T, E&gt;</code>
+(companion <code>@stdlib/builtin/expected.hpp</code>, тот же список методов). Ошибочное состояние создаётся
+через <code>std::unexpected&lt;E&gt;</code> (ошибка доступа — <code>std::bad_expected_access&lt;E&gt;</code>). Методы: <code>has_value()</code>,
+<code>value()</code>, <code>error()</code>, <code>value_or(def)</code>, <code>swap(other)</code>, разыменование <code>*e</code>. Ограничение:
+специализация <code>std::expected&lt;void, E&gt;</code> не моделируется.</p>
 <h2 id="typescript">Отличие от TypeScript<a class="td-heading-self-link" href="#typescript" aria-label="Heading self-link"></a></h2><p>В TypeScript <code>x?: T</code> — это <code>T | undefined</code>, а union-типы уплощаются: отдельного
 <code>Option&lt;Option&lt;T&gt;&gt;</code> нет. В TrustLang целевой тип — <code>std::optional&lt;T&gt;</code>, который <strong>не
-уплощается</strong>. Поэтому вложенность выражается только явным <code>Optional&lt;Optional&lt;T&gt;&gt;</code>, и
-арность <code>Optional</code> всегда равна 1.</p>
+уплощается</strong>. Поэтому вложенность выражается только явным <code>std::optional&lt;std::optional&lt;T&gt;&gt;</code>, и
+арность <code>std::optional&lt;T&gt;</code> всегда равна 1.</p>
 
 	
 </div>

@@ -86,7 +86,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -545,7 +545,7 @@
 </table>
 <p><code>!x</code> — <strong>логическое приведение к <code>Bool()</code></strong>: операнд приводится к логическому значению, затем инвертируется.
 Формы: <code>Bool()</code> — само значение; число/символ — «не ноль» (<code>!0</code> — <code>true</code>, <code>!5</code> — <code>false</code>); строка —
-непустота; <code>Optional</code> — наличие значения; <code>:Any</code> — runtime-проверка; пользовательский тип — объявленная
+непустота; <code>std::optional&lt;T&gt;</code> — наличие значения; <code>:Any</code> — runtime-проверка; пользовательский тип — объявленная
 конверсия <code>Bool: Bool</code> (member, без параметров). Запись <code>!!x</code> даёт само логическое значение (<code>Bool()</code>).</p>
 <p><code>1 &amp;&amp; true</code> — ошибка компиляции: операнды <code>&amp;&amp;</code>/<code>||</code> обязаны быть <code>Bool()</code>.</p>
 <p><strong>Цепочки сравнений:</strong> <code>a &lt; b &lt; c</code> разворачивается в <code>a &lt; b &amp;&amp; b &lt; c</code>, где средний операнд вычисляется <strong>один раз</strong>,
@@ -574,9 +574,9 @@ SMT-верификации контрактов те же операторы т�
 y? : Int32 := _;
 a := x ?? 0;      # 5 (значение x есть)
 b := y ?? 7;      # 7 (y пуст -&gt; значение по умолчанию)
-</code></pre><h2 id="safe-nav">Опциональный доступ к полю<a class="td-heading-self-link" href="#safe-nav" aria-label="Heading self-link"></a></h2><p>Оператор безопасной навигации для поля <code>?.</code> позволяет обращаться к полю <strong>сквозь <code>Optional</code></strong>.
-Если объект пуст (<code>_</code>), результат тоже пуст (<code>Optional&lt;поле&gt;</code>), без разыменования,
-иначе — значение поля, обёрнутое в <code>Optional</code>:</p>
+</code></pre><h2 id="safe-nav">Опциональный доступ к полю<a class="td-heading-self-link" href="#safe-nav" aria-label="Heading self-link"></a></h2><p>Оператор безопасной навигации для поля <code>?.</code> позволяет обращаться к полю <strong>сквозь <code>std::optional&lt;T&gt;</code></strong>.
+Если объект пуст (<code>_</code>), результат тоже пуст (<code>std::optional&lt;поле&gt;</code>), без разыменования,
+иначе — значение поля, обёрнутое в <code>std::optional&lt;T&gt;</code>:</p>
 <p>Объект вычисляется <strong>ровно один раз</strong>; удобно комбинируется с <code>??</code>:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">:Point ::= :Class{ x: Int32 := _; };
 p? : Point := :Point(3);
@@ -617,7 +617,7 @@ else {
 </table>
 <p>Для всех операторов обязательно <strong>завершение <code>;</code></strong>, в том числе после последнего блока <code>};</code>.</p>
 <p><strong>Условие обязано быть логическим значением</strong> либо иметь явную запись с ОБЪЯВЛЕННОЙ конверсией в <code>Bool()</code>.
-<strong><code>Optional</code> не является неявным логическим значением:</strong> голое <code>if (opt)</code> — ошибка компиляции, и проверка наличия значения нужно выполнять ЯВНО — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> или <code>if (:Bool(opt))</code>.</p>
+<strong><code>std::optional&lt;T&gt;</code> не является неявным логическим значением:</strong> голое <code>if (opt)</code> — ошибка компиляции, и проверка наличия значения нужно выполнять ЯВНО — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> или <code>if (:Bool(opt))</code>.</p>
 <p>Для записи циклов используется оператор <code>&lt;-&gt;</code> (в базовой записи) или макросы <code>while</code>/<code>dowhile</code>
 (в DSL). Условие также записывается в квадратных скобках, и в зависимости от взаимного расположения условия и
 тела цикл можно записать с предусловием (<code>while</code>) или с постусловием (<code>do while</code>). Эквивалентные формы:</p>
@@ -748,7 +748,7 @@ match( d ) ~~ {
 вычисляется один раз во временную переменную. При заданном матчере ветки всегда порождаются как
 <code>if/else</code>-цепочка (оператор <code>switch</code> неприменим — шаблон не обязан быть константой).</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">
-func matches_regex(value():StrChar, pattern:StrChar):Bool { ... };
+func matches_regex(value():std::string, pattern:std::string):Bool { ... };
 
 $s := &#34;foobar&#34;;
 match( $s ) @[matcher(&#34;matches_regex&#34;)@] == {
@@ -913,9 +913,10 @@ match( $s ) @[matcher(&#34;matches_regex&#34;)@] == {
 <li><strong>наследование</strong>: <code>catch</code> по базовому типу ловит подтипы, поэтому ветви перехвата упорядочиваются от производного типа к базовому;</li>
 <li><strong>без обёрток</strong>: проброс (<code>throw;</code>) не заворачивает исключение и наружу уходит исходный C++-тип.</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
-MyErr ::= :Error {
+MyErr ::= :std::exception {
     errCode: Int32 := 0;
     MyErr(c: Int32) := { errCode = c; };
 };
@@ -941,14 +942,15 @@ fail(): Int32 := {
 </ul>
 <p>Перехват по базовому типу ловит подтипы (C++-наследование), поэтому ветви идут от производного
 типа к базовому, а <code>catch(_)</code>/<code>catch(...)</code> ставится последним:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     try {
-        throw :Error(&#34;boom&#34;, 7);
-    } catch(e:Error) {
-        @print(&#34;{} ({})\n&#34;, e.message(), e.code());
-    } catch(e:Exception) {
+        throw std::runtime_error(&#34;boom&#34;);
+    } catch(e:std::runtime_error) {
+        @print(&#34;{}\n&#34;, e.what());
+    } catch(e:std::exception) {
         @print(&#34;{}\n&#34;, e.what());
     } catch(_) {
         @print(&#34;other\n&#34;);
@@ -957,10 +959,10 @@ fail(): Int32 := {
     };
     return 0;
 };
-</code></pre><p>В DSL-форме это выглядит привычно: <code>try { ... } catch(e:Error) { ... } catch(_) { ... } else { ... };</code>.</p>
+</code></pre><p>В DSL-форме это выглядит привычно: <code>try { ... } catch(e:std::runtime_error) { ... } catch(_) { ... } else { ... };</code>.</p>
 <h3 id="native-throw">Бросок нативного исключения из TrustLang<a class="td-heading-self-link" href="#native-throw" aria-label="Heading self-link"></a></h3><p><code>throw</code> с нативным типом-исключением порождает обычный C++ <code>throw</code>; оно видно как из TrustLang, так и из внешнего C++-кода:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">
-\std();
+\\std();
 \\stdcpp\stdexcept();
 
 fail(n: Int32): Int32 := {
@@ -972,22 +974,33 @@ fail(n: Int32): Int32 := {
 <h2 id="finally">Блок <code>finally</code><a class="td-heading-self-link" href="#finally" aria-label="Heading self-link"></a></h2><p>После <code>try</code>/<code>catch</code>/<code>else</code> можно указать блок <code>finally</code>, который выполняется <strong>при любом</strong> выходе из
 try-конструкции — нормальном, по <code>return</code>, по <code>throw</code> или по именованному переходу. В базовом синтаксисе
 маркер — <code>--&gt;</code> <strong>после</strong> блока; DSL-форма — <code>finally { ... }</code>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:Error) { B } finally { C };
+<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:std::runtime_error) { B } finally { C };
 try { A } finally { C };
 </code></pre><p>В теле <code>finally</code> запрещены <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code>: RAII-страж не может корректно выполнить
 внешний переход, а исключение из деструктора при активном исключении ведёт к <code>std::terminate</code>.</p>
-<h2 id="safety">Ошибки рантайма, <code>@assert</code>/<code>@verify</code> и <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Проверки безопасности рантайма (переполнение знаковых целых, деление на ноль, границы
-контейнеров, <code>nullptr</code>, истёкшая <code>weak</code>/пустой <code>shared</code>) бросают <code>trust::Error</code> и <strong>ловятся</strong>
-<code>catch(e:Error)</code> (а также <code>catch(:std::runtime_error)</code> / <code>catch(:Exception)</code> / <code>catch(_)</code>):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<h2 id="safety">Ошибки рантайма, <code>@assert</code>/<code>@verify</code> и <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Проверки безопасности рантайма бросают стандартные исключения C++:</p>
+<ul>
+<li>переполнение знаковых целых — <code>std::overflow_error</code>; деление/остаток на ноль — <code>std::domain_error</code>;</li>
+<li>неуспешный динамический/точный каст — <code>std::bad_cast</code>;</li>
+<li>границы контейнеров (<code>v[i]</code>/<code>insert</code>/<code>erase</code>, <code>at</code>) — <code>std::out_of_range</code>;</li>
+<li><code>nullptr</code>, истёкшая <code>weak</code>/пустой <code>shared</code>, <code>to_unique</code> при нескольких владельцах — <code>std::runtime_error</code>;</li>
+<li>сужение вне диапазона (<code>:Char(v)</code>) — <code>std::range_error</code>;</li>
+<li><code>std::optional::value()</code> на пустом — <code>std::bad_optional_access</code>, <code>std::expected::value()</code> на ошибочном —
+<code>std::bad_expected_access&lt;E&gt;</code> (под C++11-fallback — <code>trust::BadOptionalAccess</code>/<code>trust::BadExpectedAccess&lt;E&gt;</code>).</li>
+<li>ошибки форматирования <code>std::format</code> и динамической format-строки — <code>std::format_error</code>
+(printf-стиль — <code>std::runtime_error</code>).
+Все они ловятся <code>catch(:std::exception)</code> / <code>catch(_)</code> (и своей ветвью по типу).</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     v: Int32 := 200;
     try {
-        c: Char := :Char(v);       # сужение вне диапазона -&gt; trust::Error
+        c: Char := :Char(v);       # сужение вне диапазона -&gt; std::range_error
         @print(&#34;unexpected {}\n&#34;, :Int32(c));
-    } catch(e: Error) {
-        @print(&#34;caught: {}\n&#34;, e.message());
+    } catch(e: std::range_error) {
+        @print(&#34;caught: {}\n&#34;, e.what());
     };
     return 0;
 };

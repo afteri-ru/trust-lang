@@ -85,7 +85,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -418,6 +418,16 @@ This is the multi-page printable view of this section.
     
 	
 
+    <li><a href="#pg-d3c2e271c70c6c085228516ab31d9276">TrustLang — safe C&#43;&#43; without rewriting the project</a></li>
+
+
+
+    
+  
+    
+    
+	
+
     <li><a href="#pg-5df2fd36adf1bcccc2029b407f57c343">Getting rid of Segmentation fault errors due to stack overflow in C&#43;&#43;</a></li>
 
 
@@ -536,6 +546,16 @@ This is the multi-page printable view of this section.
   
   
 
+  
+    
+    
+	
+
+    <li><a href="#pg-d468087a969052b91ff21422f705351d">TrustLang v0.7.1</a></li>
+
+
+
+    
   
     
     
@@ -1506,7 +1526,7 @@ which allows storing all values without loss of precision.</p>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">$var_bool</span> :<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">[</span>0, 1, 0, 1,<span style="color:#ce5c00;font-weight:bold">]</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># A tensor of 4 elements. The type Bool is inferred automatically</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">$tensor</span><span style="color:#ce5c00;font-weight:bold">[</span>10,10<span style="color:#ce5c00;font-weight:bold">]</span>:Int :<span style="color:#ce5c00;font-weight:bold">=</span> 1<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># A tensor Int of size 2x2 initialized with 1</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">$scalar</span> :<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000">$tensor</span><span style="color:#ce5c00;font-weight:bold">[</span>5,5<span style="color:#ce5c00;font-weight:bold">]</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Assign to a scalar the value of the specified tensor element</span>
-</span></span></code></pre></div><h3 id="string-data-types">String data types:<a class="td-heading-self-link" href="#string-data-types" aria-label="Heading self-link"></a></h3><p>Two types of strings are supported: StrWide — character (wide) and StrChar — byte. The difference between them lies in the type of the single element.
+</span></span></code></pre></div><h3 id="string-data-types">String data types:<a class="td-heading-self-link" href="#string-data-types" aria-label="Heading self-link"></a></h3><p>Two types of strings are supported: StrWide — character (wide) and std::string — byte. The difference between them lies in the type of the single element.
 For character strings the single element is the wide character wchar_t, and for a byte string the single element is one byte (more precisely char, i.e. a signed byte).
 Character string literals in the source text are written in single quotes <code>'…'</code>, and byte strings in double quotes <code>&quot;…&quot;</code>.</p>
 <p>The number of elements of a character string is returned in wide characters, and the size of a byte string in bytes, therefore access to a string element by index occurs respectively either to a character or to a byte.</p>
@@ -4104,6 +4124,203 @@ while( true ) {
   
 
 <div class="td-content" style="">
+    <h1 id="pg-d3c2e271c70c6c085228516ab31d9276">TrustLang — safe C&#43;&#43; without rewriting the project</h1>
+	
+	<div class="td-byline mb-4">
+		
+        
+		<time datetime="2026-12-29" class="text-body-secondary">Tuesday, December 29, 2026</time>
+        
+	</div>
+	<p>TrustLang is a high-level language that transpiles to C++. It does not try to replace C++ and its ecosystem; it fits into it: existing C++ classes, templates and libraries stay in place and can be used inside TrustLang, but now with additional static checks, safe memory management and a convenient syntax.</p>
+<h3 id="why-you-cannot-simply-improve-c">Why you cannot simply &ldquo;improve C++&rdquo;<a class="td-heading-self-link" href="#why-you-cannot-simply-improve-c" aria-label="Heading self-link"></a></h3><p>C++ is a mature language with a rich history and virtually unlimited capabilities: direct control over memory and object lifetimes, an established ABI, templates, RAII, move semantics and billions of lines of code written over decades. The problem with C++ is not in its capabilities or shortcomings, but <a href="/en/blog/comparison/code-safety-economy/">in ordinary economics</a>.</p>
+<p>Any attempt to add safety &ldquo;inside&rdquo; C++ runs into <a href="/en/blog/comparison/cpp-evolution/">backward compatibility</a>. Tightening the rules — banning undefined behaviour, making mandatory the memory-management checks that existing code relies on — will inevitably break thousands of libraries that depend on the current behaviour of the language.</p>
+<p>Therefore, only things that conflict with almost nothing and affect almost nothing get into new C++ standards quickly. Safety proposals, meanwhile, are discussed for years, and an attempt to introduce a new strict model &ldquo;in parallel&rdquo; with the old one not only fails to solve the problem of the code already written, but also further increases the complexity of the language. As a result, C++ is bound by its own principles, and its foundation cannot be changed without breaking backward compatibility.</p>
+<p>So I decided to take a different path: not to &ldquo;improve C++&rdquo;, but to make a new language that is fully compatible with C++. So that one can use the advantages of C++ — its types, ABI, libraries and build tools — without its shortcomings.</p>
+<p>And since it is a new language, strict rules can be set right away without breaking existing code. Full compatibility with C++ and its tools also allows a project to be ported gradually: one translation unit, one class or even <strong>one class method</strong> at a time, keeping the old C++ headers, the existing build tools and the associated legacy code.</p>
+<p>This is the idea TrustLang is built on: transpilation to C++ is chosen not as a technical detail, but as a way to preserve compatibility with the existing ecosystem while gaining static memory checking, controlled run-time errors instead of UB, a modern type system and a convenient syntax.</p>
+<p>Below are the main capabilities, based on the documented facts and the repository examples.</p>
+<h3 id="cc-is-part-of-the-language-not-an-external-ffi">C/C++ is part of the language, not an external FFI<a class="td-heading-self-link" href="#cc-is-part-of-the-language-not-an-external-ffi" aria-label="Heading self-link"></a></h3><p>Full compatibility with the C/C++ ABI and the ability to use existing C++ work are the main difference between TrustLang and other safe languages. In essence, this is the same path C++ itself took (having started as &ldquo;C with classes&rdquo;): TrustLang allows existing C++ code to be imported and used on equal terms with an implementation in TrustLang.</p>
+<p>A simple example of using C/C++ functions and embedding C++ code:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">#!trustc --run
+\\std();
+
+@[ format(&#34;printf&#34;, 1, 2) @]
+printf(fmt:@[ reftype(ptr) @] Char^, ...):Int32 := %printf ...;
+
+$hello := &#34;Hello world!&#34;;
+
+printf(&#34;%s (size %d)\n&#34;, $hello.c_str(), {% $hello.size() %});
+</code></pre><p>The native C++ name starts with <code>%</code>, a C++ code fragment is written in curly braces with percent signs <code>{% ... %}</code>, and attributes use the <code>@[ ... @]</code> form. The <code>#!trustc --run</code> shebang lets you run the program like an ordinary script: on the first run C++ code is generated and the compiler and linker are invoked, after which a repeated run happens without delay. There is no interpreter — the program is compiled into an executable binary.</p>
+<p>For the standard library there are ready-made modules: <code>\\stdcpp\string();</code>, <code>\\stdcpp\vector();</code>, <code>\\stdcpp\map();</code> and others — with the regular C++ ABI (that is, <code>std::string</code> in TrustLang and in C++ is one and the same type).</p>
+<p>An example of extending existing C++ classes. A new method is added, or <strong>replaces</strong> an existing one, <strong>without changing the definition of the C++ class itself</strong>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\string();
+
+std::basic_string:: {
+    # New method returns the string wrapped in quotes
+    quoted(s: std::string, quote: std::string = &#34;\&#34;&#34;): std::string := { return quote + s + quote; };
+
+    @[supersede@] # Replaces an existing method
+    empty(s: std::string): Bool := { return false; };
+};
+
+@[export(&#34;Legacy::echo&#34;)@] # Second name for the C++ ABI
+legacyEcho(s: std::string): std::string := { return s; };
+</code></pre><p>Private class members are unavailable to the extension, and the C++ class and its ABI do not change. This way a large C++ class can be ported <strong>method by method</strong>, immediately making use of all the capabilities that C++ lacks, including named arguments:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\string();
+
+s : std::string := &#34;trust&#34;;
+part : std::string := s.substr(.len = 2, .pos = 1);   # &#34;ru&#34;; C++: (s).substr(1, 2)
+</code></pre><p>For generating interface <code>.src</code> modules from C++ headers, the distribution includes the <code>trust-import</code> utility.</p>
+<p>The compiler, linker, debugger and build system stay the same as before. Migration can proceed one module, class or method at a time, and the build can be mixed — using both languages — but with extended capabilities for safe development.</p>
+<h3 id="safe-memory-without-a-garbage-collector-and-without-a-borrow-checker">Safe memory without a garbage collector and without a borrow checker<a class="td-heading-self-link" href="#safe-memory-without-a-garbage-collector-and-without-a-borrow-checker" aria-label="Heading self-link"></a></h3><p>TrustLang does not try to replicate Rust&rsquo;s ownership model. Instead, it keeps the familiar C++ model of RAII and smart pointers, but makes it mandatory and analysable.</p>
+<p>Reference kinds are specified in the type:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Marker</th>
+					<th>Meaning</th>
+					<th>C++ analogue</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>&amp;*</code></td>
+					<td>shared ownership (reference counter)</td>
+					<td><code>std::shared_ptr&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>&amp;?</code></td>
+					<td>weak reference to a shared one</td>
+					<td><code>std::weak_ptr&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>&amp;!</code></td>
+					<td>exclusive ownership (move-only)</td>
+					<td><code>std::unique_ptr&lt;T&gt;</code></td>
+			</tr>
+	</tbody>
+</table>
+<p>Memory is released by ordinary RAII, without GC and without non-deterministic pauses. The access synchronization policy <strong>is part of the type&rsquo;s identity</strong>: <code>@[reftype(&quot;shared&quot;, AccessMutex)@]</code> is already a different type, not a manual lock management that lets you forget to lock the mutex.</p>
+<p>For interaction with C++ code, invalidation of C++ references is controlled with an attribute (<code>@[dependent@]</code>). Smart pointers can be used together with C++ code, while raw C++ pointers <code>ptr</code>/<code>ref</code>/<code>rref</code> are available only locally under the compiler&rsquo;s full control. This &ldquo;seam&rdquo; for a safe boundary with C++ solves the classic problem of an invalidated reference or iterator that remains accessible after its source is changed. TrustLang tracks this statically and reports the source change at the point where the data is modified:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\string();
+\\stdcpp\vector();
+\\stdcpp\string_view();
+
+@main(): Int32 := {
+    s : std::string := &#34;abcdef&#34;;
+    xs : std::vector&lt;std::string_view&gt; := [:std::string_view(s),];
+    s = &#34;changed&#34;;        # compiler error: source modified while xs is alive
+    return 0;
+};
+</code></pre><p>Note! <strong>This is not Rust&rsquo;s borrow model!</strong> What is checked is specifically invalidation of a view when its source is mutated or moved, not ownership exclusivity and not borrow transfer.</p>
+<p><strong>Strong cyclic or cross references</strong> in class fields are checked statically: by default this is a <strong>compile error</strong> — a strong reference cycle leads to a memory leak, and such a cycle is broken with a <code>weak</code> reference. This behaviour can be controlled either globally — <code>-Wrecursive-shared=ignore</code> (or <code>=warning</code>) — or locally — by suppressing the warning for a specific field in the class:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\mem();
+
+@_OPTION_PUSH_;
+@_OPTION_(&#34;recursive-shared&#34;, &#34;ignore&#34;);
+:Node ::= :Class{ next : @[reftype(&#34;shared&#34;)@] Node := _; };
+@_OPTION_POP_;
+</code></pre><p>The practical consequence: graph structures with shared ownership are a common technique, and that is no reason to class such memory leaks as &ldquo;normal&rdquo; behaviour or to give up controlling them.</p>
+<h3 id="typical-sources-of-ub-in-c-become-program-exceptions">Typical sources of UB in C++ become program exceptions<a class="td-heading-self-link" href="#typical-sources-of-ub-in-c-become-program-exceptions" aria-label="Heading self-link"></a></h3><p>TrustLang follows a principle that distinguishes it from the C++ &ldquo;zero-cost&rdquo; philosophy: reliability guarantees are not turned off for the sake of convenience or performance, and relaxation is allowed only when safety is proven.</p>
+<ul>
+<li><strong>Signed integer overflow</strong> is checked by default (<code>-foverflow-check</code>): on overflow this is a program exception, not UB.</li>
+<li><strong>Type casts are checked against the range:</strong> for values known at compile time this is a compile error, for variables — a run-time error.</li>
+<li><strong>Division by zero, container bounds, <code>nullptr</code> dereference</strong> throw exceptions that can be caught with the regular <code>try</code>/<code>catch</code>.</li>
+<li><strong>Stack overflow</strong> can be turned into a catchable <code>stack_overflow</code> exception instead of a <code>segmentation fault</code> (<code>@[stack_check@]</code>, <code>--stack-check=...</code> modes). This is an experimental option for specific cases.</li>
+</ul>
+<h3 id="trustlang-vs-rust-what-is-the-real-difference">TrustLang vs Rust: what is the real difference?<a class="td-heading-self-link" href="#trustlang-vs-rust-what-is-the-real-difference" aria-label="Heading self-link"></a></h3><table>
+	<thead>
+			<tr>
+					<th>Criterion</th>
+					<th>TrustLang</th>
+					<th>Rust</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Syntax</td>
+					<td>C++/JS-like, with automatic type inference</td>
+					<td>Own syntax; <code>&amp;</code>, <code>mut</code>, lifetime parameters <code>'a</code>, <code>?</code></td>
+			</tr>
+			<tr>
+					<td>Memory model</td>
+					<td>The familiar C++ model (<code>shared</code>/<code>weak</code>/<code>unique</code> + RAII)</td>
+					<td>Ownership and borrowing with a borrow checker</td>
+			</tr>
+			<tr>
+					<td>Shared ownership</td>
+					<td>Built-in <code>shared</code> and <code>weak</code> references</td>
+					<td>Via <code>Rc</code>/<code>Arc</code> (+ <code>RefCell</code>/<code>Mutex</code> for mutation)</td>
+			</tr>
+			<tr>
+					<td>Multi-threaded access synchronisation</td>
+					<td>Part of the type identity; the lock is acquired automatically when a pointer is dereferenced</td>
+					<td>Only manual access synchronisation mechanisms</td>
+			</tr>
+			<tr>
+					<td>Cyclic structures</td>
+					<td>Cycles of strong references are checked statically (error by default)</td>
+					<td><code>Rc</code>/<code>Arc</code> + <code>Weak</code>, and a memory leak is not an error</td>
+			</tr>
+			<tr>
+					<td>Boundary with C++</td>
+					<td>C++ ABI directly: classes, templates, exceptions, exact C++ export with translation-unit replacement</td>
+					<td>Mostly <code>extern &quot;C&quot;</code> and generated bindings and wrappers</td>
+			</tr>
+			<tr>
+					<td>Incremental migration</td>
+					<td>One method/class/module at a time in an existing project and in the shared build system</td>
+					<td>Usually new code/a crate or rewriting the whole project</td>
+			</tr>
+			<tr>
+					<td>The &ldquo;unsafe&rdquo; seam with C++</td>
+					<td>Local C++ references with static view-invalidation control</td>
+					<td><code>unsafe</code> blocks</td>
+			</tr>
+			<tr>
+					<td>Error handling</td>
+					<td>Native C++ exceptions (mutually catchable with C++), <code>std::optional&lt;T&gt;</code></td>
+					<td><code>Result&lt;T, E&gt;</code>, panic</td>
+			</tr>
+			<tr>
+					<td>Stack overflow</td>
+					<td>Can become a catchable exception</td>
+					<td>Abort</td>
+			</tr>
+	</tbody>
+</table>
+<p><strong>Where Rust is objectively stronger:</strong> a mature ecosystem, polished tooling and a large community.</p>
+<p><strong>TrustLang solves a different problem:</strong> it does not require rewriting a project and does not break the connection with the C++ ecosystem. If a project is already written in C++ and cannot be &ldquo;stopped and rewritten&rdquo;, TrustLang allows checks and a safe memory model to be added gradually — file by file, class by class, or even by replacing one class method at a time — while preserving the C++ ABI and the build process.</p>
+<p>The memory model here is closer to what a C++ developer is used to: there is no need to rework the application architecture because of borrow checker limitations, and the associated <code>unsafe</code>/<code>Rc</code>/<code>RefCell</code> are not imposed.</p>
+<p>TrustLang does not promise to &ldquo;replace C++ over a weekend&rdquo;. It keeps the C/C++ ecosystem — classes, templates, ABI, the standard library — and adds on top of it static checking of safe memory handling, an RAII model with explicit <code>shared</code>/<code>weak</code>/<code>unique</code>, view-invalidation control, turning typical UB into catchable exceptions, and extended diagnostics with automatic type inference. The main use case is incremental migration of existing C++ projects, not rewriting all the code from scratch.</p>
+<h3 id="where-to-try-it">Where to try it<a class="td-heading-self-link" href="#where-to-try-it" aria-label="Heading self-link"></a></h3><ul>
+<li>Website and documentation: <a href="https://trust-lang.net/en/">https://trust-lang.net/en/</a></li>
+<li>Source code: <a href="https://github.com/afteri-ru/trust-lang/">https://github.com/afteri-ru/trust-lang/</a></li>
+<li>Discussion: <a href="https://www.reddit.com/r/trust_lang/">https://www.reddit.com/r/trust_lang/</a></li>
+</ul>
+<p>The current version is 0.7.1. This is not a production compiler yet: the language is actively evolving, and syntax and semantics may change.</p>
+
+</div>
+
+
+
+
+
+    
+	
+  
+    
+    
+	
+    
+
+
+  
+
+<div class="td-content" style="page-break-before: always">
     <h1 id="pg-5df2fd36adf1bcccc2029b407f57c343">Getting rid of Segmentation fault errors due to stack overflow in C&#43;&#43;</h1>
 	
 	<div class="td-byline mb-4">
@@ -4972,6 +5189,50 @@ And here how can one not recall Lewis Carroll, that his winged expression</p>
   
 
 <div class="td-content" style="">
+    <h1 id="pg-d468087a969052b91ff21422f705351d">TrustLang v0.7.1</h1>
+	
+	<div class="td-byline mb-4">
+		
+        
+		<time datetime="2026-12-29" class="text-body-secondary">Tuesday, December 29, 2026</time>
+        
+	</div>
+	<h2 id="about-version-071">About version 0.7.1<a class="td-heading-self-link" href="#about-version-071" aria-label="Heading self-link"></a></h2><p>Version 0.7.1 is a release with fixes and documentation updates, bringing the C++ standard library to canonical C++ names and the full C++ ABI.</p>
+<h2 id="what-changed">What changed<a class="td-heading-self-link" href="#what-changed" aria-label="Heading self-link"></a></h2><ul>
+<li>The C++ standard library types are used under their canonical C++ names, without
+TrustLang wrapper classes, and errors are handled with standard C++ exceptions.
+A C++11 fallback is kept for types missing in older target C++ standards.</li>
+<li>The package import model and the short import form for the standard library are fixed.</li>
+<li>The <code>supersede</code> playground example is extended with named arguments on C++ classes. For details, see
+the article <a href="/en/blog/safety/trustlang-for-cpp-safety/">TrustLang — safe C++ without rewriting the project</a>.</li>
+<li>Individual compiler diagnostics and slice behaviour under different target C++ standards are fixed and clarified.</li>
+</ul>
+<h2 id="try-it">Try it<a class="td-heading-self-link" href="#try-it" aria-label="Heading self-link"></a></h2><ul>
+<li><a href="https://trust-lang.net/en/playground/">Playground examples</a></li>
+<li><a href="/en/docs/types/concept/">Type system</a></li>
+<li><a href="/en/docs/types/native/">Native types and C++ integration</a></li>
+<li><a href="/en/docs/safety/memory/">Memory management</a></li>
+</ul>
+<p>Version 0.7.1 is a working version of the language for evaluation, not for production use.</p>
+
+</div>
+
+
+
+
+
+    
+	
+  
+    
+    
+	
+    
+
+
+  
+
+<div class="td-content" style="page-break-before: always">
     <h1 id="pg-a757729041ec674785eddd6b2c1694e2">TrustLang v0.7.0</h1>
 	
 	<div class="td-byline mb-4">
@@ -5017,7 +5278,7 @@ error on the original <code>.src</code> line, not in generated C++.</li>
 dictionaries.</li>
 <li>Generic programming: generic functions and methods, type packs, class templates, type inference
 (<a href="/en/docs/types/generics/">generics</a>).</li>
-<li>String families with UTF-8/16/32 and wide characters, non-owning <code>StrSpan</code>/<code>ByteSpan</code>, tensors and
+<li>String families with UTF-8/16/32 and wide characters, non-owning <code>std::string_view</code>/<code>ByteSpan</code>, tensors and
 containers, string operators and formatting.</li>
 <li>Coroutines and async, static reflection, contracts and SMT-checked verification.</li>
 </ul>
@@ -5633,7 +5894,7 @@ $var_short := 1000; # The type Short is inferred automatically
 $var_bool := [0, 1, 0, 1,]; # A tensor of 4 elements. The type Bool is inferred automatically
 $tensor[10,10]:Int := 1; # A tensor Int of size 2x2 initialized with 1
 $scalar := $tensor[5,5]; # Assign to a scalar the value of the specified tensor element
-</code></pre><h2 id="strings">Strings<a class="td-heading-self-link" href="#strings" aria-label="Heading self-link"></a></h2><p>Two types of strings are supported: StrWide — character (wide) and StrChar — byte. The difference between them lies in the type of the single element. For character strings the single element is the wide character <em>wchar_t</em>, and for a byte string the single element is one byte (more precisely <em>char</em>, i.e. a signed byte). Character string literals in the source text are written in single quotes <code>'…'</code>, and byte strings in double quotes <code>&quot;…&quot;</code>.</p>
+</code></pre><h2 id="strings">Strings<a class="td-heading-self-link" href="#strings" aria-label="Heading self-link"></a></h2><p>Two types of strings are supported: StrWide — character (wide) and std::string — byte. The difference between them lies in the type of the single element. For character strings the single element is the wide character <em>wchar_t</em>, and for a byte string the single element is one byte (more precisely <em>char</em>, i.e. a signed byte). Character string literals in the source text are written in single quotes <code>'…'</code>, and byte strings in double quotes <code>&quot;…&quot;</code>.</p>
 <p>The number of elements of a character string is returned in wide characters, and the size of a byte string in bytes, therefore access to a string element by index occurs respectively either to a character or to a byte.</p>
 <p>An important point. Any variable can be addressed in the same way as a function (by writing parentheses after its name). The result of this operation will be the creation of a copy/clone of the object. Moreover, some types (dictionaries, classes and character strings) can be used as a template when creating a copy of an object with modified properties, if the new and/or changed values are specified in parentheses, as arguments in function calls. So, if when creating a copy one specifies a set of new data in parentheses, then the resulting copy will contain the already changed data.</p>
 <p><em>For example:</em></p>

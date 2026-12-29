@@ -90,7 +90,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -283,7 +283,7 @@
     
     
 	
-<li>2.9: <a href="#pg-510e1bb13373a331248a5f9aa1c00088">Опциональные значения (`Optional&lt;T&gt;`)</a></li>
+<li>2.9: <a href="#pg-510e1bb13373a331248a5f9aa1c00088">Опциональные значения (`std::optional&lt;T&gt;`)</a></li>
 
 
     
@@ -557,8 +557,9 @@ Python-скрипт, но с полной компиляцией: транспи
 и является признаком <em>постоянного</em> объекта, значение которого сохраняется после выхода из текущей области видимости.
 Если имя начинается с &lsquo;<strong>::</strong>&rsquo;, то область его видимости будет глобальной и он будет доступен из других файлов программы.</li>
 <li>&lsquo;<strong>.</strong>&rsquo; — <em>dot</em>-сигил: имя <code>.name</code> обозначает имя поля/метода или метка именованного аргумента/элемента (<code>.arg=value</code>, <code>.arg:Type</code>).</li>
-<li>&lsquo;<strong>\</strong>&rsquo; — <em>обратная косая черта</em> в начале имени обозначает путь файла (пакета или модуля):
-<code>\file</code> — файл в корне проекта, <code>\\group\...</code> — группа-каталог, <code>\\\pkg\...</code> — пакет;
+<li>&lsquo;<strong>\</strong>&rsquo; — <em>обратная косая черта</em> в начале имени обозначает путь (файл программы, модуль, пакет):
+<code>\name</code> — файл программы, <code>\\module</code> — модуль, <code>\\dir\module</code> — модуль в подкаталоге,
+<code>\\\pkg\...</code> — пакет/модуль пакета;
 Разделитель между несколькими именами/каталогами — одиночный <code>\</code>. См. <a href="/ru/docs/syntax/hierarchy/">пакеты и модули</a>.</li>
 <li>&lsquo;<strong>:</strong>&rsquo; — двоеточие в начале термина обозначает имя <a href="/ru/docs/types/">типа</a> или конструктор <a href="/ru/docs/types/class/">класса</a>,
 который всегда является <em>постоянным</em>.</li>
@@ -860,14 +861,14 @@ while( true ) {
 (<code>dlopen</code>/<code>LoadLibraryW</code>, кодировки, аллокаторы) держится в нативном C++ за стабильным заголовком.</p>
 <p>Для условной компиляции можно проверять feature-флаги, которые включаются/выключаются <code>-f&lt;flag&gt;</code>/<code>-fno-&lt;flag&gt;</code> или
 <code>-W&lt;flag&gt;</code>/<code>-Wno-&lt;flag&gt;</code>.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): StrChar :=
+<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): std::string :=
     @_OPTION_SWITCH_(@_TARGET_OS_,
         &#34;windows&#34;, ``{ return &#34;win&#34;; }``,
         &#34;linux&#34;,   ``{ return &#34;lin&#34;; }``,
         _,         ``{ return &#34;other&#34;; }``);
 
 # Выбор по FEATURE-флагу `assert` включается `-Wassert`.
-buildKind(): StrChar :=
+buildKind(): std::string :=
     @_OPTION_IIF_(&#34;assert&#34;, ``{ return &#34;checked&#34;; }``, ``{ return &#34;fast&#34;; }``);
 </code></pre>
 </div>
@@ -903,16 +904,16 @@ buildKind(): StrChar :=
 <li><strong>Типовой аргумент</strong> записывается <strong>только</strong> с сигилом <code>:</code> — <code>:T</code> (в <code>_member_of_(:T, &quot;field&quot;)</code> и
 type-рефлекторах). Голое имя в позиции значения — значение (его тип).</li>
 <li>Хэндл-выражения (<code>_decl_of_</code>/<code>_member_of_</code>) действительны <strong>только</strong> как аргумент запроса.</li>
-<li>Результат — обычное значение языка (<code>:StrChar</code>, <code>:Bool</code>, <code>:Int64</code>, <code>:Array&lt;StrChar&gt;</code>, <code>:MetaInfo</code>,
-<code>:Dict&lt;StrChar, MetaInfo&gt;</code>), полностью вычисленное на компиляции.</li>
+<li>Результат — обычное значение языка (<code>:std::string</code>, <code>:Bool</code>, <code>:Int64</code>, <code>:std::vector&lt;std::string&gt;</code>, <code>:MetaInfo</code>,
+<code>:Dict</code> — гетерогенный, значения <code>:MetaInfo</code>), полностью вычисленное на компиляции.</li>
 <li>Ошибочная ситуация (не тот вид сущности, неизвестное имя, неверная арность) — <strong>всегда ошибка</strong>;</li>
 <li>Динамической рефлексии нет: все запросы сворачиваются на компиляции. <code>-freflection</code> разрешает
 <strong>только</strong> имя типа из строковой переменной для операторов проверки (<code>~</code>/<code>&lt;~</code>/<code>&lt;~~</code>). См. <a href="/ru/docs/operators/operators/">Операторы</a>.</li>
 </ul>
 <h2 id="example">Пример<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">
-\std();
+\\std();
 :Animal ::= :Class{ age:Int32 := 0; };
-:Dog ::= :Animal{ @[maybe_unused@] breed:StrChar := &#34;&#34;; };
+:Dog ::= :Animal{ @[maybe_unused@] breed:std::string := &#34;&#34;; };
 
 @main():Int32 := {
     tn  := _name_of_(:Dog);                              # &#34;Dog&#34;
@@ -959,13 +960,15 @@ ns:: {
 <li><strong>Модуль</strong> (<code>*.src</code>) — это единица исходного текста, импорта и интерфейса.</li>
 <li>Разделитель пути — обратная косая черта <code>\</code>; имена компонентов пути — строчные латинские буквы,
 цифры и <code>_</code>.</li>
-<li>Первая значимая строка файла — это <em>заголовок</em> модуля с логическим путём (<code>\lib;</code> для файла <code>lib.src</code>).
-Заголовок обязан совпадать с путём файла.</li>
+<li>Первая значимая строка файла модуля — это <em>заголовок</em> модуля с логическим путём (<code>\\lib;</code> для файла <code>lib.src</code>;
+один <code>\</code> — имя файла программы, не импортируемого модуля). Заголовок обязан совпадать с путём файла.</li>
 <li><strong>Пакет</strong> (<code>*.trust</code>) — имя каталога, внутри которого находится файл манифеста <code>trust.toml</code>.
 Пакет — это портативный набор (архив) исходников <code>*.src</code> и заголовочных C++-файлов как единица распространения (дистрибуции).</li>
 </ul>
 <p>Модуль подключается импортом <code>\\module();</code> или <code>\\dir\module();</code>.
-Пакет подключается импортом <code>\\\pkg();</code> — признак подключения пакета: три косые черты перед именем.</p>
+Пакет подключается импортом <code>\\\pkg();</code> — признак подключения пакета: три косые черты перед именем;
+модуль пакета адресуется с именем пакета: <code>\\\pkg\dir\module();</code>. Каталог сам по себе не является
+единицей импорта (единицы языка — модуль и пакет).</p>
 <table>
 	<thead>
 			<tr>
@@ -1004,7 +1007,7 @@ ns:: {
 Приложение или библиотека (все его модули) тоже являются Translation Unit.</p>
 <h2 id="module-interface">Интерфейс модуля<a class="td-heading-self-link" href="#module-interface" aria-label="Heading self-link"></a></h2><p>Интерфейс модуля — набор идентификаторов, которые доступны для использования в других модулях.
 Интерфейс модуля — это почти полный аналог <code>.h</code>/<code>.hpp</code>-файла в C++, и его можно явно задать в заголовке:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib {
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\lib {
     f(x:Int32):Int32 := ...;      # объявлено здесь, определено в теле файла
     :Point ::= :Struct{ x:Int32 := _; };   # публичный тип
 };
@@ -1012,7 +1015,7 @@ ns:: {
 <li>Если интерфейс модуля объявлен, то в него входят только объявления из блока, а все остальные объявления файла будут приватными.</li>
 <li>Предварительное объявление функции/переменной обязано быть определено в текущем модуле.</li>
 <li>Внутри интерфейса модуля можно объявлять области имён и <strong>реэкспортировать</strong> с помощью круглых скобок:
-<code>\lib(a, b);</code> — имена владельца становятся доступны для использования.</li>
+<code>\\lib(a, b);</code> — имена владельца становятся доступны для использования.</li>
 <li>Если блок интерфейса не указан, то экспортируются все объявления верхнего уровня модуля.</li>
 </ul>
 <h2 id="visibility">Видимость имён<a class="td-heading-self-link" href="#visibility" aria-label="Heading self-link"></a></h2><p>Видимостью имён можно управлять внутри модуля и пакета.</p>
@@ -1025,12 +1028,12 @@ ns:: {
 	</thead>
 	<tbody>
 			<tr>
-					<td>экспорт файла / блок <code>\path { ... };</code></td>
+					<td>экспорт файла / блок <code>\\path { ... };</code></td>
 					<td>видно всем потребителям</td>
 			</tr>
 			<tr>
 					<td><code>_:: { ... }</code></td>
-					<td>protected: модули внутри пакета</td>
+					<td>protected: модули той же области (проекта/пакета)</td>
 			</tr>
 			<tr>
 					<td><code>__:: { ... }</code></td>
@@ -1038,16 +1041,17 @@ ns:: {
 			</tr>
 	</tbody>
 </table>
-<h2 id="import">Импорт<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">\file();              # импорт файла (скобки обязательны)
-\\group();            # импорт всех .src в каталоге group
-\\group\dir();        # импорт каталога dir
-\\\pkg();             # группы первого уровня и корневые файлы пакета
-\\\pkg\dir();         # каталог внутри пакета
+<h2 id="import">Импорт<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">
+ame;                # файл программы (не импортируемый модуль)
+\\module();           # импорт модуля в корне scope-root
+\\dir\module();       # импорт модуля в подкаталоге
+\\\pkg();             # весь пакет: модули корня и каталогов первого уровня
+\\\pkg\module();      # модуль пакета (имя модуля включает имя пакета)
 </code></pre><ul>
 <li>Импорт <strong>позиционен</strong>: имя доступно только после оператора импорта в текущем скоупе.</li>
 <li>Циклическая зависимость файлов — ошибка компиляции.</li>
 <li>Импортировать можно ограниченный набор идентификаторов по <strong>маске</strong>, т.е. задать фильтр видимых имен:
-<code>\lib(a, b*);</code> — где <code>?</code> — один символ, а <code>*</code> — любая последовательность символов.
+<code>\\lib(a, b*);</code> — где <code>?</code> — один символ, а <code>*</code> — любая последовательность символов.
 Пустой список импортирует все имена.
 <ul>
 <li>Импорт не транзитивен: импортированные имена не передаются дальше автоматически.</li>
@@ -1055,13 +1059,13 @@ ns:: {
 </li>
 </ul>
 <p>Пример:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\lib();
 \\math\utils(box, *ring);
 </code></pre><h2 id="func-alias">Алиасы<a class="td-heading-self-link" href="#func-alias" aria-label="Heading self-link"></a></h2><ul>
 <li>
 <p><strong>Алиас имени</strong> (<code>:-</code>) — новое имя существующей функции или значения:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\facade {
-    \lib(g);
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\facade {
+    \\lib(g);
     f :- g;          # фасад: клиент вызывает f, реализация остаётся у g
 };
 </code></pre></li>
@@ -1145,7 +1149,7 @@ ns:: {
 	<tbody>
 			<tr>
 					<td>Целые</td>
-					<td><code>:Int8</code>…<code>:Int64</code>, беззнаковые синонимы (<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>), <code>:Bool</code></td>
+					<td><code>:Int8</code>…<code>:Int64</code>, беззнаковые <code>:UInt8</code>…<code>:UInt64</code> (вторые имена <code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>), <code>:Bool</code></td>
 					<td><a href="/ru/docs/types/numbers/">Числа и тензоры</a></td>
 			</tr>
 			<tr>
@@ -1160,27 +1164,32 @@ ns:: {
 			</tr>
 			<tr>
 					<td>Опциональные</td>
-					<td>маркер объявления <code>x? : T</code>, явный <code>:Optional&lt;T&gt;</code> (<code>std::optional&lt;T&gt;</code>)</td>
+					<td><code>std::optional&lt;T&gt;</code> — каноническое C++-имя (вторые имена <code>Optional</code>, <code>optional</code>), маркер объявления <code>x? : T</code></td>
 					<td><a href="/ru/docs/types/optional/">Опциональные значения</a></td>
 			</tr>
 			<tr>
 					<td>Строки</td>
-					<td><code>:StrChar</code> (UTF-8), <code>:StrChar8/16/32</code>, <code>:StrWChar</code>, <code>:StrTChar</code> (выбор программы)</td>
+					<td><code>:std::string</code> (UTF-8), <code>:std::u8string/16/32</code>, <code>:std::wstring</code>, <code>:std::basic_string&lt;TChar&gt;</code> (выбор программы)</td>
 					<td><a href="/ru/docs/types/strings/">Символьные строки</a></td>
 			</tr>
 			<tr>
-					<td>Диапазоны и массивы</td>
-					<td><code>:Range</code>, <code>:Array</code> (одномерный, <code>std::vector</code>)</td>
+					<td>Последовательности</td>
+					<td><code>std::vector&lt;Elem&gt;</code> (динамический; вторые имена <code>:Vector</code>, <code>Vector</code>, <code>vector</code>), <code>std::array&lt;Elem, N&gt;</code> (фиксированный; вторые имена <code>:Array</code>, <code>Array</code>, <code>array</code>) — встроенные C++-шаблоны (полный C++ ABI)</td>
+					<td><a href="containers/">Диапазоны, массивы и тензоры</a></td>
+			</tr>
+			<tr>
+					<td>Диапазоны</td>
+					<td><code>:Range&lt;Elem&gt;</code> — trust-тип (прямого аналога в C++ stdlib нет)</td>
 					<td><a href="containers/">Диапазоны, массивы и тензоры</a></td>
 			</tr>
 			<tr>
 					<td>Словари</td>
-					<td><code>:Dictionary</code> (позиционные и именованные элементы)</td>
+					<td><code>:Dict</code> (второе имя <code>:Dictionary</code>; позиционные и именованные элементы; trust-тип)</td>
 					<td><a href="/ru/docs/types/dicts/">Словари и наборы</a></td>
 			</tr>
 			<tr>
 					<td>Пользовательские</td>
-					<td>перечисления <code>:Enum</code>, варианты <code>:Variant</code>, кортежи <code>:Tuple</code>, алиасы <code>::=</code> (новый тип) и <code>::-</code> (второе имя существующего)</td>
+					<td>перечисления <code>:Enum</code>, варианты <code>:Variant</code>, языковой кортеж <code>:Tuple</code> (именованные поля), C++-шаблон <code>std::tuple&lt;T...&gt;</code> (<code>&lt;tuple&gt;</code>), алиасы <code>::=</code> (новый тип) и <code>::-</code> (второе имя существующего)</td>
 					<td><a href="/ru/docs/types/dicts/">Словари и наборы</a></td>
 			</tr>
 			<tr>
@@ -1201,6 +1210,135 @@ ns:: {
 	</tbody>
 </table>
 <p>Переменные могут хранить значение напрямую либо быть <strong>ссылочными</strong> типами — см. <a href="/ru/docs/safety/memory/">Управление памятью</a>.</p>
+<h2 id="cpp-stdlib">Соответствие типам C++ stdlib<a class="td-heading-self-link" href="#cpp-stdlib" aria-label="Heading self-link"></a></h2><p>Если у типа есть прямой аналог в стандартной библиотеке C++, TrustLang использует его каноническое
+C++-имя и полный C++ ABI (базовый класс/шаблон со списком методов без обёрток; обработка ошибок —
+стандартные исключения). Trust-идентичность сохраняют только более функциональные типы и типы без
+прямого std-аналога (с C++-генерацией, где возможно).</p>
+<table>
+	<thead>
+			<tr>
+					<th>TrustLang</th>
+					<th>C++ stdlib (полный ABI)</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>std::string</code>, <code>std::wstring</code>, <code>std::u8string</code>/<code>u16string</code>/<code>u32string</code>, <code>std::basic_string&lt;TChar&gt;</code></td>
+					<td><code>std::basic_string&lt;CharT, Traits, Alloc&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::string_view</code> (<code>std::basic_string_view</code>)</td>
+					<td><code>std::basic_string_view&lt;CharT, Traits&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::vector&lt;Elem&gt;</code></td>
+					<td><code>std::vector&lt;Elem, Alloc&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::array&lt;Elem, N&gt;</code></td>
+					<td><code>std::array&lt;Elem, N&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::optional&lt;T&gt;</code> (C++17; под C++11/14 — trust-реализация <code>trust::Optional&lt;T&gt;</code>/<code>trust::nullopt</code>, ошибка <code>trust::BadOptionalAccess</code>)</td>
+					<td><code>std::optional&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::expected&lt;T, E&gt;</code> (C++23; под C++11..20 — trust-реализация <code>trust::Expected&lt;T,E&gt;</code>/<code>trust::Unexpected&lt;E&gt;</code>, ошибка <code>trust::BadExpectedAccess&lt;E&gt;</code>)</td>
+					<td><code>std::expected&lt;T, E&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::bitset&lt;N&gt;</code></td>
+					<td><code>std::bitset&lt;N&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::valarray&lt;T&gt;</code></td>
+					<td><code>std::valarray&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Function&lt;:Ret, :Args...&gt;</code> (функциональный тип-значение)</td>
+					<td><code>std::function&lt;Ret(Args...)&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::pair&lt;A,B&gt;</code>, <code>std::tuple&lt;...&gt;</code></td>
+					<td><code>std::pair</code>, <code>std::tuple</code></td>
+			</tr>
+			<tr>
+					<td><code>std::map</code>/<code>std::set</code>/<code>std::unordered_*</code>/<code>std::deque</code>/<code>std::list</code>/<code>std::stack</code>/<code>std::queue</code></td>
+					<td>те же классы C++ (<code>std::map&lt;K,V&gt;::value_type</code> = <code>std::pair&lt;const K, V&gt;</code>)</td>
+			</tr>
+			<tr>
+					<td><code>std::span&lt;Elem&gt;</code> (мутабельный), <code>std::span&lt;Elem^&gt;</code> = <code>std::span&lt;const Elem&gt;</code> (read-only view среза)</td>
+					<td><code>std::span&lt;Elem&gt;</code>, <code>std::span&lt;const Elem&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::atomic&lt;T&gt;</code> (вторые имена <code>Atomic</code>/<code>atomic</code>)</td>
+					<td><code>std::atomic&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>shared&lt;T&gt;</code>, <code>weak&lt;T&gt;</code>, <code>unique&lt;T[,D]&gt;</code> (виды ссылок владения)</td>
+					<td><code>std::shared_ptr&lt;T&gt;</code>, <code>std::weak_ptr&lt;T&gt;</code>, <code>std::unique_ptr&lt;T[,D]&gt;</code>; синхронизированные — <code>trust::AccessShared</code>/<code>trust::Weak&lt;AccessShared&gt;</code> (см. <a href="/ru/docs/safety/memory/">Управление памятью</a>)</td>
+			</tr>
+			<tr>
+					<td><code>std::chrono::steady_clock::time_point</code>, <code>std::chrono::system_clock::time_point</code> (член-типы часов)</td>
+					<td>те же вложенные типы</td>
+			</tr>
+			<tr>
+					<td><code>std::uniform_int_distribution&lt;T&gt;</code>, <code>std::uniform_real_distribution&lt;T&gt;</code></td>
+					<td>те же шаблоны <code>&lt;random&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::ratio&lt;Num,Den&gt;</code>, <code>std::kilo</code>/<code>std::milli</code>/…</td>
+					<td>те же шаблон и имена <code>&lt;ratio&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::chrono::duration&lt;Rep,Period&gt;</code>, <code>std::chrono::nanoseconds</code>/<code>milliseconds</code>/<code>seconds</code>/…</td>
+					<td>те же <code>&lt;chrono&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::numeric_limits&lt;T&gt;</code></td>
+					<td>тот же <code>&lt;limits&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::exception_ptr</code>, <code>std::current_exception</code>, <code>std::rethrow_exception</code></td>
+					<td><code>&lt;exception&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::reference_wrapper&lt;T&gt;</code>, <code>std::ref</code>/<code>std::cref</code></td>
+					<td><code>&lt;functional&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::complex&lt;Float32/Float64&gt;</code> (вторые имена <code>Complex32</code>/<code>Complex64</code>)</td>
+					<td><code>std::complex&lt;float/double&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::exception</code> (вторые имена <code>Exception</code>/<code>exception</code>), <code>std::runtime_error</code>, <code>std::out_of_range</code>, <code>std::bad_cast</code>, <code>std::bad_optional_access</code>, <code>std::bad_expected_access&lt;E&gt;</code>, <code>std::bad_alloc</code>, <code>std::format_error</code>, <code>std::filesystem::filesystem_error</code>, …</td>
+					<td>те же C++-исключения</td>
+			</tr>
+			<tr>
+					<td><code>:Enum</code> (целочисленные значения)</td>
+					<td>C++ <code>enum</code>; иначе <code>trust::Enum</code> (trust-идентичность)</td>
+			</tr>
+			<tr>
+					<td><code>:Tuple</code> (языковой кортеж с именованными полями)</td>
+					<td><code>std::tuple&lt;...&gt;</code> (trust-идентичность; позиционный <code>std::tuple&lt;T...&gt;</code> — отдельный C++-шаблон из <code>&lt;tuple&gt;</code>)</td>
+			</tr>
+			<tr>
+					<td><code>:BigInteger</code>, <code>:Rational</code>, <code>:Dict</code>, <code>:OrderedMap</code>, <code>:Range</code>, <code>:Tensor</code>, <code>Iterator</code>, <code>IntrusivePtr</code>, <code>AccessShared</code></td>
+					<td>trust-идентичность (прямого std-аналога нет; C++-генерация где возможно)</td>
+			</tr>
+			<tr>
+					<td><code>:Any</code>, <code>:Variant</code>, <code>:MetaInfo</code>, <code>:TypeInfo</code></td>
+					<td>trust-идентичность: функционально шире прямых std-аналогов (<code>std::any</code> — ветка хранения <code>trust::Any</code>; <code>std::variant</code> — носитель <code>:Variant</code>; <code>std::type_info</code> — поле <code>trust::RuntimeTypeInfo</code>; <code>std::meta::info</code> — аналог <code>:MetaInfo</code>)</td>
+			</tr>
+			<tr>
+					<td><code>PThread</code>, <code>ThreadJob</code>, <code>ThreadAttributes</code>, <code>AsyncTask</code>, <code>SyncGenerator</code>/<code>AsyncGenerator</code>, <code>AsyncPool</code>, <code>AsyncMutex</code></td>
+					<td>trust-идентичность by design (реализуются средствами языка: контракт <code>@[thread@]</code>, политики доступа, доставка ошибок <code>ThreadJob</code>)</td>
+			</tr>
+	</tbody>
+</table>
+<p>Вторые имена (<code>:Vector</code>/<code>Vector</code>, <code>:Array</code>/<code>Array</code>, <code>std::optional</code> → <code>Optional</code>/<code>TOptional</code>, <code>:Byte</code>/<code>:Word</code>/<code>:DWord</code>, <code>:Single</code>/<code>:Double</code>, <code>:Dictionary</code>, <code>:Complex32</code>/<code>:Complex64</code>, <code>Exception</code>) — тот же <code>TypeId</code>, не отдельные типы; в примерах и таблицах используются канонические std-имена. Ошибки — стандартные исключения C++ (форматирование <code>std::format</code> и динамическая format-строка → <code>std::format_error</code>, printf-стиль → <code>std::runtime_error</code>).</p>
+<p><strong>C++11-fallback:</strong> если целевой стандарт ниже требуемого std-сущностью, та же сущность связывается с trust-реализацией (тот же <code>TypeId</code>, companion-заголовок): <code>std::optional</code>/<code>std::expected</code> (<code>trust::Optional</code>/<code>trust::Expected</code>), <code>std::string_view</code> (<code>trust::StringView</code>), <code>std::span</code> (<code>trust::Span</code>), <code>std::format</code>/<code>std::format_error</code> (<code>trust::format</code>/<code>trust::FormatError</code>; поля <code>{}</code>/<code>{N}</code>, спецификатор формата — fail-closed), <code>std::filesystem</code> (<code>trust::Path</code>/<code>trust::FilesystemError</code>/<code>trust::fs*</code>). Под стандартом, где std-сущность есть, — строго канонический std (полный ABI). Динамическая format-строка (<code>trust::formatDynamic</code>) и <code>@print</code> требуют C++20.</p>
+<p><strong>Решения по trust-идентичности:</strong> потоки, асинхронность и синхронизация реализуются средствами языка (контракт <code>@[thread@]</code>, политики доступа, доставка ошибок <code>ThreadJob</code>), поэтому остаются trust-идентичностью by design. Stream-классы (<code>&lt;iostream&gt;</code>, <code>&lt;sstream&gt;</code>, <code>&lt;ios&gt;</code>) и <code>std::initializer_list</code> не вводятся: в языке нет потоковых операторов ввода/вывода, а список инициализации реализуется синтаксисом литералов.</p>
 <h2 id="conversion">Явное преобразование типов<a class="td-heading-self-link" href="#conversion" aria-label="Heading self-link"></a></h2><p>Явное преобразование выполняется вызовом функции с именем целевого типа.</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">f := 3.14;          # Автоматический вывод типа
 b := 1:Bool;        # Явное указание типа
@@ -1235,8 +1373,8 @@ f := :Float64(n);   # целое → число с плавающей точко
 (например, <code>5</code> → <code>:Int8</code>), а значение, не помещающееся в <code>:Int64</code>, становится <code>:BigInteger</code>.</p>
 <p>Тип литерала можно задать явной аннотацией <code>литерал :Type</code> (например, <code>1 :Bool</code>, <code>255 :Int16</code>) —
 при выходе за диапазон типа возникает ошибка компиляции.</p>
-<p>Для взаимодействия с нативным C++-кодом у целых типов есть беззнаковые синонимы
-(<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:UInt16</code>/<code>:UInt32</code>/<code>:UInt64</code>, &hellip;), которые применяются при вызове
+<p>Для взаимодействия с нативным C++-кодом у целых типов есть беззнаковые типы
+(<code>:UInt8</code>, <code>:UInt16</code>, <code>:UInt32</code>, <code>:UInt64</code>; вторые имена <code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:DDWord</code>), которые применяются при вызове
 <a href="/ru/docs/types/native/">нативных функций</a>. В арифметике предпочтительны знаковые типы — так удаётся избежать
 классических проблем беззнаковой арифметики (например, вычитания, дающего огромное «отрицательное»
 значение).</p>
@@ -1249,14 +1387,18 @@ f := :Float64(n);   # целое → число с плавающей точко
 категорию: макросы DSL <code>true</code>/<code>false</code>/<code>yes</code>/<code>no</code> раскрываются в <code>(1:Bool)</code>/<code>(0:Bool)</code>.
 <code>:Bool</code> <strong>сравним</strong> с числами (числовая категория <code>kArithmetics</code>), но <strong>не участвует в числовой арифметике</strong>:
 <code>+ - *</code>, составные <code>+= …</code> и <code>++</code>/<code>--</code> над <code>Bool</code> — ошибка компиляции (нужен явный целочисленный тип или явное преобразование).</p>
-<h2 id="float">Числа с плавающей точкой<a class="td-heading-self-link" href="#float" aria-label="Heading self-link"></a></h2><p>Типы с плавающей точкой соответствуют разрядности: <code>:Float16</code>, <code>:Float32</code>, <code>:Float64</code> (синонимы
+<h2 id="float">Числа с плавающей точкой<a class="td-heading-self-link" href="#float" aria-label="Heading self-link"></a></h2><p>Типы с плавающей точкой соответствуют разрядности: <code>:Float16</code>, <code>:Float32</code>, <code>:Float64</code> (вторые имена
 <code>:Single</code>, <code>:Double</code>). Разряды числа можно разделять знаком подчёркивания для читаемости: <code>10_000</code>.
 Экспоненциальная запись допускает как дробную, так и целую мантиссу: <code>1.5e-3</code>, <code>1e-12</code>, <code>2E+3</code>
 (<code>:Float64</code>).</p>
+<h2 id="complex">Комплексные числа<a class="td-heading-self-link" href="#complex" aria-label="Heading self-link"></a></h2><p>Комплексные числа — встроенный шаблон <code>std::complex&lt;T&gt;</code> (каноническое C++-имя, полный C++ ABI:
+<code>std::complex&lt;float&gt;</code>/<code>std::complex&lt;double&gt;</code>): <code>std::complex&lt;Float32&gt;</code>/<code>std::complex&lt;Float64&gt;</code> (вторые имена
+<code>:Complex32</code>/<code>:Complex64</code>); включается модулем <code>\\stdcpp\complex();</code> (входит в <code>\\std();</code>).
+Методы: <code>real()</code>, <code>imag()</code>, <code>norm()</code>, <code>conj()</code>.</p>
 <h2 id="rational">Длинные и рациональные числа с произвольной точностью<a class="td-heading-self-link" href="#rational" aria-label="Heading self-link"></a></h2><p>Для вычислений с неограниченной точностью используются длинные целые <code>:BigInteger</code> и <strong>рациональные</strong> <code>:Rational</code> числа.
-Рациональные числа — это дробь \( \frac{m}{n} \), где числитель <em>m</em> — целое, а знаменатель <em>n</em> — натуральное (больше нуля).</p>
+Рациональные числа — это дробь \( \\frac{m}{n} \), где числитель <em>m</em> — целое, а знаменатель <em>n</em> — натуральное (больше нуля).</p>
 <p>В качестве разделителя дроби используется обратная косая черта: <code>1\1</code> — единица, <code>-55\3</code> — дробь
-\( \frac{-55}{3} \). Арифметика рациональных чисел строится на <code>:BigInteger</code> (GMP) и не теряет точность;
+\( \\frac{-55}{3} \). Арифметика рациональных чисел строится на <code>:BigInteger</code> (GMP) и не теряет точность;
 смешивание с числами с плавающей точкой требует явного преобразования.</p>
 <h3 id="bigint-display">Показ длинных чисел<a class="td-heading-self-link" href="#bigint-display" aria-label="Heading self-link"></a></h3><p>Полное значение числа произвольной точности может быть очень длинным. Для <strong>показа</strong> (в логах,
 отчётах, диагностике) у <code>:BigInteger</code> есть метод <code>display(L)</code>, возвращающий строку вида
@@ -1299,44 +1441,44 @@ f := :Float64(n);   # целое → число с плавающей точко
 	<tbody>
 			<tr>
 					<td><code>:Char</code></td>
-					<td><code>:StrChar</code></td>
-					<td><code>char</code> / <code>trust::StrChar</code></td>
+					<td><code>:std::string</code></td>
+					<td><code>char</code> / <code>std::string</code></td>
 					<td><code>&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:Char8</code></td>
-					<td><code>:StrChar8</code></td>
-					<td><code>char8_t</code> / <code>trust::StrChar8</code></td>
+					<td><code>:std::u8string</code></td>
+					<td><code>char8_t</code> / <code>std::u8string</code></td>
 					<td><code>u8&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:Char16</code></td>
-					<td><code>:StrChar16</code></td>
-					<td><code>char16_t</code> / <code>trust::StrChar16</code></td>
+					<td><code>:std::u16string</code></td>
+					<td><code>char16_t</code> / <code>std::u16string</code></td>
 					<td><code>u&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:Char32</code></td>
-					<td><code>:StrChar32</code></td>
-					<td><code>char32_t</code> / <code>trust::StrChar32</code></td>
+					<td><code>:std::u32string</code></td>
+					<td><code>char32_t</code> / <code>std::u32string</code></td>
 					<td><code>U&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:WChar</code></td>
-					<td><code>:StrWChar</code></td>
-					<td><code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>:std::wstring</code></td>
+					<td><code>wchar_t</code> / <code>std::wstring</code></td>
 					<td><code>L&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:TChar</code></td>
-					<td><code>:StrTChar</code></td>
+					<td><code>:std::basic_string&lt;TChar&gt;</code></td>
 					<td>выбирается программой</td>
 					<td><code>'…'</code></td>
 			</tr>
 			<tr>
 					<td><code>:SysChar</code> (алиас <code>:WChar</code>)</td>
-					<td><code>:StrSysChar</code> (алиас <code>:StrWChar</code>)</td>
-					<td>системные <code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>:std::wstring</code></td>
+					<td>системный <code>wchar_t</code> / <code>std::wstring</code></td>
 					<td><code>L&quot;…&quot;</code></td>
 			</tr>
 	</tbody>
@@ -1344,71 +1486,86 @@ f := :Float64(n);   # целое → число с плавающей точко
 <p><strong>Одиночный литерал в позиции символа.</strong> Строковый литерал, содержащий ровно <strong>один</strong> элемент
 своей семьи, в месте использования, где ожидается элемент-символ (<code>:Char</code>, <code>:Char8</code>, <code>:Char16</code>,
 <code>:Char32</code>, <code>:WChar</code>, <code>:TChar</code>), неявно конвертируется в этот символ (аналог <code>'c'</code> в C/C++).
-В остальных позициях литерал остаётся строкой (<code>&quot;x&quot;</code> — <code>:StrChar</code>, <code>'x'</code> — <code>:StrTChar</code>).
+В остальных позициях литерал остаётся строкой (<code>&quot;x&quot;</code> — <code>:std::string</code>, <code>'x'</code> — <code>:std::basic_string&lt;TChar&gt;</code>).
 Многобайтовый узкий литерал (<code>&quot;ё&quot;</code> — два байта UTF-8) НЕ является одним <code>:Char</code>.
 Для широких семейств <code>u&quot;ё&quot;</code>/<code>U&quot;ё&quot;</code>/<code>L&quot;ё&quot;</code> — один элемент.</p>
 <p>Символ — <strong>не число</strong>: арифметика над <code>:Char</code>/<code>:Char16</code>/… запрещена; приведение к числу — только явное
 (<code>:Int32(ch)</code>, <code>:UInt32(ch)</code>), приведение строки к C-строке — через <code>c_str()</code>/<code>data()</code>. Строка — не
 арифметика, но у неё есть <strong>встроенные операторы</strong>: <code>+</code> / <code>+=</code> — конкатенация (операнды одного семейства),
 <code>*</code> / <code>*=</code> — повторение строки заданное количество раз.</p>
-<h2 id="strchar">Байтовые строки <code>:StrChar</code><a class="td-heading-self-link" href="#strchar" aria-label="Heading self-link"></a></h2><p>Единичный элемент байтовой строки — <code>:Char</code> (C++ <code>char</code>, восьмибитный <strong>знаковый</strong> символ,
+<h2 id="strchar">Байтовые строки <code>:std::string</code><a class="td-heading-self-link" href="#strchar" aria-label="Heading self-link"></a></h2><p>Единичный элемент байтовой строки — <code>:Char</code> (C++ <code>char</code>, восьмибитный <strong>знаковый</strong> символ,
 <code>-128..127</code>). Размер строки возвращается в байтах, а доступ по индексу обращается к элементу
 последовательности. Так как данные интерпретируются как последовательность UTF-8 символов, при
 изменении отдельных байт нужно соблюдать осторожность.</p>
 <ul>
 <li>
-<p><strong>Конверсия в нативный <code>std::string</code>/<code>std::filesystem::path</code>.</strong> Импорт типов не транзитивен:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\filesystem(); \\stdcpp\string();
-s : StrChar := &#34;some/path&#34;;
-ss : std::string := :std::string(s);
-p := std::filesystem::path(ss);
+<p><strong>Тип <code>std::string</code> — это C++ <code>std::string</code> (полный C++ ABI).</strong> Единый шаблон
+<code>std::basic_string&lt;CharT, Traits, Alloc&gt;</code> и его специализации <code>std::string</code>/<code>std::wstring</code>/…; конверсия в
+C++-класс не требуется. Реализация (методы, include <code>&lt;string&gt;</code>) даётся явной загрузкой модуля
+<code>\\std();</code> (или <code>\\stdcpp\string()</code>); импорт не транзитивен:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();                       # или \\stdcpp\string();
+s : std::string := &#34;some/path&#34;;
+p := std::filesystem::path(s);
 </code></pre></li>
 <li>
-<p><strong>Сравнения и дополнение <code>std::string</code> литералом.</strong> Для импортированного <code>std::string</code>
-(<code>\\stdcpp\string();</code>) операции <code>==</code>/<code>!=</code>/<code>&lt;</code>/<code>&gt;</code>/<code>&lt;=</code>/<code>&gt;=</code> и <code>+=</code> со строковым литералом/<code>StrChar</code>
-поддержаны явными перегрузками (<code>s == &quot;&quot;</code>, <code>s != &quot;&quot;</code>, <code>s += &quot;x&quot;</code>); конкатенация <code>+</code> — с <code>std::string</code>
-(<code>s + :std::string(&quot;x&quot;)</code>) или методом <code>s.append(&quot;x&quot;)</code>; глобальной неявной конверсии семейств строк нет —
-преобразование <code>StrChar</code> ↔ <code>std::string</code> по-прежнему явное (<code>:std::string(s)</code>).</p>
+<p><strong>Операции <code>std::string</code>.</strong> Сравнения <code>==</code>/<code>!=</code>/<code>&lt;</code>/<code>&gt;</code>/<code>&lt;=</code>/<code>&gt;=</code>, конкатенация <code>+</code>/<code>+=</code> и повторение
+<code>*</code>/<code>*=</code> — встроенные операторы семейства; <code>+</code> с литералом того же семейства работает напрямую.
+Кросс-семейная конверсия (например, <code>std::string</code> ↔ <code>std::u16string</code>) неявной не является — нужен явный
+метод семейства (<code>toNarrow()</code>/<code>toWide()</code>/<code>toUtf16()</code> и т.п.).</p>
+</li>
+<li>
+<p><strong>Указатель на буфер: <code>data^()</code> и <code>data()</code>.</strong> Const-форма <code>data^()</code> возвращает <code>const CharT*</code>, non-const
+<code>data()</code> (C++17) — <code>CharT*</code>; обе — <code>@[dependent@]</code>-view (пока указатель жив, изменять строку нельзя).
+Пара <code>data^()</code>/<code>data()</code> источник не мутирует; мутирующий вызов без const-двойника (<code>push_back</code>, <code>append</code>)
+— мутация источника. <code>std::char_traits</code>/<code>std::allocator</code> зеркалят C++-интерфейс (статические методы
+<code>char_traits</code>, <code>allocate</code>/<code>deallocate</code>).</p>
 </li>
 </ul>
-<h2 id="strchar8">Строки UTF-8/16/32 <code>:StrChar8</code>, <code>:StrChar16</code>, <code>:StrChar32</code><a class="td-heading-self-link" href="#strchar8" aria-label="Heading self-link"></a></h2><p><code>:StrChar8</code> — строка элементов <code>:Char8</code> (<code>char8_t</code>, <code>std::u8string</code>), <code>:StrChar16</code> — <code>:Char16</code>
-(<code>char16_t</code>, <code>std::u16string</code>), <code>:StrChar32</code> — <code>:Char32</code> (<code>char32_t</code>, <code>std::u32string</code>). Литералы —
+<h2 id="strchar8">Строки UTF-8/16/32 <code>:std::u8string</code>, <code>:std::u16string</code>, <code>:std::u32string</code><a class="td-heading-self-link" href="#strchar8" aria-label="Heading self-link"></a></h2><p><code>:std::u8string</code> — строка элементов <code>:Char8</code> (<code>char8_t</code>, <code>std::u8string</code>), <code>:std::u16string</code> — <code>:Char16</code>
+(<code>char16_t</code>, <code>std::u16string</code>), <code>:std::u32string</code> — <code>:Char32</code> (<code>char32_t</code>, <code>std::u32string</code>). Литералы —
 <code>u8&quot;…&quot;</code>, <code>u&quot;…&quot;</code>, <code>U&quot;…&quot;</code> (raw-варианты — тем же префиксом: <code>u8R&quot;…&quot;</code>, <code>uR&quot;…&quot;</code>, <code>UR&quot;…&quot;</code>). Это отдельные
-семейства: смешение <code>:StrChar</code> и <code>:StrChar16</code> без явного преобразования — ошибка типов. Правило действует
+семейства: смешение <code>:std::string</code> и <code>:std::u16string</code> без явного преобразования — ошибка типов. Правило действует
 в любой позиции значения, включая аргументы вызова (в т.ч. нативных функций и методов) и элементы литерала
 коллекции: кросс-семейный аргумент/элемент — явная диагностика компилятора, а не ошибка C++ или неявный
 variant. Гетерогенность разных ГРУПП (число + строка) — замкнутый variant (T2).</p>
-<h2 id="strwchar">Системные строки <code>:StrWChar</code><a class="td-heading-self-link" href="#strwchar" aria-label="Heading self-link"></a></h2><p>Единичный элемент системной строки — <code>:WChar</code> (C++ <code>wchar_t</code>), а размер возвращается в широких символах.
-Размер <code>wchar_t</code> зависит от операционной системы: в Windows один символ <code>:StrWChar</code> занимает 2 байта,
+<h2 id="strwchar">Системные строки <code>:std::wstring</code><a class="td-heading-self-link" href="#strwchar" aria-label="Heading self-link"></a></h2><p>Единичный элемент системной строки — <code>:WChar</code> (C++ <code>wchar_t</code>), а размер возвращается в широких символах.
+Размер <code>wchar_t</code> зависит от операционной системы: в Windows один символ <code>:std::wstring</code> занимает 2 байта,
 в Linux — 4. Основное назначение системных строк — упрощение работы в текстовом терминале: один символ
 всегда соответствует одному знакоместу без конвертации кодовых точек UTF-8. Литерал — <code>L&quot;…&quot;</code> (raw —
-<code>LR&quot;…&quot;</code>); <code>:SysChar</code>/<code>:StrSysChar</code> — системные алиасы <code>:WChar</code>/<code>:StrWChar</code>.</p>
-<h2 id="tchar">Выбираемое семейство <code>:TChar</code> / <code>:StrTChar</code><a class="td-heading-self-link" href="#tchar" aria-label="Heading self-link"></a></h2><p><code>:TChar</code>/<code>:StrTChar</code> — предобъявленные встроенные типы <strong>без встроенной реализации</strong>: C++-проекцию
+<code>LR&quot;…&quot;</code>); <code>:SysChar</code> — системный алиас <code>:WChar</code> (строка — <code>std::wstring</code>).</p>
+<h2 id="tchar">Выбираемое семейство <code>:TChar</code> / <code>:std::basic_string&lt;TChar&gt;</code><a class="td-heading-self-link" href="#tchar" aria-label="Heading self-link"></a></h2><p><code>:TChar</code>/<code>:std::basic_string&lt;TChar&gt;</code> — предобъявленные встроенные типы <strong>без встроенной реализации</strong>: C++-проекцию
 (<code>wchar_t</code>/<code>char16_t</code>/<code>char32_t</code> и <code>std::wstring</code>/<code>std::u16string</code>/<code>std::u32string</code>) выбирает <strong>код
-программы</strong> одним provider-модулем (<code>\builtin\str_tchar_wchar()</code>, <code>\builtin\str_tchar_u16()</code>,
-<code>\builtin\str_tchar_u32()</code>), который НЕ автозагружается <code>\std()</code>. Литерал <code>'…'</code> имеет тип <code>:StrTChar</code>,
+программы</strong> одним provider-модулем (<code>\\builtin\str_tchar_wchar()</code>, <code>\\builtin\str_tchar_u16()</code>,
+<code>\\builtin\str_tchar_u32()</code>), который НЕ автозагружается <code>\\std()</code>. Литерал <code>'…'</code> имеет тип <code>:std::basic_string&lt;TChar&gt;</code>,
 а префикс его C++-литерала определяется выбранным <code>:TChar</code>: <code>wchar_t→L</code>, <code>char16_t→u</code>, <code>char32_t→U</code>.
-Без реализации <code>:TChar</code>/<code>:StrTChar</code>/<code>'…'</code> — штатная ошибка «implementation of built-in type … is not
+Без реализации <code>:TChar</code>/<code>:std::basic_string&lt;TChar&gt;</code>/<code>'…'</code> — штатная ошибка «implementation of built-in type … is not
 defined»; вторая реализация — <code>-Wbuiltin-override</code>. Внешних опций сборки нет: выбор задаётся только кодом.</p>
 <h2 id="escapes">Escape-последовательности<a class="td-heading-self-link" href="#escapes" aria-label="Heading self-link"></a></h2><p>Строковые литералы поддерживают полный C++-набор escape-последовательностей:
 <code>\a \b \f \n \r \t \v \\ \' \&quot; \?</code>, восьмеричные <code>\0</code>…<code>\377</code> (до 3 цифр), шестнадцатеричные <code>\xHH…</code>
 (жадные — поглощают максимальное число hex-цифр), <code>\uHHHH</code>/<code>\UHHHHHHHH</code> (Unicode code point) и перенос
 строки <code>\</code> + newline. Некорректный/неизвестный escape — ошибка компиляции с локацией. <code>\xNN</code> задаёт
-сырой байт без UTF-8-валидации; NUL (<code>\0</code>/<code>\x00</code>) <strong>сохраняется</strong> в <code>:StrChar</code> (строка хранит длину):
+сырой байт без UTF-8-валидации; NUL (<code>\0</code>/<code>\x00</code>) <strong>сохраняется</strong> в <code>:std::string</code> (строка хранит длину):
 <code>&quot;\x00&quot;.size == 1</code>, <code>&quot;x\x00y&quot;.size == 3</code>.</p>
-<h2 id="iterate">Перебор строки и конверсия<a class="td-heading-self-link" href="#iterate" aria-label="Heading self-link"></a></h2><p>Курсор по строке — вид-итератор стандартной библиотеки <code>IterRandomAccess&lt;Elem&gt;</code>, помеченный <code>@[dependent@]</code>
+<h2 id="iterate">Перебор строки и конверсия<a class="td-heading-self-link" href="#iterate" aria-label="Heading self-link"></a></h2><p>Курсор по строке — единый шаблон итератора <code>Iterator&lt;:Elem&gt;</code> (random-access, прямое направление),
+помеченный <code>@[dependent@]</code>
 (см. <a href="containers/">Перебор коллекций</a>). Метод <code>chars()</code> — read-only (const): возвращает курсор по
 <strong>элементам семейства</strong> (кодовым единицам), построенный из <code>begin/end</code> строки; пока курсор жив, строку
-менять нельзя. Для <code>:StrChar</code> элемент — байт, для <code>:StrChar16</code> — кодовая единица UTF-16 (не Unicode-скаляр);
+менять нельзя. Для <code>:std::string</code> элемент — байт, для <code>:std::u16string</code> — кодовая единица UTF-16 (не Unicode-скаляр);
 перебор Unicode-символов выполняется после конверсии (<code>toNarrow()</code>/<code>toUtf32()</code> и т.п.).</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;hello&#34;;
-it : IterRandomAccess&lt;Char&gt; := s.chars();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : std::string := &#34;hello&#34;;
+it : Iterator&lt;:Char&gt; := s.chars();
 while( it ) { ch := *it; ++it; };
-w : StrWChar := s.toWide();
-back : StrChar := w.toNarrow();
-u : StrChar16 := u&#34;hello&#34;;
-narrow : StrChar := u.toNarrow();
-</code></pre><h2 id="format">Форматирование строк<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>Строки можно использовать как <strong>шаблон форматирования</strong> данных.
+w : std::wstring := s.toWide();
+back : std::string := w.toNarrow();
+u : std::u16string := u&#34;hello&#34;;
+narrow : std::string := u.toNarrow();
+</code></pre><h2 id="string-view">Невладеющий view <code>std::string_view</code><a class="td-heading-self-link" href="#string-view" aria-label="Heading self-link"></a></h2><p>Невладеющее представление строки — стандартный C++ класс <code>std::string_view</code> (шаблон <code>std::basic_string_view&lt;CharT, Traits&gt;</code>
+и алиасы <code>string_view</code>/<code>wstring_view</code>/<code>u16string_view</code>/<code>u32string_view</code>/<code>u8string_view</code>; модуль
+<code>\\stdcpp\string_view()</code>, загружается зонтичным <code>\\std()</code>; требует C++17). Собственных обёрток строкового view нет.
+Класс помечен <code>@[dependent@]</code> и автоматически получает capability <code>static_view</code>: литерал в <code>std::string_view</code>
+не копируется, а <code>std::string_view</code> из <code>std::string</code> строится явным <code>:std::string_view(s)</code> без копии буфера.
+<code>std::span&lt;const UInt8&gt;</code> (TrustLang-запись <code>std::span&lt;:UInt8^&gt;</code>, второе имя элемента <code>:Byte</code>; C++20, C++-ABI <code>std::span&lt;const uint8_t&gt;</code>): <code>size/size_bytes/empty/data/[]/front/back/first/last/subspan</code>; хелперы <code>byteSpanOf</code>/<code>stringFromBytes</code>/<code>spanFind</code>. Конверсия <code>Byte → string</code> — явная (<code>stringFromBytes</code>, строгий UTF-8 кодек).</p>
+<h2 id="format">Форматирование строк<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>Строки можно использовать как <strong>шаблон форматирования</strong> данных.
 Форматирование возможно двумя способами:</p>
 <ul>
 <li><strong>Стиль <code>printf</code>.</strong> Способ задаётся <strong>явным</strong> атрибутом <code>@[format(&quot;printf&quot;, [string_index], [first_to_check])@]</code>
@@ -1437,7 +1594,7 @@ $named := &#34;ab{$name}{}&#34;(7, name = &#34;N&#34;);   # → &#34;abN7&#34; (
     
 	<h1 id="pg-5ac59b818595ba90474e2331217a70e7">2.4 - Словари и наборы (перечисления)</h1>
     
-	<h2 id="dictionary">Словарь (:Dictionary)<a class="td-heading-self-link" href="#dictionary" aria-label="Heading self-link"></a></h2><p>Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по
+	<h2 id="dictionary">Словарь (:Dict)<a class="td-heading-self-link" href="#dictionary" aria-label="Heading self-link"></a></h2><p>Словарь — набор данных произвольного типа с доступом к элементам по целочисленному индексу или по
 имени элемента при его наличии (это похоже одновременно и на кортеж, и на структуру). Словарь всегда
 одномерный, но каждый элемент может содержать произвольное количество элементов любого типа, в том
 числе другие словари.</p>
@@ -1447,7 +1604,7 @@ $named := &#34;ab{$name}{}&#34;(7, name = &#34;N&#34;);   # → &#34;abN7&#34; (
 <p>Доступ к элементу словаря возможен по имени (<code>d.name</code>) либо по целочисленному индексу (<code>d[0]</code>), который начинается с 0 и может быть
 отрицательным (отсчёт от конца).</p>
 <p>Добавление нового элемента — <code>d []= value</code>, или элемента с именем <code>d []= ... (name=value,);</code>,</p>
-<p>Позиционный литерал без указания типа (<code>(1, 2, 3,)</code>) всегда создаёт словарь (<code>:Dictionary</code>). Словарь —
+<p>Позиционный литерал без указания типа (<code>(1, 2, 3,)</code>) всегда создаёт словарь (<code>:Dict</code>; второе имя <code>:Dictionary</code>). Словарь —
 единственный универсальный тип: он может быть приведён к любому другому типу, для чего достаточно
 передать его аргументом в конструктор целевого типа.</p>
 <p>Примеры использования словаря <a href="/ru/playground/?file=dict">в песочнице</a>.</p>
@@ -1464,11 +1621,13 @@ Flag  ::= (LOW:Int8, HIGH,):Enum;            # явный тип члена за
 <p>Для остальных типов перечислений (<code>Bool</code>, строки, <code>Rational</code> и т.д.) используется структура-обёртка <code>trust::Enum</code>.</p>
 <h2 id="variant">Вариант (:Variant) и Кортеж (:Tuple)<a class="td-heading-self-link" href="#variant" aria-label="Heading self-link"></a></h2><p><em>Variant</em> — гетерогенный тип-значение: каждый член имеет имя и <strong>может нести payload</strong> (аналог
 Rust/Swift enum со значениями). Значение типа-варианта держит РОВНО одну альтернативу (обёртка над
-<code>std::variant&lt;...&gt;</code>). Член задаётся в литерале-объявлении:</p>
+<code>std::variant&lt;...&gt;</code>; trust-идентичность — именованные альтернативы и рефлексия). Член задаётся в литерале-объявлении:</p>
 <ul>
 <li>член со значением (<code>name=value</code> или <code>name:Type=value</code>) — <strong>константа уровня типа</strong>;</li>
 <li>член БЕЗ значения (<code>name</code> / <code>name:Type</code>) — задаёт тип значения.</li>
-<li>Кортеж типов записывается как <code>:Tuple(...)</code>.</li>
+<li>Языковой кортеж с именованными полями записывается как <code>:Tuple(...)</code> (trust-идентичность, в C++
+генерируется <code>std::tuple&lt;...&gt;</code>); позиционный C++-шаблон <code>std::tuple&lt;T...&gt;</code> (<code>&lt;tuple&gt;</code>, модуль
+<code>\\stdcpp\tuple()</code>) — отдельный тип с полным C++ ABI; <code>:Tuple</code> не является его вторым именем.</li>
 </ul>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">Data  ::= (i=42, s=&#34;text&#34;,):Variant;                 # константы уровня типа: Data.i, Data.s, count()
 Shape ::= (Circle:Tuple(:Float64), Rect:Tuple(:Float64, :Float64), Empty,):Variant;
@@ -1641,9 +1800,9 @@ v := :Vec(.x=1, .y=2) + :Vec(.x=3, .y=4);   # оператор + → _add_
 <li>именованные и опциональные параметры: <code>f(.width=640, .height=480)</code>;</li>
 <li>перегрузка разрешается компилятором, а имена функций доступны C++-коду.</li>
 </ul>
-<h2 id="example">Минимальный пример<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<h2 id="example">Минимальный пример<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
 
-hello(str:StrChar) := { 
+hello(str:std::string) := { 
   @print(&#34;call: {}\n&#34;, str); 
 };
 add(a:Int32, b:Int32):Int32 := { 
@@ -1660,6 +1819,12 @@ add(a:Int32, b:Int32):Int32 := {
 атрибут по телу функции (включая транзитивные вызовы) и проверяет вручную установленные атрибуты на непротиворечивость.
 Подобные атрибуты напрямую транслируются в определение функции в C++-коде.</p>
 <h2 id="cpp-interop">Взаимодействие с C++<a class="td-heading-self-link" href="#cpp-interop" aria-label="Heading self-link"></a></h2><ul>
+<li><strong>Функциональный тип-значение</strong> <code>:Function&lt;:Ret, :P1, …, :T...&gt;</code> (return-first; хвостовой
+<code>:Any...</code> — variadic) — встроенный конструктор типа (не отдельный класс-обёртка в <code>std::</code>),
+отображается на C++ <code>std::function&lt;Ret(Args...)&gt;</code> (полный C++ ABI).
+Generic-лямбда — отдельный номинальный closure-тип (генерируется именованным closure-классом с
+шаблонным <code>operator()</code>), в <code>:Function</code> не конвертируется. Указатель на функцию на границе C —
+<code>@[reftype(&quot;ptr&quot;)@] :Function&lt;...&gt;</code> ↔ <code>Ret(*)(Args...)</code>.</li>
 <li><strong>Перегрузка</strong> функций — можно определить несколько функций с одним именем и разными сигнатурами.
 Вариант для вызова выбирается статически по типам аргументов.</li>
 <li><strong>Именование:</strong> C++-имя функции — это TrustLang-имя как есть (C++ ABI).
@@ -1773,7 +1938,7 @@ runtime-дескриптору номинальной цели (подтип). N
 <h2 id="casts">Приведение типов<a class="td-heading-self-link" href="#casts" aria-label="Heading self-link"></a></h2><p>Приведение типа (каст) — это отдельный набор операторов, в которых также используется тильда.</p>
 <p>Каст — действие (возвращает значение типа <code>T</code>). Логика &ldquo;строгости&rdquo; оператора соответствует другим операторам.
 <code>~&gt;</code> — допускается другой, но родственный тип (наследование), <code>~~&gt;</code> — только точное равенство типа.
-Использование знака вопроса после операторов (<code>~&gt;?</code>, <code>~~&gt;?</code>) — безопасная форма: возвращает <code>Optional&lt;T&gt;</code>.</p>
+Использование знака вопроса после операторов (<code>~&gt;?</code>, <code>~~&gt;?</code>) — безопасная форма: возвращает <code>std::optional&lt;T&gt;</code>.</p>
 <p><code>x ~&gt; :T</code> — номинальный каст (статический или динамический) — приводит значение <code>x</code> к типу <code>T</code>.
 Статически доказуемый случай — эквивалент <code>static_cast&lt;T&gt;(x)</code>. Принудительная проверка во время компиляции —
 указание атрибута <code>@[ comptime @]</code>.</p>
@@ -1792,7 +1957,7 @@ q := d ~~&gt; :Derived;                    # identity → Derived (static_cast)
 p : @[reftype(&#34;ptr&#34;)@] Base := ...;     # указатель на базу
 b := p ~~&gt; :Derived;                    # typeid-identity → Derived* (провал → исход)
 a:Any := Derived();
-o : Optional&lt;Derived&gt; := a ~~&gt;? :Derived;   # Optional при ТОЧНОМ совпадении
+o : std::optional&lt;Derived&gt; := a ~~&gt;? :Derived;   # Optional при ТОЧНОМ совпадении
 </code></pre><h2 id="bounds">Типовые ограничения (bounds)<a class="td-heading-self-link" href="#bounds" aria-label="Heading self-link"></a></h2><p>Граница (bound) задаёт <strong>допустимое множество</strong> типов типового параметра. Применяется к типовым параметрам:</p>
 <ul>
 <li>generic-функций, generic-методов, generic-операторов и generic-лямбд (<code>&lt;T:Base&gt;</code>);</li>
@@ -1820,9 +1985,9 @@ o : Optional&lt;Derived&gt; := a ~~&gt;? :Derived;   # Optional при ТОЧН�
 					<td><strong>похож</strong> на <code>&lt;T:Base&gt;</code>: может быть подтипом с учётом иерархии наследования</td>
 			</tr>
 			<tr>
-					<td><code>&lt;T &lt;~ :View&gt;</code></td>
+					<td><code>&lt;T &lt;~ :IView&gt;</code></td>
 					<td>интерфейс (МЕТОДЫ)</td>
-					<td>Утиная типизация: у <code>T</code> есть все ПУБЛИЧНЫЕ <strong>МЕТОДЫ</strong> образца <code>View</code> (имя + совместимая сигнатура)</td>
+					<td>Утиная типизация: у <code>T</code> есть все ПУБЛИЧНЫЕ <strong>МЕТОДЫ</strong> образца <code>IView</code> (имя + совместимая сигнатура)</td>
 			</tr>
 			<tr>
 					<td><code>&lt;T ~~ ( n: Int32, )&gt;</code></td>
@@ -1870,7 +2035,7 @@ o : Optional&lt;Derived&gt; := a ~~&gt;? :Derived;   # Optional при ТОЧН�
 <h2 id="brief">Кратко<a class="td-heading-self-link" href="#brief" aria-label="Heading self-link"></a></h2><ul>
 <li>импорт функции/переменной: <code>sqr(x:Float64):Float64 := %std::sqrt...;</code>;</li>
 <li>подключение библиотеки и заголовка: <code>@[link(&quot;m&quot;)@]</code>, <code>@[include(&quot;&lt;cmath&gt;&quot;)@]</code>;</li>
-<li>нативный C++-класс/шаблон: <code>String ::- %std::string { ... };</code>;</li>
+<li>нативный C++-класс/шаблон: <code>Parser ::- %Parser { ... };</code> (канонические std-классы — из <code>\\stdcpp\string()</code>, <code>\\stdcpp\utility()</code> и др.);</li>
 <li>экспорт своей функции в C++: <code>@[export(&quot;ns::fib&quot;)@] fib(n:Int32):Int32 := { ... };</code>;</li>
 <li>готовые интерфейсы STL: <code>\\stdcpp\string();</code>, <code>\\stdcpp\vector();</code> и др.;</li>
 <li>встраивание C++: <code>{% for (int i = 0; i &lt; 10; ++i) { ... } %}</code>.</li>
@@ -1883,10 +2048,10 @@ o : Optional&lt;Derived&gt; := a ~~&gt;? :Derived;   # Optional при ТОЧН�
 </code></pre><p>В общем случае аргументы и тип импортируемой функции задаются явно; при необходимости аргументы
 приводятся к нативным типам:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">sqr(x:Float64):Float64 := %std::sqrt(x:Float128, true):Float128;
-</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">fopen(filename:StrChar, modes:StrChar):Int64 := %fopen...;
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">fopen(filename:std::string, modes:std::string):Int64 := %fopen...;
 fclose(f:Int64):Int32 := %fclose...;
 fflush(f:Int64):Int32 := %fflush...;
-fprintf(f:Int64, format:StrChar, ...):Int32 := %fprintf...;
+fprintf(f:Int64, format:std::string, ...):Int32 := %fprintf...;
 </code></pre><p>Правило линковки: имя <strong>без</strong> <code>::</code> (<code>%sqrt</code>, <code>%open</code>) — C-символ (<code>extern &quot;C&quot;</code>), имя <strong>с</strong> <code>::</code>
 (<code>%std::sqrt</code>) — C++-символ.</p>
 <h2 id="link-include">Линковка и подключение заголовков<a class="td-heading-self-link" href="#link-include" aria-label="Heading self-link"></a></h2><p>Если нативная функция/переменная требует внешней библиотеки, укажите её атрибутом <code>@[link(&quot;имя&quot;)@]</code>
@@ -1902,16 +2067,17 @@ abort(x:Int32):Void := %abort...;
 <p>Генератор интерфейсных модулей из C++-заголовков — утилита <code>trust-import</code> (см.
 <code>manual/trust-import.md</code>). Она создаёт <code>.src</code> с объявлениями нативного импорта и <code>@[include]</code>.</p>
 </blockquote>
-<h2 id="native-class">Нативные классы<a class="td-heading-self-link" href="#native-class" aria-label="Heading self-link"></a></h2><p>Нативный C++-класс (не шаблон) используется в TrustLang через <strong>предварительное объявление</strong>:
-trust-имя связывается с нативным C++-именем, а интерфейс (методы, поля, конструкторы, статические
-члены) описывается в теле <code>{ ... }</code>. Тело содержит только forward-объявления (<code>:= ...</code>): класс
-определён в C++-заголовке, который подключается on-use через <code>@[include@]</code>.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;string&#34;)
-String ::- %std::string {              # trust-класс String ↔ C++ std::string
-    size(): UInt64 := ...;             # метод объекта → s.size()
-    empty(): Bool := ...;              # метод объекта → s.empty()
-    c_str(): @[reftype(ptr)@] Char^ := ...;   # метод объекта → s.c_str()
-    data: @[reftype(ptr)@] Char^ := ...;      # поле объекта → s.data
+<h2 id="native-class">Нативные классы<a class="td-heading-self-link" href="#native-class" aria-label="Heading self-link"></a></h2><p>Канонические C++-классы стандартной библиотеки доступны под своими C++-именами через модули
+<code>\\stdcpp\&lt;заголовок&gt;()</code> (<code>\\stdcpp\string()</code> → <code>std::string</code>, <code>\\stdcpp\vector()</code> → <code>std::vector&lt;T&gt;</code> и т.д. —
+см. «Готовые алиасы STL» ниже). Собственный нативный C++-класс (не шаблон) используется в TrustLang через
+<strong>предварительное объявление</strong>: trust-имя связывается с нативным C++-именем, а интерфейс (методы, поля,
+конструкторы, статические члены) описывается в теле <code>{ ... }</code>. Тело содержит только forward-объявления
+(<code>:= ...</code>): класс определён в C++-заголовке, который подключается on-use через <code>@[include@]</code>.</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;parser.h&#34;)
+Parser ::- %Parser {                   # trust-имя Parser ↔ C++ класс Parser
+    tokenize(s: std::string): Token := ...;  # метод объекта → obj.tokenize(s)
+    parse(s: std::string): Expr := ...;      # метод объекта → obj.parse(s)
+    position: UInt64 := ...;                 # поле объекта → obj.position
 };
 </code></pre><p>Синтаксис членов:</p>
 <ul>
@@ -1923,23 +2089,20 @@ String ::- %std::string {              # trust-класс String ↔ C++ std::st
 </ul>
 <p>Импортированный класс переиспользуется как есть: компилятор транслирует обращения в нативные
 методы C++-класса, отдельная обёртка не генерируется.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;string&#34;)
-MyStr ::- %std::string {
-    size(): UInt64 := ...;
-    data: @[reftype(ptr)@] Char^ := ...;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\string();
+s : std::string := :std::string(&#34;hello&#34;);
+n : UInt64 := s.size();          # метод → (s).size()
+data : @[reftype(ptr)@] Char^ := s.data();   # метод → (s).data()
+</code></pre><h2 id="native-class-template">Нативные шаблоны<a class="td-heading-self-link" href="#native-class-template" aria-label="Heading self-link"></a></h2><p>Канонические C++-шаблоны (<code>std::pair</code>, <code>std::vector</code>, &hellip;) дают модули <code>\\stdcpp\...</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\utility();
+\\stdcpp\string();
+p : std::pair&lt;:Int32, :std::string&gt; := :std::pair&lt;:Int32, :std::string&gt;(1, &#34;x&#34;);
+</code></pre><p>Собственный нативный C++-шаблон-класс объявляется с типовыми параметрами слева и явной реализацией справа:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;my_box.h&#34;)
+&lt;T&gt; my_box ::- %my::Box&lt;T&gt; {
+    .value: T := ...;
 };
-
-s: MyStr := MyStr(&#34;hello&#34;);      # конструктор → std::string(&#34;hello&#34;)
-n: UInt64 := s.size();           # метод → (s).size()
-</code></pre><h2 id="native-class-template">Нативные шаблоны<a class="td-heading-self-link" href="#native-class-template" aria-label="Heading self-link"></a></h2><p>Нативный C++-шаблон-класс объявляется с типовыми параметрами слева и явной реализацией справа:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;utility&#34;)
-&lt;T1,T2&gt; Pair ::- %std::pair&lt;T1,T2&gt; {    # trust-шаблон Pair ↔ std::pair
-    .first: T1 := ...;                 # поле Pair&lt;A,B&gt;.first
-    .second: T2 := ...;                # поле Pair&lt;A,B&gt;.second
-};
-
-p: Pair&lt;Int32, StrChar&gt; := ...;
-</code></pre><p>Шаблон-тип без интерфейса (только имя) объявляется формой <code>&lt;T&gt; vector ::- %std::vector { };</code>.
+</code></pre><p>Шаблон-тип без интерфейса (только имя) объявляется формой <code>&lt;T&gt; wrapper ::- %my::Wrapper { };</code>.
 Подробнее — <a href="/ru/docs/types/generics/">Обобщённое программирование</a>.</p>
 <h2 id="native-class-member-impl">Доопределение членов нативного класса<a class="td-heading-self-link" href="#native-class-member-impl" aria-label="Heading self-link"></a></h2><p>Большой C++-класс можно переносить на TrustLang <strong>метод за методом</strong>. В <code>::-</code>-импорте члены,
 которые остаются в C++, объявляются как forward (<code>:= ...;</code>), а член, реализацию которого даём мы, —
@@ -1947,8 +2110,8 @@ p: Pair&lt;Int32, StrChar&gt; := ...;
 существующего C++-класса (обёртка не создаётся):</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;parser.h&#34;)
 Sass::Parser ::- %Sass::Parser {
-    tokenize(s: StrChar): Token := ...;      # forward — реализация остаётся в C++
-    parse(s: StrChar): Expr := {             # член с телом — реализацию даём мы
+    tokenize(s: std::string): Token := ...;      # forward — реализация остаётся в C++
+    parse(s: std::string): Expr := {             # член с телом — реализацию даём мы
         t := $0.tokenize(s);
         return Expr(t);
     };
@@ -1964,19 +2127,21 @@ C++-заголовке; добавлять новые члены в нативн
 # свободные сравнения объявляются без тела в модуле типа:
 _eq_(a: @[reftype(&#34;ref&#34;)@] std::string^, b: @[reftype(&#34;ref&#34;)@] std::string^): Bool := ...;
 
-a: std::string := std::string(&#34;x&#34;);
+a: std::string := :std::string(&#34;x&#34;);
 c := a[0];        # → (a)[static_cast&lt;uint64_t&gt;(0)]
 </code></pre><h2 id="stdcpp">Готовые алиасы STL: <code>\\stdcpp\...</code><a class="td-heading-self-link" href="#stdcpp" aria-label="Heading self-link"></a></h2><p>Модули <code>\\stdcpp\&lt;заголовок&gt;;</code> дают интерфейсы нативных классов STL под их собственными C++-именами
-(<code>std::string</code>, <code>std::string_view</code>, <code>std::vector&lt;T&gt;</code>, <code>std::array&lt;T,N&gt;</code>, <code>std::map&lt;K,V&gt;</code>)
+(<code>std::string</code>, <code>std::string_view</code> (C++11-fallback <code>trust::StringView</code>), <code>std::vector&lt;T&gt;</code>, <code>std::array&lt;T,N&gt;</code>, <code>std::span&lt;T&gt;</code> (C++11-fallback <code>trust::Span</code>), <code>std::optional&lt;T&gt;</code> (C++11-fallback <code>trust::Optional</code>), <code>std::expected&lt;T,E&gt;</code> (C++11-fallback <code>trust::Expected</code>), <code>std::bitset&lt;N&gt;</code>, <code>std::valarray&lt;T&gt;</code>, <code>std::map&lt;K,V&gt;</code>, <code>std::format</code>/<code>std::format_error</code> (C++11-fallback <code>trust::format</code>/<code>trust::FormatError</code>), <code>std::filesystem::path</code> (C++11-fallback <code>trust::Path</code>), <code>std::ratio</code>, <code>std::chrono::duration</code>, <code>std::numeric_limits</code>, <code>std::exception_ptr</code>, <code>std::reference_wrapper</code>)
 с on-use подключением заголовка:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\string();
+\\stdcpp\string_view();
 \\stdcpp\vector();
-\\stdcpp\map();
+\\stdcpp\array();
+\\stdcpp\optional();
 
-s: std::string := std::string(&#34;hello&#34;);
+s: std::string := :std::string(&#34;hello&#34;);
 n: UInt64 := s.size();                 # → (s).size, ABI: std::string
 v: std::vector&lt;Int32&gt; := [1, 2, 3,];   # → std::vector&lt;int32_t&gt;
-a: std::array&lt;Int8,3&gt; := :Array(1, 2, 3);
+a: std::array&lt;Int8,3&gt; := [1, 2, 3,];
 </code></pre><h2 id="export">Импорт и экспорт: <code>@[export(&quot;…&quot;)@]</code><a class="td-heading-self-link" href="#export" aria-label="Heading self-link"></a></h2><ul>
 <li><strong>Импорт</strong> — нативная реализация справа: <code>abs(x:Int32):Int32 := %abs ...;</code> (C-символ) или
 <code>%std::sqrt</code> (C++-символ).</li>
@@ -2032,24 +2197,25 @@ C++-сцепление. C-сцепление принимает только C-�
 					<td>да</td>
 			</tr>
 			<tr>
-					<td><code>:StrChar</code> и строковые семейства</td>
+					<td><code>:std::string</code> и строковые семейства</td>
 					<td>нет</td>
 					<td>да</td>
 			</tr>
 			<tr>
-					<td>Шаблонный/namespace-тип (<code>:Array</code>, <code>Str</code>, класс)</td>
+					<td>Шаблонный/namespace-тип (<code>std::array</code>, <code>std::basic_string</code>, класс)</td>
 					<td>нет</td>
 					<td>да</td>
 			</tr>
 			<tr>
-					<td><code>:Optional&lt;T&gt;</code></td>
+					<td><code>:std::optional&lt;T&gt;</code></td>
 					<td>нет</td>
 					<td>да</td>
 			</tr>
 	</tbody>
 </table>
-<p>Строки на C-границе передают как «указатель + длина»; <code>:StrChar</code> — это <code>trust::StrChar</code>, а не
-<code>std::string</code>, поэтому точный C++-ABI на шве достигается адаптером или C++-linkage формой.</p>
+<p>Строки на C-границе передают как «указатель + длина»; <code>:std::string</code> — это C++ <code>std::string</code>
+(полный C++ ABI, ABI-эквивалент <code>std::string</code>), поэтому на шве достаточно адаптера <code>(data, size)</code>, C-linkage
+формы или прямого экспорта с <code>\\stdcpp\string()</code> (точный C++-манглинг).</p>
 <h2 id="see-also">См. также<a class="td-heading-self-link" href="#see-also" aria-label="Heading self-link"></a></h2><ul>
 <li><a href="/ru/docs/types/class/">Классы и структуры</a></li>
 <li><a href="/ru/docs/types/funcs/">Функции</a></li>
@@ -2071,10 +2237,14 @@ C++-сцепление. C-сцепление принимает только C-�
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-510e1bb13373a331248a5f9aa1c00088">2.9 - Опциональные значения (`Optional&lt;T&gt;`)</h1>
+	<h1 id="pg-510e1bb13373a331248a5f9aa1c00088">2.9 - Опциональные значения (`std::optional&lt;T&gt;`)</h1>
     
-	<p><code>Optional&lt;T&gt;</code> — значение, которое может отсутствовать. В C++ оно отображается на
-<code>std::optional&lt;T&gt;</code> (заголовок <code>&lt;optional&gt;</code>).</p>
+	<p><code>std::optional&lt;T&gt;</code> — значение, которое может отсутствовать. В C++ оно отображается на
+<code>std::optional&lt;T&gt;</code> (заголовок <code>&lt;optional&gt;</code>). Каноническое имя типа — <code>std::optional&lt;T&gt;</code> (доступно после
+явного импорта <code>\\stdcpp\optional();</code>); <code>Optional</code>/<code>TOptional</code>/<code>optional</code> — вторые имена того же <code>TypeId</code>. Под C++17+ тип — канонический
+<code>std::optional&lt;T&gt;</code> (полный C++ ABI). Под C++11/14 <code>std::optional</code> в C++ отсутствует: тот же <code>TypeId</code>
+связывается с trust-реализацией <code>trust::Optional&lt;T&gt;</code> (companion <code>@stdlib/builtin/optional.hpp</code>), пустое
+значение — <code>trust::nullopt</code>, ошибка пустого <code>value()</code> — <code>trust::BadOptionalAccess</code> (наследник <code>std::exception</code>).</p>
 <h2 id="declaration">Синтаксис объявления<a class="td-heading-self-link" href="#declaration" aria-label="Heading self-link"></a></h2><p>Маркер <code>?</code> ставится <strong>после имени</strong>, до <code>:</code>/<code>:=</code>:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;          # std::optional&lt;int32_t&gt; x = 5;
 x? : Int32 := _;          # пустой optional
@@ -2089,57 +2259,64 @@ f(@[optional@] a : Int32): Int32; # параметр `a? : Int32`
 тип, функция/класс) — явная ошибка.</p>
 <h3 id="deferred-inference">Отложенный вывод<a class="td-heading-self-link" href="#deferred-inference" aria-label="Heading self-link"></a></h3><p><code>x? := _;</code> — локальная optional-переменная с отложенным выводом внутреннего типа:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? := _;
-x = 5;                    # внутренний тип выведен как тип 5; итог Optional&lt;T&gt;
+x = 5;                    # внутренний тип выведен как тип 5; итог std::optional&lt;T&gt;
 </code></pre><p>Если тип так и не выведен — ошибка «cannot infer type» при выходе из скоупа. На уровне
 модуля <code>x? := _;</code> требует явного типа, как и <code>x := _;</code>.</p>
-<p><code>x? := someOptional;</code> — ошибка: нельзя однозначно понять, нужен <code>Optional&lt;U&gt;</code> или
-<code>Optional&lt;Optional&lt;U&gt;&gt;</code>. Используйте явный тип или <code>x := someOptional;</code>.</p>
-<h2 id="explicit-type">Явный тип <code>Optional&lt;T&gt;</code><a class="td-heading-self-link" href="#explicit-type" aria-label="Heading self-link"></a></h2><p>В type-позициях (возврат, alias, cast, вложенность) используется явный конструктор:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
-n : Optional&lt;Optional&lt;Int32&gt;&gt; := _;   # вложенность только явно
+<p><code>x? := someOptional;</code> — ошибка: нельзя однозначно понять, нужен <code>std::optional&lt;U&gt;</code> или
+<code>std::optional&lt;std::optional&lt;U&gt;&gt;</code>. Используйте явный тип или <code>x := someOptional;</code>.</p>
+<h2 id="explicit-type">Явный тип <code>std::optional&lt;T&gt;</code><a class="td-heading-self-link" href="#explicit-type" aria-label="Heading self-link"></a></h2><p>В type-позициях (возврат, alias, cast, вложенность) используется явный конструктор:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : std::optional&lt;Int32&gt; := 5;
+n : std::optional&lt;std::optional&lt;Int32&gt;&gt; := _;   # вложенность только явно
 </code></pre><p>Никаких <code>??</code>/<code>???</code>: сахар <code>?</code> — ровно один уровень.</p>
 <h2 id="arity">Арность и совместимость<a class="td-heading-self-link" href="#arity" aria-label="Heading self-link"></a></h2><ul>
-<li><code>Optional&lt;T&gt;</code> имеет ровно один типовой аргумент; <code>Optional&lt;T, U&gt;</code> — ошибка.</li>
-<li><code>Optional&lt;T&gt; ← value</code> разрешено, если <code>value</code> совместим с <code>T</code>.</li>
-<li><code>T ← Optional&lt;T&gt;</code> запрещено: нужен явный доступ к значению.</li>
-<li><code>Optional&lt;T&gt; ← Optional&lt;U&gt;</code> разрешено только при <code>T == U</code>.</li>
+<li><code>std::optional&lt;T&gt;</code> имеет ровно один типовой аргумент; <code>std::optional&lt;T, U&gt;</code> — ошибка.</li>
+<li><code>std::optional&lt;T&gt; ← value</code> разрешено, если <code>value</code> совместим с <code>T</code>.</li>
+<li><code>T ← std::optional&lt;T&gt;</code> запрещено: нужен явный доступ к значению.</li>
+<li><code>std::optional&lt;T&gt; ← std::optional&lt;U&gt;</code> разрешено только при <code>T == U</code>.</li>
 </ul>
 <h2 id="access">Доступ к значению<a class="td-heading-self-link" href="#access" aria-label="Heading self-link"></a></h2><p>Значение извлекается <strong>явно</strong>; неявного (flow) сужения и неявного логического использования нет:</p>
 <ul>
 <li><code>*opt</code> — проверенное снятие значения: пусто (<code>_</code>) → исключение (fail-closed, не UB); эквивалент
-<code>opt.value()</code>. Для чтения из константного <code>Optional</code> результат — <code>const T&amp;</code>.</li>
+<code>opt.value()</code>. Для чтения из константного <code>std::optional&lt;T&gt;</code> результат — <code>const T&amp;</code>.</li>
 <li><code>opt.has_value()</code> — проверка наличия (Bool); <code>opt.value()</code> — снятие (пусто → исключение);
-<code>opt.value_or(def)</code> — значение либо замена <code>def</code>.</li>
-<li><code>if (opt)</code> (голый <code>Optional</code> как условие) — <strong>ошибка</strong>: наличие проверяется явно — <code>if (!!opt)</code>,
+<code>opt.value_or(def)</code> — значение либо замена <code>def</code>; <code>opt.reset()</code> — сброс в пустое; <code>opt.swap(other)</code> — обмен.
+Вариадный <code>emplace(Args...)</code> не выражается одним типовым параметром и не объявляется.</li>
+<li><code>if (opt)</code> (голый <code>std::optional&lt;T&gt;</code> как условие) — <strong>ошибка</strong>: наличие проверяется явно — <code>if (!!opt)</code>,
 <code>if (opt.has_value())</code> или <code>if (:Bool(opt))</code> (см. <a href="/ru/docs/operators/flow/">Условия и циклы</a>).</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">o : Optional&lt;Int32&gt; := 5;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">o : std::optional&lt;Int32&gt; := 5;
 if (o.has_value()) {      # или if (!!o)
     v := *o;              # проверенное снятие (пусто было бы исключением)
     @print(&#34;{}\n&#34;, v);    # 5
 };
 </code></pre><h2 id="references">Ссылки и <code>_</code><a class="td-heading-self-link" href="#references" aria-label="Heading self-link"></a></h2><p>Ссылочный вид применяется <strong>до</strong> optional-обёртки:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* x? := 5;              # Optional&lt;shared&lt;T&gt;&gt;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* x? := 5;              # std::optional&lt;shared&lt;T&gt;&gt;
 x? : &amp;*Int32 := 5;       # то же явно
-Optional&lt;&amp;*Int32&gt;        # короткая форма ссылки в типовом аргументе (без атрибута)
+std::optional&lt;&amp;*Int32&gt;        # короткая форма ссылки в типовом аргументе (без атрибута)
 </code></pre><p><code>x = _;</code> для optional-цели означает сброс в пустое значение (<code>std::nullopt</code>).</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;
 x = _;                   # x = std::nullopt
 </code></pre><p><code>_</code> — полноценный none-литерал в контекстных позициях: его допустимость определяется целевым
 типом (инициализация/присваивание/<code>return</code>/аргумент вызова/элемент литерала):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
-x : Optional&lt;Int32&gt; := _;        # std::nullopt
-f(a : Optional&lt;Int32&gt;): Void;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : std::optional&lt;Int32&gt; := 5;
+x : std::optional&lt;Int32&gt; := _;        # std::nullopt
+f(a : std::optional&lt;Int32&gt;): Void;
 f(_);                            # пустой optional аргументом
-h(): Optional&lt;Int32&gt; := { return _; };
-xs : Vector&lt;Optional&lt;Int32&gt;&gt; := [1, _ ,];   # контекстная обёртка элементов литерала
+h(): std::optional&lt;Int32&gt; := { return _; };
+xs : std::vector&lt;std::optional&lt;Int32&gt;&gt; := [1, _ ,];   # контекстная обёртка элементов литерала
 </code></pre><p>Для не-обёрточных целей (например <code>Int32</code>) <code>_</code> — ошибка компиляции с диагностикой о целевом типе.
 То же правило действует для <code>shared</code>/<code>weak</code>/<code>unique</code> (<code>return _;</code> и аргумент <code>_</code> дают пустую
 обёртку, а не <code>return;</code>/невалидный C++).</p>
+<h2 id="expected">Ожидаемый результат: <code>std::expected&lt;T, E&gt;</code><a class="td-heading-self-link" href="#expected" aria-label="Heading self-link"></a></h2><p><code>std::expected&lt;T, E&gt;</code> — значение-или-ошибка (модуль <code>\\stdcpp\expected();</code>). Канонический тип —
+C++23 <code>std::expected&lt;T, E&gt;</code> (полный ABI); под C++11..20 — trust-реализация <code>trust::Expected&lt;T, E&gt;</code>
+(companion <code>@stdlib/builtin/expected.hpp</code>, тот же список методов). Ошибочное состояние создаётся
+через <code>std::unexpected&lt;E&gt;</code> (ошибка доступа — <code>std::bad_expected_access&lt;E&gt;</code>). Методы: <code>has_value()</code>,
+<code>value()</code>, <code>error()</code>, <code>value_or(def)</code>, <code>swap(other)</code>, разыменование <code>*e</code>. Ограничение:
+специализация <code>std::expected&lt;void, E&gt;</code> не моделируется.</p>
 <h2 id="typescript">Отличие от TypeScript<a class="td-heading-self-link" href="#typescript" aria-label="Heading self-link"></a></h2><p>В TypeScript <code>x?: T</code> — это <code>T | undefined</code>, а union-типы уплощаются: отдельного
 <code>Option&lt;Option&lt;T&gt;&gt;</code> нет. В TrustLang целевой тип — <code>std::optional&lt;T&gt;</code>, который <strong>не
-уплощается</strong>. Поэтому вложенность выражается только явным <code>Optional&lt;Optional&lt;T&gt;&gt;</code>, и
-арность <code>Optional</code> всегда равна 1.</p>
+уплощается</strong>. Поэтому вложенность выражается только явным <code>std::optional&lt;std::optional&lt;T&gt;&gt;</code>, и
+арность <code>std::optional&lt;T&gt;</code> всегда равна 1.</p>
 
 </div>
 
@@ -2173,36 +2350,39 @@ v  : Any := id(v0);       # T := Any   -&gt; id&lt;trust::Any&gt;(v0)  (:Any —
 </code></pre><p>В <strong>теле</strong> функции типовой параметр с границей-классом (<code>&lt;T:Base&gt;</code>) принимает типы только для <a href="/ru/docs/types/constraints/">указанной границы</a>:
 поля, методы, <code>[]</code> и объявленные операторы ищутся от инстанцируемого типа.</p>
 <h2 id="native-template">Нативные шаблоны<a class="td-heading-self-link" href="#native-template" aria-label="Heading self-link"></a></h2><p>Нативный C++-шаблон-тип объявляется с префиксом типовых параметров и используется с нативным C++-именем.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;vector&#34;)
-&lt;T&gt; vector ::- %std::vector { };    # импортирует шаблон vector&lt;T&gt; с C++-именем std::vector
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\vector();
 
-v := :vector&lt;Int32&gt;(1, 2, 3);
+v := :std::vector&lt;Int32&gt;(1, 2, 3);
 # → #include &lt;vector&gt;
 # → std::vector&lt;int32_t&gt; v = std::vector&lt;int32_t&gt;(1, 2, 3);
 </code></pre><p>C++-заголовок подключается по факту использования шаблона, только при реальном использовании типа.</p>
 <h3 id="type-template">Тип-шаблон<a class="td-heading-self-link" href="#type-template" aria-label="Heading self-link"></a></h3><p>Оператор <code>::=</code> создаёт НОВЫЙ тип (типизированный шаблон):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">copy ::= :vector&lt;Int32&gt;;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">copy ::= :std::vector&lt;Int32&gt;;
 x:copy := [1, 2, 3,];
 # → using copy = trust::Nominal&lt;struct copy_tag, std::vector&lt;int32_t&gt;&gt;;
-</code></pre><h2 id="native-template-class">Нативные шаблон-классы (forward-объявление)<a class="td-heading-self-link" href="#native-template-class" aria-label="Heading self-link"></a></h2><p>Импорт нативного C++-шаблона с интерфейсом членов объявляется как алиас через <code>::-</code> и <strong>явной реализацией</strong>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;utility&#34;)
-&lt;T1,T2&gt; Pair ::- %std::pair&lt;T1,T2&gt; {   # trust-шаблон Pair ↔ std::pair
-    .first: T1 := ...;                 # поле Pair&lt;A,B&gt;.first
-    .second: T2 := ...;                # поле Pair&lt;A,B&gt;.second
-};
+</code></pre><h2 id="native-template-class">Нативные шаблон-классы (forward-объявление)<a class="td-heading-self-link" href="#native-template-class" aria-label="Heading self-link"></a></h2><p>Интерфейсы нативных C++-шаблонов с членами объявляются как алиас через <code>::-</code> и <strong>явной реализацией</strong>;
+для стандартных шаблонов их уже содержат модули <code>\\stdcpp\...</code>:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\utility();
+\\stdcpp\string();
 
-p: Pair&lt;Int32, StrChar&gt; := ...;
+p : std::pair&lt;:Int32, :std::string&gt; := :std::pair&lt;:Int32, :std::string&gt;(1, &#34;x&#34;);
 # → #include &lt;utility&gt;
-# → std::pair&lt;int32_t, std::string&gt;  p = ...
+# → std::pair&lt;int32_t, std::string&gt;  p = ...;
+# p.first / p.second — поля
+</code></pre><p>Собственный нативный шаблон объявляется той же формой:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;my_box.h&#34;)
+&lt;T&gt; my_box ::- %my::Box&lt;T&gt; {
+    .value: T := ...;
+};
 </code></pre><p>Подробнее — <a href="/ru/docs/types/native/">Нативные типы</a>.</p>
 <h3 id="stdcpp">Импорт шаблонов стандартной библиотеки<a class="td-heading-self-link" href="#stdcpp" aria-label="Heading self-link"></a></h3><p>Готовые интерфейсы нативных шаблонов STL доступны модулями <code>\\stdcpp\&lt;заголовок&gt;();</code> повторяющими C++-заголовки
 <code>\\stdcpp\vector();</code> → <code>std::vector&lt;T&gt;</code>, <code>\\stdcpp\map();</code> → <code>std::map&lt;K,V&gt;</code> и т.д.
 Имя из стандартной библиотеки используется как обычное имя нативного шаблона:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
 \\stdcpp\vector();
 \\stdcpp\utility();
 
-v : std::vector&lt;Int32&gt; := [1, 2, 3,];            # → std::vector&lt;int32_t, std::allocator&lt;int32_t&gt;&gt;
+v : :std::vector&lt;Int32&gt; := [1, 2, 3,];            # → std::vector&lt;int32_t, std::allocator&lt;int32_t&gt;&gt;
 p : std::pair&lt;:Int32,:Int32&gt; := pair(3:Int32, 4:Int32);  # → std::pair&lt;int32_t, int32_t&gt;
 # p.first / p.second — поля
 </code></pre><h2 id="class-template">Пользовательские шаблон-классы<a class="td-heading-self-link" href="#class-template" aria-label="Heading self-link"></a></h2><p>Пользовательский класс можно сделать шаблонным: типовые параметры указываются слева от объявления
@@ -2230,14 +2410,14 @@ b : Box&lt;6&gt; := Box();     # другая инстанциация (N=6)
 </span></span><span style="display:flex;"><span>              <span style="color:#4e9a06">&#34;trust: Struct &#39;Point&#39; must be POD&#34;</span><span style="color:#000;font-weight:bold">);</span>
 </span></span></code></pre></div><h3 id="class-template-ctor">Конструктор шаблон-класса<a class="td-heading-self-link" href="#class-template-ctor" aria-label="Heading self-link"></a></h3><p>Конструктор записывается короткой формой <code>Box(args)</code> — C++-имя инстанциации берётся из типа-цели
 контекста (аннотация переменной/тип LHS присваивания), поэтому работает и пустой список. Либо явной
-формой <code>:Box&lt;Int32&gt;(args)</code> (аналогично <code>:vector&lt;Int32&gt;(...)</code> для нативных шаблонов):</p>
+формой <code>:Box&lt;Int32&gt;(args)</code> (аналогично <code>:std::vector&lt;Int32&gt;(...)</code> для нативных шаблонов):</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">b : Box&lt;Int32&gt; := Box();          # → Box&lt;int32_t&gt; b = Box&lt;int32_t&gt;();
 b  = Box(7);                      # → b = Box&lt;int32_t&gt;(7);
 c : Box&lt;Int32&gt; := :Box&lt;Int32&gt;(5); # → Box&lt;int32_t&gt; c = Box&lt;int32_t&gt;(5);
 
-v := :vector&lt;Int32&gt;(1, 2, 3);     # → std::vector&lt;int32_t&gt; v = std::vector&lt;int32_t&gt;(1, 2, 3);
+v := :std::vector&lt;Int32&gt;(1, 2, 3);     # → std::vector&lt;int32_t&gt; v = std::vector&lt;int32_t&gt;(1, 2, 3);
 </code></pre><p>Тип всегда указывается с сигилом <code>:</code>, в том числе много-параметрический нативный шаблон и его
-конструктор: <code>std::map&lt;:StrChar,:Int32&gt;</code> в аннотации, <code>:std::map&lt;:StrChar,:Int32&gt;</code> в позиции значения.
+конструктор: <code>std::map&lt;:std::string,:Int32&gt;</code> в аннотации, <code>:std::map&lt;:std::string,:Int32&gt;</code> в позиции значения.
 Форма конструктора без ведущего <code>:</code> не поддерживается by design (неотличима от сравнения <code>&lt;</code>).
 Типовые аргументы записываются с сигилом (<code>:Int32</code>).</p>
 <p><strong>Специализация шаблон-ФУНКЦИИ.</strong> Специализация функции выражается перегрузкой: конкретная (не-generic)
@@ -2645,7 +2825,7 @@ b : Box&lt;Int32&gt; := Box();     # выберет специализацию B
 </table>
 <p><code>!x</code> — <strong>логическое приведение к <code>Bool()</code></strong>: операнд приводится к логическому значению, затем инвертируется.
 Формы: <code>Bool()</code> — само значение; число/символ — «не ноль» (<code>!0</code> — <code>true</code>, <code>!5</code> — <code>false</code>); строка —
-непустота; <code>Optional</code> — наличие значения; <code>:Any</code> — runtime-проверка; пользовательский тип — объявленная
+непустота; <code>std::optional&lt;T&gt;</code> — наличие значения; <code>:Any</code> — runtime-проверка; пользовательский тип — объявленная
 конверсия <code>Bool: Bool</code> (member, без параметров). Запись <code>!!x</code> даёт само логическое значение (<code>Bool()</code>).</p>
 <p><code>1 &amp;&amp; true</code> — ошибка компиляции: операнды <code>&amp;&amp;</code>/<code>||</code> обязаны быть <code>Bool()</code>.</p>
 <p><strong>Цепочки сравнений:</strong> <code>a &lt; b &lt; c</code> разворачивается в <code>a &lt; b &amp;&amp; b &lt; c</code>, где средний операнд вычисляется <strong>один раз</strong>,
@@ -2674,9 +2854,9 @@ SMT-верификации контрактов те же операторы т�
 y? : Int32 := _;
 a := x ?? 0;      # 5 (значение x есть)
 b := y ?? 7;      # 7 (y пуст -&gt; значение по умолчанию)
-</code></pre><h2 id="safe-nav">Опциональный доступ к полю<a class="td-heading-self-link" href="#safe-nav" aria-label="Heading self-link"></a></h2><p>Оператор безопасной навигации для поля <code>?.</code> позволяет обращаться к полю <strong>сквозь <code>Optional</code></strong>.
-Если объект пуст (<code>_</code>), результат тоже пуст (<code>Optional&lt;поле&gt;</code>), без разыменования,
-иначе — значение поля, обёрнутое в <code>Optional</code>:</p>
+</code></pre><h2 id="safe-nav">Опциональный доступ к полю<a class="td-heading-self-link" href="#safe-nav" aria-label="Heading self-link"></a></h2><p>Оператор безопасной навигации для поля <code>?.</code> позволяет обращаться к полю <strong>сквозь <code>std::optional&lt;T&gt;</code></strong>.
+Если объект пуст (<code>_</code>), результат тоже пуст (<code>std::optional&lt;поле&gt;</code>), без разыменования,
+иначе — значение поля, обёрнутое в <code>std::optional&lt;T&gt;</code>:</p>
 <p>Объект вычисляется <strong>ровно один раз</strong>; удобно комбинируется с <code>??</code>:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">:Point ::= :Class{ x: Int32 := _; };
 p? : Point := :Point(3);
@@ -2717,7 +2897,7 @@ else {
 </table>
 <p>Для всех операторов обязательно <strong>завершение <code>;</code></strong>, в том числе после последнего блока <code>};</code>.</p>
 <p><strong>Условие обязано быть логическим значением</strong> либо иметь явную запись с ОБЪЯВЛЕННОЙ конверсией в <code>Bool()</code>.
-<strong><code>Optional</code> не является неявным логическим значением:</strong> голое <code>if (opt)</code> — ошибка компиляции, и проверка наличия значения нужно выполнять ЯВНО — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> или <code>if (:Bool(opt))</code>.</p>
+<strong><code>std::optional&lt;T&gt;</code> не является неявным логическим значением:</strong> голое <code>if (opt)</code> — ошибка компиляции, и проверка наличия значения нужно выполнять ЯВНО — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> или <code>if (:Bool(opt))</code>.</p>
 <p>Для записи циклов используется оператор <code>&lt;-&gt;</code> (в базовой записи) или макросы <code>while</code>/<code>dowhile</code>
 (в DSL). Условие также записывается в квадратных скобках, и в зависимости от взаимного расположения условия и
 тела цикл можно записать с предусловием (<code>while</code>) или с постусловием (<code>do while</code>). Эквивалентные формы:</p>
@@ -2848,7 +3028,7 @@ match( d ) ~~ {
 вычисляется один раз во временную переменную. При заданном матчере ветки всегда порождаются как
 <code>if/else</code>-цепочка (оператор <code>switch</code> неприменим — шаблон не обязан быть константой).</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">
-func matches_regex(value():StrChar, pattern:StrChar):Bool { ... };
+func matches_regex(value():std::string, pattern:std::string):Bool { ... };
 
 $s := &#34;foobar&#34;;
 match( $s ) @[matcher(&#34;matches_regex&#34;)@] == {
@@ -3013,9 +3193,10 @@ match( $s ) @[matcher(&#34;matches_regex&#34;)@] == {
 <li><strong>наследование</strong>: <code>catch</code> по базовому типу ловит подтипы, поэтому ветви перехвата упорядочиваются от производного типа к базовому;</li>
 <li><strong>без обёрток</strong>: проброс (<code>throw;</code>) не заворачивает исключение и наружу уходит исходный C++-тип.</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
-MyErr ::= :Error {
+MyErr ::= :std::exception {
     errCode: Int32 := 0;
     MyErr(c: Int32) := { errCode = c; };
 };
@@ -3041,14 +3222,15 @@ fail(): Int32 := {
 </ul>
 <p>Перехват по базовому типу ловит подтипы (C++-наследование), поэтому ветви идут от производного
 типа к базовому, а <code>catch(_)</code>/<code>catch(...)</code> ставится последним:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     try {
-        throw :Error(&#34;boom&#34;, 7);
-    } catch(e:Error) {
-        @print(&#34;{} ({})\n&#34;, e.message(), e.code());
-    } catch(e:Exception) {
+        throw std::runtime_error(&#34;boom&#34;);
+    } catch(e:std::runtime_error) {
+        @print(&#34;{}\n&#34;, e.what());
+    } catch(e:std::exception) {
         @print(&#34;{}\n&#34;, e.what());
     } catch(_) {
         @print(&#34;other\n&#34;);
@@ -3057,10 +3239,10 @@ fail(): Int32 := {
     };
     return 0;
 };
-</code></pre><p>В DSL-форме это выглядит привычно: <code>try { ... } catch(e:Error) { ... } catch(_) { ... } else { ... };</code>.</p>
+</code></pre><p>В DSL-форме это выглядит привычно: <code>try { ... } catch(e:std::runtime_error) { ... } catch(_) { ... } else { ... };</code>.</p>
 <h3 id="native-throw">Бросок нативного исключения из TrustLang<a class="td-heading-self-link" href="#native-throw" aria-label="Heading self-link"></a></h3><p><code>throw</code> с нативным типом-исключением порождает обычный C++ <code>throw</code>; оно видно как из TrustLang, так и из внешнего C++-кода:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">
-\std();
+\\std();
 \\stdcpp\stdexcept();
 
 fail(n: Int32): Int32 := {
@@ -3072,22 +3254,33 @@ fail(n: Int32): Int32 := {
 <h2 id="finally">Блок <code>finally</code><a class="td-heading-self-link" href="#finally" aria-label="Heading self-link"></a></h2><p>После <code>try</code>/<code>catch</code>/<code>else</code> можно указать блок <code>finally</code>, который выполняется <strong>при любом</strong> выходе из
 try-конструкции — нормальном, по <code>return</code>, по <code>throw</code> или по именованному переходу. В базовом синтаксисе
 маркер — <code>--&gt;</code> <strong>после</strong> блока; DSL-форма — <code>finally { ... }</code>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:Error) { B } finally { C };
+<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:std::runtime_error) { B } finally { C };
 try { A } finally { C };
 </code></pre><p>В теле <code>finally</code> запрещены <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code>: RAII-страж не может корректно выполнить
 внешний переход, а исключение из деструктора при активном исключении ведёт к <code>std::terminate</code>.</p>
-<h2 id="safety">Ошибки рантайма, <code>@assert</code>/<code>@verify</code> и <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Проверки безопасности рантайма (переполнение знаковых целых, деление на ноль, границы
-контейнеров, <code>nullptr</code>, истёкшая <code>weak</code>/пустой <code>shared</code>) бросают <code>trust::Error</code> и <strong>ловятся</strong>
-<code>catch(e:Error)</code> (а также <code>catch(:std::runtime_error)</code> / <code>catch(:Exception)</code> / <code>catch(_)</code>):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<h2 id="safety">Ошибки рантайма, <code>@assert</code>/<code>@verify</code> и <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Проверки безопасности рантайма бросают стандартные исключения C++:</p>
+<ul>
+<li>переполнение знаковых целых — <code>std::overflow_error</code>; деление/остаток на ноль — <code>std::domain_error</code>;</li>
+<li>неуспешный динамический/точный каст — <code>std::bad_cast</code>;</li>
+<li>границы контейнеров (<code>v[i]</code>/<code>insert</code>/<code>erase</code>, <code>at</code>) — <code>std::out_of_range</code>;</li>
+<li><code>nullptr</code>, истёкшая <code>weak</code>/пустой <code>shared</code>, <code>to_unique</code> при нескольких владельцах — <code>std::runtime_error</code>;</li>
+<li>сужение вне диапазона (<code>:Char(v)</code>) — <code>std::range_error</code>;</li>
+<li><code>std::optional::value()</code> на пустом — <code>std::bad_optional_access</code>, <code>std::expected::value()</code> на ошибочном —
+<code>std::bad_expected_access&lt;E&gt;</code> (под C++11-fallback — <code>trust::BadOptionalAccess</code>/<code>trust::BadExpectedAccess&lt;E&gt;</code>).</li>
+<li>ошибки форматирования <code>std::format</code> и динамической format-строки — <code>std::format_error</code>
+(printf-стиль — <code>std::runtime_error</code>).
+Все они ловятся <code>catch(:std::exception)</code> / <code>catch(_)</code> (и своей ветвью по типу).</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     v: Int32 := 200;
     try {
-        c: Char := :Char(v);       # сужение вне диапазона -&gt; trust::Error
+        c: Char := :Char(v);       # сужение вне диапазона -&gt; std::range_error
         @print(&#34;unexpected {}\n&#34;, :Int32(c));
-    } catch(e: Error) {
-        @print(&#34;caught: {}\n&#34;, e.message());
+    } catch(e: std::range_error) {
+        @print(&#34;caught: {}\n&#34;, e.what());
     };
     return 0;
 };
@@ -3410,16 +3603,16 @@ with(p = *r1, q = *r2) {  # групповой захват ссылок
 };   
 </code></pre><p>Повторный захват одного объекта в одном выражении (<code>*a + *a</code>) — предупреждение <code>-Wdouble-capture</code>
 (для синхронизированных ссылок это самоблокировка).</p>
-<p><strong>Сброс <code>= _</code>:</strong> <code>Optional&lt;T&gt;</code> → <code>std::nullopt</code>; <code>weak</code>/<code>shared</code>/<code>unique</code> → <code>reset()</code> (пустая
+<p><strong>Сброс <code>= _</code>:</strong> <code>std::optional&lt;T&gt;</code> → <code>std::nullopt</code>; <code>weak</code>/<code>shared</code>/<code>unique</code> → <code>reset()</code> (пустая
 валидная ссылка); <code>dependent</code>-view → снятие представления; value-типы — возврат в
 неинициализированное состояние (чтение до записи — ошибка). Объявление <code>x : shared&lt;T&gt; := _</code>
-(аналогично <code>weak</code>/<code>unique</code>/<code>Optional&lt;T&gt;</code>) создаёт пустую валидную ссылку. Запись в проекцию
+(аналогично <code>weak</code>/<code>unique</code>/<code>std::optional&lt;T&gt;</code>) создаёт пустую валидную ссылку. Запись в проекцию
 (<code>(*p).weak_field = _</code>, <code>p.field = _</code>) не меняет инициализированность корня <code>p</code>.</p>
 <p><strong>Самоадресация (<code>shared_from_this()</code>/<code>weak_from_this()</code>).</strong> Класс с <code>@[enable_shared_from_this@]</code>
 наследует <code>std::enable_shared_from_this&lt;C&gt;</code>; в его методах доступны <code>shared_from_this(): shared&lt;C&gt;</code> и
 <code>weak_from_this(): weak&lt;C&gt;</code> (control block привязывается при создании объекта через <code>shared</code>; для
 синхронизированных <code>AccessShared</code> control block не привязывается — <code>shared_from_this()</code> бросает
-<code>trust::Error</code>; вызов вне помеченного класса/метода — ошибка компиляции). В <code>@[const@]</code>-методе
+<code>std::bad_weak_ptr</code>; вызов вне помеченного класса/метода — ошибка компиляции). В <code>@[const@]</code>-методе
 результат — <code>shared&lt;const C&gt;</code>/<code>weak&lt;const C&gt;</code> (как C++ const-перегрузки <code>std::enable_shared_from_this</code>):
 объявите возврат с pointee-const (<code>@[reftype(&quot;shared&quot;)@] C^</code>) или снимите <code>@[const@]</code> с метода;
 возврат такого значения как <code>shared&lt;C&gt;</code> — семантическая ошибка (снятие pointee-const запрещено).</p>
@@ -3487,8 +3680,8 @@ Node ::= :Class {
 </blockquote>
 <p>Атрибут <code>@[dependent@]</code> — это <strong>свойство</strong> (зависимость), а не отдельный вид ссылки. Он копируется
 при создании и присваивании (<code>x := w</code>, <code>y = w</code>). Без атрибута <code>&amp; v</code> — обычная ссылка.</p>
-<h2 id="example">Пример<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;abcdef&#34;;
-xs : Vector&lt;StrSpan&gt; := [strSpanOf(s),];
+<h2 id="example">Пример<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">s : std::string := &#34;abcdef&#34;;
+xs : std::vector&lt;std::string_view&gt; := [:std::string_view(s),];
 s = &#34;changed&#34;;        # ошибка компилятора: источник изменён при живом xs
 </code></pre><h2 id="release">Контроль инвалидации (освобождение представления)<a class="td-heading-self-link" href="#release" aria-label="Heading self-link"></a></h2><p>Зависимость снимается любым из способов:</p>
 <ul>
@@ -3497,13 +3690,14 @@ s = &#34;changed&#34;;        # ошибка компилятора: источ�
 <li>выходом ссылки из области видимости;</li>
 <li>вызовом метода объекта, помеченного <code>@[releases@]</code> (например, <code>clear()</code>/<code>reset()</code>).</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;abc&#34;;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : std::string := &#34;abc&#34;;
 p := s.c_str();     # @[dependent@]-view
 p = _;              # освободили представление
 s = &#34;xyz&#34;;          # мутация источника разрешена
 </code></pre><h2 id="not-violation">Что не является нарушением<a class="td-heading-self-link" href="#not-violation" aria-label="Heading self-link"></a></h2><ul>
 <li>Копия значения (<code>obj[i]</code>, копирование объекта) — не представление.</li>
 <li>Const-методы источника (не мутирующие данные) не инвалидируют представление.</li>
+<li>Не-const метод, у которого есть <strong>аналогичный const-метод</strong> (то же имя и сигнатура параметров, напр. <code>data()</code>/<code>data^()</code>), — не мутация источника: не-const форма даёт изменяемый доступ (её результат — <code>@[dependent@]</code>-view). Мутация источника — только не-const вызов <strong>без</strong> const-двойника (<code>push_back</code>, <code>append</code>, …); мутация при живом view — по-прежнему ошибка.</li>
 </ul>
 <p>Подробнее в <a href="/ru/docs/safety/memory/">Управлении памятью</a>. <a href="/ru/playground/?file=refs">Пример в песочнице</a>.</p>
 

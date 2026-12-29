@@ -86,7 +86,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -455,16 +455,16 @@ with(p = *r1, q = *r2) {  # group capture of references
 };   
 </code></pre><p>Re-capturing one object in one expression (<code>*a + *a</code>) is a warning <code>-Wdouble-capture</code>
 (for synchronised references this is self-locking).</p>
-<p><strong>Reset <code>= _</code>:</strong> <code>Optional&lt;T&gt;</code> → <code>std::nullopt</code>; <code>weak</code>/<code>shared</code>/<code>unique</code> → <code>reset()</code> (an empty
+<p><strong>Reset <code>= _</code>:</strong> <code>std::optional&lt;T&gt;</code> → <code>std::nullopt</code>; <code>weak</code>/<code>shared</code>/<code>unique</code> → <code>reset()</code> (an empty
 valid reference); a <code>dependent</code>-view → the view is released; value types — back to the
 uninitialized state (reading before writing is an error). The declaration <code>x : shared&lt;T&gt; := _</code>
-(similarly <code>weak</code>/<code>unique</code>/<code>Optional&lt;T&gt;</code>) creates an empty valid reference. Writing to a projection
+(similarly <code>weak</code>/<code>unique</code>/<code>std::optional&lt;T&gt;</code>) creates an empty valid reference. Writing to a projection
 (<code>(*p).weak_field = _</code>, <code>p.field = _</code>) does not change the initialization state of the root <code>p</code>.</p>
 <p><strong>Self-addressing (<code>shared_from_this()</code>/<code>weak_from_this()</code>).</strong> A class with <code>@[enable_shared_from_this@]</code>
 inherits <code>std::enable_shared_from_this&lt;C&gt;</code>; its methods can use <code>shared_from_this(): shared&lt;C&gt;</code> and
 <code>weak_from_this(): weak&lt;C&gt;</code> (the control block is bound when the object is created via <code>shared</code>; for
 synchronised <code>AccessShared</code> the control block is not bound — <code>shared_from_this()</code> throws
-<code>trust::Error</code>; a call outside a marked class/method is a compilation error). In a <code>@[const@]</code> method
+<code>std::bad_weak_ptr</code>; a call outside a marked class/method is a compilation error). In a <code>@[const@]</code> method
 the result is <code>shared&lt;const C&gt;</code>/<code>weak&lt;const C&gt;</code> (like the C++ const overloads of <code>std::enable_shared_from_this</code>):
 declare the return with pointee-const (<code>@[reftype(&quot;shared&quot;)@] C^</code>) or remove <code>@[const@]</code> from the method;
 returning such a value as <code>shared&lt;C&gt;</code> is a semantic error (removing pointee-const is forbidden).</p>
@@ -532,8 +532,8 @@ or moved</strong>, not exclusivity or transfer of borrows/ownership.</p>
 </blockquote>
 <p>The <code>@[dependent@]</code> attribute is a <strong>property</strong> (a dependency), not a separate reference kind. It is copied
 on creation and assignment (<code>x := w</code>, <code>y = w</code>). Without the attribute <code>&amp; v</code> is an ordinary reference.</p>
-<h2 id="example">Example<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;abcdef&#34;;
-xs : Vector&lt;StrSpan&gt; := [strSpanOf(s),];
+<h2 id="example">Example<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">s : std::string := &#34;abcdef&#34;;
+xs : std::vector&lt;std::string_view&gt; := [:std::string_view(s),];
 s = &#34;changed&#34;;        # compiler error: the source is changed while xs is alive
 </code></pre><h2 id="release">Invalidation control (releasing a view)<a class="td-heading-self-link" href="#release" aria-label="Heading self-link"></a></h2><p>The dependency is cleared in any of the following ways:</p>
 <ul>
@@ -542,13 +542,14 @@ s = &#34;changed&#34;;        # compiler error: the source is changed while xs i
 <li>the reference leaving the scope;</li>
 <li>calling a method of the object marked <code>@[releases@]</code> (for example <code>clear()</code>/<code>reset()</code>).</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;abc&#34;;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : std::string := &#34;abc&#34;;
 p := s.c_str();     # @[dependent@]-view
 p = _;              # released the view
 s = &#34;xyz&#34;;          # mutation of the source is allowed
 </code></pre><h2 id="not-violation">What is not a violation<a class="td-heading-self-link" href="#not-violation" aria-label="Heading self-link"></a></h2><ul>
 <li>A copy of a value (<code>obj[i]</code>, copying an object) is not a view.</li>
 <li>Const methods of the source (that do not mutate data) do not invalidate the view.</li>
+<li>A non-const method that has an <strong>analogous const method</strong> (same name and parameter signature, e.g. <code>data()</code>/<code>data^()</code>) is not a source mutation: the non-const form provides mutable access (its result is a <code>@[dependent@]</code> view). A source mutation is only a non-const call <strong>without</strong> a const counterpart (<code>push_back</code>, <code>append</code>, …); mutation while a view is alive is still an error.</li>
 </ul>
 <p>More in <a href="/en/docs/safety/memory/">Memory management</a>. <a href="/en/playground/?file=refs">Example in the playground</a>.</p>
 

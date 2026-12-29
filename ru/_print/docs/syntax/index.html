@@ -85,7 +85,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -278,8 +278,9 @@
 и является признаком <em>постоянного</em> объекта, значение которого сохраняется после выхода из текущей области видимости.
 Если имя начинается с &lsquo;<strong>::</strong>&rsquo;, то область его видимости будет глобальной и он будет доступен из других файлов программы.</li>
 <li>&lsquo;<strong>.</strong>&rsquo; — <em>dot</em>-сигил: имя <code>.name</code> обозначает имя поля/метода или метка именованного аргумента/элемента (<code>.arg=value</code>, <code>.arg:Type</code>).</li>
-<li>&lsquo;<strong>\</strong>&rsquo; — <em>обратная косая черта</em> в начале имени обозначает путь файла (пакета или модуля):
-<code>\file</code> — файл в корне проекта, <code>\\group\...</code> — группа-каталог, <code>\\\pkg\...</code> — пакет;
+<li>&lsquo;<strong>\</strong>&rsquo; — <em>обратная косая черта</em> в начале имени обозначает путь (файл программы, модуль, пакет):
+<code>\name</code> — файл программы, <code>\\module</code> — модуль, <code>\\dir\module</code> — модуль в подкаталоге,
+<code>\\\pkg\...</code> — пакет/модуль пакета;
 Разделитель между несколькими именами/каталогами — одиночный <code>\</code>. См. <a href="/ru/docs/syntax/hierarchy/">пакеты и модули</a>.</li>
 <li>&lsquo;<strong>:</strong>&rsquo; — двоеточие в начале термина обозначает имя <a href="/ru/docs/types/">типа</a> или конструктор <a href="/ru/docs/types/class/">класса</a>,
 который всегда является <em>постоянным</em>.</li>
@@ -581,14 +582,14 @@ while( true ) {
 (<code>dlopen</code>/<code>LoadLibraryW</code>, кодировки, аллокаторы) держится в нативном C++ за стабильным заголовком.</p>
 <p>Для условной компиляции можно проверять feature-флаги, которые включаются/выключаются <code>-f&lt;flag&gt;</code>/<code>-fno-&lt;flag&gt;</code> или
 <code>-W&lt;flag&gt;</code>/<code>-Wno-&lt;flag&gt;</code>.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): StrChar :=
+<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): std::string :=
     @_OPTION_SWITCH_(@_TARGET_OS_,
         &#34;windows&#34;, ``{ return &#34;win&#34;; }``,
         &#34;linux&#34;,   ``{ return &#34;lin&#34;; }``,
         _,         ``{ return &#34;other&#34;; }``);
 
 # Выбор по FEATURE-флагу `assert` включается `-Wassert`.
-buildKind(): StrChar :=
+buildKind(): std::string :=
     @_OPTION_IIF_(&#34;assert&#34;, ``{ return &#34;checked&#34;; }``, ``{ return &#34;fast&#34;; }``);
 </code></pre>
 </div>
@@ -624,16 +625,16 @@ buildKind(): StrChar :=
 <li><strong>Типовой аргумент</strong> записывается <strong>только</strong> с сигилом <code>:</code> — <code>:T</code> (в <code>_member_of_(:T, &quot;field&quot;)</code> и
 type-рефлекторах). Голое имя в позиции значения — значение (его тип).</li>
 <li>Хэндл-выражения (<code>_decl_of_</code>/<code>_member_of_</code>) действительны <strong>только</strong> как аргумент запроса.</li>
-<li>Результат — обычное значение языка (<code>:StrChar</code>, <code>:Bool</code>, <code>:Int64</code>, <code>:Array&lt;StrChar&gt;</code>, <code>:MetaInfo</code>,
-<code>:Dict&lt;StrChar, MetaInfo&gt;</code>), полностью вычисленное на компиляции.</li>
+<li>Результат — обычное значение языка (<code>:std::string</code>, <code>:Bool</code>, <code>:Int64</code>, <code>:std::vector&lt;std::string&gt;</code>, <code>:MetaInfo</code>,
+<code>:Dict</code> — гетерогенный, значения <code>:MetaInfo</code>), полностью вычисленное на компиляции.</li>
 <li>Ошибочная ситуация (не тот вид сущности, неизвестное имя, неверная арность) — <strong>всегда ошибка</strong>;</li>
 <li>Динамической рефлексии нет: все запросы сворачиваются на компиляции. <code>-freflection</code> разрешает
 <strong>только</strong> имя типа из строковой переменной для операторов проверки (<code>~</code>/<code>&lt;~</code>/<code>&lt;~~</code>). См. <a href="/ru/docs/operators/operators/">Операторы</a>.</li>
 </ul>
 <h2 id="example">Пример<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">
-\std();
+\\std();
 :Animal ::= :Class{ age:Int32 := 0; };
-:Dog ::= :Animal{ @[maybe_unused@] breed:StrChar := &#34;&#34;; };
+:Dog ::= :Animal{ @[maybe_unused@] breed:std::string := &#34;&#34;; };
 
 @main():Int32 := {
     tn  := _name_of_(:Dog);                              # &#34;Dog&#34;
@@ -680,13 +681,15 @@ ns:: {
 <li><strong>Модуль</strong> (<code>*.src</code>) — это единица исходного текста, импорта и интерфейса.</li>
 <li>Разделитель пути — обратная косая черта <code>\</code>; имена компонентов пути — строчные латинские буквы,
 цифры и <code>_</code>.</li>
-<li>Первая значимая строка файла — это <em>заголовок</em> модуля с логическим путём (<code>\lib;</code> для файла <code>lib.src</code>).
-Заголовок обязан совпадать с путём файла.</li>
+<li>Первая значимая строка файла модуля — это <em>заголовок</em> модуля с логическим путём (<code>\\lib;</code> для файла <code>lib.src</code>;
+один <code>\</code> — имя файла программы, не импортируемого модуля). Заголовок обязан совпадать с путём файла.</li>
 <li><strong>Пакет</strong> (<code>*.trust</code>) — имя каталога, внутри которого находится файл манифеста <code>trust.toml</code>.
 Пакет — это портативный набор (архив) исходников <code>*.src</code> и заголовочных C++-файлов как единица распространения (дистрибуции).</li>
 </ul>
 <p>Модуль подключается импортом <code>\\module();</code> или <code>\\dir\module();</code>.
-Пакет подключается импортом <code>\\\pkg();</code> — признак подключения пакета: три косые черты перед именем.</p>
+Пакет подключается импортом <code>\\\pkg();</code> — признак подключения пакета: три косые черты перед именем;
+модуль пакета адресуется с именем пакета: <code>\\\pkg\dir\module();</code>. Каталог сам по себе не является
+единицей импорта (единицы языка — модуль и пакет).</p>
 <table>
 	<thead>
 			<tr>
@@ -725,7 +728,7 @@ ns:: {
 Приложение или библиотека (все его модули) тоже являются Translation Unit.</p>
 <h2 id="module-interface">Интерфейс модуля<a class="td-heading-self-link" href="#module-interface" aria-label="Heading self-link"></a></h2><p>Интерфейс модуля — набор идентификаторов, которые доступны для использования в других модулях.
 Интерфейс модуля — это почти полный аналог <code>.h</code>/<code>.hpp</code>-файла в C++, и его можно явно задать в заголовке:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib {
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\lib {
     f(x:Int32):Int32 := ...;      # объявлено здесь, определено в теле файла
     :Point ::= :Struct{ x:Int32 := _; };   # публичный тип
 };
@@ -733,7 +736,7 @@ ns:: {
 <li>Если интерфейс модуля объявлен, то в него входят только объявления из блока, а все остальные объявления файла будут приватными.</li>
 <li>Предварительное объявление функции/переменной обязано быть определено в текущем модуле.</li>
 <li>Внутри интерфейса модуля можно объявлять области имён и <strong>реэкспортировать</strong> с помощью круглых скобок:
-<code>\lib(a, b);</code> — имена владельца становятся доступны для использования.</li>
+<code>\\lib(a, b);</code> — имена владельца становятся доступны для использования.</li>
 <li>Если блок интерфейса не указан, то экспортируются все объявления верхнего уровня модуля.</li>
 </ul>
 <h2 id="visibility">Видимость имён<a class="td-heading-self-link" href="#visibility" aria-label="Heading self-link"></a></h2><p>Видимостью имён можно управлять внутри модуля и пакета.</p>
@@ -746,12 +749,12 @@ ns:: {
 	</thead>
 	<tbody>
 			<tr>
-					<td>экспорт файла / блок <code>\path { ... };</code></td>
+					<td>экспорт файла / блок <code>\\path { ... };</code></td>
 					<td>видно всем потребителям</td>
 			</tr>
 			<tr>
 					<td><code>_:: { ... }</code></td>
-					<td>protected: модули внутри пакета</td>
+					<td>protected: модули той же области (проекта/пакета)</td>
 			</tr>
 			<tr>
 					<td><code>__:: { ... }</code></td>
@@ -759,16 +762,17 @@ ns:: {
 			</tr>
 	</tbody>
 </table>
-<h2 id="import">Импорт<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">\file();              # импорт файла (скобки обязательны)
-\\group();            # импорт всех .src в каталоге group
-\\group\dir();        # импорт каталога dir
-\\\pkg();             # группы первого уровня и корневые файлы пакета
-\\\pkg\dir();         # каталог внутри пакета
+<h2 id="import">Импорт<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">
+ame;                # файл программы (не импортируемый модуль)
+\\module();           # импорт модуля в корне scope-root
+\\dir\module();       # импорт модуля в подкаталоге
+\\\pkg();             # весь пакет: модули корня и каталогов первого уровня
+\\\pkg\module();      # модуль пакета (имя модуля включает имя пакета)
 </code></pre><ul>
 <li>Импорт <strong>позиционен</strong>: имя доступно только после оператора импорта в текущем скоупе.</li>
 <li>Циклическая зависимость файлов — ошибка компиляции.</li>
 <li>Импортировать можно ограниченный набор идентификаторов по <strong>маске</strong>, т.е. задать фильтр видимых имен:
-<code>\lib(a, b*);</code> — где <code>?</code> — один символ, а <code>*</code> — любая последовательность символов.
+<code>\\lib(a, b*);</code> — где <code>?</code> — один символ, а <code>*</code> — любая последовательность символов.
 Пустой список импортирует все имена.
 <ul>
 <li>Импорт не транзитивен: импортированные имена не передаются дальше автоматически.</li>
@@ -776,13 +780,13 @@ ns:: {
 </li>
 </ul>
 <p>Пример:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\lib();
 \\math\utils(box, *ring);
 </code></pre><h2 id="func-alias">Алиасы<a class="td-heading-self-link" href="#func-alias" aria-label="Heading self-link"></a></h2><ul>
 <li>
 <p><strong>Алиас имени</strong> (<code>:-</code>) — новое имя существующей функции или значения:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\facade {
-    \lib(g);
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\facade {
+    \\lib(g);
     f :- g;          # фасад: клиент вызывает f, реализация остаётся у g
 };
 </code></pre></li>

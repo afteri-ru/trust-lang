@@ -30,7 +30,7 @@
 	<meta property="og:locale" content="ru">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
+		<meta property="article:modified_time" content="2026-12-28T16:30:38+03:00">
 		<meta property="article:tag" content="Types">
 		<meta property="article:tag" content="Oop">
 		<meta property="article:tag" content="Collections">
@@ -39,8 +39,8 @@
 	<meta itemprop="name" content="Система типов">
 	<meta itemprop="description" content="ПринципыTrustLang имеет закрытую систему типов: любой новый тип данных обязательно наследует (расширяет) один из уже существующих. Это напоминает модель Object в Java, но без физического наследования (без боксинга простых типов в объекты). Этот подход является основой для обобщённого программирования, когда производный тип наследует набор операций «родительского» типа, и продолжает работать со всеми его наследниками.
 Имя типа, начинающееся с двоеточия (например, :Int32), указывается после идентификатора. Тип можно указать явно или использовать автоматический вывод типа.">
-	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
-	<meta itemprop="wordCount" content="365">
+	<meta itemprop="dateModified" content="2026-12-28T16:30:38+03:00">
+	<meta itemprop="wordCount" content="838">
 	<meta itemprop="keywords" content="Types,Oop,Collections,Generics">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Система типов">
@@ -96,7 +96,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -120,7 +120,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -211,7 +211,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesoptional-li">
   <input type="checkbox" id="m-rudocstypesoptional-check"/>
-  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`Optional&lt;T&gt;`)</span></a></label>
+  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`std::optional&lt;T&gt;`)</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesgenerics-li">
   <input type="checkbox" id="m-rudocstypesgenerics-check"/>
@@ -288,6 +288,7 @@
   <ul>
     <li><a href="#principles">Принципы</a></li>
     <li><a href="#categories">Категории типов</a></li>
+    <li><a href="#cpp-stdlib">Соответствие типам C++ stdlib</a></li>
     <li><a href="#conversion">Явное преобразование типов</a></li>
     <li><a href="#operations">Операции с типами</a></li>
   </ul>
@@ -307,6 +308,7 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/cpp/" data-taxonomy-term="cpp"><span class="taxonomy-label">Cpp</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
@@ -337,16 +339,16 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">8</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
@@ -407,7 +409,7 @@
 	<tbody>
 			<tr>
 					<td>Целые</td>
-					<td><code>:Int8</code>…<code>:Int64</code>, беззнаковые синонимы (<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>), <code>:Bool</code></td>
+					<td><code>:Int8</code>…<code>:Int64</code>, беззнаковые <code>:UInt8</code>…<code>:UInt64</code> (вторые имена <code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>), <code>:Bool</code></td>
 					<td><a href="/ru/docs/types/numbers/">Числа и тензоры</a></td>
 			</tr>
 			<tr>
@@ -422,27 +424,32 @@
 			</tr>
 			<tr>
 					<td>Опциональные</td>
-					<td>маркер объявления <code>x? : T</code>, явный <code>:Optional&lt;T&gt;</code> (<code>std::optional&lt;T&gt;</code>)</td>
+					<td><code>std::optional&lt;T&gt;</code> — каноническое C++-имя (вторые имена <code>Optional</code>, <code>optional</code>), маркер объявления <code>x? : T</code></td>
 					<td><a href="/ru/docs/types/optional/">Опциональные значения</a></td>
 			</tr>
 			<tr>
 					<td>Строки</td>
-					<td><code>:StrChar</code> (UTF-8), <code>:StrChar8/16/32</code>, <code>:StrWChar</code>, <code>:StrTChar</code> (выбор программы)</td>
+					<td><code>:std::string</code> (UTF-8), <code>:std::u8string/16/32</code>, <code>:std::wstring</code>, <code>:std::basic_string&lt;TChar&gt;</code> (выбор программы)</td>
 					<td><a href="/ru/docs/types/strings/">Символьные строки</a></td>
 			</tr>
 			<tr>
-					<td>Диапазоны и массивы</td>
-					<td><code>:Range</code>, <code>:Array</code> (одномерный, <code>std::vector</code>)</td>
+					<td>Последовательности</td>
+					<td><code>std::vector&lt;Elem&gt;</code> (динамический; вторые имена <code>:Vector</code>, <code>Vector</code>, <code>vector</code>), <code>std::array&lt;Elem, N&gt;</code> (фиксированный; вторые имена <code>:Array</code>, <code>Array</code>, <code>array</code>) — встроенные C++-шаблоны (полный C++ ABI)</td>
+					<td><a href="containers/">Диапазоны, массивы и тензоры</a></td>
+			</tr>
+			<tr>
+					<td>Диапазоны</td>
+					<td><code>:Range&lt;Elem&gt;</code> — trust-тип (прямого аналога в C++ stdlib нет)</td>
 					<td><a href="containers/">Диапазоны, массивы и тензоры</a></td>
 			</tr>
 			<tr>
 					<td>Словари</td>
-					<td><code>:Dictionary</code> (позиционные и именованные элементы)</td>
+					<td><code>:Dict</code> (второе имя <code>:Dictionary</code>; позиционные и именованные элементы; trust-тип)</td>
 					<td><a href="/ru/docs/types/dicts/">Словари и наборы</a></td>
 			</tr>
 			<tr>
 					<td>Пользовательские</td>
-					<td>перечисления <code>:Enum</code>, варианты <code>:Variant</code>, кортежи <code>:Tuple</code>, алиасы <code>::=</code> (новый тип) и <code>::-</code> (второе имя существующего)</td>
+					<td>перечисления <code>:Enum</code>, варианты <code>:Variant</code>, языковой кортеж <code>:Tuple</code> (именованные поля), C++-шаблон <code>std::tuple&lt;T...&gt;</code> (<code>&lt;tuple&gt;</code>), алиасы <code>::=</code> (новый тип) и <code>::-</code> (второе имя существующего)</td>
 					<td><a href="/ru/docs/types/dicts/">Словари и наборы</a></td>
 			</tr>
 			<tr>
@@ -463,6 +470,135 @@
 	</tbody>
 </table>
 <p>Переменные могут хранить значение напрямую либо быть <strong>ссылочными</strong> типами — см. <a href="/ru/docs/safety/memory/">Управление памятью</a>.</p>
+<h2 id="cpp-stdlib">Соответствие типам C++ stdlib<a class="td-heading-self-link" href="#cpp-stdlib" aria-label="Heading self-link"></a></h2><p>Если у типа есть прямой аналог в стандартной библиотеке C++, TrustLang использует его каноническое
+C++-имя и полный C++ ABI (базовый класс/шаблон со списком методов без обёрток; обработка ошибок —
+стандартные исключения). Trust-идентичность сохраняют только более функциональные типы и типы без
+прямого std-аналога (с C++-генерацией, где возможно).</p>
+<table>
+	<thead>
+			<tr>
+					<th>TrustLang</th>
+					<th>C++ stdlib (полный ABI)</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>std::string</code>, <code>std::wstring</code>, <code>std::u8string</code>/<code>u16string</code>/<code>u32string</code>, <code>std::basic_string&lt;TChar&gt;</code></td>
+					<td><code>std::basic_string&lt;CharT, Traits, Alloc&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::string_view</code> (<code>std::basic_string_view</code>)</td>
+					<td><code>std::basic_string_view&lt;CharT, Traits&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::vector&lt;Elem&gt;</code></td>
+					<td><code>std::vector&lt;Elem, Alloc&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::array&lt;Elem, N&gt;</code></td>
+					<td><code>std::array&lt;Elem, N&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::optional&lt;T&gt;</code> (C++17; под C++11/14 — trust-реализация <code>trust::Optional&lt;T&gt;</code>/<code>trust::nullopt</code>, ошибка <code>trust::BadOptionalAccess</code>)</td>
+					<td><code>std::optional&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::expected&lt;T, E&gt;</code> (C++23; под C++11..20 — trust-реализация <code>trust::Expected&lt;T,E&gt;</code>/<code>trust::Unexpected&lt;E&gt;</code>, ошибка <code>trust::BadExpectedAccess&lt;E&gt;</code>)</td>
+					<td><code>std::expected&lt;T, E&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::bitset&lt;N&gt;</code></td>
+					<td><code>std::bitset&lt;N&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::valarray&lt;T&gt;</code></td>
+					<td><code>std::valarray&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Function&lt;:Ret, :Args...&gt;</code> (функциональный тип-значение)</td>
+					<td><code>std::function&lt;Ret(Args...)&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::pair&lt;A,B&gt;</code>, <code>std::tuple&lt;...&gt;</code></td>
+					<td><code>std::pair</code>, <code>std::tuple</code></td>
+			</tr>
+			<tr>
+					<td><code>std::map</code>/<code>std::set</code>/<code>std::unordered_*</code>/<code>std::deque</code>/<code>std::list</code>/<code>std::stack</code>/<code>std::queue</code></td>
+					<td>те же классы C++ (<code>std::map&lt;K,V&gt;::value_type</code> = <code>std::pair&lt;const K, V&gt;</code>)</td>
+			</tr>
+			<tr>
+					<td><code>std::span&lt;Elem&gt;</code> (мутабельный), <code>std::span&lt;Elem^&gt;</code> = <code>std::span&lt;const Elem&gt;</code> (read-only view среза)</td>
+					<td><code>std::span&lt;Elem&gt;</code>, <code>std::span&lt;const Elem&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::atomic&lt;T&gt;</code> (вторые имена <code>Atomic</code>/<code>atomic</code>)</td>
+					<td><code>std::atomic&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>shared&lt;T&gt;</code>, <code>weak&lt;T&gt;</code>, <code>unique&lt;T[,D]&gt;</code> (виды ссылок владения)</td>
+					<td><code>std::shared_ptr&lt;T&gt;</code>, <code>std::weak_ptr&lt;T&gt;</code>, <code>std::unique_ptr&lt;T[,D]&gt;</code>; синхронизированные — <code>trust::AccessShared</code>/<code>trust::Weak&lt;AccessShared&gt;</code> (см. <a href="/ru/docs/safety/memory/">Управление памятью</a>)</td>
+			</tr>
+			<tr>
+					<td><code>std::chrono::steady_clock::time_point</code>, <code>std::chrono::system_clock::time_point</code> (член-типы часов)</td>
+					<td>те же вложенные типы</td>
+			</tr>
+			<tr>
+					<td><code>std::uniform_int_distribution&lt;T&gt;</code>, <code>std::uniform_real_distribution&lt;T&gt;</code></td>
+					<td>те же шаблоны <code>&lt;random&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::ratio&lt;Num,Den&gt;</code>, <code>std::kilo</code>/<code>std::milli</code>/…</td>
+					<td>те же шаблон и имена <code>&lt;ratio&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::chrono::duration&lt;Rep,Period&gt;</code>, <code>std::chrono::nanoseconds</code>/<code>milliseconds</code>/<code>seconds</code>/…</td>
+					<td>те же <code>&lt;chrono&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::numeric_limits&lt;T&gt;</code></td>
+					<td>тот же <code>&lt;limits&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::exception_ptr</code>, <code>std::current_exception</code>, <code>std::rethrow_exception</code></td>
+					<td><code>&lt;exception&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::reference_wrapper&lt;T&gt;</code>, <code>std::ref</code>/<code>std::cref</code></td>
+					<td><code>&lt;functional&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::complex&lt;Float32/Float64&gt;</code> (вторые имена <code>Complex32</code>/<code>Complex64</code>)</td>
+					<td><code>std::complex&lt;float/double&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::exception</code> (вторые имена <code>Exception</code>/<code>exception</code>), <code>std::runtime_error</code>, <code>std::out_of_range</code>, <code>std::bad_cast</code>, <code>std::bad_optional_access</code>, <code>std::bad_expected_access&lt;E&gt;</code>, <code>std::bad_alloc</code>, <code>std::format_error</code>, <code>std::filesystem::filesystem_error</code>, …</td>
+					<td>те же C++-исключения</td>
+			</tr>
+			<tr>
+					<td><code>:Enum</code> (целочисленные значения)</td>
+					<td>C++ <code>enum</code>; иначе <code>trust::Enum</code> (trust-идентичность)</td>
+			</tr>
+			<tr>
+					<td><code>:Tuple</code> (языковой кортеж с именованными полями)</td>
+					<td><code>std::tuple&lt;...&gt;</code> (trust-идентичность; позиционный <code>std::tuple&lt;T...&gt;</code> — отдельный C++-шаблон из <code>&lt;tuple&gt;</code>)</td>
+			</tr>
+			<tr>
+					<td><code>:BigInteger</code>, <code>:Rational</code>, <code>:Dict</code>, <code>:OrderedMap</code>, <code>:Range</code>, <code>:Tensor</code>, <code>Iterator</code>, <code>IntrusivePtr</code>, <code>AccessShared</code></td>
+					<td>trust-идентичность (прямого std-аналога нет; C++-генерация где возможно)</td>
+			</tr>
+			<tr>
+					<td><code>:Any</code>, <code>:Variant</code>, <code>:MetaInfo</code>, <code>:TypeInfo</code></td>
+					<td>trust-идентичность: функционально шире прямых std-аналогов (<code>std::any</code> — ветка хранения <code>trust::Any</code>; <code>std::variant</code> — носитель <code>:Variant</code>; <code>std::type_info</code> — поле <code>trust::RuntimeTypeInfo</code>; <code>std::meta::info</code> — аналог <code>:MetaInfo</code>)</td>
+			</tr>
+			<tr>
+					<td><code>PThread</code>, <code>ThreadJob</code>, <code>ThreadAttributes</code>, <code>AsyncTask</code>, <code>SyncGenerator</code>/<code>AsyncGenerator</code>, <code>AsyncPool</code>, <code>AsyncMutex</code></td>
+					<td>trust-идентичность by design (реализуются средствами языка: контракт <code>@[thread@]</code>, политики доступа, доставка ошибок <code>ThreadJob</code>)</td>
+			</tr>
+	</tbody>
+</table>
+<p>Вторые имена (<code>:Vector</code>/<code>Vector</code>, <code>:Array</code>/<code>Array</code>, <code>std::optional</code> → <code>Optional</code>/<code>TOptional</code>, <code>:Byte</code>/<code>:Word</code>/<code>:DWord</code>, <code>:Single</code>/<code>:Double</code>, <code>:Dictionary</code>, <code>:Complex32</code>/<code>:Complex64</code>, <code>Exception</code>) — тот же <code>TypeId</code>, не отдельные типы; в примерах и таблицах используются канонические std-имена. Ошибки — стандартные исключения C++ (форматирование <code>std::format</code> и динамическая format-строка → <code>std::format_error</code>, printf-стиль → <code>std::runtime_error</code>).</p>
+<p><strong>C++11-fallback:</strong> если целевой стандарт ниже требуемого std-сущностью, та же сущность связывается с trust-реализацией (тот же <code>TypeId</code>, companion-заголовок): <code>std::optional</code>/<code>std::expected</code> (<code>trust::Optional</code>/<code>trust::Expected</code>), <code>std::string_view</code> (<code>trust::StringView</code>), <code>std::span</code> (<code>trust::Span</code>), <code>std::format</code>/<code>std::format_error</code> (<code>trust::format</code>/<code>trust::FormatError</code>; поля <code>{}</code>/<code>{N}</code>, спецификатор формата — fail-closed), <code>std::filesystem</code> (<code>trust::Path</code>/<code>trust::FilesystemError</code>/<code>trust::fs*</code>). Под стандартом, где std-сущность есть, — строго канонический std (полный ABI). Динамическая format-строка (<code>trust::formatDynamic</code>) и <code>@print</code> требуют C++20.</p>
+<p><strong>Решения по trust-идентичности:</strong> потоки, асинхронность и синхронизация реализуются средствами языка (контракт <code>@[thread@]</code>, политики доступа, доставка ошибок <code>ThreadJob</code>), поэтому остаются trust-идентичностью by design. Stream-классы (<code>&lt;iostream&gt;</code>, <code>&lt;sstream&gt;</code>, <code>&lt;ios&gt;</code>) и <code>std::initializer_list</code> не вводятся: в языке нет потоковых операторов ввода/вывода, а список инициализации реализуется синтаксисом литералов.</p>
 <h2 id="conversion">Явное преобразование типов<a class="td-heading-self-link" href="#conversion" aria-label="Heading self-link"></a></h2><p>Явное преобразование выполняется вызовом функции с именем целевого типа.</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">f := 3.14;          # Автоматический вывод типа
 b := 1:Bool;        # Явное указание типа

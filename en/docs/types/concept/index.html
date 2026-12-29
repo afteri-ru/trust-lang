@@ -30,7 +30,7 @@ A type name starting with a colon (for example :Int32) is given after an identif
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
+		<meta property="article:modified_time" content="2026-12-28T16:30:38+03:00">
 		<meta property="article:tag" content="Types">
 		<meta property="article:tag" content="Oop">
 		<meta property="article:tag" content="Collections">
@@ -39,8 +39,8 @@ A type name starting with a colon (for example :Int32) is given after an identif
 	<meta itemprop="name" content="Type system">
 	<meta itemprop="description" content="PrinciplesTrustLang has a closed type system: every new data type necessarily inherits from (extends) one of the existing types. This resembles the Object model in Java, but without physical inheritance (without boxing simple types into objects). This approach is the basis for generic programming, where a derived type inherits the set of operations of the “parent” type and keeps working with all its descendants.
 A type name starting with a colon (for example :Int32) is given after an identifier. A type can be specified explicitly or inferred automatically.">
-	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
-	<meta itemprop="wordCount" content="396">
+	<meta itemprop="dateModified" content="2026-12-28T16:30:38+03:00">
+	<meta itemprop="wordCount" content="945">
 	<meta itemprop="keywords" content="Types,Oop,Collections,Generics">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Type system">
@@ -96,7 +96,7 @@ A type name starting with a colon (for example :Int32) is given after an identif
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -120,7 +120,7 @@ A type name starting with a colon (for example :Int32) is given after an identif
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -211,7 +211,7 @@ A type name starting with a colon (for example :Int32) is given after an identif
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
   <input type="checkbox" id="m-endocstypesoptional-check"/>
-  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`std::optional&lt;T&gt;`)</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
   <input type="checkbox" id="m-endocstypesgenerics-check"/>
@@ -288,6 +288,7 @@ A type name starting with a colon (for example :Int32) is given after an identif
   <ul>
     <li><a href="#principles">Principles</a></li>
     <li><a href="#categories">Type categories</a></li>
+    <li><a href="#cpp-stdlib">Correspondence with C++ stdlib types</a></li>
     <li><a href="#conversion">Explicit type conversion</a></li>
     <li><a href="#operations">Type operations</a></li>
   </ul>
@@ -307,6 +308,7 @@ A type name starting with a colon (for example :Int32) is given after an identif
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/cpp/" data-taxonomy-term="cpp"><span class="taxonomy-label">Cpp</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
@@ -337,16 +339,16 @@ A type name starting with a colon (for example :Int32) is given after an identif
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">8</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
@@ -408,7 +410,7 @@ pages of the section):</p>
 	<tbody>
 			<tr>
 					<td>Integers</td>
-					<td><code>:Int8</code>…<code>:Int64</code>, unsigned synonyms (<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>), <code>:Bool</code></td>
+					<td><code>:Int8</code>…<code>:Int64</code>, unsigned <code>:UInt8</code>…<code>:UInt64</code> (second names <code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>), <code>:Bool</code></td>
 					<td><a href="/en/docs/types/numbers/">Numbers and tensors</a></td>
 			</tr>
 			<tr>
@@ -423,27 +425,32 @@ pages of the section):</p>
 			</tr>
 			<tr>
 					<td>Optional</td>
-					<td>declaration marker <code>x? : T</code>, explicit <code>:Optional&lt;T&gt;</code> (<code>std::optional&lt;T&gt;</code>)</td>
+					<td><code>std::optional&lt;T&gt;</code> — canonical C++ name (second names <code>Optional</code>, <code>optional</code>), declaration marker <code>x? : T</code></td>
 					<td><a href="/en/docs/types/optional/">Optional values</a></td>
 			</tr>
 			<tr>
 					<td>Strings</td>
-					<td><code>:StrChar</code> (UTF-8), <code>:StrChar8/16/32</code>, <code>:StrWChar</code>, <code>:StrTChar</code> (chosen by the program)</td>
+					<td><code>:std::string</code> (UTF-8), <code>:std::u8string/16/32</code>, <code>:std::wstring</code>, <code>:std::basic_string&lt;TChar&gt;</code> (chosen by the program)</td>
 					<td><a href="/en/docs/types/strings/">Character strings</a></td>
 			</tr>
 			<tr>
-					<td>Ranges and arrays</td>
-					<td><code>:Range</code>, <code>:Array</code> (one-dimensional, <code>std::vector</code>)</td>
+					<td>Sequences</td>
+					<td><code>std::vector&lt;Elem&gt;</code> (dynamic; second names <code>:Vector</code>, <code>Vector</code>, <code>vector</code>), <code>std::array&lt;Elem, N&gt;</code> (fixed; second names <code>:Array</code>, <code>Array</code>, <code>array</code>) — built-in C++ templates (full C++ ABI)</td>
+					<td><a href="containers/">Ranges, arrays and tensors</a></td>
+			</tr>
+			<tr>
+					<td>Ranges</td>
+					<td><code>:Range&lt;Elem&gt;</code> — trust type (no direct C++ stdlib analogue)</td>
 					<td><a href="containers/">Ranges, arrays and tensors</a></td>
 			</tr>
 			<tr>
 					<td>Dictionaries</td>
-					<td><code>:Dictionary</code> (positional and named elements)</td>
+					<td><code>:Dict</code> (second name <code>:Dictionary</code>; positional and named elements; trust type)</td>
 					<td><a href="/en/docs/types/dicts/">Dictionaries and sets</a></td>
 			</tr>
 			<tr>
 					<td>User-defined</td>
-					<td>enumerations <code>:Enum</code>, variants <code>:Variant</code>, tuples <code>:Tuple</code>, aliases <code>::=</code> (a new type) and <code>::-</code> (a second name of an existing one)</td>
+					<td>enumerations <code>:Enum</code>, variants <code>:Variant</code>, language tuple <code>:Tuple</code> (named fields), C++ template <code>std::tuple&lt;T...&gt;</code> (<code>&lt;tuple&gt;</code>), aliases <code>::=</code> (a new type) and <code>::-</code> (a second name of an existing one)</td>
 					<td><a href="/en/docs/types/dicts/">Dictionaries and sets</a></td>
 			</tr>
 			<tr>
@@ -464,6 +471,135 @@ pages of the section):</p>
 	</tbody>
 </table>
 <p>Variables may store a value directly or be <strong>reference</strong> types — see <a href="/en/docs/safety/memory/">Memory management</a>.</p>
+<h2 id="cpp-stdlib">Correspondence with C++ stdlib types<a class="td-heading-self-link" href="#cpp-stdlib" aria-label="Heading self-link"></a></h2><p>When a type has a direct analogue in the C++ standard library, TrustLang uses its canonical C++ name and
+full C++ ABI (a base class/template with a method list and no wrappers; error handling uses standard
+exceptions). Trust identity is kept only for more functional types and types with no direct std analogue
+(with C++ generation where possible).</p>
+<table>
+	<thead>
+			<tr>
+					<th>TrustLang</th>
+					<th>C++ stdlib (full ABI)</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>std::string</code>, <code>std::wstring</code>, <code>std::u8string</code>/<code>u16string</code>/<code>u32string</code>, <code>std::basic_string&lt;TChar&gt;</code></td>
+					<td><code>std::basic_string&lt;CharT, Traits, Alloc&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::string_view</code> (<code>std::basic_string_view</code>)</td>
+					<td><code>std::basic_string_view&lt;CharT, Traits&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::vector&lt;Elem&gt;</code></td>
+					<td><code>std::vector&lt;Elem, Alloc&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::array&lt;Elem, N&gt;</code></td>
+					<td><code>std::array&lt;Elem, N&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::optional&lt;T&gt;</code> (C++17; C++11/14 use the trust implementation <code>trust::Optional&lt;T&gt;</code>/<code>trust::nullopt</code>, error <code>trust::BadOptionalAccess</code>)</td>
+					<td><code>std::optional&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::expected&lt;T, E&gt;</code> (C++23; C++11..20 use the trust implementation <code>trust::Expected&lt;T,E&gt;</code>/<code>trust::Unexpected&lt;E&gt;</code>, error <code>trust::BadExpectedAccess&lt;E&gt;</code>)</td>
+					<td><code>std::expected&lt;T, E&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::bitset&lt;N&gt;</code></td>
+					<td><code>std::bitset&lt;N&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::valarray&lt;T&gt;</code></td>
+					<td><code>std::valarray&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Function&lt;:Ret, :Args...&gt;</code> (function value type)</td>
+					<td><code>std::function&lt;Ret(Args...)&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::pair&lt;A,B&gt;</code>, <code>std::tuple&lt;...&gt;</code></td>
+					<td><code>std::pair</code>, <code>std::tuple</code></td>
+			</tr>
+			<tr>
+					<td><code>std::map</code>/<code>std::set</code>/<code>std::unordered_*</code>/<code>std::deque</code>/<code>std::list</code>/<code>std::stack</code>/<code>std::queue</code></td>
+					<td>the same C++ classes (<code>std::map&lt;K,V&gt;::value_type</code> = <code>std::pair&lt;const K, V&gt;</code>)</td>
+			</tr>
+			<tr>
+					<td><code>std::span&lt;Elem&gt;</code> (mutable), <code>std::span&lt;Elem^&gt;</code> = <code>std::span&lt;const Elem&gt;</code> (read-only slice view)</td>
+					<td><code>std::span&lt;Elem&gt;</code>, <code>std::span&lt;const Elem&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::atomic&lt;T&gt;</code> (second names <code>Atomic</code>/<code>atomic</code>)</td>
+					<td><code>std::atomic&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>shared&lt;T&gt;</code>, <code>weak&lt;T&gt;</code>, <code>unique&lt;T[,D]&gt;</code> (ownership reference kinds)</td>
+					<td><code>std::shared_ptr&lt;T&gt;</code>, <code>std::weak_ptr&lt;T&gt;</code>, <code>std::unique_ptr&lt;T[,D]&gt;</code>; synchronized — <code>trust::AccessShared</code>/<code>trust::Weak&lt;AccessShared&gt;</code> (see <a href="/en/docs/safety/memory/">Memory management</a>)</td>
+			</tr>
+			<tr>
+					<td><code>std::chrono::steady_clock::time_point</code>, <code>std::chrono::system_clock::time_point</code> (clock member types)</td>
+					<td>the same nested types</td>
+			</tr>
+			<tr>
+					<td><code>std::uniform_int_distribution&lt;T&gt;</code>, <code>std::uniform_real_distribution&lt;T&gt;</code></td>
+					<td>the same <code>&lt;random&gt;</code> templates</td>
+			</tr>
+			<tr>
+					<td><code>std::ratio&lt;Num,Den&gt;</code>, <code>std::kilo</code>/<code>std::milli</code>/…</td>
+					<td>the same <code>&lt;ratio&gt;</code> template and names</td>
+			</tr>
+			<tr>
+					<td><code>std::chrono::duration&lt;Rep,Period&gt;</code>, <code>std::chrono::nanoseconds</code>/<code>milliseconds</code>/<code>seconds</code>/…</td>
+					<td>the same <code>&lt;chrono&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::numeric_limits&lt;T&gt;</code></td>
+					<td>the same <code>&lt;limits&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::exception_ptr</code>, <code>std::current_exception</code>, <code>std::rethrow_exception</code></td>
+					<td><code>&lt;exception&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::reference_wrapper&lt;T&gt;</code>, <code>std::ref</code>/<code>std::cref</code></td>
+					<td><code>&lt;functional&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::complex&lt;Float32/Float64&gt;</code> (second names <code>Complex32</code>/<code>Complex64</code>)</td>
+					<td><code>std::complex&lt;float/double&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::exception</code> (second names <code>Exception</code>/<code>exception</code>), <code>std::runtime_error</code>, <code>std::out_of_range</code>, <code>std::bad_cast</code>, <code>std::bad_optional_access</code>, <code>std::bad_expected_access&lt;E&gt;</code>, <code>std::bad_alloc</code>, <code>std::format_error</code>, <code>std::filesystem::filesystem_error</code>, …</td>
+					<td>the same C++ exceptions</td>
+			</tr>
+			<tr>
+					<td><code>:Enum</code> (integral values)</td>
+					<td>C++ <code>enum</code>; otherwise <code>trust::Enum</code> (trust identity)</td>
+			</tr>
+			<tr>
+					<td><code>:Tuple</code> (language tuple with named fields)</td>
+					<td><code>std::tuple&lt;...&gt;</code> (trust identity; positional <code>std::tuple&lt;T...&gt;</code> is a separate C++ template from <code>&lt;tuple&gt;</code>)</td>
+			</tr>
+			<tr>
+					<td><code>:BigInteger</code>, <code>:Rational</code>, <code>:Dict</code>, <code>:OrderedMap</code>, <code>:Range</code>, <code>:Tensor</code>, <code>Iterator</code>, <code>IntrusivePtr</code>, <code>AccessShared</code></td>
+					<td>trust identity (no direct std analogue; C++ generation where possible)</td>
+			</tr>
+			<tr>
+					<td><code>:Any</code>, <code>:Variant</code>, <code>:MetaInfo</code>, <code>:TypeInfo</code></td>
+					<td>trust identity: functionally broader than the direct std analogues (<code>std::any</code> is a storage branch of <code>trust::Any</code>; <code>std::variant</code> is the <code>:Variant</code> carrier; <code>std::type_info</code> is a field of <code>trust::RuntimeTypeInfo</code>; <code>std::meta::info</code> is the analogue of <code>:MetaInfo</code>)</td>
+			</tr>
+			<tr>
+					<td><code>PThread</code>, <code>ThreadJob</code>, <code>ThreadAttributes</code>, <code>AsyncTask</code>, <code>SyncGenerator</code>/<code>AsyncGenerator</code>, <code>AsyncPool</code>, <code>AsyncMutex</code></td>
+					<td>trust identity by design (implemented by the language: <code>@[thread@]</code> contract, access policies, <code>ThreadJob</code> error delivery)</td>
+			</tr>
+	</tbody>
+</table>
+<p>Second names (<code>:Vector</code>/<code>Vector</code>, <code>:Array</code>/<code>Array</code>, <code>std::optional</code> → <code>Optional</code>/<code>TOptional</code>, <code>:Byte</code>/<code>:Word</code>/<code>:DWord</code>, <code>:Single</code>/<code>:Double</code>, <code>:Dictionary</code>, <code>:Complex32</code>/<code>:Complex64</code>, <code>Exception</code>) are the same <code>TypeId</code>, not separate types; canonical std names are used in examples and tables. Errors use standard C++ exceptions (<code>std::format</code> and the dynamic format string → <code>std::format_error</code>, printf style → <code>std::runtime_error</code>).</p>
+<p><strong>C++11 fallback:</strong> when the target standard is below the one a std entity requires, the same entity binds to the trust implementation (the same <code>TypeId</code>, companion header): <code>std::optional</code>/<code>std::expected</code> (<code>trust::Optional</code>/<code>trust::Expected</code>), <code>std::string_view</code> (<code>trust::StringView</code>), <code>std::span</code> (<code>trust::Span</code>), <code>std::format</code>/<code>std::format_error</code> (<code>trust::format</code>/<code>trust::FormatError</code>; <code>{}</code>/<code>{N}</code> fields, a format specifier is fail-closed), <code>std::filesystem</code> (<code>trust::Path</code>/<code>trust::FilesystemError</code>/<code>trust::fs*</code>). Under a standard where the std entity exists, it is strictly the canonical std type (full ABI). The dynamic format string (<code>trust::formatDynamic</code>) and <code>@print</code> require C++20.</p>
+<p><strong>Trust-identity decisions:</strong> threads, async and synchronization are implemented by the language means (<code>@[thread@]</code> contract, access policies, <code>ThreadJob</code> error delivery), so they stay trust identity by design. Stream classes (<code>&lt;iostream&gt;</code>, <code>&lt;sstream&gt;</code>, <code>&lt;ios&gt;</code>) and <code>std::initializer_list</code> are not introduced: the language has no stream I/O operators, and an initialization list is expressed by the literal syntax.</p>
 <h2 id="conversion">Explicit type conversion<a class="td-heading-self-link" href="#conversion" aria-label="Heading self-link"></a></h2><p>Explicit conversion is performed by calling a function with the target type name.</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">f := 3.14;          # Automatic type inference
 b := 1:Bool;        # Explicit type annotation

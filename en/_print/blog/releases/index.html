@@ -85,7 +85,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -132,6 +132,16 @@ This is the multi-page printable view of this section.
   
   
 
+  
+    
+    
+	
+
+    <li><a href="#pg-d468087a969052b91ff21422f705351d">TrustLang v0.7.1</a></li>
+
+
+
+    
   
     
     
@@ -221,6 +231,50 @@ This is the multi-page printable view of this section.
   
 
 <div class="td-content" style="">
+    <h1 id="pg-d468087a969052b91ff21422f705351d">TrustLang v0.7.1</h1>
+	
+	<div class="td-byline mb-4">
+		
+        
+		<time datetime="2026-12-29" class="text-body-secondary">Tuesday, December 29, 2026</time>
+        
+	</div>
+	<h2 id="about-version-071">About version 0.7.1<a class="td-heading-self-link" href="#about-version-071" aria-label="Heading self-link"></a></h2><p>Version 0.7.1 is a release with fixes and documentation updates, bringing the C++ standard library to canonical C++ names and the full C++ ABI.</p>
+<h2 id="what-changed">What changed<a class="td-heading-self-link" href="#what-changed" aria-label="Heading self-link"></a></h2><ul>
+<li>The C++ standard library types are used under their canonical C++ names, without
+TrustLang wrapper classes, and errors are handled with standard C++ exceptions.
+A C++11 fallback is kept for types missing in older target C++ standards.</li>
+<li>The package import model and the short import form for the standard library are fixed.</li>
+<li>The <code>supersede</code> playground example is extended with named arguments on C++ classes. For details, see
+the article <a href="/en/blog/safety/trustlang-for-cpp-safety/">TrustLang — safe C++ without rewriting the project</a>.</li>
+<li>Individual compiler diagnostics and slice behaviour under different target C++ standards are fixed and clarified.</li>
+</ul>
+<h2 id="try-it">Try it<a class="td-heading-self-link" href="#try-it" aria-label="Heading self-link"></a></h2><ul>
+<li><a href="https://trust-lang.net/en/playground/">Playground examples</a></li>
+<li><a href="/en/docs/types/concept/">Type system</a></li>
+<li><a href="/en/docs/types/native/">Native types and C++ integration</a></li>
+<li><a href="/en/docs/safety/memory/">Memory management</a></li>
+</ul>
+<p>Version 0.7.1 is a working version of the language for evaluation, not for production use.</p>
+
+</div>
+
+
+
+
+
+    
+	
+  
+    
+    
+	
+    
+
+
+  
+
+<div class="td-content" style="page-break-before: always">
     <h1 id="pg-a757729041ec674785eddd6b2c1694e2">TrustLang v0.7.0</h1>
 	
 	<div class="td-byline mb-4">
@@ -266,7 +320,7 @@ error on the original <code>.src</code> line, not in generated C++.</li>
 dictionaries.</li>
 <li>Generic programming: generic functions and methods, type packs, class templates, type inference
 (<a href="/en/docs/types/generics/">generics</a>).</li>
-<li>String families with UTF-8/16/32 and wide characters, non-owning <code>StrSpan</code>/<code>ByteSpan</code>, tensors and
+<li>String families with UTF-8/16/32 and wide characters, non-owning <code>std::string_view</code>/<code>ByteSpan</code>, tensors and
 containers, string operators and formatting.</li>
 <li>Coroutines and async, static reflection, contracts and SMT-checked verification.</li>
 </ul>
@@ -882,7 +936,7 @@ $var_short := 1000; # The type Short is inferred automatically
 $var_bool := [0, 1, 0, 1,]; # A tensor of 4 elements. The type Bool is inferred automatically
 $tensor[10,10]:Int := 1; # A tensor Int of size 2x2 initialized with 1
 $scalar := $tensor[5,5]; # Assign to a scalar the value of the specified tensor element
-</code></pre><h2 id="strings">Strings<a class="td-heading-self-link" href="#strings" aria-label="Heading self-link"></a></h2><p>Two types of strings are supported: StrWide — character (wide) and StrChar — byte. The difference between them lies in the type of the single element. For character strings the single element is the wide character <em>wchar_t</em>, and for a byte string the single element is one byte (more precisely <em>char</em>, i.e. a signed byte). Character string literals in the source text are written in single quotes <code>'…'</code>, and byte strings in double quotes <code>&quot;…&quot;</code>.</p>
+</code></pre><h2 id="strings">Strings<a class="td-heading-self-link" href="#strings" aria-label="Heading self-link"></a></h2><p>Two types of strings are supported: StrWide — character (wide) and std::string — byte. The difference between them lies in the type of the single element. For character strings the single element is the wide character <em>wchar_t</em>, and for a byte string the single element is one byte (more precisely <em>char</em>, i.e. a signed byte). Character string literals in the source text are written in single quotes <code>'…'</code>, and byte strings in double quotes <code>&quot;…&quot;</code>.</p>
 <p>The number of elements of a character string is returned in wide characters, and the size of a byte string in bytes, therefore access to a string element by index occurs respectively either to a character or to a byte.</p>
 <p>An important point. Any variable can be addressed in the same way as a function (by writing parentheses after its name). The result of this operation will be the creation of a copy/clone of the object. Moreover, some types (dictionaries, classes and character strings) can be used as a template when creating a copy of an object with modified properties, if the new and/or changed values are specified in parentheses, as arguments in function calls. So, if when creating a copy one specifies a set of new data in parentheses, then the resulting copy will contain the already changed data.</p>
 <p><em>For example:</em></p>

@@ -90,7 +90,7 @@ Rule-based grammar, not keyword-based — a simple single-pass parser and extens
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -283,7 +283,7 @@ This is the multi-page printable view of this section.
     
     
 	
-<li>2.9: <a href="#pg-510e1bb13373a331248a5f9aa1c00088">Optional values (`Optional&lt;T&gt;`)</a></li>
+<li>2.9: <a href="#pg-510e1bb13373a331248a5f9aa1c00088">Optional values (`std::optional&lt;T&gt;`)</a></li>
 
 
     
@@ -555,8 +555,9 @@ such a name is <a href="/en/docs/safety/memory/#rules">limited by the language s
 and marks a <em>static</em> object whose value survives leaving the current scope.
 If a name starts with &lsquo;<strong>::</strong>&rsquo;, its scope is global and it is available from other files of the program.</li>
 <li>&lsquo;<strong>.</strong>&rsquo; — the <em>dot</em> sigil: the name <code>.name</code> denotes a field/method name or a named argument/element label (<code>.arg=value</code>, <code>.arg:Type</code>).</li>
-<li>&lsquo;<strong>\</strong>&rsquo; — the <em>backslash</em> at the beginning of a name denotes a file (package or module) path:
-<code>\file</code> — a file in the project root, <code>\\group\...</code> — a group directory, <code>\\\pkg\...</code> — a package;
+<li>&lsquo;<strong>\</strong>&rsquo; — the <em>backslash</em> at the beginning of a name denotes a path (program file, module, package):
+<code>\name</code> — a program file, <code>\\module</code> — a module, <code>\\dir\module</code> — a module in a subdirectory,
+<code>\\\pkg\...</code> — a package/package module;
 The separator between several names/directories is a single <code>\</code>. See <a href="/en/docs/syntax/hierarchy/">packages and modules</a>.</li>
 <li>&lsquo;<strong>:</strong>&rsquo; — the colon at the beginning of a term denotes a <a href="/en/docs/types/">type</a> name or a <a href="/en/docs/types/class/">class</a> constructor,
 which is always <em>static</em>.</li>
@@ -858,14 +859,14 @@ the default branch, and unchosen branches do not get into the program.</p>
 (<code>dlopen</code>/<code>LoadLibraryW</code>, encodings, allocators) stays in native C++ behind a stable header.</p>
 <p>For conditional compilation you can check feature flags that are switched on/off by <code>-f&lt;flag&gt;</code>/<code>-fno-&lt;flag&gt;</code> or
 <code>-W&lt;flag&gt;</code>/<code>-Wno-&lt;flag&gt;</code>.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): StrChar :=
+<pre tabindex="0"><code class="language-trust" data-lang="trust">platformName(): std::string :=
     @_OPTION_SWITCH_(@_TARGET_OS_,
         &#34;windows&#34;, ``{ return &#34;win&#34;; }``,
         &#34;linux&#34;,   ``{ return &#34;lin&#34;; }``,
         _,         ``{ return &#34;other&#34;; }``);
 
 # Selection by the FEATURE flag `assert`, switched on by `-Wassert`.
-buildKind(): StrChar :=
+buildKind(): std::string :=
     @_OPTION_IIF_(&#34;assert&#34;, ``{ return &#34;checked&#34;; }``, ``{ return &#34;fast&#34;; }``);
 </code></pre>
 </div>
@@ -901,16 +902,16 @@ for brevity, the reserved form is used, while new code should prefer the surface
 <li>A <strong>type argument</strong> is written <strong>only</strong> with the <code>:</code> sigil — <code>:T</code> (in <code>_member_of_(:T, &quot;field&quot;)</code> and
 type reflectors). A bare name in a value position is a value (its type).</li>
 <li>Handle expressions (<code>_decl_of_</code>/<code>_member_of_</code>) are valid <strong>only</strong> as a query argument.</li>
-<li>The result is an ordinary language value (<code>:StrChar</code>, <code>:Bool</code>, <code>:Int64</code>, <code>:Array&lt;StrChar&gt;</code>, <code>:MetaInfo</code>,
-<code>:Dict&lt;StrChar, MetaInfo&gt;</code>), fully computed at compile time.</li>
+<li>The result is an ordinary language value (<code>:std::string</code>, <code>:Bool</code>, <code>:Int64</code>, <code>:std::vector&lt;std::string&gt;</code>, <code>:MetaInfo</code>,
+<code>:Dict</code> — heterogeneous, values <code>:MetaInfo</code>), fully computed at compile time.</li>
 <li>An error situation (wrong kind of entity, unknown name, wrong arity) is <strong>always an error</strong>;</li>
 <li>There is no dynamic reflection: all queries are folded at compile time. <code>-freflection</code> allows
 <strong>only</strong> a type name from a string variable for the check operators (<code>~</code>/<code>&lt;~</code>/<code>&lt;~~</code>). See <a href="/en/docs/operators/operators/">Operators</a>.</li>
 </ul>
 <h2 id="example">Example<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">
-\std();
+\\std();
 :Animal ::= :Class{ age:Int32 := 0; };
-:Dog ::= :Animal{ @[maybe_unused@] breed:StrChar := &#34;&#34;; };
+:Dog ::= :Animal{ @[maybe_unused@] breed:std::string := &#34;&#34;; };
 
 @main():Int32 := {
     tn  := _name_of_(:Dog);                              # &#34;Dog&#34;
@@ -956,13 +957,15 @@ ns:: {
 <li>A <strong>module</strong> (<code>*.src</code>) is the unit of source text, import and interface.</li>
 <li>The path separator is the backslash <code>\</code>; path components are lowercase Latin letters,
 digits and <code>_</code>.</li>
-<li>The first meaningful line of a file is the module <em>header</em> with a logical path (<code>\lib;</code> for the file <code>lib.src</code>).
-The header must match the file path.</li>
+<li>The first meaningful line of a module file is the module <em>header</em> with a logical path (<code>\\lib;</code> for the file <code>lib.src</code>;
+a single <code>\</code> is a program file name, not an importable module). The header must match the file path.</li>
 <li>A <strong>package</strong> (<code>*.trust</code>) is the name of a directory that contains the manifest file <code>trust.toml</code>.
 A package is a portable set (archive) of <code>*.src</code> sources and C++ header files as a distribution unit.</li>
 </ul>
 <p>A module is connected by the import <code>\\module();</code> or <code>\\dir\module();</code>.
-A package is connected by the import <code>\\\pkg();</code> — the package marker is three backslashes before the name.</p>
+A package is connected by the import <code>\\\pkg();</code> — the package marker is three backslashes before the name;
+a package module includes the package name: <code>\\\pkg\dir\module();</code>. A directory is not an import unit
+by itself (the language units are a module and a package).</p>
 <table>
 	<thead>
 			<tr>
@@ -1001,7 +1004,7 @@ A package is connected by the import <code>\\\pkg();</code> — the package mark
 An application or a library (all of its modules) is a Translation Unit as well.</p>
 <h2 id="module-interface">Module interface<a class="td-heading-self-link" href="#module-interface" aria-label="Heading self-link"></a></h2><p>The module interface is the set of identifiers available for use in other modules.
 The module interface is almost a complete analogue of a <code>.h</code>/<code>.hpp</code> file in C++, and it can be set explicitly in the header:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib {
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\lib {
     f(x:Int32):Int32 := ...;      # declared here, defined in the file body
     :Point ::= :Struct{ x:Int32 := _; };   # public type
 };
@@ -1009,7 +1012,7 @@ The module interface is almost a complete analogue of a <code>.h</code>/<code>.h
 <li>If a module interface is declared, only the declarations from the block belong to it, and all other declarations of the file are private.</li>
 <li>A forward declaration of a function/variable must be defined in the current module.</li>
 <li>Inside the module interface you can declare namespaces and <strong>re-export</strong> with parentheses:
-<code>\lib(a, b);</code> — the owner&rsquo;s names become available for use.</li>
+<code>\\lib(a, b);</code> — the owner&rsquo;s names become available for use.</li>
 <li>If no interface block is given, all top-level declarations of the module are exported.</li>
 </ul>
 <h2 id="visibility">Name visibility<a class="td-heading-self-link" href="#visibility" aria-label="Heading self-link"></a></h2><p>Name visibility can be controlled inside a module and a package.</p>
@@ -1027,7 +1030,7 @@ The module interface is almost a complete analogue of a <code>.h</code>/<code>.h
 			</tr>
 			<tr>
 					<td><code>_:: { ... }</code></td>
-					<td>protected: modules inside the package</td>
+					<td>protected: modules of the same scope (project/package)</td>
 			</tr>
 			<tr>
 					<td><code>__:: { ... }</code></td>
@@ -1035,16 +1038,17 @@ The module interface is almost a complete analogue of a <code>.h</code>/<code>.h
 			</tr>
 	</tbody>
 </table>
-<h2 id="import">Import<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">\file();              # import a file (parentheses are mandatory)
-\\group();            # import all .src in the group directory
-\\group\dir();        # import the dir directory
-\\\pkg();             # first-level groups and root files of a package
-\\\pkg\dir();         # a directory inside a package
+<h2 id="import">Import<a class="td-heading-self-link" href="#import" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">
+ame;                # program file (not an importable module)
+\\module();           # import a module at the scope-root
+\\dir\module();       # import a module in a subdirectory
+\\\pkg();             # the whole package: root and first-level directory modules
+\\\pkg\module();      # a package module (the module name includes the package name)
 </code></pre><ul>
 <li>Import is <strong>positional</strong>: a name is available only after the import statement in the current scope.</li>
 <li>A cyclic dependency of files is a compilation error.</li>
 <li>A limited set of identifiers can be imported by <strong>mask</strong>, i.e. a filter of visible names can be set:
-<code>\lib(a, b*);</code> — where <code>?</code> is one character and <code>*</code> is any sequence of characters.
+<code>\\lib(a, b*);</code> — where <code>?</code> is one character and <code>*</code> is any sequence of characters.
 An empty list imports all names.
 <ul>
 <li>Import is not transitive: imported names are not passed on automatically.</li>
@@ -1052,7 +1056,7 @@ An empty list imports all names.
 </li>
 </ul>
 <p>Example:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\lib();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\lib();
 \\math\utils(box, *ring);
 </code></pre><h2 id="func-alias">Aliases<a class="td-heading-self-link" href="#func-alias" aria-label="Heading self-link"></a></h2><ul>
 <li>
@@ -1143,7 +1147,7 @@ pages of the section):</p>
 	<tbody>
 			<tr>
 					<td>Integers</td>
-					<td><code>:Int8</code>…<code>:Int64</code>, unsigned synonyms (<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>), <code>:Bool</code></td>
+					<td><code>:Int8</code>…<code>:Int64</code>, unsigned <code>:UInt8</code>…<code>:UInt64</code> (second names <code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>), <code>:Bool</code></td>
 					<td><a href="/en/docs/types/numbers/">Numbers and tensors</a></td>
 			</tr>
 			<tr>
@@ -1158,27 +1162,32 @@ pages of the section):</p>
 			</tr>
 			<tr>
 					<td>Optional</td>
-					<td>declaration marker <code>x? : T</code>, explicit <code>:Optional&lt;T&gt;</code> (<code>std::optional&lt;T&gt;</code>)</td>
+					<td><code>std::optional&lt;T&gt;</code> — canonical C++ name (second names <code>Optional</code>, <code>optional</code>), declaration marker <code>x? : T</code></td>
 					<td><a href="/en/docs/types/optional/">Optional values</a></td>
 			</tr>
 			<tr>
 					<td>Strings</td>
-					<td><code>:StrChar</code> (UTF-8), <code>:StrChar8/16/32</code>, <code>:StrWChar</code>, <code>:StrTChar</code> (chosen by the program)</td>
+					<td><code>:std::string</code> (UTF-8), <code>:std::u8string/16/32</code>, <code>:std::wstring</code>, <code>:std::basic_string&lt;TChar&gt;</code> (chosen by the program)</td>
 					<td><a href="/en/docs/types/strings/">Character strings</a></td>
 			</tr>
 			<tr>
-					<td>Ranges and arrays</td>
-					<td><code>:Range</code>, <code>:Array</code> (one-dimensional, <code>std::vector</code>)</td>
+					<td>Sequences</td>
+					<td><code>std::vector&lt;Elem&gt;</code> (dynamic; second names <code>:Vector</code>, <code>Vector</code>, <code>vector</code>), <code>std::array&lt;Elem, N&gt;</code> (fixed; second names <code>:Array</code>, <code>Array</code>, <code>array</code>) — built-in C++ templates (full C++ ABI)</td>
+					<td><a href="containers/">Ranges, arrays and tensors</a></td>
+			</tr>
+			<tr>
+					<td>Ranges</td>
+					<td><code>:Range&lt;Elem&gt;</code> — trust type (no direct C++ stdlib analogue)</td>
 					<td><a href="containers/">Ranges, arrays and tensors</a></td>
 			</tr>
 			<tr>
 					<td>Dictionaries</td>
-					<td><code>:Dictionary</code> (positional and named elements)</td>
+					<td><code>:Dict</code> (second name <code>:Dictionary</code>; positional and named elements; trust type)</td>
 					<td><a href="/en/docs/types/dicts/">Dictionaries and sets</a></td>
 			</tr>
 			<tr>
 					<td>User-defined</td>
-					<td>enumerations <code>:Enum</code>, variants <code>:Variant</code>, tuples <code>:Tuple</code>, aliases <code>::=</code> (a new type) and <code>::-</code> (a second name of an existing one)</td>
+					<td>enumerations <code>:Enum</code>, variants <code>:Variant</code>, language tuple <code>:Tuple</code> (named fields), C++ template <code>std::tuple&lt;T...&gt;</code> (<code>&lt;tuple&gt;</code>), aliases <code>::=</code> (a new type) and <code>::-</code> (a second name of an existing one)</td>
 					<td><a href="/en/docs/types/dicts/">Dictionaries and sets</a></td>
 			</tr>
 			<tr>
@@ -1199,6 +1208,135 @@ pages of the section):</p>
 	</tbody>
 </table>
 <p>Variables may store a value directly or be <strong>reference</strong> types — see <a href="/en/docs/safety/memory/">Memory management</a>.</p>
+<h2 id="cpp-stdlib">Correspondence with C++ stdlib types<a class="td-heading-self-link" href="#cpp-stdlib" aria-label="Heading self-link"></a></h2><p>When a type has a direct analogue in the C++ standard library, TrustLang uses its canonical C++ name and
+full C++ ABI (a base class/template with a method list and no wrappers; error handling uses standard
+exceptions). Trust identity is kept only for more functional types and types with no direct std analogue
+(with C++ generation where possible).</p>
+<table>
+	<thead>
+			<tr>
+					<th>TrustLang</th>
+					<th>C++ stdlib (full ABI)</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>std::string</code>, <code>std::wstring</code>, <code>std::u8string</code>/<code>u16string</code>/<code>u32string</code>, <code>std::basic_string&lt;TChar&gt;</code></td>
+					<td><code>std::basic_string&lt;CharT, Traits, Alloc&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::string_view</code> (<code>std::basic_string_view</code>)</td>
+					<td><code>std::basic_string_view&lt;CharT, Traits&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::vector&lt;Elem&gt;</code></td>
+					<td><code>std::vector&lt;Elem, Alloc&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::array&lt;Elem, N&gt;</code></td>
+					<td><code>std::array&lt;Elem, N&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::optional&lt;T&gt;</code> (C++17; C++11/14 use the trust implementation <code>trust::Optional&lt;T&gt;</code>/<code>trust::nullopt</code>, error <code>trust::BadOptionalAccess</code>)</td>
+					<td><code>std::optional&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::expected&lt;T, E&gt;</code> (C++23; C++11..20 use the trust implementation <code>trust::Expected&lt;T,E&gt;</code>/<code>trust::Unexpected&lt;E&gt;</code>, error <code>trust::BadExpectedAccess&lt;E&gt;</code>)</td>
+					<td><code>std::expected&lt;T, E&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::bitset&lt;N&gt;</code></td>
+					<td><code>std::bitset&lt;N&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::valarray&lt;T&gt;</code></td>
+					<td><code>std::valarray&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>:Function&lt;:Ret, :Args...&gt;</code> (function value type)</td>
+					<td><code>std::function&lt;Ret(Args...)&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::pair&lt;A,B&gt;</code>, <code>std::tuple&lt;...&gt;</code></td>
+					<td><code>std::pair</code>, <code>std::tuple</code></td>
+			</tr>
+			<tr>
+					<td><code>std::map</code>/<code>std::set</code>/<code>std::unordered_*</code>/<code>std::deque</code>/<code>std::list</code>/<code>std::stack</code>/<code>std::queue</code></td>
+					<td>the same C++ classes (<code>std::map&lt;K,V&gt;::value_type</code> = <code>std::pair&lt;const K, V&gt;</code>)</td>
+			</tr>
+			<tr>
+					<td><code>std::span&lt;Elem&gt;</code> (mutable), <code>std::span&lt;Elem^&gt;</code> = <code>std::span&lt;const Elem&gt;</code> (read-only slice view)</td>
+					<td><code>std::span&lt;Elem&gt;</code>, <code>std::span&lt;const Elem&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::atomic&lt;T&gt;</code> (second names <code>Atomic</code>/<code>atomic</code>)</td>
+					<td><code>std::atomic&lt;T&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>shared&lt;T&gt;</code>, <code>weak&lt;T&gt;</code>, <code>unique&lt;T[,D]&gt;</code> (ownership reference kinds)</td>
+					<td><code>std::shared_ptr&lt;T&gt;</code>, <code>std::weak_ptr&lt;T&gt;</code>, <code>std::unique_ptr&lt;T[,D]&gt;</code>; synchronized — <code>trust::AccessShared</code>/<code>trust::Weak&lt;AccessShared&gt;</code> (see <a href="/en/docs/safety/memory/">Memory management</a>)</td>
+			</tr>
+			<tr>
+					<td><code>std::chrono::steady_clock::time_point</code>, <code>std::chrono::system_clock::time_point</code> (clock member types)</td>
+					<td>the same nested types</td>
+			</tr>
+			<tr>
+					<td><code>std::uniform_int_distribution&lt;T&gt;</code>, <code>std::uniform_real_distribution&lt;T&gt;</code></td>
+					<td>the same <code>&lt;random&gt;</code> templates</td>
+			</tr>
+			<tr>
+					<td><code>std::ratio&lt;Num,Den&gt;</code>, <code>std::kilo</code>/<code>std::milli</code>/…</td>
+					<td>the same <code>&lt;ratio&gt;</code> template and names</td>
+			</tr>
+			<tr>
+					<td><code>std::chrono::duration&lt;Rep,Period&gt;</code>, <code>std::chrono::nanoseconds</code>/<code>milliseconds</code>/<code>seconds</code>/…</td>
+					<td>the same <code>&lt;chrono&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::numeric_limits&lt;T&gt;</code></td>
+					<td>the same <code>&lt;limits&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::exception_ptr</code>, <code>std::current_exception</code>, <code>std::rethrow_exception</code></td>
+					<td><code>&lt;exception&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::reference_wrapper&lt;T&gt;</code>, <code>std::ref</code>/<code>std::cref</code></td>
+					<td><code>&lt;functional&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::complex&lt;Float32/Float64&gt;</code> (second names <code>Complex32</code>/<code>Complex64</code>)</td>
+					<td><code>std::complex&lt;float/double&gt;</code></td>
+			</tr>
+			<tr>
+					<td><code>std::exception</code> (second names <code>Exception</code>/<code>exception</code>), <code>std::runtime_error</code>, <code>std::out_of_range</code>, <code>std::bad_cast</code>, <code>std::bad_optional_access</code>, <code>std::bad_expected_access&lt;E&gt;</code>, <code>std::bad_alloc</code>, <code>std::format_error</code>, <code>std::filesystem::filesystem_error</code>, …</td>
+					<td>the same C++ exceptions</td>
+			</tr>
+			<tr>
+					<td><code>:Enum</code> (integral values)</td>
+					<td>C++ <code>enum</code>; otherwise <code>trust::Enum</code> (trust identity)</td>
+			</tr>
+			<tr>
+					<td><code>:Tuple</code> (language tuple with named fields)</td>
+					<td><code>std::tuple&lt;...&gt;</code> (trust identity; positional <code>std::tuple&lt;T...&gt;</code> is a separate C++ template from <code>&lt;tuple&gt;</code>)</td>
+			</tr>
+			<tr>
+					<td><code>:BigInteger</code>, <code>:Rational</code>, <code>:Dict</code>, <code>:OrderedMap</code>, <code>:Range</code>, <code>:Tensor</code>, <code>Iterator</code>, <code>IntrusivePtr</code>, <code>AccessShared</code></td>
+					<td>trust identity (no direct std analogue; C++ generation where possible)</td>
+			</tr>
+			<tr>
+					<td><code>:Any</code>, <code>:Variant</code>, <code>:MetaInfo</code>, <code>:TypeInfo</code></td>
+					<td>trust identity: functionally broader than the direct std analogues (<code>std::any</code> is a storage branch of <code>trust::Any</code>; <code>std::variant</code> is the <code>:Variant</code> carrier; <code>std::type_info</code> is a field of <code>trust::RuntimeTypeInfo</code>; <code>std::meta::info</code> is the analogue of <code>:MetaInfo</code>)</td>
+			</tr>
+			<tr>
+					<td><code>PThread</code>, <code>ThreadJob</code>, <code>ThreadAttributes</code>, <code>AsyncTask</code>, <code>SyncGenerator</code>/<code>AsyncGenerator</code>, <code>AsyncPool</code>, <code>AsyncMutex</code></td>
+					<td>trust identity by design (implemented by the language: <code>@[thread@]</code> contract, access policies, <code>ThreadJob</code> error delivery)</td>
+			</tr>
+	</tbody>
+</table>
+<p>Second names (<code>:Vector</code>/<code>Vector</code>, <code>:Array</code>/<code>Array</code>, <code>std::optional</code> → <code>Optional</code>/<code>TOptional</code>, <code>:Byte</code>/<code>:Word</code>/<code>:DWord</code>, <code>:Single</code>/<code>:Double</code>, <code>:Dictionary</code>, <code>:Complex32</code>/<code>:Complex64</code>, <code>Exception</code>) are the same <code>TypeId</code>, not separate types; canonical std names are used in examples and tables. Errors use standard C++ exceptions (<code>std::format</code> and the dynamic format string → <code>std::format_error</code>, printf style → <code>std::runtime_error</code>).</p>
+<p><strong>C++11 fallback:</strong> when the target standard is below the one a std entity requires, the same entity binds to the trust implementation (the same <code>TypeId</code>, companion header): <code>std::optional</code>/<code>std::expected</code> (<code>trust::Optional</code>/<code>trust::Expected</code>), <code>std::string_view</code> (<code>trust::StringView</code>), <code>std::span</code> (<code>trust::Span</code>), <code>std::format</code>/<code>std::format_error</code> (<code>trust::format</code>/<code>trust::FormatError</code>; <code>{}</code>/<code>{N}</code> fields, a format specifier is fail-closed), <code>std::filesystem</code> (<code>trust::Path</code>/<code>trust::FilesystemError</code>/<code>trust::fs*</code>). Under a standard where the std entity exists, it is strictly the canonical std type (full ABI). The dynamic format string (<code>trust::formatDynamic</code>) and <code>@print</code> require C++20.</p>
+<p><strong>Trust-identity decisions:</strong> threads, async and synchronization are implemented by the language means (<code>@[thread@]</code> contract, access policies, <code>ThreadJob</code> error delivery), so they stay trust identity by design. Stream classes (<code>&lt;iostream&gt;</code>, <code>&lt;sstream&gt;</code>, <code>&lt;ios&gt;</code>) and <code>std::initializer_list</code> are not introduced: the language has no stream I/O operators, and an initialization list is expressed by the literal syntax.</p>
 <h2 id="conversion">Explicit type conversion<a class="td-heading-self-link" href="#conversion" aria-label="Heading self-link"></a></h2><p>Explicit conversion is performed by calling a function with the target type name.</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">f := 3.14;          # Automatic type inference
 b := 1:Bool;        # Explicit type annotation
@@ -1233,8 +1371,8 @@ During type inference an integer literal gets the smallest signed type that fits
 (for example <code>5</code> → <code>:Int8</code>), and a value that does not fit <code>:Int64</code> becomes <code>:BigInteger</code>.</p>
 <p>The literal type can be set by an explicit annotation <code>literal :Type</code> (for example <code>1 :Bool</code>, <code>255 :Int16</code>) —
 an out-of-range value is a compilation error.</p>
-<p>For interoperability with native C++ code the integer types have unsigned synonyms
-(<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:UInt16</code>/<code>:UInt32</code>/<code>:UInt64</code>, &hellip;), used when calling
+<p>For interoperability with native C++ code the integer types have unsigned types
+(<code>:UInt8</code>, <code>:UInt16</code>, <code>:UInt32</code>, <code>:UInt64</code>; second names <code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:DDWord</code>), used when calling
 <a href="/en/docs/types/native/">native functions</a>. In arithmetic, signed types are preferable — this avoids
 the classic problems of unsigned arithmetic (for example subtraction producing a huge &ldquo;negative&rdquo;
 value).</p>
@@ -1251,10 +1389,14 @@ category: the DSL macros <code>true</code>/<code>false</code>/<code>yes</code>/<
 <code>:Single</code>, <code>:Double</code>). Digits of a number can be separated with an underscore for readability: <code>10_000</code>.
 Exponential notation allows both a fractional and an integer mantissa: <code>1.5e-3</code>, <code>1e-12</code>, <code>2E+3</code>
 (<code>:Float64</code>).</p>
+<h2 id="complex">Complex numbers<a class="td-heading-self-link" href="#complex" aria-label="Heading self-link"></a></h2><p>Complex numbers are the built-in template <code>std::complex&lt;T&gt;</code> (canonical C++ name, full C++ ABI:
+<code>std::complex&lt;float&gt;</code>/<code>std::complex&lt;double&gt;</code>): <code>std::complex&lt;Float32&gt;</code>/<code>std::complex&lt;Float64&gt;</code> (second names
+<code>:Complex32</code>/<code>:Complex64</code>); loaded by <code>\\stdcpp\complex();</code> (part of <code>\\std();</code>).
+Methods: <code>real()</code>, <code>imag()</code>, <code>norm()</code>, <code>conj()</code>.</p>
 <h2 id="rational">Long and rational numbers with arbitrary precision<a class="td-heading-self-link" href="#rational" aria-label="Heading self-link"></a></h2><p>For arbitrary-precision computation, long integers <code>:BigInteger</code> and <strong>rational</strong> <code>:Rational</code> numbers are used.
-Rational numbers are fractions \( \frac{m}{n} \), where the numerator <em>m</em> is an integer and the denominator <em>n</em> is a natural number (greater than zero).</p>
+Rational numbers are fractions \( \\frac{m}{n} \), where the numerator <em>m</em> is an integer and the denominator <em>n</em> is a natural number (greater than zero).</p>
 <p>The fraction separator is the backslash: <code>1\1</code> — one, <code>-55\3</code> — the fraction
-\( \frac{-55}{3} \). Rational arithmetic is built on <code>:BigInteger</code> (GMP) and does not lose precision;
+\( \\frac{-55}{3} \). Rational arithmetic is built on <code>:BigInteger</code> (GMP) and does not lose precision;
 mixing with floating-point numbers requires explicit conversion.</p>
 <h3 id="bigint-display">Displaying long numbers<a class="td-heading-self-link" href="#bigint-display" aria-label="Heading self-link"></a></h3><p>The full value of an arbitrary-precision number can be very long. For <strong>display</strong> (in logs,
 reports, diagnostics) <code>:BigInteger</code> has the method <code>display(L)</code> returning a string like
@@ -1297,44 +1439,44 @@ component of the fraction independently (numerator and denominator are <code>:Bi
 	<tbody>
 			<tr>
 					<td><code>:Char</code></td>
-					<td><code>:StrChar</code></td>
-					<td><code>char</code> / <code>trust::StrChar</code></td>
+					<td><code>:std::string</code></td>
+					<td><code>char</code> / <code>std::string</code></td>
 					<td><code>&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:Char8</code></td>
-					<td><code>:StrChar8</code></td>
-					<td><code>char8_t</code> / <code>trust::StrChar8</code></td>
+					<td><code>:std::u8string</code></td>
+					<td><code>char8_t</code> / <code>std::u8string</code></td>
 					<td><code>u8&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:Char16</code></td>
-					<td><code>:StrChar16</code></td>
-					<td><code>char16_t</code> / <code>trust::StrChar16</code></td>
+					<td><code>:std::u16string</code></td>
+					<td><code>char16_t</code> / <code>std::u16string</code></td>
 					<td><code>u&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:Char32</code></td>
-					<td><code>:StrChar32</code></td>
-					<td><code>char32_t</code> / <code>trust::StrChar32</code></td>
+					<td><code>:std::u32string</code></td>
+					<td><code>char32_t</code> / <code>std::u32string</code></td>
 					<td><code>U&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:WChar</code></td>
-					<td><code>:StrWChar</code></td>
-					<td><code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>:std::wstring</code></td>
+					<td><code>wchar_t</code> / <code>std::wstring</code></td>
 					<td><code>L&quot;…&quot;</code></td>
 			</tr>
 			<tr>
 					<td><code>:TChar</code></td>
-					<td><code>:StrTChar</code></td>
+					<td><code>:std::basic_string&lt;TChar&gt;</code></td>
 					<td>chosen by the program</td>
 					<td><code>'…'</code></td>
 			</tr>
 			<tr>
 					<td><code>:SysChar</code> (alias <code>:WChar</code>)</td>
-					<td><code>:StrSysChar</code> (alias <code>:StrWChar</code>)</td>
-					<td>system <code>wchar_t</code> / <code>trust::StrWChar</code></td>
+					<td><code>:std::wstring</code></td>
+					<td>system <code>wchar_t</code> / <code>std::wstring</code></td>
 					<td><code>L&quot;…&quot;</code></td>
 			</tr>
 	</tbody>
@@ -1342,71 +1484,86 @@ component of the fraction independently (numerator and denominator are <code>:Bi
 <p><strong>A single literal in a character position.</strong> A string literal containing exactly <strong>one</strong> element
 of its family, in a use position where a character element is expected (<code>:Char</code>, <code>:Char8</code>, <code>:Char16</code>,
 <code>:Char32</code>, <code>:WChar</code>, <code>:TChar</code>), is implicitly converted to that character (an analogue of <code>'c'</code> in C/C++).
-In other positions the literal remains a string (<code>&quot;x&quot;</code> — <code>:StrChar</code>, <code>'x'</code> — <code>:StrTChar</code>).
+In other positions the literal remains a string (<code>&quot;x&quot;</code> — <code>:std::string</code>, <code>'x'</code> — <code>:std::basic_string&lt;TChar&gt;</code>).
 A multibyte narrow literal (<code>&quot;ё&quot;</code> — two UTF-8 bytes) is NOT a single <code>:Char</code>.
 For the wide families <code>u&quot;ё&quot;</code>/<code>U&quot;ё&quot;</code>/<code>L&quot;ё&quot;</code> are one element.</p>
 <p>A character is <strong>not a number</strong>: arithmetic over <code>:Char</code>/<code>:Char16</code>/… is forbidden; conversion to a number is explicit only
 (<code>:Int32(ch)</code>, <code>:UInt32(ch)</code>), conversion of a string to a C string — via <code>c_str()</code>/<code>data()</code>. A string is not
 arithmetic, but it has <strong>built-in operators</strong>: <code>+</code> / <code>+=</code> — concatenation (operands of one family),
 <code>*</code> / <code>*=</code> — string repetition a given number of times.</p>
-<h2 id="strchar">Byte strings <code>:StrChar</code><a class="td-heading-self-link" href="#strchar" aria-label="Heading self-link"></a></h2><p>The single element of a byte string is <code>:Char</code> (C++ <code>char</code>, an eight-bit <strong>signed</strong> character,
+<h2 id="strchar">Byte strings <code>:std::string</code><a class="td-heading-self-link" href="#strchar" aria-label="Heading self-link"></a></h2><p>The single element of a byte string is <code>:Char</code> (C++ <code>char</code>, an eight-bit <strong>signed</strong> character,
 <code>-128..127</code>). The string size is returned in bytes, and index access addresses the element
 of the sequence. Since the data is interpreted as a sequence of UTF-8 characters, care is needed
 when changing individual bytes.</p>
 <ul>
 <li>
-<p><strong>Conversion to native <code>std::string</code>/<code>std::filesystem::path</code>.</strong> Type import is not transitive:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\filesystem(); \\stdcpp\string();
-s : StrChar := &#34;some/path&#34;;
-ss : std::string := :std::string(s);
-p := std::filesystem::path(ss);
+<p><strong>The <code>std::string</code> type is C++ <code>std::string</code> (full C++ ABI).</strong> A single template
+<code>std::basic_string&lt;CharT, Traits, Alloc&gt;</code> and its specializations <code>std::string</code>/<code>std::wstring</code>/…; no conversion
+to a C++ class is required. The implementation (methods, <code>&lt;string&gt;</code> include) comes from an explicit module load
+of <code>\\std();</code> (or <code>\\stdcpp\string()</code>); import is not transitive:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();                       # or \\stdcpp\string();
+s : std::string := &#34;some/path&#34;;
+p := std::filesystem::path(s);
 </code></pre></li>
 <li>
-<p><strong>Comparisons and appending with a literal on <code>std::string</code>.</strong> For the imported <code>std::string</code>
-(<code>\\stdcpp\string();</code>) the operations <code>==</code>/<code>!=</code>/<code>&lt;</code>/<code>&gt;</code>/<code>&lt;=</code>/<code>&gt;=</code> and <code>+=</code> with a string literal/<code>StrChar</code>
-are supported by explicit overloads (<code>s == &quot;&quot;</code>, <code>s != &quot;&quot;</code>, <code>s += &quot;x&quot;</code>); concatenation <code>+</code> — with <code>std::string</code>
-(<code>s + :std::string(&quot;x&quot;)</code>) or with the method <code>s.append(&quot;x&quot;)</code>; there is no global implicit conversion between string families —
-conversion <code>StrChar</code> ↔ <code>std::string</code> is still explicit (<code>:std::string(s)</code>).</p>
+<p><strong><code>std::string</code> operations.</strong> Comparisons <code>==</code>/<code>!=</code>/<code>&lt;</code>/<code>&gt;</code>/<code>&lt;=</code>/<code>&gt;=</code>, concatenation <code>+</code>/<code>+=</code> and repetition
+<code>*</code>/<code>*=</code> are built-in operators of the family; <code>+</code> with a literal of the same family works directly.
+Cross-family conversion (e.g. <code>std::string</code> ↔ <code>std::u16string</code>) is not implicit — use an explicit family
+method (<code>toNarrow()</code>/<code>toWide()</code>/<code>toUtf16()</code>, etc.).</p>
+</li>
+<li>
+<p><strong>Buffer pointer: <code>data^()</code> and <code>data()</code>.</strong> The const form <code>data^()</code> returns <code>const CharT*</code>, the non-const
+<code>data()</code> (C++17) returns <code>CharT*</code>; both are <code>@[dependent@]</code> views (while the pointer is alive the string
+cannot be changed). The <code>data^()</code>/<code>data()</code> pair is not a source mutation; a mutating call without a const
+counterpart (<code>push_back</code>, <code>append</code>) is a mutation. <code>std::char_traits</code>/<code>std::allocator</code> mirror the C++
+interface (static <code>char_traits</code> methods, <code>allocate</code>/<code>deallocate</code>).</p>
 </li>
 </ul>
-<h2 id="strchar8">UTF-8/16/32 strings <code>:StrChar8</code>, <code>:StrChar16</code>, <code>:StrChar32</code><a class="td-heading-self-link" href="#strchar8" aria-label="Heading self-link"></a></h2><p><code>:StrChar8</code> is a string of <code>:Char8</code> elements (<code>char8_t</code>, <code>std::u8string</code>), <code>:StrChar16</code> — <code>:Char16</code>
-(<code>char16_t</code>, <code>std::u16string</code>), <code>:StrChar32</code> — <code>:Char32</code> (<code>char32_t</code>, <code>std::u32string</code>). Literals —
+<h2 id="strchar8">UTF-8/16/32 strings <code>:std::u8string</code>, <code>:std::u16string</code>, <code>:std::u32string</code><a class="td-heading-self-link" href="#strchar8" aria-label="Heading self-link"></a></h2><p><code>:std::u8string</code> is a string of <code>:Char8</code> elements (<code>char8_t</code>, <code>std::u8string</code>), <code>:std::u16string</code> — <code>:Char16</code>
+(<code>char16_t</code>, <code>std::u16string</code>), <code>:std::u32string</code> — <code>:Char32</code> (<code>char32_t</code>, <code>std::u32string</code>). Literals —
 <code>u8&quot;…&quot;</code>, <code>u&quot;…&quot;</code>, <code>U&quot;…&quot;</code> (raw variants — with the same prefix: <code>u8R&quot;…&quot;</code>, <code>uR&quot;…&quot;</code>, <code>UR&quot;…&quot;</code>). These are separate
-families: mixing <code>:StrChar</code> and <code>:StrChar16</code> without an explicit conversion is a type error. The rule applies
+families: mixing <code>:std::string</code> and <code>:std::u16string</code> without an explicit conversion is a type error. The rule applies
 in any value position, including call arguments (including native functions and methods) and collection literal
 elements: a cross-family argument/element is an explicit compiler diagnostic, not a C++ error or an implicit
 variant. Heterogeneity of different GROUPS (number + string) — a closed variant (T2).</p>
-<h2 id="strwchar">System strings <code>:StrWChar</code><a class="td-heading-self-link" href="#strwchar" aria-label="Heading self-link"></a></h2><p>The single element of a system string is <code>:WChar</code> (C++ <code>wchar_t</code>), and the size is returned in wide characters.
-The size of <code>wchar_t</code> depends on the operating system: on Windows one <code>:StrWChar</code> character takes 2 bytes,
+<h2 id="strwchar">System strings <code>:std::wstring</code><a class="td-heading-self-link" href="#strwchar" aria-label="Heading self-link"></a></h2><p>The single element of a system string is <code>:WChar</code> (C++ <code>wchar_t</code>), and the size is returned in wide characters.
+The size of <code>wchar_t</code> depends on the operating system: on Windows one <code>:std::wstring</code> character takes 2 bytes,
 on Linux — 4. The main purpose of system strings is simplifying work in a text terminal: one character
 always corresponds to one cell without converting UTF-8 code points. Literal — <code>L&quot;…&quot;</code> (raw —
-<code>LR&quot;…&quot;</code>); <code>:SysChar</code>/<code>:StrSysChar</code> are system aliases of <code>:WChar</code>/<code>:StrWChar</code>.</p>
-<h2 id="tchar">The chosen family <code>:TChar</code> / <code>:StrTChar</code><a class="td-heading-self-link" href="#tchar" aria-label="Heading self-link"></a></h2><p><code>:TChar</code>/<code>:StrTChar</code> are predefined built-in types <strong>without a built-in implementation</strong>: the C++ projection
+<code>LR&quot;…&quot;</code>); <code>:SysChar</code> is a system alias of <code>:WChar</code> (the string is <code>std::wstring</code>).</p>
+<h2 id="tchar">The chosen family <code>:TChar</code> / <code>:std::basic_string&lt;TChar&gt;</code><a class="td-heading-self-link" href="#tchar" aria-label="Heading self-link"></a></h2><p><code>:TChar</code>/<code>:std::basic_string&lt;TChar&gt;</code> are predefined built-in types <strong>without a built-in implementation</strong>: the C++ projection
 (<code>wchar_t</code>/<code>char16_t</code>/<code>char32_t</code> and <code>std::wstring</code>/<code>std::u16string</code>/<code>std::u32string</code>) is chosen by the <strong>program
-code</strong> with one provider module (<code>\builtin\str_tchar_wchar()</code>, <code>\builtin\str_tchar_u16()</code>,
-<code>\builtin\str_tchar_u32()</code>), which is NOT auto-loaded by <code>\std()</code>. The literal <code>'…'</code> has type <code>:StrTChar</code>,
+code</strong> with one provider module (<code>\\builtin\str_tchar_wchar()</code>, <code>\\builtin\str_tchar_u16()</code>,
+<code>\\builtin\str_tchar_u32()</code>), which is NOT auto-loaded by <code>\\std()</code>. The literal <code>'…'</code> has type <code>:std::basic_string&lt;TChar&gt;</code>,
 and the prefix of its C++ literal is determined by the chosen <code>:TChar</code>: <code>wchar_t→L</code>, <code>char16_t→u</code>, <code>char32_t→U</code>.
-Without an implementation <code>:TChar</code>/<code>:StrTChar</code>/<code>'…'</code> give the regular error &ldquo;implementation of built-in type … is not
+Without an implementation <code>:TChar</code>/<code>:std::basic_string&lt;TChar&gt;</code>/<code>'…'</code> give the regular error &ldquo;implementation of built-in type … is not
 defined&rdquo;; a second implementation — <code>-Wbuiltin-override</code>. There are no external build options: the choice is set by code only.</p>
 <h2 id="escapes">Escape sequences<a class="td-heading-self-link" href="#escapes" aria-label="Heading self-link"></a></h2><p>String literals support the full C++ set of escape sequences:
 <code>\a \b \f \n \r \t \v \\ \' \&quot; \?</code>, octal <code>\0</code>…<code>\377</code> (up to 3 digits), hexadecimal <code>\xHH…</code>
 (greedy — consume the maximum number of hex digits), <code>\uHHHH</code>/<code>\UHHHHHHHH</code> (Unicode code point) and a line
 continuation <code>\</code> + newline. An incorrect/unknown escape is a compilation error with a location. <code>\xNN</code> sets
-a raw byte without UTF-8 validation; NUL (<code>\0</code>/<code>\x00</code>) is <strong>preserved</strong> in <code>:StrChar</code> (the string stores its length):
+a raw byte without UTF-8 validation; NUL (<code>\0</code>/<code>\x00</code>) is <strong>preserved</strong> in <code>:std::string</code> (the string stores its length):
 <code>&quot;\x00&quot;.size == 1</code>, <code>&quot;x\x00y&quot;.size == 3</code>.</p>
-<h2 id="iterate">String iteration and conversion<a class="td-heading-self-link" href="#iterate" aria-label="Heading self-link"></a></h2><p>A string cursor is the standard library view iterator <code>IterRandomAccess&lt;Elem&gt;</code> marked <code>@[dependent@]</code>
+<h2 id="iterate">String iteration and conversion<a class="td-heading-self-link" href="#iterate" aria-label="Heading self-link"></a></h2><p>A string cursor is the single iterator template <code>Iterator&lt;:Elem&gt;</code> (random-access, forward direction)
+marked <code>@[dependent@]</code>
 (see <a href="containers/">Collection iteration</a>). The <code>chars()</code> method is read-only (const): it returns a cursor over
 the <strong>elements of the family</strong> (code units), built from the string <code>begin/end</code>; while the cursor is alive the string
-must not be modified. For <code>:StrChar</code> the element is a byte, for <code>:StrChar16</code> — a UTF-16 code unit (not a Unicode scalar);
+must not be modified. For <code>:std::string</code> the element is a byte, for <code>:std::u16string</code> — a UTF-16 code unit (not a Unicode scalar);
 iteration over Unicode characters is done after conversion (<code>toNarrow()</code>/<code>toUtf32()</code>, etc.).</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;hello&#34;;
-it : IterRandomAccess&lt;Char&gt; := s.chars();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : std::string := &#34;hello&#34;;
+it : Iterator&lt;:Char&gt; := s.chars();
 while( it ) { ch := *it; ++it; };
-w : StrWChar := s.toWide();
-back : StrChar := w.toNarrow();
-u : StrChar16 := u&#34;hello&#34;;
-narrow : StrChar := u.toNarrow();
-</code></pre><h2 id="format">String formatting<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>Strings can be used as a <strong>data format template</strong>.
+w : std::wstring := s.toWide();
+back : std::string := w.toNarrow();
+u : std::u16string := u&#34;hello&#34;;
+narrow : std::string := u.toNarrow();
+</code></pre><h2 id="string-view">Non-owning view <code>std::string_view</code><a class="td-heading-self-link" href="#string-view" aria-label="Heading self-link"></a></h2><p>The non-owning string representation is the standard C++ class <code>std::string_view</code> (template <code>std::basic_string_view&lt;CharT, Traits&gt;</code>
+and aliases <code>string_view</code>/<code>wstring_view</code>/<code>u16string_view</code>/<code>u32string_view</code>/<code>u8string_view</code>; module
+<code>\\stdcpp\string_view()</code>, loaded by the umbrella <code>\\std()</code>; requires C++17). There are no TrustLang string-view wrappers.
+The class is marked <code>@[dependent@]</code> and automatically gains the <code>static_view</code> capability: a literal assigned to <code>std::string_view</code>
+is not copied, and a view over a <code>std::string</code> is built explicitly with <code>:std::string_view(s)</code> without copying the buffer.
+The byte-oriented non-owning view is <code>std::span&lt;const UInt8&gt;</code> (TrustLang spelling <code>std::span&lt;:UInt8^&gt;</code>, element second name <code>:Byte</code>; C++20, C++ ABI <code>std::span&lt;const uint8_t&gt;</code>): <code>size/size_bytes/empty/data/[]/front/back/first/last/subspan</code>; helpers <code>byteSpanOf</code>/<code>stringFromBytes</code>/<code>spanFind</code>. <code>Byte → string</code> conversion is explicit (<code>stringFromBytes</code>, strict UTF-8 codec).</p>
+<h2 id="format">String formatting<a class="td-heading-self-link" href="#format" aria-label="Heading self-link"></a></h2><p>Strings can be used as a <strong>data format template</strong>.
 Formatting is possible in two ways:</p>
 <ul>
 <li><strong><code>printf</code> style.</strong> The style is set by the <strong>explicit</strong> attribute <code>@[format(&quot;printf&quot;, [string_index], [first_to_check])@]</code>
@@ -1435,7 +1592,7 @@ $named := &#34;ab{$name}{}&#34;(7, name = &#34;N&#34;);   # → &#34;abN7&#34; (
     
 	<h1 id="pg-5ac59b818595ba90474e2331217a70e7">2.4 - Dictionaries and sets (enumerations)</h1>
     
-	<h2 id="dictionary">Dictionary (:Dictionary)<a class="td-heading-self-link" href="#dictionary" aria-label="Heading self-link"></a></h2><p>A dictionary is a set of data of arbitrary type with element access by an integer index or by the
+	<h2 id="dictionary">Dictionary (:Dict)<a class="td-heading-self-link" href="#dictionary" aria-label="Heading self-link"></a></h2><p>A dictionary is a set of data of arbitrary type with element access by an integer index or by the
 element name when it has one (this resembles both a tuple and a structure at once). A dictionary is always
 one-dimensional, but each element may contain an arbitrary number of elements of any type, including
 other dictionaries.</p>
@@ -1445,7 +1602,7 @@ other dictionaries.</p>
 <p>Dictionary elements can be accessed by name (<code>d.name</code>) or by an integer index (<code>d[0]</code>), which starts at 0 and may be
 negative (counting from the end).</p>
 <p>Adding a new element — <code>d []= value</code>, or an element with a name — <code>d []= ... (name=value,);</code>.</p>
-<p>A positional literal without a type (<code>(1, 2, 3,)</code>) always creates a dictionary (<code>:Dictionary</code>). A dictionary is
+<p>A positional literal without a type (<code>(1, 2, 3,)</code>) always creates a dictionary (<code>:Dict</code>; second name <code>:Dictionary</code>). A dictionary is
 the only universal type: it can be converted to any other type by
 passing it as an argument to the target type constructor.</p>
 <p>Dictionary usage examples <a href="/en/playground/?file=dict">in the playground</a>.</p>
@@ -1462,11 +1619,13 @@ or without sign) give an ordinary C++ <code>enum</code>. For C compatibility <co
 <p>For the remaining enumeration value types (<code>Bool</code>, strings, <code>Rational</code>, etc.) the wrapper structure <code>trust::Enum</code> is used.</p>
 <h2 id="variant">Variant (:Variant) and Tuple (:Tuple)<a class="td-heading-self-link" href="#variant" aria-label="Heading self-link"></a></h2><p><em>Variant</em> is a heterogeneous value type: each member has a name and <strong>may carry a payload</strong> (an analogue of
 Rust/Swift enum with values). A value of a variant type holds EXACTLY one alternative (a wrapper over
-<code>std::variant&lt;...&gt;</code>). A member is given in the declaration literal:</p>
+<code>std::variant&lt;...&gt;</code>; trust identity — named alternatives and reflection). A member is given in the declaration literal:</p>
 <ul>
 <li>a member WITH a value (<code>name=value</code> or <code>name:Type=value</code>) — a <strong>type-level constant</strong>;</li>
 <li>a member WITHOUT a value (<code>name</code> / <code>name:Type</code>) — sets the value type.</li>
-<li>A type tuple is written as <code>:Tuple(...)</code>.</li>
+<li>A language tuple with named fields is written as <code>:Tuple(...)</code> (trust identity, generated as
+<code>std::tuple&lt;...&gt;</code> in C++); the positional C++ template <code>std::tuple&lt;T...&gt;</code> (<code>&lt;tuple&gt;</code>, module
+<code>\\stdcpp\tuple()</code>) is a separate type with full C++ ABI; <code>:Tuple</code> is not its second name.</li>
 </ul>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">Data  ::= (i=42, s=&#34;text&#34;,):Variant;                 # type-level constants: Data.i, Data.s, count()
 Shape ::= (Circle:Tuple(:Float64), Rect:Tuple(:Float64, :Float64), Empty,):Variant;
@@ -1639,9 +1798,9 @@ to use an existing C++ class without creating a wrapper class (see <a href="/en/
 <li>named and optional parameters: <code>f(.width=640, .height=480)</code>;</li>
 <li>overloading is resolved by the compiler, and function names are available to C++ code.</li>
 </ul>
-<h2 id="example">Minimal example<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<h2 id="example">Minimal example<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
 
-hello(str:StrChar) := { 
+hello(str:std::string) := { 
   @print(&#34;call: {}\n&#34;, str); 
 };
 add(a:Int32, b:Int32):Int32 := { 
@@ -1658,6 +1817,12 @@ for example <code>@[func_pure@]</code> or <code>@[func_const@]</code>. The compi
 attribute from the body (including transitive calls) and checks manually set attributes for contradictions.
 Such attributes are translated directly into the function definition in C++ code.</p>
 <h2 id="cpp-interop">Interaction with C++<a class="td-heading-self-link" href="#cpp-interop" aria-label="Heading self-link"></a></h2><ul>
+<li><strong>Function value type</strong> <code>:Function&lt;:Ret, :P1, …, :T...&gt;</code> (return-first; trailing <code>:Any...</code> —
+variadic) is a builtin type constructor (not a separate wrapper class in <code>std::</code>) and maps to C++
+<code>std::function&lt;Ret(Args...)&gt;</code> (full C++ ABI). A generic lambda has its own
+nominal closure type (emitted as a named closure class with a templated <code>operator()</code>) and is not
+convertible to <code>:Function</code>. A C function pointer on the boundary — <code>@[reftype(&quot;ptr&quot;)@] :Function&lt;...&gt;</code>
+↔ <code>Ret(*)(Args...)</code>.</li>
 <li><strong>Overloading</strong> of functions — several functions with the same name and different signatures can be defined.
 The call variant is chosen statically by argument types.</li>
 <li><strong>Naming:</strong> the C++ name of a function is the TrustLang name as is (C++ ABI).
@@ -1771,7 +1936,7 @@ compilation error.</li>
 <h2 id="casts">Type casts<a class="td-heading-self-link" href="#casts" aria-label="Heading self-link"></a></h2><p>A type cast is a separate set of operators that likewise use the tilde.</p>
 <p>A cast is an action (it returns a value of type <code>T</code>). The &ldquo;strictness&rdquo; logic of an operator matches the other operators.
 <code>~&gt;</code> — another, but related type is allowed (inheritance), <code>~~&gt;</code> — only exact type equality.
-A question mark after the operators (<code>~&gt;?</code>, <code>~~&gt;?</code>) is the safe form: it returns <code>Optional&lt;T&gt;</code>.</p>
+A question mark after the operators (<code>~&gt;?</code>, <code>~~&gt;?</code>) is the safe form: it returns <code>std::optional&lt;T&gt;</code>.</p>
 <p><code>x ~&gt; :T</code> — a nominal cast (static or dynamic) — converts the value <code>x</code> to the type <code>T</code>.
 A statically provable case is equivalent to <code>static_cast&lt;T&gt;(x)</code>. Forced checking at compile time —
 the <code>@[ comptime @]</code> attribute.</p>
@@ -1790,7 +1955,7 @@ q := d ~~&gt; :Derived;                    # identity → Derived (static_cast)
 p : @[reftype(&#34;ptr&#34;)@] Base := ...;     # pointer to the base
 b := p ~~&gt; :Derived;                    # typeid-identity → Derived* (failure → original)
 a:Any := Derived();
-o : Optional&lt;Derived&gt; := a ~~&gt;? :Derived;   # Optional on EXACT match
+o : std::optional&lt;Derived&gt; := a ~~&gt;? :Derived;   # Optional on EXACT match
 </code></pre><h2 id="bounds">Type constraints (bounds)<a class="td-heading-self-link" href="#bounds" aria-label="Heading self-link"></a></h2><p>A bound sets the <strong>admissible set</strong> of types of a type parameter. It applies to type parameters of:</p>
 <ul>
 <li>generic functions, generic methods, generic operators and generic lambdas (<code>&lt;T:Base&gt;</code>);</li>
@@ -1818,9 +1983,9 @@ A bound is a set of types that is <strong>extended</strong> with <code>+</code> 
 					<td><strong>similar</strong> to <code>&lt;T:Base&gt;</code>: a subtype is allowed taking the inheritance hierarchy into account</td>
 			</tr>
 			<tr>
-					<td><code>&lt;T &lt;~ :View&gt;</code></td>
+					<td><code>&lt;T &lt;~ :IView&gt;</code></td>
 					<td>interface (METHODS)</td>
-					<td>duck typing: <code>T</code> has all PUBLIC <strong>METHODS</strong> of the pattern <code>View</code> (name + compatible signature)</td>
+					<td>duck typing: <code>T</code> has all PUBLIC <strong>METHODS</strong> of the pattern <code>IView</code> (name + compatible signature)</td>
 			</tr>
 			<tr>
 					<td><code>&lt;T ~~ ( n: Int32, )&gt;</code></td>
@@ -1881,10 +2046,10 @@ the call arguments repeat the arguments of the left signature:</p>
 </code></pre><p>In the general case the arguments and the type of the imported function are given explicitly; if needed, the arguments
 are converted to native types:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">sqr(x:Float64):Float64 := %std::sqrt(x:Float128, true):Float128;
-</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">fopen(filename:StrChar, modes:StrChar):Int64 := %fopen...;
+</code></pre><pre tabindex="0"><code class="language-trust" data-lang="trust">fopen(filename:std::string, modes:std::string):Int64 := %fopen...;
 fclose(f:Int64):Int32 := %fclose...;
 fflush(f:Int64):Int32 := %fflush...;
-fprintf(f:Int64, format:StrChar, ...):Int32 := %fprintf...;
+fprintf(f:Int64, format:std::string, ...):Int32 := %fprintf...;
 </code></pre><p>Linking rule: a name <strong>without</strong> <code>::</code> (<code>%sqrt</code>, <code>%open</code>) is a C symbol (<code>extern &quot;C&quot;</code>), a name <strong>with</strong> <code>::</code>
 (<code>%std::sqrt</code>) is a C++ symbol.</p>
 <h2 id="link-include">Linking and including headers<a class="td-heading-self-link" href="#link-include" aria-label="Heading self-link"></a></h2><p>If a native function/variable requires an external library, specify it with the attribute <code>@[link(&quot;name&quot;)@]</code>
@@ -1900,16 +2065,17 @@ abort(x:Int32):Void := %abort...;
 <p>A generator of interface modules from C++ headers is the <code>trust-import</code> utility (see
 <code>manual/trust-import.md</code>). It creates a <code>.src</code> with native import declarations and <code>@[include]</code>.</p>
 </blockquote>
-<h2 id="native-class">Native classes<a class="td-heading-self-link" href="#native-class" aria-label="Heading self-link"></a></h2><p>A native C++ class (not a template) is used in TrustLang through a <strong>forward declaration</strong>:
+<h2 id="native-class">Native classes<a class="td-heading-self-link" href="#native-class" aria-label="Heading self-link"></a></h2><p>Canonical C++ standard library classes are available under their C++ names through <code>\\stdcpp\&lt;header&gt;()</code> modules
+(<code>\\stdcpp\string()</code> → <code>std::string</code>, <code>\\stdcpp\vector()</code> → <code>std::vector&lt;T&gt;</code>, etc. — see &ldquo;Ready-made STL aliases&rdquo; below).
+A custom native C++ class (not a template) is used in TrustLang through a <strong>forward declaration</strong>:
 the trust name is bound to the native C++ name, and the interface (methods, fields, constructors, static
 members) is described in the <code>{ ... }</code> body. The body contains only forward declarations (<code>:= ...</code>): the class is
 defined in a C++ header, which is included on use via <code>@[include@]</code>.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;string&#34;)
-String ::- %std::string {              # trust class String ↔ C++ std::string
-    size(): UInt64 := ...;             # object method → s.size()
-    empty(): Bool := ...;              # object method → s.empty()
-    c_str(): @[reftype(ptr)@] Char^ := ...;   # object method → s.c_str()
-    data: @[reftype(ptr)@] Char^ := ...;      # object field → s.data
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;parser.h&#34;)
+Parser ::- %Parser {                   # trust name Parser ↔ C++ class Parser
+    tokenize(s: std::string): Token := ...;  # object method → obj.tokenize(s)
+    parse(s: std::string): Expr := ...;      # object method → obj.parse(s)
+    position: UInt64 := ...;                 # object field → obj.position
 };
 </code></pre><p>Member syntax:</p>
 <ul>
@@ -1921,23 +2087,20 @@ String ::- %std::string {              # trust class String ↔ C++ std::string
 </ul>
 <p>An imported class is reused as is: the compiler translates accesses into native
 methods of the C++ class, no separate wrapper is generated.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;string&#34;)
-MyStr ::- %std::string {
-    size(): UInt64 := ...;
-    data: @[reftype(ptr)@] Char^ := ...;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\string();
+s : std::string := :std::string(&#34;hello&#34;);
+n : UInt64 := s.size();          # method → (s).size()
+data : @[reftype(ptr)@] Char^ := s.data();   # method → (s).data()
+</code></pre><h2 id="native-class-template">Native templates<a class="td-heading-self-link" href="#native-class-template" aria-label="Heading self-link"></a></h2><p>Canonical C++ templates (<code>std::pair</code>, <code>std::vector</code>, &hellip;) are provided by <code>\\stdcpp\...</code> modules:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\utility();
+\\stdcpp\string();
+p : std::pair&lt;:Int32, :std::string&gt; := :std::pair&lt;:Int32, :std::string&gt;(1, &#34;x&#34;);
+</code></pre><p>A custom native C++ template class is declared with type parameters on the left and an explicit implementation on the right:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;my_box.h&#34;)
+&lt;T&gt; my_box ::- %my::Box&lt;T&gt; {
+    .value: T := ...;
 };
-
-s: MyStr := MyStr(&#34;hello&#34;);      # constructor → std::string(&#34;hello&#34;)
-n: UInt64 := s.size();           # method → (s).size()
-</code></pre><h2 id="native-class-template">Native templates<a class="td-heading-self-link" href="#native-class-template" aria-label="Heading self-link"></a></h2><p>A native C++ template class is declared with type parameters on the left and an explicit implementation on the right:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;utility&#34;)
-&lt;T1,T2&gt; Pair ::- %std::pair&lt;T1,T2&gt; {    # trust template Pair ↔ std::pair
-    .first: T1 := ...;                 # field Pair&lt;A,B&gt;.first
-    .second: T2 := ...;                # field Pair&lt;A,B&gt;.second
-};
-
-p: Pair&lt;Int32, StrChar&gt; := ...;
-</code></pre><p>A template type without an interface (name only) is declared in the form <code>&lt;T&gt; vector ::- %std::vector { };</code>.
+</code></pre><p>A template type without an interface (name only) is declared in the form <code>&lt;T&gt; wrapper ::- %my::Wrapper { };</code>.
 More — <a href="/en/docs/types/generics/">Generic programming</a>.</p>
 <h2 id="native-class-member-impl">Completing native class members<a class="td-heading-self-link" href="#native-class-member-impl" aria-label="Heading self-link"></a></h2><p>A large C++ class can be ported to TrustLang <strong>method by method</strong>. In a <code>::-</code> import, members
 that remain in C++ are declared as forward (<code>:= ...;</code>), and the member whose implementation we provide —
@@ -1945,8 +2108,8 @@ that remain in C++ are declared as forward (<code>:= ...;</code>), and the membe
 existing C++ class (no wrapper is created):</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;parser.h&#34;)
 Sass::Parser ::- %Sass::Parser {
-    tokenize(s: StrChar): Token := ...;      # forward — the implementation stays in C++
-    parse(s: StrChar): Expr := {             # member with a body — we provide the implementation
+    tokenize(s: std::string): Token := ...;      # forward — the implementation stays in C++
+    parse(s: std::string): Expr := {             # member with a body — we provide the implementation
         t := $0.tokenize(s);
         return Expr(t);
     };
@@ -1962,19 +2125,21 @@ way as for user classes:</p>
 # free comparisons are declared without a body in the type module:
 _eq_(a: @[reftype(&#34;ref&#34;)@] std::string^, b: @[reftype(&#34;ref&#34;)@] std::string^): Bool := ...;
 
-a: std::string := std::string(&#34;x&#34;);
+a: std::string := :std::string(&#34;x&#34;);
 c := a[0];        # → (a)[static_cast&lt;uint64_t&gt;(0)]
 </code></pre><h2 id="stdcpp">Ready STL aliases: <code>\\stdcpp\...</code><a class="td-heading-self-link" href="#stdcpp" aria-label="Heading self-link"></a></h2><p>Modules <code>\\stdcpp\&lt;header&gt;;</code> provide interfaces of native STL classes under their own C++ names
-(<code>std::string</code>, <code>std::string_view</code>, <code>std::vector&lt;T&gt;</code>, <code>std::array&lt;T,N&gt;</code>, <code>std::map&lt;K,V&gt;</code>)
+(<code>std::string</code>, <code>std::string_view</code> (C++11 fallback <code>trust::StringView</code>), <code>std::vector&lt;T&gt;</code>, <code>std::array&lt;T,N&gt;</code>, <code>std::span&lt;T&gt;</code> (C++11 fallback <code>trust::Span</code>), <code>std::optional&lt;T&gt;</code> (C++11 fallback <code>trust::Optional</code>), <code>std::expected&lt;T,E&gt;</code> (C++11 fallback <code>trust::Expected</code>), <code>std::bitset&lt;N&gt;</code>, <code>std::valarray&lt;T&gt;</code>, <code>std::map&lt;K,V&gt;</code>, <code>std::format</code>/<code>std::format_error</code> (C++11 fallback <code>trust::format</code>/<code>trust::FormatError</code>), <code>std::filesystem::path</code> (C++11 fallback <code>trust::Path</code>), <code>std::ratio</code>, <code>std::chrono::duration</code>, <code>std::numeric_limits</code>, <code>std::exception_ptr</code>, <code>std::reference_wrapper</code>)
 with on-use header inclusion:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\string();
+\\stdcpp\string_view();
 \\stdcpp\vector();
-\\stdcpp\map();
+\\stdcpp\array();
+\\stdcpp\optional();
 
-s: std::string := std::string(&#34;hello&#34;);
+s: std::string := :std::string(&#34;hello&#34;);
 n: UInt64 := s.size();                 # → (s).size, ABI: std::string
 v: std::vector&lt;Int32&gt; := [1, 2, 3,];   # → std::vector&lt;int32_t&gt;
-a: std::array&lt;Int8,3&gt; := :Array(1, 2, 3);
+a: std::array&lt;Int8,3&gt; := [1, 2, 3,];
 </code></pre><h2 id="export">Import and export: <code>@[export(&quot;…&quot;)@]</code><a class="td-heading-self-link" href="#export" aria-label="Heading self-link"></a></h2><ul>
 <li><strong>Import</strong> — the native implementation on the right: <code>abs(x:Int32):Int32 := %abs ...;</code> (a C symbol) or
 <code>%std::sqrt</code> (a C++ symbol).</li>
@@ -2030,24 +2195,25 @@ C++ linkage. C linkage accepts only C-compatible types.</p>
 					<td>yes</td>
 			</tr>
 			<tr>
-					<td><code>:StrChar</code> and string families</td>
+					<td><code>:std::string</code> and string families</td>
 					<td>no</td>
 					<td>yes</td>
 			</tr>
 			<tr>
-					<td>Template/namespace type (<code>:Array</code>, <code>Str</code>, a class)</td>
+					<td>Template/namespace type (<code>std::array</code>, <code>std::basic_string</code>, a class)</td>
 					<td>no</td>
 					<td>yes</td>
 			</tr>
 			<tr>
-					<td><code>:Optional&lt;T&gt;</code></td>
+					<td><code>:std::optional&lt;T&gt;</code></td>
 					<td>no</td>
 					<td>yes</td>
 			</tr>
 	</tbody>
 </table>
-<p>Strings at the C boundary are passed as &ldquo;pointer + length&rdquo;; <code>:StrChar</code> is <code>trust::StrChar</code>, not
-<code>std::string</code>, so the exact C++ ABI at the seam is achieved by an adapter or a C++-linkage form.</p>
+<p>Strings at the C boundary are passed as &ldquo;pointer + length&rdquo;; <code>:std::string</code> is C++ <code>std::string</code> (full C++
+ABI, ABI-equivalent to <code>std::string</code>), so at the seam an adapter <code>(data, size)</code>, a C-linkage form, or a direct
+export with <code>\\stdcpp\string()</code> (exact C++ mangling) suffices.</p>
 <h2 id="see-also">See also<a class="td-heading-self-link" href="#see-also" aria-label="Heading self-link"></a></h2><ul>
 <li><a href="/en/docs/types/class/">Classes and structures</a></li>
 <li><a href="/en/docs/types/funcs/">Functions</a></li>
@@ -2069,10 +2235,14 @@ C++ linkage. C linkage accepts only C-compatible types.</p>
 
 <div class="td-content" style="page-break-before: always">
     
-	<h1 id="pg-510e1bb13373a331248a5f9aa1c00088">2.9 - Optional values (`Optional&lt;T&gt;`)</h1>
+	<h1 id="pg-510e1bb13373a331248a5f9aa1c00088">2.9 - Optional values (`std::optional&lt;T&gt;`)</h1>
     
-	<p><code>Optional&lt;T&gt;</code> is a value that may be absent. In C++ it maps to
-<code>std::optional&lt;T&gt;</code> (the <code>&lt;optional&gt;</code> header).</p>
+	<p><code>std::optional&lt;T&gt;</code> is a value that may be absent. In C++ it maps to
+<code>std::optional&lt;T&gt;</code> (the <code>&lt;optional&gt;</code> header). The canonical type name is <code>std::optional&lt;T&gt;</code> (available after
+an explicit import of <code>\\stdcpp\optional();</code>); <code>Optional</code>/<code>TOptional</code>/<code>optional</code> are second names of the same <code>TypeId</code>. Under C++17+ the type is the canonical
+<code>std::optional&lt;T&gt;</code> (full C++ ABI). Under C++11/14 <code>std::optional</code> does not exist in C++: the same <code>TypeId</code>
+binds to the trust implementation <code>trust::Optional&lt;T&gt;</code> (companion <code>@stdlib/builtin/optional.hpp</code>), the empty
+value is <code>trust::nullopt</code>, and the empty <code>value()</code> error is <code>trust::BadOptionalAccess</code> (derives <code>std::exception</code>).</p>
 <h2 id="declaration">Declaration syntax<a class="td-heading-self-link" href="#declaration" aria-label="Heading self-link"></a></h2><p>The <code>?</code> marker is placed <strong>after the name</strong>, before <code>:</code>/<code>:=</code>:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;          # std::optional&lt;int32_t&gt; x = 5;
 x? : Int32 := _;          # empty optional
@@ -2087,57 +2257,64 @@ parameter. In other positions (call argument, dictionary/enum/variant element, d
 type, function/class) it is an explicit error.</p>
 <h3 id="deferred-inference">Deferred inference<a class="td-heading-self-link" href="#deferred-inference" aria-label="Heading self-link"></a></h3><p><code>x? := _;</code> — a local optional variable with deferred inference of the inner type:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? := _;
-x = 5;                    # the inner type is inferred as the type of 5; the result is Optional&lt;T&gt;
+x = 5;                    # the inner type is inferred as the type of 5; the result is std::optional&lt;T&gt;
 </code></pre><p>If the type is never inferred — the error &ldquo;cannot infer type&rdquo; when leaving the scope. At module
 level <code>x? := _;</code> requires an explicit type, like <code>x := _;</code>.</p>
-<p><code>x? := someOptional;</code> is an error: it is ambiguous whether <code>Optional&lt;U&gt;</code> or
-<code>Optional&lt;Optional&lt;U&gt;&gt;</code> is meant. Use an explicit type or <code>x := someOptional;</code>.</p>
-<h2 id="explicit-type">Explicit type <code>Optional&lt;T&gt;</code><a class="td-heading-self-link" href="#explicit-type" aria-label="Heading self-link"></a></h2><p>In type positions (return, alias, cast, nesting) an explicit constructor is used:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
-n : Optional&lt;Optional&lt;Int32&gt;&gt; := _;   # nesting only explicitly
+<p><code>x? := someOptional;</code> is an error: it is ambiguous whether <code>std::optional&lt;U&gt;</code> or
+<code>std::optional&lt;std::optional&lt;U&gt;&gt;</code> is meant. Use an explicit type or <code>x := someOptional;</code>.</p>
+<h2 id="explicit-type">Explicit type <code>std::optional&lt;T&gt;</code><a class="td-heading-self-link" href="#explicit-type" aria-label="Heading self-link"></a></h2><p>In type positions (return, alias, cast, nesting) an explicit constructor is used:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : std::optional&lt;Int32&gt; := 5;
+n : std::optional&lt;std::optional&lt;Int32&gt;&gt; := _;   # nesting only explicitly
 </code></pre><p>No <code>??</code>/<code>???</code>: the <code>?</code> sugar is exactly one level.</p>
 <h2 id="arity">Arity and compatibility<a class="td-heading-self-link" href="#arity" aria-label="Heading self-link"></a></h2><ul>
-<li><code>Optional&lt;T&gt;</code> has exactly one type argument; <code>Optional&lt;T, U&gt;</code> is an error.</li>
-<li><code>Optional&lt;T&gt; ← value</code> is allowed if <code>value</code> is compatible with <code>T</code>.</li>
-<li><code>T ← Optional&lt;T&gt;</code> is forbidden: explicit access to the value is required.</li>
-<li><code>Optional&lt;T&gt; ← Optional&lt;U&gt;</code> is allowed only when <code>T == U</code>.</li>
+<li><code>std::optional&lt;T&gt;</code> has exactly one type argument; <code>std::optional&lt;T, U&gt;</code> is an error.</li>
+<li><code>std::optional&lt;T&gt; ← value</code> is allowed if <code>value</code> is compatible with <code>T</code>.</li>
+<li><code>T ← std::optional&lt;T&gt;</code> is forbidden: explicit access to the value is required.</li>
+<li><code>std::optional&lt;T&gt; ← std::optional&lt;U&gt;</code> is allowed only when <code>T == U</code>.</li>
 </ul>
 <h2 id="access">Accessing the value<a class="td-heading-self-link" href="#access" aria-label="Heading self-link"></a></h2><p>The value is extracted <strong>explicitly</strong>; there is no implicit (flow) narrowing and no implicit logical use:</p>
 <ul>
 <li><code>*opt</code> — checked unwrapping: empty (<code>_</code>) → an exception (fail-closed, not UB); equivalent to
-<code>opt.value()</code>. For reading from a const <code>Optional</code> the result is <code>const T&amp;</code>.</li>
+<code>opt.value()</code>. For reading from a const <code>std::optional&lt;T&gt;</code> the result is <code>const T&amp;</code>.</li>
 <li><code>opt.has_value()</code> — presence check (Bool); <code>opt.value()</code> — unwrapping (empty → exception);
-<code>opt.value_or(def)</code> — the value or the replacement <code>def</code>.</li>
-<li><code>if (opt)</code> (a bare <code>Optional</code> as a condition) is an <strong>error</strong>: presence is checked explicitly — <code>if (!!opt)</code>,
+<code>opt.value_or(def)</code> — the value or the replacement <code>def</code>; <code>opt.reset()</code> — reset to empty; <code>opt.swap(other)</code> — swap.
+Variadic <code>emplace(Args...)</code> is not expressible with a single type parameter and is not declared.</li>
+<li><code>if (opt)</code> (a bare <code>std::optional&lt;T&gt;</code> as a condition) is an <strong>error</strong>: presence is checked explicitly — <code>if (!!opt)</code>,
 <code>if (opt.has_value())</code> or <code>if (:Bool(opt))</code> (see <a href="/en/docs/operators/flow/">Conditions and loops</a>).</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">o : Optional&lt;Int32&gt; := 5;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">o : std::optional&lt;Int32&gt; := 5;
 if (o.has_value()) {      # or if (!!o)
     v := *o;              # checked unwrapping (empty would be an exception)
     @print(&#34;{}\n&#34;, v);    # 5
 };
 </code></pre><h2 id="references">References and <code>_</code><a class="td-heading-self-link" href="#references" aria-label="Heading self-link"></a></h2><p>The reference kind is applied <strong>before</strong> the optional wrapper:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* x? := 5;              # Optional&lt;shared&lt;T&gt;&gt;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* x? := 5;              # std::optional&lt;shared&lt;T&gt;&gt;
 x? : &amp;*Int32 := 5;       # the same, explicit
-Optional&lt;&amp;*Int32&gt;        # short reference form in a type argument (without the attribute)
+std::optional&lt;&amp;*Int32&gt;        # short reference form in a type argument (without the attribute)
 </code></pre><p><code>x = _;</code> for an optional target means resetting to the empty value (<code>std::nullopt</code>).</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;
 x = _;                   # x = std::nullopt
 </code></pre><p><code>_</code> is a full-fledged none literal in contextual positions: its admissibility is determined by the target
 type (initialization/assignment/<code>return</code>/call argument/literal element):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
-x : Optional&lt;Int32&gt; := _;        # std::nullopt
-f(a : Optional&lt;Int32&gt;): Void;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : std::optional&lt;Int32&gt; := 5;
+x : std::optional&lt;Int32&gt; := _;        # std::nullopt
+f(a : std::optional&lt;Int32&gt;): Void;
 f(_);                            # an empty optional as an argument
-h(): Optional&lt;Int32&gt; := { return _; };
-xs : Vector&lt;Optional&lt;Int32&gt;&gt; := [1, _ ,];   # contextual wrapping of literal elements
+h(): std::optional&lt;Int32&gt; := { return _; };
+xs : std::vector&lt;std::optional&lt;Int32&gt;&gt; := [1, _ ,];   # contextual wrapping of literal elements
 </code></pre><p>For non-wrapper targets (for example <code>Int32</code>) <code>_</code> is a compilation error with a diagnostic about the target type.
 The same rule applies to <code>shared</code>/<code>weak</code>/<code>unique</code> (<code>return _;</code> and the <code>_</code> argument give an empty
 wrapper rather than <code>return;</code>/invalid C++).</p>
+<h2 id="expected">Expected result: <code>std::expected&lt;T, E&gt;</code><a class="td-heading-self-link" href="#expected" aria-label="Heading self-link"></a></h2><p><code>std::expected&lt;T, E&gt;</code> is a value-or-error (module <code>\\stdcpp\expected();</code>). The canonical type is
+C++23 <code>std::expected&lt;T, E&gt;</code> (full ABI); under C++11..20 it is the trust implementation <code>trust::Expected&lt;T, E&gt;</code>
+(companion <code>@stdlib/builtin/expected.hpp</code>, the same member list). The error state is built through
+<code>std::unexpected&lt;E&gt;</code> (access error — <code>std::bad_expected_access&lt;E&gt;</code>). Members: <code>has_value()</code>,
+<code>value()</code>, <code>error()</code>, <code>value_or(def)</code>, <code>swap(other)</code>, dereference <code>*e</code>. Limitation: the
+<code>std::expected&lt;void, E&gt;</code> specialization is not modelled.</p>
 <h2 id="typescript">Difference from TypeScript<a class="td-heading-self-link" href="#typescript" aria-label="Heading self-link"></a></h2><p>In TypeScript <code>x?: T</code> is <code>T | undefined</code>, and union types are flattened: there is no separate
 <code>Option&lt;Option&lt;T&gt;&gt;</code>. In TrustLang the target type is <code>std::optional&lt;T&gt;</code>, which <strong>does not
-flatten</strong>. Therefore nesting is expressed only by an explicit <code>Optional&lt;Optional&lt;T&gt;&gt;</code>, and
-the arity of <code>Optional</code> is always 1.</p>
+flatten</strong>. Therefore nesting is expressed only by an explicit <code>std::optional&lt;std::optional&lt;T&gt;&gt;</code>, and
+the arity of <code>std::optional&lt;T&gt;</code> is always 1.</p>
 
 </div>
 
@@ -2170,37 +2347,40 @@ v0 : Any := 5;
 v  : Any := id(v0);       # T := Any   -&gt; id&lt;trust::Any&gt;(v0)  (:Any — a concrete type)
 </code></pre><p>In the <strong>body</strong> of a function a type parameter with a class bound (<code>&lt;T:Base&gt;</code>) accepts types only for the <a href="/en/docs/types/constraints/">given bound</a>:
 fields, methods, <code>[]</code> and declared operators are looked up from the instantiated type.</p>
-<h2 id="native-template">Native templates<a class="td-heading-self-link" href="#native-template" aria-label="Heading self-link"></a></h2><p>A native C++ template type is declared with a prefix of type parameters and used with a native C++ name.</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;vector&#34;)
-&lt;T&gt; vector ::- %std::vector { };    # imports the template vector&lt;T&gt; with the C++ name std::vector
+<h2 id="native-template">Native templates<a class="td-heading-self-link" href="#native-template" aria-label="Heading self-link"></a></h2><p>A canonical C++ template type is available through its header module and used with its C++ name:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\vector();
 
-v := :vector&lt;Int32&gt;(1, 2, 3);
+v := :std::vector&lt;Int32&gt;(1, 2, 3);
 # → #include &lt;vector&gt;
 # → std::vector&lt;int32_t&gt; v = std::vector&lt;int32_t&gt;(1, 2, 3);
 </code></pre><p>The C++ header is included on template use, only when the type is actually used.</p>
 <h3 id="type-template">Type template<a class="td-heading-self-link" href="#type-template" aria-label="Heading self-link"></a></h3><p>The <code>::=</code> operator creates a NEW type (a typed template):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">copy ::= :vector&lt;Int32&gt;;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">copy ::= :std::vector&lt;Int32&gt;;
 x:copy := [1, 2, 3,];
 # → using copy = trust::Nominal&lt;struct copy_tag, std::vector&lt;int32_t&gt;&gt;;
-</code></pre><h2 id="native-template-class">Native template classes (forward declaration)<a class="td-heading-self-link" href="#native-template-class" aria-label="Heading self-link"></a></h2><p>Import of a native C++ template with a member interface is declared as an alias via <code>::-</code> with an <strong>explicit implementation</strong>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;utility&#34;)
-&lt;T1,T2&gt; Pair ::- %std::pair&lt;T1,T2&gt; {   # trust template Pair ↔ std::pair
-    .first: T1 := ...;                 # field Pair&lt;A,B&gt;.first
-    .second: T2 := ...;                # field Pair&lt;A,B&gt;.second
-};
+</code></pre><h2 id="native-template-class">Native template classes (forward declaration)<a class="td-heading-self-link" href="#native-template-class" aria-label="Heading self-link"></a></h2><p>Interfaces of native C++ templates with members are declared as an alias via <code>::-</code> with an <strong>explicit implementation</strong>;
+for standard templates they are already provided by <code>\\stdcpp\...</code> modules:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\stdcpp\utility();
+\\stdcpp\string();
 
-p: Pair&lt;Int32, StrChar&gt; := ...;
+p : std::pair&lt;:Int32, :std::string&gt; := :std::pair&lt;:Int32, :std::string&gt;(1, &#34;x&#34;);
 # → #include &lt;utility&gt;
-# → std::pair&lt;int32_t, std::string&gt;  p = ...
+# → std::pair&lt;int32_t, std::string&gt;  p = ...;
+# p.first / p.second — fields
+</code></pre><p>A custom native template is declared in the same form:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">@include(&#34;my_box.h&#34;)
+&lt;T&gt; my_box ::- %my::Box&lt;T&gt; {
+    .value: T := ...;
+};
 </code></pre><p>More — <a href="/en/docs/types/native/">Native types</a>.</p>
 <h3 id="stdcpp">Importing standard library templates<a class="td-heading-self-link" href="#stdcpp" aria-label="Heading self-link"></a></h3><p>Ready-made interfaces of native STL templates are available as modules <code>\\stdcpp\&lt;header&gt;();</code> repeating C++ headers:
 <code>\\stdcpp\vector();</code> → <code>std::vector&lt;T&gt;</code>, <code>\\stdcpp\map();</code> → <code>std::map&lt;K,V&gt;</code>, etc.
 A standard library name is used as an ordinary native template name:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
 \\stdcpp\vector();
 \\stdcpp\utility();
 
-v : std::vector&lt;Int32&gt; := [1, 2, 3,];            # → std::vector&lt;int32_t, std::allocator&lt;int32_t&gt;&gt;
+v : :std::vector&lt;Int32&gt; := [1, 2, 3,];            # → std::vector&lt;int32_t, std::allocator&lt;int32_t&gt;&gt;
 p : std::pair&lt;:Int32,:Int32&gt; := pair(3:Int32, 4:Int32);  # → std::pair&lt;int32_t, int32_t&gt;
 # p.first / p.second — fields
 </code></pre><h2 id="class-template">User-defined template classes<a class="td-heading-self-link" href="#class-template" aria-label="Heading self-link"></a></h2><p>A user class can be made templated: type parameters are given to the left of the declaration
@@ -2228,14 +2408,14 @@ The POD check is generated for a <strong>concrete instantiation</strong>:</p>
 </span></span><span style="display:flex;"><span>              <span style="color:#4e9a06">&#34;trust: Struct &#39;Point&#39; must be POD&#34;</span><span style="color:#000;font-weight:bold">);</span>
 </span></span></code></pre></div><h3 id="class-template-ctor">Template class constructor<a class="td-heading-self-link" href="#class-template-ctor" aria-label="Heading self-link"></a></h3><p>A constructor is written with the short form <code>Box(args)</code> — the C++ name of the instantiation is taken from the target
 type of the context (variable annotation/the LHS type of an assignment), so an empty list works too. Or with the explicit
-form <code>:Box&lt;Int32&gt;(args)</code> (similarly to <code>:vector&lt;Int32&gt;(...)</code> for native templates):</p>
+form <code>:Box&lt;Int32&gt;(args)</code> (similarly to <code>:std::vector&lt;Int32&gt;(...)</code> for native templates):</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">b : Box&lt;Int32&gt; := Box();          # → Box&lt;int32_t&gt; b = Box&lt;int32_t&gt;();
 b  = Box(7);                      # → b = Box&lt;int32_t&gt;(7);
 c : Box&lt;Int32&gt; := :Box&lt;Int32&gt;(5); # → Box&lt;int32_t&gt; c = Box&lt;int32_t&gt;(5);
 
-v := :vector&lt;Int32&gt;(1, 2, 3);     # → std::vector&lt;int32_t&gt; v = std::vector&lt;int32_t&gt;(1, 2, 3);
+v := :std::vector&lt;Int32&gt;(1, 2, 3);     # → std::vector&lt;int32_t&gt; v = std::vector&lt;int32_t&gt;(1, 2, 3);
 </code></pre><p>The type is always given with the <code>:</code> sigil, including a multi-parameter native template and its
-constructor: <code>std::map&lt;:StrChar,:Int32&gt;</code> in an annotation, <code>:std::map&lt;:StrChar,:Int32&gt;</code> in a value position.
+constructor: <code>std::map&lt;:std::string,:Int32&gt;</code> in an annotation, <code>:std::map&lt;:std::string,:Int32&gt;</code> in a value position.
 The constructor form without a leading <code>:</code> is unsupported by design (indistinguishable from a <code>&lt;</code> comparison).
 Type arguments are written with the sigil (<code>:Int32</code>).</p>
 <p><strong>Template FUNCTION specialisation.</strong> Function specialisation is expressed by overloading: a concrete (non-generic)
@@ -2643,7 +2823,7 @@ numbers requires explicit conversion (see <a href="/en/docs/types/numbers/">Numb
 </table>
 <p><code>!x</code> is a <strong>logical conversion to <code>Bool()</code></strong>: the operand is converted to a logical value and then inverted.
 Forms: <code>Bool()</code> — the value itself; number/character — &ldquo;non-zero&rdquo; (<code>!0</code> — <code>true</code>, <code>!5</code> — <code>false</code>); string —
-non-emptiness; <code>Optional</code> — presence of a value; <code>:Any</code> — runtime check; user type — a declared
+non-emptiness; <code>std::optional&lt;T&gt;</code> — presence of a value; <code>:Any</code> — runtime check; user type — a declared
 conversion <code>Bool: Bool</code> (member, no parameters). The notation <code>!!x</code> gives the logical value itself (<code>Bool()</code>).</p>
 <p><code>1 &amp;&amp; true</code> is a compilation error: the operands of <code>&amp;&amp;</code>/<code>||</code> must be <code>Bool()</code>.</p>
 <p><strong>Comparison chains:</strong> <code>a &lt; b &lt; c</code> expands into <code>a &lt; b &amp;&amp; b &lt; c</code>, where the middle operand is evaluated <strong>once</strong>,
@@ -2672,9 +2852,9 @@ and if it is empty (<code>_</code>) — the value of the right operand.</p>
 y? : Int32 := _;
 a := x ?? 0;      # 5 (x has a value)
 b := y ?? 7;      # 7 (y is empty -&gt; default value)
-</code></pre><h2 id="safe-nav">Optional field access<a class="td-heading-self-link" href="#safe-nav" aria-label="Heading self-link"></a></h2><p>The safe navigation operator for fields <code>?.</code> allows accessing a field <strong>through <code>Optional</code></strong>.
-If the object is empty (<code>_</code>), the result is empty too (<code>Optional&lt;field&gt;</code>), without dereferencing,
-otherwise — the field value wrapped in <code>Optional</code>:</p>
+</code></pre><h2 id="safe-nav">Optional field access<a class="td-heading-self-link" href="#safe-nav" aria-label="Heading self-link"></a></h2><p>The safe navigation operator for fields <code>?.</code> allows accessing a field <strong>through <code>std::optional&lt;T&gt;</code></strong>.
+If the object is empty (<code>_</code>), the result is empty too (<code>std::optional&lt;field&gt;</code>), without dereferencing,
+otherwise — the field value wrapped in <code>std::optional&lt;T&gt;</code>:</p>
 <p>The object is evaluated <strong>exactly once</strong>; it combines nicely with <code>??</code>:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">:Point ::= :Class{ x: Int32 := _; };
 p? : Point := :Point(3);
@@ -2715,7 +2895,7 @@ else {
 </table>
 <p>For all operators <strong>termination with <code>;</code></strong> is mandatory, including after the last block <code>};</code>.</p>
 <p><strong>A condition must be a logical value</strong> or have an explicit notation with a DECLARED conversion to <code>Bool()</code>.
-<strong><code>Optional</code> is not an implicit logical value:</strong> a bare <code>if (opt)</code> is a compilation error, and the presence check must be done EXPLICITLY — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> or <code>if (:Bool(opt))</code>.</p>
+<strong><code>std::optional&lt;T&gt;</code> is not an implicit logical value:</strong> a bare <code>if (opt)</code> is a compilation error, and the presence check must be done EXPLICITLY — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> or <code>if (:Bool(opt))</code>.</p>
 <p>Loops use the <code>&lt;-&gt;</code> operator (in the base notation) or the macros <code>while</code>/<code>dowhile</code>
 (in DSL). The condition is likewise written in square brackets, and depending on the relative placement of the condition and
 the body the loop can be written with a precondition (<code>while</code>) or with a postcondition (<code>do while</code>). Equivalent forms:</p>
@@ -2848,7 +3028,7 @@ declared predicate function with the signature <code>bool fn(T_value, T_pattern)
 is computed once into a temporary variable. With a matcher, branches are always generated as an
 <code>if/else</code> chain (<code>switch</code> is not applicable — the pattern need not be a constant).</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">
-func matches_regex(value():StrChar, pattern:StrChar):Bool { ... };
+func matches_regex(value():std::string, pattern:std::string):Bool { ... };
 
 $s := &#34;foobar&#34;;
 match( $s ) @[matcher(&#34;matches_regex&#34;)@] == {
@@ -3007,9 +3187,10 @@ block; an exception thrown from TrustLang is caught by an ordinary C++ <code>cat
 <li><strong>inheritance</strong>: a <code>catch</code> by a base type catches subtypes, so catch branches are ordered from derived type to base type;</li>
 <li><strong>no wrappers</strong>: a rethrow (<code>throw;</code>) does not wrap the exception and the original C++ type goes out.</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
-MyErr ::= :Error {
+MyErr ::= :std::exception {
     errCode: Int32 := 0;
     MyErr(c: Int32) := { errCode = c; };
 };
@@ -3035,14 +3216,15 @@ Catch branches are given by the <code>catch</code> construct:</p>
 </ul>
 <p>A catch by a base type catches subtypes (C++ inheritance), so branches go from the derived
 type to the base type, and <code>catch(_)</code>/<code>catch(...)</code> is placed last:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     try {
-        throw :Error(&#34;boom&#34;, 7);
-    } catch(e:Error) {
-        @print(&#34;{} ({})\n&#34;, e.message(), e.code());
-    } catch(e:Exception) {
+        throw std::runtime_error(&#34;boom&#34;);
+    } catch(e:std::runtime_error) {
+        @print(&#34;{}\n&#34;, e.what());
+    } catch(e:std::exception) {
         @print(&#34;{}\n&#34;, e.what());
     } catch(_) {
         @print(&#34;other\n&#34;);
@@ -3051,10 +3233,10 @@ type to the base type, and <code>catch(_)</code>/<code>catch(...)</code> is plac
     };
     return 0;
 };
-</code></pre><p>In DSL form this looks familiar: <code>try { ... } catch(e:Error) { ... } catch(_) { ... } else { ... };</code>.</p>
+</code></pre><p>In DSL form this looks familiar: <code>try { ... } catch(e:std::runtime_error) { ... } catch(_) { ... } else { ... };</code>.</p>
 <h3 id="native-throw">Throwing a native exception from TrustLang<a class="td-heading-self-link" href="#native-throw" aria-label="Heading self-link"></a></h3><p><code>throw</code> with a native exception type produces an ordinary C++ <code>throw</code>; it is visible both from TrustLang and from external C++ code:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">
-\std();
+\\std();
 \\stdcpp\stdexcept();
 
 fail(n: Int32): Int32 := {
@@ -3066,22 +3248,32 @@ fail(n: Int32): Int32 := {
 <h2 id="finally">The <code>finally</code> block<a class="td-heading-self-link" href="#finally" aria-label="Heading self-link"></a></h2><p>After <code>try</code>/<code>catch</code>/<code>else</code> a <code>finally</code> block can be given, which runs on <strong>any</strong> exit from the
 try construct — normal, by <code>return</code>, by <code>throw</code> or by a named jump. In the base syntax the
 marker is <code>--&gt;</code> <strong>after</strong> the block; the DSL form is <code>finally { ... }</code>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:Error) { B } finally { C };
+<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:std::runtime_error) { B } finally { C };
 try { A } finally { C };
 </code></pre><p>In the body of <code>finally</code> <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> are forbidden: an RAII guard cannot correctly perform
 an outer jump, and an exception from a destructor during an active exception leads to <code>std::terminate</code>.</p>
-<h2 id="safety">Runtime errors, <code>@assert</code>/<code>@verify</code> and <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Runtime safety checks (signed integer overflow, division by zero, container
-bounds, <code>nullptr</code>, an expired <code>weak</code>/an empty <code>shared</code>) throw <code>trust::Error</code> and <strong>are caught</strong> by
-<code>catch(e:Error)</code> (and also <code>catch(:std::runtime_error)</code> / <code>catch(:Exception)</code> / <code>catch(_)</code>):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<h2 id="safety">Runtime errors, <code>@assert</code>/<code>@verify</code> and <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Runtime safety checks throw standard C++ exceptions:</p>
+<ul>
+<li>signed integer overflow — <code>std::overflow_error</code>; division/remainder by zero — <code>std::domain_error</code>;</li>
+<li>failed dynamic/exact cast — <code>std::bad_cast</code>;</li>
+<li>container bounds (<code>v[i]</code>/<code>insert</code>/<code>erase</code>, <code>at</code>) — <code>std::out_of_range</code>;</li>
+<li><code>nullptr</code>, an expired <code>weak</code>/an empty <code>shared</code>, <code>to_unique</code> with several owners — <code>std::runtime_error</code>;</li>
+<li>narrowing out of range (<code>:Char(v)</code>) — <code>std::range_error</code>;</li>
+<li><code>std::optional::value()</code> on an empty value — <code>std::bad_optional_access</code>, <code>std::expected::value()</code> on an error —
+<code>std::bad_expected_access&lt;E&gt;</code> (under the C++11 fallback — <code>trust::BadOptionalAccess</code>/<code>trust::BadExpectedAccess&lt;E&gt;</code>).</li>
+<li><code>std::format</code> and dynamic format string errors — <code>std::format_error</code> (printf style — <code>std::runtime_error</code>).
+All of them are caught by <code>catch(:std::exception)</code> / <code>catch(_)</code> (and a matching branch by type).</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     v: Int32 := 200;
     try {
-        c: Char := :Char(v);       # narrowing out of range -&gt; trust::Error
+        c: Char := :Char(v);       # narrowing out of range -&gt; std::range_error
         @print(&#34;unexpected {}\n&#34;, :Int32(c));
-    } catch(e: Error) {
-        @print(&#34;caught: {}\n&#34;, e.message());
+    } catch(e: std::range_error) {
+        @print(&#34;caught: {}\n&#34;, e.what());
     };
     return 0;
 };
@@ -3404,16 +3596,16 @@ with(p = *r1, q = *r2) {  # group capture of references
 };   
 </code></pre><p>Re-capturing one object in one expression (<code>*a + *a</code>) is a warning <code>-Wdouble-capture</code>
 (for synchronised references this is self-locking).</p>
-<p><strong>Reset <code>= _</code>:</strong> <code>Optional&lt;T&gt;</code> → <code>std::nullopt</code>; <code>weak</code>/<code>shared</code>/<code>unique</code> → <code>reset()</code> (an empty
+<p><strong>Reset <code>= _</code>:</strong> <code>std::optional&lt;T&gt;</code> → <code>std::nullopt</code>; <code>weak</code>/<code>shared</code>/<code>unique</code> → <code>reset()</code> (an empty
 valid reference); a <code>dependent</code>-view → the view is released; value types — back to the
 uninitialized state (reading before writing is an error). The declaration <code>x : shared&lt;T&gt; := _</code>
-(similarly <code>weak</code>/<code>unique</code>/<code>Optional&lt;T&gt;</code>) creates an empty valid reference. Writing to a projection
+(similarly <code>weak</code>/<code>unique</code>/<code>std::optional&lt;T&gt;</code>) creates an empty valid reference. Writing to a projection
 (<code>(*p).weak_field = _</code>, <code>p.field = _</code>) does not change the initialization state of the root <code>p</code>.</p>
 <p><strong>Self-addressing (<code>shared_from_this()</code>/<code>weak_from_this()</code>).</strong> A class with <code>@[enable_shared_from_this@]</code>
 inherits <code>std::enable_shared_from_this&lt;C&gt;</code>; its methods can use <code>shared_from_this(): shared&lt;C&gt;</code> and
 <code>weak_from_this(): weak&lt;C&gt;</code> (the control block is bound when the object is created via <code>shared</code>; for
 synchronised <code>AccessShared</code> the control block is not bound — <code>shared_from_this()</code> throws
-<code>trust::Error</code>; a call outside a marked class/method is a compilation error). In a <code>@[const@]</code> method
+<code>std::bad_weak_ptr</code>; a call outside a marked class/method is a compilation error). In a <code>@[const@]</code> method
 the result is <code>shared&lt;const C&gt;</code>/<code>weak&lt;const C&gt;</code> (like the C++ const overloads of <code>std::enable_shared_from_this</code>):
 declare the return with pointee-const (<code>@[reftype(&quot;shared&quot;)@] C^</code>) or remove <code>@[const@]</code> from the method;
 returning such a value as <code>shared&lt;C&gt;</code> is a semantic error (removing pointee-const is forbidden).</p>
@@ -3481,8 +3673,8 @@ or moved</strong>, not exclusivity or transfer of borrows/ownership.</p>
 </blockquote>
 <p>The <code>@[dependent@]</code> attribute is a <strong>property</strong> (a dependency), not a separate reference kind. It is copied
 on creation and assignment (<code>x := w</code>, <code>y = w</code>). Without the attribute <code>&amp; v</code> is an ordinary reference.</p>
-<h2 id="example">Example<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;abcdef&#34;;
-xs : Vector&lt;StrSpan&gt; := [strSpanOf(s),];
+<h2 id="example">Example<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">s : std::string := &#34;abcdef&#34;;
+xs : std::vector&lt;std::string_view&gt; := [:std::string_view(s),];
 s = &#34;changed&#34;;        # compiler error: the source is changed while xs is alive
 </code></pre><h2 id="release">Invalidation control (releasing a view)<a class="td-heading-self-link" href="#release" aria-label="Heading self-link"></a></h2><p>The dependency is cleared in any of the following ways:</p>
 <ul>
@@ -3491,13 +3683,14 @@ s = &#34;changed&#34;;        # compiler error: the source is changed while xs i
 <li>the reference leaving the scope;</li>
 <li>calling a method of the object marked <code>@[releases@]</code> (for example <code>clear()</code>/<code>reset()</code>).</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;abc&#34;;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : std::string := &#34;abc&#34;;
 p := s.c_str();     # @[dependent@]-view
 p = _;              # released the view
 s = &#34;xyz&#34;;          # mutation of the source is allowed
 </code></pre><h2 id="not-violation">What is not a violation<a class="td-heading-self-link" href="#not-violation" aria-label="Heading self-link"></a></h2><ul>
 <li>A copy of a value (<code>obj[i]</code>, copying an object) is not a view.</li>
 <li>Const methods of the source (that do not mutate data) do not invalidate the view.</li>
+<li>A non-const method that has an <strong>analogous const method</strong> (same name and parameter signature, e.g. <code>data()</code>/<code>data^()</code>) is not a source mutation: the non-const form provides mutable access (its result is a <code>@[dependent@]</code> view). A source mutation is only a non-const call <strong>without</strong> a const counterpart (<code>push_back</code>, <code>append</code>, …); mutation while a view is alive is still an error.</li>
 </ul>
 <p>More in <a href="/en/docs/safety/memory/">Memory management</a>. <a href="/en/playground/?file=refs">Example in the playground</a>.</p>
 

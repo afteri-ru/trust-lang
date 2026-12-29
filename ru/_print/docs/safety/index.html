@@ -86,7 +86,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -455,16 +455,16 @@ with(p = *r1, q = *r2) {  # групповой захват ссылок
 };   
 </code></pre><p>Повторный захват одного объекта в одном выражении (<code>*a + *a</code>) — предупреждение <code>-Wdouble-capture</code>
 (для синхронизированных ссылок это самоблокировка).</p>
-<p><strong>Сброс <code>= _</code>:</strong> <code>Optional&lt;T&gt;</code> → <code>std::nullopt</code>; <code>weak</code>/<code>shared</code>/<code>unique</code> → <code>reset()</code> (пустая
+<p><strong>Сброс <code>= _</code>:</strong> <code>std::optional&lt;T&gt;</code> → <code>std::nullopt</code>; <code>weak</code>/<code>shared</code>/<code>unique</code> → <code>reset()</code> (пустая
 валидная ссылка); <code>dependent</code>-view → снятие представления; value-типы — возврат в
 неинициализированное состояние (чтение до записи — ошибка). Объявление <code>x : shared&lt;T&gt; := _</code>
-(аналогично <code>weak</code>/<code>unique</code>/<code>Optional&lt;T&gt;</code>) создаёт пустую валидную ссылку. Запись в проекцию
+(аналогично <code>weak</code>/<code>unique</code>/<code>std::optional&lt;T&gt;</code>) создаёт пустую валидную ссылку. Запись в проекцию
 (<code>(*p).weak_field = _</code>, <code>p.field = _</code>) не меняет инициализированность корня <code>p</code>.</p>
 <p><strong>Самоадресация (<code>shared_from_this()</code>/<code>weak_from_this()</code>).</strong> Класс с <code>@[enable_shared_from_this@]</code>
 наследует <code>std::enable_shared_from_this&lt;C&gt;</code>; в его методах доступны <code>shared_from_this(): shared&lt;C&gt;</code> и
 <code>weak_from_this(): weak&lt;C&gt;</code> (control block привязывается при создании объекта через <code>shared</code>; для
 синхронизированных <code>AccessShared</code> control block не привязывается — <code>shared_from_this()</code> бросает
-<code>trust::Error</code>; вызов вне помеченного класса/метода — ошибка компиляции). В <code>@[const@]</code>-методе
+<code>std::bad_weak_ptr</code>; вызов вне помеченного класса/метода — ошибка компиляции). В <code>@[const@]</code>-методе
 результат — <code>shared&lt;const C&gt;</code>/<code>weak&lt;const C&gt;</code> (как C++ const-перегрузки <code>std::enable_shared_from_this</code>):
 объявите возврат с pointee-const (<code>@[reftype(&quot;shared&quot;)@] C^</code>) или снимите <code>@[const@]</code> с метода;
 возврат такого значения как <code>shared&lt;C&gt;</code> — семантическая ошибка (снятие pointee-const запрещено).</p>
@@ -532,8 +532,8 @@ Node ::= :Class {
 </blockquote>
 <p>Атрибут <code>@[dependent@]</code> — это <strong>свойство</strong> (зависимость), а не отдельный вид ссылки. Он копируется
 при создании и присваивании (<code>x := w</code>, <code>y = w</code>). Без атрибута <code>&amp; v</code> — обычная ссылка.</p>
-<h2 id="example">Пример<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;abcdef&#34;;
-xs : Vector&lt;StrSpan&gt; := [strSpanOf(s),];
+<h2 id="example">Пример<a class="td-heading-self-link" href="#example" aria-label="Heading self-link"></a></h2><pre tabindex="0"><code class="language-trust" data-lang="trust">s : std::string := &#34;abcdef&#34;;
+xs : std::vector&lt;std::string_view&gt; := [:std::string_view(s),];
 s = &#34;changed&#34;;        # ошибка компилятора: источник изменён при живом xs
 </code></pre><h2 id="release">Контроль инвалидации (освобождение представления)<a class="td-heading-self-link" href="#release" aria-label="Heading self-link"></a></h2><p>Зависимость снимается любым из способов:</p>
 <ul>
@@ -542,13 +542,14 @@ s = &#34;changed&#34;;        # ошибка компилятора: источ�
 <li>выходом ссылки из области видимости;</li>
 <li>вызовом метода объекта, помеченного <code>@[releases@]</code> (например, <code>clear()</code>/<code>reset()</code>).</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">s : StrChar := &#34;abc&#34;;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">s : std::string := &#34;abc&#34;;
 p := s.c_str();     # @[dependent@]-view
 p = _;              # освободили представление
 s = &#34;xyz&#34;;          # мутация источника разрешена
 </code></pre><h2 id="not-violation">Что не является нарушением<a class="td-heading-self-link" href="#not-violation" aria-label="Heading self-link"></a></h2><ul>
 <li>Копия значения (<code>obj[i]</code>, копирование объекта) — не представление.</li>
 <li>Const-методы источника (не мутирующие данные) не инвалидируют представление.</li>
+<li>Не-const метод, у которого есть <strong>аналогичный const-метод</strong> (то же имя и сигнатура параметров, напр. <code>data()</code>/<code>data^()</code>), — не мутация источника: не-const форма даёт изменяемый доступ (её результат — <code>@[dependent@]</code>-view). Мутация источника — только не-const вызов <strong>без</strong> const-двойника (<code>push_back</code>, <code>append</code>, …); мутация при живом view — по-прежнему ошибка.</li>
 </ul>
 <p>Подробнее в <a href="/ru/docs/safety/memory/">Управлении памятью</a>. <a href="/ru/playground/?file=refs">Пример в песочнице</a>.</p>
 

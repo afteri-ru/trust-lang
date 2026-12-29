@@ -19,35 +19,27 @@
 <link rel="icon" type="image/png" href="/favicons/android-144x144.png" sizes="144x144">
 <link rel="icon" type="image/png" href="/favicons/android-192x192.png" sizes="192x192">
 
-<title>Optional values (`Optional&lt;T&gt;`) | TrustLang</title>
-<meta name="description" content="Optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header).
-Declaration syntaxThe ? marker is placed after the name, before :/:=:
-x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty optional x? := 5; # the type is inferred from the initializer, then wrapped field? : Int32 := _; # optional field f(a? : Int32): Int32; # parameter of type std::optional&lt;int32_t&gt; The equivalent explicit notation is the public attribute @[optional@] (like @[const@] for ^):">
+<title>Optional values (`std::optional&lt;T&gt;`) | TrustLang</title>
+<meta name="description" content="std::optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header). The canonical type name is std::optional&lt;T&gt; (available after an explicit import of \\stdcpp\optional();); Optional/TOptional/optional are second names of the same TypeId. Under C&#43;&#43;17&#43; the type is the canonical std::optional&lt;T&gt; (full C&#43;&#43; ABI). Under C&#43;&#43;11/14 std::optional does not exist in C&#43;&#43;: the same TypeId binds to the trust implementation trust::Optional&lt;T&gt; (companion @stdlib/builtin/optional.hpp), the empty value is trust::nullopt, and the empty value() error is trust::BadOptionalAccess (derives std::exception).">
 <meta property="og:url" content="https://trust-lang.net/en/docs/types/optional/">
 	<meta property="og:site_name" content="TrustLang">
-	<meta property="og:title" content="Optional values (`Optional`)">
-	<meta property="og:description" content="Optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header).
-Declaration syntaxThe ? marker is placed after the name, before :/:=:
-x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty optional x? := 5; # the type is inferred from the initializer, then wrapped field? : Int32 := _; # optional field f(a? : Int32): Int32; # parameter of type std::optional&lt;int32_t&gt; The equivalent explicit notation is the public attribute @[optional@] (like @[const@] for ^):">
+	<meta property="og:title" content="Optional values (`std::optional`)">
+	<meta property="og:description" content="std::optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header). The canonical type name is std::optional&lt;T&gt; (available after an explicit import of \\stdcpp\optional();); Optional/TOptional/optional are second names of the same TypeId. Under C&#43;&#43;17&#43; the type is the canonical std::optional&lt;T&gt; (full C&#43;&#43; ABI). Under C&#43;&#43;11/14 std::optional does not exist in C&#43;&#43;: the same TypeId binds to the trust implementation trust::Optional&lt;T&gt; (companion @stdlib/builtin/optional.hpp), the empty value is trust::nullopt, and the empty value() error is trust::BadOptionalAccess (derives std::exception).">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
+		<meta property="article:modified_time" content="2026-12-28T16:30:38+03:00">
 		<meta property="article:tag" content="Types">
 		<meta property="article:tag" content="Optional">
 
-	<meta itemprop="name" content="Optional values (`Optional`)">
-	<meta itemprop="description" content="Optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header).
-Declaration syntaxThe ? marker is placed after the name, before :/:=:
-x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty optional x? := 5; # the type is inferred from the initializer, then wrapped field? : Int32 := _; # optional field f(a? : Int32): Int32; # parameter of type std::optional&lt;int32_t&gt; The equivalent explicit notation is the public attribute @[optional@] (like @[const@] for ^):">
-	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
-	<meta itemprop="wordCount" content="653">
+	<meta itemprop="name" content="Optional values (`std::optional`)">
+	<meta itemprop="description" content="std::optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header). The canonical type name is std::optional&lt;T&gt; (available after an explicit import of \\stdcpp\optional();); Optional/TOptional/optional are second names of the same TypeId. Under C&#43;&#43;17&#43; the type is the canonical std::optional&lt;T&gt; (full C&#43;&#43; ABI). Under C&#43;&#43;11/14 std::optional does not exist in C&#43;&#43;: the same TypeId binds to the trust implementation trust::Optional&lt;T&gt; (companion @stdlib/builtin/optional.hpp), the empty value is trust::nullopt, and the empty value() error is trust::BadOptionalAccess (derives std::exception).">
+	<meta itemprop="dateModified" content="2026-12-28T16:30:38+03:00">
+	<meta itemprop="wordCount" content="801">
 	<meta itemprop="keywords" content="Types,Optional">
 	<meta name="twitter:card" content="summary">
-	<meta name="twitter:title" content="Optional values (`Optional`)">
-	<meta name="twitter:description" content="Optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header).
-Declaration syntaxThe ? marker is placed after the name, before :/:=:
-x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty optional x? := 5; # the type is inferred from the initializer, then wrapped field? : Int32 := _; # optional field f(a? : Int32): Int32; # parameter of type std::optional&lt;int32_t&gt; The equivalent explicit notation is the public attribute @[optional@] (like @[const@] for ^):">
+	<meta name="twitter:title" content="Optional values (`std::optional`)">
+	<meta name="twitter:description" content="std::optional&lt;T&gt; is a value that may be absent. In C&#43;&#43; it maps to std::optional&lt;T&gt; (the &lt;optional&gt; header). The canonical type name is std::optional&lt;T&gt; (available after an explicit import of \\stdcpp\optional();); Optional/TOptional/optional are second names of the same TypeId. Under C&#43;&#43;17&#43; the type is the canonical std::optional&lt;T&gt; (full C&#43;&#43; ABI). Under C&#43;&#43;11/14 std::optional does not exist in C&#43;&#43;: the same TypeId binds to the trust implementation trust::Optional&lt;T&gt; (companion @stdlib/builtin/optional.hpp), the empty value is trust::nullopt, and the empty value() error is trust::BadOptionalAccess (derives std::exception).">
 <link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
@@ -98,7 +90,7 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty 
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -122,7 +114,7 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty 
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -213,7 +205,7 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty 
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child active-path" id="m-endocstypesoptional-li">
   <input type="checkbox" id="m-endocstypesoptional-check" checked/>
-  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="td-sidebar-nav-active-item">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  active td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="td-sidebar-nav-active-item">Optional values (`std::optional&lt;T&gt;`)</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
   <input type="checkbox" id="m-endocstypesgenerics-check"/>
@@ -293,10 +285,11 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty 
         <li><a href="#deferred-inference">Deferred inference</a></li>
       </ul>
     </li>
-    <li><a href="#explicit-type">Explicit type <code>Optional&lt;T&gt;</code></a></li>
+    <li><a href="#explicit-type">Explicit type <code>std::optional&lt;T&gt;</code></a></li>
     <li><a href="#arity">Arity and compatibility</a></li>
     <li><a href="#access">Accessing the value</a></li>
     <li><a href="#references">References and <code>_</code></a></li>
+    <li><a href="#expected">Expected result: <code>std::expected&lt;T, E&gt;</code></a></li>
     <li><a href="#typescript">Difference from TypeScript</a></li>
   </ul>
 </nav>
@@ -315,6 +308,7 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty 
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/cpp/" data-taxonomy-term="cpp"><span class="taxonomy-label">Cpp</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
@@ -345,16 +339,16 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty 
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">8</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
@@ -375,11 +369,11 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty 
   <li class="breadcrumb-item">
     <a href="/en/docs/types/">Data types</a></li>
   <li class="breadcrumb-item active" aria-current="page">
-    Optional values (`Optional&lt;T&gt;`)</li>
+    Optional values (`std::optional&lt;T&gt;`)</li>
   </ol>
 </nav>
 <div class="td-content">
-	<h1>Optional values (`Optional&lt;T&gt;`)</h1>
+	<h1>Optional values (`std::optional&lt;T&gt;`)</h1>
 	
 	<header class="article-meta">
 		<div class="taxonomy taxonomy-terms-article taxo-tags">
@@ -391,8 +385,12 @@ x? : Int32 := 5; # std::optional&lt;int32_t&gt; x = 5; x? : Int32 := _; # empty 
 </div>
 
   </header>
-	<p><code>Optional&lt;T&gt;</code> is a value that may be absent. In C++ it maps to
-<code>std::optional&lt;T&gt;</code> (the <code>&lt;optional&gt;</code> header).</p>
+	<p><code>std::optional&lt;T&gt;</code> is a value that may be absent. In C++ it maps to
+<code>std::optional&lt;T&gt;</code> (the <code>&lt;optional&gt;</code> header). The canonical type name is <code>std::optional&lt;T&gt;</code> (available after
+an explicit import of <code>\\stdcpp\optional();</code>); <code>Optional</code>/<code>TOptional</code>/<code>optional</code> are second names of the same <code>TypeId</code>. Under C++17+ the type is the canonical
+<code>std::optional&lt;T&gt;</code> (full C++ ABI). Under C++11/14 <code>std::optional</code> does not exist in C++: the same <code>TypeId</code>
+binds to the trust implementation <code>trust::Optional&lt;T&gt;</code> (companion <code>@stdlib/builtin/optional.hpp</code>), the empty
+value is <code>trust::nullopt</code>, and the empty <code>value()</code> error is <code>trust::BadOptionalAccess</code> (derives <code>std::exception</code>).</p>
 <h2 id="declaration">Declaration syntax<a class="td-heading-self-link" href="#declaration" aria-label="Heading self-link"></a></h2><p>The <code>?</code> marker is placed <strong>after the name</strong>, before <code>:</code>/<code>:=</code>:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;          # std::optional&lt;int32_t&gt; x = 5;
 x? : Int32 := _;          # empty optional
@@ -407,57 +405,64 @@ parameter. In other positions (call argument, dictionary/enum/variant element, d
 type, function/class) it is an explicit error.</p>
 <h3 id="deferred-inference">Deferred inference<a class="td-heading-self-link" href="#deferred-inference" aria-label="Heading self-link"></a></h3><p><code>x? := _;</code> — a local optional variable with deferred inference of the inner type:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? := _;
-x = 5;                    # the inner type is inferred as the type of 5; the result is Optional&lt;T&gt;
+x = 5;                    # the inner type is inferred as the type of 5; the result is std::optional&lt;T&gt;
 </code></pre><p>If the type is never inferred — the error &ldquo;cannot infer type&rdquo; when leaving the scope. At module
 level <code>x? := _;</code> requires an explicit type, like <code>x := _;</code>.</p>
-<p><code>x? := someOptional;</code> is an error: it is ambiguous whether <code>Optional&lt;U&gt;</code> or
-<code>Optional&lt;Optional&lt;U&gt;&gt;</code> is meant. Use an explicit type or <code>x := someOptional;</code>.</p>
-<h2 id="explicit-type">Explicit type <code>Optional&lt;T&gt;</code><a class="td-heading-self-link" href="#explicit-type" aria-label="Heading self-link"></a></h2><p>In type positions (return, alias, cast, nesting) an explicit constructor is used:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
-n : Optional&lt;Optional&lt;Int32&gt;&gt; := _;   # nesting only explicitly
+<p><code>x? := someOptional;</code> is an error: it is ambiguous whether <code>std::optional&lt;U&gt;</code> or
+<code>std::optional&lt;std::optional&lt;U&gt;&gt;</code> is meant. Use an explicit type or <code>x := someOptional;</code>.</p>
+<h2 id="explicit-type">Explicit type <code>std::optional&lt;T&gt;</code><a class="td-heading-self-link" href="#explicit-type" aria-label="Heading self-link"></a></h2><p>In type positions (return, alias, cast, nesting) an explicit constructor is used:</p>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : std::optional&lt;Int32&gt; := 5;
+n : std::optional&lt;std::optional&lt;Int32&gt;&gt; := _;   # nesting only explicitly
 </code></pre><p>No <code>??</code>/<code>???</code>: the <code>?</code> sugar is exactly one level.</p>
 <h2 id="arity">Arity and compatibility<a class="td-heading-self-link" href="#arity" aria-label="Heading self-link"></a></h2><ul>
-<li><code>Optional&lt;T&gt;</code> has exactly one type argument; <code>Optional&lt;T, U&gt;</code> is an error.</li>
-<li><code>Optional&lt;T&gt; ← value</code> is allowed if <code>value</code> is compatible with <code>T</code>.</li>
-<li><code>T ← Optional&lt;T&gt;</code> is forbidden: explicit access to the value is required.</li>
-<li><code>Optional&lt;T&gt; ← Optional&lt;U&gt;</code> is allowed only when <code>T == U</code>.</li>
+<li><code>std::optional&lt;T&gt;</code> has exactly one type argument; <code>std::optional&lt;T, U&gt;</code> is an error.</li>
+<li><code>std::optional&lt;T&gt; ← value</code> is allowed if <code>value</code> is compatible with <code>T</code>.</li>
+<li><code>T ← std::optional&lt;T&gt;</code> is forbidden: explicit access to the value is required.</li>
+<li><code>std::optional&lt;T&gt; ← std::optional&lt;U&gt;</code> is allowed only when <code>T == U</code>.</li>
 </ul>
 <h2 id="access">Accessing the value<a class="td-heading-self-link" href="#access" aria-label="Heading self-link"></a></h2><p>The value is extracted <strong>explicitly</strong>; there is no implicit (flow) narrowing and no implicit logical use:</p>
 <ul>
 <li><code>*opt</code> — checked unwrapping: empty (<code>_</code>) → an exception (fail-closed, not UB); equivalent to
-<code>opt.value()</code>. For reading from a const <code>Optional</code> the result is <code>const T&amp;</code>.</li>
+<code>opt.value()</code>. For reading from a const <code>std::optional&lt;T&gt;</code> the result is <code>const T&amp;</code>.</li>
 <li><code>opt.has_value()</code> — presence check (Bool); <code>opt.value()</code> — unwrapping (empty → exception);
-<code>opt.value_or(def)</code> — the value or the replacement <code>def</code>.</li>
-<li><code>if (opt)</code> (a bare <code>Optional</code> as a condition) is an <strong>error</strong>: presence is checked explicitly — <code>if (!!opt)</code>,
+<code>opt.value_or(def)</code> — the value or the replacement <code>def</code>; <code>opt.reset()</code> — reset to empty; <code>opt.swap(other)</code> — swap.
+Variadic <code>emplace(Args...)</code> is not expressible with a single type parameter and is not declared.</li>
+<li><code>if (opt)</code> (a bare <code>std::optional&lt;T&gt;</code> as a condition) is an <strong>error</strong>: presence is checked explicitly — <code>if (!!opt)</code>,
 <code>if (opt.has_value())</code> or <code>if (:Bool(opt))</code> (see <a href="/en/docs/operators/flow/">Conditions and loops</a>).</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">o : Optional&lt;Int32&gt; := 5;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">o : std::optional&lt;Int32&gt; := 5;
 if (o.has_value()) {      # or if (!!o)
     v := *o;              # checked unwrapping (empty would be an exception)
     @print(&#34;{}\n&#34;, v);    # 5
 };
 </code></pre><h2 id="references">References and <code>_</code><a class="td-heading-self-link" href="#references" aria-label="Heading self-link"></a></h2><p>The reference kind is applied <strong>before</strong> the optional wrapper:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* x? := 5;              # Optional&lt;shared&lt;T&gt;&gt;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">&amp;* x? := 5;              # std::optional&lt;shared&lt;T&gt;&gt;
 x? : &amp;*Int32 := 5;       # the same, explicit
-Optional&lt;&amp;*Int32&gt;        # short reference form in a type argument (without the attribute)
+std::optional&lt;&amp;*Int32&gt;        # short reference form in a type argument (without the attribute)
 </code></pre><p><code>x = _;</code> for an optional target means resetting to the empty value (<code>std::nullopt</code>).</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">x? : Int32 := 5;
 x = _;                   # x = std::nullopt
 </code></pre><p><code>_</code> is a full-fledged none literal in contextual positions: its admissibility is determined by the target
 type (initialization/assignment/<code>return</code>/call argument/literal element):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">g : Optional&lt;Int32&gt; := 5;
-x : Optional&lt;Int32&gt; := _;        # std::nullopt
-f(a : Optional&lt;Int32&gt;): Void;
+<pre tabindex="0"><code class="language-trust" data-lang="trust">g : std::optional&lt;Int32&gt; := 5;
+x : std::optional&lt;Int32&gt; := _;        # std::nullopt
+f(a : std::optional&lt;Int32&gt;): Void;
 f(_);                            # an empty optional as an argument
-h(): Optional&lt;Int32&gt; := { return _; };
-xs : Vector&lt;Optional&lt;Int32&gt;&gt; := [1, _ ,];   # contextual wrapping of literal elements
+h(): std::optional&lt;Int32&gt; := { return _; };
+xs : std::vector&lt;std::optional&lt;Int32&gt;&gt; := [1, _ ,];   # contextual wrapping of literal elements
 </code></pre><p>For non-wrapper targets (for example <code>Int32</code>) <code>_</code> is a compilation error with a diagnostic about the target type.
 The same rule applies to <code>shared</code>/<code>weak</code>/<code>unique</code> (<code>return _;</code> and the <code>_</code> argument give an empty
 wrapper rather than <code>return;</code>/invalid C++).</p>
+<h2 id="expected">Expected result: <code>std::expected&lt;T, E&gt;</code><a class="td-heading-self-link" href="#expected" aria-label="Heading self-link"></a></h2><p><code>std::expected&lt;T, E&gt;</code> is a value-or-error (module <code>\\stdcpp\expected();</code>). The canonical type is
+C++23 <code>std::expected&lt;T, E&gt;</code> (full ABI); under C++11..20 it is the trust implementation <code>trust::Expected&lt;T, E&gt;</code>
+(companion <code>@stdlib/builtin/expected.hpp</code>, the same member list). The error state is built through
+<code>std::unexpected&lt;E&gt;</code> (access error — <code>std::bad_expected_access&lt;E&gt;</code>). Members: <code>has_value()</code>,
+<code>value()</code>, <code>error()</code>, <code>value_or(def)</code>, <code>swap(other)</code>, dereference <code>*e</code>. Limitation: the
+<code>std::expected&lt;void, E&gt;</code> specialization is not modelled.</p>
 <h2 id="typescript">Difference from TypeScript<a class="td-heading-self-link" href="#typescript" aria-label="Heading self-link"></a></h2><p>In TypeScript <code>x?: T</code> is <code>T | undefined</code>, and union types are flattened: there is no separate
 <code>Option&lt;Option&lt;T&gt;&gt;</code>. In TrustLang the target type is <code>std::optional&lt;T&gt;</code>, which <strong>does not
-flatten</strong>. Therefore nesting is expressed only by an explicit <code>Optional&lt;Optional&lt;T&gt;&gt;</code>, and
-the arity of <code>Optional</code> is always 1.</p>
+flatten</strong>. Therefore nesting is expressed only by an explicit <code>std::optional&lt;std::optional&lt;T&gt;&gt;</code>, and
+the arity of <code>std::optional&lt;T&gt;</code> is always 1.</p>
 
 	
 </div>

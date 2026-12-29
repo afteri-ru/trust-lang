@@ -86,7 +86,7 @@
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -545,7 +545,7 @@ numbers requires explicit conversion (see <a href="/en/docs/types/numbers/">Numb
 </table>
 <p><code>!x</code> is a <strong>logical conversion to <code>Bool()</code></strong>: the operand is converted to a logical value and then inverted.
 Forms: <code>Bool()</code> — the value itself; number/character — &ldquo;non-zero&rdquo; (<code>!0</code> — <code>true</code>, <code>!5</code> — <code>false</code>); string —
-non-emptiness; <code>Optional</code> — presence of a value; <code>:Any</code> — runtime check; user type — a declared
+non-emptiness; <code>std::optional&lt;T&gt;</code> — presence of a value; <code>:Any</code> — runtime check; user type — a declared
 conversion <code>Bool: Bool</code> (member, no parameters). The notation <code>!!x</code> gives the logical value itself (<code>Bool()</code>).</p>
 <p><code>1 &amp;&amp; true</code> is a compilation error: the operands of <code>&amp;&amp;</code>/<code>||</code> must be <code>Bool()</code>.</p>
 <p><strong>Comparison chains:</strong> <code>a &lt; b &lt; c</code> expands into <code>a &lt; b &amp;&amp; b &lt; c</code>, where the middle operand is evaluated <strong>once</strong>,
@@ -574,9 +574,9 @@ and if it is empty (<code>_</code>) — the value of the right operand.</p>
 y? : Int32 := _;
 a := x ?? 0;      # 5 (x has a value)
 b := y ?? 7;      # 7 (y is empty -&gt; default value)
-</code></pre><h2 id="safe-nav">Optional field access<a class="td-heading-self-link" href="#safe-nav" aria-label="Heading self-link"></a></h2><p>The safe navigation operator for fields <code>?.</code> allows accessing a field <strong>through <code>Optional</code></strong>.
-If the object is empty (<code>_</code>), the result is empty too (<code>Optional&lt;field&gt;</code>), without dereferencing,
-otherwise — the field value wrapped in <code>Optional</code>:</p>
+</code></pre><h2 id="safe-nav">Optional field access<a class="td-heading-self-link" href="#safe-nav" aria-label="Heading self-link"></a></h2><p>The safe navigation operator for fields <code>?.</code> allows accessing a field <strong>through <code>std::optional&lt;T&gt;</code></strong>.
+If the object is empty (<code>_</code>), the result is empty too (<code>std::optional&lt;field&gt;</code>), without dereferencing,
+otherwise — the field value wrapped in <code>std::optional&lt;T&gt;</code>:</p>
 <p>The object is evaluated <strong>exactly once</strong>; it combines nicely with <code>??</code>:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">:Point ::= :Class{ x: Int32 := _; };
 p? : Point := :Point(3);
@@ -617,7 +617,7 @@ else {
 </table>
 <p>For all operators <strong>termination with <code>;</code></strong> is mandatory, including after the last block <code>};</code>.</p>
 <p><strong>A condition must be a logical value</strong> or have an explicit notation with a DECLARED conversion to <code>Bool()</code>.
-<strong><code>Optional</code> is not an implicit logical value:</strong> a bare <code>if (opt)</code> is a compilation error, and the presence check must be done EXPLICITLY — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> or <code>if (:Bool(opt))</code>.</p>
+<strong><code>std::optional&lt;T&gt;</code> is not an implicit logical value:</strong> a bare <code>if (opt)</code> is a compilation error, and the presence check must be done EXPLICITLY — <code>if (!!opt)</code>, <code>if (opt.has_value())</code> or <code>if (:Bool(opt))</code>.</p>
 <p>Loops use the <code>&lt;-&gt;</code> operator (in the base notation) or the macros <code>while</code>/<code>dowhile</code>
 (in DSL). The condition is likewise written in square brackets, and depending on the relative placement of the condition and
 the body the loop can be written with a precondition (<code>while</code>) or with a postcondition (<code>do while</code>). Equivalent forms:</p>
@@ -750,7 +750,7 @@ declared predicate function with the signature <code>bool fn(T_value, T_pattern)
 is computed once into a temporary variable. With a matcher, branches are always generated as an
 <code>if/else</code> chain (<code>switch</code> is not applicable — the pattern need not be a constant).</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">
-func matches_regex(value():StrChar, pattern:StrChar):Bool { ... };
+func matches_regex(value():std::string, pattern:std::string):Bool { ... };
 
 $s := &#34;foobar&#34;;
 match( $s ) @[matcher(&#34;matches_regex&#34;)@] == {
@@ -909,9 +909,10 @@ block; an exception thrown from TrustLang is caught by an ordinary C++ <code>cat
 <li><strong>inheritance</strong>: a <code>catch</code> by a base type catches subtypes, so catch branches are ordered from derived type to base type;</li>
 <li><strong>no wrappers</strong>: a rethrow (<code>throw;</code>) does not wrap the exception and the original C++ type goes out.</li>
 </ul>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
-MyErr ::= :Error {
+MyErr ::= :std::exception {
     errCode: Int32 := 0;
     MyErr(c: Int32) := { errCode = c; };
 };
@@ -937,14 +938,15 @@ Catch branches are given by the <code>catch</code> construct:</p>
 </ul>
 <p>A catch by a base type catches subtypes (C++ inheritance), so branches go from the derived
 type to the base type, and <code>catch(_)</code>/<code>catch(...)</code> is placed last:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     try {
-        throw :Error(&#34;boom&#34;, 7);
-    } catch(e:Error) {
-        @print(&#34;{} ({})\n&#34;, e.message(), e.code());
-    } catch(e:Exception) {
+        throw std::runtime_error(&#34;boom&#34;);
+    } catch(e:std::runtime_error) {
+        @print(&#34;{}\n&#34;, e.what());
+    } catch(e:std::exception) {
         @print(&#34;{}\n&#34;, e.what());
     } catch(_) {
         @print(&#34;other\n&#34;);
@@ -953,10 +955,10 @@ type to the base type, and <code>catch(_)</code>/<code>catch(...)</code> is plac
     };
     return 0;
 };
-</code></pre><p>In DSL form this looks familiar: <code>try { ... } catch(e:Error) { ... } catch(_) { ... } else { ... };</code>.</p>
+</code></pre><p>In DSL form this looks familiar: <code>try { ... } catch(e:std::runtime_error) { ... } catch(_) { ... } else { ... };</code>.</p>
 <h3 id="native-throw">Throwing a native exception from TrustLang<a class="td-heading-self-link" href="#native-throw" aria-label="Heading self-link"></a></h3><p><code>throw</code> with a native exception type produces an ordinary C++ <code>throw</code>; it is visible both from TrustLang and from external C++ code:</p>
 <pre tabindex="0"><code class="language-trust" data-lang="trust">
-\std();
+\\std();
 \\stdcpp\stdexcept();
 
 fail(n: Int32): Int32 := {
@@ -968,22 +970,32 @@ fail(n: Int32): Int32 := {
 <h2 id="finally">The <code>finally</code> block<a class="td-heading-self-link" href="#finally" aria-label="Heading self-link"></a></h2><p>After <code>try</code>/<code>catch</code>/<code>else</code> a <code>finally</code> block can be given, which runs on <strong>any</strong> exit from the
 try construct — normal, by <code>return</code>, by <code>throw</code> or by a named jump. In the base syntax the
 marker is <code>--&gt;</code> <strong>after</strong> the block; the DSL form is <code>finally { ... }</code>:</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:Error) { B } finally { C };
+<pre tabindex="0"><code class="language-trust" data-lang="trust">try { A } catch(e:std::runtime_error) { B } finally { C };
 try { A } finally { C };
 </code></pre><p>In the body of <code>finally</code> <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> are forbidden: an RAII guard cannot correctly perform
 an outer jump, and an exception from a destructor during an active exception leads to <code>std::terminate</code>.</p>
-<h2 id="safety">Runtime errors, <code>@assert</code>/<code>@verify</code> and <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Runtime safety checks (signed integer overflow, division by zero, container
-bounds, <code>nullptr</code>, an expired <code>weak</code>/an empty <code>shared</code>) throw <code>trust::Error</code> and <strong>are caught</strong> by
-<code>catch(e:Error)</code> (and also <code>catch(:std::runtime_error)</code> / <code>catch(:Exception)</code> / <code>catch(_)</code>):</p>
-<pre tabindex="0"><code class="language-trust" data-lang="trust">\std();
+<h2 id="safety">Runtime errors, <code>@assert</code>/<code>@verify</code> and <code>throw</code><a class="td-heading-self-link" href="#safety" aria-label="Heading self-link"></a></h2><p>Runtime safety checks throw standard C++ exceptions:</p>
+<ul>
+<li>signed integer overflow — <code>std::overflow_error</code>; division/remainder by zero — <code>std::domain_error</code>;</li>
+<li>failed dynamic/exact cast — <code>std::bad_cast</code>;</li>
+<li>container bounds (<code>v[i]</code>/<code>insert</code>/<code>erase</code>, <code>at</code>) — <code>std::out_of_range</code>;</li>
+<li><code>nullptr</code>, an expired <code>weak</code>/an empty <code>shared</code>, <code>to_unique</code> with several owners — <code>std::runtime_error</code>;</li>
+<li>narrowing out of range (<code>:Char(v)</code>) — <code>std::range_error</code>;</li>
+<li><code>std::optional::value()</code> on an empty value — <code>std::bad_optional_access</code>, <code>std::expected::value()</code> on an error —
+<code>std::bad_expected_access&lt;E&gt;</code> (under the C++11 fallback — <code>trust::BadOptionalAccess</code>/<code>trust::BadExpectedAccess&lt;E&gt;</code>).</li>
+<li><code>std::format</code> and dynamic format string errors — <code>std::format_error</code> (printf style — <code>std::runtime_error</code>).
+All of them are caught by <code>catch(:std::exception)</code> / <code>catch(_)</code> (and a matching branch by type).</li>
+</ul>
+<pre tabindex="0"><code class="language-trust" data-lang="trust">\\std();
+\\stdcpp\stdexcept();
 
 @main(): Int32 := {
     v: Int32 := 200;
     try {
-        c: Char := :Char(v);       # narrowing out of range -&gt; trust::Error
+        c: Char := :Char(v);       # narrowing out of range -&gt; std::range_error
         @print(&#34;unexpected {}\n&#34;, :Int32(c));
-    } catch(e: Error) {
-        @print(&#34;caught: {}\n&#34;, e.message());
+    } catch(e: std::range_error) {
+        @print(&#34;caught: {}\n&#34;, e.what());
     };
     return 0;
 };

@@ -85,7 +85,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -780,7 +780,7 @@ arg-list    := Expression (&#39;,&#39; Expression)*
 </span></span><span style="display:flex;"><span>    <span style="color:#000">$var_bool</span> :<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#ce5c00;font-weight:bold">[</span>0, 1, 0, 1,<span style="color:#ce5c00;font-weight:bold">]</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Тензор из 4 элементов. Тип Bool выводится автоматически</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">$tensor</span><span style="color:#ce5c00;font-weight:bold">[</span>10,10<span style="color:#ce5c00;font-weight:bold">]</span>:Int :<span style="color:#ce5c00;font-weight:bold">=</span> 1<span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Тензор Int размером 2x2 инициализированный 1</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#000">$scalar</span> :<span style="color:#ce5c00;font-weight:bold">=</span> <span style="color:#000">$tensor</span><span style="color:#ce5c00;font-weight:bold">[</span>5,5<span style="color:#ce5c00;font-weight:bold">]</span><span style="color:#000;font-weight:bold">;</span> <span style="color:#8f5902;font-style:italic"># Присвоить скаляру значение указанного элемента тензора</span>
-</span></span></code></pre></div><h3 id="строковые-типы-данных">Строковые типы данных:<a class="td-heading-self-link" href="#%d1%81%d1%82%d1%80%d0%be%d0%ba%d0%be%d0%b2%d1%8b%d0%b5-%d1%82%d0%b8%d0%bf%d1%8b-%d0%b4%d0%b0%d0%bd%d0%bd%d1%8b%d1%85" aria-label="Heading self-link"></a></h3><p>Поддерживаются два типа строк, StrWide - символьные (широкие) и StrChar - байтовые. Различия между ними заключается в типе единичного элемента.
+</span></span></code></pre></div><h3 id="строковые-типы-данных">Строковые типы данных:<a class="td-heading-self-link" href="#%d1%81%d1%82%d1%80%d0%be%d0%ba%d0%be%d0%b2%d1%8b%d0%b5-%d1%82%d0%b8%d0%bf%d1%8b-%d0%b4%d0%b0%d0%bd%d0%bd%d1%8b%d1%85" aria-label="Heading self-link"></a></h3><p>Поддерживаются два типа строк, StrWide - символьные (широкие) и std::string - байтовые. Различия между ними заключается в типе единичного элемента.
 У символьных строк единичным элементом является широкий символ wchar_t, а у байтовой строки единичным элементом является один байт (точнее char, т. е. байт со знаком).
 Символьные строки литералы в исходном тексте записывается в одинарных кавычках <code>'…'</code>, а байтовые строки в двойных кавычках <code>&quot;…&quot;</code>.</p>
 <p>Количество элементов символьной строки возвращается в широких символах, а размер байтовой строки в байтах, поэтому и обращение к элементу строки по индексу происходит соответственно либо к символу, либо к байту.</p>

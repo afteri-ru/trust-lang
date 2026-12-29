@@ -12,6 +12,13 @@
 		
 			<atom:link href="https://trust-lang.net/ru/blog/safety/index.xml" rel="self" type="application/rss+xml" />
 			<item>
+				<title>TrustLang — безопасный C&#43;&#43; без переписывания проекта</title>
+				<link>https://trust-lang.net/ru/blog/safety/trustlang-for-cpp-safety/</link>
+				<pubDate>Tue, 29 Dec 2026 00:00:00 +0000</pubDate>
+				<guid>https://trust-lang.net/ru/blog/safety/trustlang-for-cpp-safety/</guid>
+				<description>&lt;p&gt;TrustLang — высокоуровневый язык, который транслируется в код C++. Он не пытается заменить C++ и его экосистему, а встраивается в неё: существующие C++-классы, шаблоны и библиотеки остаются на месте и могут использоваться внутри TrustLang, но уже с дополнительными статическими проверками, безопасной работой с памятью и удобным синтаксисом.&lt;/p&gt;&#xA;&lt;h3 id=&#34;почему-нельзя-просто-улучшить-c&#34;&gt;Почему нельзя просто «улучшить C++»&lt;a class=&#34;td-heading-self-link&#34; href=&#34;#%d0%bf%d0%be%d1%87%d0%b5%d0%bc%d1%83-%d0%bd%d0%b5%d0%bb%d1%8c%d0%b7%d1%8f-%d0%bf%d1%80%d0%be%d1%81%d1%82%d0%be-%d1%83%d0%bb%d1%83%d1%87%d1%88%d0%b8%d1%82%d1%8c-c&#34; aria-label=&#34;Heading self-link&#34;&gt;&lt;/a&gt;&lt;/h3&gt;&lt;p&gt;C++ — зрелый язык с богатой историей и практически неограниченными возможностями: прямой контроль над памятью и временем жизни объектов, устоявшийся ABI, шаблоны, RAII, move-семантика и миллиарды строк кода, написанные за десятилетия. Проблема C++ не в его возможностях или недостатках, а &lt;a href=&#34;https://trust-lang.net/ru/blog/comparison/code-safety-economy/&#34;&gt;в обычной экономике&lt;/a&gt;.&lt;/p&gt;</description>
+			</item>
+			<item>
 				<title>Избавляемся от ошибок Segmentation fault из-за переполнения стека в С&#43;&#43;</title>
 				<link>https://trust-lang.net/ru/blog/safety/stack-overflow/</link>
 				<pubDate>Wed, 07 Jan 2026 00:00:00 +0000</pubDate>

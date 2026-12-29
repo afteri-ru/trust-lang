@@ -22,32 +22,32 @@
 <title>Числа и тензоры | TrustLang</title>
 <meta name="description" content="Целые числаИмена целых типов соответствуют их разрядности: :Int8, :Int16, :Int32, :Int64. При выводе типа, целочисленный литерал получает минимальный знаковый тип, в который влезает его значение (например, 5 → :Int8), а значение, не помещающееся в :Int64, становится :BigInteger.
 Тип литерала можно задать явной аннотацией литерал :Type (например, 1 :Bool, 255 :Int16) — при выходе за диапазон типа возникает ошибка компиляции.
-Для взаимодействия с нативным C&#43;&#43;-кодом у целых типов есть беззнаковые синонимы (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), которые применяются при вызове нативных функций. В арифметике предпочтительны знаковые типы — так удаётся избежать классических проблем беззнаковой арифметики (например, вычитания, дающего огромное «отрицательное» значение).">
+Для взаимодействия с нативным C&#43;&#43;-кодом у целых типов есть беззнаковые типы (:UInt8, :UInt16, :UInt32, :UInt64; вторые имена :Byte, :Word, :DWord, :DDWord), которые применяются при вызове нативных функций. В арифметике предпочтительны знаковые типы — так удаётся избежать классических проблем беззнаковой арифметики (например, вычитания, дающего огромное «отрицательное» значение).">
 <meta property="og:url" content="https://trust-lang.net/ru/docs/types/numbers/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Числа и тензоры">
 	<meta property="og:description" content="Целые числаИмена целых типов соответствуют их разрядности: :Int8, :Int16, :Int32, :Int64. При выводе типа, целочисленный литерал получает минимальный знаковый тип, в который влезает его значение (например, 5 → :Int8), а значение, не помещающееся в :Int64, становится :BigInteger.
 Тип литерала можно задать явной аннотацией литерал :Type (например, 1 :Bool, 255 :Int16) — при выходе за диапазон типа возникает ошибка компиляции.
-Для взаимодействия с нативным C&#43;&#43;-кодом у целых типов есть беззнаковые синонимы (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), которые применяются при вызове нативных функций. В арифметике предпочтительны знаковые типы — так удаётся избежать классических проблем беззнаковой арифметики (например, вычитания, дающего огромное «отрицательное» значение).">
+Для взаимодействия с нативным C&#43;&#43;-кодом у целых типов есть беззнаковые типы (:UInt8, :UInt16, :UInt32, :UInt64; вторые имена :Byte, :Word, :DWord, :DDWord), которые применяются при вызове нативных функций. В арифметике предпочтительны знаковые типы — так удаётся избежать классических проблем беззнаковой арифметики (например, вычитания, дающего огромное «отрицательное» значение).">
 	<meta property="og:locale" content="ru">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
+		<meta property="article:modified_time" content="2026-12-28T16:30:38+03:00">
 		<meta property="article:tag" content="Types">
 		<meta property="article:tag" content="Numbers">
 
 	<meta itemprop="name" content="Числа и тензоры">
 	<meta itemprop="description" content="Целые числаИмена целых типов соответствуют их разрядности: :Int8, :Int16, :Int32, :Int64. При выводе типа, целочисленный литерал получает минимальный знаковый тип, в который влезает его значение (например, 5 → :Int8), а значение, не помещающееся в :Int64, становится :BigInteger.
 Тип литерала можно задать явной аннотацией литерал :Type (например, 1 :Bool, 255 :Int16) — при выходе за диапазон типа возникает ошибка компиляции.
-Для взаимодействия с нативным C&#43;&#43;-кодом у целых типов есть беззнаковые синонимы (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), которые применяются при вызове нативных функций. В арифметике предпочтительны знаковые типы — так удаётся избежать классических проблем беззнаковой арифметики (например, вычитания, дающего огромное «отрицательное» значение).">
-	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
-	<meta itemprop="wordCount" content="446">
+Для взаимодействия с нативным C&#43;&#43;-кодом у целых типов есть беззнаковые типы (:UInt8, :UInt16, :UInt32, :UInt64; вторые имена :Byte, :Word, :DWord, :DDWord), которые применяются при вызове нативных функций. В арифметике предпочтительны знаковые типы — так удаётся избежать классических проблем беззнаковой арифметики (например, вычитания, дающего огромное «отрицательное» значение).">
+	<meta itemprop="dateModified" content="2026-12-28T16:30:38+03:00">
+	<meta itemprop="wordCount" content="480">
 	<meta itemprop="keywords" content="Types,Numbers">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Числа и тензоры">
 	<meta name="twitter:description" content="Целые числаИмена целых типов соответствуют их разрядности: :Int8, :Int16, :Int32, :Int64. При выводе типа, целочисленный литерал получает минимальный знаковый тип, в который влезает его значение (например, 5 → :Int8), а значение, не помещающееся в :Int64, становится :BigInteger.
 Тип литерала можно задать явной аннотацией литерал :Type (например, 1 :Bool, 255 :Int16) — при выходе за диапазон типа возникает ошибка компиляции.
-Для взаимодействия с нативным C&#43;&#43;-кодом у целых типов есть беззнаковые синонимы (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), которые применяются при вызове нативных функций. В арифметике предпочтительны знаковые типы — так удаётся избежать классических проблем беззнаковой арифметики (например, вычитания, дающего огромное «отрицательное» значение).">
+Для взаимодействия с нативным C&#43;&#43;-кодом у целых типов есть беззнаковые типы (:UInt8, :UInt16, :UInt32, :UInt64; вторые имена :Byte, :Word, :DWord, :DDWord), которые применяются при вызове нативных функций. В арифметике предпочтительны знаковые типы — так удаётся избежать классических проблем беззнаковой арифметики (например, вычитания, дающего огромное «отрицательное» значение).">
 <link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
@@ -98,7 +98,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -122,7 +122,7 @@
     aria-label="Поиск по сайту…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -213,7 +213,7 @@
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesoptional-li">
   <input type="checkbox" id="m-rudocstypesoptional-check"/>
-  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`Optional&lt;T&gt;`)</span></a></label>
+  <label for="m-rudocstypesoptional-check"><a href="/ru/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-rudocstypesoptional"><span class="">Опциональные значения (`std::optional&lt;T&gt;`)</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-rudocstypesgenerics-li">
   <input type="checkbox" id="m-rudocstypesgenerics-check"/>
@@ -295,6 +295,7 @@
       </ul>
     </li>
     <li><a href="#float">Числа с плавающей точкой</a></li>
+    <li><a href="#complex">Комплексные числа</a></li>
     <li><a href="#rational">Длинные и рациональные числа с произвольной точностью</a>
       <ul>
         <li><a href="#bigint-display">Показ длинных чисел</a></li>
@@ -317,6 +318,7 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/cpp/" data-taxonomy-term="cpp"><span class="taxonomy-label">Cpp</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
@@ -347,16 +349,16 @@
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">8</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/ru/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
@@ -398,8 +400,8 @@
 (например, <code>5</code> → <code>:Int8</code>), а значение, не помещающееся в <code>:Int64</code>, становится <code>:BigInteger</code>.</p>
 <p>Тип литерала можно задать явной аннотацией <code>литерал :Type</code> (например, <code>1 :Bool</code>, <code>255 :Int16</code>) —
 при выходе за диапазон типа возникает ошибка компиляции.</p>
-<p>Для взаимодействия с нативным C++-кодом у целых типов есть беззнаковые синонимы
-(<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:UInt16</code>/<code>:UInt32</code>/<code>:UInt64</code>, &hellip;), которые применяются при вызове
+<p>Для взаимодействия с нативным C++-кодом у целых типов есть беззнаковые типы
+(<code>:UInt8</code>, <code>:UInt16</code>, <code>:UInt32</code>, <code>:UInt64</code>; вторые имена <code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:DDWord</code>), которые применяются при вызове
 <a href="/ru/docs/types/native/">нативных функций</a>. В арифметике предпочтительны знаковые типы — так удаётся избежать
 классических проблем беззнаковой арифметики (например, вычитания, дающего огромное «отрицательное»
 значение).</p>
@@ -412,14 +414,18 @@
 категорию: макросы DSL <code>true</code>/<code>false</code>/<code>yes</code>/<code>no</code> раскрываются в <code>(1:Bool)</code>/<code>(0:Bool)</code>.
 <code>:Bool</code> <strong>сравним</strong> с числами (числовая категория <code>kArithmetics</code>), но <strong>не участвует в числовой арифметике</strong>:
 <code>+ - *</code>, составные <code>+= …</code> и <code>++</code>/<code>--</code> над <code>Bool</code> — ошибка компиляции (нужен явный целочисленный тип или явное преобразование).</p>
-<h2 id="float">Числа с плавающей точкой<a class="td-heading-self-link" href="#float" aria-label="Heading self-link"></a></h2><p>Типы с плавающей точкой соответствуют разрядности: <code>:Float16</code>, <code>:Float32</code>, <code>:Float64</code> (синонимы
+<h2 id="float">Числа с плавающей точкой<a class="td-heading-self-link" href="#float" aria-label="Heading self-link"></a></h2><p>Типы с плавающей точкой соответствуют разрядности: <code>:Float16</code>, <code>:Float32</code>, <code>:Float64</code> (вторые имена
 <code>:Single</code>, <code>:Double</code>). Разряды числа можно разделять знаком подчёркивания для читаемости: <code>10_000</code>.
 Экспоненциальная запись допускает как дробную, так и целую мантиссу: <code>1.5e-3</code>, <code>1e-12</code>, <code>2E+3</code>
 (<code>:Float64</code>).</p>
+<h2 id="complex">Комплексные числа<a class="td-heading-self-link" href="#complex" aria-label="Heading self-link"></a></h2><p>Комплексные числа — встроенный шаблон <code>std::complex&lt;T&gt;</code> (каноническое C++-имя, полный C++ ABI:
+<code>std::complex&lt;float&gt;</code>/<code>std::complex&lt;double&gt;</code>): <code>std::complex&lt;Float32&gt;</code>/<code>std::complex&lt;Float64&gt;</code> (вторые имена
+<code>:Complex32</code>/<code>:Complex64</code>); включается модулем <code>\\stdcpp\complex();</code> (входит в <code>\\std();</code>).
+Методы: <code>real()</code>, <code>imag()</code>, <code>norm()</code>, <code>conj()</code>.</p>
 <h2 id="rational">Длинные и рациональные числа с произвольной точностью<a class="td-heading-self-link" href="#rational" aria-label="Heading self-link"></a></h2><p>Для вычислений с неограниченной точностью используются длинные целые <code>:BigInteger</code> и <strong>рациональные</strong> <code>:Rational</code> числа.
-Рациональные числа — это дробь \( \frac{m}{n} \), где числитель <em>m</em> — целое, а знаменатель <em>n</em> — натуральное (больше нуля).</p>
+Рациональные числа — это дробь \( \\frac{m}{n} \), где числитель <em>m</em> — целое, а знаменатель <em>n</em> — натуральное (больше нуля).</p>
 <p>В качестве разделителя дроби используется обратная косая черта: <code>1\1</code> — единица, <code>-55\3</code> — дробь
-\( \frac{-55}{3} \). Арифметика рациональных чисел строится на <code>:BigInteger</code> (GMP) и не теряет точность;
+\( \\frac{-55}{3} \). Арифметика рациональных чисел строится на <code>:BigInteger</code> (GMP) и не теряет точность;
 смешивание с числами с плавающей точкой требует явного преобразования.</p>
 <h3 id="bigint-display">Показ длинных чисел<a class="td-heading-self-link" href="#bigint-display" aria-label="Heading self-link"></a></h3><p>Полное значение числа произвольной точности может быть очень длинным. Для <strong>показа</strong> (в логах,
 отчётах, диагностике) у <code>:BigInteger</code> есть метод <code>display(L)</code>, возвращающий строку вида

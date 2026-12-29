@@ -22,32 +22,32 @@
 <title>Numbers and tensors | TrustLang</title>
 <meta name="description" content="IntegersInteger type names match their bit width: :Int8, :Int16, :Int32, :Int64. During type inference an integer literal gets the smallest signed type that fits its value (for example 5 → :Int8), and a value that does not fit :Int64 becomes :BigInteger.
 The literal type can be set by an explicit annotation literal :Type (for example 1 :Bool, 255 :Int16) — an out-of-range value is a compilation error.
-For interoperability with native C&#43;&#43; code the integer types have unsigned synonyms (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
+For interoperability with native C&#43;&#43; code the integer types have unsigned types (:UInt8, :UInt16, :UInt32, :UInt64; second names :Byte, :Word, :DWord, :DDWord), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
 <meta property="og:url" content="https://trust-lang.net/en/docs/types/numbers/">
 	<meta property="og:site_name" content="TrustLang">
 	<meta property="og:title" content="Numbers and tensors">
 	<meta property="og:description" content="IntegersInteger type names match their bit width: :Int8, :Int16, :Int32, :Int64. During type inference an integer literal gets the smallest signed type that fits its value (for example 5 → :Int8), and a value that does not fit :Int64 becomes :BigInteger.
 The literal type can be set by an explicit annotation literal :Type (for example 1 :Bool, 255 :Int16) — an out-of-range value is a compilation error.
-For interoperability with native C&#43;&#43; code the integer types have unsigned synonyms (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
+For interoperability with native C&#43;&#43; code the integer types have unsigned types (:UInt8, :UInt16, :UInt32, :UInt64; second names :Byte, :Word, :DWord, :DDWord), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
 	<meta property="og:locale" content="en">
 	<meta property="og:type" content="article">
 		<meta property="article:section" content="docs">
-		<meta property="article:modified_time" content="2026-12-27T10:56:49+03:00">
+		<meta property="article:modified_time" content="2026-12-28T16:30:38+03:00">
 		<meta property="article:tag" content="Types">
 		<meta property="article:tag" content="Numbers">
 
 	<meta itemprop="name" content="Numbers and tensors">
 	<meta itemprop="description" content="IntegersInteger type names match their bit width: :Int8, :Int16, :Int32, :Int64. During type inference an integer literal gets the smallest signed type that fits its value (for example 5 → :Int8), and a value that does not fit :Int64 becomes :BigInteger.
 The literal type can be set by an explicit annotation literal :Type (for example 1 :Bool, 255 :Int16) — an out-of-range value is a compilation error.
-For interoperability with native C&#43;&#43; code the integer types have unsigned synonyms (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
-	<meta itemprop="dateModified" content="2026-12-27T10:56:49+03:00">
-	<meta itemprop="wordCount" content="517">
+For interoperability with native C&#43;&#43; code the integer types have unsigned types (:UInt8, :UInt16, :UInt32, :UInt64; second names :Byte, :Word, :DWord, :DDWord), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
+	<meta itemprop="dateModified" content="2026-12-28T16:30:38+03:00">
+	<meta itemprop="wordCount" content="552">
 	<meta itemprop="keywords" content="Types,Numbers">
 	<meta name="twitter:card" content="summary">
 	<meta name="twitter:title" content="Numbers and tensors">
 	<meta name="twitter:description" content="IntegersInteger type names match their bit width: :Int8, :Int16, :Int32, :Int64. During type inference an integer literal gets the smallest signed type that fits its value (for example 5 → :Int8), and a value that does not fit :Int64 becomes :BigInteger.
 The literal type can be set by an explicit annotation literal :Type (for example 1 :Bool, 255 :Int16) — an out-of-range value is a compilation error.
-For interoperability with native C&#43;&#43; code the integer types have unsigned synonyms (:Byte, :Word, :DWord, :UInt16/:UInt32/:UInt64, …), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
+For interoperability with native C&#43;&#43; code the integer types have unsigned types (:UInt8, :UInt16, :UInt32, :UInt64; second names :Byte, :Word, :DWord, :DDWord), used when calling native functions. In arithmetic, signed types are preferable — this avoids the classic problems of unsigned arithmetic (for example subtraction producing a huge “negative” value).">
 <link rel="preload" href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" as="style" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <link href="/scss/main.min.7eaddb6954fe58727953892ad380444d7deb221633b2bef584019ed33e1a7527.css" rel="stylesheet" integrity="sha256-fq3baVT&#43;WHJ5U4kq04BETX3rIhYzsr71hAGe0z4adSc=" crossorigin="anonymous">
 <script
@@ -98,7 +98,7 @@ For interoperability with native C&#43;&#43; code the integer types have unsigne
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -122,7 +122,7 @@ For interoperability with native C&#43;&#43; code the integer types have unsigne
     aria-label="Search this site…"
     autocomplete="off"
     
-    data-offline-search-index-json-src="/offline-search-index.39b93ba63818fb38da6aeb4e50a98748.json"
+    data-offline-search-index-json-src="/offline-search-index.04a8d1087fc66086d1f88872618f6bd9.json"
     data-offline-search-base-href="/"
     data-offline-search-max-results="10"
   >
@@ -213,7 +213,7 @@ For interoperability with native C&#43;&#43; code the integer types have unsigne
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesoptional-li">
   <input type="checkbox" id="m-endocstypesoptional-check"/>
-  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`Optional&lt;T&gt;`)</span></a></label>
+  <label for="m-endocstypesoptional-check"><a href="/en/docs/types/optional/" class="align-left ps-0  td-sidebar-link td-sidebar-link__page" id="m-endocstypesoptional"><span class="">Optional values (`std::optional&lt;T&gt;`)</span></a></label>
   
 </li><li class="td-sidebar-nav__section-title td-sidebar-nav__section without-child" id="m-endocstypesgenerics-li">
   <input type="checkbox" id="m-endocstypesgenerics-check"/>
@@ -295,6 +295,7 @@ For interoperability with native C&#43;&#43; code the integer types have unsigne
       </ul>
     </li>
     <li><a href="#float">Floating-point numbers</a></li>
+    <li><a href="#complex">Complex numbers</a></li>
     <li><a href="#rational">Long and rational numbers with arbitrary precision</a>
       <ul>
         <li><a href="#bigint-display">Displaying long numbers</a></li>
@@ -317,6 +318,7 @@ For interoperability with native C&#43;&#43; code the integer types have unsigne
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/concurrency/" data-taxonomy-term="concurrency"><span class="taxonomy-label">Concurrency</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/context/" data-taxonomy-term="context"><span class="taxonomy-label">Context</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/control-flow/" data-taxonomy-term="control-flow"><span class="taxonomy-label">Control-Flow</span><span class="taxonomy-count">5</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/cpp/" data-taxonomy-term="cpp"><span class="taxonomy-label">Cpp</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/dependent/" data-taxonomy-term="dependent"><span class="taxonomy-label">Dependent</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/development/" data-taxonomy-term="development"><span class="taxonomy-label">Development</span><span class="taxonomy-count">3</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/documentation/" data-taxonomy-term="documentation"><span class="taxonomy-label">Documentation</span><span class="taxonomy-count">1</span></a></li>
@@ -347,16 +349,16 @@ For interoperability with native C&#43;&#43; code the integer types have unsigne
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/recursion/" data-taxonomy-term="recursion"><span class="taxonomy-label">Recursion</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/references/" data-taxonomy-term="references"><span class="taxonomy-label">References</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/reflection/" data-taxonomy-term="reflection"><span class="taxonomy-label">Reflection</span><span class="taxonomy-count">1</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">7</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/release/" data-taxonomy-term="release"><span class="taxonomy-label">Release</span><span class="taxonomy-count">8</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/runtime/" data-taxonomy-term="runtime"><span class="taxonomy-label">Runtime</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/rust/" data-taxonomy-term="rust"><span class="taxonomy-label">Rust</span><span class="taxonomy-count">4</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">3</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/safety/" data-taxonomy-term="safety"><span class="taxonomy-label">Safety</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/security/" data-taxonomy-term="security"><span class="taxonomy-label">Security</span><span class="taxonomy-count">4</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/semantics/" data-taxonomy-term="semantics"><span class="taxonomy-label">Semantics</span><span class="taxonomy-count">2</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/stack-check/" data-taxonomy-term="stack-check"><span class="taxonomy-label">Stack-Check</span><span class="taxonomy-count">1</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/syntax/" data-taxonomy-term="syntax"><span class="taxonomy-label">Syntax</span><span class="taxonomy-count">17</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/theory/" data-taxonomy-term="theory"><span class="taxonomy-label">Theory</span><span class="taxonomy-count">5</span></a></li>
-        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">10</span></a></li>
+        <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/trust-lang/" data-taxonomy-term="trust-lang"><span class="taxonomy-label">Trust-Lang</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/types/" data-taxonomy-term="types"><span class="taxonomy-label">Types</span><span class="taxonomy-count">12</span></a></li>
         <li><a class="taxonomy-term" href="https://trust-lang.net/en/tags/verification/" data-taxonomy-term="verification"><span class="taxonomy-label">Verification</span><span class="taxonomy-count">3</span></a></li>
         </ul>
@@ -398,8 +400,8 @@ During type inference an integer literal gets the smallest signed type that fits
 (for example <code>5</code> → <code>:Int8</code>), and a value that does not fit <code>:Int64</code> becomes <code>:BigInteger</code>.</p>
 <p>The literal type can be set by an explicit annotation <code>literal :Type</code> (for example <code>1 :Bool</code>, <code>255 :Int16</code>) —
 an out-of-range value is a compilation error.</p>
-<p>For interoperability with native C++ code the integer types have unsigned synonyms
-(<code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:UInt16</code>/<code>:UInt32</code>/<code>:UInt64</code>, &hellip;), used when calling
+<p>For interoperability with native C++ code the integer types have unsigned types
+(<code>:UInt8</code>, <code>:UInt16</code>, <code>:UInt32</code>, <code>:UInt64</code>; second names <code>:Byte</code>, <code>:Word</code>, <code>:DWord</code>, <code>:DDWord</code>), used when calling
 <a href="/en/docs/types/native/">native functions</a>. In arithmetic, signed types are preferable — this avoids
 the classic problems of unsigned arithmetic (for example subtraction producing a huge &ldquo;negative&rdquo;
 value).</p>
@@ -416,10 +418,14 @@ category: the DSL macros <code>true</code>/<code>false</code>/<code>yes</code>/<
 <code>:Single</code>, <code>:Double</code>). Digits of a number can be separated with an underscore for readability: <code>10_000</code>.
 Exponential notation allows both a fractional and an integer mantissa: <code>1.5e-3</code>, <code>1e-12</code>, <code>2E+3</code>
 (<code>:Float64</code>).</p>
+<h2 id="complex">Complex numbers<a class="td-heading-self-link" href="#complex" aria-label="Heading self-link"></a></h2><p>Complex numbers are the built-in template <code>std::complex&lt;T&gt;</code> (canonical C++ name, full C++ ABI:
+<code>std::complex&lt;float&gt;</code>/<code>std::complex&lt;double&gt;</code>): <code>std::complex&lt;Float32&gt;</code>/<code>std::complex&lt;Float64&gt;</code> (second names
+<code>:Complex32</code>/<code>:Complex64</code>); loaded by <code>\\stdcpp\complex();</code> (part of <code>\\std();</code>).
+Methods: <code>real()</code>, <code>imag()</code>, <code>norm()</code>, <code>conj()</code>.</p>
 <h2 id="rational">Long and rational numbers with arbitrary precision<a class="td-heading-self-link" href="#rational" aria-label="Heading self-link"></a></h2><p>For arbitrary-precision computation, long integers <code>:BigInteger</code> and <strong>rational</strong> <code>:Rational</code> numbers are used.
-Rational numbers are fractions \( \frac{m}{n} \), where the numerator <em>m</em> is an integer and the denominator <em>n</em> is a natural number (greater than zero).</p>
+Rational numbers are fractions \( \\frac{m}{n} \), where the numerator <em>m</em> is an integer and the denominator <em>n</em> is a natural number (greater than zero).</p>
 <p>The fraction separator is the backslash: <code>1\1</code> — one, <code>-55\3</code> — the fraction
-\( \frac{-55}{3} \). Rational arithmetic is built on <code>:BigInteger</code> (GMP) and does not lose precision;
+\( \\frac{-55}{3} \). Rational arithmetic is built on <code>:BigInteger</code> (GMP) and does not lose precision;
 mixing with floating-point numbers requires explicit conversion.</p>
 <h3 id="bigint-display">Displaying long numbers<a class="td-heading-self-link" href="#bigint-display" aria-label="Heading self-link"></a></h3><p>The full value of an arbitrary-precision number can be very long. For <strong>display</strong> (in logs,
 reports, diagnostics) <code>:BigInteger</code> has the method <code>display(L)</code> returning a string like
